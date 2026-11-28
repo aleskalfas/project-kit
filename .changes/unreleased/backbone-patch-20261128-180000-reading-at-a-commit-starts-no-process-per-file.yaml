@@ -9,6 +9,6 @@ body: >
   The friction readings look up a record's file once for every anchor that
   names it, and the agents overlay is parsed once for each text it holds. On
   project-kit's own tree, `pkit friction artefacts --at` the default branch
-  took a tenth of its earlier time. `pkit status`, the change check, the
+  took about a seventh of its earlier wall time. `pkit status`, the change check, the
   rule-set readings and the capabilities' fillers that read through them gain
   too. No command's output or options change.
