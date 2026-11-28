@@ -6,6 +6,8 @@ date: 2026-10-26
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-108](ADR-108-owner-summary-reads.md).** Where the topology records where owner summaries live, the pool and the listing of seats read each seat's holder from its region, as a hint the take's check confirms, the pool rather than reading every seat, though point 5 has nothing read the region as the state. The state-issue seam's writes include the seat's label where labels are recorded. Overturned, for that case: passages of the Summary and of points 1, 5, 7, 8 and 9, each quoted in ADR-108's "What this overturns in ADR-041 and ADR-071, and what stands". A project whose topology records no such place, and a project with no topology, keep this record whole, and the rest stands.
+
 ## Summary
 
 **In plain terms:** this record is how project-kit builds a state issue ([project-management:DEC-058](../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md)). One module, the state-issue seam, does every read and write of a state issue. It sits beside the ownership seam ([ADR-041](ADR-041-instance-ownership-substrate-contract.md)). The two seams share one reader of an issue's comment log and one event builder, the audit-log facility's.

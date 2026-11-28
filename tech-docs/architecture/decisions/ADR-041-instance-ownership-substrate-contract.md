@@ -6,6 +6,8 @@ date: 2026-07-07
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-108](ADR-108-owner-summary-reads.md).** Where the topology of seats records where owner summaries live, the summary's writes at each change of owner take the place of the mirror's regenerator, the listings take an issue's owner from its summary, though this record has no command take ownership from the mirror, and the pool reads each seat's holder from its region rather than reading every seat. Overturned, for that case: passages of the title, the Summary, the Context, the Decision's plain terms, points 1 to 7, the Boundaries, the Rationale, the Alternatives and the Implications, each quoted in ADR-108's "What this overturns in ADR-041 and ADR-071, and what stands". A project whose topology records no such place, and a project with no topology, keep this record whole, and the rest stands.
+
 ## Summary
 
 **In plain terms:** an issue's instance-owner can be recorded two ways — DEC-035's
