@@ -1253,6 +1253,15 @@ def test_the_planted_files_measures_of_its_face_are_the_faces() -> None:
     assert top < viewing_browser.UNDER_THE_HACEK < min(over) / upem
 
 
+def test_the_edge_controls_foot_lies_less_than_half_a_device_pixel_into_its_last_row() -> None:
+    """The baseline falls on a device pixel's edge, so at the control's em its last device row
+    is less than half covered, and holds less strong ink than the sliver: a box that hides
+    that row whole leaves the control unnamed (DEC-037 point 5, project-kit#3279). A real
+    browser draws it so in `tests/test_visual_html_reads.py`."""
+    depth = viewing_browser.FOOT * viewing_browser.CONTROL_EM
+    assert 0 < depth % 1 < 0.5
+
+
 def test_the_hacek_plant_is_set_at_the_commands_text_floor() -> None:
     """In device pixels, as the viewing step keeps a page's text (DEC-037 point 5, DEC-015
     point 5)."""

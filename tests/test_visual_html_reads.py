@@ -413,6 +413,33 @@ def test_the_graze_summary_lists_each_step_whose_island_the_read_leaves_unnamed(
     assert reads.graze_line(12.0, 1.0, every).endswith("steps 0..17: 0 0 1! 23* 23*")
 
 
+def test_the_graze_summary_says_where_the_read_names_a_graze_of_the_last_row_alone() -> None:
+    """A step that hides counted ink wholly in one device row is a graze of the last row, as
+    the edge control's box makes one (DEC-037 point 5); one that hides two rows is not, though
+    the read names it."""
+    every = [
+        grazed(0, 0),
+        grazed(8, 0, counted=9, rows=1),
+        grazed(9, 1, counted=11, rows=1, named=True),
+        grazed(16, 23, counted=30, rows=2, named=True),
+    ]
+    lines = reads.graze_summary(every)
+    assert lines[-4:-1] == [
+        "  a graze of the last row alone, at 2 steps at 1 of 1 draws: named by the read at 1"
+        " (ems 12.0 to 12.0)",
+        "    named at the ems 12",
+        "    left unnamed at the ems none, each with the most strong ink it hid, of the em squared",
+    ]
+    unnamed = [replace(grazed(9, 1, rows=1), em=37.5), grazed(16, 23, rows=2, named=True)]
+    assert reads.last_row_lines(unnamed, 2)[1:] == [
+        "    named at the ems none",
+        "    left unnamed at the ems 37.5 (0.0007), each with the most strong ink it hid, of the"
+        " em squared",
+    ]
+    assert not grazed(16, 23, rows=2).last_row
+    assert not grazed(0, 0).last_row
+
+
 def test_island_level_asks_the_measure_at_each_level_alone_and_leaves_its_levels_as_they_were() -> (
     None
 ):
@@ -638,3 +665,40 @@ def test_a_real_browser_leaves_unnamed_a_graze_under_the_sliver_that_takes_no_is
     ]
     assert grazes
     assert not {plant.text for plant in grazes} & named
+
+
+@real_browser
+@pytest.mark.parametrize("mode", reads.MODES)
+def test_a_real_browser_leaves_the_edge_control_unnamed_wherever_a_box_grazes_its_last_row(
+    mode: str,
+) -> None:
+    """The edge control's word at the em the planted file sets it at, a box's top edge stepped
+    across its foot an eighth of a device pixel a step, in each palette `mode` draws: one step
+    at least hides its counted ink wholly in its last device row alone, as a box one device
+    pixel above the planted file's does, and the read names it at no such step. So the control
+    stays unnamed because that row lies under the sliver, not by where its box's edge falls
+    (DEC-037 point 5, project-kit#3279). How much strong ink that row holds in each palette,
+    the test leaves to the machine."""
+    [[control]] = viewing_browser.PLANTED_TEXTS[viewing_browser.EDGE_CONTROL]
+    assert reads.GRAZED["edge-control"] == control.text
+    words = reads.Words("edge-control", (control.text,))
+    em = float(viewing_browser.CONTROL_EM)
+    face = viewing_browser.PLANTED_FACE
+    with a_real_browser() as (found, program):
+        pages = reads.laid((words,), (em,), 1.0, reads.GRAZE_STEPS)
+        first = reads.drawn(found, face, pages, 1.0, program, {}, mode, every=True)
+        boxes = reads.graze_boxes(pages, first, islands.FAINT)
+        second = reads.drawn(found, face, pages, 1.0, program, boxes, mode, every=False)
+    plants = [plant for page in pages for plant in page.plants]
+    readings = second.capture.of(reads.FILE)
+    assert readings
+    for reading in readings:
+        named = {each.element for each in second.dropped[reading.palette]}
+        last = [
+            (plant, grazed)
+            for plant in plants
+            for grazed in [reads.grazed_of(found, plant, 1.0, reading, ())]
+            if grazed.last_row
+        ]
+        assert last, reading.palette
+        assert not {plant.text for plant, _ in last} & named, reading.palette
