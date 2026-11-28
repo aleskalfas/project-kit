@@ -1,7 +1,7 @@
 ---
 id: DEC-080
 title: A page's first screen shows its head, its focal point or its action, and a page one screen holds is judged whole
-status: proposed
+status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
