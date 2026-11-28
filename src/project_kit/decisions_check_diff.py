@@ -259,12 +259,10 @@ class Report:
 def head_records(target_root: Path, commit: str | None = None) -> dict[str, Record]:
     """The records the working tree holds, or the commit `commit` names, read from git
     objects, a record the project receives by sync left out."""
-    tree: _Tree = (
-        working_tree.working_tree(target_root)
-        if commit is None
-        else CommitTree(target_root, commit)
-    )
-    return _own(target_root, _read(tree, decisions_validate.adr_folder(target_root)))
+    adr = decisions_validate.adr_folder(target_root)
+    if commit is None:
+        return _own(target_root, _read(working_tree.working_tree(target_root), adr))
+    return _own(target_root, _read_at(target_root, commit, adr))
 
 
 def _own(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
@@ -284,8 +282,8 @@ def check(
     """Compare the records `head` holds with the branch point `fork`, and the ids they take
     with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report."""
     adr = decisions_validate.adr_folder(target_root)
-    at_fork = _read(CommitTree(target_root, fork), adr)
-    at_tip = _read(CommitTree(target_root, tip), adr) if tip != fork else at_fork
+    at_fork = _read_at(target_root, fork, adr)
+    at_tip = _read_at(target_root, tip, adr) if tip != fork else at_fork
     pairs = pair_records(head, at_fork)
     compared = [
         record
@@ -352,6 +350,12 @@ def read_records(
             continue
         records[rel] = Record(rel, spaces[rel], decisions_validate.record_id_of(text), text)
     return RecordsRead(records, unreadable)
+
+
+def _read_at(target_root: Path, commit: str, adr: str | None) -> dict[str, Record]:
+    """The records `commit` holds, read from git objects (`_read`)."""
+    with CommitTree(target_root, commit) as tree:
+        return _read(tree, adr)
 
 
 def _read(tree: _Tree, adr: str | None) -> dict[str, Record]:

@@ -51,7 +51,10 @@ reader says them (`DefaultBranch.warnings`).
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
+import functools
+import io
 import re
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
@@ -265,14 +268,24 @@ def _load_overlay(target_root: Path) -> dict[str, Any]:
             f"{_OVERLAY_PATH} not found. ADR support requires the agents overlay; see COR-024."
         )
 
-    yaml = YAML(typ="safe")
     try:
-        data = yaml.load(overlay_path)
+        data = copy.deepcopy(_parsed_overlay(overlay_path.read_bytes(), str(overlay_path)))
     except Exception as exc:  # surface any YAML error as a click message
         raise click.ClickException(f"failed to parse {_OVERLAY_PATH}: {exc}") from exc
     if not isinstance(data, dict):
         raise click.ClickException(f"{_OVERLAY_PATH}: expected a mapping at top level.")
-    return data
+    return cast(dict[str, Any], data)
+
+
+@functools.lru_cache(maxsize=16)
+def _parsed_overlay(raw: bytes, name: str) -> Any:
+    """The overlay's text `raw` parsed, kept for the life of the process, keyed on its
+    content: a run resolves the ADR folder once for each record it looks up, and the
+    text is the same each time. A caller copies what it is given before it changes it.
+    Read as the file `name`, so a parse error names its position in it."""
+    stream = io.BytesIO(raw)
+    stream.name = name
+    return YAML(typ="safe").load(stream)
 
 
 def _missing_adr_records() -> click.ClickException:
