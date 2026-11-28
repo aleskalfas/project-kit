@@ -42,6 +42,9 @@ step works today, not what the step is, so nothing else of the step reads an SVG
   and a height in the page's px, and it draws each as an image as wide as the page, at the
   one scale the caller gives (DEC-022 point 7). Handed none, it draws the page whole. What
   it dropped it reads on the whole page, once.
+- **The first screen.** The caller may hand it too the regions of a page's first screen, and
+  it draws each as it draws a band, at the same scale, apart from the page's own images
+  (DEC-080 point 4).
 - **What it is not asked.** A page with no size, or an image past `MOST_PIXELS`, fails here.
   The tool's own failure at such a size takes the process down, which no caller can catch.
 """
@@ -211,11 +214,13 @@ class Image:
 @dataclass(frozen=True)
 class Drawing:
     """A page drawn: an image of the whole page, or of each region handed, in order, and what
-    the tool dropped on the page, and each span it drew in part."""
+    the tool dropped on the page, and each span it drew in part; and an image of each region
+    of its first screen handed, in order, none where none is."""
 
     images: tuple[Image, ...]
     dropped: tuple[Dropped, ...]
     lost: tuple[Lost, ...] = ()
+    screen: tuple[Image, ...] = ()
 
 
 def draw(
@@ -225,12 +230,14 @@ def draw(
     widths: Mapping[str, Sequence[float]],
     *,
     regions: Sequence[tuple[float, float]] = (),
+    screen: Sequence[tuple[float, float]] = (),
 ) -> Drawing:
     """The SVG page `svg` at `scale` image pixels to a px, on the ground: an image of each of
     `regions`, each a top and a height in the page's px, as wide as the page, or one image of
-    the whole page where it holds none. `widths` gives the width the engine measured of each
-    line of each text, by its trace id. Writes the page's faces in `folder`, which the caller
-    removes. Raises ToolFailed."""
+    the whole page where it holds none; and an image of each of `screen`, the regions of its
+    first screen, drawn as `regions` are (DEC-080 point 4). `widths` gives the width the engine
+    measured of each line of each text, by its trace id. Writes the page's faces in `folder`,
+    which the caller removes. Raises ToolFailed."""
     page = _Page(svg, folder, widths)
     if regions:
         images = tuple(
@@ -239,8 +246,11 @@ def draw(
         )
     else:
         images = (page.image(scale),)
+    shown = tuple(
+        page.region(top, height, scale, number) for number, (top, height) in enumerate(screen, 1)
+    )
     dropped, lost = page.read(images[0].width / page.width)
-    return Drawing(images, tuple(dropped), tuple(lost))
+    return Drawing(images, tuple(dropped), tuple(lost), shown)
 
 
 def _pixels(length: float, scale: float) -> int:

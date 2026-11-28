@@ -25,6 +25,15 @@ is read, and none is used up (DEC-016 point 5).
   its own pixels. A page too wide for one image whose smallest text reads is drawn as wide as
   `LONG_EDGE` allows, and the report says its smallest text may not read (`page_scale`,
   `too_wide`). Text drawn to nothing is still read on the whole page, once.
+- **The first screen** (DEC-080). A page of a top whose layouts are its pages' forms and
+  which asks for no height has a screen at each size: as wide as the page, and as tall as the
+  share of that width `SCREEN_SHARES` gives the size (`has_screen`, `screen_height`). Where
+  the page is taller than its screen, the step draws its first screen too, the strip from its
+  top as tall as its screen, at the page's scale, under no forced palette, and in bands where
+  it is too tall for one image, cut as a page's are (`first_screen`). Beside it lie the frames
+  of what it shows, and it takes its page's findings, as a band does. The report lists those
+  images apart from the pages' (`FIRST_SCREENS`), and gives each page that has a screen, at
+  each key, its screen's height and whether it holds the page whole (`SCREENS`).
 - **The HTML renderer's pages.** `viewing_browser` draws each page file as the renderer wrote
   it, in one browser start, its pages at one device scale, the largest any of them asks, as
   far as the widest fits `LONG_EDGE` (`device_scale`). A file holds every key its group gives
@@ -80,6 +89,7 @@ import math
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -175,6 +185,26 @@ BAND_PLACES = 2
 #: then each start well below the one before, even on a page whose tallest line is as tall
 #: as a band.
 MOST_OVERLAP = 1 / 4
+
+#: How tall a page's screen is at each size, as a share of the page's width: the words of
+#: `RS-GRAPHIC-001`, which a test holds these to (DEC-080 point 1).
+SCREEN_SHARES = {
+    "desktop": Fraction(9, 16),
+    "projector": Fraction(9, 16),
+    "tablet": Fraction(5, 4),
+    "phone": Fraction(16, 9),
+}
+
+#: The size whose share a page takes where it is drawn at no size, or at a size
+#: `SCREEN_SHARES` gives none (DEC-080 point 1).
+SCREEN_DEFAULT = "desktop"
+
+#: The field of the frames of an image of a page's first screen, given and true there alone;
+#: the report's list of those images, kept apart from `images`, so that a band there is a
+#: page's alone; and its list of the screens of the pages drawn (DEC-080 point 4).
+FIRST_SCREEN = "first-screen"
+FIRST_SCREENS = "first-screens"
+SCREENS = "screens"
 
 #: The name a build pipeline keeps a commit's drawings under, and the page that says how one
 #: draws them and how they are fetched (DEC-024 point 5).
@@ -490,9 +520,10 @@ _Shown = Mapping[tuple[str, str], tuple[Mapping[str, Any], list[int]]]
 class _PageFile:
     """A page file a run draws: its name, its language, the keys it holds, the first naming
     it, the renderer's bytes, its scene with the numbers of the pages drawn of it, the device
-    scale they share, the regions of each page drawn, by its number, each key drawn out of
-    it with its signals, in the order of its keys, and the key each forced palette shows, by
-    the palette's name, none where the run asks for none."""
+    scale they share, the regions of each page drawn, by its number, the regions of the first
+    screen of each page drawn, by its number, none where it has no image of its own (DEC-080
+    point 4), each key drawn out of it with its signals, in the order of its keys, and the key
+    each forced palette shows, by the palette's name, none where the run asks for none."""
 
     name: str
     language: str
@@ -502,6 +533,7 @@ class _PageFile:
     numbers: list[int]
     scale: float
     bands: Mapping[int, tuple[Region, ...]]
+    screens: Mapping[int, tuple[Region, ...]]
     modes: Mapping[str, Mapping[str, str]]
     forced: Mapping[str, str] = field(default_factory=dict[str, str])
 
@@ -539,9 +571,25 @@ def _through_a_browser(
             )
             for palette in (viewing_browser.PALETTES if wanted.forced else ())
         }
+        screens = {}
+        for number in numbers:
+            heights = [made.screen(scene, language, key, number) for key in modes]
+            height = heights[0] if heights else None
+            page = every[number - 1]
+            screens[number] = () if height is None else first_screen(page, scale, height)
         planned.append(
             _PageFile(
-                name, language, held, drawn.document, scene, numbers, scale, regions, modes, forced
+                name,
+                language,
+                held,
+                drawn.document,
+                scene,
+                numbers,
+                scale,
+                regions,
+                screens,
+                modes,
+                forced,
             )
         )
         made.page_file(language, held, name, drawn.document)
@@ -581,7 +629,14 @@ def _drawn(
     file = folder / planned.name
     file.write_bytes(planned.document)
     every = pages_of(planned.scene)
-    pages = [browser_page(every[number - 1], planned.bands[number]) for number in planned.numbers]
+    pages = [
+        browser_page(
+            every[number - 1],
+            planned.bands[number],
+            () if forced else planned.screens.get(number, ()),
+        )
+        for number in planned.numbers
+    ]
     signals = signals_read(seam.declaration(HTML, seam.RENDERER), HTML)
     if forced:
         return viewing_browser.draw_forced(
@@ -639,10 +694,13 @@ def key_shown(
     return found
 
 
-def browser_page(page: Mapping[str, Any], regions: Sequence[Region] = ()) -> viewing_browser.Page:
+def browser_page(
+    page: Mapping[str, Any], regions: Sequence[Region] = (), screen: Sequence[Region] = ()
+) -> viewing_browser.Page:
     """`page` as the browser's reads take it: its trace id and size, each of its texts in the
-    tree's order, with the spans of each line, and the bands among `regions` it is drawn in,
-    none where one image shows it whole."""
+    tree's order, with the spans of each line, the bands among `regions` it is drawn in, none
+    where one image shows it whole, and the regions of its first screen `screen` is drawn in,
+    none where it takes no image of its own (DEC-080 point 4)."""
     texts = tuple(
         viewing_browser.Text(
             element["id"],
@@ -655,7 +713,8 @@ def browser_page(page: Mapping[str, Any], regions: Sequence[Region] = ()) -> vie
         if element.get("type") == "text"
     )
     width, height = float(page["width"]), float(page["height"])
-    return viewing_browser.Page(page["id"], width, height, texts, _handed(regions))
+    shown = tuple((top, tall) for top, tall in screen)
+    return viewing_browser.Page(page["id"], width, height, texts, _handed(regions), shown)
 
 
 def _refuse_a_size(
@@ -704,12 +763,39 @@ class _Made:
         self.stop: dict[str, Any] | None = None
         self.page_files: list[dict[str, Any]] = []
         self.images: list[dict[str, Any]] = []
+        self.first_screens: list[dict[str, Any]] = []
         self.words: list[dict[str, Any]] = []
         self.dropped: list[dict[str, Any]] = []
         self.otherwise: list[dict[str, Any]] = []
         self.profiles: list[dict[str, Any]] = []
         self.refused: list[dict[str, Any]] = []
         self.losses: list[dict[str, Any]] = []
+        self.screens: list[dict[str, Any]] = []
+        self._screened: bool | None = None
+
+    def screen(
+        self, scene: Mapping[str, Any], language: str, key: str, number: int
+    ) -> float | None:
+        """The height of the screen of page `number` of `scene` in the key `key`, entered in
+        the report's list of screens, or None where the page has no screen (DEC-080 points 1
+        and 4)."""
+        if self._screened is None:
+            self._screened = has_screen(self.project)
+        if not self._screened:
+            return None
+        page = pages_of(scene)[number - 1]
+        height = screen_height(page, self.project.size_of(self.project.size_key(key)))
+        self.screens.append(
+            {
+                "language": language,
+                "key": key,
+                "page": page["id"],
+                "number": number,
+                "height": height,
+                "holds-whole": holds_whole(page, height),
+            }
+        )
+        return height
 
     def add(
         self,
@@ -728,6 +814,8 @@ class _Made:
         at = {"language": language, "key": key, "page": page["id"]}
         drawn_at = page_scale(page)
         regions = bands(page, drawn_at)
+        screen = self.screen(scene, language, key, number)
+        screened = () if screen is None else first_screen(page, drawn_at, screen)
         try:
             image = viewing_tool.draw(
                 drawn.pages[number - 1].svg,
@@ -735,6 +823,7 @@ class _Made:
                 faces,
                 line_widths(page),
                 regions=_handed(regions),
+                screen=tuple((top, height) for top, height in screened),
             )
         except viewing_tool.ToolFailed as exc:
             raise _cannot_draw(self.project, page, "the tool", str(exc)) from exc
@@ -743,6 +832,20 @@ class _Made:
             self._image(
                 scene, language, key, number, each.image, each.width, each.height, band, narrow
             )
+        if screened:
+            for band, each in zip(_numbered(screened), image.screen, strict=True):
+                self._image(
+                    scene,
+                    language,
+                    key,
+                    number,
+                    each.image,
+                    each.width,
+                    each.height,
+                    band,
+                    narrow,
+                    first=screened[0],
+                )
         self.dropped.extend(
             {
                 **at,
@@ -793,7 +896,8 @@ class _Made:
         numbers = {every[number - 1]["id"]: number for number in planned.numbers}
         for image in shown.images:
             number = numbers[image.page]
-            regions = _numbered(planned.bands[number])
+            screen = planned.screens.get(number, ()) if image.screen else ()
+            regions = _numbered(screen or planned.bands[number])
             self._image(
                 planned.scene,
                 planned.language,
@@ -805,6 +909,7 @@ class _Made:
                 regions[image.band - 1] if image.band else None,
                 too_wide(every[number - 1], planned.scale),
                 shown.palette,
+                screen[0] if screen else None,
             )
         where = {"language": planned.language, "key": key, **self._forced_in(shown.palette)}
         read = shown.read
@@ -867,32 +972,39 @@ class _Made:
         band: _Band | None = None,
         narrow: bool = False,
         palette: str = "",
+        first: Region | None = None,
     ) -> None:
         """One page's image, or one band's, its frames, and its entry in the report. `narrow`
         says the page is too wide for its smallest text to read (DEC-022 point 7). An image
-        under the forced palette `palette` lies in that palette's folder (DEC-027 point 5)."""
+        under the forced palette `palette` lies in that palette's folder (DEC-027 point 5).
+        Given `first`, the strip its first screen's first image shows, it is an image of the
+        page's first screen, or of a band of it, numbered among that screen's (DEC-080 point
+        4)."""
         piece = self.project.piece.name
         every = pages_of(scene)
         page = every[number - 1]
         at = {"language": language, "key": key, "page": page["id"], **self._forced_in(palette)}
         stem = f"{piece}.{language}.{key}" + (f".{number}" if len(every) > 1 else "")
+        stem += f".{FIRST_SCREEN}" if first else ""
         stem += f".band-{band.number}" if band else ""
         stem = f"{FORCED_FOLDER.format(palette)}/{stem}" if palette else stem
         held = {"band": band.said()} if band else {}
+        region = band.region if band else first
         self.files[f"{stem}.png"] = image
         self.files[f"{stem}.frames.json"] = _json(
             {
                 **at,
                 "number": number,
+                **({FIRST_SCREEN: True} if first else {}),
                 **held,
                 "image": f"{stem}.png",
                 "pixels": {"width": width, "height": height},
                 "lock": self.project.lock,
-                "elements": frames(page, width, height, band.region if band else None),
+                "elements": frames(page, width, height, region),
             }
         )
         ground = draws_ground(page, pl.colours_at(self.document, key, scene))
-        self.images.append(
+        (self.first_screens if first else self.images).append(
             {
                 **at,
                 "number": number,
@@ -975,6 +1087,8 @@ class _Made:
         }
         if self.renderer == SVG:
             report.update(images=self.images, dropped=self.dropped)
+            report[FIRST_SCREENS] = self.first_screens
+            report[SCREENS] = self.screens
             report["losses"] = self.losses
             report["drawn-otherwise"] = self.otherwise
             report["profiles"] = self.profiles
@@ -988,6 +1102,8 @@ class _Made:
         report["stopped"] = self.stop
         report["page-files"] = self.page_files
         report.update(images=self.images, words=self.words, dropped=self.dropped)
+        report[FIRST_SCREENS] = self.first_screens
+        report[SCREENS] = self.screens
         report["losses"] = self.losses
         report["drawn-otherwise"] = self.otherwise
         report["refused"] = self.refused
@@ -1002,7 +1118,7 @@ class _Made:
         reaching = [check for check in checks.SCENE_CHECKS if check.reach is not None]
         reading = checks.Reading(self.project.held)
         given: dict[int, set[str]] = {}
-        for image in self.images:
+        for image in (*self.images, *self.first_screens):
             held: list[dict[str, Any]] = []
             for index, each in enumerate(self.found.found):
                 key = _holds_on(self.project, each, image)
@@ -1263,9 +1379,11 @@ def too_wide(page: Mapping[str, Any], scale: float) -> bool:
     return smallest is not None and round(smallest * scale, 6) < SMALLEST_TEXT
 
 
-def bands(page: Mapping[str, Any], scale: float) -> tuple[Region, ...]:
+def bands(page: Mapping[str, Any], scale: float, height: float | None = None) -> tuple[Region, ...]:
     """The regions of `page` an image each shows at `scale` pixels to a px, top to bottom: the
-    whole page, where its height fits `LONG_EDGE`, or else its bands (DEC-022 point 7).
+    whole page, where its height fits `LONG_EDGE`, or else its bands (DEC-022 point 7). Given
+    a `height`, the strip of the page from its top as tall as that, such as its first screen,
+    whole or in bands, cut as the page's are (DEC-080 point 4).
 
     Each band is as wide as the page, and as tall as `LONG_EDGE` allows at most. The bands are
     of about one height, so none is a sliver. Each overlaps the next by the page's tallest
@@ -1273,7 +1391,7 @@ def bands(page: Mapping[str, Any], scale: float) -> tuple[Region, ...]:
     ends where the overlap holds a gap between elements, in the middle of the lowest gap
     there, and at the overlap's bottom otherwise. A gap is a strip no element's frame covers,
     but a page's ground."""
-    height = float(page["height"])
+    height = float(page["height"]) if height is None else height
     if height <= 0 or pixels(height, scale) <= LONG_EDGE:
         return (Region(0.0, height),)
     most = _floored(LONG_EDGE / scale)
@@ -1290,6 +1408,47 @@ def bands(page: Mapping[str, Any], scale: float) -> tuple[Region, ...]:
         top = max(_floored(cut - overlap), top + 10**-BAND_PLACES)
     found.append(Region(top, round(height - top, BAND_PLACES)))
     return tuple(found)
+
+
+def has_screen(project: pl.Project) -> bool:
+    """Whether the pages of `project`'s piece have a screen (DEC-080 point 1): its top's
+    layouts are its pages' forms, and it asks for no height, by a formula or through its
+    physical size, so each page is as tall as its lowest part, as a site's is (DEC-022 point
+    3). The files tell it, whichever renderer draws the pages: a page alone, and a page of a
+    top that asks for a height, such as a deck's slide, have none."""
+    size = project.size_keys[0]
+    ctx = layout.Context(
+        project.env.at(size),
+        project.piece.languages[0],
+        project.piece.stand_ins,
+        pl.sizes_at(project.scope.axes, size),
+    )
+    top = ctx.component(project.piece.top)
+    return top is not None and top.forms and not top.asks_for("height")
+
+
+def screen_height(page: Mapping[str, Any], size: str | None) -> float:
+    """How tall the screen of `page` is, drawn at the size `size`, in its px: the share of its
+    width `SCREEN_SHARES` gives the size, or `SCREEN_DEFAULT`'s where it gives none, or where
+    `size` is None, the page drawn at no size (DEC-080 point 1)."""
+    share = SCREEN_SHARES.get(size or SCREEN_DEFAULT, SCREEN_SHARES[SCREEN_DEFAULT])
+    return round(float(page["width"]) * share, BAND_PLACES)
+
+
+def holds_whole(page: Mapping[str, Any], screen: float) -> bool:
+    """Whether a screen `screen` px tall holds `page` whole, so a reader sees it at once: the
+    line is the screen's height, with no margin (DEC-080 point 1)."""
+    return round(float(page["height"]), BAND_PLACES) <= screen
+
+
+def first_screen(page: Mapping[str, Any], scale: float, screen: float) -> tuple[Region, ...]:
+    """The regions an image each shows of the first screen of `page`, `screen` px tall, at
+    `scale` pixels to a px, the page's own: the strip whole where it fits `LONG_EDGE`, and its
+    bands otherwise, cut as the page's are (DEC-080 point 4). None where the screen holds the
+    page whole, since the page's own image shows its first screen."""
+    if holds_whole(page, screen):
+        return ()
+    return bands(page, scale, screen)
 
 
 def _floored(length: float) -> float:

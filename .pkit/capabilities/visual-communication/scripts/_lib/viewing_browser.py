@@ -20,6 +20,8 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
 - **Regions.** A page the caller hands with regions of its height, its bands, is drawn as an
   image of each, as wide as the page, in order (DEC-022 point 7). The reads read the whole
   page, once.
+- **The first screen.** A page the caller hands with the regions of its first screen is drawn
+  too as an image of each, after its own, as its bands are (DEC-080 point 4).
 - **Each mode in that one start.** The caller names the reader's signals the file reads, each
   with the values it may take, and the signals of each mode to draw, each a set of CSS media
   features such as `prefers-color-scheme: dark`. The module knows no axis. It opens the file
@@ -508,26 +510,31 @@ class Text:
 
 @dataclass(frozen=True)
 class Page:
-    """A page wanted of the file: its trace id, its size in px, its texts, and the regions of
-    its height to draw, each a top and a height in its px, none where it is drawn whole."""
+    """A page wanted of the file: its trace id, its size in px, its texts, the regions of its
+    height to draw, each a top and a height in its px, none where it is drawn whole, and the
+    regions of its first screen to draw, none where it takes no image of its own (DEC-080
+    point 4)."""
 
     id: str
     width: float
     height: float
     texts: tuple[Text, ...]
     regions: tuple[tuple[float, float], ...] = ()
+    screen: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
 class Image:
-    """A page drawn: its trace id, the PNG file's bytes, its size in pixels, and the number of
-    the region it shows, from 1, or 0 where it shows the page whole."""
+    """A page drawn: its trace id, the PNG file's bytes, its size in pixels, the number of the
+    region it shows, from 1, or 0 where it shows the page whole, or its first screen whole,
+    and whether it shows the page's first screen, the region numbered among that screen's."""
 
     page: str
     image: bytes
     width: int
     height: int
     band: int = 0
+    screen: bool = False
 
 
 @dataclass(frozen=True)
@@ -789,21 +796,34 @@ def _found(started: _Started, pages: Sequence[Page]) -> list[Mapping[str, Any]]:
 
 def _images(started: _Started, page: Page, held: Mapping[str, Any]) -> Iterator[Image]:
     """The images of `page`, which the document holds as `held`: one of the whole page, or one
-    of each of its regions, each as wide as the page (DEC-022 point 7)."""
+    of each of its regions, each as wide as the page (DEC-022 point 7); then one of each region
+    of its first screen, numbered among them where they are more than one (DEC-080 point 4)."""
     if not page.regions:
         yield _image(started, held, {side: held[side] for side in ("x", "y", "width", "height")})
-        return
     for number, (top, height) in enumerate(page.regions, 1):
-        clip = {"x": held["x"], "y": held["y"] + top, "width": held["width"], "height": height}
-        yield _image(started, held, clip, number)
+        yield _image(started, held, _strip(held, top, height), number)
+    many = len(page.screen) > 1
+    for number, (top, height) in enumerate(page.screen, 1):
+        yield _image(started, held, _strip(held, top, height), number if many else 0, screen=True)
+
+
+def _strip(held: Mapping[str, Any], top: float, height: float) -> dict[str, float]:
+    """The clip of a strip of the page the document holds as `held`, from `top` down `height`
+    px, as wide as the page."""
+    return {"x": held["x"], "y": held["y"] + top, "width": held["width"], "height": height}
 
 
 def _image(
-    started: _Started, held: Mapping[str, Any], clip: Mapping[str, float], band: int = 0
+    started: _Started,
+    held: Mapping[str, Any],
+    clip: Mapping[str, float],
+    band: int = 0,
+    *,
+    screen: bool = False,
 ) -> Image:
     picture = started.picture(clip)
     width, height = struct.unpack(">II", picture[PNG_SIZE])
-    return Image(held["id"], picture, width, height, band)
+    return Image(held["id"], picture, width, height, band, screen)
 
 
 def _read(started: _Started, pages: Sequence[Page], found: Sequence[Mapping[str, Any]]) -> Read:
