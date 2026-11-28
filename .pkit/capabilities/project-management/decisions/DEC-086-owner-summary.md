@@ -1,7 +1,7 @@
 ---
 id: DEC-086
 title: Listings read an issue's owner from a summary, and each write on one issue reads its latest comments
-status: proposed
+status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
