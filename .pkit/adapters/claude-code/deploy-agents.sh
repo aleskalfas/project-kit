@@ -52,10 +52,6 @@
 #   (`storyboard.md`, COR-016) is rewritten to its project-root-relative source
 #   path in the resolved file — in `storyboards:` and where the body cites it —
 #   so the deployed copy, which lives in `.claude/agents/`, still resolves it.
-# - A resolved body opens with the paths the overlay gives each category the
-#   definition names (#1731): Claude Code gives a running agent the body as its
-#   prompt, and no line of the front matter. The resolver adds them, and no line
-#   for a category the overlay gives no path.
 # - Every resolved body ends with the adapter's workspace sentence (#2026):
 #   the session scratch directory the harness's environment note names is
 #   replaced by `.agent-workspace/`. The resolver adds it.

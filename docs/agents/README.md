@@ -99,25 +99,26 @@ $ grep -A2 "^owns:" .claude/agents/architect.md
 owns:
   - design/
   - docs/architecture/decisions/
-$ grep -A3 "^The project's agents overlay" .claude/agents/architect.md
-The project's agents overlay gives these paths for the categories this text names in angle brackets:
-
-- `<architecture-docs>`: `design/`
-- `<adr-records>`: `docs/architecture/decisions/`
+$ grep -o "The placeholders resolve via [^ ]*" .claude/agents/architect.md
+The placeholders resolve via `.pkit/agents/project/overlay.yaml`
 ```
 
 What the output proves:
 
 - **Skipped while unset.** With no path for `architecture-docs`, `pkit agents` lists the architect as skipped, with the category it lacks. It lists each definition with the model and effort it runs at too. The sync skips the architect rather than deploy it with the placeholder, and leaves the copy an earlier deploy wrote as it was.
 - **Deployed with your paths.** Once the overlay names `design/`, the sync deploys the architect again to `.claude/agents/`, where Claude Code reads it. Its front matter there owns `design/` in place of `<architecture-docs>` ([the reference, "Adopter overlay"](../../.pkit/agents/README.md#adopter-overlay)).
-- **The body opens with your paths.** Claude Code gives a running agent its definition's body, and none of the front matter. So the deploy lists there the paths behind each placeholder, and the body's text keeps the placeholders ([the reference, "Deploy mechanics"](../../.pkit/agents/README.md#deploy-mechanics)).
+- **The body sends it to the overlay.** The deploy fills the front matter alone, so the architect's body tells it where to find the paths behind its placeholders.
 
 > [!WARNING]
 > Only an agent's definition holds it to its role. Nothing at run time stops an agent from editing outside the paths it owns. To refuse an agent a command, deny it in the permission model ([the permissions guide, "Deny something to one agent"](../permissions/README.md#deny-something-to-one-agent)).
 
 ### Compared with subagent files you write by hand
 
-Without agent definitions, you write Claude Code's subagent files in `.claude/agents/` yourself. That is better on two points, as the table marks: setup, and how soon an edit reaches the harness.
+Without agent definitions, you write Claude Code's subagent files in `.claude/agents/` yourself. That is better on three points, as the table marks:
+
+- setup
+- how soon an edit reaches the harness
+- the paths an agent's instructions name
 
 **Agent definitions add reviewers ready to dispatch, your paths apart from a shared role, and checks, as [the fence above](#what-agent-definitions-do-instead) and the tasks prove:**
 
@@ -126,7 +127,7 @@ Without agent definitions, you write Claude Code's subagent files in `.claude/ag
 | A role your sessions can dispatch | ✅ Claude Code loads each file | ✅ The same, from the deployed copy |
 | Reviewers to challenge a draft and check a diff | ❌ You write each one | ✅ Four ship, and the architect beside them |
 | A shared role with your project's paths | ❌ You edit the role's file in each project | ✅ The overlay names the paths, and the role stays as shipped |
-| Your paths in the agent's instructions | ✅ The file holds them as you wrote them | ✅ The body opens with them, and its text keeps each placeholder |
+| Your paths in the agent's instructions | ✅ The file holds them as you wrote them | ❌ The body keeps each placeholder, and sends the agent to the overlay |
 | A role whose paths are missing | ❌ It runs with whatever paths its file names | ✅ The deploy skips it, and says how to set them |
 | A body that cites only what its front matter declares | ❌ Nothing checks it | ✅ `pkit refs validate` fails the definition |
 | A scripted dialogue designed before the role | ❌ Kept wherever you choose | ✅ A storyboard stamped beside the definition |
@@ -252,7 +253,7 @@ Turn recurring work into a definition of your own, and design its dialogue as a 
    - when to delegate to the agent
    - what it reads
    - which paths it owns
-6. **Write your paths as they are.** The body keeps whatever it names. Name a path by a category, such as `<release-notes>`, only where another project or several agents share the definition's paths. Then name the category's paths in the overlay, and the deploy lists them where the body opens.
+6. **Write your paths as they are.** The body keeps whatever it names. Name a path by a category, such as `<release-notes>`, only where another project or several agents share the definition's paths. Then name the category's paths in the overlay, and have the body send the agent there, as the architect's does.
 7. **Set its tools.** The stamp grants `Read`, `Glob`, `Grep` and `Bash`, and Claude Code gives the agent only those its `tools:` list names. Keep only the tools the role needs, and `Read` where it has a storyboard.
    - **Every tool but a few:** name those few in `withheld:`, in place of `tools:` and never beside it.
    - **An agent that must lack a tool,** such as a reviewer that must change no file, is granted its tools. A withheld list gives every tool it does not name, one a later release of Claude Code adds among them.

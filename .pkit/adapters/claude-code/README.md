@@ -47,7 +47,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── deploy-skills.sh                   # creates .claude/skills/ symlinks pointing back at .pkit/skills/
 ├── deploy-agents.sh                   # writes resolved agent copies into .claude/agents/
 ├── undeploy-capability.sh             # removes one capability's deployed skills from .claude/
-├── _resolve_agent.py                  # resolves one agent: overlay placeholders, model and effort, tool access, storyboard paths, the overlay's paths in the body, the workspace sentence
+├── _resolve_agent.py                  # resolves one agent: overlay placeholders, model and effort, tool access, storyboard paths, the workspace sentence
 ├── run-agent.py                       # the agent runner: starts one agent in Claude Code for `pkit agents run`
 ├── probe-confined-run.py              # the probe of the runner's confined form; a person runs it, never a test
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
@@ -130,7 +130,7 @@ A listed skill whose canonical file doesn't resolve — most commonly a composit
 
 ### `deploy-agents.sh`
 
-Writes each kit-shipped agent as a **resolved copy** at `.claude/agents/<name>.md` — copies, not symlinks, because the source carries overlay placeholders the deploy substitutes (the agents README, "Deploy mechanics"). `_resolve_agent.py` resolves one agent: it substitutes the `<category>` placeholders from `.pkit/agents/project/overlay.yaml` and carries the agent's execution policy into the deployed front matter. The resolver opens the agent's body with the overlay's paths ("The overlay's paths in the body" below), and ends it with the workspace sentence (*The agent workspace* below).
+Writes each kit-shipped agent as a **resolved copy** at `.claude/agents/<name>.md` — copies, not symlinks, because the source carries overlay placeholders the deploy substitutes (the agents README, "Deploy mechanics"). `_resolve_agent.py` resolves one agent: it substitutes the `<category>` placeholders from `.pkit/agents/project/overlay.yaml` and carries the agent's execution policy into the deployed front matter. The resolver ends the agent's body with the workspace sentence (*The agent workspace* below).
 
 **Which definition is the agent** ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md)). The deploy keeps no order of its own. The resolver's `--plan` entry asks the agents area's picker, `.pkit/agents/definition_source.py`, which definition of each name is the agent, and the deploy writes that one: the project's, else an installed capability's, the one the project chose, else the first by name in code-point order, else core's. The agents README, "Name-collision precedence", states the rules.
 
@@ -158,18 +158,6 @@ An agent refused for its tool access is not deployed. The deploy prints it `skip
 **Precedence with `review-pr --effort`.** A run-time effort resolved by `review-pr` (the project-management capability's `--effort` flag, `PKIT_REVIEW_AGENT_EFFORT`, or `review.agents.effort`) wins over the agent's deployed `effort:` — a run-time knob over a declaration. `review-pr` passes the value to the reviewer's run, and the agent runner (`run-agent.py`, below) passes it as the reviewer session's `--effort`, the harness's session-level setting (the same shape by which a `--model` flag wins over an `--agent`'s `model:`). When `review-pr` resolves none it passes nothing, and the deployed value applies.
 
 **Storyboard references** (#1101). An agent that drives scripted scenarios declares its storyboards (COR-016) in `storyboards:` and cites them in its body. The source names a storyboard by its bare sibling filename (`storyboard.md`), which stays right wherever the agent's folder lives — core, project or a capability. The deployed copy lives in `.claude/agents/`, where that name resolves to nothing, so the resolver rewrites each entry naming a file beside the source to the storyboard's project-root-relative source path, in the list and wherever the body cites the entry as a whole path; the runtime reads the storyboard from there with its `Read` tool. An entry already written as a source path deploys unchanged. The convention is stated in the agents reference's `storyboards.md`, "Frontmatter declaration".
-
-**The overlay's paths in the body** (#1731). Claude Code gives a running agent its definition's body as its prompt, and no line of its front matter. This was seen in Claude Code 2.1.332 on macOS, in a deployed `software-engineer` that a session dispatched: its prompt held the copy's body, down to the workspace sentence, and none of the paths its front matter held under `reads.patterns`. So a path the deploy writes into the front matter alone never reaches the agent. The resolver therefore opens the body with one fixed line, and under it one list item for each category the definition names that the overlay gives a path:
-
-```markdown
-The project's agents overlay gives these paths for the categories this text names in angle brackets:
-
-- `<project-conventions>`: `docs/conventions.md`, `docs/style/`
-```
-
-The body keeps each placeholder as its author wrote it, and the opening is where the agent reads what each one stands for. The paths are the ones the front matter holds, an agent's own override among them. The confined runner passes the same body as the run's prompt ("The agent runner" below), so a confined run reads them there too.
-
-A category the overlay gives no path gets no item, and a body with no item gets no opening. For an optional read, that is one body for four states of the overlay: no overlay file, a category it leaves out, a bare key, and an empty list. So the copy states none of them. An agent can tell that its overlay names nothing for a category only by the item its body lacks, and only in a copy this resolver wrote.
 
 ### `undeploy-capability.sh`
 

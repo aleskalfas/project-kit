@@ -124,10 +124,10 @@ def test_deploy_resolves_overlay_default_categories(mock_kit: Path) -> None:
 
     result = _run_deploy(mock_kit)
     assert result.returncode == 0, result.stderr
-    front_matter = _front_matter(mock_kit / ".claude" / "agents" / "test-agent.md")
-    assert "- src/foo/" in front_matter
-    assert "- lib/foo/" in front_matter
-    assert "<code-paths>" not in front_matter
+    content = (mock_kit / ".claude" / "agents" / "test-agent.md").read_text()
+    assert "- src/foo/" in content
+    assert "- lib/foo/" in content
+    assert "<code-paths>" not in content
 
 
 def test_deploy_per_agent_override_replaces_default(mock_kit: Path) -> None:
@@ -927,136 +927,6 @@ def test_deploy_adds_the_workspace_sentence_once_to_a_body_that_holds_it(
     _run_deploy(mock_kit)
     deployed = (mock_kit / ".claude" / "agents" / "already.md").read_text()
     assert deployed.count(WORKSPACE_NOTE) == 1
-
-
-# --- the overlay's paths, where a running agent reads them (#1731) -------------
-#
-# Claude Code gives a running agent its definition's body as its prompt, and no
-# line of the front matter. So a path the deploy writes into the front matter
-# alone never reaches the agent, and the deploy opens the body with it too.
-OVERLAY_PATHS_LEAD = (
-    "The project's agents overlay gives these paths for the categories this text names "
-    "in angle brackets:"
-)
-
-CONVENTIONS_READER_BODY = "\n# Producer\n\nRead the corpus at `<project-conventions>`.\n"
-
-
-def _conventions_reader(root: Path, name: str = "producer") -> None:
-    """An agent that names `<project-conventions>` as an optional read, and cites it."""
-    _write_agent(
-        root,
-        "core",
-        name,
-        f"---\nname: {name}\ndescription: Test.\n"
-        f"reads:\n  patterns:\n    - <project-conventions>\n---\n{CONVENTIONS_READER_BODY}",
-    )
-
-
-def _deployed_body(copy: Path) -> str:
-    """The body of the deployed copy at *copy*: what the harness gives the agent."""
-    return copy.read_text(encoding="utf-8").split("---\n", 2)[2]
-
-
-def test_a_deployed_body_opens_with_the_paths_the_overlay_names(mock_kit: Path) -> None:
-    """A running agent reaches the corpus its overlay names: its body, which is all of
-    its definition it is given, opens with the corpus's paths."""
-    _conventions_reader(mock_kit)
-    _overlay(mock_kit, "project-conventions:\n  - docs/conventions.md\n  - docs/style/\n")
-
-    result = _run_deploy(mock_kit)
-    assert result.returncode == 0, result.stderr
-    body = _deployed_body(mock_kit / ".claude" / "agents" / "producer.md")
-    assert body.startswith(
-        f"\n{OVERLAY_PATHS_LEAD}\n\n"
-        "- `<project-conventions>`: `docs/conventions.md`, `docs/style/`\n\n"
-        "# Producer\n"
-    )
-    # The body keeps the placeholder where its author wrote it.
-    assert "Read the corpus at `<project-conventions>`." in body
-    second = _run_deploy(mock_kit)
-    assert "exists" in second.stdout and "updated" not in second.stdout
-
-
-@pytest.mark.parametrize(
-    "overlay",
-    [None, "code-paths:\n  - src/\n", "project-conventions:\n", "project-conventions: []\n"],
-    ids=["no overlay", "category absent", "category bare", "category empty"],
-)
-def test_a_deployed_body_says_nothing_of_a_category_with_no_path(
-    mock_kit: Path, overlay: str | None
-) -> None:
-    """Whether a running agent can tell that its overlay names no corpus: only by a
-    line its body lacks. The copy is the same in every such state, and states none."""
-    _conventions_reader(mock_kit)
-    if overlay is not None:
-        _overlay(mock_kit, overlay)
-
-    result = _run_deploy(mock_kit)
-    assert result.returncode == 0, result.stderr
-    body = _deployed_body(mock_kit / ".claude" / "agents" / "producer.md")
-    assert body == f"{CONVENTIONS_READER_BODY}\n{WORKSPACE_NOTE}\n"
-
-
-def test_a_deployed_body_opens_with_the_agents_own_override(mock_kit: Path) -> None:
-    _conventions_reader(mock_kit)
-    _overlay(
-        mock_kit,
-        "project-conventions:\n  - docs/conventions.md\n"
-        "overrides:\n  producer:\n    project-conventions:\n      - docs/producer.md\n",
-    )
-
-    result = _run_deploy(mock_kit)
-    assert result.returncode == 0, result.stderr
-    body = _deployed_body(mock_kit / ".claude" / "agents" / "producer.md")
-    assert "- `<project-conventions>`: `docs/producer.md`\n" in body
-    assert "docs/conventions.md" not in body
-
-
-def test_a_deployed_body_lists_each_category_with_a_path_and_no_other(mock_kit: Path) -> None:
-    _write_agent(
-        mock_kit,
-        "core",
-        "builder",
-        "---\nname: builder\ndescription: Test.\nowns:\n  - <code-paths>\n"
-        "reads:\n  patterns:\n    - <project-conventions>\n    - <style-notes>\n---\n\n# Builder\n",
-    )
-    _overlay(mock_kit, "style-notes:\n  - docs/style.md\ncode-paths:\n  - src/\n  - lib/\n")
-
-    result = _run_deploy(mock_kit)
-    assert result.returncode == 0, result.stderr
-    body = _deployed_body(mock_kit / ".claude" / "agents" / "builder.md")
-    assert body.startswith(
-        f"\n{OVERLAY_PATHS_LEAD}\n\n"
-        "- `<code-paths>`: `src/`, `lib/`\n"
-        "- `<style-notes>`: `docs/style.md`\n\n"
-        "# Builder\n"
-    )
-    assert "project-conventions" not in body
-
-
-def test_committed_copies_give_each_conventions_reader_the_corpus_the_overlay_names() -> None:
-    """project-kit's own deployed agents that read the conventions corpus are given its
-    paths where a running agent reads them."""
-    from ruamel.yaml import YAML
-
-    overlay_file = SOURCE_REPO / ".pkit" / "agents" / "project" / "overlay.yaml"
-    overlay = YAML(typ="safe").load(overlay_file.read_text(encoding="utf-8"))
-    readers = [
-        copy
-        for copy in sorted((SOURCE_REPO / ".claude" / "agents").glob("*.md"))
-        if "`<project-conventions>`" in _deployed_body(copy)
-    ]
-    assert readers, "no deployed agent names the conventions corpus — the check has nothing to hold"
-    for copy in readers:
-        own = (overlay.get("overrides") or {}).get(copy.stem) or {}
-        corpus = own.get("project-conventions", overlay["project-conventions"])
-        line = "- `<project-conventions>`: " + ", ".join(f"`{path}`" for path in corpus)
-        body = _deployed_body(copy)
-        assert body.startswith(f"\n{OVERLAY_PATHS_LEAD}\n"), copy.name
-        assert f"{line}\n" in body, copy.name
-        for path in corpus:
-            assert (SOURCE_REPO / path).exists(), f"{copy.name}: {path} does not resolve"
 
 
 def test_deploy_skips_existing_user_content_without_marker(mock_kit: Path) -> None:

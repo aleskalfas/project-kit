@@ -1,7 +1,0 @@
-component: software-engineering
-kind: none
-body: >
-  Internal. The reference's "The conventions corpus" says where a deployed
-  agent reads the corpus's paths: listed where its text opens, as the Claude
-  Code adapter now deploys it (#1731). No file of the capability but its
-  README changes, and nothing you run in it changes.

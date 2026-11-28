@@ -51,7 +51,6 @@ DECLARATION = ADAPTER / "tool-access.json"
 READER = REPO_ROOT / ".pkit" / "agents" / "tool_access.py"
 PICKER = REPO_ROOT / ".pkit" / "agents" / "definition_source.py"
 RECORDS_READER = REPO_ROOT / ".pkit" / "lifecycle" / "capability_records.py"
-OWNERSHIP = REPO_ROOT / ".pkit" / "lifecycle" / "ownership.py"
 PROBE = ADAPTER / "probe-confined-run.py"
 REFS = REPO_ROOT / "src" / "project_kit" / "refs.py"
 
@@ -958,45 +957,6 @@ def test_the_deploys_drop_of_a_model_refuses_the_run(runner: ModuleType, tmp_pat
         runner.checked_definition(
             tmp_path, "probe", None, adapter / "_resolve_agent.py", dict(os.environ)
         )
-
-
-@_needs_uv
-def test_the_overlays_paths_reach_a_run_in_its_prompt_alone(
-    runner: ModuleType, tmp_path: Path
-) -> None:
-    """The runner passes the body as the prompt and no field of the reference graph,
-    so a run reads the paths its overlay names only where the deploy's resolution
-    wrote them into the body (#1731)."""
-    adapter = tmp_path.joinpath(".pkit", "adapters", "claude-code")
-    adapter.mkdir(parents=True)
-    shutil.copy2(ADAPTER / "_resolve_agent.py", adapter / "_resolve_agent.py")
-    _copy_tool_access(tmp_path)
-    shutil.copy2(OWNERSHIP, tmp_path / ".pkit" / "lifecycle" / OWNERSHIP.name)
-    agent = tmp_path.joinpath(".pkit", "agents", "project", "probe.md")
-    agent.parent.mkdir(parents=True)
-    agent.write_text(
-        AGENT_FILE.replace(
-            "    - README.md\n", "    - README.md\n  patterns:\n    - <project-conventions>\n"
-        ),
-        encoding="utf-8",
-    )
-    overlay = agent.parent / "overlay.yaml"
-    overlay.write_text("project-conventions:\n  - docs/conventions.md\n", encoding="utf-8")
-
-    def passed() -> dict[str, Any]:
-        return runner.checked_definition(
-            tmp_path, "probe", None, adapter / "_resolve_agent.py", dict(os.environ)
-        )
-
-    named = passed()
-    assert set(named) == {"description", "prompt", "tools"}
-    assert "- `<project-conventions>`: `docs/conventions.md`\n" in named["prompt"]
-    # With no corpus named, nothing the run is passed says so.
-    overlay.unlink()
-    unnamed = passed()
-    assert set(unnamed) == {"description", "prompt", "tools"}
-    assert unnamed["prompt"].startswith("\nYou are the probe.\n")
-    assert "project-conventions" not in json.dumps(unnamed)
 
 
 # --- the agent's tool access (ADR-085, ADR-086) ---------------------------------------------
