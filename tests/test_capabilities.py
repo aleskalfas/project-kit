@@ -4849,8 +4849,9 @@ def test_install_writes_the_default_before_the_deploy(
         "edit it and the value is the project's." in result.output
     )
     deployed = (kit_target / ".claude" / "agents" / "designer.md").read_text(encoding="utf-8")
-    assert "visual/" in deployed
-    assert "<drawing.work>" not in deployed
+    front_matter = deployed.split("---\n")[1]
+    assert "visual/" in front_matter
+    assert "<drawing.work>" not in front_matter
 
 
 def test_install_keeps_a_value_the_project_set(

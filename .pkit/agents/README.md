@@ -362,7 +362,7 @@ overrides:
 
 1. Start from the top-level categories.
 2. For the agent named under `overrides.<agent>:`, each category there replaces the top-level value whole, not merged with it. To extend a value, copy the top-level entries into the override. Merge semantics are deferred per COR-007 until concrete needs surface. Two keys there are reserved and are not categories: `model` and `effort` set the agent's execution policy ("Model and effort" below).
-3. Write the resolved paths in place of each placeholder in the front matter, and the deployed copy into the harness's place. The body keeps its placeholders as written. The deployed copy is what every downstream tool reads.
+3. Write the resolved paths in place of each placeholder in the front matter, and the deployed copy into the harness's place. The body keeps its placeholders as written. The Claude Code deploy opens the body with the paths they stand for ("Deploy mechanics" below). The deployed copy is what every downstream tool reads.
 
 **An unknown override** is an entry under `overrides:` that the deploy ignores. It is one of these:
 
@@ -529,8 +529,9 @@ Each adapter handles its own deploy (COR-005), and future adapters for other har
    - It refuses an agent whose front matter gives another name than its file's.
    - It writes the agent's tool access from the reader's answer, in the harness's keys ("Tool access" above).
 4. It rewrites each storyboard the source names by its file name to the storyboard's path from the project's root ([`storyboards.md`](storyboards.md)).
-5. It ends the body with one sentence, which replaces the session scratch directory the harness's environment names with `.agent-workspace/`.
-6. It writes the copy to `.claude/agents/<name>.md`, with a deploy mark as the front matter's first line: `# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync`. Three lines beside the mark record what the copy was written from:
+5. It opens the body with the paths the overlay gives each category the definition names. The harness gives a running agent the body as its prompt, and no line of the front matter. A category the overlay gives no path gets no line there, so the copy says nothing of it.
+6. It ends the body with one sentence, which replaces the session scratch directory the harness's environment names with `.agent-workspace/`.
+7. It writes the copy to `.claude/agents/<name>.md`, with a deploy mark as the front matter's first line: `# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync`. Three lines beside the mark record what the copy was written from:
    - `# pkit-definition:`, the definition's place
    - `# pkit-digest: sha256:…`, the digest of the text read
    - `# pkit-tool-access:`, the tool access read from that text
@@ -599,7 +600,7 @@ A name the project ships is told in each case, since it wins whatever the record
 
 A deployed definition is a resolved copy of its source, never a symlink to it. Skills under `.claude/skills/` deploy as symlinks, and agents cannot. A skill's front matter holds no placeholder today, so a symlink works there and gives authors live-edit during development. If a skill ever grows placeholders, it would switch to the same copy-based mechanism at that point.
 
-- **Why:** the copy differs from its source. Its front matter holds the overlay's paths for the placeholders, the model and effort, and the tool access in the harness's keys. The front matter holds each storyboard's path and the deploy mark too. The copy's body ends with the workspace sentence.
+- **Why:** the copy differs from its source. Its front matter holds the overlay's paths for the placeholders, the model and effort, and the tool access in the harness's keys. The front matter holds each storyboard's path and the deploy mark too. The copy's body opens with the overlay's paths and ends with the workspace sentence.
 - **What follows:** an edit of a source in `.pkit/agents/` reaches the harness only once the deploy runs again, such as at the next sync. Nothing keeps the copy in step with its source automatically without running the deploy again.
 
 ## The rule-set reviewer

@@ -38,6 +38,14 @@ naming a file beside the source is rewritten — in the list and wherever the
 body cites it — to that file's project-root-relative path, the path the runtime
 reads it from. An entry already written as a source path is left as written.
 
+It opens the body with the paths the overlay gives each category the definition
+names (#1731). Claude Code gives a running agent its definition's body as its
+prompt, and no line of the front matter, so paths written there alone never
+reach the agent. The body keeps each placeholder as written, and the opening
+says which paths each one stands for. A category the overlay gives no path, such
+as an optional read it leaves undefined, gets no line: the copy says nothing of
+it.
+
 It ends the body with the adapter's workspace sentence (#2026): the session
 scratch directory the harness's environment note names is replaced by the agent
 workspace. The start hook (`session-start-hook.py`) gives every session and
@@ -207,6 +215,15 @@ MODEL_ALIASES = (
 FULL_MODEL_NAME_PATTERN = r"^(?:[A-Za-z0-9-]+\.)*claude-\S+$"
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
+# The line a resolved body opens with where the overlay gives a path for a category
+# the definition names (#1731); one list item follows for each such category. The
+# harness gives a running agent the body as its prompt and none of the front matter,
+# so this is where the agent reads the paths.
+OVERLAY_PATHS_LEAD = (
+    "The project's agents overlay gives these paths for the categories this text names "
+    "in angle brackets:"
+)
+
 # The sentence every resolved body ends with (#2026), worded against the
 # harness's environment note, which names a session scratch directory outside
 # the repository. `session-start-hook.py` holds the same constant under the same
@@ -371,6 +388,25 @@ def rebase_sibling_storyboards(fm_data: dict, body: str, source_file: Path) -> s
             body,
         )
     return body
+
+
+def open_with_overlay_paths(body: str, paths: dict[str, list[str]]) -> str:
+    """*body* opened with the paths the overlay gives each category in *paths*.
+
+    One list item for each category that has a path, in the order given, naming the
+    category by its placeholder. A category with no path gets no item, and a body
+    none of whose categories has one is returned as it is.
+    """
+    items = [
+        f"- `<{category}>`: {', '.join(f'`{path}`' for path in given)}"
+        for category, given in paths.items()
+        if given
+    ]
+    if not items:
+        return body
+    listed = "\n".join(items)
+    rest = body.lstrip("\n")
+    return f"\n{OVERLAY_PATHS_LEAD}\n\n{listed}\n\n{rest}"
 
 
 def end_with_workspace_note(body: str) -> str:
@@ -578,6 +614,10 @@ def resolve(
     def fail(reason_lines: list[str]):
         raise Refusal([f"{agent_name}: {reason_lines[0]}", *reason_lines[1:]], access)
 
+    # The paths the overlay gives each category a placeholder names, for the body's
+    # opening. An undefined optional read is dropped before it gets here.
+    overlay_paths: dict[str, list[str]] = {}
+
     def expand_list(items: list, *, optional: bool = False):
         out: list = []
         for item in items:
@@ -631,6 +671,7 @@ def resolve(
                 )
                 if offences:
                     fail(own.rejection_message(cat, offences))
+                overlay_paths[cat] = [str(v) for v in values if v is not None]
                 out.extend(values)
             else:
                 out.append(item)
@@ -651,6 +692,7 @@ def resolve(
     keys = {key: key for key in reader.KEYS} if methodology_keys else declaration.keys
     write_tool_access(fm_data, access, keys, reader.KEYS)
     body = rebase_sibling_storyboards(fm_data, body, Path(source_file))
+    body = open_with_overlay_paths(body, overlay_paths)
     body = end_with_workspace_note(body)
 
     out = io.StringIO()
