@@ -24,11 +24,11 @@ renderer otherwise; `--renderer` names either. Each renderer has a folder of its
 renderer's pages, `<piece>.html/` for the HTML renderer's. Each image lies there beside its
 frames and one report, and a run replaces only what an earlier run left in that folder. A
 page too tall for one image is drawn in bands, each an image as wide as the page, and the
-run names them in order. A page of a site, or of another top whose pages are as tall as
-their content, has a screen at each size, and where it is taller than its screen, its first
-screen is drawn too, as an image of its own, and the run names it (DEC-080). The report says
-what the images cannot show as the renderer set it, a page too wide for its smallest text to
-read among it. See `_lib/viewing.py`.
+run names them in order. A page of a site, or of another top whose layouts are its pages'
+forms and which asks for no height, has a screen at each size, and where it is taller than
+its screen, its first screen is drawn too, as an image of its own, and the run names it
+(DEC-080). The report says what the images cannot show as the renderer set it, a page too
+wide for its smallest text to read among it. See `_lib/viewing.py`.
 
 - **The SVG renderer's pages** are drawn by resvg, through the wheel this script pins, with
   no network.

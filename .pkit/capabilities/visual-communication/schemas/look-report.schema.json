@@ -96,7 +96,7 @@
           "$ref": "#/$defs/on-no-image"
         },
         "images": {
-          "description": "Each image drawn, each band of a page among them.",
+          "description": "Each image of a page, or of a band of it.",
           "type": "array",
           "items": {
             "allOf": [
@@ -567,7 +567,7 @@
           }
         },
         "images": {
-          "description": "Each image drawn, each band of a page and each forced image among them; none after a stop.",
+          "description": "Each image of a page, or of a band of it, each forced image among them; none after a stop.",
           "type": "array",
           "items": {
             "allOf": [
@@ -1294,7 +1294,7 @@
       }
     },
     "screens": {
-      "description": "The screen of each page drawn that has one, at each key drawn (DEC-080 points 1 and 4): a page of a top whose layouts are its pages' forms and which asks for no height. Its height, in the page's px, is the share of the page's width the size gives, and `holds-whole` says whether it holds the page whole. Where it does not, `first-screens` holds the images of the page's first screen. Empty where no page drawn has a screen.",
+      "description": "The screen of each page drawn that has one, at each key drawn (DEC-080 points 1 and 4): a page of a top whose layouts are its pages' forms and which asks for no height. Its height, in the page's px, is the share of the page's width the size gives, and `holds-whole` says whether it holds the page whole. Where it does not, `first-screens` holds the images of the page's first screen. Empty where no page drawn has a screen. Through the HTML renderer, the list stands after a stop too, since the screens are measured on the scenes before a browser starts, while `first-screens` is then empty.",
       "type": "array",
       "items": {
         "type": "object",
