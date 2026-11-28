@@ -27,7 +27,7 @@ pkit:
       artefact:
         - .pkit/lifecycle/component-registry.md#uninstall-origin-aware-removal-cor-031-d4
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
-      source: [claude-code-hooks, working-run-probe]
+      source: [claude-code-hooks, working-run-probe, agent-receives-trial]
 ---
 
 # Claude Code adapter
