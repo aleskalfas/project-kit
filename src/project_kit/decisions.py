@@ -353,6 +353,14 @@ def _adr_records_dir_for_stamp(target_root: Path) -> tuple[Path, str | None]:
     data = _load_overlay(target_root)
     if _ADR_CATEGORY in data:
         return _explicit_adr_records_dir(target_root, data), None
+    overrides: Any = data.get("overrides")
+    if isinstance(overrides, dict) and any(
+        isinstance(block, dict) and _ADR_CATEGORY in block
+        for block in cast("dict[Any, Any]", overrides).values()
+    ):
+        # A per-agent override names the category with no top-level key beside it:
+        # a divergence to reconcile by hand, so nothing is recorded or stamped.
+        raise _missing_adr_records()
     rel = docs_roots.conventional_locations(target_root)[_ADR_CATEGORY]
     internal = docs_roots.resolve_roots(target_root).internal
     return _outside_pkit(target_root, rel, derived_from=internal), rel
@@ -380,8 +388,8 @@ def _record_derived_adr_records(target_root: Path, rel: str, slug: str, *, yes: 
     if not docs_roots.record_location(
         target_root, docs_roots.BACKBONE, _ADR_CATEGORY, rel, by="pkit new decision adr"
     ):
-        # The overlay names the category elsewhere (a per-agent override), so it is
-        # not recorded here; stamp nothing at a location left unrecorded.
+        # The overlay's top level gave the category a value after all, or does not
+        # read, so nothing is recorded; stamp nothing at a location left unrecorded.
         raise _missing_adr_records()
     (target_root / rel).mkdir(parents=True, exist_ok=True)
     return docs_roots.recording_notice(target_root, docs_roots.BACKBONE, _ADR_CATEGORY, rel)
