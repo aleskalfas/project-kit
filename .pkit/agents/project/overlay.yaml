@@ -37,8 +37,11 @@ project-conventions:
 # definitions of the capabilities it ships are not named here. The one grant is
 # lean-business's (#3426, the person's decision 15 in its design note): its three
 # process definitions, their predicate scripts and the module that works out
-# each subject's position. The capability incubates here unregistered, so its
-# folder is the project's, and the grant holds only while it stays so. Its
+# each subject's position. The capability is registered here with origin
+# `incubated-in-repo`, so its folder is the project's, and the grant holds
+# only while it stays so: registered `kit-shipped` or `externally-sourced`,
+# its files outside `project/` would be the methodology's or the pinned
+# source's, and the write-authority check would refuse the grant. Its
 # `package.yaml` is never named: registering a predicate is the process
 # commands' stamp.
 process-authoring-targets:
