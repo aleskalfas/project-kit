@@ -108,6 +108,8 @@ pkit:
         - visual-communication:DEC-079#2
         - visual-communication:DEC-079#3
         - visual-communication:DEC-079#4
+        - visual-communication:DEC-080#1
+        - visual-communication:DEC-080#4
         - COR-017
         - COR-070#1
         - COR-073#3

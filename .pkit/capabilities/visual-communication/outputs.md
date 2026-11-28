@@ -184,6 +184,8 @@ pkit:
         - visual-communication:DEC-077#2
         - visual-communication:DEC-078#1
         - visual-communication:DEC-078#2
+        - visual-communication:DEC-080#1
+        - visual-communication:DEC-080#4
         - ADR-097
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
