@@ -723,7 +723,7 @@ def evaluated(program: Path, function: str) -> list[list[Any]]:
 
 def tallied(program: Path) -> list[list[int]]:
     """The spans, by their places in the document, of each batch whose strong ink was read."""
-    return [[each["index"] for each in asked] for _, _, asked, _ in evaluated(program, TALLY)]
+    return [[each["index"] for each in asked] for _, _, asked, *_ in evaluated(program, TALLY)]
 
 
 TALLY = viewing_browser.TALLY
@@ -968,7 +968,16 @@ def test_spans_whose_widened_boxes_do_not_meet_are_drawn_alone_at_once(tmp_path:
         if mark == viewing_browser.MEASURED_MARK
     ]
     assert measured == [[0, 2], [1], []]
-    assert [len(images) for images, _, _, _ in evaluated(program, TALLY)] == [4, 4]
+    assert [len(images) for images, *_ in evaluated(program, TALLY)] == [4, 4]
+
+
+def test_the_tally_places_each_pixel_where_the_picture_took_it_at_the_starts_scale(
+    tmp_path: Path,
+) -> None:
+    """The tally is handed the device scale the start draws at, so it places each pixel of a
+    picture from the device pixel the picture starts at (project-kit#3262, project-kit#3273)."""
+    _, program = drawn(tmp_path, scale=1.225, documents={FILE: one_page(span("one", 0))})
+    assert [scale for *_, scale in evaluated(program, TALLY)] == [1.225]
 
 
 def test_each_batch_is_read_in_its_letters_alone_then_in_the_page_drawn_whole(
