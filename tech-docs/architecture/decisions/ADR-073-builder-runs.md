@@ -97,8 +97,7 @@ Neither fits a build. The unconfined form runs where the builder reads the seat'
 
 ### 5. The build command starts the run detached, and the seat polls its state
 
-- **Detached.** A build outlasts the seat's own shell call. So the build command starts a process of its own that asks the backbone for the run, and returns at once with the state `running`. Started from a shell outside the sandbox, that process outlives the call (point 11). Started from inside the sandbox on Linux, it ends with the call, since each sandboxed command there runs in a process namespace of its own ([project-kit#2289](https://github.com/aleskalfas/project-kit/issues/2289)). On another platform, no probe has started it from inside the sandbox.
-- **Not started from inside the sandbox.** Where the build command runs inside the sandbox of the seat's shell, it refuses before it starts that process, and says why (exit 7), on each platform until a probe there confirms that the process outlives the call (point 11). So no build starts whose process would end with the call, to be recovered as lost (Recovery, below), and the seat's loop ends with the reason (DEC-063 point 1). On Linux the methodology's command runs inside the sandbox (ADR-014 point 2), so there an agent's build is refused before it starts, as ADR-066 point 7 refuses it for its run's folders (ADR-100 point 10). A build a person starts at their own terminal runs outside the sandbox.
+- **Detached.** A build outlasts the seat's own shell call. So the build command starts a process of its own that asks the backbone for the run, and returns at once with the state `running`.
 - **The state file** sits in the capability's git-ignored runtime folder of the seat's clone, and only that process writes it, or `--hand-back` for the hand-back it makes, or the command that recovers a build whose process is gone (Recovery, below). Each writes its event first and then the state, marking it final where the build has ended, so no later command posts a second ending or a second hand-back event. It names the build's state, its start, the time of the builder's last event, the calls refused so far, the clone, and, once the run ends, the result or the question.
 - **Progress.** The run command reports each event of the harness's stream, with its time, to a file the caller names. Where none comes for the run's idle limit, the runner ends the harness, as at its wall-clock limit (ADR-066 point 2).
 - **The checks.** Once the run ends, that process runs the checks the project names for a build, in its project-management configuration read from the default branch, in the same clone, with no agent. The adapter's runner runs each inside the same operating-system sandbox with no harness, under the same write, read and network rules (point 3), through the sandbox the harness uses for its own shell (Claude Code's sandbox runtime). Their endings go into the state, and a check that fails where the builder said built is not borne out (exit 5).
@@ -126,7 +125,7 @@ Neither fits a build. The unconfined form runs where the builder reads the seat'
 | 4 | unfinished | the builder's result says unfinished, and no call was refused, by the project's rules or the build's own denies |
 | 5 | not borne out | the clone's check found a breach, a check failed where the builder said built, the builder ended with no result and no question, or the harness exited non-zero |
 | 6 | needs an answer | the builder's question; or a call one of the build's own denies refused, on any run its clone bears out, as a decision question (point 7); or a call the project's rules refused, on a run that ended unfinished, as a permission question; or the wall-clock or idle limit, as an environment question |
-| 7 | cannot build here | no builder named, no runner, no sandbox, a required exclusion, a build command inside the sandbox of the seat's shell (point 5), the runner refused, or the backbone gave no answer, each with its reason |
+| 7 | cannot build here | no builder named, no runner, no sandbox, a required exclusion, the runner refused, or the backbone gave no answer, each with its reason |
 | 8 | running | `--wait` returned before the run ended |
 | 9 | built, not brought back | the hand-back could not sign, or was given up (point 8); a hand-back that still cannot write once git's lock has been retried within its bound (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md)) |
 
@@ -192,8 +191,7 @@ Before the working form is built, a probe of the harness confirms, on the adapte
 - A host in the set the adapter declares (point 3) is unreachable from the run, wildcards on either side included. A project whose remote the adapter declares no set for, with a list that is not empty, is refused.
 - The harness's memory is off, and the run reads none of the person's earlier sessions' notes.
 - The stream of events gives the time of each event, and the idle limit ends a run that sends none.
-- A detached run started from a shell outside the sandbox outlives the shell call that started it, and the limits still end it. On each platform, whether one started from inside the sandbox outlives the call too: until a probe confirms it there, point 5 refuses such a build.
-- The build command tells, on each platform, when it runs inside the sandbox of the seat's shell.
+- A detached run outlives the shell call that started it, and the limits still end it.
 - The runner ends every process of a run's sandbox and of a check's, and can confirm none is left, on each platform, before a `--hand-back`'s check too, and a `--hand-back` checks the clone again, as the first hand-back does.
 - A resumed session takes the settings built again, and keeps the run's denies.
 - A sandbox that cannot start stops the harness at start.
@@ -227,7 +225,6 @@ A fact the probe disproves refines or supersedes this record.
 - **An excluded command where the platform requires one.** Rejected: it runs outside the sandbox.
 - **A trailer in each commit, as its provenance.** Rejected: the builder writes the commits, so it would write their provenance.
 - **A synchronous wait.** Rejected: the seat's shell call ends first.
-- **A build started from inside the sandbox all the same, recovered as lost once its process ends.** Rejected: a lost build is not borne out (exit 5), which reads a failure of where it started as the build's, and the next seat that takes the Task loses it the same way.
 
 ## Implications
 
