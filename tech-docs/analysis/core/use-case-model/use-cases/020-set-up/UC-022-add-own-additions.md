@@ -30,6 +30,7 @@ pkit:
         - src/project_kit/merge.py
         - src/project_kit/permissions.py
         - src/project_kit/agents_overlay.py
+        - src/project_kit/docs_roots.py
         - src/project_kit/write_categories.py
         - src/project_kit/install.py
         - .pkit/permissions/decide.py
