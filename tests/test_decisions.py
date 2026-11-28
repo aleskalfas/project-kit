@@ -247,6 +247,20 @@ def test_stamp_decision_adr_derives_and_records_when_overlay_lacks_adr_records(
     assert said[0].startswith("recorded adr-records = docs/architecture/decisions  (")
 
 
+def test_stamp_decision_adr_refuses_where_only_an_override_names_adr_records(
+    kit_target: Path,
+) -> None:
+    """The stamp writes at the top level, and an override beside no top-level key is a
+    divergence to reconcile by hand: it refuses, recording and stamping nothing, though
+    the overlay's writer would record the top level there (#3569)."""
+    override = "overrides:\n  architect:\n    adr-records:\n      - elsewhere/\n"
+    overlay = _write_overlay(kit_target, override)
+    with pytest.raises(click.ClickException, match="missing or empty"):
+        decisions.stamp_decision(kit_target, namespace="adr", slug="override-only")
+    assert overlay.read_text(encoding="utf-8") == override
+    assert not (kit_target / "docs" / "architecture" / "decisions").exists()
+
+
 def test_stamp_decision_adr_refuses_when_adr_records_empty_list(kit_target: Path) -> None:
     _write_overlay(kit_target, "adr-records: []\n")
     with pytest.raises(click.ClickException, match="missing or empty"):
