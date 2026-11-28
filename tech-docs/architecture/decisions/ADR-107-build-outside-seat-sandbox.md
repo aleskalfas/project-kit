@@ -1,5 +1,5 @@
 ---
-id: ADR-106
+id: ADR-107
 title: A build starts only where its process outlives the seat's shell call
 status: proposed
 date: 2026-11-28
@@ -77,7 +77,7 @@ ADR-073's probe (point 11) confirms, on each platform the adapter supports:
 
 ## Implications
 
-- **Edits to accepted records,** made in this change once a person accepts this record ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5), each ending "(refinement per [ADR-106](ADR-106-build-outside-seat-sandbox.md))":
+- **Edits to accepted records,** made in this change once a person accepts this record ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5), each ending "(refinement per [ADR-107](ADR-107-build-outside-seat-sandbox.md))":
   - **ADR-073 point 5's "Detached"** gains, after "returns at once with the state `running`.": "Started from a shell outside the sandbox, that process outlives the call (point 11). Started from inside the sandbox on Linux, it ends with the call, since it runs in the process namespace the sandbox gives that call, which ends with it ([project-kit#2289](https://github.com/aleskalfas/project-kit/issues/2289)). On another platform, no probe has started it from inside the sandbox."
   - **ADR-073 point 5** gains, after "Detached", a bullet: "**Not started from inside the sandbox.** Where the build command runs inside the sandbox of the seat's shell, it refuses before it starts that process, and says why (exit 7), on every platform where no probe has confirmed that the process outlives the call (point 11): on Linux, where the probe found it does not, and on each platform not probed. So no build starts whose process would end with the call, to be recovered as lost (Recovery, below), and the seat's loop ends with the reason (DEC-063 point 1). A build a person starts at their own terminal runs outside the sandbox, and is not refused. What this leaves is point 10's."
   - **ADR-073 point 6,** the row for exit 7, gains, after "a required exclusion,": " a build command inside the sandbox of the seat's shell (point 5),".
