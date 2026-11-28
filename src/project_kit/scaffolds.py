@@ -665,7 +665,8 @@ def _settled_tier(
     def read(rel: str) -> bytes | None:
         return tree.read_bytes([f"{lead}{rel}"])[f"{lead}{rel}"]
 
-    version = recorded_version(tier, component, read)
+    with tree:
+        version = recorded_version(tier, component, read)
     under = f"{lead}{root_rel}/"
     files = tuple(rel[len(lead) :] for rel in tree.files() if rel.startswith(under))
     return _SettledTier(version=version, where=where, files=files)
