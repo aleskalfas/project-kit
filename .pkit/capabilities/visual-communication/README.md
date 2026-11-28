@@ -417,7 +417,7 @@ Draws a piece's pages as images, for a person or an agent to read ([The viewing 
 
 - **Draws** every page in the source language, unless flags pick others. It draws one size by default, so name each other size with `--key`, a phone's among them ([The viewing step](outputs.md#the-viewing-step)).
 - **Cuts** a page too tall for one image into bands, each as wide as the page, and prints them in order ([The viewing step](outputs.md#the-viewing-step)).
-- **Draws the first screen** of a page of a site, or of any other top whose pages are as tall as their content, where the page is taller than its screen at the size drawn, and prints each page's screen ([The viewing step](outputs.md#the-viewing-step)).
+- **Draws the first screen** of a page of a site, or of any other top whose layouts are its pages' forms and which asks for no height, where the page is taller than its screen at the size drawn, and prints each page's screen ([The viewing step](outputs.md#the-viewing-step)).
 - **Reads** a piece that declares `html` through the HTML renderer, and any other through the SVG renderer. `--renderer svg` or `--renderer html` names one.
 - **Needs a browser** for the HTML renderer's pages, which no other format needs. The capability installs none ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
 - **Draws under forced colours** with `--forced-colours`: each page file of the HTML renderer in the browser's two forced palettes too, in a second start, each palette's images in a folder of their own. It refuses the flag through the SVG renderer ([Under forced colours](outputs.md#under-forced-colours)).

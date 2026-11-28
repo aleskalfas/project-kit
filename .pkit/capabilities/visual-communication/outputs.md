@@ -966,7 +966,7 @@ A run replaces what an earlier run left in its own folder, so a folder never mix
 
 The schema [`look-report.schema.json`](schemas/look-report.schema.json) fixes the report's form through either renderer: every key below, and its type. The report names no schema of its own, and no check reads it.
 
-- **`images`:** each image, with its frames' file and its pixels. Through the SVG renderer, `on-white` is true where the page draws no ground of its own. Through the HTML renderer, `on-browser-ground` is true there instead. That image lies on the browser's own ground in the mode drawn, not on white, or under a forced palette on that palette's ground.
+- **`images`:** each image of a page, or of a band of it, with its frames' file and its pixels. Through the SVG renderer, `on-white` is true where the page draws no ground of its own. Through the HTML renderer, `on-browser-ground` is true there instead. That image lies on the browser's own ground in the mode drawn, not on white, or under a forced palette on that palette's ground.
   - **`band`:** on each band of a page, its `number` from 1, how many the page has, `of`, and its `top` and `height` in the page's px. A page's bands follow one another in order.
   - **`too-wide`:** true on each image of a page too wide for its smallest text to read. Another image holds no such key.
 - **`first-screens`:** each image of a page's [first screen](#the-viewing-step), in the form of an entry of `images`, apart from them, so a band in `images` is always a page's. Its `band`, where it gives one, is a band of that first screen, numbered among the first screen's bands. Through the HTML renderer its `forced` is `null` (DEC-080 point 4).
@@ -1000,7 +1000,7 @@ What the checks found on the scenes the run computed (DEC-062 points 1 and 2), t
 
 Through the HTML renderer the report holds these too:
 
-- **`forced`,** on each image and each entry: the forced palette it was drawn in, `light` or `dark`, and `null` for none. An image's path names its palette's folder.
+- **`forced`,** on each image, a first screen's among them, and on each entry of `dropped`, `losses`, `drawn-otherwise`, `words` and `refused`: the forced palette it was drawn in, `light` or `dark`, and `null` for none. An image's path names its palette's folder. An entry of any other list, `screens` and `page-files` among them, carries none.
 - **`tool`:** the browser's name, its version and its program. `stands-for` says that each image stands for that browser alone.
 - **`forced`,** of the report itself: `null` where the run drew no forced palette. Otherwise the `palettes` drawn, the browser's `flag` that forced them, the `folders` they lie in, and what their images do not show, `does-not-show`.
 - **`page-files`:** each page file, with its language, its key, and `keys`, each key it holds.
