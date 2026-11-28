@@ -450,7 +450,11 @@ It also asks the query of each line still as written ("A capability's write cate
 
 **Each hint acts.** Under a skipped agent, each hint names a command that acts on the category where it is undefined:
 
-- **A key given with no value** takes `adopt` where its category has a conventional folder, since `adopt` fills the key. Otherwise the hint sends the person to the key's paths, since `reconcile --write` adds no stub beside a key.
+- **A key given with no value** takes, by its category:
+  - **One with a conventional folder:** `adopt`, which fills the key.
+  - **A write-carrying category:** `reconcile --write`, which writes the empty list on the key, so the agent deploys inert.
+  - **A capability's write category the agent owns:** `reconcile --write` or `adopt`, which write its default on the key.
+  - **Any other:** the hint sends the person to the key's paths, since `reconcile --write` adds no stub beside a key.
 - **A bare key in an agent's own override** is named as `overrides.<agent>.<category>`, with neither `adopt` nor `reconcile`. Neither command writes into an override, and the override wins over the top level.
 
 #### `pkit agents adopt <agent> [--yes]`
