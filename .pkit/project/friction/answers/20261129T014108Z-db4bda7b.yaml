@@ -166,6 +166,7 @@ answers:
       - 20261128T101235Z-ec87f316.yaml
       - 20261128T132319Z-37ac5a2e.yaml
       - 20261128T144220Z-7a409ad6.yaml
+      - 20261128T225604Z-b5e9a65f.yaml
     revalidated:
       at: 2026-11-29T01:41:08Z
       outcome: updated
@@ -421,6 +422,8 @@ answers:
       - 20261128T132319Z-37ac5a2e.yaml
       - 20261128T144220Z-7a409ad6.yaml
       - 20261128T214952Z-119aa641.yaml
+      - 20261128T225604Z-b5e9a65f.yaml
+      - 20261129T003247Z-b3fd1f95.yaml
     revalidated:
       at: 2026-11-29T01:41:16Z
       outcome: updated
@@ -507,6 +510,8 @@ answers:
       - 20261128T101235Z-ec87f316.yaml
       - 20261128T144220Z-7a409ad6.yaml
       - 20261128T214952Z-119aa641.yaml
+      - 20261128T225604Z-b5e9a65f.yaml
+      - 20261129T003247Z-b3fd1f95.yaml
     revalidated:
       at: 2026-11-29T01:41:23Z
       outcome: updated
@@ -806,6 +811,8 @@ answers:
       - 20261128T144220Z-7a409ad6.yaml
       - 20261128T214952Z-119aa641.yaml
       - 20261128T215034Z-a40f7a34.yaml
+      - 20261128T225604Z-b5e9a65f.yaml
+      - 20261129T003247Z-b3fd1f95.yaml
     revalidated:
       at: 2026-11-29T01:41:31Z
       outcome: updated
@@ -1043,10 +1050,12 @@ answers:
       - 20261128T132319Z-37ac5a2e.yaml
       - 20261128T144220Z-7a409ad6.yaml
       - 20261128T214952Z-119aa641.yaml
+      - 20261128T225604Z-b5e9a65f.yaml
+      - 20261129T003247Z-b3fd1f95.yaml
     revalidated:
       at: 2026-11-29T01:41:49Z
       outcome: unchanged
-      unchanged-because: The change lets a repeat part's colour name a list of families and gives the starter's groups an option; files.md describes the files, the foundations' families and their binding, none of which changes, and the component format's spelling of a place's family is components.md's.
+      unchanged-because: The change lets a repeat part's colour name a list of families and gives the starter's groups an option, and the change it is merged with gives the deck's room a smallest text size, a thirty-fifth of its slide's height, which files.md now states with its source and the viewing ratio it assumes; files.md describes the files, the foundations' families, their binding and each top's smallest text sizes, none of which a family by place touches, nor the neutral brand's type the room's value is checked against, and the component format's spelling of a place's family is components.md's.
   - artefact: .pkit/capabilities/visual-communication/outputs.md
     read:
       - 20261103T053645Z-9b958b41.yaml
