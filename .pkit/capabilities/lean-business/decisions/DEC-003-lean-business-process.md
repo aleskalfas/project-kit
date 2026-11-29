@@ -68,7 +68,7 @@ What each move needs:
 - **Declaring** is the person's move, into declared, or straight into running where the time box starts on the day it is declared. Both moves carry one gate, which checks:
   - every field its kind needs (DEC-002 point 9)
   - a time box of fourteen days at most, starting no earlier than the day it is declared
-  - at least one estimate
+  - at least one estimate, a guess or a deliberate skip (refinement per [lean-business:DEC-005-no-guess])
   - a shortlisted variant, which the open cycle it names explores (point 7)
 - **Running and due follow the dates.** The definition declares the moves into them as the script's, gated on the same facts their detection reads, the early stopping rule included, so its path shows whole and no command takes them. So are the moves back, from due to running, and from running or due to declared, which a suspension recorded late brings where it moves a time box that had not started by its first day: one that has resumed can make a due experiment run again, and one still ongoing can leave a time box it reached with no start yet. A suspension that began after the time box started brings no move back, since it leaves the time box's dates as they were. No command takes these either, since they follow from the cycle's data as the others follow from a date. A generative experiment's stopping rule, recorded as reached on the person's word, makes it due early. An evaluative one runs its whole time box, since stopping it on a good early reading would bias its result.
 - **Deciding** is the person's move, from due. Its gate checks that the result and a next action are recorded, with who decided and when, and that its cycle is not suspended. Pass or fail is worked out, never chosen (DEC-002 point 10).
