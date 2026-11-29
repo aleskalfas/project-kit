@@ -1,7 +1,7 @@
 ---
 id: ADR-109
 title: One module reads the overlay's values for every part, and the Claude Code deploy opens each agent's body with them
-status: proposed
+status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
