@@ -184,3 +184,34 @@ def test_the_first_line_reader_takes_no_typed_line_for_a_parent(bs) -> None:
     parent_ref = importlib.import_module("_lib.body_parent_ref")
     assert parent_ref.named_issue("Blocked by: #3\n\n## What\n") is None
     assert parent_ref.named_issue("Feature: #3\n\n## What\n") == 3
+
+
+# ---- one line, and where the sections lie ------------------------------------------
+
+
+def test_kind_of_reads_one_line_as_read_reads_it(bs) -> None:
+    typed = bs.kind_of("- Blocked by: #42, whose record decides", label=LABEL)
+    assert typed == bs.TypedLine("- Blocked by: #42, whose record decides", "#42", 42)
+    assert bs.kind_of("Blocked by: nothing", label=LABEL) == bs.DECLARATION
+    assert bs.kind_of("- Blocked by: the review", label=LABEL) == bs.NEITHER
+    assert bs.kind_of("- #42 lands first", label=LABEL) is None
+    # A code span or a comment on the line is not read.
+    assert bs.kind_of("`Blocked by: #42`", label=LABEL) is None
+    assert bs.kind_of("<!-- Blocked by: #42 -->", label=LABEL) is None
+
+
+def test_locate_finds_each_section_and_the_lines_read_finds_in_it(bs) -> None:
+    body = (
+        "## Dependencies\n"  # 0
+        "a\n"  # 1
+        "<!--\n## Hidden\n-->\n"  # 2-4
+        "```\n## Fenced\n```\n"  # 5-7
+        "b\n"  # 8
+        "## What\n"  # 9
+        "c\n"  # 10
+        "## dependencies\n"  # 11
+        "d\n"  # 12
+    )
+    places = bs.locate(body, "Dependencies")
+    assert places == (bs.Place(0, 9, (1, 8)), bs.Place(11, 13, (12,)))
+    assert bs.locate("## What\n\nx\n", "Dependencies") == ()
