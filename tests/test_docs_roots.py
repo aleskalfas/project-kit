@@ -290,6 +290,47 @@ def test_record_location_writes_once_and_never_overwrites(
     assert written.read_text(encoding="utf-8") == text
 
 
+_RECORDED = (
+    "# --- adr-records: recorded by `pkit` from the documentation roots (COR-049 point 5) ---\n"
+    "adr-records:\n  - docs/decisions\n"
+)
+_OVERRIDE_ONLY = "overrides:\n  architect:\n    adr-records:\n      - elsewhere/\n"
+
+
+@pytest.mark.parametrize(
+    ("overlay", "after"),
+    [
+        pytest.param(
+            "adr-records:\nworkflow-docs:\n  - README.md\n",
+            f"{_RECORDED}workflow-docs:\n  - README.md\n",
+            id="key-with-no-value",
+        ),
+        pytest.param(
+            _OVERRIDE_ONLY,
+            f"{_OVERRIDE_ONLY}\n{_RECORDED}",
+            id="defined-only-in-an-agents-override",
+        ),
+    ],
+)
+def test_record_location_records_where_the_top_level_gives_no_value(
+    make_adopter_repo: MakeAdopterRepo, overlay: str, after: str
+) -> None:
+    """A key given with no value, and a value only an agent's override gives, leave
+    the category undefined at the top level, as the deploy reads it: the location is
+    recorded there, on the key where there is one, and the rest is kept (#3569)."""
+    repo = make_adopter_repo()
+    _overlay(repo, overlay)
+    written = dr.record_location(repo.root, dr.BACKBONE, "adr-records", "docs/decisions/")
+    assert written is not None
+    assert written == repo.root / OVERLAY
+    text = written.read_text(encoding="utf-8")
+    assert text == after
+
+    # Recorded, it is explicit: a second recording changes nothing.
+    assert dr.record_location(repo.root, dr.BACKBONE, "adr-records", "other") is None
+    assert written.read_text(encoding="utf-8") == text
+
+
 def test_reading_never_records(make_adopter_repo: MakeAdopterRepo) -> None:
     repo = make_adopter_repo()
     overlay_before = (repo.root / OVERLAY).read_text(encoding="utf-8")

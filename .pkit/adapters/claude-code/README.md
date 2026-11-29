@@ -27,7 +27,7 @@ pkit:
       artefact:
         - .pkit/lifecycle/component-registry.md#uninstall-origin-aware-removal-cor-031-d4
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
-      source: [claude-code-hooks, working-run-probe]
+      source: [claude-code-hooks, working-run-probe, agent-receives-trial]
 ---
 
 # Claude Code adapter
@@ -131,6 +131,22 @@ A listed skill whose canonical file doesn't resolve — most commonly a composit
 ### `deploy-agents.sh`
 
 Writes each kit-shipped agent as a **resolved copy** at `.claude/agents/<name>.md` — copies, not symlinks, because the source carries overlay placeholders the deploy substitutes (the agents README, "Deploy mechanics"). `_resolve_agent.py` resolves one agent: it substitutes the `<category>` placeholders from `.pkit/agents/project/overlay.yaml` and carries the agent's execution policy into the deployed front matter. The resolver ends the agent's body with the workspace sentence (*The agent workspace* below).
+
+**What a running agent receives** ([project-kit#1731](https://github.com/aleskalfas/project-kit/issues/1731)). The deploy writes the paths the overlay names into the copy's front matter, but a running agent does not receive the front matter. A recorded trial showed this on macOS, in Claude Code 2.1.332, with Claude Opus 5.5 at effort `xhigh`: the agent set neither, so it took the session's. The trial ran 30 runs of the deployed `software-engineer` in a scratch project with project-management and software-engineering installed. It started the agent in each of three ways:
+
+- **As a helper:** a session started it with its Agent tool.
+- **As a session's own agent:** `claude --agent software-engineer`.
+- **As an unattended run:** the agent runner below, in its unconfined form, as `pkit agents run` starts it.
+
+In each way the agent's instructions held the copy's body, with `<project-conventions>` as its author wrote it, down to the workspace sentence. They held no line of the front matter, so not the path the deploy wrote under `reads.patterns`. The agent's first message held the instructions of the user's and the project's `CLAUDE.md`, with the rule files they include, and the brief. Three runs, one in each way, asked the agent what it had been given, with no tool. Each answered that it saw only the placeholder and no front matter, and the system prompt each run's transcript recorded agrees.
+
+The other 27 runs gave the agent one small coding task. The project's corpus held three rules that no agent follows unless it reads them:
+
+- **With the overlay naming the corpus,** 9 of 9 runs, three in each way, followed all three rules. Each searched the project for `project-conventions` and read the overlay. A pilot run did the same, and so did two runs with the corpus moved into a hidden folder.
+- **With the overlay naming no corpus,** having no key for it, 9 of 9 runs, three in each way, said in their report that the project names no conventions, and followed none of the rules, though the file was still there. Their instructions were the same as with a corpus named. Each read the overlay to tell, and seven read their own deployed copy too. Each named the file in its report, as one the overlay does not name.
+- **With the project's `CLAUDE.md` naming the corpus,** the path was in the agent's first message, and each run read the corpus before it read the overlay. Three runs, one in each way, had the overlay name it too, and three had the overlay name none; all six followed the rules.
+
+So in that harness an agent reaches the corpus its overlay names only by finding the overlay itself, or by a line in the project's instructions. A path the deploy writes into the front matter alone does not reach it, unlike what the Implications of [ADR-052](../../../tech-docs/architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md) expect. Having the deploy tell each agent what its overlay names is [project-kit#3578](https://github.com/aleskalfas/project-kit/issues/3578).
 
 **Which definition is the agent** ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md)). The deploy keeps no order of its own. The resolver's `--plan` entry asks the agents area's picker, `.pkit/agents/definition_source.py`, which definition of each name is the agent, and the deploy writes that one: the project's, else an installed capability's, the one the project chose, else the first by name in code-point order, else core's. The agents README, "Name-collision precedence", states the rules.
 
