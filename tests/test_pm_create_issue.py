@@ -4201,3 +4201,137 @@ def test_a_task_filed_into_a_milestone_of_no_pool_asks_nothing(ci, tmp_path, mon
     assert rc == 0
     assert _issue_created(calls)
     assert not any("pool-consent" in c[-1] for c in calls if c)
+
+
+# --- what the filed issue waits on (DEC-085, ADR-109 point 8) ----------------------
+
+
+def _waits_world(ci, monkeypatch):
+    """GitHub as the waits seam reads and writes it: Feature #1, the parent each
+    filing here names, open #20, and #55, the issue filed."""
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[Feature] A feature", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(20),
+        Issue(55, body="Feature: #1\n\n## What\nfoo\n", parent=1),
+    )
+    for module in (ci.waits, ci.containment, ci.wait_writes, ci.wait_writes.wait_links):
+        monkeypatch.setattr(module, "_gh_call", world)
+    monkeypatch.setattr(ci.waits, "_default_branch", lambda config: "main")
+    ci.waits.forget_service_answers()
+    return world
+
+
+def _key(ci, monkeypatch, state: str) -> None:
+    said = f"`waits_checks` is {state}"
+    monkeypatch.setattr(ci.waits_key, "read", lambda *_a, **_k: ci.waits_key.Key(state, said))
+
+
+def _filed_body(calls: list[list[str]]) -> str:
+    create = next(c for c in calls if "issue" in c and "create" in c)
+    return create[create.index("--body") + 1]
+
+
+def test_a_wait_on_the_parent_it_is_filed_under_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "1"))
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "#1 is an ancestor of the issue" in capsys.readouterr().err
+
+
+def test_a_wait_refused_after_one_that_passes_files_nothing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    # Every `--waits-on` is checked before anything is filed, so one refused leaves
+    # no issue filed and no link of the waits before it written.
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(
+        ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20", "--waits-on", "1")
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "--waits-on 1 is refused" in capsys.readouterr().err
+
+
+def test_a_wait_asked_for_is_named_in_the_body_and_linked_once_filed(
+    ci, tmp_path, monkeypatch
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    world.issues[55].body = (
+        "Feature: #1\n\n## What\nfoo\n\n## Dependencies\n\n"
+        "- Waits for #20, recorded as a blocked-by link\n"
+    )
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20"))
+    assert rc == 0
+    assert "- Waits for #20, recorded as a blocked-by link" in _filed_body(calls)
+    assert world.writes == [("link", 55, 20)]
+
+
+def test_a_link_not_written_once_filed_is_a_later_step_that_failed(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    world.links_refuse[55] = "Blocking issue limit reached"
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20"))
+    assert rc == 5
+    assert _issue_created(calls)
+    assert "pkit pm edit-issue 55 --add-wait 20" in capsys.readouterr().err
+
+
+def test_with_the_key_on_a_task_declaring_neither_is_refused_before_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert "body.waits.undeclared" in capsys.readouterr().err
+
+
+def test_with_the_key_on_the_declaration_files_the_task(ci, tmp_path, monkeypatch) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on-nothing",))
+    assert rc == 0
+    assert "- Blocked by: nothing" in _filed_body(calls)
+
+
+@pytest.mark.parametrize("state", ["off", "unread"])
+def test_with_the_key_off_or_unread_a_task_declaring_neither_is_filed_and_reported(
+    ci, tmp_path, monkeypatch, capsys, state: str
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, state)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 0 and _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "[warning] body.waits.undeclared" in err
+    assert ("body.waits.key-unread" in err) == (state == "unread")
+
+
+def test_a_typed_line_in_a_body_given_is_filed_as_given_and_reported(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    body = tmp_path / "body.md"
+    body.write_text(
+        "Feature: #1\n\n## What\n\nIt is.\n\n## Acceptance criteria\n\n- [ ] it is\n\n"
+        "## Doc impact\n\nNo doc impact: none.\n\n## Dependencies\n\n- Blocked by: #1\n",
+        encoding="utf-8",
+    )
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--body-file", str(body)))
+    assert rc == 0
+    assert "- Blocked by: #1" in _filed_body(calls)
+    err = capsys.readouterr().err
+    assert "body.waits.refused-line" in err and "#1 is an ancestor" in err
+    # The project selects links, so the line is in the form it did not select.
+    assert "body.waits.other-form" in err

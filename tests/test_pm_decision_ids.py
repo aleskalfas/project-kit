@@ -104,6 +104,7 @@ def _document(*answers: tuple[str, bool]) -> dict[str, Any]:
                 "resolved": resolved,
                 "paths": [f"somewhere/{record}.md"] if resolved else [],
                 "problem": None if resolved else f"no record matches {record!r}",
+                "path": None,
             }
             for record, resolved in answers
         ],
@@ -427,6 +428,9 @@ def verbs(
         monkeypatch.setattr(module.bootstrap_gate, "enforce", _allow)
     monkeypatch.setattr(ei.session_guard, "enforce", _allow)
     monkeypatch.setattr(ci.session_guard, "enforce", _allow)
+    # An edit's waits read the issue's links from GitHub; these tests are of the ids a
+    # body cites, and `test_pm_wait_filing` has the edit's waits.
+    monkeypatch.setattr(ei, "_waits_findings", lambda *_a, **_k: [])
     root = ["--capability-root", str(capability_root)]
 
     def run(module: ModuleType, argv: list[str]) -> tuple[int, str]:
