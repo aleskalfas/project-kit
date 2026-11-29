@@ -130,6 +130,7 @@ from referencing.jsonschema import DRAFT202012
 from ruamel.yaml import YAML
 
 from project_kit import (
+    agent_overlay_values,
     lifecycle_ownership,
     process_dependencies,
     process_journal,
@@ -715,8 +716,14 @@ def _write_category_findings(
         )
         return findings
     agents = write_categories.capability_agents(component_dir)
+    try:
+        reader = _overlay_reader(component_dir)
+    except agent_overlay_values.Unreachable as exc:
+        _error(f"/{key}", f"the owners of the write categories cannot be told: {exc.message}")
+        return findings
     owners = {
-        agent: write_categories.owned_placeholders(source) for agent, source in agents.items()
+        agent: write_categories.owned_placeholders(reader, source)
+        for agent, source in agents.items()
     }
     for category, entry in declared.items():
         path = f"/{key}/{_token(category)}"
@@ -780,6 +787,19 @@ def _write_category_findings(
                     "readable, so it answers from the working tree alone (ADR-088 point 1).",
                 )
     return findings
+
+
+def _overlay_reader(component_dir: Path) -> ModuleType:
+    """The reader of overlay values that tells which categories a definition's `owns`
+    names (ADR-109 point 1): the copy in the `.pkit/` tree the component lies in, a
+    project's or a release's, else the running pkit's own. Raises
+    `agent_overlay_values.Unreachable`."""
+    tree = component_dir.parent.parent
+    if not (tree / agent_overlay_values.READER).is_file():
+        from project_kit.install import find_source_kit
+
+        tree = find_source_kit()
+    return agent_overlay_values.load(tree.parent, release=tree)
 
 
 #: The key a capability declares its one project rule set under (COR-017), which

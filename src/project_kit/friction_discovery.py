@@ -1260,6 +1260,20 @@ def read_mapping_at(
     return found, UNFOLLOWED_LINK if tree.read_bytes([rel]).get(rel) is None else None
 
 
+def read_text_at(tree: RepositoryTree, rel: str) -> tuple[str | None, str | None]:
+    """The repository-relative file `rel` as the state `tree` holds it, as text, for a
+    reader that parses it itself: None where the state lacks it, and why it does not
+    read, a link at a commit (`UNFOLLOWED_LINK`) or text that is not UTF-8, never read as
+    absent. The one reading of a file at a state (ADR-057 point 2)."""
+    raw = tree.read_bytes([rel]).get(rel)
+    if raw is None:
+        return None, UNFOLLOWED_LINK if rel in tree.files() else None
+    try:
+        return raw.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return None, "is not UTF-8 text"
+
+
 def _yaml_reader(
     target_root: Path, tree: RepositoryTree | None
 ) -> Callable[[str], tuple[dict[str, Any], str | None]]:

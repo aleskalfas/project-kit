@@ -623,7 +623,7 @@ def _report_documentation(target_root: Path) -> None:
     same repository state always renders the same lines. Reads forgivingly:
     an unreadable configuration shows the defaults.
     """
-    from project_kit import docs_roots
+    from project_kit import agent_overlay_values, docs_roots
 
     click.echo()
     click.echo("  " + cli_render.style("heading", "Documentation"))
@@ -637,7 +637,11 @@ def _report_documentation(target_root: Path) -> None:
     try:
         inside = docs_roots.inside_root(target_root, roots)
         outside = docs_roots.outside_root(target_root, roots)
-    except Exception:  # soft probe; a broken overlay is validate's finding
+    except agent_overlay_values.OverlayUnread as exc:
+        # What the overlay records cannot be told (ADR-109 point 1): said, never empty.
+        click.echo(f"    {'recorded':<18} cannot tell: {exc.message}")
+        inside, outside = [], []
+    except Exception:  # soft probe; a reader or rule it cannot reach is validate's finding
         inside, outside = [], []
     for label, where, recorded in (
         ("inside root", "inside", inside),
@@ -1043,14 +1047,17 @@ def _optional_reads_lines(target_root: Path) -> list[str]:
     category is defined.
 
     The scan and the words are `pkit agents`' own (`agents_overlay`), so the two
-    never disagree. Reads forgivingly: an overlay that does not parse, or a picker
-    that cannot be reached, leaves the line out.
+    never disagree. An overlay that does not read is said to be so on the line, since
+    what it leaves undefined cannot be told (ADR-109 point 1). Otherwise it reads
+    forgivingly: a picker or a reader that cannot be reached leaves the line out.
     """
-    from project_kit import agents_overlay
+    from project_kit import agent_overlay_values, agents_overlay
 
     try:
         undefined = agents_overlay.undefined_optional_reads(target_root)
-    except Exception:  # soft probe; status fails on no overlay or picker it cannot read
+    except agent_overlay_values.OverlayUnread as exc:
+        return [f"    {'overlay':<18} cannot tell: {exc.message}"]
+    except Exception:  # soft probe; status fails on no picker or reader it cannot read
         return []
     if not undefined:
         return []

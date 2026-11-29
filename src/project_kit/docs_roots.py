@@ -35,12 +35,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
+from typing import Any
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.error import YAMLError
 
+from project_kit import agent_overlay_values, lifecycle_ownership
 from project_kit.project_config import read_config
 
 #: Both roots' default, relative to the repository root (COR-049 point 1).
@@ -272,40 +273,29 @@ class TopLevel(StrEnum):
     ABSENT = "absent"  # no top-level key
     BARE = "bare"  # a key given with no value, which leaves the category undefined
     VALUE = "value"  # a value, an explicit empty list among them
-    UNREAD = "unread"  # the overlay does not parse to a mapping
+    UNREAD = "unread"  # the overlay does not read (ADR-109 point 1)
 
 
-def _top_level_mapping(text: str) -> dict[str, Any] | None:
-    """The overlay's parsed top level; an empty mapping for an empty text, None where
-    it does not parse to a mapping."""
-    if not text.strip():
-        return {}
+def top_level_value(target_root: Path, text: str, category: str) -> TopLevel:
+    """What the overlay text's top level gives *category* (:class:`TopLevel`), as the
+    tree's reader of overlay values reads it (ADR-109 point 1)."""
+    reader = agent_overlay_values.load(target_root)
     try:
-        data: Any = _parse_yaml(text)
-    except YAMLError:
-        return None
-    if data is None:
-        return {}
-    if not isinstance(data, dict):
-        return None
-    return {str(k): v for k, v in cast("dict[Any, Any]", data).items()}
-
-
-def top_level_value(text: str, category: str) -> TopLevel:
-    """What the overlay text's top level gives *category* (:class:`TopLevel`)."""
-    data = _top_level_mapping(text)
-    if data is None:
+        given: Any = reader.read(text).top_level(category)
+    except reader.DoesNotRead:
         return TopLevel.UNREAD
-    if category not in data:
+    if given.key is None:
         return TopLevel.ABSENT
-    return TopLevel.BARE if data[category] is None else TopLevel.VALUE
+    return TopLevel.BARE if given.values is None else TopLevel.VALUE
 
 
-def fill_bare_overlay_key(text: str, category: str, lines: list[str]) -> str | None:
+def fill_bare_overlay_key(
+    target_root: Path, text: str, category: str, lines: list[str]
+) -> str | None:
     """*text* with the top-level key of *category*, given with no value, replaced by
     *lines*, every other line kept as it was. None where the top level holds no
     such key, or where the text that results does not give the category a value."""
-    if top_level_value(text, category) is not TopLevel.BARE:
+    if top_level_value(target_root, text, category) is not TopLevel.BARE:
         return None
     pattern = re.compile(rf"^{re.escape(category)}[ \t]*:")
     kept = text.splitlines(keepends=True)
@@ -313,7 +303,8 @@ def fill_bare_overlay_key(text: str, category: str, lines: list[str]) -> str | N
         if pattern.match(line):
             ending = line[len(line.rstrip("\r\n")) :] or "\n"
             filled = "".join([*kept[:index], "\n".join(lines) + ending, *kept[index + 1 :]])
-            return filled if top_level_value(filled, category) is TopLevel.VALUE else None
+            valued = top_level_value(target_root, filled, category) is TopLevel.VALUE
+            return filled if valued else None
     return None
 
 
@@ -329,13 +320,13 @@ def _record_overlay_category(target_root: Path, category: str, rel: str, *, by: 
         f"# --- {category}: recorded by `{by}` from the documentation roots (COR-049 point 5) ---"
     )
     entry = [f"{category}:", f"  - {rel}"]
-    match top_level_value(existing, category):
+    match top_level_value(target_root, existing, category):
         case TopLevel.VALUE:
             return None  # explicit already: never overwritten (COR-049 point 3)
         case TopLevel.UNREAD:
             return None  # what the top level gives cannot be told, so nothing is written
         case TopLevel.BARE:
-            filled = fill_bare_overlay_key(existing, category, [comment, *entry])
+            filled = fill_bare_overlay_key(target_root, existing, category, [comment, *entry])
             if filled is None:
                 return None
             overlay.write_text(filled, encoding="utf-8")
@@ -544,13 +535,25 @@ def _load_package(target_root: Path, capability: str) -> Any:
 def recorded_locations(target_root: Path) -> list[RecordedLocation]:
     """Every explicitly recorded documentation location: the overlay's values
     for the backbone's conventional categories, and each installed capability's
-    recorded locations. Sorted by component, name, path — deterministic."""
+    recorded locations. Sorted by component, name, path — deterministic.
+
+    The overlay's values are what the reader of overlay values gives each category's
+    top level, each as the one rule for comparing a repository path normalises it, or
+    as written where it names no path in the repository (ADR-109 point 1). Raises
+    `agent_overlay_values.OverlayUnread` where the overlay does not read, and the
+    loaders' `Unreachable` where the tree holds no reader or rule."""
     found: list[RecordedLocation] = []
-    overlay = _load_yaml(target_root / _OVERLAY_RELPATH)
-    if isinstance(overlay, Mapping):
-        for category in CONVENTIONAL_SUBPATHS:
-            for entry in _entries(overlay.get(category)):
-                found.append(RecordedLocation(BACKBONE, category, normalise(entry)))
+    overlay = agent_overlay_values.read(target_root)
+    rule = None
+    for category in CONVENTIONAL_SUBPATHS:
+        for entry in overlay.top_level(category).values or ():
+            if not str(entry).strip():
+                continue
+            if rule is None:
+                rule = lifecycle_ownership.require_ownership(target_root).repository_path
+            compared: str | None = rule(target_root, entry)
+            path = Path(compared) if compared is not None else Path(str(entry).strip())
+            found.append(RecordedLocation(BACKBONE, category, path))
     for capability in _installed_capabilities(target_root):
         for name, rel in recorded_capability_locations(target_root, capability).items():
             found.append(RecordedLocation(capability, name, normalise(rel)))
@@ -562,14 +565,34 @@ def recorded_locations(target_root: Path) -> list[RecordedLocation]:
 def outside_root(target_root: Path, roots: Roots | None = None) -> list[RecordedLocation]:
     """The recorded locations lying outside the internal root (COR-049 point 6)."""
     roots = roots if roots is not None else resolve_roots(target_root)
-    return [r for r in recorded_locations(target_root) if not is_within(r.path, roots.internal)]
+    return [
+        r
+        for r in recorded_locations(target_root)
+        if not _lies_within(target_root, r, roots.internal)
+    ]
 
 
 def inside_root(target_root: Path, roots: Roots | None = None) -> list[RecordedLocation]:
     """The recorded locations lying inside the internal root — the complement of
     `outside_root`, so the two together show every recorded location (COR-049 point 7)."""
     roots = roots if roots is not None else resolve_roots(target_root)
-    return [r for r in recorded_locations(target_root) if is_within(r.path, roots.internal)]
+    return [
+        r for r in recorded_locations(target_root) if _lies_within(target_root, r, roots.internal)
+    ]
+
+
+def _lies_within(target_root: Path, rec: RecordedLocation, root: Path) -> bool:
+    """Whether a recorded location is `root` or lies under it. The overlay's values are
+    compared by the one rule for comparing a repository path, on both sides (ADR-109
+    point 1); a capability's recorded locations as `is_within` compares them."""
+    if rec.component != BACKBONE:
+        return is_within(rec.path, root)
+    rule = lifecycle_ownership.require_ownership(target_root).repository_path
+    path: str | None = rule(target_root, rec.path.as_posix())
+    top: str | None = rule(target_root, Path(root).as_posix())
+    if path is None or top is None:
+        return False
+    return top == "." or path == top or path.startswith(f"{top}/")
 
 
 @dataclass(frozen=True)
@@ -619,7 +642,8 @@ def left_behind(
     return [
         LeftBehind(rec, old, _home(target_root, rec, roots))
         for rec in recorded_locations(target_root)
-        if is_within(rec.path, old) and not is_within(rec.path, roots.internal)
+        if _lies_within(target_root, rec, old)
+        and not _lies_within(target_root, rec, roots.internal)
     ]
 
 
@@ -635,14 +659,6 @@ def _home(target_root: Path, rec: RecordedLocation, roots: Roots) -> Path | None
         return None
     root, _source = roots.for_audience(declared.root)
     return root / normalise(declared.path)
-
-
-def _entries(value: Any) -> list[str]:
-    if isinstance(value, str):
-        return [value] if value.strip() else []
-    if isinstance(value, list):
-        return [v for v in value if isinstance(v, str) and v.strip()]
-    return []
 
 
 def _installed_capabilities(target_root: Path) -> list[str]:

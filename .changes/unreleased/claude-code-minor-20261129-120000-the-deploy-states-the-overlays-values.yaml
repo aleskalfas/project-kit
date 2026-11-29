@@ -1,0 +1,29 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+  requires_backbone: release
+body: >
+  The deploy now opens each agent's body with what the agents overlay names
+  for it: the value the overlay gives each category its definition names, or
+  `null` where it names nothing, as JSON in a fenced block, with a request to
+  report a value the agent needed and could not use in a line starting
+  `Overlay values not used:` (COR-075, ADR-109). Claude Code gives a running
+  agent none of the front matter, so the agent learns its values from there.
+  The resolver reads each value through the backbone's
+  `.pkit/agents/overlay_values.py`, and the copy's mark gains a fourth line,
+  `# pkit-overlay:`, recording the mapping stated. The adapter answers the
+  core's `agent-holds-instructions` `at-cost`, for 2.1.332. What this changes
+  for you, in plain words. A copy deployed before the statement is not kept
+  on a refusal: at the first deploy after the upgrade that refuses its
+  agent's text, it is removed, and that deploy may be the very upgrade that
+  adds a category the agent requires. The remedy is `pkit agents reconcile
+  --write`, or set the category in the overlay by hand, then `pkit sync`. A
+  copy is now kept on a refusal only where its recorded mapping is what the
+  overlay gives now and each value it records passes the check of write
+  grants, and the `removed` line names why. An entry written as a list or a
+  mapping, and a null within a list, is warned of and the agent deploys. An
+  overlay that does not read now leaves every copy as it is, naming the
+  error, where before the deploy removed every copy; one whose `overrides`,
+  or whose override for one agent, is a list or a scalar no longer reads, for
+  any agent. The runner lets the new warning pass. The README says so.

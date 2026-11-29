@@ -21,7 +21,10 @@ every writer of such a default shares:
 - **the written line** (`OverlayDocument`): the line a writer writes, at the
   overlay's top level, in flow form, ending with `# pkit-written:` and the same
   value again, with a comment above it; whether a line is still as written;
-  and the one-line text edits a write and a move make (point 4).
+  and the one-line text edits a write and a move make (point 4). Whether a
+  category has a value, and whether the overlay reads at all, it asks the
+  agents area's reader of overlay values, given the document's text (ADR-109
+  point 1).
 
 The writers themselves are the fill commands (`agents_overlay`) and a
 capability's install (`cli`).
@@ -157,21 +160,15 @@ def capability_agents(component_dir: Path) -> dict[str, Path]:
     return found
 
 
-def owned_placeholders(source: Path) -> set[str]:
-    """The categories `<category>` placeholders name in a definition's `owns`."""
+def owned_placeholders(reader: ModuleType, source: Path) -> set[str]:
+    """The categories a definition's `owns` names, as the reader of overlay values
+    *reader* reads them (ADR-109 point 1)."""
     try:
         match = _FRONT_MATTER.match(source.read_text(encoding="utf-8"))
         front: Any = _yaml.load(match.group(1)) if match else None
     except Exception:  # unreadable, or ruamel's own hierarchy
         return set()
-    owns: Any = cast("Mapping[str, Any]", front).get("owns") if isinstance(front, Mapping) else None
-    if not isinstance(owns, list):
-        return set()
-    return {
-        item[1:-1]
-        for item in cast("list[Any]", owns)
-        if isinstance(item, str) and item.startswith("<") and item.endswith(">")
-    }
+    return {named.category for named in reader.named_categories(front) if "owns" in named.fields}
 
 
 # --- the query (point 2) -------------------------------------------------------
@@ -267,17 +264,12 @@ def _path_problem(path: Any) -> str | None:
 # --- the check of an answer (point 3) ------------------------------------------
 
 
-def normalised(path: str) -> str:
-    """A path as the exactly-one-owner check compares it: no leading `./`, no
-    trailing `/` (ADR-051 point 3)."""
-    text = path.strip()
-    while text.startswith("./"):
-        text = text[2:]
-    return text.rstrip("/")
-
-
 def overlap(left: str, right: str) -> bool:
-    """True when two normalised paths are equal or one contains the other."""
+    """True when two paths, each normalised by the rule for comparing paths
+    (`ownership.repository_path`, ADR-109 point 1), are equal or one contains the
+    other. The root, `.`, contains every path."""
+    if "." in (left, right):
+        return True
     return left == right or left.startswith(right + "/") or right.startswith(left + "/")
 
 
@@ -293,8 +285,9 @@ def refusal(
     Each path must lie inside the repository once links are followed, clear of
     the capability's folder (neither inside it nor holding it), unrefused by the
     lifecycle layer's test of what a grant may not reach, and overlap no path of
-    *others*, each `(agent, normalised path)` another agent owns. One path that
-    fails refuses the answer whole: the reason names it.
+    *others*, each `(agent, normalised path)` another agent owns, compared by the
+    lifecycle layer's rule for comparing paths. One path that fails refuses the
+    answer whole: the reason names it.
     """
     root = target_root.resolve()
     folder = (target_root / category.folder).resolve()
@@ -314,8 +307,9 @@ def refusal(
             )
         if ownership.grant_reaches(target_root, path):
             return f"{path!r} reaches content `pkit sync` overwrites"
+        compared = ownership.repository_path(target_root, path)
         for agent, owned in others:
-            if overlap(normalised(path), owned):
+            if compared is not None and overlap(compared, owned):
                 return f"{path!r} overlaps {owned!r}, which agent {agent!r} owns"
     return None
 
@@ -343,49 +337,40 @@ def written_line(category: str, paths: Sequence[str]) -> str:
 
 
 class OverlayDoesNotRead(Exception):
-    """The overlay's text does not parse as a mapping, so no writer writes it."""
+    """The overlay's text does not read, so no writer writes it; the message says
+    why, as the reader of overlay values names it."""
 
 
 class OverlayDocument:
     """The overlay's text, read and edited a line at a time.
 
-    Whether a category has a value is read from the parsed overlay; the line a
-    writer writes, and whether it is still as written, from the text. A write
-    and a move each change one line of the text, and leave every other byte as
-    it was.
+    Whether the overlay reads, and whether a category has a value, are asked of
+    the reader of overlay values *reader*, given the document's text (ADR-109
+    point 1); the line a writer writes, and whether it is still as written, are
+    read from the text. A write and a move each change one line of the text, and
+    leave every other byte as it was.
     """
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, reader: ModuleType) -> None:
         self.text = text
+        self.reader = reader
 
-    def data(self) -> Mapping[str, Any]:
-        """The parsed overlay; raises `OverlayDoesNotRead`."""
+    def overlay(self) -> Any:
+        """The overlay as the reader reads the document's text; raises
+        `OverlayDoesNotRead`."""
         try:
-            loaded: Any = _yaml.load(self.text) if self.text.strip() else {}
-        except Exception as exc:  # ruamel's own hierarchy
-            raise OverlayDoesNotRead(str(exc)) from exc
-        if loaded is None:
-            return {}
-        if not isinstance(loaded, Mapping):
-            raise OverlayDoesNotRead("its top level is no mapping")
-        return cast("Mapping[str, Any]", loaded)
+            return self.reader.read(self.text)
+        except self.reader.DoesNotRead as exc:
+            raise OverlayDoesNotRead(str(exc)) from None
 
     def gives_value(self, category: str, owner: str) -> bool:
         """Whether the top level, or the owner's override, gives *category* a value.
-        A bare key gives none."""
-        data = self.data()
-        if data.get(category) is not None:
+        A key with no value gives none."""
+        overlay = self.overlay()
+        if overlay.top_level(category).values is not None:
             return True
-        overrides: Any = data.get("overrides")
-        block: Any = (
-            cast("Mapping[str, Any]", overrides).get(owner)
-            if isinstance(overrides, Mapping)
-            else None
-        )
-        return (
-            isinstance(block, Mapping)
-            and cast("Mapping[str, Any]", block).get(category) is not None
-        )
+        own: Any = overlay.overrides.get(owner, {})
+        return category in own and own[category].values is not None
 
     def still_as_written(self, category: str) -> list[str] | None:
         """The value of *category*'s top-level line while it is still as written,
@@ -416,8 +401,7 @@ class OverlayDocument:
         with the comment line above it. Leaves a commented stub as it is."""
         lines = self.text.splitlines(keepends=True)
         block = f"{WRITTEN_COMMENT}\n{written_line(category, paths)}\n"
-        data = self.data()
-        found = self._top_line(category) if category in data else None
+        found = self._top_line(category) if category in self.overlay().top else None
         if found is not None:
             index, _rest = found
             lines[index] = block
@@ -445,10 +429,10 @@ class OverlayDocument:
         before = self.text
         self.text = text
         try:
-            value = self.data().get(category)
+            value = self.overlay().top_level(category).values
         except OverlayDoesNotRead:
             value = None
-        if value != list(paths):
+        if value != tuple(paths):
             self.text = before
             raise OverlayDoesNotRead(f"the line written for {category} does not read back")
 

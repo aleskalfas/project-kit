@@ -127,6 +127,7 @@ from typing import Any, Protocol
 import click
 
 from project_kit import (
+    agent_overlay_values,
     cli_render,
     decisions,
     decisions_validate,
@@ -367,9 +368,24 @@ def _read(tree: _Tree, adr: str | None) -> dict[str, Record]:
 def adr_folder_at(target_root: Path, tree: fd.RepositoryTree) -> tuple[str | None, str | None]:
     """The folder of the ADR id-space at the state `tree` holds, read forgivingly from
     that state's overlay, `None` where it names none, and why the overlay does not read,
-    where it may name one."""
-    overlay, unread = fd.read_mapping_at(target_root, tree, decisions.OVERLAY_RELPATH)
-    return decisions.adr_folder_named(overlay), unread or decisions.adr_folder_unread(overlay)
+    where it may name one. The overlay's text at the state is read as the reader of
+    overlay values reads it, and its folder compared by the one rule for comparing a
+    repository path (ADR-109 point 1); either missing from the tree is a reason too."""
+    text, unread = fd.read_text_at(tree, decisions.OVERLAY_RELPATH)
+    if text is None:
+        return None, unread
+    try:
+        reader = agent_overlay_values.load(target_root)
+        try:
+            overlay = reader.read(text)
+        except reader.DoesNotRead as exc:
+            return None, f"does not read: {exc}"
+        return (
+            decisions.adr_folder_named(target_root, overlay),
+            decisions.adr_folder_unread(target_root, overlay),
+        )
+    except (agent_overlay_values.Unreachable, lifecycle_ownership.Unreachable) as exc:
+        return None, f"cannot be told: {exc.message}"
 
 
 def pair_records(head: Mapping[str, Record], other: Mapping[str, Record]) -> dict[str, Record]:

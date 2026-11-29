@@ -3,6 +3,7 @@
 # pkit-definition: capability:visual-communication
 # pkit-digest: sha256:8058a6696f7d3458a344f1d8c918289c8e811601c099fc6b2805007da34d6f00
 # pkit-tool-access: tools: ["Read", "Glob", "Grep"]
+# pkit-overlay: {}
 name: graphic-design-reviewer
 description: Reads the images `pkit visual look` draws of a piece, through the 
   SVG renderer or through a browser for the HTML renderer, with the piece, its 

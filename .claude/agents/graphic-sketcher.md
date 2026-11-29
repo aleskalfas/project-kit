@@ -3,6 +3,7 @@
 # pkit-definition: capability:visual-communication
 # pkit-digest: sha256:000f7a8fe89fa0129005d128ce1c934dc5b50c81072eac6cbe4765ec92609243
 # pkit-tool-access: tools: ["Read", "Write"]
+# pkit-overlay: {}
 name: graphic-sketcher
 description: Draws a sketch of every page of a piece of visual work by hand, 
   outside the visual-communication capability's engine, from only the piece's 

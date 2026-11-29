@@ -95,10 +95,22 @@ def write(path: Path, text: str) -> Path:
     return path
 
 
+#: The methodology's modules the capability loads from the tree, as sync copies them: the
+#: reader of overlay values and the ownership module's rule for comparing a repository path
+#: (ADR-109 point 1), which the designer's grant is read and compared by.
+SYNCED_MODULES = (
+    Path(".pkit") / "agents" / "overlay_values.py",
+    Path(".pkit") / "lifecycle" / "ownership.py",
+)
+
+
 def project(tmp_path: Path) -> Path:
     """A project root where the capability is installed."""
     root = tmp_path / "project"
     (root / ".pkit" / "capabilities" / "visual-communication").mkdir(parents=True)
+    for module in SYNCED_MODULES:
+        (root / module).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / module, root / module)
     return root
 
 

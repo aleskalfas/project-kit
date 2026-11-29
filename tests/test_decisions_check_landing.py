@@ -1010,13 +1010,23 @@ def test_the_test_reads_nothing_but_the_stand_ins_inputs(
 
 # --- where it looks --------------------------------------------------------------------
 
+#: The reader of overlay values, which the ADR folder at a state is read by (ADR-109 point 1).
+READER = ".pkit/agents/overlay_values.py"
+
 
 def _overlay(folder: str) -> str:
     return f"adr-records:\n  - {folder}\n"
 
 
+def _looks(files: Mapping[str, str]) -> dict[str, str]:
+    """*files* beside the reader of overlay values and the ownership module, whose rule
+    the ADR folder is compared by, as a synced tree holds them."""
+    reader = (REPO / READER).read_text(encoding="utf-8")
+    return {READER: reader, OWNERSHIP: _ownership(), **files}
+
+
 def test_a_change_hides_no_record_by_moving_the_adr_folder(repo: GitRepo) -> None:
-    _branch(repo, {CONFIG: ON, OVERLAY_RELPATH: _overlay("docs/adr")})
+    _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: _overlay("docs/adr")}))
     repo.commit(
         "hide",
         {
@@ -1029,7 +1039,7 @@ def test_a_change_hides_no_record_by_moving_the_adr_folder(repo: GitRepo) -> Non
 
 
 def test_a_record_in_the_folder_the_change_names_is_judged_too(repo: GitRepo) -> None:
-    _branch(repo, {CONFIG: ON, OVERLAY_RELPATH: _overlay("docs/adr")})
+    _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: _overlay("docs/adr")}))
     repo.commit(
         "move",
         {
@@ -1046,16 +1056,16 @@ def test_a_record_in_the_folder_the_change_names_is_judged_too(repo: GitRepo) ->
     [
         "adr-records: [\n",
         "- docs/adr\n",
-        "adr-records: docs/adr\n",
-        "adr-records:\n  - 1\n",
         "adr-records:\n  - ../adr\n",
+        "adr-records: [a]\nadr-records: [b]\n",
+        "adr-records: [docs/adr]\noverrides: [a]\n",
     ],
-    ids=["no parse", "no mapping", "no list", "no text", "outside the repository"],
+    ids=["no parse", "no mapping", "outside the repository", "key twice", "overrides no mapping"],
 )
 def test_an_overlay_that_gives_no_adr_folder_counts_as_one_proposal(
     repo: GitRepo, overlay: str
 ) -> None:
-    _branch(repo, {CONFIG: ON, OVERLAY_RELPATH: overlay})
+    _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: overlay}))
     repo.commit("add", {"docs/adr/ADR-001-a.md": _record("proposed", record_id="ADR-001")})
 
     found = _document()
@@ -1077,8 +1087,36 @@ def test_an_overlay_that_is_a_link_counts_as_one_proposal(repo: GitRepo) -> None
     assert proposal["path"] == OVERLAY_RELPATH and "link" in proposal["why"]
 
 
+@pytest.mark.parametrize(
+    "overlay",
+    ["adr-records: docs/adr\n", "adr-records:\n  - 'docs/adr'\n", "adr-records: [./docs//adr/]\n"],
+    ids=["no list", "quoted", "spelt otherwise"],
+)
+def test_an_entry_names_the_folder_its_text_names(repo: GitRepo, overlay: str) -> None:
+    """Each entry is the text written, compared by the one rule (ADR-109 point 1)."""
+    _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: overlay}))
+    repo.commit("add", {"docs/adr/ADR-001-a.md": _record("proposed", record_id="ADR-001")})
+
+    assert _names(_document()["proposals"]) == ["ADR-001"]
+
+
+def test_an_unquoted_number_names_a_folder(repo: GitRepo) -> None:
+    _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: "adr-records:\n  - 010\n"}))
+    repo.commit("add", {"010/ADR-001-a.md": _record("proposed", record_id="ADR-001")})
+
+    assert _names(_document()["proposals"]) == ["ADR-001"]
+
+
+def test_without_the_reader_the_folder_cannot_be_told(repo: GitRepo) -> None:
+    _branch(repo, {CONFIG: ON, OWNERSHIP: _ownership(), OVERLAY_RELPATH: _overlay("docs/adr")})
+    repo.commit("add", {"docs/adr/ADR-001-a.md": _record("proposed", record_id="ADR-001")})
+
+    (proposal,) = _document()["proposals"]
+    assert proposal["path"] == OVERLAY_RELPATH and "cannot be told" in proposal["why"]
+
+
 def test_a_change_that_mends_the_overlay_is_not_refused_for_it(repo: GitRepo) -> None:
-    _branch(repo, {CONFIG: ON, OVERLAY_RELPATH: "adr-records: [\n"})
+    _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: "adr-records: [\n"}))
     repo.commit("mend", {OVERLAY_RELPATH: _overlay("docs/adr")})
 
     assert _run().exit_code == 0
@@ -1092,7 +1130,7 @@ def test_a_change_that_mends_the_overlay_is_not_refused_for_it(repo: GitRepo) ->
 def test_an_overlay_that_names_no_adr_folder_holds_no_proposal(
     repo: GitRepo, files: Mapping[str, str]
 ) -> None:
-    _branch(repo, {CONFIG: ON, **files})
+    _branch(repo, _looks({CONFIG: ON, **files}))
     repo.commit("add", {"docs/adr/ADR-001-a.md": _record("proposed", record_id="ADR-001")})
 
     assert _document()["proposals"] == []

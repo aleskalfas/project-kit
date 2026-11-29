@@ -1,0 +1,15 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Changed
+  requires_backbone: release
+body: >
+  `graphic-designer` now reads the paths of its grant from the statement of
+  its overlay values its instructions open with, and reads the overlay itself
+  only to tell who emptied an empty grant. The check of the designer's grant
+  now reads the overlay through the backbone's reader of overlay values,
+  `.pkit/agents/overlay_values.py`, and compares its paths by the ownership
+  module's rule, both loaded from the tree, so it reads each entry as the
+  deploy does (ADR-109). An overlay whose `overrides`, or whose override for
+  one agent, is a list or a scalar, or whose top level is no mapping, now
+  fails the check as one that cannot be read.

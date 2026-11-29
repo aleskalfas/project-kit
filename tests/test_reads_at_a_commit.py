@@ -29,7 +29,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from project_kit import decisions, friction_check, friction_git
+from project_kit import agent_overlay_values, decisions, friction_check, friction_git
 from project_kit import friction_discovery as fd
 from project_kit.cli import main
 from project_kit.friction_git import BlobReader, CommitTree
@@ -39,6 +39,10 @@ from tests.friction_documents import POINTED, commit_install, pointed_record
 CONFIG = ".pkit/project/config.yaml"
 OVERLAY = ".pkit/agents/project/overlay.yaml"
 ADR_FOLDER = "docs/architecture/decisions"
+REPO = Path(__file__).resolve().parents[1]
+#: The reader of overlay values and the ownership module, as sync copies them.
+READER = ".pkit/agents/overlay_values.py"
+OWNERSHIP = ".pkit/lifecycle/ownership.py"
 
 
 @pytest.fixture
@@ -261,37 +265,40 @@ def test_a_record_s_file_is_looked_up_once_however_many_anchors_name_it(
 @pytest.fixture
 def overlaid(tmp_path: Path) -> Iterator[Path]:
     (tmp_path / ADR_FOLDER).mkdir(parents=True)
+    for module in (READER, OWNERSHIP):
+        (tmp_path / module).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / module).write_bytes((REPO / module).read_bytes())
     overlay = tmp_path / OVERLAY
     overlay.parent.mkdir(parents=True)
     overlay.write_text(f"adr-records:\n  - {ADR_FOLDER}/\nother: [1, 2]\n", encoding="utf-8")
-    decisions._parsed_overlay.cache_clear()
+    agent_overlay_values.load(tmp_path)._read.cache_clear()
     yield tmp_path
-    decisions._parsed_overlay.cache_clear()
 
 
-def test_the_overlay_is_parsed_once_for_each_text_and_each_caller_has_its_own_copy(
-    overlaid: Path,
-) -> None:
+def test_the_overlay_is_parsed_once_for_each_text(overlaid: Path) -> None:
+    """The reader of overlay values parses each text of the overlay once in a process, and
+    gives each value as a tuple, which no caller can change (ADR-109 point 1)."""
+    cache: Any = agent_overlay_values.load(overlaid)._read
     first = decisions._load_overlay(overlaid)
-    first["other"].append(3)
-    first["added"] = True
     second = decisions._load_overlay(overlaid)
-    assert second == {"adr-records": [f"{ADR_FOLDER}/"], "other": [1, 2]}
+    assert first.top_level("other").values == ("1", "2")
+    assert second.top_level("adr-records").values == (f"{ADR_FOLDER}/",)
     assert decisions.resolve_adr_records_dir(overlaid) == (overlaid / ADR_FOLDER).resolve()
-    info = decisions._parsed_overlay.cache_info()
+    info = cache.cache_info()
     assert (info.misses, info.hits) == (1, 2)
     (overlaid / OVERLAY).write_text("adr-records: [elsewhere/]\n", encoding="utf-8")
-    assert decisions._load_overlay(overlaid) == {"adr-records": ["elsewhere/"]}
-    assert decisions._parsed_overlay.cache_info().misses == 2
+    assert decisions._load_overlay(overlaid).top_level("adr-records").values == ("elsewhere/",)
+    assert cache.cache_info().misses == 2
 
 
 def test_an_overlay_that_does_not_parse_is_refused_naming_its_file(overlaid: Path) -> None:
-    """The refusal names the overlay, and the position in it, as a parse of the file names
-    it; a refusal is never kept, so each reading says it."""
+    """The refusal names the overlay, and the position in it; a refusal is never kept, so
+    each reading says it."""
     (overlaid / OVERLAY).write_text("adr-records:\n  - [a\nfoo: : bar\n", encoding="utf-8")
     for _ in range(2):
         with pytest.raises(click.ClickException) as refused:
             decisions._load_overlay(overlaid)
         said = refused.value.message
-        assert said.startswith(f"failed to parse {OVERLAY}: while parsing a flow sequence")
-        assert f'in "{overlaid / OVERLAY}", line 2, column 5' in said
+        assert said.startswith(f"the agents overlay, {OVERLAY}, does not read")
+        assert "while parsing a flow sequence" in said
+        assert "line 2, column 5" in said
