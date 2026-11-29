@@ -166,13 +166,12 @@ pkit:
         - visual-communication:DEC-039#5
         - visual-communication:DEC-045#1
         - visual-communication:DEC-045#2
+        - visual-communication:DEC-053#1
         - visual-communication:DEC-054#1
         - visual-communication:DEC-054#2
         - visual-communication:DEC-054#3
         - visual-communication:DEC-054#4
-        - visual-communication:DEC-081#1
-        - visual-communication:DEC-081#2
-        - visual-communication:DEC-081#3
+        - visual-communication:DEC-081
         - visual-communication:DEC-030#2
         - visual-communication:DEC-030#5
         - visual-communication:DEC-062#1
