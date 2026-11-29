@@ -34,8 +34,12 @@ the status gives one line for each idea; with one, the briefing, in this order:
 - **The experiments,** each with where it stands. One declared and not yet decided comes
   with its time box, its declared expectation, and the result beside it or that it waits
   for one.
+- **The research notes** (`NoteStatus`), each with its question and the day it was saved,
+  never its findings: a note informs and never validates, so nothing waits on one, and the
+  person reads its findings where they choose (DEC-006 points 1 and 6; DEC-002 point 15).
 - **What waits on the person,** each with the command that takes it, what others wait on
-  first: a suspended cycle to resume; a goal to set; a due experiment's result, then its
+  first: a suspended cycle to resume; once the idea holds a variant, a goal to set, so an
+  idea holding only research waits on nothing; a due experiment's result, then its
   next action; a cycle in review to review; a draft in an open cycle to declare; at the
   desk, a stale verdict to judge again, the next step to judge, a feasible variant to
   shortlist and a stale shortlisting to take again; and, where the idea has a goal, a fresh
@@ -661,6 +665,32 @@ class ExperimentStatus:
         return out
 
 
+@dataclass(frozen=True)
+class NoteStatus:
+    """A research note of the idea: its id, and its data where its file reads."""
+
+    id: str
+    data: Mapping[str, Any] | None
+
+    @property
+    def question(self) -> str | None:
+        return _text(_m(self.data).get("question"))
+
+    @property
+    def when(self) -> str | None:
+        return _iso(day(_m(self.data).get("when")))
+
+    def as_data(self) -> dict[str, Any]:
+        return {"id": self.id, "question": self.question, "when": self.when}
+
+    def line(self) -> str:
+        if self.data is None:
+            return f"    {self.id}: its file cannot be read"
+        question = self.question or "its question cannot be read"
+        when = f"saved on {self.when}" if self.when is not None else "its day cannot be read"
+        return f"    {self.id}, {when}: {question}"
+
+
 @dataclass
 class IdeaStatus:
     """An idea's status: its goal, or the goal's file where it lies in its place but does
@@ -674,6 +704,7 @@ class IdeaStatus:
     variants: list[VariantStatus] = field(default_factory=list)
     cycles: list[CycleStatus] = field(default_factory=list)
     experiments: list[ExperimentStatus] = field(default_factory=list)
+    research: list[NoteStatus] = field(default_factory=list)
     waiting: list[Waiting] = field(default_factory=list)
     last_act: LastAct | None = None
     offer: Offer | None = None
@@ -690,6 +721,7 @@ class IdeaStatus:
             "variants": [v.as_data() for v in self.variants],
             "cycles": [c.as_data() for c in self.cycles],
             "experiments": [e.as_data() for e in self.experiments],
+            "research": [n.as_data() for n in self.research],
             "waiting": [w.as_data() for w in self.waiting],
         }
 
@@ -755,6 +787,8 @@ def of_idea(engine: Engine, idea: IdeaModel, on: date) -> IdeaStatus:
         named = ids.parse_ref(_m(file.data).get("cycle"), ids.CYCLE)
         cycle = by_id.get(named.id) if named is not None else None
         found.experiments.append(ExperimentStatus(at, file.data, cycle))
+    for own, file in sorted(idea.idea.research.items()):
+        found.research.append(NoteStatus(idea.qualified(own), file.data))
     found.last_act = last_act(idea)
     found.offer = offer(idea, found.cycles, on)
     found.waiting = list(_waiting(idea, found))
@@ -946,7 +980,7 @@ def _waiting(idea: IdeaModel, status: IdeaStatus) -> Iterator[Waiting]:
                 "you came back",
                 f"pkit lean resume {cycle.at.id} [--on <day>]",
             )
-    if idea.goal is None and not idea.goal_unread:
+    if idea.goal is None and not idea.goal_unread and idea.idea.variants:
         yield Waiting(
             name,
             "the idea has no goal, which viability and feasibility are judged against",
@@ -1083,8 +1117,11 @@ def line(idea: IdeaStatus) -> str:
         dropped = ", whether it is dropped cannot be told"
     else:
         dropped = ", dropped" if idea.dropped else ""
+    notes = len(idea.research)
+    research = f", {notes} research note{'s' if notes != 1 else ''}" if notes else ""
     waits = f"; {len(idea.waiting)} waiting" if idea.waiting else ""
-    return f"{idea.id}: {goal}, {variants}{f' ({states})' if states else ''}{dropped}{waits}"
+    held = f"{variants}{f' ({states})' if states else ''}{research}"
+    return f"{idea.id}: {goal}, {held}{dropped}{waits}"
 
 
 def lines(idea: IdeaStatus) -> list[str]:
@@ -1129,6 +1166,9 @@ def lines(idea: IdeaStatus) -> list[str]:
         out.append("  experiments:")
         for experiment in idea.experiments:
             out.extend(experiment.lines())
+    if idea.research:
+        out.append("  research notes, which inform and never validate:")
+        out.extend(note.line() for note in idea.research)
     if idea.waiting:
         out.append("  waiting on you:")
         for waiting in idea.waiting:

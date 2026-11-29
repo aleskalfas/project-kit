@@ -41,6 +41,7 @@ metadata:
     - pkit lean suspend
     - pkit lean resume
     - pkit lean review-cycle
+    - pkit lean research open
 composes:
   - return.md
   - goal.md
@@ -55,6 +56,7 @@ composes:
   - result.md
   - suspend.md
   - review.md
+  - research.md
 gates:
   - COR-017
   - COR-020
@@ -68,6 +70,8 @@ reads:
     - .pkit/capabilities/lean-business/decisions/DEC-002-lean-business-data-model.md
     - .pkit/capabilities/lean-business/decisions/DEC-003-lean-business-process.md
     - .pkit/capabilities/lean-business/decisions/DEC-004-lean-business-coach.md
+    - .pkit/capabilities/lean-business/decisions/DEC-005-no-guess.md
+    - .pkit/capabilities/lean-business/decisions/DEC-006-business-researcher.md
     - .pkit/capabilities/lean-business/README.md
 ---
 
@@ -81,15 +85,15 @@ The capability splits the work three ways (DEC-001 point 3):
 - **This skill guides.** It asks the method's questions, in the method's order where the method fixes one. It explains, proposes, works out numbers and drafts content, and on each judgement it offers its suggestions with its recommendation.
 - **The commands hold what data can.** Each write goes through a `pkit lean` command, which gives ids, refuses at once what the data shows wrong, and warns where the method gives only a guideline.
 
-The rule is [lean-business:DEC-001-lean-business-discipline]. How an idea's files are kept is [lean-business:DEC-002-lean-business-data-model], and how a variant, an experiment and a cycle move is [lean-business:DEC-003-lean-business-process]. Whose answer an agent that follows this skill records, and how it explains the method, is [lean-business:DEC-004-lean-business-coach], which also ships the capability's lean coach, an agent that follows this skill for a whole session. Every command, file and check is in `.pkit/capabilities/lean-business/README.md`.
+The rule is [lean-business:DEC-001-lean-business-discipline]. How an idea's files are kept is [lean-business:DEC-002-lean-business-data-model], and how a variant, an experiment and a cycle move is [lean-business:DEC-003-lean-business-process]. Whose answer an agent that follows this skill records, and how it explains the method, is [lean-business:DEC-004-lean-business-coach], which also ships the capability's lean coach, an agent that follows this skill for a whole session. That an estimate may be a deliberate "no guess" is [lean-business:DEC-005-no-guess]. Research on an idea's field, which the capability's business researcher does on the person's yes and which never validates, is [lean-business:DEC-006-business-researcher]. Every command, file and check is in `.pkit/capabilities/lean-business/README.md`.
 
 ## Acceptance gate
 
-Verify each record in `gates:` is `accepted`, and the capability's four records with them. Halt if any is `proposed` or `superseded`.
+Verify each record in `gates:` is `accepted`, and the capability's six records with them. Halt if any is `proposed` or `superseded`. Where one of them is partially superseded by another, follow what the later one decides.
 
 - **COR-017**: the capability pattern. This skill works inside an installed capability.
 - **COR-020**: the composite folder form this skill follows.
-- **The capability's records,** DEC-001, DEC-002, DEC-003 and DEC-004: what this skill carries out.
+- **The capability's records,** DEC-001 to DEC-006: what this skill carries out.
 
 ## Start with the briefing
 
@@ -130,6 +134,7 @@ Then open `goal.md` or `sketch.md`, whichever the person starts with.
 | Record what an experiment found, and what comes next | `result.md` | `reach-stopping-rule`, `record-result`, `decide` |
 | Record that life stopped a cycle, or resume it | `suspend.md` | `suspend`, `resume` |
 | Review a cycle at its end | `review.md` | `review-cycle` |
+| Research an idea's field, on the web | `research.md` | `research open`, then the business researcher's `research add` |
 
 Each command runs as `pkit lean <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
 

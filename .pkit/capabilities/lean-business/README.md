@@ -44,11 +44,16 @@ pkit:
         - .pkit/capabilities/lean-business/scripts/suspend.py
         - .pkit/capabilities/lean-business/scripts/resume.py
         - .pkit/capabilities/lean-business/scripts/review_cycle.py
+        - .pkit/capabilities/lean-business/scripts/research_open.py
+        - .pkit/capabilities/lean-business/scripts/research_add.py
         - .pkit/capabilities/lean-business/scripts/_lib/*.py
         - .pkit/capabilities/lean-business/schemas/*.schema.json
         - .pkit/capabilities/lean-business/schemas/*.yaml
         - .pkit/capabilities/lean-business/skills/lean-business/lean-business.md
+        - .pkit/capabilities/lean-business/skills/lean-business/research.md
         - .pkit/capabilities/lean-business/agents/lean-coach.md
+        - .pkit/capabilities/lean-business/agents/business-researcher.md
+        - .pkit/capabilities/lean-business/permissions/*.yaml
         - .pkit/schemas/privilege-catalog.yaml
       record:
         - lean-business:DEC-001#1
@@ -88,6 +93,16 @@ pkit:
         - lean-business:DEC-004#7
         - lean-business:DEC-004#8
         - lean-business:DEC-004#9
+        - lean-business:DEC-005#1
+        - lean-business:DEC-005#2
+        - lean-business:DEC-005#3
+        - lean-business:DEC-006#1
+        - lean-business:DEC-006#2
+        - lean-business:DEC-006#3
+        - lean-business:DEC-006#4
+        - lean-business:DEC-006#5
+        - lean-business:DEC-006#6
+        - lean-business:DEC-006#7
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#data-validate-path
@@ -99,6 +114,7 @@ pkit:
         - .pkit/permissions/README.md#grants-and-verdicts
         - .pkit/permissions/README.md#the-read-only-text-filters-and-uv-run
         - .pkit/permissions/README.md#what-keeps-a-grant-from-allowing
+        - .pkit/permissions/README.md#the-agent-workspace
         - docs/permissions/README.md#allow-a-command
         - RS-OPS-017
 ---
@@ -116,6 +132,8 @@ lean-business guides a person through the lean method of validating a business m
   - [lean-business:DEC-002-lean-business-data-model]: an idea as a folder of data files that hold only what a person wrote or decided.
   - [lean-business:DEC-003-lean-business-process]: the processes of a variant, an experiment and a cycle, and why each judgement is the person's.
   - [lean-business:DEC-004-lean-business-coach]: the lean coach, and, for any agent that follows the skill, whose answer it records and how it explains the method.
+  - [lean-business:DEC-005-no-guess]: an experiment's estimate may be a deliberate "no guess", and each person's is final.
+  - [lean-business:DEC-006-business-researcher]: the business researcher, its research notes and the evidence they cite, and why research informs and never validates.
 
 - `schemas/` — the shape of each file of an idea and of the capability's configuration, each with its reference instance ([lean-business:DEC-002-lean-business-data-model]; "An idea's folder" below). `shapes.schema.json` holds the shapes they share: the ids, the references, a day, a person and a fingerprint.
 - `schemas/desk-stage.yaml`, `schemas/experiment-lifecycle.yaml` and `schemas/cycle-lifecycle.yaml` — the definitions of the three processes the process engine runs: a variant's stage at the desk, an experiment's life and a cycle's ([lean-business:DEC-003-lean-business-process]).
@@ -124,20 +142,25 @@ lean-business guides a person through the lean method of validating a business m
 - `scripts/_lib/` — the code the check and the commands share.
 - `skills/lean-business/` — the skill that guides a person through the loop with these commands, one sub-procedure for each step, every judgement left to the person ([lean-business:DEC-001-lean-business-discipline]). On each judgement it offers its suggestions with its recommendation, and the person takes one, changes it or gives their own (core rule 17; [lean-business:DEC-003-lean-business-process] point 5). Two answers take no suggestion and no recommendation. An experiment's estimate is a guess the person makes alone, so core rule 17 holds back every recommendation, or any hint of one, until it is recorded, and what happened is theirs to report ([lean-business:DEC-002-lean-business-data-model] points 9, 10 and 12). Any agent that follows it takes a judgement only from the person's own answer in its conversation, drafts nothing where no person answers, and explains the whole method in its own words, the parts the capability leaves for later included ([lean-business:DEC-004-lean-business-coach] points 7, 8 and 9).
 - `agents/lean-coach.md` — the lean coach's definition ("Starting the lean coach" below).
+- `agents/business-researcher.md` — the business researcher's definition ("Research" below).
+- `permissions/` — the permission fragment that holds the business researcher's shell to its one save ("Research" below).
 
 ## Adopter setup
 
-Install:
+Install the evidence capability first, which lean-business requires for the evidence its research notes cite ([lean-business:DEC-006-business-researcher] point 3), then lean-business:
 
 ```
+pkit capabilities install evidence
 pkit capabilities install lean-business
 ```
+
+A project that installed an earlier lean-business, which needed no other capability, installs evidence before it upgrades lean-business.
 
 The ideas live in `lean-business/` at the repository's root, one folder per idea. The first command that writes an idea records that location in the capability's own configuration, `.pkit/capabilities/lean-business/project/config.yaml`. To keep the ideas elsewhere, record another location before the first idea, with `pkit lean set-location <path>` ([lean-business:DEC-002-lean-business-data-model] point 1). Where `lean-business/` already holds files of another kind, the first write is refused, writes nothing and names `set-location`. An idea's data is as private as the repository that holds it.
 
 ### Starting the lean coach
 
-The lean coach, `lean-coach`, is a session's guide through the method ([lean-business:DEC-004-lean-business-coach]). Its first reply, whatever you open with, says where your ideas stand and what waits for you, from `pkit lean status`. From then on it guides as the skill does, and reads the skill again before each step and each judgement. Its grant withholds every tool that edits a file, the web tools and the tool that starts another agent. Its definition, not its grant, keeps its shell to the `pkit lean` commands, the methodology's read-only commands, reading files and version control's history, and a commit of an idea's files on your word, so that it writes an idea's files only through the commands. The grant removes only the likeliest ways around that limit. Where a commit owes answers on artefacts, it commits nothing, and gives you the commands for a session that can write them. Where nobody answers in its conversation, as when another session dispatches it as a helper, it writes nothing and asks nothing, and reports where the ideas stand.
+The lean coach, `lean-coach`, is a session's guide through the method ([lean-business:DEC-004-lean-business-coach]). Its first reply, whatever you open with, says where your ideas stand and what waits for you, from `pkit lean status`. From then on it guides as the skill does, and reads the skill again before each step and each judgement. Its grant withholds every tool that edits a file and the web tools, and gives the tool that starts an agent for the business researcher alone, which it starts on your yes to a batch of research ("Research" below). Its definition, not its grant, keeps its shell to the `pkit lean` commands, the methodology's read-only commands, reading files and version control's history, and a commit of an idea's files on your word, so that it writes an idea's files only through the commands. The grant removes only the likeliest ways around that limit. Where a commit owes answers on artefacts, it commits nothing, and gives you the commands for a session that can write them. Where nobody answers in its conversation, as when another session dispatches it as a helper, it writes nothing and asks nothing, and reports where the ideas stand.
 
 - **For one session,** start Claude Code as the coach in the repository: `claude --agent lean-coach`.
 - **For every session of the project,** make it the project's default agent. Add `"agent": "lean-coach"` to the project's additions to the settings, `.pkit/adapters/claude-code/settings/project/settings.json` <!-- unanchored: named as the file of the project's additions, which the adapter's README, linked and anchored here, states -->, and run `pkit merge`, which runs every merge target, the settings among them ([the Claude Code adapter's README, `settings/`](../../adapters/claude-code/README.md#settings), and [the CLI reference, "merge"](../../cli/README.md#merge-target)). The capability makes no agent a default by itself.
@@ -146,6 +169,27 @@ The lean coach, `lean-coach`, is a session's guide through the method ([lean-bus
   - **Whose calls they are.** Where the coach is the default agent, the permission model judges every call of a session as the coach's, `agent:lean-coach`, the commands you type into it included, so a grant to `operator` does not reach them. A session started with `--agent` may be judged as the project's default agent or as `operator` instead ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
   - **What to grant.** Beside loading its skill, the coach's calls are `pkit` commands, `git`, and reading and searching files, which the privileges `kit`, `vcs`, `repo-read` and `text-filter` recognize ([the privilege catalog](../../schemas/privilege-catalog.yaml), and for `text-filter`, [the permission model, "The read-only text filters and `uv run`"](../../permissions/README.md#the-read-only-text-filters-and-uv-run)). A grant of each to `all` covers them, and, where the coach is the default agent, so does a grant to the coach alone, such as `pkit permissions grant agent:lean-coach kit` ([the permission guide, "Allow a command"](../../../docs/permissions/README.md#allow-a-command)).
   - **Which posture.** Keep the default, lenient posture, as [lean-business:DEC-004-lean-business-coach] point 5 accepts. A strict posture denies a call no grant allows ([the permission model, "Grants and verdicts"](../../permissions/README.md#grants-and-verdicts)), and two of the coach's calls are such: loading its skill, which no privilege recognizes, and a command that carries your words where they hold a construct that keeps every grant from allowing, such as a parenthesis or a dollar sign ([the permission model, "What keeps a grant from allowing"](../../permissions/README.md#what-keeps-a-grant-from-allowing)). Under the lenient posture, such a call goes to Claude Code's own settings, into which the merge writes an allow for each deployed skill ([the Claude Code adapter's README, "What the merge keeps under `permissions`"](../../adapters/claude-code/README.md#what-the-merge-keeps-under-permissions)).
+
+## Research
+
+Research is desk work on the field an idea's canvas lies in: its competitors and the alternatives people use today, its market, its channels, what the alternatives charge, and the regulations that apply ([lean-business:DEC-006-business-researcher] point 1). The business researcher, `business-researcher`, looks into one question on the web and saves what it found as a research note in the idea's research folder, each claim citing an evidence record that holds the passage it rests on, its address and its day.
+
+- **It informs, and never validates.** A finding informs your canvas, your verdicts at the desk and how you rank your assumptions. No note is an experiment's result, a verdict or an assumption's outcome, and no command reads one as any of these. Only an experiment tests what you think.
+- **How to start it.** In a session with the lean coach, ask for research on an idea, or take the coach's proposal: it proposes a batch of questions, one researcher for each, and your one yes opens the idea's research folder and starts the batch in the background. It reports the batch at the next pause, never in the middle of a judgement, and where a drafted experiment waits for your estimate, it first asks whether you give your guess, a "no guess", or keep the findings for later ([lean-business:DEC-006-business-researcher] points 5 and 6). In any other session, run `pkit lean research open <idea>` first, then start the researcher, or open a session as it, `claude --agent business-researcher` (point 7).
+- **A quote is the fetching tool's.** The web tool that fetches a page answers through a model of its own, so a record's excerpt, copied from that tool's output, may differ from the page's words. Each record's note says so; its address is where you check the page (point 2).
+- **What a search reveals.** A search sends the words of its question, and so the idea's field, to the search provider, even for an idea you keep private in a private repository.
+
+**What ships for it:** the agent `agents/business-researcher.md`; the commands `research open` and `research add` ("The research commands" below); the note's schema, `schemas/research-note.schema.json`; and the permission fragment, `permissions/`, whose privilege `lean-business:beyond-research-save` recognizes every shell segment but the researcher's save, and whose grant denies it to `agent:business-researcher`.
+
+**What holds the researcher.** Its grant gives the web tools, the shell and the tool that writes a whole file, and withholds every tool that reads, searches or edits a file, any connected server's tools and the tool that starts an agent. Its definition keeps its shell to `pkit lean research add <idea> --from <file>`, one plain line, and its document to lean-business's folder of the agent workspace. Where the project turned the permission hook on, the fragment's deny holds its shell there too: it binds on every other command, on that command with any other word, and on any redirection reading or writing a file ([lean-business:DEC-006-business-researcher] point 4). A deny is an interlock, not a boundary, and a session opened with `claude --agent business-researcher` may not be judged as `agent:business-researcher` ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)), so there its definition and its grant alone hold it.
+
+**What to allow in advance,** so that a batch runs without a prompt:
+
+- **The web tools:** where the hook runs, a grant of `web-fetch` to `agent:business-researcher`, such as `pkit permissions grant agent:business-researcher web-fetch`; otherwise Claude Code's own allow of the web tools.
+- **The write of its document:** where the hook runs, the workspace privilege every agent holds allows the file tools in the agent workspace ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)); otherwise Claude Code's approval of edits.
+- **The save:** the baseline's allow of `pkit` covers it.
+
+A call allowed neither way prompts in the coach's conversation, since Claude Code shows a background agent's prompts there. Such a prompt is a researcher's, and you refuse it: its saves need none, and a write outside its folder meets an ask, not a refusal. The skill says so when it proposes a batch.
 
 ## An idea's folder
 
@@ -157,6 +201,8 @@ Each idea is a folder of the location, named by the idea's id. Each file names i
 <location>/<idea>/variants/<variant>/assumptions.yaml  lean-business:assumptions
 <location>/<idea>/experiments/<experiment>.yaml        lean-business:experiment
 <location>/<idea>/cycles/<cycle>.yaml                  lean-business:cycle
+<location>/<idea>/research/<note>.yaml                 lean-business:research-note
+<location>/<idea>/research/evidence.yaml               the evidence capability's file
 ```
 
 - **The goal** is the idea's revenue goal over a number of years, against which its variants' viability and feasibility are judged. It names the idea's currency, such as `EUR`, the unit of every sum the idea's files hold.
@@ -164,6 +210,7 @@ Each idea is a folder of the location, named by the idea's id. Each file names i
 - **The assumptions** of a variant are its risks, ranked, each from an entry of its canvas or an input of its viability.
 - **An experiment** tests one assumption, inside one cycle. It is declared before it runs; its result and the person's decision are recorded after.
 - **A cycle** explores one or more shortlisted variants over a window toward an objective. Its suspensions move where the window falls, and its review records the person's decision.
+- **A research note** is what a business researcher found about the idea's field: the question it looked into, its findings, each claim citing an evidence record as `[ev:<slug>]`, and the day it was saved. The records lie in the research folder's `evidence.yaml`, the folder's own evidence scope, which carries the evidence capability's `schema_version` and is that capability's schema's to check ([lean-business:DEC-006-business-researcher] point 2). An idea may hold only its research, with no goal or variant yet, while you scan its field.
 
 A subject's id is qualified by what holds it, its parts joined by two hyphens: an idea's own subjects by the idea, such as `meal-plan--direct` for a variant, and a canvas's entries and a variant's assumptions by the variant, such as `meal-plan--direct--planning-takes-long`. A file refers to another's subject as `[canvas:<id>]`, `[assumptions:<id>]`, `[experiment:<id>]` or `[cycle:<id>]`, and never to another idea's. Each judgement the person made over content keeps a fingerprint of that content, so a later change of it shows: every verdict and each shortlisting covers the variant's archetype and its sides, so a change of model shows before any box changes, and a plan covers who planned it and when ([lean-business:DEC-002-lean-business-data-model] points 7 and 13).
 
@@ -208,6 +255,7 @@ Each finding carries a label:
 | `suspension` | error | A suspension that breaks its rules: its first day outside the window as earlier suspensions move it, a day ahead of the day it was recorded, a resumption before its first day, a covered day that holds work recorded on the cycle, two suspensions that overlap, a suspension that would make an act recorded no later than it read as one its gate refuses, such as the goal set or a review after the window ended, or a suspension or its resumption recorded after the cycle was decided. Work recorded on the cycle is an act on the cycle, on one of its experiments or on the goal, and the recording of another suspension or of its resumption. Where two suspensions break a rule together, the break is the one recorded last. |
 | `review-refused` | error | A review its gate refuses: a winning variant the cycle did not explore, a count of what was reached that differs from the key results, a persevere or a pivot for a variant shelved or split before it, a pivot on no decided experiment, or a review before the window ended. |
 | `goal-changed` | error | The goal set while one of the idea's cycles was planned, running or suspended: after the day it was first planned, and no later than its window's last day. |
+| `research` | error | A research note citing a slug its research folder's `evidence.yaml` does not hold, through the predicate `research add` refuses by, or an `evidence.yaml` there that cannot be read, or holds no list of records. |
 | `stale` | warning | A verdict on a variant with no outcome, or a shortlisting, whose content changed since: the variant's archetype or sides, the boxes or inputs it judged, or the goal, its currency among it. |
 | `guideline` | warning | More than three problems for a side, fewer than three or more than five key metrics, a headline over about 120 characters, or no revenue stream once desirability has a yes. |
 | `link` | warning | A problem with no existing alternative, a solution or a value proposition with no problem, an early adopter with no trigger, or a key metric with no step, or one that names an entry its box does not hold. |
@@ -309,6 +357,13 @@ Refused: a time box or a range that the declaring gate refuses whatever the day,
 
 **A suspension** covers each day from its first day up to the day the cycle resumed, which counts again. Its days count toward no window, and toward no time box of an experiment that had not started by its first day; an experiment already running keeps its dates ([lean-business:DEC-002-lean-business-data-model] point 12). The rules it keeps are those the check's `suspension` label holds it to. `suspend` writes it, then takes the move its dates make. Where the process engine then places the cycle in none of its states, the suspension stands, since it is your act, and the command says that the move waits.
 
+### The research commands
+
+| Command | What it does | Kind |
+|---|---|---|
+| `research open <idea>` | Opens the idea's research folder, `<location>/<idea>/research/`, with an empty `evidence.yaml`, and the idea's folder where none is, so a scan of a field needs no goal or canvas first. Running it is your consent, as for `set-location`: the skill runs it on your yes to a batch, and where no command has recorded the location, it records it. Run again, it changes nothing ([lean-business:DEC-006-business-researcher] point 2). | content |
+| `research add <idea> --from <file>` | Saves a research note, with the evidence records it cites, all or none, from a document in `.agent-workspace/lean-business/research/` ("Research" above). It holds the research folder's lock from its check until the note is written, writes the records through `pkit evidence add` in one call, each with the note "quoted from the fetching tool's output, not checked against the page", then the note, dated today. A record the folder holds already unchanged counts as written, so a document sent twice writes once. It removes the document once the save is done, and leaves it after a refusal. Refused, writing nothing: a document anywhere else, or reached through a link; an idea with no research folder, or a location no command recorded, naming `research open`; the evidence capability not installed, naming its install; a cited slug neither among the document's records nor in the folder's `evidence.yaml`; a note of that name holding other words; a record giving a `note` of its own; and each record `pkit evidence add` refuses, such as a held record of the same slug that differs. It asks nothing and records no one, since a note is no act of yours. | content |
+
 **While a cycle is suspended,** `record-estimate`, `declare`, `reach-stopping-rule`, `record-result` and `decide` are refused on its experiments, and `review-cycle` on the cycle, each naming `pkit lean resume <cycle>`. `new-experiment` and `draft-experiment` write the draft, and warn.
 
 ### The grid
@@ -344,7 +399,7 @@ A side that pays nothing counts at nothing. A model with several paying sides is
 
 ### The status
 
-`pkit lean status` gives one line for each idea: whether it has a goal, or that its goal's file cannot be read, its variants counted by where they stand, that it is dropped where it is, or that whether it is cannot be told, and how many things wait on you. An idea is dropped once it has a variant and every variant not split is shelved ([lean-business:DEC-003-lean-business-process] point 8). `pkit lean status <idea>` gives the idea's briefing, from its files alone, to bring you back to it after a day or after months ([lean-business:DEC-001-lean-business-discipline] point 10). Its first line names the idea, and says where the idea is dropped, or where whether it is cannot be told (`dropped` below). Then it comes in this order:
+`pkit lean status` gives one line for each idea: whether it has a goal, or that its goal's file cannot be read, its variants counted by where they stand, how many research notes it holds, that it is dropped where it is, or that whether it is cannot be told, and how many things wait on you. An idea is dropped once it has a variant and every variant not split is shelved ([lean-business:DEC-003-lean-business-process] point 8). `pkit lean status <idea>` gives the idea's briefing, from its files alone, to bring you back to it after a day or after months ([lean-business:DEC-001-lean-business-discipline] point 10). Its first line names the idea, and says where the idea is dropped, or where whether it is cannot be told (`dropped` below). Then it comes in this order:
 
 1. **An offer, after a silence of 21 days.** Where nothing has been recorded on a running cycle, or on one in review, for 21 days or more of its window, the briefing first offers to record the gap as a suspension. Only the days within the window count: those after the last work, through today or through the window's end where that is earlier, so a cycle long in review is not offered the days after its window. [lean-business:DEC-001-lean-business-discipline] point 10 leaves how long a silence must be to the capability, which sets it at three weeks; use may show it should change. The suspension would start on the day after the last work recorded on the cycle, as the check's `suspension` label counts work, or on the window's first day where that is later. The briefing says where the window's end falls now and where it would fall were you back today, with the `suspend` command that records it. No offer is made where such a suspension would break its rules. It is an offer, never an act: only you know whether the silence was time away.
 2. **Your last act:** its day, and each act recorded that day.
@@ -358,9 +413,10 @@ A side that pays nothing counts at nothing. A model with several paying sides is
    While an experiment's file of the idea cannot be read, that experiment may test any assumption, so an assumption's outcome cannot be told, unless an experiment that reads shows it being tested, which no other experiment can change. Where the variant's file of assumptions, or the list it holds, cannot be read, the briefing says so and names the file, and it lists an entry of the list that cannot be read all the same.
 6. **The canvases of the variants in play:** of each variant neither shelved nor split, drawn as `pkit lean canvas` draws it ("The grid" above). A variant whose canvas cannot be read is not drawn, and one whose position cannot be told is drawn, since it may still be in play. `pkit lean canvas` draws a shelved or split one.
 7. **The experiments.** One not yet decided comes with where it stands. Once declared, it comes too with its time box as its cycle's suspensions move it, or that the time box waits for its cycle to resume, and with its declared expectation, and beside it the result, worked out to a pass, a fail or neither, or that it waits for one. A decided one comes in a line, with your next action and its result.
-8. **What waits on you,** each with the command that takes it, in this order:
+8. **The research notes,** each with its question and the day it was saved, never its findings, which you read in the note ("Research" above). A note informs and never validates, so nothing waits on one.
+9. **What waits on you,** each with the command that takes it, in this order:
    - a suspended cycle to resume;
-   - a goal to set;
+   - a goal to set, once the idea holds a variant, so an idea holding only research waits on nothing;
    - a due experiment's result, then its next action;
    - a cycle in review to review;
    - a draft in a planned or running cycle to declare;
@@ -389,6 +445,7 @@ Each position is the process engine's ([lean-business:DEC-002-lean-business-data
     - a variant: `stale`, its judgements gone stale, each a step, `desirability`, `viability` or `feasibility`, or `shortlisting`. Where the goal's file does not read, whether a verdict judged against the goal, or the shortlisting, is stale cannot be told, and `stale` holds neither. And its `assumptions`, the riskiest first, each its `id`, its `rank` and its `outcome`: `untested`, `being-tested`, `supported`, `refuted` or `inconclusive`, `null` where it cannot be told. `assumptions` is `null` where the variant's file of assumptions, or the list it holds, cannot be read, and empty where it has none. An entry of the list that cannot be read is listed all the same, its `id`, `rank` and `outcome` each `null`;
     - a cycle: `window`, its `start` and `end` as its suspensions move it, the `days` it holds and the days of it `counted` by today; its `objective`; its `key_results`, each a `variant`, a `metric`, the step of the customer factory it counts, `acquisition`, `activation`, `retention`, `revenue` or `referral`, a `target`, and what it `reached`, `null` before the review; its `constraint`, a `step`, one of the same five, and its `evidence`; its `suspensions`, each a `reason`, its `first_day`, the day it `resumed` and the day it was `recorded`, where `resumed` is `null` while the suspension is ongoing, and also where its resumption, or the entry, cannot be read; and its `review`, the `decision`, `persevere`, `pivot` or `pause`, the `winning` variant and `when`, or `null` before the review. `key_results` and `suspensions` are each `null` where the list cannot be read, and an entry of either that cannot be read is listed all the same, each of its values `null`, save a key result's `reached`: the review records it apart, so a key result that cannot be read still gives what the review recorded at its place;
     - an experiment: its `kind`, `generative` or `evaluative`; the `assumption` it tests; its `cycle`; its `time_box`, a `start` and an `end`, as its cycle's suspensions move it; what it `expected`, in words, `null` where a value of it cannot be read; and its `outcome` once its result is recorded, `pass`, `fail` or `neither`, else `null`;
+  - `research`: the idea's research notes, each its `id`, its `question` and `when` it was saved, `null` where the note's file, or the value, cannot be read;
   - `waiting`: each a `subject`, `what` waits and the `command` that takes it.
 
 A day is written `YYYY-MM-DD`. A window's or a time box's `start` or `end` is `null` where an ongoing suspension leaves it none, and any value the files do not give, or that does not read, such as one outside its set, is `null`. A cycle or an experiment whose file does not read is listed all the same, and each of its keys besides `id`, `state` and `why` is `null`, a cycle's `key_results` and `suspensions` too.
@@ -407,4 +464,6 @@ Inside this capability's own content, cite decisions by their filename stem: `[l
 
 ## Dependencies
 
-None beyond the backbone. The capability reads no other capability. A later view may read its status's structured form, and the experiments' results may cite evidence records, without either becoming a dependency ([lean-business:DEC-001-lean-business-discipline]).
+- **The evidence capability,** a version that ships `pkit evidence add`, which `research add` writes the records through, and whose schema checks the research folder's `evidence.yaml` ([lean-business:DEC-006-business-researcher] point 3). Install it first ("Adopter setup" above).
+
+The capability reads no other capability. A later view may read its status's structured form, and the experiments' results may cite evidence records, without either becoming a dependency ([lean-business:DEC-001-lean-business-discipline] point 8).

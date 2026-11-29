@@ -1186,8 +1186,10 @@ def test_status_json_is_its_documented_structured_form(world: lb.World) -> None:
         "variants",
         "cycles",
         "experiments",
+        "research",
         "waiting",
     }
+    assert idea["research"] == []
     assert idea["goal"] == {"revenue": 1000000, "per": "year", "currency": "EUR", "years": 3}
     assert idea["goal_why"] is None
     assert idea["dropped"] is False

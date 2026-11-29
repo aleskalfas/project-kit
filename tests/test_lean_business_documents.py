@@ -113,6 +113,11 @@ LEAN_STATUS = Contract(
                 "ideas[].offer.window_end": "str|null",
                 "ideas[].offer.window_end_if_back_today": "str|null",
                 "ideas[].offer.command": "str",
+                "ideas[].research": "list",
+                "ideas[].research[]": "object",
+                "ideas[].research[].id": "str",
+                "ideas[].research[].question": "str|null",
+                "ideas[].research[].when": "str|null",
                 "ideas[].waiting": "list",
                 "ideas[].waiting[]": "object",
                 "ideas[].waiting[].subject": "str",
@@ -164,6 +169,16 @@ LEAN_STATUS = Contract(
         "ideas[].experiments[].outcome": frozenset({"pass", "fail", "neither"}),
     },
 )
+
+#: A research note of the fixture idea.
+NOTE = """\
+pkit_schema: lean-business:research-note
+schema_version: 1
+id: meal-plan--prices
+question: What do meal kits charge?
+findings: About 60 EUR a week.
+when: 2026-11-19
+"""
 
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {"lean-business status": (LEAN_STATUS,)}
 
@@ -218,7 +233,16 @@ def test_the_status_document_holds_its_contract(
     # An idea with no goal and a variant to judge, beside one whose goal, canvas and cycle
     # cannot be read, so the engine cannot tell where either stands.
     assert world.run("new_variant", "board-game--platform", "--archetype", "marketplace").code == 0
-    for rel in ("goal.yaml", "variants/plots/canvas.yaml", "cycles/spring.yaml"):
+    # A research note of the idea, and one whose file cannot be read.
+    research = world.root / lb.IDEA / "research"
+    research.mkdir()
+    (research / "prices.yaml").write_text(NOTE, encoding="utf-8")
+    for rel in (
+        "goal.yaml",
+        "variants/plots/canvas.yaml",
+        "cycles/spring.yaml",
+        "research/soil.yaml",
+    ):
         unreadable = world.root / "lean-business/garden" / rel
         unreadable.parent.mkdir(parents=True)
         unreadable.write_text("id: [unclosed\n", encoding="utf-8")

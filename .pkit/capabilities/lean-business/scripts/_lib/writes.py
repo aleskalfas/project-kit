@@ -177,6 +177,11 @@ class Files:
         """Write the file `rel` as `doc` stands."""
         self.texts[rel] = doc.text()
 
+    def put_text(self, rel: str, text: str) -> None:
+        """Write the file `rel` as `text`: a file whose shape is another capability's, such as
+        the research folder's evidence file, which this capability writes only to start."""
+        self.texts[rel] = text
+
     def remove(self, rel: str) -> None:
         """Remove the file `rel`."""
         self.texts[rel] = None

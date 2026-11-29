@@ -7,9 +7,15 @@ The location holds one folder for each idea, named by the idea's id:
     <location>/<idea>/variants/<variant>/assumptions.yaml  lean-business:assumptions
     <location>/<idea>/experiments/<experiment>.yaml        lean-business:experiment
     <location>/<idea>/cycles/<cycle>.yaml                  lean-business:cycle
+    <location>/<idea>/research/<note>.yaml                 lean-business:research-note
+    <location>/<idea>/research/evidence.yaml               the evidence capability's file
 
 A kind with many files takes a folder of its own, which appears only once something goes
-into it. A folder's name, and an experiment's or a cycle's file name without `.yaml`, is the
+into it. The research folder holds the notes and the evidence records they cite, in the
+evidence capability's own file, which is the folder's evidence scope (DEC-006 point 2), so
+it names no schema of the capability's; `read` reads it as that capability's file, and an
+idea whose folder holds only research is an idea all the same (DEC-002 point 2). A
+folder's name, and an experiment's, a cycle's or a note's file name without `.yaml`, is the
 subject's own part of its id (`ids`). Each file names its schema in `pkit_schema` (COR-023).
 
 - **What a location holds** (`read`), as it lies: the files at each place, each read as
@@ -43,7 +49,11 @@ CANVAS = "canvas.yaml"
 ASSUMPTIONS = "assumptions.yaml"
 EXPERIMENTS = "experiments"
 CYCLES = "cycles"
+RESEARCH = "research"
 SUFFIX = ".yaml"
+
+#: The evidence capability's file in the research folder, which the notes cite.
+EVIDENCE = "evidence.yaml"
 
 #: The suffix YAML is often written with, which the layout's places and the backbone's data
 #: validation do not read.
@@ -56,6 +66,7 @@ SCHEMA = {
     "assumptions": f"{CAPABILITY}:assumptions",
     "experiment": f"{CAPABILITY}:experiment",
     "cycle": f"{CAPABILITY}:cycle",
+    "research-note": f"{CAPABILITY}:research-note",
 }
 
 #: Each kind of file, in words.
@@ -65,6 +76,7 @@ WHAT = {
     "assumptions": "a variant's assumptions",
     "experiment": "an experiment",
     "cycle": "a cycle",
+    "research-note": "a research note",
 }
 
 #: The configuration's schema, the one file of the capability's that lies outside the
@@ -105,7 +117,9 @@ class Variant:
 
 @dataclass
 class Idea:
-    """An idea's folder: its name, its path relative to the project root, and its files."""
+    """An idea's folder: its name, its path relative to the project root, and its files:
+    among them its research notes and, where its research folder holds one, the evidence
+    file they cite, read as YAML alone, since its shape is the evidence capability's."""
 
     name: str
     rel: str
@@ -113,6 +127,8 @@ class Idea:
     variants: dict[str, Variant] = field(default_factory=dict)
     experiments: dict[str, File] = field(default_factory=dict)
     cycles: dict[str, File] = field(default_factory=dict)
+    research: dict[str, File] = field(default_factory=dict)
+    evidence: File | None = None
 
 
 @dataclass(frozen=True)
@@ -165,11 +181,17 @@ def read(root: Path, location: str, idea: str | None = None) -> Contents:
             )
             continue
         if own is not None and not ids.is_segment(own):
-            contents.strays.append(Stray(rel, f"the {kind}'s own name, `{own}`, is no id"))
+            what = kind.replace("-", " ")
+            contents.strays.append(Stray(rel, f"the {what}'s own name, `{own}`, is no id"))
             continue
-        found = _read(root, rel, kind)
+        found = _read_evidence(root, rel) if kind == "evidence" else _read(root, rel, kind)
         held = contents.ideas.setdefault(idea_name, Idea(idea_name, f"{location}/{idea_name}"))
-        if kind == "goal":
+        if kind == "evidence":
+            held.evidence = found
+        elif kind == "research-note":
+            assert own is not None
+            held.research[own] = found
+        elif kind == "goal":
             held.goal = found
         elif kind in ("canvas", "assumptions"):
             assert own is not None
@@ -198,7 +220,24 @@ def _place(parts: tuple[str, ...]) -> tuple[str, str, str | None] | None:
     if len(parts) == 3 and parts[1] in (EXPERIMENTS, CYCLES) and parts[2].endswith(SUFFIX):
         kind = "experiment" if parts[1] == EXPERIMENTS else "cycle"
         return kind, parts[0], parts[2][: -len(SUFFIX)]
+    if len(parts) == 3 and parts[1] == RESEARCH and parts[2] == EVIDENCE:
+        return "evidence", parts[0], None
+    if len(parts) == 3 and parts[1] == RESEARCH and parts[2].endswith(SUFFIX):
+        return "research-note", parts[0], parts[2][: -len(SUFFIX)]
     return None
+
+
+def _read_evidence(root: Path, rel: str) -> File:
+    """The research folder's evidence file, read as YAML and nothing more: its shape is the
+    evidence capability's (DEC-002 point 2). `problem` says why it cannot be read as a
+    mapping, where it cannot."""
+    try:
+        data = read_yaml(root / rel)
+    except ReadError as exc:
+        return File(rel, problem=str(exc).replace(f"{root / rel}: ", ""), unreadable=True)
+    if not isinstance(data, Mapping):
+        return File(rel, problem="is no mapping, where the evidence capability's file lies")
+    return File(rel, data=data)
 
 
 def _read(root: Path, rel: str, kind: str) -> File:
@@ -272,14 +311,16 @@ _KINDS = {
     "assumptions": ids.IDEA_QUALIFIED,
     "experiment": ids.IDEA_QUALIFIED,
     "cycle": ids.IDEA_QUALIFIED,
+    "research-note": ids.IDEA_QUALIFIED,
 }
 
 
 def path_of(location: str, kind: str, qualified: str) -> str:
     """The path, relative to the project root, where the layout puts the file of `kind`
     whose subject is `qualified`: an idea's id for its goal, a variant's for its canvas and
-    its assumptions, an experiment's or a cycle's for its own file. Raises IdRefused for a
-    kind the layout has no place for, or an id that is not of the kind's form."""
+    its assumptions, an experiment's, a cycle's or a research note's for its own file.
+    Raises IdRefused for a kind the layout has no place for, or an id that is not of the
+    kind's form."""
     if kind not in _KINDS:
         raise IdRefused(f"the layout has no place for a file of the kind `{kind}`")
     if kind == "goal":
@@ -292,8 +333,17 @@ def path_of(location: str, kind: str, qualified: str) -> str:
     if kind in ("canvas", "assumptions"):
         name = CANVAS if kind == "canvas" else ASSUMPTIONS
         return f"{location}/{idea}/{VARIANTS}/{own}/{name}"
-    folder = EXPERIMENTS if kind == "experiment" else CYCLES
+    folder = {"experiment": EXPERIMENTS, "cycle": CYCLES}.get(kind, RESEARCH)
     return f"{location}/{idea}/{folder}/{own}{SUFFIX}"
+
+
+def research_folder(location: str, idea: str) -> str:
+    """The path, relative to the project root, of the research folder of the idea `idea`,
+    which holds its notes and the evidence file they cite (DEC-006 point 2). Raises
+    IdRefused for an idea named by no id."""
+    if not ids.is_segment(idea):
+        raise IdRefused(f"`{idea}` is no idea's id")
+    return f"{location}/{idea}/{RESEARCH}"
 
 
 # --- the capability's files outside the location --------------------------------------------------

@@ -89,6 +89,8 @@ COMMANDS = (
     "remove_entry",
     "remove_experiment",
     "remove_side",
+    "research_add",
+    "research_open",
     "resume",
     "review_cycle",
     "set_archetype",

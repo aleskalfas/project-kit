@@ -797,7 +797,7 @@ def test_a_command_refuses_where_the_engine_cannot_tell_the_position(world: lb.W
 def test_judge_moves_the_variant_through_the_engine_itself(
     make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repo = make_adopter_repo(capabilities=("lean-business",))
+    repo = make_adopter_repo(capabilities=("evidence", "lean-business"))
     for script in (repo.root / ".pkit/capabilities/lean-business/scripts").glob("*.py"):
         body = script.read_text(encoding="utf-8").split("\n", 1)[1]
         script.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")

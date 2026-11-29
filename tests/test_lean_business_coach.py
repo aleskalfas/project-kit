@@ -8,9 +8,9 @@ deploy and the runner read it, and held to the grant DEC-004 decides:
 - its tool access is a grant, never a withheld list, which would give every tool it
   leaves out;
 - the grant is the tool that reads a file, the shell, the tool that loads a skill and the
-  tools that search files, each whole, with no argument;
-- it lacks every tool that edits a file, the web tools, any connected server's tools and
-  the tool that starts another agent;
+  tools that search files, each whole, with no argument, and the tool that starts an agent
+  for the business researcher alone ([lean-business:DEC-006-business-researcher] point 5);
+- it lacks every tool that edits a file, the web tools and any connected server's tools;
 - it lacks every other tool Claude Code's adapter knows, so a tool that fits none of
   those kinds is not given either.
 
@@ -37,14 +37,17 @@ CAPABILITY = REPO / ".pkit" / "capabilities" / "lean-business"
 COACH = CAPABILITY / "agents" / "lean-coach.md"
 SKILL = CAPABILITY / "skills" / "lean-business" / "lean-business.md"
 
-#: The grant DEC-004 point 5 decides, by Claude Code's names.
+#: The grant DEC-004 point 5 decides, by Claude Code's names, each whole.
 GRANTED = frozenset({"Read", "Bash", "Skill", "Glob", "Grep"})
+
+#: The tool that starts an agent, and the one agent DEC-006 point 5 lets it start.
+STARTS = ("Agent", "business-researcher")
 
 #: The tools the grant withholds, in DEC-004 point 5's words, by Claude Code's names.
 WITHHELD = {
     "every tool that edits a file": ("Edit", "MultiEdit", "Write", "NotebookEdit"),
     "the web tools": ("WebFetch", "WebSearch"),
-    "the tool that starts another agent": ("Agent", "Task"),
+    "the older name of the tool that starts an agent": ("Task",),
 }
 
 #: A title the definition quotes, in straight or curly double quotes.
@@ -100,8 +103,17 @@ def test_the_coach_is_granted_its_tools(reader: ModuleType, access: Any) -> None
 
 
 def test_the_grant_is_the_one_its_record_decides(access: Any) -> None:
-    assert {entry.tool for entry in access.entries} == GRANTED
-    assert all(entry.argument is None for entry in access.entries)
+    whole = {entry.tool for entry in access.entries if entry.argument is None}
+    assert whole == GRANTED
+    assert [(e.tool, e.argument) for e in access.entries if e.argument is not None] == [STARTS]
+
+
+def test_the_coach_starts_the_business_researcher_alone(reader: ModuleType, access: Any) -> None:
+    """The tool that starts an agent is granted for the business researcher alone, never
+    whole, so the coach starts no other agent (DEC-006 point 5)."""
+    started = [entry for entry in access.entries if entry.tool == STARTS[0]]
+    assert [entry.argument for entry in started] == [STARTS[1]]
+    assert (REPO / ".pkit/capabilities/lean-business/agents" / f"{STARTS[1]}.md").is_file()
 
 
 @pytest.mark.parametrize(
@@ -124,7 +136,9 @@ def test_the_coach_lacks_every_other_tool_the_adapter_knows(
     declaration = reader.read_declaration(CLAUDE_CODE)
     assert declaration is not None
     held = sorted(
-        tool for tool in declaration.known_tools - GRANTED if not reader.lacks(access, tool)
+        tool
+        for tool in declaration.known_tools - GRANTED - {STARTS[0]}
+        if not reader.lacks(access, tool)
     )
     assert held == []
 

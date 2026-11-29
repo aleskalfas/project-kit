@@ -1446,7 +1446,7 @@ def test_no_module_of_the_check_names_the_clock_or_the_environment() -> None:
 def test_it_is_the_check_member_of_pkit_validate(
     make_adopter_repo: MakeAdopterRepo, pkit_on_path: Path
 ) -> None:
-    repo = make_adopter_repo(capabilities=("lean-business",))
+    repo = make_adopter_repo(capabilities=("evidence", "lean-business"))
     script = repo.root / ".pkit/capabilities/lean-business/scripts/check.py"
     body = script.read_text(encoding="utf-8").split("\n", 1)[1]
     script.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")

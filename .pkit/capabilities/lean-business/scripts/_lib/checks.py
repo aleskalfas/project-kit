@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from _lib import acts, fingerprint, gates, ids, layout, listing, model, readings, schemas
+from _lib import acts, fingerprint, gates, ids, layout, listing, model, readings, research, schemas
 from _lib import location as locations
 from _lib import suspensions as rules
 from _lib.findings import ERROR, WARNING, Finding, at, ordered
@@ -175,6 +175,7 @@ class IdeaCheck:
             ExperimentCheck(self, experiment).run()
         for cycle in self.model.cycles:
             CycleCheck(self, cycle).run()
+        self._research()
         self._one_cycle_at_a_time()
         self._acts()
         return self.found
@@ -188,7 +189,52 @@ class IdeaCheck:
                     files.append((kind, file))
         files.extend(("experiment", file) for file in idea.experiments.values())
         files.extend(("cycle", file) for file in idea.cycles.values())
+        files.extend(("research-note", file) for file in idea.research.values())
         return files
+
+    def _research(self) -> None:
+        """Each research note's id against its place, and each record it cites held by the
+        research folder's evidence file, through the predicate `research add` refuses by
+        (DEC-002 point 14; DEC-006 point 2). The evidence file's own shape is the evidence
+        capability's to check."""
+        idea = self.model.idea
+        evidence = idea.evidence
+        if evidence is not None and evidence.problem is not None:
+            self.error(
+                evidence.rel,
+                f"it {evidence.problem}, so no citation of the research notes can be checked",
+                "research",
+            )
+        records = research.held(evidence.data) if evidence is not None else set()
+        if evidence is not None and evidence.problem is None and records is None:
+            self.error(
+                at(evidence.rel, "/records"),
+                "it holds no list of records, so no citation of the research notes can be checked",
+                "research",
+            )
+        for own, file in sorted(idea.research.items()):
+            if file.data is None:
+                continue
+            stored, expected = file.data.get("id"), self.model.qualified(own)
+            if ids.is_idea_qualified(stored) and stored != expected:
+                self.error(
+                    at(file.rel, "/id"),
+                    f"its id is `{stored}`, but the file lies where the layout puts `{expected}`",
+                    "id",
+                )
+            if records is None:
+                continue
+            for slug in research.uncited(file.data, records):
+                where = (
+                    f"the research folder's `{layout.EVIDENCE}` does not hold"
+                    if evidence is not None
+                    else f"no record holds: the research folder has no `{layout.EVIDENCE}`"
+                )
+                self.error(
+                    at(file.rel, "/findings"),
+                    f"it cites `[ev:{slug}]`, which {where}",
+                    "research",
+                )
 
     # --- shared readings ---
 

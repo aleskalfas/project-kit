@@ -5,6 +5,13 @@ component:
   version: 0.1.0
 description: Guides a person through the lean method of validating a business model, from the canvas and its desk checks to experiments and 90-day cycles, keeping each judgement theirs.
 requires_backbone: ">=2.2.0,<3.0.0"
+# A research note cites evidence records, which the evidence capability's add
+# command writes into the idea's research folder (DEC-006 point 3). COR-030
+# declares the versioned dependency; the changeset raises the floor to the
+# release that ships the add command.
+requires_capabilities:
+  - name: evidence
+    version: ">=0.5.2,<1.0.0"
 aliases:
   - lean
 commands:
@@ -123,6 +130,13 @@ commands:
   review-cycle:
     script: scripts/review_cycle.py
     help: "Record a cycle's review, <cycle> --reached <number> [--reached <number>]... [--winning <variant>] --decision persevere|pivot|pause --reasons [--evidence <experiment>]..., with who and when, after its progress report (DEC-002 point 11; DEC-003 point 4). The person's move: asks at a terminal, needs --person-decided off one. Refused on a cycle not in review, a count reached that differs from the key results, a winner it did not explore or none where it explored several, a persevere or pivot for a shelved or split winner, and a pivot without a decided experiment as evidence. Warns when persevering on a missed objective."
+  research:
+    open:
+      script: scripts/research_open.py
+      help: "Open an idea's research folder, <idea>: `<location>/<idea>/research/` with an empty `evidence.yaml`, the idea's folder created where none is, so a scan of a field needs no goal or canvas first (DEC-006 point 2). Content: asks nothing; running it is the consent, as for set-location, and it records the location where no command has. Run again, it changes nothing."
+    add:
+      script: scripts/research_add.py
+      help: "Save a research note on an idea, <idea> --from <file>, from a document in `.agent-workspace/lean-business/research/`: the note's name, question and findings, each claim citing `[ev:<slug>]`, and the records cited, written through the evidence capability's add, all or none, under the research folder's lock, each record noted as quoted from the fetching tool's output, then the note, dated today (DEC-006 point 2). A record held unchanged counts as written, so a document sent twice writes once; removes the document after a save and leaves it after a refusal. Asks nothing, and records no one. Refused, writing nothing: a document elsewhere, an idea with no research folder, the evidence capability not installed, a cited slug no record holds, a note of that name with other words, and a record the evidence capability's add refuses."
   desk-stage-detect:
     script: scripts/desk_stage_detect.py
     help: "Process classifier (lean-business DEC-003 points 1 and 2): read-only; answers which state of the desk stage a variant is in, from its canvas's outcome and the run of standing yes verdicts. Invoked by the process engine."
