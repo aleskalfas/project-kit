@@ -1007,11 +1007,20 @@ def _report_decisions(target_root: Path) -> None:
     click.echo(f"    {'project':<18} {prj_count} records")
 
     # ADR namespace (per COR-025). Overlay-resolved; reported only if
-    # configured and the directory exists.
+    # configured and the directory exists, and said to be untold where the
+    # folder cannot be told (ADR-110 point 1).
+    from project_kit import agent_overlay_values, lifecycle_ownership
     from project_kit.decisions import resolve_adr_records_dir
 
     try:
         adr_dir = resolve_adr_records_dir(target_root)
+    except (
+        agent_overlay_values.Unreachable,
+        agent_overlay_values.OverlayUnread,
+        lifecycle_ownership.Unreachable,
+    ) as exc:
+        click.echo(f"    {'adr':<18} cannot tell: {exc.message}")
+        return
     except Exception:  # soft probe; absence is fine
         return
     adr_count = _count_files(adr_dir, "ADR-*.md")

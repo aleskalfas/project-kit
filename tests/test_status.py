@@ -573,6 +573,20 @@ def test_status_says_it_cannot_tell_of_an_overlay_that_does_not_read(
     assert "cannot tell" in line and "does not parse" in line
 
 
+def test_status_says_it_cannot_tell_the_adr_folder_of_an_overlay_that_does_not_read(
+    installed_target: Path,
+) -> None:
+    """The Decisions section's ADR line says it cannot tell, naming why, where the overlay
+    does not read (ADR-110 point 1), rather than leaving the line out as for no folder."""
+    _overlay_gains(installed_target, "not: [closed\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    (line,) = [line for line in _section(result.output, "Decisions").splitlines() if "adr" in line]
+    assert line.split()[:3] == ["adr", "cannot", "tell:"]
+    assert "does not parse" in line
+
+
 def test_status_counts_flat_form_skills_in_source(installed_target: Path) -> None:
     """Source skill count must include flat `<name>.md` files (post-COR-015)."""
     runner = CliRunner()

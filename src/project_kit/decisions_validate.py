@@ -35,7 +35,12 @@ The ADR path is resolved best-effort: if the overlay is absent or
 misconfigured, ADR records simply aren't scanned (this check is not the
 place to enforce overlay setup — `pkit new decision adr` already does, and
 an adopter may legitimately have no ADRs). Collision detection over the
-spaces that *do* resolve is unaffected.
+spaces that *do* resolve is unaffected. **What cannot be told is said,
+never read as no folder** (ADR-110 point 1): where the tree holds no reader
+of overlay values or no rule for comparing a repository path, or the overlay
+does not read, the id pass reports one error that it cannot tell which
+records the ADR id-space holds (`adr_folder_untold`), since the overlay may
+name a folder no pass then scans.
 
 **A synced copy is not checked** (COR-055 point 1). In a project that is not
 the methodology's source, a core record and a kit-shipped capability's arrive
@@ -106,8 +111,15 @@ from pathlib import Path, PurePosixPath
 
 import click
 
-from project_kit import cli_render, document_parts, lifecycle_ownership, record_points, rule_sets
-from project_kit.decisions import resolve_adr_records_dir
+from project_kit import (
+    agent_overlay_values,
+    cli_render,
+    document_parts,
+    lifecycle_ownership,
+    record_points,
+    rule_sets,
+)
+from project_kit.decisions import OVERLAY_RELPATH, resolve_adr_records_dir
 from project_kit.validators import Finding, Outcome, Severity
 
 # Frontmatter `id:` line, e.g. `id: COR-001`. Captures prefix + number so the
@@ -234,12 +246,17 @@ def validate_decision_ids(target_root: Path) -> DecisionValidationReport:
     A synced copy is not checked (COR-055 point 1). It is read for its id
     alone, so that a project's record which takes its id is reported, on the
     project's record (`_duplicate_issues`).
+
+    Where which records the ADR id-space holds cannot be told, that is the first
+    issue (`adr_folder_untold`), so a check that scanned none of them never reads
+    as clean.
     """
     is_synced = synced_record_test(target_root)
     records = discover_decision_records(target_root)
     copies = {record.path for record in records if is_synced(_rel(record.path, target_root))}
     own = [record for record in records if record.path not in copies]
-    issues: list[DecisionIssue] = []
+    untold = adr_folder_untold(target_root)
+    issues: list[DecisionIssue] = [untold] if untold is not None else []
 
     # 1. id/filename mismatch + unparseable-id sanity checks, on the project's records.
     for record in own:
@@ -346,11 +363,45 @@ def _rule_id_issues(discovery: rule_sets.RuleSetDiscovery) -> list[DecisionIssue
 
 def adr_folder(target_root: Path) -> str | None:
     """The folder of the ADR id-space, relative to the root, or `None` while the
-    overlay names none (`_resolve_adr_dir_best_effort`)."""
+    overlay names none, or which it names cannot be told (`adr_folder_untold`
+    tells the two apart)."""
     found = _resolve_adr_dir_best_effort(target_root)
     if found is None:
         return None
     return PurePosixPath(_rel(found, target_root)).as_posix()
+
+
+def adr_folder_untold(target_root: Path) -> DecisionIssue | None:
+    """Why which folder the overlay names for the ADR id-space cannot be told, as an
+    issue at what could not be read, or `None` where it can (ADR-110 point 1).
+
+    It cannot be told where the tree holds no reader of overlay values, or no rule
+    for comparing a repository path, that the command can call, or where the
+    overlay does not read. A part that reads `adr_folder`'s `None` as no folder asks
+    here, so that it says it cannot tell rather than checking no ADR in silence.
+    """
+    try:
+        resolve_adr_records_dir(target_root)
+    except agent_overlay_values.Unreachable as exc:
+        where = (Path(".pkit") / agent_overlay_values.READER).as_posix()
+        return _untold(where, exc)
+    except lifecycle_ownership.Unreachable as exc:
+        return _untold(lifecycle_ownership.OWNERSHIP_MODULE.as_posix(), exc)
+    except agent_overlay_values.OverlayUnread as exc:
+        return _untold(OVERLAY_RELPATH, exc)
+    except click.ClickException:
+        return None  # the overlay names no folder to scan: no ADR here
+    return None
+
+
+def _untold(location: str, exc: click.ClickException) -> DecisionIssue:
+    return DecisionIssue(
+        location=location,
+        message=(
+            "cannot tell which records the ADR id-space holds, so none of them is "
+            f"checked: {exc.message}"
+        ),
+    )
 
 
 def record_space(rel: str, adr: str | None) -> str | None:
@@ -1056,7 +1107,8 @@ def _resolve_adr_dir_best_effort(target_root: Path) -> Path | None:
     Reuses `decisions.resolve_adr_records_dir` (the same resolver
     `pkit new decision adr` uses) but swallows its refusals: a missing or
     unconfigured overlay simply means "no ADRs to scan here", which is a
-    legitimate state for this check (unlike for stamping a new ADR).
+    legitimate state for this check (unlike for stamping a new ADR). A folder
+    that cannot be told is None here too; `adr_folder_untold` says so.
     """
     try:
         return resolve_adr_records_dir(target_root)

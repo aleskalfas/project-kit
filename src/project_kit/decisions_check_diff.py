@@ -102,7 +102,9 @@ finding to those COR-058 point 8 decides.
 
 The head is the working tree, or a commit named with `--head` whose records
 are read from git objects. Where the ADR folder is, and which records the
-project receives by sync, is read from the working tree either way. The JSON
+project receives by sync, is read from the working tree either way, and where the
+ADR folder cannot be told, an error says so rather than no ADR being compared in
+silence (`decisions_validate.adr_folder_untold`, ADR-110 point 1). The JSON
 document (`as_json`) gives the findings and the list, for a component that
 shows the list, such as a landing command.
 
@@ -281,8 +283,11 @@ def check(
     target_root: Path, head: Mapping[str, Record], *, base: str, fork: str, tip: str
 ) -> Report:
     """Compare the records `head` holds with the branch point `fork`, and the ids they take
-    with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report."""
+    with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report.
+    Where which folder the working tree's overlay names for the ADR id-space cannot be
+    told, that is the first error, since no ADR is then compared (ADR-110 point 1)."""
     adr = decisions_validate.adr_folder(target_root)
+    untold = decisions_validate.adr_folder_untold(target_root)
     at_fork = _read_at(target_root, fork, adr)
     at_tip = _read_at(target_root, tip, adr) if tip != fork else at_fork
     pairs = pair_records(head, at_fork)
@@ -310,6 +315,8 @@ def check(
             changed.append(ChangedRecord(rel, before.name, removed=True))
     errors = [finding for finding in found if finding.severity.fails]
     warnings = [finding for finding in found if not finding.severity.fails]
+    if untold is not None:
+        errors.insert(0, Finding(untold.location, untold.message))
     return Report(base, fork, tip, len(compared), (*errors, *warnings), tuple(changed))
 
 
