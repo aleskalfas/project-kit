@@ -383,8 +383,12 @@ def test_a_refused_record_leaves_the_file_as_it_was(
             "schema_version: 1\nrecords: [{id: a, source_url: u, fetched_at: x, excerpt: y}]\n",
             "flow-style list",
         ),
+        (
+            "schema_version: 1\nrecords:\n  - id: a\n    fetched_at: 2026-02-30\n",
+            "a date that does not exist",
+        ),
     ],
-    ids=["unparseable", "unknown-version", "no-list", "flow-list-with-records"],
+    ids=["unparseable", "unknown-version", "no-list", "flow-list-with-records", "no-such-date"],
 )
 def test_a_file_it_cannot_add_to_is_left_as_it_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str, reason: str
@@ -394,8 +398,49 @@ def test_a_file_it_cannot_add_to_is_left_as_it_was(
     result = _add_one(monkeypatch, scope, "new-fact")
 
     assert result.returncode == 1
+    assert "refused, nothing written" in result.stderr
     assert reason in result.stderr
+    assert "Traceback" not in result.stderr
     assert (scope / "evidence.yaml").read_text(encoding="utf-8") == text
+
+
+def test_a_date_on_standard_input_that_does_not_exist_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scope = _scope(tmp_path, HELD)
+    batch = "- id: no-such-day\n  source_url: u\n  fetched_at: 2026-02-30\n  excerpt: x\n"
+
+    result = _run(monkeypatch, scope, "--records", stdin=batch)
+
+    assert result.returncode == 1
+    assert "refused, nothing written" in result.stderr
+    assert "a date that does not exist" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert (scope / "evidence.yaml").read_text(encoding="utf-8") == HELD
+
+
+def _fails(*_: object) -> None:
+    raise PermissionError(13, "Permission denied")
+
+
+@pytest.mark.parametrize(
+    "failing", [(fcntl, "flock"), (os, "replace")], ids=["the-lock", "the-rename"]
+)
+def test_a_system_error_is_refused_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: tuple[object, str]
+) -> None:
+    """An OSError taking the lock or replacing the file is reported as a refusal, and
+    the temporary file the write began is gone."""
+    scope = _scope(tmp_path, HELD)
+    monkeypatch.setattr(*failing, _fails)
+
+    result = _add_one(monkeypatch, scope, "new-fact")
+
+    assert result.returncode == 1
+    assert "refused, nothing written: [Errno 13] Permission denied" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert (scope / "evidence.yaml").read_text(encoding="utf-8") == HELD
+    assert sorted(path.name for path in scope.iterdir()) == ["evidence.yaml"]
 
 
 def test_a_slug_given_twice_in_one_call_is_refused(

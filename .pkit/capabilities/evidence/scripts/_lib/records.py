@@ -38,12 +38,17 @@ def parse_document(text: str) -> dict[str, Any]:
 
     Tolerates an empty `records: []` (zero records is valid, just unusual).
     A missing `records`, or one with no value, is no list, so it is malformed
-    (DEC-002's wrapped shape). Raises EvidenceParseError on malformed input.
+    (DEC-002's wrapped shape). Raises EvidenceParseError on malformed input,
+    a value the loader cannot build among it.
     """
     try:
         data = YAML(typ="safe").load(text)
     except YAMLError as exc:
         raise EvidenceParseError(f"YAML parse error: {exc}") from exc
+    except ValueError as exc:  # a value the loader cannot build, such as 2026-02-30
+        raise EvidenceParseError(
+            f"YAML parse error: a value cannot be read, such as a date that does not exist: {exc}"
+        ) from exc
 
     if not isinstance(data, dict):
         raise EvidenceParseError("top-level must be a mapping with 'schema_version' and 'records'.")

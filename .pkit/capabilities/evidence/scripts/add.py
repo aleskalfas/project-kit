@@ -114,7 +114,9 @@ def main(argv: list[str] | None = None) -> int:
         _check_given(given)
         with _scope_lock(directory, held=args.lock_held) as evidence_file:
             outcome = _add(evidence_file, given)
-    except Refused as exc:
+    # An OSError, such as one taking the lock or writing the file, writes nothing too:
+    # `_replace` renames a whole file into place or leaves the old one as it stood.
+    except (Refused, OSError) as exc:
         print(f"evidence: refused, nothing written: {exc}", file=sys.stderr)
         return 1
 
@@ -187,6 +189,11 @@ def _read_records() -> list[dict[str, Any]]:
         data = YAML(typ="safe").load(text)
     except YAMLError as exc:
         raise Refused(f"the records on standard input are not YAML: {exc}") from exc
+    except ValueError as exc:  # a value the loader cannot build, such as 2026-02-30
+        raise Refused(
+            "a value in the records on standard input cannot be read, such as a date "
+            f"that does not exist: {exc}"
+        ) from exc
     if not isinstance(data, list) or not data:
         raise Refused("standard input must hold a list of one or more records.")
     records: list[dict[str, Any]] = []
@@ -347,7 +354,7 @@ def _candidates(old: str | None) -> list[tuple[str, _Layout, str]]:
         return [(start, _Layout(NEW_LIST_INDENT, NEW_LIST_INDENT + NEW_ITEM_OFFSET), "")]
     try:
         data = YAML().load(old)
-    except YAMLError as exc:
+    except (YAMLError, ValueError) as exc:
         raise Refused(f"the file cannot be parsed: {exc}") from exc
     try:
         return _places(old, data)
