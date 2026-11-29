@@ -1,7 +1,7 @@
 ---
 rule-set: OPS
 loaded: true
-budget: 2663
+budget: 2668
 version: 9.0.0
 rules:
   RS-OPS-001:
@@ -112,12 +112,6 @@ rules:
     pkit:
       friction:
         unanchored-because: "A rule about how an agent words a reference to anything with an identifier; no record or file carries it out."
-  RS-OPS-025:
-    status: accepted
-    origin: {date: 2026-11-29, by: "Aleš Kalfas", why: "A user who must decode an agent's terms, or picture a proposal from its rules alone, follows the work less well and decides with less to go on, and agents had to be asked for plain words and examples again in session after session (project-kit#3590)."}
-    pkit:
-      friction:
-        unanchored-because: "A rule about how an agent talks with the person; no record or file carries it out."
   RS-OPS-019:
     status: accepted
     origin: {decision: COR-039}
@@ -154,6 +148,12 @@ rules:
     pkit:
       friction:
         anchors: {record: ["COR-051#4", "COR-051#7", "COR-057#1", "COR-057#2"]}
+  RS-OPS-025:
+    status: accepted
+    origin: {date: 2026-11-29, by: "Aleš Kalfas", why: "A user who must decode an agent's terms, or picture a proposal from its rules alone, follows the work less well and decides with less to go on, and agents had to be asked for plain words and examples again in session after session (project-kit#3590)."}
+    pkit:
+      friction:
+        unanchored-because: "A rule about how an agent talks with the person; no record or file carries it out."
 ---
 
 *Operational rules shipped by the methodology core, kept as the backbone's loaded rule set `OPS` (COR-068). The loaded file is generated from `.pkit/rule-sets/ops.md`, where the set is authored, by `pkit rule-sets generate`; a project that receives them by sync edits neither (core rule 1). A rule cites the record or issue its reason lives in, and where it cites neither, its origin in the set holds the reason: read it when the why is not obvious, and keep the rule meanwhile. Every layer's rules bind at once: core's, each installed capability's and the project's. A capability's rules and a project's add to core's and never loosen them, and where a rule cannot be kept with one of a layer above it, the upper layer's binds (COR-070).*
@@ -238,10 +238,6 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 **Reference by meaning, then identifier.** Where a person will read what you write, say what each rule, record, issue, pull request, commit or other thing known by a code says or is, then give its code in brackets: "closed the login timeout fix (#214) and the retry limit (#215)", not "closed #214, #215". Use its title, looked up if need be, or a short plain summary. Once named, a short name may stand for it, never the code alone. A code in brackets that cites where a statement comes from meets this rule, and text a tool reads, such as a command, a branch name, a closing keyword or data, keeps the form the tool needs. Use no glyph such as § (project-kit#13; project-kit#3590).
 
-### RS-OPS-025 — Speak in the user's words, and walk a choice through an example
-
-**Speak in the user's words, and walk a choice through an example.** Write to the user in plain words, without jargon: replace a term of the project's own, a code or a name you made up that they have not used in this conversation, or say in a few words what it means where it first appears. When you put a choice to them or explain how a proposal would work, walk one concrete case through it, as in "say an upload fails: with A, the tool tries once more, then stops and names the file; with B, it skips the file and lists it at the end". Keep it short: put the question or the result first, give each point a sentence and at most one example, and leave the rest out until the user asks for it. Where they must accept a text word for word, show it unchanged, after that short version. Before you send, reread it as someone who has followed the conversation but seen none of the files or output you worked from. An agent whose words reach the user only through another agent leaves this rule to that agent (project-kit#3590).
-
 ## Working across repositories
 
 ### RS-OPS-019 — A session changes only its own repository
@@ -273,6 +269,12 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 ### RS-OPS-024 — Follow the rule sets' rules on what your change owns
 
 **Follow the accepted rules that rule sets bind on what your change owns (COR-057 point 2).** Before writing, you may run `pkit rule-sets reach` with your files to see the rules on each one that exists. Before your last commit, run `pkit rule-sets altered` once, and follow each rule it lists as binding: at the head for a file the change adds, edits or brings under a rule, and at the base for one it removes. Where it lists none, this rule asks nothing more. These are the rules the rule-set reviewer judges your change against, and this rule adds none (COR-051 points 4 and 7, COR-057 point 1, [project-kit#2274](https://github.com/aleskalfas/project-kit/issues/2274)).
+
+## Writing to the user
+
+### RS-OPS-025 — Speak in the user's words, and walk a choice through an example
+
+**Speak in the user's words, and walk a choice through an example.** Write to the user in plain words, without jargon: replace a term of the project's own, a code or a name you made up that they have not used in this conversation, or say in a few words what it means where it first appears. When you put a choice to them or explain how a proposal would work, walk one concrete case through it, as in "say an upload fails: with A, the tool tries once more, then stops and names the file; with B, it skips the file and lists it at the end". Keep it short: put the question or the result first, give each point a sentence and at most one example, and leave the rest out until the user asks for it. Where they must accept a text word for word, show it unchanged, after that short version. Before you send, reread it as someone who has followed the conversation but seen none of the files or output you worked from. An agent whose words reach the user only through another agent leaves this rule to that agent (project-kit#3590).
 
 ## Where these rules came from
 

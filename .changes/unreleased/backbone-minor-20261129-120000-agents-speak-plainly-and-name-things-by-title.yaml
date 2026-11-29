@@ -15,5 +15,5 @@ body: >
   writes as someone who has followed the conversation but seen none of the
   files or output it worked from. The set `OPS` moves to 9.0.0,
   since one rule is tightened and one added, and its budget rises from 2371 to
-  2663 words to hold them. No migration: `.pkit/rules/core.md` keeps its path
+  2668 words to hold them. No migration: `.pkit/rules/core.md` keeps its path
   and arrives by sync as before.

@@ -67,7 +67,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:49:59Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Its rule 13 is the core rule on an included file's heading, which keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Its rule 13 is the core rule on an included file's heading, which keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: record
@@ -175,7 +175,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:07Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (core rules 1, 3 and 16) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (core rules 1, 3 and 16) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
@@ -298,7 +298,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:14Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. The rules 2 and 3 it names keep their numbers and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. The rules 2 and 3 it names keep their numbers and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: .pkit/rules/README.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -353,7 +353,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:21Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (core rules 13, 19 and 24) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (core rules 13, 19 and 24) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
@@ -560,7 +560,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:29Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
@@ -674,7 +674,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:36Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (core rules 2 and 22) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (core rules 2 and 22) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
@@ -714,7 +714,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:44Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/glossary.md#TERM-operational-rule
     read:
       - 20261026T043015Z-eb9c3dc3.yaml
@@ -733,7 +733,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:50:52Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/requirements/quality/040-release/REQ-017-backbone-migration-safe.md
     read:
       - 20261026T043015Z-eb9c3dc3.yaml
@@ -750,7 +750,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:01Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-005) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-005) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/journeys/JRN-003-deliver-change.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -833,7 +833,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:10Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-002) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-002) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/020-set-up/UC-026-start-with-rules.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -898,7 +898,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:18Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. It names no core rule by number and states neither rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-002-answer-stale.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -942,7 +942,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:27Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-007-resolve-debt.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -995,7 +995,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:35Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-034-land-change.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -1063,7 +1063,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:43Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-037-record-decision.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -1154,7 +1154,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:51:52Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-001 and RS-OPS-002) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-001 and RS-OPS-002) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
@@ -1253,7 +1253,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:52:00Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-002) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-002) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
@@ -1332,7 +1332,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:52:08Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-016) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-016) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/070-work-within-limits/UC-032-ask-before-other-repository.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -1409,7 +1409,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:52:16Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-019) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-019) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-001-build-under-conventions.md
     read:
       - 20261026T043015Z-eb9c3dc3.yaml
@@ -1455,7 +1455,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:52:24Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. It names core rules 2, 8, 14, 15, 17, 19, 21, 22 and 24, each keeping its number and words; its variant 3a, where the agent asks one decision at a time with its recommendation (RS-OPS-017), stays true with rule 25 beside it, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. It names core rules 2, 8, 14, 15, 17, 19, 21, 22 and 24, each keeping its number and words; its variant 3a, where the agent asks one decision at a time with its recommendation (RS-OPS-017), stays true with rule 25 beside it, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
   - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -1493,7 +1493,7 @@ answers:
     revalidated:
       at: 2026-11-29T00:52:32Z
       outcome: unchanged
-      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2663 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
+      unchanged-because: "The change widens core rule 18 (RS-OPS-018) to issues, pull requests, commits and anything else known by a code, and adds core rule 25 (RS-OPS-025): plain words without jargon, short messages with the question first, and a choice walked through an example. OPS goes to 9.0.0 and its budget from 2371 to 2668 words. Each core rule it names (RS-OPS-020) keeps its number and words, and it states neither new rule's words nor OPS's version, budget or count of rules, so it holds."
       deferred:
         - anchor:
             kind: path
