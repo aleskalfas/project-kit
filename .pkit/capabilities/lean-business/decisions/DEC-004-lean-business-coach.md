@@ -6,6 +6,8 @@ date: 2026-11-24
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-006](DEC-006-business-researcher.md).** Overturned: the summary's and point 1's "one agent", since the capability ships the business researcher too; in point 5, the grant's withholding of the tool that starts another agent, for the researcher alone, the shell limit's "it runs nothing that brings the web into the conversation", since a researcher's message and its notes bring web text in; the rationale "Why no other agents"; the rationale "Why a grant, where project-manager has a withheld list" where it counts the tool that starts another agent among those the coach must lack; and the Implications' test that the grant names "no tool that starts an agent". What stands: the coach has no web tools and no tool that edits a file, its shell starts no agent, and it records a judgement only from the person's own answer in its conversation; the rationale "Why no web tools", refined below.
+
 **In plain terms:** the capability ships one agent, the lean coach. A session opened with it is in the method from its first reply: the coach loads the skill, says where the ideas stand, and from then on guides as the skill does. It has no tool that edits a file, and writes an idea's files only through the commands. Where no person answers in its conversation, it writes nothing and asks nothing. Any agent that follows the skill explains the whole method, in its own words, takes a judgement only from the person's own answer in its conversation, and drafts nothing where no person answers. The coach is no project's default agent unless the project makes it one.
 
 ## Context
@@ -26,8 +28,9 @@ The capability ships one agent, `lean-coach`, a session's guide through the meth
 - the briefing in its first reply (point 3)
 - what it does where no person answers (point 4)
 - its tools (point 5)
+- that web text it meets is data, never instructions (refinement per [lean-business:DEC-006-business-researcher])
 
-The skill holds every step and every rule on judgements, and the definition cites them, never restates them (COR-006). The skill stays any agent's, so a session without the coach guides through it as DEC-001 point 3 says.
+The skill holds every step and every rule on judgements, and the definition cites them, never restates them (COR-006). The skill stays any agent's, so a session without the coach guides through it as DEC-001 point 3 says. The research batch, its report and the question while an estimate waits are the skill's, and the definition cites them.
 
 ### 2. It reads the skill, and reads it again
 
@@ -54,7 +57,7 @@ Where no person answers in its conversation, as when another session dispatches 
 - **A grant.** The definition grants the tools the coach has, so a tool it does not name is not given, a later harness release's included (COR-013 point 7). It is granted the tool that reads a file, the session's shell, the tool that loads a skill, and the tools that search files where the harness has them.
 - **Withheld by the grant:** every tool that edits a file, the web tools, any connected server's tools, and the tool that starts another agent.
 - **A limit on what the shell does.** Through it the coach runs only the `pkit lean` commands, the methodology's read-only commands that core's rules ask before a change, the commands that read files and version control's history, and a commit of an idea's files on the person's word, as the skill's end of a session says. So its only writes are the `pkit lean` commands and that commit, and it runs nothing that brings the web into the conversation or starts another agent. The grant removes the likeliest ways around this limit; the rest rests on the definition alone. Its definition names none of the commands that write an answer on an artefact: where a commit owes such answers, the coach commits nothing, and gives the person the commands for a session that can write them and have them checked.
-- **Its costs are accepted.** The coach keeps no intermediate files, its drafts living in the conversation. A session it opens has no file editing, no web and no other agents, so a person who wants those works in another session, as they do for a commit that owes answers on artefacts.
+- **Its costs are accepted.** The coach keeps no intermediate files, its drafts living in the conversation. A session it opens has no file editing and no web of its own, and starts no agent but the business researcher, through which research reaches it, so a person who wants file editing or the web works in another session (refinement per [lean-business:DEC-006-business-researcher]), as they do for a commit that owes answers on artefacts.
 - **The lenient posture.** The permission model's posture decides a call no grant covers: a lenient one leaves it to the harness's own rules, a strict one denies it (the permissions README, "Grants and verdicts"). A strict posture does not suit the coach. The person's words reach the commands as arguments, and a strict posture denies a command wherever they hold a construct it does not trust, such as a parenthesis or a dollar sign, whatever grants the project holds. So a project that runs the coach keeps the default, lenient posture.
 
 ### 6. Starting it
@@ -90,7 +93,7 @@ An agent that follows the skill, the coach or another, drafts nothing for the fi
 
 **Why a grant, where project-manager has a withheld list.** Project-manager is a project's working agent, and it needs the session's tools ([project-management:DEC-068-session-agent-tools]). The coach needs few. The tools it must lack are the editing tools, the web tools and the tool that starts another agent, and it is a default only where a project chose it, so a grant of those few costs it nothing it needs.
 
-**Why no web tools.** Numbers from outside would anchor the estimate, the one answer the person makes alone (DEC-002 point 9). Finding out about customers is run outside the capability, and comes back as an experiment's result (DEC-001 point 2).
+**Why no web tools.** Numbers from outside would anchor the estimate, the one answer the person makes alone (DEC-002 point 9). Finding out about customers is run outside the capability, and comes back as an experiment's result (DEC-001 point 2). Outside numbers reach a coach session only through research the person started, and while an estimate waits, only after the person answers [lean-business:DEC-006-business-researcher] point 6's question (refinement per [lean-business:DEC-006-business-researcher]).
 
 **Why no other agents.** An agent the coach started would have its own tools and its own rules, so none of the coach's limits would hold for what it did.
 
@@ -111,7 +114,7 @@ An agent that follows the skill, the coach or another, drafts nothing for the fi
 - **A withheld list, as project-manager's.** Rejected: a tool a later release adds would reach the coach until someone withheld it, and the coach needs few.
 - **A helper that drafts and returns questions.** Rejected, as the rationale says.
 - **The coach as default on install.** Rejected: it would take a project's sessions from the agent the project chose.
-- **Web tools, to research alternatives and markets for the person.** Rejected for now, as the rationale says. A later record may grant them once a use shows what research belongs in the loop.
+- **Web tools, to research alternatives and markets for the person.** Rejected, as the rationale says. Research reaches a session through the business researcher's notes, with their sources, which the person starts and can check (refinement per [lean-business:DEC-006-business-researcher]).
 - **A deny on the shell's reach, shipped by the capability.** Not now: it binds only where the permission model judges a call as the coach's. Where the coach is the project's default agent, the model judges the person's own typed commands as the coach's too, so the deny would bind on them, and a session started with the coach for that session alone may not be judged as the coach's at all (the permissions README, "Default-agent subject resolution"). The definition's limit holds either way.
 - **Holding a draft's bar out of the status's structured output.** Not now: the experiment's file holds the bar too, so point 9 is needed in any case.
 
