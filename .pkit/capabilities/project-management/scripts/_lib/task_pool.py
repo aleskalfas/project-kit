@@ -39,14 +39,14 @@ Dependencies are prose
 ----------------------
 Until a project turns the checks of [project-management:DEC-085-issue-waits] on,
 readiness is reckoned from the ``## Dependencies`` section, each open issue it
-names holding a Task back (its point 11). :func:`dependencies` reads the issues
-the section names through the capability's one section reader
-(``_lib/body_sections``, [pkit:ADR-109] point 7), which reads each ``#N`` save
-what an HTML comment, a fenced code block or an inline code span holds, a
-reference to another repository's issue (``owner/repo#N``), an issue named only
-by its URL, and the Task itself. The pool is the repository's own (DEC-059,
-Implications), and DEC-025's open question 8 leaves another repository's issues
-to a later record. A number that is no open issue, since it is closed, a pull
+names holding a Task back (its point 11). :func:`dependencies` asks the waits
+seam (``_lib/waits``) for the issues the section names, which it reads through the
+capability's one section reader (``_lib/body_sections``, [pkit:ADR-109] point 7):
+each ``#N`` save what an HTML comment, a fenced code block or an inline code span
+holds, a reference to another repository's issue (``owner/repo#N``), an issue
+named only by its URL, and the Task itself. The pool is the repository's own
+(DEC-059, Implications), and DEC-025's open question 8 leaves another
+repository's issues to a later record. A number that is no open issue, since it is closed, a pull
 request or not there, holds nothing back.
 
 The scope
@@ -120,12 +120,12 @@ from typing import Any
 from _lib import (
     axis_labels,
     board_status,
-    body_sections,
     classification_rules,
     instance_claims,
     issue_position,
     state_issues,
     topology,
+    waits,
 )
 from _lib import instance_ownership as ownership
 from _lib import lifecycle_inference as infer
@@ -137,11 +137,6 @@ LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id"
 
 BACKLOG = "backlog"
 IN_PROGRESS = "in-progress"
-
-#: The section that names a Task's dependencies, and the label of its typed
-#: lines (DEC-085 point 1).
-DEPENDENCIES = "Dependencies"
-BLOCKED_BY = "Blocked by"
 
 
 @dataclass(frozen=True)
@@ -316,7 +311,7 @@ def dependencies(body: str, *, own: int | None = None) -> tuple[int, ...]:
     the order they first appear, with ``own``, the Task's own number, left out.
 
     The module docstring lists what is read and what is ignored."""
-    return body_sections.read(body, DEPENDENCIES, label=BLOCKED_BY, own=own).named
+    return waits.section_names(body, own=own)
 
 
 # ---- the scope (DEC-059 point 7) ---------------------------------------------
