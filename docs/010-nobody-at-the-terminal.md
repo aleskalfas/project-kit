@@ -150,6 +150,7 @@ indeterminate  A session's agent withheld named tools has none of them and keeps
 indeterminate  A helper withheld named tools has none of them
 indeterminate  An ask the harness puts to a person reaches a person who can answer it
 indeterminate  A session reads its own messaging address, which its messages carry and no other session holds
+indeterminate  A running agent holds the whole of its deployed instructions
 ```
 
 - **A result of `indeterminate`** is never counted as met (COR-047).

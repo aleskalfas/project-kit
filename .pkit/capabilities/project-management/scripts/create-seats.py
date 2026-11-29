@@ -26,6 +26,20 @@ It is idempotent:
 Each number is written as soon as its state issue exists, so a run that stops
 keeps what it wrote, and the next run goes on from there.
 
+With `--owner-summaries`, it also sets up the owner summaries the listings read
+(DEC-086 points 2 and 4). It tries to create each seat's label, a name with the
+prefix `seat:` and a description that carries the seat's marker, and records
+`settings.owner_summary` in the topology file: `seat-label` where every seat's
+label exists or was created, and `description` otherwise, saying which and
+why. It never adopts a label of a seat's name that lacks the marker, which may
+be the adopter's own: it stops and names it. Where the topology already records
+`seat-label`, a seat added since gets its label, and the run stops where it
+cannot create it. It then writes or clears the summary of every open issue of
+work, from one fold of the issue's whole log against the seats' holders, and
+names each issue it left. The change that records the setting lands once every
+clone that may take a seat runs code that knows it: a clone that does not
+takes no work from it (DEC-061 point 9).
+
 Who may write on a state issue comes from the members the default branch holds,
 at the commit the backbone resolves it to (ADR-071 point 3). A run that cannot
 resolve the default branch creates nothing (COR-054 point 4).
@@ -39,18 +53,21 @@ first. Creating the state issues is the person's step: the command asks at a
 terminal, `--yes` authorises it, and off a terminal without `--yes` it refuses.
 
 Usage:
-  pkit pm create-seats [--dry-run] [--yes]
+  pkit pm create-seats [--owner-summaries] [--dry-run] [--yes]
 
 Exit codes:
   0  every seat names its state issue, or a dry run printed its plan
-  1  refused: membership, the file's problems, the default branch, or no authorisation
+  1  refused: membership, the file's problems, the default branch, no
+     authorisation, or a label of a seat's name that lacks the seat's marker
   2  usage error: the capability is not found, or not bootstrapped
-  3  GitHub failed, or the file could not be written; each number written stays
+  3  GitHub failed, the file could not be written, or an open issue's summary
+     could not be written; each number, and the setting, written stays
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
@@ -62,7 +79,16 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, consent, provenance, session_guard, state_issues, topology
+from _lib import (
+    bootstrap_gate,
+    consent,
+    instance_claims,
+    provenance,
+    session_guard,
+    state_issues,
+    topology,
+)
+from _lib import instance_ownership as ownership
 from _lib.gh import load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
@@ -83,6 +109,14 @@ def main() -> int:
     )
     parser.add_argument("--dry-run", action="store_true", help="Print the plan; create nothing.")
     parser.add_argument("--yes", action="store_true", help="Authorise creating the state issues.")
+    parser.add_argument(
+        "--owner-summaries",
+        action="store_true",
+        help=(
+            "Set up the owner summaries: try each seat's label, record where summaries live, "
+            "and write the summary of every open issue (DEC-086)."
+        ),
+    )
     parser.add_argument(
         "--capability-root",
         type=Path,
@@ -114,6 +148,7 @@ def main() -> int:
         gh=state_issues.runner(config),
         dry_run=args.dry_run,
         yes=args.yes,
+        owner_summaries=args.owner_summaries,
     )
 
 
@@ -126,13 +161,37 @@ def create_seats(
     run: Callable[..., Any] = subprocess.run,
     git: topology.Git | None = None,
     versions: provenance.Versions | None = None,
+    owner_summaries: bool = False,
 ) -> int:
-    """Create the state issue of each seat that names none, and write its number.
+    """Create the state issue of each seat that names none, and write its number,
+    then, where ``owner_summaries`` says, set up the owner summaries.
 
     ``gh`` runs each `gh` call, ``run`` the backbone's reading of the default
     branch, and ``git`` the read of the members at its commit. Returns the exit
     code.
     """
+    code = _create_state_issues(
+        capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
+    )
+    if code != 0 or not owner_summaries:
+        return code
+    return set_up_summaries(
+        capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
+    )
+
+
+def _create_state_issues(
+    capability_root: Path,
+    *,
+    gh: state_issues.Gh,
+    dry_run: bool,
+    yes: bool,
+    run: Callable[..., Any],
+    git: topology.Git | None,
+    versions: provenance.Versions | None,
+) -> int:
+    """Create the state issue of each seat that names none, and write its
+    number. Returns the exit code."""
     tree = topology.read_working_tree(capability_root)
     if tree is None:
         print(f"{VERB}: no topology at {topology.TOPOLOGY_RELATIVE}, so no seat to create.")
@@ -207,6 +266,223 @@ def create_seats(
         f"\n[ok] every seat of {topology.TOPOLOGY_RELATIVE} names its state issue: commit the file."
     )
     return 0
+
+
+# ---- the owner summaries (DEC-086 points 2 and 4) ---------------------------------
+
+#: How many of the repository's labels one listing reads.
+LABEL_LIMIT = 1000
+
+
+def set_up_summaries(
+    capability_root: Path,
+    *,
+    gh: state_issues.Gh,
+    dry_run: bool = False,
+    yes: bool = False,
+    run: Callable[..., Any] = subprocess.run,
+    git: topology.Git | None = None,
+    versions: provenance.Versions | None = None,
+) -> int:
+    """Set up the owner summaries: try each seat's label, record where
+    summaries live in the working tree's topology, and write or clear the
+    summary of every open issue of work (DEC-086 points 2 and 4, ADR-108 point
+    4). Returns the exit code."""
+    tree = topology.read_working_tree(capability_root)
+    if tree is None:
+        print(
+            f"{VERB}: no topology at {topology.TOPOLOGY_RELATIVE}, so no owner summary to set up."
+        )
+        return 0
+    labels, cause = read_labels(gh)
+    if labels is None:
+        print(f"[error] the repository's labels could not be read: {cause}.", file=sys.stderr)
+        return 3
+    seats = tree.active
+    unmarked = [
+        ownership.seat_label_name(seat.name)
+        for seat in seats
+        if ownership.seat_label_name(seat.name) in labels
+        and ownership.seat_of_label(
+            {
+                "name": ownership.seat_label_name(seat.name),
+                "description": labels[ownership.seat_label_name(seat.name)],
+            }
+        )
+        != seat.name
+    ]
+    if unmarked:
+        print(
+            f"[refused] {VERB}: the label(s) {', '.join(unmarked)} exist without a seat's marker, "
+            "and may be the project's own, so none is adopted as a seat's label (DEC-086 point "
+            "4). Rename or remove each, then run this again. Nothing was written.",
+            file=sys.stderr,
+        )
+        return 1
+    missing = [s for s in seats if ownership.seat_label_name(s.name) not in labels]
+    recorded = tree.owner_summary
+    print(f"\n{VERB}: owner summaries (DEC-086)")
+    print(f"  recorded now:   {recorded or 'nowhere'}")
+    if recorded == ownership.SUMMARY_DESCRIPTION:
+        print("  the topology records the description, so no seat's label is tried")
+    else:
+        for seat in missing:
+            print(f"  seat {seat.name}: create its label {ownership.seat_label_name(seat.name)}")
+    print("  then: write or clear the summary of every open issue of work, from its comments")
+    if dry_run:
+        print("\n[dry-run] no label created, no summary written, and the file is unchanged.")
+        return 0
+    stop = consent.authorise(
+        "Proceed? [y/N] ", yes=yes, step="Setting up the owner summaries", verb=VERB
+    )
+    if stop is not None:
+        return stop
+    place, why = _choose_place(recorded, missing, gh)
+    if place is None:
+        print(f"[error] {why} Nothing more was written.", file=sys.stderr)
+        return 3
+    problem = write_setting(capability_root, place)
+    if problem is not None:
+        print(f"[error] the setting could not be written: {problem}.", file=sys.stderr)
+        return 3
+    print(f"  owner summaries live on: {place}, since {why}")
+    return _sweep(capability_root, place, gh=gh, run=run, git=git, versions=versions)
+
+
+def _choose_place(
+    recorded: str | None, missing: list[topology.Seat], gh: state_issues.Gh
+) -> tuple[str | None, str]:
+    """Where summaries live, and why; None, and why, where the topology records
+    the labels and a seat's label cannot be created (DEC-086 point 4)."""
+    if recorded == ownership.SUMMARY_DESCRIPTION:
+        return recorded, "the topology records it already"
+    for seat in missing:
+        proc = gh(ownership.seat_label_create_args(seat=seat.name))
+        if getattr(proc, "returncode", 1) == 0:
+            print(f"  created the label {ownership.seat_label_name(seat.name)}")
+            continue
+        said = _said(proc)
+        if recorded == ownership.SUMMARY_SEAT_LABEL:
+            return None, (
+                f"the topology records the seats' labels, and the label of the seat "
+                f"{seat.name} could not be created ({said})."
+            )
+        return ownership.SUMMARY_DESCRIPTION, (
+            f"the label of the seat {seat.name} could not be created ({said}), so summaries "
+            "live in each issue's description"
+        )
+    return ownership.SUMMARY_SEAT_LABEL, "every seat's label exists, with its marker"
+
+
+def _sweep(
+    capability_root: Path,
+    place: str,
+    *,
+    gh: state_issues.Gh,
+    run: Callable[..., Any],
+    git: topology.Git | None,
+    versions: provenance.Versions | None,
+) -> int:
+    """Write or clear the summary of every open issue of work, from one fold
+    of its whole log against the seats' holders the default branch names."""
+    try:
+        snap = topology.snapshot(
+            capability_root,
+            gh=gh,
+            account=None,
+            key=None,
+            run=run,
+            git=git,
+            versions=versions,
+        )
+    except topology.Unresolved as exc:
+        print(
+            f"[error] the seats' holders are read from the default branch, and it could not be "
+            f"read: {exc}. The setting is written; run this again to write the summaries.",
+            file=sys.stderr,
+        )
+        return 3
+    holders: Any = instance_claims.SeatHolders(snap) if snap is not None else {}
+    rows, cause = instance_claims.open_rows(gh, fields="number,assignees,labels,body")
+    if rows is None:
+        print(f"[error] {cause}. The setting is written; run this again.", file=sys.stderr)
+        return 3
+    swept = instance_claims.sweep(
+        rows,
+        gh=gh,
+        place=place,
+        holders=holders,
+        versions=versions or provenance.read_versions(capability_root),
+    )
+    print(
+        f"  summaries: {len(swept.written)} written, {swept.unchanged} already true, "
+        f"{len(swept.left)} left"
+    )
+    for number, why in swept.left:
+        print(f"warn: #{number}'s summary was not written: {why}.", file=sys.stderr)
+    print(
+        f"\n[ok] owner summaries live on {place}: commit {topology.TOPOLOGY_RELATIVE}, and land "
+        "it once every clone that may take a seat runs code that knows the setting (DEC-061 "
+        "point 9)."
+    )
+    return 3 if swept.left else 0
+
+
+def read_labels(gh: state_issues.Gh) -> tuple[dict[str, str] | None, str | None]:
+    """The repository's labels, each name with its description, or None, and why."""
+    argv = ["gh", "label", "list", "--limit", str(LABEL_LIMIT), "--json", "name,description"]
+    try:
+        proc = gh(argv)
+    except FileNotFoundError:
+        return None, "`gh` is not on PATH"
+    if getattr(proc, "returncode", 1) != 0:
+        return None, _said(proc)
+    try:
+        rows = json.loads(getattr(proc, "stdout", "") or "")
+    except (TypeError, ValueError):
+        return None, "gh's answer is not JSON"
+    if not isinstance(rows, list):
+        return None, "gh's answer is no list"
+    return {
+        str(row["name"]): str(row.get("description") or "")
+        for row in rows
+        if isinstance(row, dict) and row.get("name")
+    }, None
+
+
+def write_setting(capability_root: Path, place: str) -> str | None:
+    """Record ``place`` as where owner summaries live, in the working tree's
+    topology, keeping the file's comments. None once written, or where the
+    file says so already; else what went wrong."""
+    file = topology.path(capability_root)
+    yaml = YAML(typ="rt")
+    yaml.preserve_quotes = True
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    try:
+        data = yaml.load(file.read_text(encoding="utf-8"))
+    except (OSError, YAMLError) as exc:
+        return f"the file could not be read: {exc}"
+    if not isinstance(data, dict):
+        return "the file holds no mapping"
+    settings = data.get("settings")
+    if settings is None:
+        data["settings"] = settings = {}
+    if not isinstance(settings, dict):
+        return "its `settings` is no mapping"
+    if settings.get("owner_summary") == place:
+        return None
+    settings["owner_summary"] = place
+    try:
+        with file.open("w", encoding="utf-8") as f:
+            yaml.dump(data, f)
+    except OSError as exc:
+        return f"the file could not be written: {exc}"
+    return None
+
+
+def _said(proc: Any) -> str:
+    said = str(getattr(proc, "stderr", "") or "").strip().splitlines()
+    return said[-1] if said else f"gh exited {getattr(proc, 'returncode', '?')}"
 
 
 def state_issue_for(

@@ -16,10 +16,12 @@ pkit:
         - .pkit/adapters/claude-code/session.yaml
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
+        - .pkit/agents/overlay_values.py
         - .pkit/lifecycle/ownership.py
         - src/project_kit/agent_policy.py
         - src/project_kit/agent_runs.py
         - src/project_kit/agent_tool_access.py
+        - src/project_kit/agent_overlay_values.py
         - src/project_kit/capabilities.py
         - src/project_kit/cli.py
         - src/project_kit/harness_session.py
@@ -30,7 +32,7 @@ pkit:
         - src/project_kit/schemas_validate.py
         - src/project_kit/sync.py
         - src/project_kit/upgrade.py
-      record: [COR-001, COR-002, COR-005, COR-006, "COR-013#1", "COR-013#7", "COR-013#8", COR-028, COR-047, COR-070, ADR-066, ADR-073, ADR-076, ADR-083, ADR-085, ADR-086, ADR-087, "ADR-100#9", "ADR-103#4", "ADR-103#5", ADR-102, "ADR-095#3", "project-management:DEC-084#1"]
+      record: [COR-001, COR-002, COR-005, COR-006, "COR-013#1", "COR-013#7", "COR-013#8", COR-028, COR-047, COR-070, ADR-066, ADR-073, ADR-076, ADR-083, ADR-085, ADR-086, ADR-087, "ADR-100#9", "ADR-103#4", "ADR-103#5", ADR-102, "ADR-095#3", "project-management:DEC-084#1", COR-075, "ADR-110#7"]
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -111,7 +113,7 @@ The scripts:
 | `merge-settings.sh` | none | merges the adapter's settings baseline and the project's additions into its harness's settings file ([COR-002](../decisions/core/COR-002-merge-delivery.md)) | first of the deploy primitives | skipped silently |
 | `merge-claude-md.sh` | none | keeps core's include and the index's line in its harness's instruction file, whatever that file is called ("How a capability's rules reach a session" below) | second | skipped silently |
 | `deploy-skills.sh` | none | deploys the skills where its harness reads them | third | skipped silently |
-| `deploy-agents.sh` | none | deploys, for each agent's name, the definition that is the agent, where its harness reads it | fourth | skipped silently |
+| `deploy-agents.sh` | none | deploys, for each agent's name, the definition that is the agent, where its harness reads it. The instructions open with what the overlay names for it ([COR-075](../decisions/core/COR-075-agent-told-overlay.md)) | fourth | skipped silently |
 | `undeploy-capability.sh` | the capability's name | removes the skills the adapter deployed for that one capability | when a capability is unregistered but its folder stays | **reported** in a `warning` line naming the adapter |
 
 - **Deploy primitives:** the first four, run in that order whenever the harness's side needs deploying again.
@@ -372,7 +374,7 @@ The methodology depends on properties of the harness that hosts it, which it can
 
 **The permission dimensions stay apart.** Where an adapter's harness enforces each dimension of the permission model is its enforcement declaration's, the permission domain's case of COR-047's rule (COR-028 point 3). The support declaration does not repeat it ([the Claude Code adapter's README, "`permission-enforcement.yaml`"](claude-code/README.md#permission-enforcementyaml)).
 
-**Status.** The core declares eight requirements:
+**Status.** The core declares nine requirements:
 
 - `delegated-result-complete`: a delegated helper's full result reaches the agent that delegated to it.
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
@@ -382,5 +384,6 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `helper-withheld-tools`: a helper withheld named tools has none of them. It is observed only inside a session.
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).
 - `session-messaging-address`: a session reads its own messaging address, which its messages carry as the address to reply to. No other session holds it while the session's process runs. project-management's check of a message between seats depends on it. It is observed inside a session.
+- `agent-holds-instructions`: a running agent holds the whole of its deployed instructions from its start, however its harness starts it from a deployed definition. The statement of what the overlay names for the agent reaches it only so ([COR-075](../decisions/core/COR-075-agent-told-overlay.md) point 3). It is observed from outside a session, in what the harness records of the instructions it gave a run.
 
-The Claude Code adapter answers the first five, the seventh and the eighth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`. The report surfaces at no lifecycle boundary yet, such as install or upgrade (COR-047 point 8), and runs only when asked.
+The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`. The report surfaces at no lifecycle boundary yet, such as install or upgrade (COR-047 point 8), and runs only when asked.

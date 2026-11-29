@@ -175,6 +175,20 @@ def test_a_box_over_pixels_starts_where_the_picture_does_not_where_its_clip_does
     }
 
 
+def test_a_pixel_lies_past_the_page_where_the_picture_took_it_not_where_its_clip_spreads_it() -> (
+    None
+):
+    """A clip at (2351, 2351), drawn at half a device pixel to a px, starts its picture at
+    device pixel 1176: its first row's centre lies at 2353 px, and its second's at 2355, on a
+    page from 2354.5. Spread over the clip, its 1103 rows over 2205 px, the second row's centre
+    would lie at about 2354, past the page (project-kit#3273)."""
+    clip = {"x": 2351.0, "y": 2351.0, "width": 2205.0, "height": 2205.0}
+    page = {"x": 0.0, "y": 2354.5, "width": 5000.0, "height": 100.0}
+    pixels = {(0, 0): (255, 0), (1, 0): (255, 0)}
+    found = reads.Spot(0, 10.0, page, clip, 0.5, 255.0, pixels, {}, (1103, 1103))
+    assert found.beyond == [(0, 0)]
+
+
 def test_a_graze_box_lies_its_steps_in_eighths_of_a_device_pixel_above_the_counted_foot() -> None:
     """The counted ink's lowest row is row 3, the faint pixel of row 4 aside, so its foot lies
     at row 4: a px down the page, two device pixels to a px. Step 8 lies a device pixel, half a
@@ -413,6 +427,85 @@ def test_the_graze_summary_lists_each_step_whose_island_the_read_leaves_unnamed(
     assert reads.graze_line(12.0, 1.0, every).endswith("steps 0..17: 0 0 1! 23* 23*")
 
 
+def test_the_graze_summary_says_where_the_read_names_a_graze_of_the_last_row_alone() -> None:
+    """A step that hides counted ink wholly in one device row is a graze of the last row, as
+    the edge control's box makes one (DEC-037 point 5); one that hides two rows is not, though
+    the read names it."""
+    every = [
+        grazed(0, 0),
+        grazed(8, 0, counted=9, rows=1),
+        grazed(9, 1, counted=11, rows=1, named=True),
+        grazed(16, 23, counted=30, rows=2, named=True),
+    ]
+    lines = reads.graze_summary(every)
+    assert lines[-4:-1] == [
+        "  a graze of the last row alone, at 2 steps at 1 of 1 draws: named by the read at 1"
+        " (ems 12.0 to 12.0)",
+        "    named at the ems 12",
+        "    left unnamed at the ems none, each with the most strong ink it hid, of the em squared",
+    ]
+    unnamed = [replace(grazed(9, 1, rows=1), em=37.5), grazed(16, 23, rows=2, named=True)]
+    assert reads.last_row_lines(unnamed, 2)[1:] == [
+        "    named at the ems none",
+        "    left unnamed at the ems 37.5 (0.0007), each with the most strong ink it hid, of the"
+        " em squared",
+    ]
+    assert not grazed(16, 23, rows=2).last_row
+    assert not grazed(0, 0).last_row
+
+
+def test_each_cut_text_lies_on_a_page_of_its_own_whose_right_edge_and_foot_cut_it() -> None:
+    """Its text at the page's right end, the page at least as wide as it is asked to be: the
+    right edge a quarter of an em for each character past the text's left, and the foot a
+    quarter of an em above its baseline."""
+    words = reads.Words("descenders", (reads.GRAZED["descenders"],))
+    pages = reads.cut_pages(words, (10.0, 60.0), 0.5, 480.0)
+    assert [page.id for page in pages] == [f"{reads.PAGE}-0", f"{reads.PAGE}-1"]
+    for page, em in zip(pages, (10.0, 60.0), strict=True):
+        [plant] = page.plants
+        assert (plant.page, plant.text, plant.em, plant.size) == (
+            page.id,
+            f"{page.id}/0-0",
+            em,
+            2 * em,
+        )
+        assert page.width >= 480.0
+        text_left = plant.left + reads.TEXT_LEFT * plant.size
+        assert page.width - text_left == pytest.approx(reads.CUT_ACROSS * 16 * plant.size)
+        baseline = plant.top + (reads.TEXT_TOP + reads.BASELINE) * plant.size
+        assert baseline - page.height == pytest.approx(reads.CUT_ABOVE_THE_BASELINE * plant.size)
+    assert pages[1].width > 480.0
+
+
+def cut(read: int, pictured: int, start: tuple[float, float], scale: float = 0.8167) -> reads.Cut:
+    return reads.Cut(12.0, scale, "light", start, 200, read, pictured)
+
+
+def test_the_cut_summary_counts_where_the_read_and_its_pictures_differ_by_the_clips_start() -> None:
+    every = [
+        cut(100, 100, (400.0, 900.0), 0.5),
+        cut(100, 90, (400.5, 900.0), 0.5),
+        cut(120, 100, (423.867, 916.337)),
+        cut(100, 100, (423.867, 916.337)),
+        reads.Cut(12.0, 1.0, "light"),
+    ]
+    assert [each.whole for each in every[:4]] == [True, False, False, False]
+    lines = reads.cut_summary(every)
+    assert lines == [
+        "4 draws (ems 12.0 to 12.0): the clip's start times the scale whole on both axes at 1,"
+        " not at 3",
+        "  the cut read's share differs from its pictures' at 2 of those not whole, and at 0 of"
+        " those whole",
+        "  by at most 20 strong pixels, and at most 0.1000 of the span's strong ink",
+        "  by scale: 0.5 1, 0.8167 1",
+    ]
+    assert reads.cut_line(every[2]) == (
+        "em  12.000  scale 0.8167  light         start 423.867, 916.337  strong 200  cut 120"
+        " (0.6000) by the read, 100 (0.5000) by its pictures  DIFFERS"
+    )
+    assert not reads.cut_line(every[3]).endswith("DIFFERS")
+
+
 def test_island_level_asks_the_measure_at_each_level_alone_and_leaves_its_levels_as_they_were() -> (
     None
 ):
@@ -638,3 +731,93 @@ def test_a_real_browser_leaves_unnamed_a_graze_under_the_sliver_that_takes_no_is
     ]
     assert grazes
     assert not {plant.text for plant in grazes} & named
+
+
+@real_browser
+@pytest.mark.parametrize("mode", reads.MODES)
+def test_a_real_browser_leaves_the_edge_control_unnamed_wherever_a_box_grazes_its_last_row(
+    mode: str,
+) -> None:
+    """The edge control's word at the em the planted file sets it at, a box's top edge stepped
+    across its foot an eighth of a device pixel a step, in each palette `mode` draws: one step
+    at least hides its counted ink wholly in its last device row alone, as a box one device
+    pixel above the planted file's does, and the read names it at no such step. So the control
+    stays unnamed because that row lies under the sliver, not by where its box's edge falls
+    (DEC-037 point 5, project-kit#3279). How much strong ink that row holds in each palette,
+    the test leaves to the machine."""
+    [[control]] = viewing_browser.PLANTED_TEXTS[viewing_browser.EDGE_CONTROL]
+    assert reads.GRAZED["edge-control"] == control.text
+    words = reads.Words("edge-control", (control.text,))
+    em = float(viewing_browser.CONTROL_EM)
+    face = viewing_browser.PLANTED_FACE
+    with a_real_browser() as (found, program):
+        pages = reads.laid((words,), (em,), 1.0, reads.GRAZE_STEPS)
+        first = reads.drawn(found, face, pages, 1.0, program, {}, mode, every=True)
+        boxes = reads.graze_boxes(pages, first, islands.FAINT)
+        second = reads.drawn(found, face, pages, 1.0, program, boxes, mode, every=False)
+    plants = [plant for page in pages for plant in page.plants]
+    readings = second.capture.of(reads.FILE)
+    assert readings
+    for reading in readings:
+        named = {each.element for each in second.dropped[reading.palette]}
+        last = [
+            (plant, grazed)
+            for plant in plants
+            for grazed in [reads.grazed_of(found, plant, 1.0, reading, ())]
+            if grazed.last_row
+        ]
+        assert last, reading.palette
+        assert not {plant.text for plant, _ in last} & named, reading.palette
+
+
+#: A text its page's edges cut, at each em from 10 to 20 by halves, each on a page of its own,
+#: at a device scale whose device pixels fall between px: where the probe found the tally's
+#: clip's start times the scale between whole device pixels at most draws, and the tally that
+#: spread its picture over its clip counting the cut otherwise than its pictures at six
+#: (project-kit#3273).
+CUT_EMS = tuple(10 + half / 2 for half in range(21))
+CUT_SCALE = 0.8167
+
+
+def spread_past(spot: reads.Spot, pixel: tuple[int, int]) -> bool:
+    """Whether `pixel` lies past its page's edge as the tally placed it before
+    project-kit#3273: its picture spread over its clip, from the clip's start."""
+    row, column = pixel
+    x = spot.clip["x"] + (column + 0.5) * spot.clip["width"] / spot.size[0]
+    y = spot.clip["y"] + (row + 0.5) * spot.clip["height"] / spot.size[1]
+    page = spot.page
+    return not (
+        page["x"] <= x < page["x"] + page["width"] and page["y"] <= y < page["y"] + page["height"]
+    )
+
+
+@real_browser
+def test_a_real_browser_names_a_cut_by_the_share_its_pictures_give_between_device_pixels() -> None:
+    """Each text's page cuts it at its right edge and its foot, and the read names it cut with
+    the share of its strong ink its own pictures place past the page, each pixel where the
+    picture took it. At some draws the clip starts between device pixels, and at some the
+    tally that spread its picture over its clip would have counted the cut otherwise, so the
+    draws hold the case the read must place right. What the face draws this test leaves to
+    the machine."""
+    words = reads.Words("descenders", (reads.GRAZED["descenders"],))
+    with a_real_browser() as (found, program):
+        browser = found.look.viewing_browser
+        pages = reads.cut_pages(words, CUT_EMS, CUT_SCALE, browser.PLANTED_WIDTH)
+        drawn = reads.drawn(found, found.look.FONT, pages, CUT_SCALE, program, {}, every=False)
+    [reading] = drawn.capture.of(reads.FILE)
+    entries = {
+        each.element: each for each in drawn.dropped[reading.palette] if each.why == browser.CUT
+    }
+    between = spread = 0
+    for page in pages:
+        [plant] = page.plants
+        spot = reading.spot(plant.text)
+        assert spot is not None, plant.em
+        cut = reads.cut_of(plant, CUT_SCALE, reading)
+        assert cut.strong and cut.pictured and not cut.differs, (plant.em, cut)
+        assert entries[plant.text].share == pytest.approx(cut.share(cut.pictured))
+        strong = [pixel for pixel in spot.pixels if spot.is_strong(pixel)]
+        between += not cut.whole
+        spread += sum(spread_past(spot, pixel) for pixel in strong) != cut.pictured
+    assert between
+    assert spread

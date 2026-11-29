@@ -26,11 +26,13 @@ pkit:
         - .pkit/agents/project/overlay.yaml
         - .pkit/agents/tool_access.py
         - src/project_kit/agent_tool_access.py
+        - .pkit/agents/overlay_values.py
+        - src/project_kit/agent_overlay_values.py
         - .pkit/agents/definition_source.py
         - .pkit/lifecycle/capability_records.py
         - src/project_kit/agent_definitions.py
         - .pkit/rules/core.md
-      record: [COR-001, COR-003, COR-005, COR-006, COR-007, COR-011, COR-013, COR-014, COR-015, COR-017, COR-019, COR-024, COR-026, COR-028, COR-041, COR-049, COR-050, COR-051, COR-053, COR-057, COR-058, COR-060, COR-062, COR-064, COR-068, COR-073, COR-074, ADR-051, ADR-052, "ADR-065#11", ADR-085, ADR-086, ADR-087, ADR-088]
+      record: [COR-001, COR-003, COR-005, COR-006, COR-007, COR-011, COR-013, COR-014, COR-015, COR-017, COR-019, COR-024, COR-026, COR-028, COR-041, COR-049, COR-050, COR-051, COR-053, COR-057, COR-058, COR-060, COR-062, COR-064, COR-068, COR-073, COR-074, COR-075, ADR-051, ADR-052, "ADR-065#11", ADR-085, ADR-086, ADR-087, ADR-088, ADR-110]
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
@@ -46,6 +48,7 @@ pkit:
         - .pkit/agents/storyboards.md#frontmatter-declaration
         - .pkit/agents/storyboards.md#authoring
         - .pkit/lifecycle/upgrade-flow.md#seed-paths
+        - .pkit/lifecycle/README.md#the-ownership-predicates-ownershippy
         - .pkit/lifecycle/manifest.md#field-layout-and-casing
         - .pkit/decisions/README.md#citing
         - .pkit/adapters/README.md#primitives-the-lifecycle-calls
@@ -85,6 +88,7 @@ The area holds the definitions core ships and those the project writes, each in 
 ├── hooks.md                     # a page beside it ("The pages beside this one")
 ├── storyboards.md               # a page beside it
 ├── tool_access.py               # the reader of an agent's tool access ("Tool access")
+├── overlay_values.py            # the one reader of the overlay's values ("How an overlay entry is read")
 ├── core/                        # core's definitions, refreshed by every sync
 │   ├── <name>.md                # flat form: a definition with no helper
 │   └── <name>/                  # folder form: a definition with helpers beside it
@@ -101,7 +105,7 @@ The area holds the definitions core ships and those the project writes, each in 
 - **`core/`** is core's. Sync refreshes it, and the project never edits it (COR-001).
 - **`project/`** is the project's own. Sync reads it to deploy the definitions, and never writes it.
 - **Both `core/` and `project/`** follow COR-003's universal pattern.
-- **`tool_access.py`** is code, not a definition, so it sits at the area's root rather than in `core/` or `project/`. Sync copies the file with the area, and the adapters find the file at `.pkit/agents/tool_access.py` ("Tool access" below).
+- **`tool_access.py`** is code, not a definition, so it sits at the area's root rather than in `core/` or `project/`. Sync copies the file with the area, and the adapters find the file at `.pkit/agents/tool_access.py` ("Tool access" below). `overlay_values.py` sits beside it for the same reason ("How an overlay entry is read" below).
 - **`overlay.yaml`** stands at the top of `project/`. Its per-agent overrides sit inside it, under `overrides:`.
 - **A capability's definitions** take the same two forms in its own `agents/` folder, `.pkit/capabilities/<capability>/agents/` (COR-017, COR-026).
 
@@ -363,6 +367,7 @@ overrides:
 1. Start from the top-level categories.
 2. For the agent named under `overrides.<agent>:`, each category there replaces the top-level value whole, not merged with it. To extend a value, copy the top-level entries into the override. Merge semantics are deferred per COR-007 until concrete needs surface. Two keys there are reserved and are not categories: `model` and `effort` set the agent's execution policy ("Model and effort" below).
 3. Write the resolved paths in place of each placeholder in the front matter, and the deployed copy into the harness's place. The body keeps its placeholders as written. The deployed copy is what every downstream tool reads.
+4. Open the body with a statement of the value the overlay gives each category the definition names ([COR-075](../decisions/core/COR-075-agent-told-overlay.md), and "Deploy mechanics" below). A harness may give a running agent none of the front matter, so the agent learns its values there.
 
 **An unknown override** is an entry under `overrides:` that the deploy ignores. It is one of these:
 
@@ -380,6 +385,22 @@ Every category a definition names resolves through the overlay, at the top level
 - **In a required channel,** `owns`, `needs`, `answers`, `reads.paths` or `reads.records`, the deploy skips the agent, loudly, and deploys the rest.
 - **Only in `reads.patterns`,** an optional read: the deploy drops the item, and deploys the agent anyway, as a generalist working without that corpus. A category named in both channels is required: the required reference wins.
 - **A bare key,** `category:` with no value, is undefined. An explicit empty list, `category: []`, resolves to no path. A bare optional key still deploys its agent, with a warning, since it is usually a stub left unfilled.
+- **An override** defines a category for its own agent alone. A bare key there leaves the category undefined for that agent, whatever the top level gives.
+
+`pkit agents`, `pkit agents reconcile` and `pkit agents adopt` read a category as undefined wherever the deploy does.
+
+### How an overlay entry is read
+
+Every part reads the overlay through one module, the agents area's reader of overlay values, `.pkit/agents/overlay_values.py`. Its callers are the deploy and the agent runner, `pkit agents` with its `reconcile` and `adopt`, and the reference graph's checks. So are the writers of a capability's defaults, the documentation roots, the stamping and numbering of ADRs, and a capability's own checks. None reads a value itself, so every part starts from the same text for each value (COR-075 point 9):
+
+- **An entry is the text written,** whatever its tag and whatever YAML would read it as. So `1.10`, `010`, `true` and `2026-01-01` are those texts, and a quoted `"null"` is the text `null`.
+- **Null names nothing:** a key with no value, `~`, or `null` unquoted, an override's key with no value included, which replaces the top-level value with nothing. A null within a list is no entry.
+- **A list or a mapping** written as an entry, or as a category's whole value, names no path, record or hook. It is given as its compact JSON and warned of, and the agent still deploys.
+- **Aliases and merge keys** resolve.
+- **An overlay that does not read** is one whose text does not parse or holds a key twice in one mapping. So is one whose top level, `overrides` or override for one agent is no mapping. Then what it gives a category cannot be told, for any agent. Every command, check and report says so, naming why, and the deploy leaves every copy as it is.
+- **An overlay that names nothing** still reads: one absent, empty or of comments alone. So do an `overrides` with no value, and an agent's key under it with no value.
+
+The reader compares no value as a path. Where a part compares a path the overlay gives, it compares by the ownership module's rule, on both sides ([the lifecycle README, "The ownership predicates"](../lifecycle/README.md#the-ownership-predicates-ownershippy)).
 
 ### Write-carrying categories
 
@@ -445,12 +466,21 @@ Three commands diagnose and repair the overlay, each described below (COR-013). 
 
 It also asks the query of each line still as written ("A capability's write categories" above). Where the answer differs, it shows the line, the answer and `pkit agents reconcile`. Where there is no answer, it says why.
 
+**Each hint acts.** Under a skipped agent, each hint names a command that acts on the category where it is undefined:
+
+- **A key given with no value** takes, by its category:
+  - **One with a conventional folder:** `adopt`, which fills the key.
+  - **A write-carrying category:** `reconcile --write`, which writes the empty list on the key, so the agent deploys inert.
+  - **A capability's write category the agent owns:** `reconcile --write` or `adopt`, which write its default on the key.
+  - **Any other:** the hint sends the person to the key's paths, since `reconcile --write` adds no stub beside a key.
+- **A bare key in an agent's own override** is named as `overrides.<agent>.<category>`, with neither `adopt` nor `reconcile`. Neither command writes into an override, and the override wins over the top level.
+
 #### `pkit agents adopt <agent> [--yes]`
 
 `pkit agents adopt` fills each undefined category of the agent that has a conventional folder, in one command. It writes each write category the agent owns too, from its default ("A capability's write categories" above):
 
 1. It creates the folder if absent, with a seed README on its purpose. A folder that exists but holds nothing gets the README too.
-2. It writes the category into the overlay, uncommented, with that path, and never over a value the project set.
+2. It writes the category into the overlay, uncommented, with that path, and never over a value the project set. A key given with no value takes the path on its own line.
 3. It runs the adapter's deploy, so the agent lands in `.claude/agents/` at once.
 
 **What it asks.** A category recorded over a folder that already holds documents, any entry at all, puts them within reach of every agent that names the category. They may read them, or write them where the category grants that. So it takes consent ([COR-049](../decisions/core/COR-049-documentation-roots.md) point 5):
@@ -468,22 +498,27 @@ It also asks the query of each line still as written ("A capability's write cate
 
 - an unknown agent
 - an agent that names no overlay category
-- a required category with no conventional folder, for which it names `reconcile`
+- a required category with no conventional folder, for which it names `reconcile`, or the key to set where the key is there with no value
+- a required category the agent's own override leaves bare, for which it names that key and writes nothing, since the override wins
 - a write-carrying category, where the refusal is structural and says so: core cannot enumerate the project's paths, so `adopt` has nothing to create
 - a capability's write category whose query gives no answer, or whose answer is refused, for which it names why and writes nothing
 
-An optional category with no conventional folder is no prerequisite: `adopt` leaves it undefined, names it as optional, and deploys the agent.
+An optional category with no conventional folder is no prerequisite: `adopt` leaves it undefined, names it as optional, and deploys the agent. It does the same where the agent's own override leaves an optional category bare.
 
 #### `pkit agents reconcile [--write]`
 
-`pkit agents reconcile` surfaces each category a definition names and the overlay leaves undefined into `overlay.yaml`. It is a dry run by default, and `--write` writes. A capability's write category comes first, and is written or moved from its default ("A capability's write categories" above). Every other missing category takes one of six states, through detect-then-fill logic:
+`pkit agents reconcile` surfaces each category a definition names and the overlay leaves undefined into `overlay.yaml`. It is a dry run by default, and `--write` writes. A capability's write category comes first, and is written or moved from its default ("A capability's write categories" above).
 
-1. **Missing and write-carrying:** written uncommented as `<category>: []`. The agent then deploys inert rather than being skipped, as on a fresh install. The project names real paths when ready.
-2. **Missing, with its conventional folder present:** written uncommented with that path, so the next sync deploys the agent with no manual step. Examples are `architecture-docs` with `docs/architecture/`, and `adr-records` with `docs/architecture/decisions/`.
-3. **Missing, only an optional read, with no conventional folder:** a commented stub is appended, framed as an optional read. The agent deploys without it, so uncomment it only to give the agent the project's corpus, never as a prerequisite.
-4. **Missing, required, with no conventional folder:** a commented stub is appended, such as `# architecture-docs:`, with `<path/relative/to/project/root>` guidance. The agent stays skipped until a path is set and sync runs, or until `adopt` creates the conventional folder.
-5. **A commented stub already there:** nothing is appended again, and the guidance splits by channel. A required stub is reported as action needed, since the agent is skipped until a path is set or `adopt` creates the conventional layout. An optional stub gets the same guidance framed as optional, since the agent deploys already.
-6. **Defined,** with paths or an explicit `[]`: nothing is written, and no value the project set is overwritten.
+A category is *missing* where a value at the top level would reach an agent that lacks it. Its top-level key is absent, or there with no value. A category defined only in one agent's override is missing for the other agents. Every other category takes one of these states, through detect-then-fill logic:
+
+1. **Missing and write-carrying:** written uncommented as `<category>: []`. The agent then deploys inert rather than being skipped, as on a fresh install. The project names real paths when ready. A key given with no value takes the empty list on its own line.
+2. **Missing, with its conventional folder present:** written uncommented with that path, so the next sync deploys the agent with no manual step. Examples are `architecture-docs` with `docs/architecture/`, and `adr-records` with `docs/architecture/decisions/`. A key given with no value takes the path on its own line.
+3. **A key given with no value, with neither fill:** nothing is written, since a stub beside the key adds nothing. The command lists the key, marks an optional one as optional, and says to set the key's paths. Where the category has a conventional folder, it names `adopt` too, which creates the folder and fills the key.
+4. **Key absent, only an optional read, with no conventional folder:** a commented stub is appended, framed as an optional read. The agent deploys without it, so uncomment it only to give the agent the project's corpus, never as a prerequisite.
+5. **Key absent, required, with no conventional folder:** a commented stub is appended, such as `# architecture-docs:`, with `<path/relative/to/project/root>` guidance. The agent stays skipped until a path is set and sync runs, or until `adopt` creates the conventional folder.
+6. **Key absent, with a commented stub already there:** nothing is appended again, and the guidance splits by channel. A required stub is reported as action needed, since the agent is skipped until a path is set or `adopt` creates the conventional layout. An optional stub gets the same guidance framed as optional, since the agent deploys already.
+7. **A bare key in an agent's own override:** listed as `overrides.<agent>.<category>`, and nothing is written into an override. The override wins over the top level for its agent, so no value recorded there reaches the agent. Set the key's paths, or remove the key so the top level reaches the agent.
+8. **Defined** for every agent that names it, with paths or an explicit `[]`: nothing is written, and no value the project set is overwritten. Only then does the command report the overlay complete.
 
 More of `reconcile`:
 
@@ -529,13 +564,20 @@ Each adapter handles its own deploy (COR-005), and future adapters for other har
    - It refuses an agent whose front matter gives another name than its file's.
    - It writes the agent's tool access from the reader's answer, in the harness's keys ("Tool access" above).
 4. It rewrites each storyboard the source names by its file name to the storyboard's path from the project's root ([`storyboards.md`](storyboards.md)).
-5. It ends the body with one sentence, which replaces the session scratch directory the harness's environment names with `.agent-workspace/`.
-6. It writes the copy to `.claude/agents/<name>.md`, with a deploy mark as the front matter's first line: `# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync`. Three lines beside the mark record what the copy was written from:
+5. It opens the body with the statement of what the overlay names for the agent (COR-075). The statement holds three things:
+   - a sentence that tells the agent how to read it
+   - the mapping from each category the definition names to its values, as fenced JSON, `[]` for an empty list and `null` for nothing
+   - a request to report a value it needed and could not use, in one line of its own that starts `Overlay values not used:`.
+
+   A definition that names no category gets none. The mapping is made from the definition and the overlay alone ("How an overlay entry is read" above).
+6. It ends the body with one sentence, which replaces the session scratch directory the harness's environment names with `.agent-workspace/`.
+7. It writes the copy to `.claude/agents/<name>.md`, with a deploy mark as the front matter's first line: `# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync`. Four lines beside the mark record what the copy was written from:
    - `# pkit-definition:`, the definition's place
    - `# pkit-digest: sha256:…`, the digest of the text read
    - `# pkit-tool-access:`, the tool access read from that text
+   - `# pkit-overlay:`, the mapping the statement states, as one line of compact JSON
 
-   So a check can say whether the copy that runs is of the current text.
+   So a check can say whether the copy that runs is of the current text, and whether it states what the overlay gives now.
 
 What it reports, a line for each definition, such as `created`, `updated`, `exists`, `skipped`, `removed`, `warning` or `suspended`:
 
@@ -548,9 +590,15 @@ What it reports, a line for each definition, such as `created`, `updated`, `exis
 - **A folder with no definition named after it,** such as one half written, ships none, and the rest deploy.
 - **A refused agent** never stops the others, and stays the agent: no other definition's copy stands in for it (COR-013 point 8). What becomes of the copy written earlier from its definition depends on the cause, and on what the copy's mark records:
   - **Refused for its tool access,** the earlier copy is removed. It may give tools the definition no longer gives (COR-013 point 7). The agent is missing until its definition is mended.
-  - **Refused for another cause,** such as a gap in the overlay, the earlier copy stays only where its mark's tool access gives nothing more. That tool access gives nothing more when it gives nothing the current text's does not, each entry read whole with its argument. The deploy then says the copy is not of the current text, and otherwise removes it.
+  - **Refused for another cause,** such as a gap in the overlay, the earlier copy stays only where three things hold:
+    - its mark's tool access gives nothing the current text's does not, each entry read whole with its argument
+    - the mapping its mark records is what the overlay gives each recorded category now, compared as text
+    - each value it records passes the check of write grants.
+
+    The deploy then says the copy is not of the current text, and otherwise removes it, naming why.
   - **Refused because its place holds both layouts,** there is no one current text, and the earlier copy is removed.
-  - A copy whose mark records no definition is read as the agent's only where one place ships the name. One whose mark records no tool access is never kept.
+  - A copy whose mark records no definition is read as the agent's only where one place ships the name. One whose mark records no tool access, or no mapping, as a copy deployed before the statement, is never kept.
+- **An overlay that does not read** changes no copy. Each name is told in an `error` line naming why, and the run exits without a failure.
 
   The run ends with the count skipped, and the remedies.
 - **A name the picker cannot tell,** since a record that decides it does not read, is left as it is. Nothing is written or removed for it, and an `error` line names the cause. The rest deploy, and the run exits without a failure. The validator holds the error until the record is mended.

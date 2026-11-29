@@ -153,6 +153,13 @@ pkit:
         - visual-communication:DEC-075#1
         - visual-communication:DEC-075#2
         - visual-communication:DEC-075#3
+        - visual-communication:DEC-078#1
+        - visual-communication:DEC-078#2
+        - visual-communication:DEC-079#4
+        - visual-communication:DEC-082#1
+        - visual-communication:DEC-082#2
+        - visual-communication:DEC-082#3
+        - visual-communication:DEC-082#5
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#shapes
@@ -306,7 +313,7 @@ An option takes a value from what the component declares, never a free number or
 - **`preferred`** holds `width` and `height`, each a formula that gives a length. A component placed with no size given, and that asks for none, is reported.
 - **`colour`** names the component's default colour family. A *colour family* is a group of colour roles that paints one thing, such as its line, its fill and the text on it. The foundations declare each family in their `roles.yaml`, as a mapping of its members to colour roles (DEC-004 point 10; [the foundations](files.md#the-foundations)).
 - **`states`** maps each state to `{colour: <family>}`, the family the state paints with, or to `{}`, which keeps the instance's family. The content names a state as `state: <name>`.
-- **An instance's family** is the family its concept maps to, where the content names one as `concept: <notation>/<concept>` ([content files](files.md#content-files)). Else it is the family, or the step of an order, that the `repeat` part that draws it as an item gives its place ([Repeating over a list](#repeating-over-a-list-row-and-column)), else its component's `colour`, else the family of the component that places it. A state with a `colour` then replaces it. A concept the piece's notations do not hold is reported, and the instance takes its family as if it named none.
+- **An instance's family** is the family its concept maps to, where the content names one as `concept: <notation>/<concept>` ([content files](files.md#content-files)). Else it is the family, or the step of an order, that the `repeat` part that draws it as an item gives its place, which may differ from place to place ([Repeating over a list](#repeating-over-a-list-row-and-column)), else its component's `colour`, else the family of the component that places it. A state with a `colour` then replaces it. A concept the piece's notations do not hold is reported, and the instance takes its family as if it named none.
 - **An order's steps** (DEC-032 points 3 and 4). Under a word of an option, a pattern may give the places of a list colour steps instead of a family. Place k of the n places the list draws takes the colour (k − 1) / (n − 1) of the way from the order's first end to its last, and a list of one place the first end. Every item drawn counts, one that names its own component included, and an item left out counts for nothing. The foundations declare which roles are the ends and which the text on every step ([`roles.yaml`](files.md#rolesyaml)). A step paints as a family: `:colour.fill` and `:colour.line` paint with the step's colour, and `:colour.text` with the order's text. An item's concept, and a state with a `colour`, still come before its step, and an item passes its step on to what sits in it, as it would a family. Under foundations that declare no ends, a place takes no step, its item takes its family as if the pattern gave none, and the piece's check states it at the lock.
 - **How the engine spreads a step.** In Oklab, along the straight line between the two ends, each end's components multiplied by its alpha before the spread and divided by the step's alpha after, as CSS Color 4 interpolates. A step that falls outside sRGB, the range format 1 gives every colour in, comes back by CSS Color 4's gamut mapping: its lightness and hue stay, and its chroma is lowered until clipping it moves it by less than a difference anyone sees. The first and the last share are the ends exactly as given. Every step between is computed in one fixed order, and each component and its alpha are rounded to 1/10 000, half away from zero, as the scene's lengths are rounded, so the same ends give the same step on every machine. The engine spreads each combination's own ends: a step's value differs by mode, and its name does not ([What a scene holds](#what-a-scene-holds)).
 - **What shows a step, and what may fail on one** (DEC-032 point 8). A step shows where a part paints its family's fill, or its family's line where that lies on another fill than the step. A mark painted from its family's line over its own fill, such as an edge round a box on `:colour.fill`, lies in the step's colour on the step, so it shows nothing there. A part that takes its family from its own component, such as a tag that declares one, keeps it inside a stepped item. A step may lie far in lightness from every family's fill, so two kinds of part may fall below their contrast on one, measured as drawn (*checks*, `contrast-drawn`): a part painted with a role from outside its family over the step, such as a text in `text-secondary` on `:colour.fill`, and a part painted in the order's text, `:colour.text`, over a fill from outside its family, such as a card's text on the surface. A pattern's owner audits the library's own item components for both before a release that makes the steps its default; an item component of another library is caught at the draft's next render, as any change of look is. The starter's audit is in its README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
@@ -515,7 +522,7 @@ A top component declares `layouts`, by name. Each layout has a *drawing*, the pa
 - **`preferred`:** the height of a page in that layout, `preferred: {height: <formula>}`, by a formula on its drawing's parts (DEC-022 point 3). A layout says it where the top asks for no height, and may say it where the top asks for one, by a formula or through its [physical size](#a-physical-size). It never says a width.
 - **`parts`:** the layout's drawing, which draws one page. Every layout has one. It takes the page's slots, the top's other fields and the words of the top's options, as the content gives them to the top, and the states, colour and values the top declares (DEC-009 point 5). Its `:width` and `:height` are the page's size. A part that shows a slot is named after the slot, as the deck's are, so what the slot places keeps one trace id under every drawing ([A brand's drawing](#a-brands-drawing)).
 
-The deck's field of pages, its tokens, and its slide trimmed to two of its slots, their descriptions left out ([The foundations](files.md#the-foundations)):
+The deck's field of pages, its margins, its tokens, and its slide trimmed to two of its slots, their descriptions left out ([The foundations](files.md#the-foundations)). Its margin at a page's sides is two large spaces. Its margin at a page's top and foot is two of the step its token `end-margin-step` gives, which defaults to the largest step of space, so a brand that gives the token no value draws every page with two large spaces there too. A brand may give it a value at a size where it sets its type apart, as the neutral brand does on a projector, so a slide's picture gets back some of the height a larger type takes. The spaces between a slide's groups and inside them take none of it (DEC-082 points 1 to 3 and 5):
 
 ```yaml
 fields:
@@ -527,9 +534,13 @@ fields:
       minItems: 1
       items: {type: object}
       x-pkit-pages: true
+values:
+  margin: "=@space.4 * 2"
+  end-margin: "=@component.foundations.deck.end-margin-step * 2"
 tokens:
   title: {type: typography, default: '{type.heading}'}
   lead: {type: typography, default: '{type.lead}'}
+  end-margin-step: {type: dimension, default: '{space.4}'}
 layouts:
   slide:
     slots:
@@ -540,7 +551,7 @@ layouts:
       title:
         text: {content: title, style: component.foundations.deck.title, fill: text-primary}
         x: "=margin"
-        y: "=margin"
+        y: "=end-margin"
         width: "=:width - 2 * margin"
       lead:
         when: lead
@@ -641,7 +652,7 @@ A top declares the smallest text size of each medium its pages are made for unde
 ```yaml
 smallest-text:
   screen: 11
-  room: "=:page-height / 40"
+  room: "=:page-height / 35"
 ```
 
 - **A fixed length,** a positive number of px, serves a medium that shows the top's pages at their own size, as a screen at hand shows a web page. On paper, a page with no physical size prints at the px its renderer declares, so a fixed length names a printed size there.
@@ -760,7 +771,9 @@ A primitive's properties lie in its own mapping, under SVG's names.
 
 A `repeat` part draws a component for each item of a list field, in the content's order. **What draws an item** is the component its own `use` names, else the one its list's component field names, else `draw` ([Lists](#lists)). An item that is not a mapping, repeats an id, or names no component, is reported and left out. It takes no place among the items drawn, so `:index` and `:count` do not count it, and its trace id keeps its place in the content's list. `colour` gives the items' default colour family, the family of each place ([Values, states and colour](#values-states-and-colour)).
 
-**A switch of the places' families.** `colour` may switch on an option of words, naming each word, as any switch does ([Switches](#switches)). Each branch names a family, `null` for no family from the pattern, or `:steps`, the order's steps. So the steps are always a person's choice: the content's author by the word, or the pattern's owner by the option's default. `:steps` lies in a branch alone, and the switch reads no size and holds no switch again. Where a word gives a list the steps, no other part over the list that may be drawn under that word may name a family for its places (*checks*). A row of cards that shows an order under `shade: steps`:
+**A family for each place** (DEC-010 point 6). `colour` may be a list of families, one for each place in turn: the item at place k, counted among the items drawn as `:place` counts them, takes the k-th. A place past the last takes no family from the pattern, so its item takes its family as at a place the pattern names none for, its component's, else its container's: the list never starts again from the first. Each place keeps the order of DEC-010 point 6, so an item's concept, and a state with a `colour`, still come before its place's family. One family for every place is the case where each takes the same, written as one name.
+
+**A switch of the places' families.** `colour` may switch on an option of words, naming each word, as any switch does ([Switches](#switches)). Each branch names a family, a list of them, one for each place, `null` for no family from the pattern, or `:steps`, the order's steps. So the steps are always a person's choice: the content's author by the word, or the pattern's owner by the option's default. `:steps` lies in a branch alone, never in a list, and the switch reads no size and holds no switch again. Where a word gives a list the steps, no other part over the list that may be drawn under that word may name a family for its places (*checks*). A row of cards that shows an order under `shade: steps`:
 
 ```yaml
 options:
@@ -773,7 +786,7 @@ parts:
     row: {gap: "=@space.2", sizes: equal}
 ```
 
-In the starter, `layers` gives its levels' places `colour: {by: shade, steps: ":steps", plain: null}`. What it draws by default is in the starter's README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+In the starter, `layers` gives its levels' places `colour: {by: shade, steps: ":steps", plain: null}`. What it draws by default is in the starter's README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. What the starter's `groups` gives its groups' places is in its README, under [`groups`](libraries/starter/README.md#groups-which-items-belong-together) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
 The part's *layout operator*, `row` or `column`, lays the items along a line, across or down. Its settings take the names of CSS flexible layout:
 
@@ -910,7 +923,7 @@ parts:
   - **Not inside one with no size.** A component that asks for no size there, and lies in one with no size there, is not reported for it, since that one asked for zero, is reported itself or lies in turn in one of no size there, save in the top and a tie (DEC-073 point 2). An item that `cross-size` sizes is reported wherever it lies (DEC-038 point 5). A component lies in the one whose part places it or repeats over its list, and a page in its top.
   - **The top and a tie are not judged so.** The top gets what it asks for. A tie lies in its part's whole frame and is drawn between its ends.
   - **Nor is a part that draws a primitive,** whose size is its component's own drawing. A text given a width of zero or less overflows, which is reported. A box, an ellipse, an image or a sign held at zero draws nothing, with no finding.
-  - **Where the finding lies** (DEC-073 point 4). It lies at the content where the size rests on what the content placed: a list given more items than its gaps leave room for, or a formula that reads, itself, through a named value or through a part of its own, the size its component takes from where it is placed, its place in its list, a list, an item or what the content places in a slot. A size its component asks for and gets as asked, as the top does, rests on its own formula. Otherwise the finding lies in the component that gave the size, or, for one that asks for less than zero, in its own, and in a released version it asks for attention (*checks*, `gets-less`). Its message names what gave the size.
+  - **Where the finding lies** (DEC-073 point 4). It lies at the content where the size rests on what the content placed: a list given more items than its gaps leave room for, or a formula that reads, itself, through a named value or through a part of its own, the size its component takes from where it is placed, its place in its list, a list, an item or what the content places in a slot. A size its component asks for and gets as asked, as the top does, rests on its own formula. Otherwise the finding lies in the component that gave the size, or, for one that asks for less than zero, in its own, and in a released version it asks for attention, save a released version of the project's own library, where it lies at the piece's lock and fails (*checks*, `gets-less`). Its message names what gave the size.
 - **No frame is below zero** (DEC-073 point 3). The engine holds at zero each size it computes below zero: the size a component gets, the size a list gives an item and the size a part's formula gives its part. Every reader of frames reads the size so held.
 
 ## How the engine computes a scene
@@ -950,7 +963,7 @@ Which text fills `version` and `date`:
 - **What a person looks at** shows real text: a preview, a before-and-after and the viewing step. Each fills what this clone's next export would: its next number, and the date of the run. Another clone may show another number.
 - **An export** shows one number and one date in every file of its version, those its record of exports keeps: its number, and the date of the time it records. Its fingerprint reads neither, so a new number makes nothing stale.
 - **Where there is no next number,** what a person looks at takes the stand-ins, and the command says so, and why. A record of exports that cannot be read gives none, as one that conflicts on a merge. A final piece has none, since it takes no export.
-- **A stand-in that overflows** is a finding at the element that shows it, and it names the component. It fails where the project can correct that component, and asks for attention in a released library.
+- **A stand-in that overflows** is a finding at the element that shows it, and it names the component. It fails where the project can correct that component, and asks for attention in a released library, save a released version of the project's own library, where it lies at the piece's lock and fails.
 - **A real text that overflows in a preview** is said in the render's output, and no record keeps it.
 - **A new stand-in** reaches a piece as a new engine does, at a render.
 
@@ -958,7 +971,22 @@ Which text fills `version` and `date`:
 
 The scene's root holds `piece`, its `lock`, the `language`, the `size-key`, its key over the size axes, `seam` (the version of the seam its plugins read), `pages` (the trace ids of its pages, in order: a top that is a page alone, what a slot of pages places, or each page of a top whose layouts are its pages' forms), `fixed-pages`, `physical-size` and `children`. `fixed-pages` says whether the pages are *fixed pages*: `true` where the top's layouts are its pages' forms and it asks for a height, by a formula or through its physical size, which each page then gets, as a deck's slides do (DEC-031 point 2). A site's pages take their own height, and a page alone and what a slot of pages places are none, so it is `false` for them. So a scene's pages are all fixed pages or none is, and the top's name decides nothing. `physical-size` holds the physical size of the piece's top, `{width, height}` in millimetres as the top declares it, or `null` where it declares none, and every page of the scene takes it ([A physical size](#a-physical-size)). Each element holds its `type`, `group`, a primitive's kind, or `path` for a sign, and its `id`, its trace id. It holds its frame, `x y width height`, relative to its parent, in px, rounded to 1/100 px, half away from zero. Then come its properties, `sources`, where each came from, and on a group its `children`, in drawing order.
 
-A placed component's group adds `component` (its `use`), `version` (its library's, none for a local component), `options` (the value each option takes) and, on a page, `page: true`. An element whose part names parts under `lies-over` adds `lies-over`, of any type (DEC-066 point 2): `ids`, the trace ids of the elements those parts draw in the scene, in the order the part names them, and `library`, the version that holds the part, as `<library>@<version>`, none for a local component. A part it names that draws nothing in the scene, such as a slot left empty or a part whose `when` does not hold, adds no id, and where none of them draws, the element holds no `lies-over`. It holds no mark of whether that version is released, which is read where a finding is read. It is no property an element draws, so it names no source, and no renderer declares it or reports a loss of it, as of an element's `type`, `id`, `sources` and `children`. A top whose layouts are its pages' forms holds no `page`. Its group holds its pages, each a group with `page: true`, whose `component` is the top's where its layout's drawing draws it, else the one the page names. A `repeat` part is a group too, holding its items. A `box`, an `ellipse` and a `line` add their paints and lengths, and a line its ends. A line adds `marker-start` and `marker-end` where it draws an arrowhead there. A tie's connector adds these:
+A placed component's group adds `component` (its `use`), `version` (its library's, none for a local component), `options` (the value each option takes) and, on a page, `page: true`. An element whose part names parts under `lies-over` adds `lies-over`, of any type (DEC-066 point 2): `ids`, the trace ids of the elements those parts draw in the scene, in the order the part names them, and `library`, the version that holds the part, as `<library>@<version>`, none for a local component. A part it names that draws nothing in the scene, such as a slot left empty or a part whose `when` does not hold, adds no id, and where none of them draws, the element holds no `lies-over`. It holds no mark of whether that version is released, which is read where a finding is read. It names no source, a fact of its own, which being a property no element draws does not decide (DEC-078 point 1). A top whose layouts are its pages' forms holds no `page`. Its group holds its pages, each a group with `page: true`, whose `component` is the top's where its layout's drawing draws it, else the one the page names. A `repeat` part is a group too, holding its items.
+
+**What no element draws.** A property of an element is *drawn* where it describes what an output shows its reader, or what it gives a reader's tools: its frame, its paints and lengths, its text, its lines and how far they reach, the picture it shows and the places in that picture, its route and its ends, that a group is a page, and what a reader who does not see the piece gets. Every other property is one *no element draws*, whatever it says: which element it is, where it and its values came from, which component drew a group, at which version and under which options, or what the owner of its part says of it to a check (DEC-078 point 1). So a group's `page` is drawn, since each page is drawn as a page of its own. A scene holds these properties that no element draws, each on the types it may stand on:
+
+| Property | The types it may stand on |
+|---|---|
+| `id` | any type |
+| `sources` | any type |
+| `lies-over` | any type |
+| `component` | `group` |
+| `version` | `group` |
+| `options` | `group` |
+
+No renderer declares that it draws one, and none reports a loss of one, before it runs or as it draws: an output that leaves one out shows its reader, and gives a reader's tools, all it would with it (DEC-078 point 2). An element's `type` and a group's `children` are the tree, not properties, so the list holds neither: the comparison that finds what a renderer will lose finds each element's entry in the renderer's declaration by its type, and compares each child in its turn.
+
+A `box`, an `ellipse` and a `line` add their paints and lengths, and a line its ends. A line adds `marker-start` and `marker-end` where it draws an arrowhead there. A tie's connector adds these:
 
 - **`rx`:** the radius of its turns, as its part gives it, where it gives one. A renderer fits each turn to its legs ([Ties and connectors](#ties-and-connectors)).
 - **`points`:** where its route turns, every point of it, its ends first and last. A connector whose route does not turn holds no `points`, and keeps its ends as `x1 y1 x2 y2`.

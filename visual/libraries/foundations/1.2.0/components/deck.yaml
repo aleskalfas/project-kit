@@ -21,20 +21,28 @@ fields:
         that draws it with `use`.
       x-pkit-pages: true
 
+# A page's margins. At its sides, two large spaces. At its top and foot, its ends, two of
+# the step the brand gives `end-margin-step`, two large spaces by default (DEC-082 point 1).
 values:
   margin: "=@space.4 * 2"
+  end-margin: "=@component.foundations.deck.end-margin-step * 2"
 
-# The types of what a page says first, so a brand can size them for where the deck is
-# shown, such as larger on a projector, apart from the type of the rest of its text. The
-# title defaults to the shared type the deck drew it in before, and the lead to the shared
-# type of running text read before the body, itself the body by default (DEC-072 point 3).
-# So a brand that gives none of them draws the deck as it did.
+# What a brand may set of the deck apart from the rest of its values, at a size where it
+# sets its type apart, such as on a projector (DEC-072 point 3, DEC-082 points 1 and 2): the
+# types of what a page says first, and the margin at a page's top and foot, so a slide's
+# picture may win back some of the height a larger type takes. The title defaults to the
+# shared type the deck drew it in before, the lead to the shared type of running text read
+# before the body, itself the body by default, and the margin's step to the brand's largest
+# step of space. So a brand that gives none of them draws the deck as it did.
 tokens:
   # A page's title: the cover's and each slide's.
   title: {type: typography, default: '{type.heading}'}
   # The line under a title: a slide's lead and the cover's subtitle, which takes its look
   # alone, and still ranks as a heading under the cover's title.
   lead: {type: typography, default: '{type.lead}'}
+  # The step the margin at a page's top and foot is two of. The side margin and the spaces
+  # between a slide's groups and inside them take none of it (DEC-082 point 3).
+  end-margin-step: {type: dimension, default: '{space.4}'}
 
 # Every page is as large as the deck asks to be.
 preferred:
@@ -44,19 +52,36 @@ preferred:
 # The smallest text size of each medium the deck's pages are made for (DEC-055 points 2,
 # 3 and 8).
 # The deck is made for a screen at hand and for a room. On a screen at hand a slide is
-# shown at about its own size, so that value is a fixed length.
+# shown at about its own size, so that value is a fixed length. A room's screen fills its
+# image with the slide, whatever the slide's px, so that value is a share of the slide's
+# height.
 #
 # The screen at hand, 11 px: Apple's Human Interface Guidelines, "Typography", give a
 # minimum font size of 11 pt on iOS and iPadOS and of 10 pt on macOS. A point is the unit
 # those platforms lay out in, which a browser on them takes as one CSS px. One value holds
 # for every screen at hand, so the larger is taken.
 #
-# A room, none: its value waits until the display image size standard (ANSI/INFOCOMM
-# V202.01) is read, since its publisher's page alone does not define the viewing ratio its
-# least shares are given for (DEC-055 point 8). So a deck shown in a room is stated as
-# unmeasured there, and assumes no viewing ratio.
+# A room, a thirty-fifth of the slide's height: the display image size standard's
+# publisher, AVIXA, states the standard's measure on two pages of its own. "Learn More
+# About Display Size" gives an element's height, such as a character's at a given font
+# size, as a share of the image's height, and the least share for each range of a viewing
+# ratio, for basic decision making, the category of presentations in meeting rooms and
+# classrooms. "Analytical and Basic Decision Making Calculations", which cites ANSI/INFOCOMM
+# V202.01:2026, gives the viewing ratio as the farthest viewer's distance over the image's
+# height. The standard's own text is sold, and was not read. The slide fills the image, so
+# the image's height is the slide's. The deck assumes a viewing ratio of 4 at most, its
+# farthest viewer no more than four image heights from the screen, for which the least
+# share is 2.00%. It is 4 because that is the largest at which the neutral brand's type
+# on a projector passes: the next range, a ratio of 4 to 5, asks for 2.50%, 25.71 px on
+# the neutral's slide, 720 px tall, more than its body and its code there. project-kit#3592
+# sets the ratio from the rooms a deck is shown in. It takes a character to stand at seven
+# tenths of its font size, as a capital of a common Latin face does. So the least font
+# size is 2.00% / 0.7 of the slide's height, a thirty-fifth. A room whose farthest viewer
+# sits farther is the review's to judge, by where the piece's `shown` says it is shown
+# (DEC-055 point 8).
 smallest-text:
   screen: 11
+  room: "=:page-height / 35"
 
 # The forms a page takes. Each layout declares the slots a page in it fills, and holds the
 # deck's own drawing of it, the layout's default. Each part that places a slot is named
@@ -101,7 +126,8 @@ layouts:
         x: "=margin"
         y: "=rule.bottom + @space.3"
         width: "=:width - 2 * margin"
-      # The author stands above the link, and the link at the foot.
+      # The author stands above the link, and the link at the foot, the margin at the
+      # page's foot below it.
       author:
         when: author
         text: {content: author, style: type.body, fill: text-primary}
@@ -112,7 +138,7 @@ layouts:
         when: link
         text: {content: link, style: type.body, fill: text-secondary}
         x: "=margin"
-        y: "=:height - margin - link.height"
+        y: "=:height - end-margin - link.height"
         width: "=:width - 2 * margin"
   slide:
     slots:
@@ -155,7 +181,7 @@ layouts:
       title:
         text: {content: title, style: component.foundations.deck.title, fill: text-primary}
         x: "=margin"
-        y: "=margin"
+        y: "=end-margin"
         width: "=:width - 2 * margin"
       # The lead answers the title, so it stands closer under the title than the visual
       # stands under the lead, and the two read as the page's head.
@@ -191,8 +217,8 @@ layouts:
         x: "=margin + @space.1 + @space.3"
         y: "=footer.y - min(footer.height + documents.height, @space.1) / @space.1 * @space.4 - limit.height"
         width: "=:width - 2 * margin - @space.1 - @space.3"
-      # The foot closes the slide: the footer, and under it the documents, a small space
-      # between the two where both are drawn.
+      # The foot closes the slide, the margin at the slide's foot below it: the footer, and
+      # under it the documents, a small space between the two where both are drawn.
       footer:
         when: footer
         text: {content: footer, style: type.body, fill: text-secondary}
@@ -205,5 +231,5 @@ layouts:
         when: documents
         text: {content: documents, style: type.code, fill: text-secondary}
         x: "=margin"
-        y: "=:height - margin - documents.height"
+        y: "=:height - end-margin - documents.height"
         width: "=:width - 2 * margin"

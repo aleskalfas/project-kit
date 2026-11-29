@@ -537,7 +537,8 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     """The neutral brand being built gives the sizes of the axis `device`, which the
     foundations being built add to their release 1.0.0, and a piece that names none is
     drawn at the default, `desktop` (DEC-021 points 2 and 9). Their deck places its lead
-    and its visual otherwise, which the comparison takes back (`starter.DECK_PLACES`), and
+    and its visual otherwise, and stands a page's ends by a margin of its own, which the
+    comparison takes back (`starter.DECK_PLACES`), and
     the brand being built may look otherwise than its release, which the comparison takes
     back too (`with_the_releases_look`). So each reference piece of a component the
     starter's release holds, drawn with that release, draws under it on them as under the
@@ -547,8 +548,10 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     no size reads, those of a run's sign and ground, at its smallest space, an order's,
     whose ends it gives greys of their own and whose text is its neutral family's, the type
     of a page's title, which no component of the starter's release reads, the lead, which
-    their deck's lead takes and the comparison takes back to the body, and their deck's
-    title, which the brand gives on a desktop in the type the deck drew it in before. The
+    their deck's lead takes and the comparison takes back to the body, their deck's title,
+    which the brand gives on a desktop in the type the deck drew it in before, and the step
+    of their deck's margin at a page's ends, which the brand gives a value on a projector
+    alone (DEC-082 point 2). The
     starter being built reads roles the foundations' release does not declare,
     and its web parts name the sizes, which that release does not declare either."""
     importable(monkeypatch, starter.svg)

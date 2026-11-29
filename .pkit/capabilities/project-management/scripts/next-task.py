@@ -54,6 +54,15 @@ Steps:
     (`_lib/instance_claims.read_owner`). The Tasks this clone owns come first,
     then the pool. The owner of each other Task is read in turn, and a Task
     another instance holds is skipped, as is one that cannot be read.
+  - Where the topology records where owner summaries live (DEC-086 point 7),
+    no log is read to choose: the listing gives each ready Task's summary and
+    each seat's region, and the pool offers a Task whose summary names no
+    owner or cannot hold, as `_lib/task_pool.summary_offers` reads them. A
+    Task whose summary names this clone's seat comes first, and one another
+    seat holds is skipped. Each Task offered is then folded, as above, before
+    it is started, and its summary mended where it does not name the seat
+    whose claim holds it. While this clone's take of its seat has a clear of
+    the seat's summaries left, it takes nothing (DEC-086 point 6).
   - `start-work <N> --yes` starts the first free Task. Where it fails and the
     Task is now another instance's, the first claim held: this clone backs off
     and takes the next ready Task. Any other failure stops the run.
@@ -89,6 +98,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -96,6 +106,7 @@ from ruamel.yaml import YAML
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
+    accounts,
     axis_carriage,
     axis_labels,
     board_status,
@@ -105,7 +116,9 @@ from _lib import (
     issue_list,
     pools,
     session_guard,
+    state_issues,
     task_pool,
+    topology,
 )
 from _lib.gh import gh_run, load_adopter_config
 from _lib.membership import (
@@ -312,7 +325,32 @@ def main() -> int:
     # account may be its own, so only those owners are read before the first start.
     read: dict[int, instance_ownership.OwnershipResolution | None] = {}
     own: set[int] = set()
-    if clone is not None:
+    summaries = clone is not None and clone.summary is not None
+    if summaries:
+        # Where owner summaries are kept, the listing's summaries and the seats'
+        # regions choose, with no read of a log (DEC-086 point 7). The take's
+        # check below folds each Task it offers.
+        assert clone is not None and clone.summary is not None
+        offers = task_pool.summary_offers(
+            listing.rows or (),
+            ready,
+            place=clone.summary,
+            seats=tuple(clone.holders or ()),
+            own_seat=clone.seat.name if clone.seat is not None else None,
+            regions=state_issues.region_holders(
+                listing.state_rows, topology.SEAT_KIND, taker.seat_issues or {}
+            ),
+            among=_among,
+        )
+        for candidate in ready:
+            offer = offers[candidate.number]
+            if offer.verdict == task_pool.HELD:
+                if args.task is not None:
+                    return _not_offered(args.task, offer.why)
+                print(f"  skipped #{candidate.number}: {offer.why}")
+        own = {n for n, offer in offers.items() if offer.verdict == task_pool.OWN}
+        ready = [c for c in ready if offers[c.number].verdict != task_pool.HELD]
+    elif clone is not None:
         for candidate in filter(task_pool.may_be_own, ready):
             resolution = instance_claims.read_owner(candidate.number, clone, config)
             read[candidate.number] = resolution
@@ -327,7 +365,9 @@ def main() -> int:
             if candidate.number in read:
                 resolution = read.pop(candidate.number)
             else:
-                resolution = instance_claims.read_owner(candidate.number, clone, config)
+                resolution = instance_claims.read_owner(
+                    candidate.number, clone, config, mend=summaries
+                )
             if resolution is None:
                 unread += 1
                 print(
@@ -454,6 +494,25 @@ def _pool_line(count: int, taker: task_pool.Taker) -> str:
         else "its own first, then the highest in priority"
     )
     return f"{count} {noun} ready for {who}, {within}, {order}."
+
+
+def _among(pairs: Sequence[tuple[str, tuple[str, ...]]]) -> list[bool]:
+    """For each pair of a seat's holder, by the account its region names, and a
+    Task's assignees, whether the holder is among them, as the backbone's one
+    function that compares accounts answers, in one call (ADR-094 point 3).
+    *Cannot tell* reads as not among them (ADR-108 point 9)."""
+    asked = list(pairs)
+    if not asked:
+        return []
+    compared = accounts.ask(
+        folds=[
+            (accounts.entry(account), [accounts.users_field(a) for a in assignees])
+            for account, assignees in asked
+        ]
+    )
+    if compared.cause is not None or len(compared.folds) != len(asked):
+        return [False] * len(asked)
+    return [fold.answer == accounts.ONE for fold in compared.folds]
 
 
 def _not_offered(number: int, why: str) -> int:

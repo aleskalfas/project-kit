@@ -31,12 +31,21 @@
 #   such as one the project skipped, is not named.
 # - Overlay placeholders (`<category-name>`) are resolved from
 #   `overlay.yaml`'s top-level categories, with per-agent values in
-#   `overrides.<name>` taking precedence per COR-013.
+#   `overrides.<name>` taking precedence per COR-013, each value read by the
+#   agents area's reader of overlay values (.pkit/agents/overlay_values.py,
+#   ADR-110 point 1) as the text the overlay writes.
 # - Idempotent: if the resolved content matches the destination,
 #   reports "exists"; otherwise overwrites.
 # - The mark: each copy's front matter opens with the mark line, then the
-#   definition it was written from (its place), the digest of the text read and
-#   the tool access read from it (ADR-087 point 4). The resolver writes them.
+#   definition it was written from (its place), the digest of the text read, the
+#   tool access read from it (ADR-087 point 4), and the mapping of the overlay's
+#   values the copy's statement states (ADR-110 point 3). The resolver writes
+#   them. This script reads only the first two, within the copy's first five
+#   lines.
+# - The statement: each copy's body opens with what the overlay gives each
+#   category the definition names (COR-075, ADR-110 point 2). The resolver
+#   writes it. An overlay that does not read changes no copy: each name is told
+#   in an `error` line.
 # - Unresolved overlay placeholder in a *hard* channel (a category an agent
 #   references through a list key or `reads.paths` / `reads.records` but the
 #   project's overlay.yaml doesn't define) → skipped loudly with remediation,
@@ -62,8 +71,10 @@
 #   (COR-013 point 8). Refused for its tool access, its earlier copy is
 #   removed. Refused for another cause, the earlier copy written from the same
 #   definition stays only where the tool access its mark records gives nothing
-#   the current text's does not, and the deploy says it is not of the current
-#   text; otherwise it is removed. A winning place holding both layouts of a
+#   the current text's does not, the mapping its mark records is what the
+#   overlay gives now, and each value it records passes the check of write
+#   grants (ADR-110 point 5), and the deploy says it is not of the current
+#   text; otherwise it is removed, naming why. A winning place holding both layouts of a
 #   name has no one current text, so its earlier copy is removed.
 # - Every marked copy that is not the agent's goes: one written from another
 #   definition, or of a name with no agent or that no place ships.
@@ -97,6 +108,10 @@ RESOLVER="$SCRIPT_DIR/_resolve_agent.py"
 MARKER="# managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync"
 # The line beside the mark naming the definition a copy was written from.
 MARK_DEFINITION="# pkit-definition: "
+# What the resolver's line opens with that says why the copy deployed before may
+# not stay on a refusal (ADR-110 point 5). `_resolve_agent.py` holds the same
+# value; a test holds the two equal.
+NOT_KEPT="not kept: "
 
 # The resolver's exit statuses (`_resolve_agent.py`): refused for a cause other
 # than its tool access, refused for its tool access, refused where the earlier
@@ -223,9 +238,13 @@ deploy_one() {
         # (ADR-051). The resolver knows which categories have a conventional
         # folder because the shared ownership module declares them; this script
         # stays dumb about it.
-        local skip_reason remediation
+        # A line opening with `not kept: ` is the resolver's word on why the copy
+        # deployed before may not stay (ADR-110 point 5): it names the removal and
+        # is no remediation.
+        local skip_reason remediation not_kept
         skip_reason="$(head -n 1 "$tmperr")"
-        remediation="$(tail -n +2 "$tmperr")"
+        remediation="$(tail -n +2 "$tmperr" | grep -v "^${NOT_KEPT}" || true)"
+        not_kept="$(sed -n "s/^${NOT_KEPT}//p" "$tmperr" | head -n 1)"
         status "skipped" "$name — $skip_reason."
         if [ -n "$remediation" ]; then
             while IFS= read -r line; do
@@ -238,11 +257,12 @@ deploy_one() {
             adoptable=$((adoptable + 1))
         fi
         if [ "$resolve_status" -eq "$KEEP_EARLIER" ]; then
-            # The earlier copy gives no tool the current text does not, so it
-            # stays, and runs (COR-013 point 8).
-            status "kept" ".claude/agents/$name.md — written from an earlier text of its definition, so it is not of the current text; it gives no tool the current text does not"
+            # The earlier copy gives no tool the current text does not, states what
+            # the overlay gives now, and states no value the check of write grants
+            # refuses, so it stays, and runs (COR-013 point 8, ADR-110 point 5).
+            status "kept" ".claude/agents/$name.md — written from an earlier text of its definition, so it is not of the current text; it gives no tool the current text does not, and states what the overlay gives now"
         else
-            remove_copy "$name" "its definition's current text is refused, and the copy deployed before gives a tool it does not, or records none"
+            remove_copy "$name" "its definition's current text is refused, and the copy deployed before may not stay: ${not_kept:-it carries no mark this deploy can read}"
         fi
         rm -f "$tmpfile" "$tmperr"
         unresolved=$((unresolved + 1))

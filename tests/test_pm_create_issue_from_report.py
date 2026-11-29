@@ -162,6 +162,12 @@ def _dispatcher(create_url: str, *, pkit_rc: int = 0, pkit_stderr: str = ""):
     return fake_run, calls
 
 
+def _report_call(argv: list[str]) -> bool:
+    """Whether ``argv`` runs the backbone's report verbs. A filing reads other things
+    of the backbone too, such as the default branch the key of waits is read at."""
+    return argv[:2] == ["pkit", "report"]
+
+
 def _run_main(ci, root: Path, monkeypatch, *, extra_argv: list[str]) -> int:
     from _lib.membership import Identity
 
@@ -205,7 +211,7 @@ def test_from_report_invokes_pkit_report_link_after_create(ci, tmp_path, monkeyp
     rc = _run_main(ci, root, monkeypatch, extra_argv=["--from-report", "77"])
 
     assert rc == 0
-    pkit_calls = [c for c in calls if c and c[0] == "pkit"]
+    pkit_calls = [c for c in calls if _report_call(c)]
     assert pkit_calls == [["pkit", "report", "link", "77", "55"]]
 
 
@@ -219,7 +225,7 @@ def test_from_report_link_runs_after_the_create_call(ci, tmp_path, monkeypatch) 
     _run_main(ci, root, monkeypatch, extra_argv=["--from-report", "77"])
 
     create_idx = next(i for i, c in enumerate(calls) if "issue" in c and "create" in c)
-    pkit_idx = next(i for i, c in enumerate(calls) if c and c[0] == "pkit")
+    pkit_idx = next(i for i, c in enumerate(calls) if _report_call(c))
     assert create_idx < pkit_idx
 
 
@@ -280,7 +286,7 @@ def test_without_flag_no_pkit_invocation_and_exit_0(ci, tmp_path, monkeypatch) -
     rc = _run_main(ci, root, monkeypatch, extra_argv=[])
 
     assert rc == 0
-    assert not any(c and c[0] == "pkit" for c in calls)
+    assert not any(_report_call(c) for c in calls)
 
 
 # --- _link_from_report unit edges -------------------------------------------

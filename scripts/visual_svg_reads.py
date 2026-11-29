@@ -424,7 +424,10 @@ def hidden_pixels(tests: ModuleType, face: Path | None) -> Iterator[list[Read]]:
     held = reads._partly, names["FONT"]
     with any_ink(tests.viewing_tool) as ink_of:
 
-        def partly(page: Any, span: Any, strong: Any, element: str) -> Iterator[Any]:
+        def partly(
+            page: Any, text: Any, line: Any, index: int, after: Any, strong: Any, at: Any
+        ) -> Iterator[Any]:
+            span = line[index]
             ink = ink_of(strong)
             if ink:
                 shows = page._shown(span, strong)

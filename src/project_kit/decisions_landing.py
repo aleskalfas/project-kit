@@ -39,6 +39,7 @@ list and never the refusal off, and it exits apart from a refusal (`NO_ANSWER_EX
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
@@ -61,7 +62,7 @@ from project_kit.config_at_commit import KeyAtCommit, key_at
 from project_kit.decisions import OVERLAY_RELPATH
 from project_kit.decisions_validate import record_space
 from project_kit.friction_check import printable
-from project_kit.friction_git import SHORT, CommitTree, FrictionCheckError, run_git
+from project_kit.friction_git import SHORT, BlobReader, CommitTree, FrictionCheckError, run_git
 from project_kit.project_config import REFUSE_PROPOSALS_KEY
 from project_kit.validate import VALID_DECISION_STATUSES
 
@@ -607,14 +608,21 @@ class _Walk:
 
     In a walk of what the head reaches and the tip does not, every parent lies among the
     commits walked or in the tip's history, so a merge is always read against git's merge
-    of its parents."""
+    of its parents. Every state is read through the one reader the caller passes."""
 
     def __init__(
-        self, root: Path, tip: str, head: str, adrs: Sequence[str | None], landed: frozenset[str]
+        self,
+        root: Path,
+        tip: str,
+        head: str,
+        adrs: Sequence[str | None],
+        landed: frozenset[str],
+        reader: BlobReader,
     ) -> None:
         self._root = root
         self._adrs = adrs
         self._landed = landed
+        self._reader = reader
         self._trees: dict[str, CommitTree] = {}
         self._rule_sets: dict[str, dict[str, rs.RuleSet]] = {}
         self.commits = contributions.change_commits(root, tip, head)
@@ -626,7 +634,7 @@ class _Walk:
 
     def _tree(self, state: str) -> CommitTree:
         if state not in self._trees:
-            self._trees[state] = CommitTree(self._root, state)
+            self._trees[state] = CommitTree(self._root, state, self._reader)
         return self._trees[state]
 
     # What a state holds of one record.
@@ -841,16 +849,21 @@ def check(root: Path, base_ref: str | None = None, head_rev: str | None = None) 
     """Judge what the head's merge into the base would land. `base_ref` is `--base`, else
     `$PKIT_CHECK_BASE` names the base. Raises `NoAnswer` where it cannot compute that."""
     try:
-        return _check(root, base_ref, head_rev)
+        with contextlib.ExitStack() as trees:
+            return _check(root, base_ref, head_rev, trees)
     except FrictionCheckError as exc:
         raise NoAnswer(exc.message) from exc
 
 
-def _check(root: Path, base_ref: str | None, head_rev: str | None) -> Landing:
+def _check(
+    root: Path, base_ref: str | None, head_rev: str | None, trees: contextlib.ExitStack
+) -> Landing:
+    """`check`, each tree it reads at a commit left to `trees` to close."""
     named, head, base = _head_and_base(root, base_ref, head_rev)
     assert base.tip is not None and base.fork is not None  # `_head_and_base` refuses without
     landing_tree = _landing_tree(root, base.tip, head)
-    at_tip, at_landing = CommitTree(root, base.tip), CommitTree(root, landing_tree)
+    at_tip = trees.enter_context(CommitTree(root, base.tip))
+    at_landing = trees.enter_context(CommitTree(root, landing_tree))
     tip_adrs, _tip_unread = numbering.adr_folder_at(root, at_tip)
     landing_adrs, overlay_unread = numbering.adr_folder_at(root, at_landing)
     adrs = (tip_adrs, landing_adrs)
@@ -894,7 +907,7 @@ def _check(root: Path, base_ref: str | None, head_rev: str | None) -> Landing:
         key_at_landing=key_at_landing,
         proposals=proposals,
         accepted=_accepted(root, base.tip, head, adrs, listed, tip, landing),
-        accepted_on_base=_on_base(root, base, adrs, tip, landing, skip, pairing),
+        accepted_on_base=_on_base(root, base, adrs, tip, landing, skip, pairing, trees),
         disagreements=tuple(sorted(tip_skips ^ landing_skips)),
         cannot_tell=received.cannot_tell,
         standing=proposals_at(root, base.tip) if turned_on else (),
@@ -916,15 +929,19 @@ def _accepted(
     landed = frozenset(
         path for path, _sides in contributions.raw_diff(root, tip.tree.commit, landing.tree.commit)
     )
-    walk = _Walk(root, tip_commit, head, adrs, landed)
-    found: list[Accepted] = []
-    for item in listed:
-        acceptances = (
-            walk.record_acceptances(item.record)
-            if item.record is not None
-            else walk.rule_acceptances(cast(rs.Rule, item.rule))
-        )
-        found.append(Accepted(item.kind, item.name, item.path, item.was, acceptances))
+    reader = BlobReader(root)
+    try:
+        walk = _Walk(root, tip_commit, head, adrs, landed, reader)
+        found: list[Accepted] = []
+        for item in listed:
+            acceptances = (
+                walk.record_acceptances(item.record)
+                if item.record is not None
+                else walk.rule_acceptances(cast(rs.Rule, item.rule))
+            )
+            found.append(Accepted(item.kind, item.name, item.path, item.was, acceptances))
+    finally:
+        reader.close()
     return tuple(found)
 
 
@@ -936,12 +953,13 @@ def _on_base(
     landing: _State,
     skip: frozenset[str],
     pairing: fc.Pairing,
+    trees: contextlib.ExitStack,
 ) -> tuple[AcceptedOnBase, ...]:
     """The second list, read only where the base moved on since the branch left it."""
     assert base.fork is not None
     if base.fork == base.tip:
         return ()
-    fork = _read_state(root, CommitTree(root, base.fork), adrs)
+    fork = _read_state(root, trees.enter_context(CommitTree(root, base.fork)), adrs)
     after: dict[str, rs.Rule | None] = {}
     for index, artefact in enumerate(pairing.head):
         before = pairing.counterparts.get(index)
@@ -955,13 +973,13 @@ def proposals_at(root: Path, commit: str) -> tuple[Proposal, ...]:
     receive, and each it cannot read, which counts as proposed. COR-067's decision-debt
     command finds the default branch's proposals here. Raises `NoAnswer` as `check` does."""
     try:
-        return _proposals_at(root, commit)
+        with CommitTree(root, commit) as tree:
+            return _proposals_in(root, tree)
     except FrictionCheckError as exc:
         raise NoAnswer(exc.message) from exc
 
 
-def _proposals_at(root: Path, commit: str) -> tuple[Proposal, ...]:
-    tree = CommitTree(root, commit)
+def _proposals_in(root: Path, tree: CommitTree) -> tuple[Proposal, ...]:
     adrs, overlay_unread = numbering.adr_folder_at(root, tree)
     state = _read_state(root, tree, (adrs,))
     (skip,) = _received(root, (("the state", tree),), state.paths).skipped

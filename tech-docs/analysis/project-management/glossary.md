@@ -321,6 +321,26 @@ TERM-foundation:
           - .pkit/capabilities/project-management/skills/pm/batch-plan.md
         record:
           - project-management:DEC-060
+TERM-hint-of-a-wait:
+  name: hint of a wait
+  noun-forms: [hints of a wait]
+  status: active
+  definition: "Task-body text placing the Task after an open issue, or citing decision records the branch its change merges into holds as neither accepted nor superseded"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/wait_filing.py
+        record:
+          - project-management:DEC-085#7
+          - COR-006
+          - COR-025
+          - COR-058#1
+          - COR-066#1
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-instance:
   name: instance
   noun-forms: [instances]
@@ -432,6 +452,18 @@ TERM-loop:
           - COR-005
           - COR-006
           - COR-020
+TERM-loop-of-waits:
+  name: loop of waits
+  noun-forms: [loops of waits]
+  status: active
+  definition: "chain in which each issue is not to start until the next one's work has landed, leading back to the issue it starts from"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/wait_graph.py
+        record:
+          - project-management:DEC-085#4
 TERM-merge-gate:
   name: merge gate
   status: active
@@ -787,6 +819,19 @@ TERM-verdict:
           - COR-009#3
           - COR-009#5
           - COR-050#6
+TERM-wait:
+  name: wait
+  other-senses: [wait for, wait until, wait to, the wait ends, that wait, after the wait]
+  status: active
+  definition: "recorded relation between two issues, in which one is not to start until the other's work has landed"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/waits.py
+          - .pkit/capabilities/project-management/scripts/_lib/wait_writes.py
+        record:
+          - project-management:DEC-085#1
 TERM-wont-do-close:
   name: won't-do close
   noun-forms: [won't-do closes]
@@ -1066,6 +1111,15 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation
 - **Feature:** an [issue](#term-issue--issue) that claims one coherent piece of functionality. A foundation is filed as one, and what it settles is the choices its body lists ([DEC-060 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#2-the-foundation-is-one-feature-built-one-task-at-a-time)).
 - **A settled choice:** one an accepted record decides, or merged code shows a pattern for. Work whose shared choices are all settled plans no foundation ([DEC-060 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation)).
 
+## TERM-hint-of-a-wait — hint of a wait
+
+**Example:** #1712's body says "once #1698 lands", while #1698 is open and no [wait](#term-wait--wait) of #1712 names it. Filing #1712 warns of that hint of a wait, and the developer records the wait with `--waits-on 1698`, or rewords the text ([DEC-085 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#7-a-hint-of-a-wait-with-no-wait-is-flagged)).
+
+**Distinctions:**
+
+- **Wait:** the recorded relation itself. A hint of a wait is never counted as one, and holds no [Task](#term-task--task) back (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and 7).
+- **A decision id no record holds:** an id the body cites that no [decision record](../core/glossary.md#term-decision-record--decision-record) holds at all, which the check of the ids a body cites reports ([DEC-010](../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)). A hint of a wait cites a record that exists, though not as accepted on the branch the Task's [change](../core/glossary.md#term-change--change) merges into.
+
 ## TERM-instance — instance
 
 Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#instance).
@@ -1146,6 +1200,15 @@ Explained in [VIEW-classification-of-issues](domain-model/020-classification-of-
 
 - **One operation:** what a person asks of a session in the seat's clone, such as a look at something. Such a session takes up the seat, runs no loop and records nothing of itself ([DEC-081 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
 - **Round:** one pass through a loop, which ends where the next round begins (`work-loop.md`).
+
+## TERM-loop-of-waits — loop of waits
+
+**Example:** the [Task](#term-task--task) #1712 sits under the [Feature](#term-feature--feature) #1690, which waits on #1698. A [wait](#term-wait--wait) of #1698 on #1712 would close a loop of waits: #1698 would wait on #1712, and #1712 holds its parent's wait on #1698. So the [system](../core/glossary.md#term-system--system) refuses that wait, saying it `closes a loop of waits` and naming the chain. `check-waits` lists each loop of waits it finds, however it closed, under `loops` ([DEC-085 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#4-a-wait-is-checked-when-it-is-written)).
+
+**Distinctions:**
+
+- **Loop:** the series of rounds a [seat](#term-seat--seat)'s agent runs. It shares only the word.
+- **A wait on an ancestor:** the system refuses it with a reason of its own. It is the shortest loop of waits, since a Task holds each wait of its ancestors. An [issue](#term-issue--issue) with children also counts as waiting on them, since it reaches Done only after they have (DEC-085 point 4).
 
 ## TERM-merge-gate — merge gate
 
@@ -1394,6 +1457,17 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 - **Finding:** a statement inside a verdict, tagged `[block]`, `[person]` or `[advisory]`. A `[block]` [finding](../core/glossary.md#term-finding--finding) makes the verdict request changes, and only the first line counts at the gate (DEC-028).
 - **A free comment:** one posted with `comment-pr`. That command refuses a body whose first line would read as a verdict ([DEC-047 point 5](../../../.pkit/capabilities/project-management/decisions/DEC-047-freeform-comment-verb.md#5-the-freeform-comment-may-not-impersonate-a-structured-one)).
 - **A person's approval:** in the `human` review mode, a person's approving review counts in a verdict's place ([DEC-027](../../../.pkit/capabilities/project-management/decisions/DEC-027-review-modes.md)).
+
+## TERM-wait — wait
+
+**Example:** #1712 is not to start until #1698's work has landed, so #1712 has a wait on #1698. Under `waits: native` the wait is GitHub's "blocked by" link from #1712 to #1698. Under `waits: textual` it is the line `Blocked by: #1698` in #1712's `## Dependencies` section (DEC-085 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#1-a-wait-and-its-two-forms) and [2](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#2-the-project-selects-the-form-and-links-are-the-default)).
+
+**Distinctions:**
+
+- **Parent:** the [issue](#term-issue--issue) a [Task](#term-task--task) sits under. A parent is no wait: a Task may start while its parent is open. A wait of the parent's is the Task's too, and holds back its start (DEC-085 point 1).
+- **Dependency:** an issue the prose of a Task's `## Dependencies` section names. The prose records no wait. Until the [project](../core/glossary.md#term-project--project) turns the checks of waits on, readiness is still reckoned from the issues the section names (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+- **Waiting, as a dictionary has it:** a command, a [pull request](../core/glossary.md#term-pull-request--pull-request) or a person waiting for something, such as `land-work` waiting for checks to finish. That is no relation the [system](../core/glossary.md#term-system--system) records between two issues.
+- **Hint of a wait:** text in a Task's body that places the Task after an open issue, or cites a record not yet accepted. The system flags it, save where a wait names its issue, and never counts it as a wait ([DEC-085 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#7-a-hint-of-a-wait-with-no-wait-is-flagged)).
 
 ## TERM-wont-do-close — won't-do close
 

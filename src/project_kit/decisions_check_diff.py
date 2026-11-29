@@ -102,7 +102,9 @@ finding to those COR-058 point 8 decides.
 
 The head is the working tree, or a commit named with `--head` whose records
 are read from git objects. Where the ADR folder is, and which records the
-project receives by sync, is read from the working tree either way. The JSON
+project receives by sync, is read from the working tree either way, and where the
+ADR folder cannot be told, an error says so rather than no ADR being compared in
+silence (`decisions_validate.adr_folder_untold`, ADR-110 point 1). The JSON
 document (`as_json`) gives the findings and the list, for a component that
 shows the list, such as a landing command.
 
@@ -127,6 +129,7 @@ from typing import Any, Protocol
 import click
 
 from project_kit import (
+    agent_overlay_values,
     cli_render,
     decisions,
     decisions_validate,
@@ -259,12 +262,10 @@ class Report:
 def head_records(target_root: Path, commit: str | None = None) -> dict[str, Record]:
     """The records the working tree holds, or the commit `commit` names, read from git
     objects, a record the project receives by sync left out."""
-    tree: _Tree = (
-        working_tree.working_tree(target_root)
-        if commit is None
-        else CommitTree(target_root, commit)
-    )
-    return _own(target_root, _read(tree, decisions_validate.adr_folder(target_root)))
+    adr = decisions_validate.adr_folder(target_root)
+    if commit is None:
+        return _own(target_root, _read(working_tree.working_tree(target_root), adr))
+    return _own(target_root, _read_at(target_root, commit, adr))
 
 
 def _own(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
@@ -282,10 +283,13 @@ def check(
     target_root: Path, head: Mapping[str, Record], *, base: str, fork: str, tip: str
 ) -> Report:
     """Compare the records `head` holds with the branch point `fork`, and the ids they take
-    with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report."""
+    with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report.
+    Where which folder the working tree's overlay names for the ADR id-space cannot be
+    told, that is the first error, since no ADR is then compared (ADR-110 point 1)."""
     adr = decisions_validate.adr_folder(target_root)
-    at_fork = _read(CommitTree(target_root, fork), adr)
-    at_tip = _read(CommitTree(target_root, tip), adr) if tip != fork else at_fork
+    untold = decisions_validate.adr_folder_untold(target_root)
+    at_fork = _read_at(target_root, fork, adr)
+    at_tip = _read_at(target_root, tip, adr) if tip != fork else at_fork
     pairs = pair_records(head, at_fork)
     compared = [
         record
@@ -311,6 +315,8 @@ def check(
             changed.append(ChangedRecord(rel, before.name, removed=True))
     errors = [finding for finding in found if finding.severity.fails]
     warnings = [finding for finding in found if not finding.severity.fails]
+    if untold is not None:
+        errors.insert(0, Finding(untold.location, untold.message))
     return Report(base, fork, tip, len(compared), (*errors, *warnings), tuple(changed))
 
 
@@ -354,6 +360,12 @@ def read_records(
     return RecordsRead(records, unreadable)
 
 
+def _read_at(target_root: Path, commit: str, adr: str | None) -> dict[str, Record]:
+    """The records `commit` holds, read from git objects (`_read`)."""
+    with CommitTree(target_root, commit) as tree:
+        return _read(tree, adr)
+
+
 def _read(tree: _Tree, adr: str | None) -> dict[str, Record]:
     """Every record `tree` holds, by path. A file that is not UTF-8 is left out, as
     validation's id pass reports it."""
@@ -363,9 +375,24 @@ def _read(tree: _Tree, adr: str | None) -> dict[str, Record]:
 def adr_folder_at(target_root: Path, tree: fd.RepositoryTree) -> tuple[str | None, str | None]:
     """The folder of the ADR id-space at the state `tree` holds, read forgivingly from
     that state's overlay, `None` where it names none, and why the overlay does not read,
-    where it may name one."""
-    overlay, unread = fd.read_mapping_at(target_root, tree, decisions.OVERLAY_RELPATH)
-    return decisions.adr_folder_named(overlay), unread or decisions.adr_folder_unread(overlay)
+    where it may name one. The overlay's text at the state is read as the reader of
+    overlay values reads it, and its folder compared by the one rule for comparing a
+    repository path (ADR-110 point 1); either missing from the tree is a reason too."""
+    text, unread = fd.read_text_at(tree, decisions.OVERLAY_RELPATH)
+    if text is None:
+        return None, unread
+    try:
+        reader = agent_overlay_values.load(target_root)
+        try:
+            overlay = reader.read(text)
+        except reader.DoesNotRead as exc:
+            return None, f"does not read: {exc}"
+        return (
+            decisions.adr_folder_named(target_root, overlay),
+            decisions.adr_folder_unread(target_root, overlay),
+        )
+    except (agent_overlay_values.Unreachable, lifecycle_ownership.Unreachable) as exc:
+        return None, f"cannot be told: {exc.message}"
 
 
 def pair_records(head: Mapping[str, Record], other: Mapping[str, Record]) -> dict[str, Record]:

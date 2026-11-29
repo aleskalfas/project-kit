@@ -244,6 +244,7 @@ def _run_all_checks(capability_root: Path) -> list[CheckResult]:
         # the file distinctly so a malformed map is diagnosable, not silent
         # (G-3 / the loader docstring's promise).
         results.append(_check_substrate_map_parse(capability_root))
+        results.extend(_check_waits_selection(substrate_map))
         results.extend(_check_substrate_capability_matrix(substrate_map))
         # The `board:` arm's own checks (DEC-051 decision point 2). Both read
         # the same already-loaded pair of files; neither performs a `gh` call.
@@ -851,6 +852,14 @@ def _check_substrate_map_parse(capability_root: Path) -> CheckResult:
         "ok",
         f"{path} parses; {len(data['axes'])} axis binding(s) declared",
     )
+
+
+def _check_waits_selection(substrate_map: axis_labels.SubstrateMap) -> list[CheckResult]:
+    """A warning where the map declares no blocked-by links under `waits:
+    native`, where the declaration counts for nothing and the map's parse
+    reports it (ADR-109 point 2); nothing otherwise."""
+    ignored = substrate_map.waits.ignored
+    return [] if ignored is None else [CheckResult("substrate-map.yaml waits", "warn", ignored)]
 
 
 def _check_substrate_capability_matrix(

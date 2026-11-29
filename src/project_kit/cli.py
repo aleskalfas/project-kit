@@ -3059,19 +3059,22 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    tree = None
-    if at is not None:
-        commit = None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
-        if commit is None:
-            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
-        tree = friction_check.CommitTree(target_root, commit)
-    problem = friction_discovery.unreadable_configuration(target_root, tree)
-    if problem is not None:
-        raise click.ClickException(f"{problem}; `pkit validate` reports it.")
-    document = validators.as_one_run(
-        lambda: friction_discovery.artefacts_document(target_root, tree)
-    )
-    settings = friction_discovery.read_friction_settings(target_root, tree)
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        document = validators.as_one_run(
+            lambda: friction_discovery.artefacts_document(target_root, tree)
+        )
+        settings = friction_discovery.read_friction_settings(target_root, tree)
     for warning in friction_discovery.refused_type_warnings(settings):
         click.echo(warning, err=True)
     if as_json:
@@ -3147,12 +3150,17 @@ def rule_sets_group() -> None:
     """
 
 
-def _readable_configuration(target_root: Path, tree: friction_check.CommitTree | None) -> None:
-    """Refuse a configuration that does not read: a script could not tell nothing declared
-    from nothing readable (`friction_discovery.unreadable_configuration`)."""
+def _readable_configuration(target_root: Path, commit: str | None) -> None:
+    """Refuse a configuration that does not read, in the working tree or at `commit`: a
+    script could not tell nothing declared from nothing readable
+    (`friction_discovery.unreadable_configuration`)."""
     from project_kit import friction_discovery
 
-    problem = friction_discovery.unreadable_configuration(target_root, tree)
+    if commit is None:
+        problem = friction_discovery.unreadable_configuration(target_root, None)
+    else:
+        with friction_check.CommitTree(target_root, commit) as tree:
+            problem = friction_discovery.unreadable_configuration(target_root, tree)
     if problem is not None:
         raise click.ClickException(f"{problem}; `pkit validate` reports it.")
 
@@ -3210,13 +3218,11 @@ def rule_sets_reach_command(
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     commit = None
-    tree = None
     if at is not None:
         commit = None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
         if commit is None:
             raise click.ClickException(f"--at {at!r} names no commit of this repository.")
-        tree = friction_check.CommitTree(target_root, commit)
-    _readable_configuration(target_root, tree)
+    _readable_configuration(target_root, commit)
     document = validators.as_one_run(
         lambda: rule_set_reading.reach_document(
             target_root, commit, preview=preview, paths=paths or None, cwd=Path.cwd()
@@ -3281,10 +3287,8 @@ def rule_sets_altered_command(base_ref: str | None, head_rev: str | None, as_jso
     )
     _warn_settled(settled)
     base = friction_check.resolve_base(target_root, base_ref, resolved=settled.base, head=named)
-    _readable_configuration(
-        target_root, None if named is None else friction_check.CommitTree(target_root, named.commit)
-    )
-    _readable_configuration(target_root, friction_check.CommitTree(target_root, base.commit))
+    _readable_configuration(target_root, None if named is None else named.commit)
+    _readable_configuration(target_root, base.commit)
     document = validators.as_one_run(
         lambda: rule_set_reading.altered_document(
             target_root, base_ref, resolved=settled.base, named=named
@@ -8880,7 +8884,14 @@ def _write_declared_defaults(
             f"to create it, then {fill}."
         )
         return
-    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"))
+    from project_kit import agent_overlay_values
+
+    try:
+        reader = agent_overlay_values.load(target_root, release=release)
+    except agent_overlay_values.Unreachable as exc:
+        click.echo(f"  {'skipped':<12} the capability's defaults: {exc.message}. Then {fill}.")
+        return
+    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"), reader)
     if dry_run:
         for line in _default_states(document, categories):
             click.echo(f"  {'would write' if 'to be written' in line else 'unchanged':<12} {line}")

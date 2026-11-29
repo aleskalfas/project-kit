@@ -396,13 +396,15 @@ ADDED_ROLES = {
     "type.lead": "type.body",
 }
 
-#: The tokens the deck of the foundations being built declares, each by the shared type its
+#: The tokens the deck of the foundations being built declares, each by the shared role its
 #: default aliases (DEC-035 point 4): its title's, the type their release 1.0.0 draws it in,
-#: and its lead's, the lead type, whose own default is the type that release draws the lead
-#: in (DEC-072 point 3).
+#: its lead's, the lead type, whose own default is the type that release draws the lead in
+#: (DEC-072 point 3), and the step of the margin at a page's top and foot, the largest step
+#: of space, two of which that release's margin is (DEC-082 point 1).
 DECK_TOKENS = {
     "component.foundations.deck.title": "type.heading",
     "component.foundations.deck.lead": "type.lead",
+    "component.foundations.deck.end-margin-step": "space.4",
 }
 
 #: Where the deck of the foundations being built places its parts other than their release
@@ -411,8 +413,12 @@ DECK_TOKENS = {
 #: one large space above its limit or its foot only where each is drawn, where the
 #: release leaves two above its footer on a slide with no limit. Its foot holds a slide's
 #: documents under its footer, which a slide that gives none leaves where the release
-#: places it (DEC-056 point 4).
+#: places it (DEC-056 point 4). A page's title, on a slide, and the link at a cover's foot
+#: stand by the margin at its top and foot, which the release's single margin gives on every
+#: side (DEC-082 point 1).
 DECK_PLACES = {
+    'y: "=end-margin"': 'y: "=margin"',
+    'y: "=:height - end-margin - link.height"': 'y: "=:height - margin - link.height"',
     'y: "=title.bottom + @space.2"': 'y: "=title.bottom + @space.3"',
     'height: "=limit.y - min(limit.height, @space.1) / @space.1 * @space.4 - visual.y"': (
         'height: "=limit.y - @space.4 - visual.y"'
@@ -476,8 +482,9 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     `size.line`, those of a run's sign and ground and an order's, the type of a page's title,
     the lead type and their deck's tokens to their release 1.0.0, and the test brand 1.0.0
     gives no size (DEC-021 points 2 and 9, DEC-022 point 3, DEC-035 point 4, DEC-036 point 3,
-    DEC-072 point 3). Their deck places its lead and its visual otherwise, which the
-    comparison takes back (`DECK_PLACES`). So each reference piece of a component the
+    DEC-072 point 3). Their deck places its lead and its visual otherwise, and stands a
+    page's ends by a margin of its own, which the comparison takes back (`DECK_PLACES`;
+    DEC-082 point 1). So each reference piece of a component the
     starter's release holds, drawn with that release, draws on them as on their release,
     byte for byte: each preview, but for the foundations' version they name, and its
     values, but for the roles and the tokens they add. The starter being built reads roles
@@ -1168,6 +1175,56 @@ def test_a_panels_span_gives_it_its_share_of_the_row(
                 widths.append(width / SPAN["shares"][word])
             assert max(widths) == pytest.approx(min(widths)), (piece, trace_id, widths)
     assert spans == set(SPAN["words"])
+
+
+#: The switch of the families `groups` gives its groups' places, by its option `hue`.
+GROUP_HUES = COMPONENTS["groups"]["parts"]["groups"]["colour"]
+#: The colour family each concept of the test notation maps to, by `<notation>/<concept>`.
+CONCEPT_FAMILIES = {
+    f"test-notation/{name}": concept["colour"]
+    for name, concept in read(TEST_NOTATION / "notation.yaml")["concepts"].items()
+}
+
+
+def group_family(group: Mapping[str, Any], listed: Mapping[str, Any], place: int, hue: str) -> str:
+    """The family a group of `groups` takes (DEC-010 point 6): its concept's, else the one the
+    component field `group` names, else its place's under the word `hue`, else the block
+    `group`'s own."""
+    concept = group.get("concept") or (listed.get("group") or {}).get("concept")
+    if concept is not None:
+        return CONCEPT_FAMILIES[concept]
+    named = GROUP_HUES[hue] or []
+    return named[place - 1] if place <= len(named) else COMPONENTS["group"]["colour"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_groups_box_takes_its_concepts_family_else_its_places_under_its_hue(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """With `hue: places` the first four groups take a family each, by place, but the one that
+    names a concept, and the fifth takes the group block's own. With `plain`, or no word, every
+    group takes its concept's family or the block's own, as before the option. Each word is
+    drawn, and a group past those the pattern names among them."""
+    hues: set[str] = set()
+    past = 0
+    for (piece, lang), scene in scenes.items():
+        if lang != language:
+            continue
+        content = read(PIECES / piece / f"content.{lang}.yaml")
+        drawn = by_id(scene)
+        for trace_id, element in drawn.items():
+            if element.get("component") != "starter/groups":
+                continue
+            listed = content_at(content, trace_id)
+            hue = listed.get("hue", COMPONENTS["groups"]["options"]["hue"][0])
+            hues.add(hue)
+            for place, group in enumerate(listed["groups"], start=1):
+                family = group_family(group, listed, place, hue)
+                past += hue == "places" and place > len(GROUP_HUES["places"])
+                box = drawn[f"{trace_id}/groups[{group['id']}]/box"]
+                assert box["fill"] == f"family.{family}.fill", (piece, trace_id, group["id"])
+    assert hues == set(COMPONENTS["groups"]["options"]["hue"])
+    assert past > 0
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

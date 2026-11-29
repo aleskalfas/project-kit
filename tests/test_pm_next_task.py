@@ -115,7 +115,10 @@ class Pool:
             "number": number,
             "id": f"I_{number}",
             "title": self.titles[number],
-            "labels": [{"name": n} for n in held.labels],
+            "labels": [
+                {"name": n, "description": self.github.label_descriptions.get(n, "")}
+                for n in held.labels
+            ],
             "assignees": [{"login": a} for a in held.assignees],
             "milestone": None if milestone is None else {"number": milestone, "title": "M"},
             "state": "OPEN",
@@ -545,6 +548,47 @@ def test_a_task_in_progress_whose_claim_counts_is_left_alone(run, nt, monkeypatc
     )
     rc, starts = run(pool)
     assert (rc, starts) == (nt.EXIT_NONE_READY, [])
+
+
+def test_where_summaries_are_kept_the_pool_reads_them_and_no_log_of_what_it_passes_by(
+    run, nt, monkeypatch, capsys
+) -> None:
+    """DEC-086 point 7: the pool reads each Task's summary and each seat's region
+    from the one listing. It passes by a Task whose summary names a seat its
+    holder's account still holds, with no read of its log, and offers one whose
+    summary names a seat that cannot hold it; the take's fold decides that one."""
+    claims = nt.instance_claims
+    ownership = claims.ownership
+    state_issues = claims.state_issues
+    pool = Pool()
+    pool.add(10, priority="High", assignees=("me",))
+    pool.add(11, priority="Low", assignees=("me",))
+    for number, seat in ((10, "worker-1"), (11, "worker-3")):
+        label = ownership.seat_label_name(seat)
+        pool.github.issues[number].labels.append(label)
+        pool.github.label_descriptions[label] = ownership.seat_label_description(seat)
+    held = state_issues.Fold(state_issues.Holder("me", "k1", "host:/x"), take=5)
+    versions = claims.provenance.Versions(tree="1.2.3", capability="0.9.0", cli="1.2.3")
+    region = state_issues.description("seat", "worker-1", held, versions)
+    pool.github.add(51, body=region)
+    pool.titles[51] = "Seat worker-1"
+    holders = {
+        "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+        "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+        "worker-3": ownership.Holder(ownership.SEAT_FREE),
+    }
+    reading = claims.Topology(
+        claims.Seat("worker-2", 2, "worker"),
+        holders,
+        summary=ownership.SUMMARY_SEAT_LABEL,
+        seat_issues={"worker-1": 51},
+    )
+    topology_with(claims, monkeypatch, reading, key="k2")
+    monkeypatch.setattr(nt, "_among", lambda pairs: [True for _ in pairs])
+    rc, starts = run(pool)
+    assert (rc, starts) == (0, [(11, False)])
+    assert "  skipped #10: " in capsys.readouterr().out
+    assert not any("/issues/10/" in " ".join(argv) for argv in pool.github.calls)
 
 
 def test_a_planners_seat_takes_nothing(run, nt, monkeypatch, capsys) -> None:

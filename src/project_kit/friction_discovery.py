@@ -1260,6 +1260,20 @@ def read_mapping_at(
     return found, UNFOLLOWED_LINK if tree.read_bytes([rel]).get(rel) is None else None
 
 
+def read_text_at(tree: RepositoryTree, rel: str) -> tuple[str | None, str | None]:
+    """The repository-relative file `rel` as the state `tree` holds it, as text, for a
+    reader that parses it itself: None where the state lacks it, and why it does not
+    read, a link at a commit (`UNFOLLOWED_LINK`) or text that is not UTF-8, never read as
+    absent. The one reading of a file at a state (ADR-057 point 2)."""
+    raw = tree.read_bytes([rel]).get(rel)
+    if raw is None:
+        return None, UNFOLLOWED_LINK if rel in tree.files() else None
+    try:
+        return raw.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return None, "is not UTF-8 text"
+
+
 def _yaml_reader(
     target_root: Path, tree: RepositoryTree | None
 ) -> Callable[[str], tuple[dict[str, Any], str | None]]:
@@ -4832,8 +4846,9 @@ class _AnchoredPoints:
     the state the document reads, its points through `record_points` (ADR-057 point 2).
 
     A record anchor's file is found by the friction checks' resolver of it
-    (`friction_check.record_file`), over that state's listing, and what an anchor
-    on one point finds in it by `RecordPoints.anchored` (COR-050 point 7):
+    (`friction_check.record_file`), over that state's listing, once for each record
+    however many anchors name it, and what an anchor on one point finds in it by
+    `RecordPoints.anchored` (COR-050 point 7):
 
     - **a live point** gives the lines of the record's file its section spans
       (`RecordPoints.span`), the section the checks compare. What else the point
@@ -4856,6 +4871,7 @@ class _AnchoredPoints:
         self._files: frozenset[str] | None = None
         self._records: dict[str, RecordPoints | None] = {}
         self._named: dict[str, str | None] = {}
+        self._paths: dict[str, str | None] = {}
 
     def record_named(self, path: str) -> str | None:
         """The record anchor that names the file at `path`, as the friction checks read it
@@ -4873,10 +4889,7 @@ class _AnchoredPoints:
         record, point_id = split_anchor(value)
         if point_id is None:
             return None
-        # The change check imports this module; the resolver of a record anchor's file is its.
-        from project_kit.friction_check import record_file
-
-        rel = record_file(self.root, self.files, record)
+        rel = self._path(record)
         if rel is None:
             return None
         points = self._read(rel)
@@ -4904,6 +4917,15 @@ class _AnchoredPoints:
         if self._files is None:
             self._files = frozenset(self.listing.files())
         return self._files
+
+    def _path(self, record: str) -> str | None:
+        """The file the state holds of `record`, looked up once."""
+        # The change check imports this module; the resolver of a record anchor's file is its.
+        from project_kit.friction_check import record_file
+
+        if record not in self._paths:
+            self._paths[record] = record_file(self.root, self.files, record)
+        return self._paths[record]
 
     def _read(self, rel: str) -> RecordPoints | None:
         """The record at `rel`, its points read once, or `None` when it is no text."""

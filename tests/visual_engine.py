@@ -80,12 +80,14 @@ ROLES: dict[str, Any] = {
         "lineHeight": 1.2,
     },
 }
-# The deck's title and lead, to which the test brand gives no value, so each takes the
-# shared type its default aliases (DEC-035 point 4): the title the heading, and the lead the
-# lead type, which the test brand gives none either, so it takes the body (DEC-072 point 3).
-# Each is the type the deck drew it in before.
+# The deck's tokens, to which the test brand gives no value, so each takes the shared role its
+# default aliases (DEC-035 point 4): the title the heading, the lead the lead type, which the
+# test brand gives none either, so it takes the body (DEC-072 point 3), and the step of the
+# margin at a page's top and foot the largest step of space, so that margin is two large
+# spaces (DEC-082 point 1). So the deck draws as it did before each token.
 ROLES["component.foundations.deck.title"] = ROLES["type.heading"]
 ROLES["component.foundations.deck.lead"] = ROLES["type.body"]
+ROLES["component.foundations.deck.end-margin-step"] = ROLES["space.4"]
 
 
 #: The roles the tests of runs set runs in, and their fonts. Each weight is a family of its

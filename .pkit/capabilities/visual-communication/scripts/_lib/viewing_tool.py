@@ -38,10 +38,17 @@ step works today, not what the step is, so nothing else of the step reads an SVG
   the island's level. Else it names nothing (DEC-045 point 1). The measure of islands is
   `islands`', which a browser's read takes too (DEC-054 point 2). The reads follow a group's
   move alone, so a page whose group does more fails (`_move_of`).
+- **Strokes that meet.** Where a span's hidden ink lies where its characters drawn to join and
+  the next line's both draw, and the next line's shows, it counts as shown for the threshold
+  and the share, and as hidden for islands (`meets`, DEC-081). The strokes of each line are
+  drawn alone, every other cluster unpainted where its line sets it (`_strokes_alone`).
 - **Regions.** The caller hands it the bands of a page too tall for one image, each a top
   and a height in the page's px, and it draws each as an image as wide as the page, at the
   one scale the caller gives (DEC-022 point 7). Handed none, it draws the page whole. What
   it dropped it reads on the whole page, once.
+- **The first screen.** The caller may hand it too the regions of a page's first screen, and
+  it draws each as it draws a band, at the same scale, apart from the page's own images
+  (DEC-080 point 4).
 - **What it is not asked.** A page with no size, or an image past `MOST_PIXELS`, fails here.
   The tool's own failure at such a size takes the process down, which no caller can catch.
 """
@@ -55,7 +62,7 @@ import math
 import re
 import struct
 import xml.etree.ElementTree as ET
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -63,7 +70,7 @@ from typing import Any
 import resvg_py
 from fontTools.ttLib import TTFont
 
-from _lib import png
+from _lib import meets, png
 from _lib.islands import FAINT, STRONG, Pixel, takes_an_island
 from _lib.viewing_browser import COVERED, CUT, NO_INK, OFF_THE_PAGE
 
@@ -200,6 +207,59 @@ class _Strong:
 
 
 @dataclass(frozen=True)
+class _View:
+    """A box of a span's swath that holds its ink on the page, in the swath's pixels: its first
+    row and column, its height and width, and how its pixels lie on the page: the page's px
+    to a column, where the swath's first row lies down the page and its px to a row, and the
+    samples of a pixel."""
+
+    top: int
+    left: int
+    height: int
+    width: int
+    to_page: float
+    origin: float
+    to_swath: float
+    step: int
+
+    @classmethod
+    def of(cls, strong: _Strong, page_width: float) -> _View:
+        """The box of `strong`'s ink on its page, on a page `page_width` px wide."""
+        rows, columns = zip(
+            *(pixel for pixel in strong.ink if pixel not in strong.beyond), strict=True
+        )
+        top, left = min(rows), min(columns)
+        return cls(
+            top,
+            left,
+            max(rows) - top + 1,
+            max(columns) - left + 1,
+            page_width / strong.columns,
+            strong.top,
+            2 * strong.reach / strong.rows,
+            strong.step,
+        )
+
+    def page(self) -> dict[str, str]:
+        """The page's root's size and view that draw this box, a pixel to each of its own."""
+        return self.local((0.0, 0.0))
+
+    def local(self, at: tuple[float, float]) -> dict[str, str]:
+        """The size and view of a swath of a text alone that draw this box, the text standing
+        `at` across and down the page."""
+        return {
+            "width": str(self.width),
+            "height": str(self.height),
+            "preserveAspectRatio": "none",
+            "viewBox": (
+                f"{self.left * self.to_page - at[0]} "
+                f"{self.origin + self.top * self.to_swath - at[1]} "
+                f"{self.width * self.to_page} {self.height * self.to_swath}"
+            ),
+        }
+
+
+@dataclass(frozen=True)
 class Image:
     """A page drawn whole, or one of its bands: the PNG file's bytes, and its size in pixels."""
 
@@ -211,11 +271,13 @@ class Image:
 @dataclass(frozen=True)
 class Drawing:
     """A page drawn: an image of the whole page, or of each region handed, in order, and what
-    the tool dropped on the page, and each span it drew in part."""
+    the tool dropped on the page, and each span it drew in part; and an image of each region
+    of its first screen handed, in order, none where none is."""
 
     images: tuple[Image, ...]
     dropped: tuple[Dropped, ...]
     lost: tuple[Lost, ...] = ()
+    screen: tuple[Image, ...] = ()
 
 
 def draw(
@@ -225,12 +287,14 @@ def draw(
     widths: Mapping[str, Sequence[float]],
     *,
     regions: Sequence[tuple[float, float]] = (),
+    screen: Sequence[tuple[float, float]] = (),
 ) -> Drawing:
     """The SVG page `svg` at `scale` image pixels to a px, on the ground: an image of each of
     `regions`, each a top and a height in the page's px, as wide as the page, or one image of
-    the whole page where it holds none. `widths` gives the width the engine measured of each
-    line of each text, by its trace id. Writes the page's faces in `folder`, which the caller
-    removes. Raises ToolFailed."""
+    the whole page where it holds none; and an image of each of `screen`, the regions of its
+    first screen, drawn as `regions` are (DEC-080 point 4). `widths` gives the width the engine
+    measured of each line of each text, by its trace id. Writes the page's faces in `folder`,
+    which the caller removes. Raises ToolFailed."""
     page = _Page(svg, folder, widths)
     if regions:
         images = tuple(
@@ -239,8 +303,11 @@ def draw(
         )
     else:
         images = (page.image(scale),)
+    shown = tuple(
+        page.region(top, height, scale, number) for number, (top, height) in enumerate(screen, 1)
+    )
     dropped, lost = page.read(images[0].width / page.width)
-    return Drawing(images, tuple(dropped), tuple(lost))
+    return Drawing(images, tuple(dropped), tuple(lost), shown)
 
 
 def _pixels(length: float, scale: float) -> int:
@@ -382,6 +449,7 @@ class _Page:
             shown = False
             lines = text.findall(SPAN)
             for place, line in enumerate(lines):
+                after = lines[place + 1] if place + 1 < len(lines) else None
                 for index, span in enumerate(line):
                     if not (span.text or "").strip():
                         continue
@@ -393,7 +461,7 @@ class _Page:
                         nothing.append((span.text or "", OFF_THE_PAGE if far else NO_INK))
                     else:
                         shown = True
-                        lost.extend(self._partly(span, strong, element))
+                        lost.extend(self._partly(text, line, index, after, strong, (x, y)))
             if nothing and not shown and len({why for _, why in nothing}) == 1:
                 whole = " ".join("".join(each.itertext()) for each in lines)
                 dropped.append(Dropped(element, whole, True, nothing[0][1]))
@@ -585,11 +653,23 @@ class _Page:
             beyond=frozenset(beyond),
         )
 
-    def _partly(self, span: ET.Element, strong: _Strong, element: str) -> Iterator[Lost]:
-        """Each cause, `CUT` then `COVERED`, that hides at least the threshold of `span`'s
-        strong ink, or takes an island of its ink, with its share (DEC-045 points 1 and
-        2). Each cause is judged alone. The page is drawn whole on the span's ink, its letters
-        black and then white (`_shown`): a pixel it shows alike in both is hidden."""
+    def _partly(
+        self,
+        text: ET.Element,
+        line: ET.Element,
+        index: int,
+        after: ET.Element | None,
+        strong: _Strong,
+        at: tuple[float, float],
+    ) -> Iterator[Lost]:
+        """Each cause, `CUT` then `COVERED`, that hides at least the threshold of span `index`
+        of `line`'s strong ink, or takes an island of its ink, with its share (DEC-045 points 1
+        and 2). Each cause is judged alone. The page is drawn whole on the span's ink, its
+        letters black and then white (`_shown`): a pixel it shows alike in both is hidden. A
+        hidden pixel where its strokes meet those of the line `after` counts as shown for the
+        threshold and the share, and as hidden for the island (`_meets`, DEC-081 point 1)."""
+        span = line[index]
+        element = text.get("data-id", "")
         if not strong.ink:
             return
         least = _least(strong.em)
@@ -600,62 +680,140 @@ class _Page:
             return
         shows = self._shown(span, strong)
         hidden = [pixel for pixel, shown in shows.items() if not shown]
-        lost = sum(strong.ink[pixel] <= STRONG for pixel in hidden)
+        met = self._meets(text, line, index, after, _View.of(strong, self.width), hidden, at)
+        kept = [pixel for pixel in hidden if pixel not in met]
+        lost = sum(strong.ink[pixel] <= STRONG for pixel in kept)
         covered = takes_an_island(strong.ink, hidden, shows)
         if lost >= least or covered:
-            yield Lost(element, span.text or "", COVERED, _share(strong, hidden), covered)
+            yield Lost(element, span.text or "", COVERED, _share(strong, kept), covered)
+
+    def _meets(
+        self,
+        text: ET.Element,
+        line: ET.Element,
+        index: int,
+        after: ET.Element | None,
+        view: _View,
+        hidden: Collection[Pixel],
+        at: tuple[float, float],
+    ) -> frozenset[Pixel]:
+        """The pixels of `hidden` where span `index` of `line`'s strokes meet those of the line
+        `after` (`meets.met`, DEC-081 point 2). The span's characters drawn to join, and the
+        line after's, are each drawn alone, as are both lines' letters, in the counting draw on
+        `view`; and the page is drawn whole with the line after's letters black and then
+        white, which says where its ink is hidden wholly. None are drawn where nothing is
+        hidden, where the span holds no character drawn to join, or where the line after holds
+        none."""
+        if (
+            not hidden
+            or after is None
+            or not meets.holds_one(line[index].text or "")
+            or not any(meets.holds_one(each.text or "") for each in after)
+        ):
+            return frozenset()
+        everything = range(len(after))
+        return meets.met(
+            hidden,
+            own=self._counted(text, line, [index], view, at, joining=True),
+            own_letters=self._counted(text, line, [index], view, at, joining=False),
+            after=self._counted(text, after, everything, view, at, joining=True),
+            after_letters=self._counted(text, after, everything, view, at, joining=False),
+            after_shows=self._shown_on(list(after), view),
+        )
+
+    def _counted(
+        self,
+        text: ET.Element,
+        line: ET.Element,
+        indices: Iterable[int],
+        view: _View,
+        at: tuple[float, float],
+        *,
+        joining: bool,
+    ) -> dict[Pixel, int]:
+        """The counted ink on `view` of the spans `indices` of `line`, drawn alone in the
+        counting draw, each pixel's darkest sample by where it lies: their letters, or, where
+        `joining`, their clusters drawn to join alone, every other cluster unpainted where the
+        line sets it (DEC-081 point 2)."""
+        painted = set(indices)
+        swath = ET.Element(f"{{{SVG_NAMESPACE}}}svg", view.local(at))
+        attributes = {name: value for name, value in text.attrib.items() if name not in OPACITIES}
+        self._carry_style(swath)
+        alone = ET.SubElement(swath, TEXT, attributes)
+        drawn = copy.deepcopy(line)
+        for place, each in enumerate(drawn):
+            for name in OPACITIES:
+                each.attrib.pop(name, None)
+            if place not in painted:
+                each.set("fill", "none")
+            elif joining:
+                _strokes_alone(each)
+            else:
+                each.set("fill", INKS[0])
+        alone.append(drawn)
+        picture = png.read(self._tool(ET.tostring(swath, encoding="unicode"), background=GROUND))
+        samples = png.samples(picture)
+        step = picture.channels
+        counted: dict[Pixel, int] = {}
+        for row in range(view.height):
+            for column in range(view.width):
+                at_pixel = (row * view.width + column) * step
+                dark = min(samples[at_pixel : at_pixel + 3])
+                if dark <= FAINT:
+                    counted[view.top + row, view.left + column] = dark
+        return counted
 
     def _shown(self, span: ET.Element, strong: _Strong) -> dict[Pixel, int]:
         """How much of each pixel of `span`'s ink on the page the page drawn whole shows, each
-        pixel as a row of the swath and a column of the page: drawn on the span's ink, its
-        letters black and then white, the greatest difference of the pixel's samples between
-        the two, from 0, hidden, to `islands.ALL`."""
-        shown_here = [pixel for pixel in strong.ink if pixel not in strong.beyond]
-        rows, columns = zip(*shown_here, strict=True)
-        top, left = min(rows), min(columns)
-        height, width = max(rows) - top + 1, max(columns) - left + 1
-        to_page = self.width / strong.columns
-        to_swath = 2 * strong.reach / strong.rows
-        view = {
-            "width": str(width),
-            "height": str(height),
-            "preserveAspectRatio": "none",
-            "viewBox": (
-                f"{left * to_page} {strong.top + top * to_swath} "
-                f"{width * to_page} {height * to_swath}"
-            ),
+        pixel as a row of the swath and a column of the page (`_shown_on`)."""
+        shows = self._shown_on([span], _View.of(strong, self.width))
+        return {
+            pixel: shown
+            for pixel, shown in shows.items()
+            if pixel in strong.ink and pixel not in strong.beyond
         }
-        black, white = (self._with_ink(span, ink, view) for ink in INKS)
+
+    def _shown_on(self, spans: Sequence[ET.Element], view: _View) -> dict[Pixel, int]:
+        """How much of the ink of `spans` the page drawn whole shows at each pixel of `view`, each
+        as a row of the swath and a column of the page: drawn on `view`, their letters black and
+        then white, the greatest difference of the pixel's samples between the two, from 0,
+        hidden, to `islands.ALL`."""
+        black, white = (self._with_ink(spans, ink, view.page()) for ink in INKS)
         shows: dict[Pixel, int] = {}
-        for row, column in shown_here:
-            each = ((row - top) * width + column - left) * strong.step
-            dark, light = black[each : each + 3], white[each : each + 3]
-            shows[row, column] = (
-                0
-                if dark == light
-                else max(abs(dark[0] - light[0]), abs(dark[1] - light[1]), abs(dark[2] - light[2]))
-            )
+        for row in range(view.height):
+            for column in range(view.width):
+                each = (row * view.width + column) * view.step
+                dark, light = black[each : each + 3], white[each : each + 3]
+                shows[view.top + row, view.left + column] = (
+                    0
+                    if dark == light
+                    else max(
+                        abs(dark[0] - light[0]), abs(dark[1] - light[1]), abs(dark[2] - light[2])
+                    )
+                )
         return shows
 
-    def _with_ink(self, span: ET.Element, ink: str, view: Mapping[str, str]) -> bytes:
-        """The samples of the page drawn whole as `view` gives it, `span`'s letters opaque in
-        `ink` and all else as it stands. The span's opacities are set to 1, not taken off: a
+    def _with_ink(self, spans: Sequence[ET.Element], ink: str, view: Mapping[str, str]) -> bytes:
+        """The samples of the page drawn whole as `view` gives it, the letters of `spans` opaque
+        in `ink` and all else as it stands. The spans' opacities are set to 1, not taken off: a
         span in the look of its text's first run carries no paint of its own, and inherits the
         `fill-opacity` the canvas writes on the text for a translucent colour. So a pixel the
         page shows whole changes by `islands.ALL`, whatever the alpha of the span's paint
         (DEC-045 point 1)."""
-        held = {name: span.get(name) for name in ("fill", *OPACITIES)}
-        for name in OPACITIES:
-            span.set(name, "1")
-        span.set("fill", ink)
+        held = [{name: span.get(name) for name in ("fill", *OPACITIES)} for span in spans]
+        for span in spans:
+            for name in OPACITIES:
+                span.set(name, "1")
+            span.set("fill", ink)
         try:
             return png.samples(png.read(self._tool(self._svg_of(view), background=GROUND)))
         finally:
-            for name, value in held.items():
-                if value is None:
-                    span.attrib.pop(name, None)
-                else:
-                    span.set(name, value)
+            for span, kept in zip(spans, held, strict=True):
+                for name, value in kept.items():
+                    if value is None:
+                        span.attrib.pop(name, None)
+                    else:
+                        span.set(name, value)
 
     def _carry_style(self, swath: ET.Element) -> None:
         """Give a swath the page's own rules, `text{white-space:pre}` among them, so a text on
@@ -695,6 +853,23 @@ class _Page:
             )
         except ValueError as exc:
             raise ToolFailed(str(exc)) from exc
+
+
+def _strokes_alone(span: ET.Element) -> None:
+    """Paint `span`'s clusters drawn to join alone, opaque black, each where its line sets it:
+    its text split into a span for each run of clusters of one kind, those of letters
+    unpainted, so the tool shapes the chunk as before (DEC-081 point 2)."""
+    parts: list[tuple[bool, str]] = []
+    for cluster in meets.clusters(span.text or ""):
+        joining = meets.drawn_to_join(cluster)
+        if parts and parts[-1][0] == joining:
+            parts[-1] = (joining, parts[-1][1] + cluster)
+        else:
+            parts.append((joining, cluster))
+    span.text = None
+    span.set("fill", "none")
+    for joining, part in parts:
+        ET.SubElement(span, SPAN, {"fill": INKS[0] if joining else "none"}).text = part
 
 
 def _image(png: bytes) -> Image:
