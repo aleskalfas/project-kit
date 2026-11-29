@@ -63,10 +63,14 @@ preferred:
 # height. The standard's own text is sold, and was not read. The slide fills the image, so
 # the image's height is the slide's. The deck assumes a viewing ratio of 4 at most, its
 # farthest viewer no more than four image heights from the screen, for which the least
-# share is 2.00%. It takes a character to stand at seven tenths of its font size, as a
-# capital of a common Latin face does. So the least font size is 2.00% / 0.7 of the slide's
-# height, a thirty-fifth. A room whose farthest viewer sits farther is the review's to
-# judge, by where the piece's `shown` says it is shown (DEC-055 point 8).
+# share is 2.00%. It is 4 because that is the largest at which the neutral brand's type
+# on a projector passes: the next range, a ratio of 4 to 5, asks for 2.50%, 25.71 px on
+# the neutral's slide, 720 px tall, more than its body and its code there. project-kit#3592
+# sets the ratio from the rooms a deck is shown in. It takes a character to stand at seven
+# tenths of its font size, as a capital of a common Latin face does. So the least font
+# size is 2.00% / 0.7 of the slide's height, a thirty-fifth. A room whose farthest viewer
+# sits farther is the review's to judge, by where the piece's `shown` says it is shown
+# (DEC-055 point 8).
 smallest-text:
   screen: 11
   room: "=:page-height / 35"
