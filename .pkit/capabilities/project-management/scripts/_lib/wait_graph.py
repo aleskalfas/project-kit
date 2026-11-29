@@ -11,14 +11,14 @@ What the graph reads
 --------------------
 :meth:`Graph.read` lists every issue, open and closed, through the one read of
 issues under the containment seam's ceiling, with each issue's links in the
-listing (``waits.list_issues``), and judges the listing whole as the containment
-seam judges its corpus (``containment.corpus_of``). Closed issues are read, since a
-wait on an issue closed otherwise stays open, so a chain of waits can pass through
-one. Each issue's typed lines come from its body in the listing. The reader the
-graph is handed takes the listing as its own, so every read the graph makes
-through it is made once a run: an issue's links read alone where the listing did
-not carry them whole, a container's children, and whether an awaited issue's work
-has landed.
+listing (``waits.list_issues``, made through GraphQL a hundred issues a page), and
+judges the listing whole as the containment seam judges its corpus
+(``containment.corpus_of``). Closed issues are read, since a wait on an issue
+closed otherwise stays open, so a chain of waits can pass through one. Each
+issue's typed lines come from its body in the listing. The reader the graph is
+handed takes the listing as its own, so every read the graph makes through it is
+made once a run: an issue's links read alone where the listing did not carry them
+whole, a container's children, and whether an awaited issue's work has landed.
 
 Nothing is read upward. A container's children are resolved through
 ``containment.resolve_children`` only for the containers the checks reach: each
@@ -233,19 +233,16 @@ class Graph:
         """The graph of every issue, open and closed, listed under the containment
         seam's ceiling with each issue's links, and handed to ``reader`` as its
         listing of every issue."""
-        listing = waits.list_issues(
-            config, ["--state", "all", "--limit", str(LIMIT)], fields=FIELDS
-        )
+        listing = waits.list_issues(config, state="all", limit=LIMIT, fields=FIELDS)
         corpus = containment.corpus_of(listing.listing, limit=LIMIT)
         if corpus is None:
-            said = _last_line(listing.listing.stderr)
+            why = listing.listing.why
             return cls(
                 reader,
                 rows={},
                 here=None,
                 reasons=(
-                    "the listing of every issue could not be read"
-                    + (f" (gh said: {said!r})" if said else ""),
+                    "the listing of every issue could not be read" + (f" {why}" if why else ""),
                 ),
                 links_listed=False,
             )
@@ -711,8 +708,3 @@ class Graph:
                     parent = work[-1][0]
                     low[parent] = min(low[parent], low[number])
         return found
-
-
-def _last_line(text: str | None) -> str:
-    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
-    return lines[-1] if lines else ""

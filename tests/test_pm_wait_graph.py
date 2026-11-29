@@ -21,7 +21,7 @@ from ruamel.yaml import YAML
 from tests.in_process import CAPABILITIES, load
 from tests.pm_waits_world import Issue, World
 
-(waits, wait_graph, wait_writes, wait_links, containment, axis_labels) = load(
+(waits, wait_graph, wait_writes, wait_links, containment, axis_labels, issue_list) = load(
     "project-management",
     "waits",
     "wait_graph",
@@ -29,6 +29,7 @@ from tests.pm_waits_world import Issue, World
     "wait_links",
     "containment",
     "axis_labels",
+    "issue_list",
 )
 
 ROOT = CAPABILITIES / "project-management"
@@ -88,10 +89,61 @@ def test_the_graph_lists_open_and_closed_issues_and_is_whole(world) -> None:
     assert graph.issues() == (1, 5, 6, 10, 11)
     assert graph.is_open(10) and not graph.is_open(11)
     assert graph.whole and graph.reasons == ()
-    listed = [argv for argv in world.calls if argv[:3] == ["gh", "issue", "list"]]
+    # One GraphQL listing, of open and closed issues alike, each with its links.
+    listed = _listings(world)
     assert len(listed) == 1
-    assert listed[0][listed[0].index("--state") + 1] == "all"
-    assert listed[0][listed[0].index("--limit") + 1] == str(containment.CORPUS_CEILING)
+    query = _query(listed[0])
+    assert "states:[OPEN,CLOSED]" in query and "blockedBy(first:50)" in query
+    assert not any(argv[:3] == ["gh", "issue", "list"] for argv in world.calls)
+
+
+def _listings(world: World) -> list[list[str]]:
+    """Each page of the GraphQL listing of issues the world was asked for."""
+    return [
+        argv
+        for argv in world.calls
+        if argv[:3] == ["gh", "api", "graphql"] and "issues(" in _query(argv)
+    ]
+
+
+def _query(argv: list[str]) -> str:
+    return next(part for part in argv if part.startswith("query=")).removeprefix("query=")
+
+
+def test_the_graph_lists_its_issues_a_page_at_a_time_up_to_the_ceiling(world, monkeypatch) -> None:
+    world.add(_task(10), _task(11, blocked_by=[10]), _task(12))
+    monkeypatch.setattr(issue_list, "PAGE", 2)
+    graph = _graph()
+    assert graph.issues() == (1, 5, 6, 10, 11, 12)
+    assert graph.whole
+    assert [wait.awaited for wait in graph.recorded(11)] == [10]
+    # Three pages, each past the cursor the last one gave, and no link read alone.
+    pages = _listings(world)
+    assert len(pages) == 3
+    assert [part for part in pages[1] if part.startswith("after=")] == ["after=2"]
+    assert world.calls_to("dependencies/blocked_by") == 0
+
+
+def test_a_page_that_fails_names_itself_and_what_gh_said(world, monkeypatch) -> None:
+    world.add(_task(10), _task(11), _task(12))
+    monkeypatch.setattr(issue_list, "PAGE", 2)
+    world.page_fails = 1
+    graph = _graph()
+    assert graph.reasons == (
+        "the listing of every issue could not be read on its page 2: gh exited 1 (gh: HTTP 502)",
+    )
+
+
+def test_the_graph_never_asks_gh_issue_list_for_links_it_has_no_field_for(world) -> None:
+    """`gh issue list` has no `blockedBy` field: asked for one, it fails, and every
+    add would be refused (#3621's fix round)."""
+    world.add(_task(10), _task(20, parent=6))
+    refused = world(["gh", "issue", "list", "--json", "number,blockedBy"])
+    assert refused.returncode == 1 and refused.stderr.startswith('Unknown JSON field: "blockedBy"')
+    writer = _writer()
+    assert _graph().whole
+    assert writer.check(10, 20) is None
+    assert writer.add(10, 20).outcome == wait_writes.WRITTEN
 
 
 def test_a_listing_at_the_ceiling_leaves_the_graph_not_whole(world, monkeypatch) -> None:
@@ -107,7 +159,7 @@ def test_a_listing_that_fails_leaves_the_graph_not_whole_and_says_so(world) -> N
     graph = _graph()
     assert graph.issues() == ()
     assert graph.reasons == (
-        "the listing of every issue could not be read (gh said: 'gh: HTTP 502')",
+        "the listing of every issue could not be read on its page 1: gh exited 1 (gh: HTTP 502)",
     )
 
 
@@ -227,7 +279,7 @@ def test_two_waits_written_in_one_run_cannot_close_a_loop_between_them(world) ->
     # The graph was listed before the write; the writer counts the wait it wrote.
     why = writer.check(20, 10)
     assert why is not None and "#10 waits on #20" in why
-    assert sum(1 for argv in world.calls if argv[:3] == ["gh", "issue", "list"]) == 1
+    assert len(_listings(world)) == 1
 
 
 def test_a_wait_removed_in_the_run_no_longer_counts(world) -> None:

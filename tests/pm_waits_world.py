@@ -5,6 +5,10 @@ writers and the commands that use them.
 make: each issue's record, its blocked-by links, a container's sub-issues, the
 listing of issues, the tracker's schema and the merges of an integration branch;
 and a link added or removed, and a body written. It records every call.
+
+It answers as GitHub and `gh` 2.92 do: `gh issue list` knows no `blockedBy` field
+and refuses one in `gh`'s own words, and the GraphQL listing of issues answers in
+GraphQL's shape, a page at a time, its labels a connection.
 """
 
 from __future__ import annotations
@@ -54,10 +58,14 @@ class World:
     pull_requests: set[int] = field(default_factory=set)
     #: What the schema says: it has `blockedBy`, it has none, or it cannot be read.
     schema: str = "has"
-    #: Whether `gh issue list` knows the `blockedBy` field.
+    #: Whether the GraphQL listing that asks for each issue's links answers, on a
+    #: tracker whose schema has them. Where the schema has none, it never does.
     listing_links: bool = True
-    #: Whether `gh issue list` fails, whatever it asks for.
+    #: Whether a listing of issues fails, `gh issue list` or GraphQL, whatever it
+    #: asks for.
     listing_fails: bool = False
+    #: The page past which the GraphQL listing fails, where one does.
+    page_fails: int | None = None
     #: The issues whose sub-issues cannot be read.
     children_fail: set[int] = field(default_factory=set)
     #: How many of an issue's links a listing's row carries, where fewer than all.
@@ -80,7 +88,10 @@ class World:
     def __call__(self, argv: list[str], config: Any = None, **_: Any):
         self.calls.append(list(argv))
         if argv[:3] == ["gh", "api", "graphql"]:
-            return self._schema(argv)
+            query = _field(argv, "-f", "query")
+            if "__type" in query:
+                return self._schema(argv)
+            return self._list_nodes(argv, query)
         if argv[:3] == ["gh", "issue", "list"]:
             return self._list(argv)
         if argv[:3] == ["gh", "issue", "edit"]:
@@ -206,10 +217,64 @@ class World:
         fields = argv[argv.index("--json") + 1].split(",")
         if self.listing_fails:
             return subprocess.CompletedProcess(argv, 1, "", "gh: HTTP 502\n")
-        if "blockedBy" in fields and not self.listing_links:
-            return subprocess.CompletedProcess(argv, 1, "", 'Unknown JSON field: "blockedBy"\n')
+        unknown = [name for name in fields if name not in GH_ISSUE_LIST_FIELDS]
+        if unknown:
+            said = f'Unknown JSON field: "{unknown[0]}"\nAvailable fields:\n' + "".join(
+                f"  {name}\n" for name in GH_ISSUE_LIST_FIELDS
+            )
+            return subprocess.CompletedProcess(argv, 1, "", said)
         rows = [self._row(issue, fields) for issue in self.issues.values()]
         return ok(rows)
+
+    def _list_nodes(self, argv: list[str], query: str):
+        """The GraphQL listing of issues, a page of `first` past the cursor `after`,
+        newest first."""
+        if self.listing_fails:
+            return subprocess.CompletedProcess(argv, 1, "", "gh: HTTP 502\n")
+        if "blockedBy" in query and (self.schema == "none" or not self.listing_links):
+            if self.schema == "none":
+                message = "Field 'blockedBy' doesn't exist on type 'Issue'"
+            else:
+                message = "Something went wrong while executing your query."
+            said = json.dumps({"errors": [{"message": message}]})
+            return subprocess.CompletedProcess(argv, 1, said, f"gh: {message}\n")
+        first = int(_field(argv, "-F", "first"))
+        after = _field(argv, "-f", "after")
+        start = int(after) if after else 0
+        page = start // max(first, 1) + 1
+        if self.page_fails is not None and page > self.page_fails:
+            return subprocess.CompletedProcess(argv, 1, "", "gh: HTTP 502\n")
+        states = re.search(r"states:\[([A-Z,]+)\]", query)
+        asked = states.group(1).split(",") if states else ["OPEN", "CLOSED"]
+        issues = sorted(
+            (issue for issue in self.issues.values() if issue.state.upper() in asked),
+            key=lambda issue: -issue.number,
+        )
+        taken = issues[start : start + first]
+        nodes = [self._node(issue, query) for issue in taken]
+        more = start + first < len(issues)
+        info = {"hasNextPage": more, "endCursor": str(start + first) if taken else None}
+        return ok({"data": {"repository": {"issues": {"pageInfo": info, "nodes": nodes}}}})
+
+    def _node(self, issue: Issue, query: str) -> dict[str, Any]:
+        """One issue as the GraphQL listing selects it: the fields its selection
+        names, and its connections."""
+        selection = query[query.index("nodes{") :]
+        plain = re.sub(r"\w+\([^)]*\)\{(?:[^{}]|\{[^{}]*\})*\}", " ", selection)
+        names = [name for name in _NODE_FIELDS if re.search(rf"\b{name}\b", plain)]
+        node = self._row(issue, names)
+        if "labels(" in query:
+            node["labels"] = {"nodes": []}
+        if "blockedBy(" in query:
+            blocking = self._blocking(issue)
+            carried = blocking[: self.listed_only.get(issue.number, len(blocking))]
+            node["blockedBy"] = {
+                "totalCount": len(blocking),
+                "nodes": [
+                    {"number": b.number, "url": issue_url(b.repo, b.number)} for b in carried
+                ],
+            }
+        return node
 
     def _row(self, issue: Issue, fields: list[str]) -> dict[str, Any]:
         row: dict[str, Any] = {}
@@ -226,19 +291,30 @@ class World:
                 row[name] = []
             elif name == "url":
                 row[name] = issue_url(issue.repo, issue.number)
-            elif name == "blockedBy":
-                blocking = self._blocking(issue)
-                carried = blocking[: self.listed_only.get(issue.number, len(blocking))]
-                row[name] = {
-                    "nodes": [
-                        {"number": b.number, "url": issue_url(b.repo, b.number), "state": b.state}
-                        for b in carried
-                    ],
-                    "totalCount": len(blocking),
-                }
             else:
                 row[name] = None
         return row
+
+
+#: The fields `gh issue list --json` knows, as `gh` 2.92 lists them: no `blockedBy`.
+GH_ISSUE_LIST_FIELDS = (
+    "assignees", "author", "body", "closed", "closedAt", "closedByPullRequestsReferences",
+    "comments", "createdAt", "id", "isPinned", "labels", "milestone", "number",
+    "projectCards", "projectItems", "reactionGroups", "state", "stateReason", "title",
+    "updatedAt", "url",
+)  # fmt: skip
+
+
+#: The fields of an issue the GraphQL listing may select that are no connection.
+_NODE_FIELDS = ("number", "title", "body", "state", "stateReason", "url")
+
+
+def _field(argv: list[str], flag: str, name: str) -> str:
+    """The value of a `gh api` field `name` given with `flag`, empty where none is."""
+    for at, part in enumerate(argv[:-1]):
+        if part == flag and argv[at + 1].startswith(f"{name}="):
+            return argv[at + 1].split("=", 1)[1]
+    return ""
 
 
 def ok(document: Any) -> subprocess.CompletedProcess[str]:

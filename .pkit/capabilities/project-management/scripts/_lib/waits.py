@@ -61,7 +61,10 @@ One issue's links are read through REST, a hundred a page, every page. Where man
 issues are read, their links come in the listing of issues that lists them
 (:func:`list_issues`), the first 50 and their count, and :meth:`Reader.prime` takes
 from each row the links it carries whole; an issue with more is read alone. Read
-either way, one issue gives the same answer (ADR-109 point 4).
+either way, one issue gives the same answer (ADR-109 point 4). `gh issue list` has
+no field for links, so that listing is the one read of issues made through GraphQL
+(``issue_list.list_issue_nodes``), with each issue's ``blockedBy`` connection in its
+selection.
 
 A read of links that fails is attributed by asking the tracker's GraphQL schema
 whether its issue type has a ``blockedBy`` field (:func:`tracker_has_links`), at most
@@ -78,7 +81,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -136,6 +139,9 @@ KINDS = (
 #: The field of the one read of issues that carries each issue's links, and what a
 #: listing says of them: listed in its rows, established absent, or not listed.
 LINKS_FIELD = "blockedBy"
+#: Each issue's links as a listing asks for them in its GraphQL selection: the
+#: first 50 and their count.
+LINKS_SELECTION = f"{LINKS_FIELD}(first:50){{totalCount nodes{{number url}}}}"
 LISTED = "listed"
 ABSENT = "absent"
 UNLISTED = "unlisted"
@@ -329,36 +335,43 @@ def _ask_schema(config: dict[str, Any], gh_call: GhCall | None) -> bool | None:
 
 def list_issues(
     config: dict[str, Any],
-    flags: Sequence[str],
     *,
+    state: str,
+    limit: int,
     fields: str,
     gh_call: GhCall | None = None,
 ) -> Listing:
-    """The one read of issues (``issue_list.list_issues``), with each issue's links
-    asked for in it: the first 50 and their count (ADR-109 point 3).
+    """The one read of issues made through GraphQL (``issue_list.list_issue_nodes``),
+    ``state`` and up to ``limit`` of them in ``fields``, with each issue's links asked
+    for in it: the first 50 and their count (ADR-109 point 3).
 
     Where the listing that asked for links fails, the tracker's schema is asked
     whether it has them. Where it has none, the listing is made again without them,
     and says they are :data:`ABSENT`. Where it has them, or could not say, the
     listing is made again without them too, so its caller has its rows, and says
-    they are :data:`UNLISTED`: :meth:`Reader.prime` takes no links from it, and the
-    reader reads each issue's links alone. A listing that fails without links is
-    returned as it failed."""
+    they are :data:`UNLISTED`, and why: :meth:`Reader.prime` takes no links from
+    it, and the reader reads each issue's links alone. A listing that fails without
+    links is returned as it failed."""
     gh = gh_call or _gh_call
-    asked = issue_list.list_issues(config, flags, fields=f"{fields},{LINKS_FIELD}", gh_call=gh)
+
+    def listed(selection: str) -> issue_list.IssueListing:
+        return issue_list.list_issue_nodes(
+            config, state=state, limit=limit, fields=fields, selection=selection, gh_call=gh
+        )
+
+    asked = listed(LINKS_SELECTION)
     if asked.rows is not None:
         return Listing(asked, LISTED)
     has = tracker_has_links(config, gh_call=gh)
-    again = issue_list.list_issues(config, flags, fields=fields, gh_call=gh)
+    again = listed("")
     if has is False:
         return Listing(again, ABSENT)
-    said = _last_line(asked.stderr)
     return Listing(
         again,
         UNLISTED,
         why=(
-            "the listing that asked for each issue's links failed"
-            + (f" (gh said: {said!r})" if said else "")
+            "the listing of issues that asked for each issue's blocked-by links failed"
+            + (f" {asked.why}" if asked.why else "")
             + f", and {_not_absent(has)}"
         ),
     )
@@ -370,9 +383,11 @@ def _not_absent(has: bool | None) -> str:
     return "the tracker's schema has blocked-by links, so the failure is not their absence"
 
 
-def _last_line(text: str | None) -> str:
+def _first_line(text: str | None) -> str:
+    """The first line `gh` printed, which says what failed; any after it only
+    help."""
     lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
-    return lines[-1] if lines else ""
+    return lines[0] if lines else ""
 
 
 _REPOSITORY_URL = re.compile(r"/repos/(?P<repo>[^/]+/[^/]+)/?$")
@@ -929,7 +944,7 @@ class Reader:
         except FileNotFoundError:
             return f"{cannot}: `gh` is not on PATH"
         if proc.returncode != 0:
-            said = _last_line(proc.stderr)
+            said = _first_line(proc.stderr)
             return f"{cannot}: gh exited {proc.returncode}" + (f" ({said})" if said else "")
         try:
             rows = json.loads(proc.stdout or "")
@@ -1039,7 +1054,7 @@ class Reader:
         except FileNotFoundError:
             return self._failed("`gh` is not on PATH")
         if proc.returncode != 0:
-            said = _last_line(proc.stderr)
+            said = _first_line(proc.stderr)
             return self._failed(f"gh exited {proc.returncode}" + (f" ({said})" if said else ""))
         try:
             pages = json.loads(proc.stdout or "")
