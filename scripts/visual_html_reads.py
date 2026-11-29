@@ -1,6 +1,7 @@
 """Measure the HTML renderer's read of cover and cut through a browser, by visual-communication
 DEC-037's sliver, beside what the measure of islands names of the same draws, as DEC-045 gives
-it and DEC-054 has a browser's read take it (project-kit#3262). A maintainer reruns it when the
+it and DEC-054 has a browser's read take it (project-kit#3262), and the cut read's share beside
+the share its own pictures give (project-kit#3273). A maintainer reruns it when the
 browser, the face or the read changes, and compares what it prints with the figures a record
 gives.
 
@@ -9,13 +10,16 @@ gives.
     uv run python scripts/visual_html_reads.py grazes [--mode MODE] [--words WORDS]
         [--from EM] [--to EM] [--step EM] [--em EM]... [--scale SCALE]... [--face FILE]
         [--browser PROGRAM]
+    uv run python scripts/visual_html_reads.py cuts [--mode MODE] [--words WORDS] [--from EM]
+        [--to EM] [--step EM] [--em EM]... [--scale SCALE]... [--face FILE] [--browser PROGRAM]
     uv run python scripts/visual_html_reads.py planted [--scale SCALE]... [--browser PROGRAM]
     uv run python scripts/visual_html_reads.py deck [PIECE] [--language LANGUAGE]...
 
-`dots` and `grazes` draw at each em from `--from` to `--to` (10 to 40 for `dots`, 10 to 20 for
-`grazes`, by default) in steps of `--step` (0.1), or at each `--em` alone where any is given,
-in device pixels, and at each device scale (the five of `tests/test_visual_communication_look.py`
-by default): the ems and scales `scripts/visual_svg_reads.py` draws at. They set their plants in
+`dots`, `grazes` and `cuts` draw at each em from `--from` to `--to` (10 to 40 for `dots`, 10 to
+20 for the others, by default) in steps of `--step` (0.1), or at each `--em` alone where any is
+given, in device pixels, and at each device scale (the five of
+`tests/test_visual_communication_look.py` by default): the ems and scales
+`scripts/visual_svg_reads.py` draws at. They set their plants in
 Source Sans Pro Regular, or in the face `--face` names; the faces of the test brand
 (`tests/fixtures/visual-communication/libraries/test-brand/1.0.0/fonts`) are the deck's. Each
 plant at each em is a text of a page the HTML renderer writes, as the renderer's tests write
@@ -26,19 +30,21 @@ or `--browser`, draws them through the viewing step's own module.
   (`dark`), whose file names the dark scheme alone, so the reads draw a span light on dark, or
   in the browser's two forced palettes, in a start of their own (`forced`), as the look draws a
   file with its forced colours asked (DEC-027 point 3).
-- **Two draws at each scale.** The first reads every span of the probe's pages, as no
-  pre-filter passes over one there, and finds each plant's ink in the read's own draw alone,
-  in each palette the mode draws. The second lays a box drawn after each plant, and is the read
-  as built. Both start with the step's first read of its planted file. Neither reads whether
-  the probe's own spans left ink, which it never prints.
+- **Two draws at each scale,** but for `cuts`, which draws once, the read as built. The first
+  reads every span of the probe's pages, as no pre-filter passes over one there, and finds each
+  plant's ink in the read's own draw alone, in each palette the mode draws. The second lays a
+  box drawn after each plant, and is the read as built. Both start with the step's first read
+  of its planted file. Neither reads whether the probe's own spans left ink, which it never
+  prints.
 - **The sliver beside the measure.** The read as built names a cause by its sliver or by an
   island it takes (DEC-054 point 1). Where the probe says what the read names, it means the
   entries the sliver names (`Dropped.by_size`), so that what the measure adds stays apart.
 - **What it reads.** Each tally the read makes is read again, from its own four images, for
   each pixel of each span's ink (`INKED`): how dark the span's letters alone make it, and how
-  much of that the page drawn whole still shows. So the probe counts what the read counts, and
-  says where it counts otherwise. Each tally's palette is named from the two colours it read
-  in: light or dark, and forced where the start forced its colours.
+  much of that the page drawn whole still shows. It places each pixel on the page where the
+  picture took it (`picture_start`). So the probe counts what the read counts, and says where
+  it counts otherwise. Each tally's palette is named from the two colours it read in: light or
+  dark, and forced where the start forced its colours.
 - **What DEC-045 would name.** For each span, beside what the read names, its measure of
   islands (`islands.takes_an_island`), at the levels and joining the outputs page holds,
   on the pixels the tally read: on the page, a pixel the page drawn whole does not change at all
@@ -73,6 +79,15 @@ The commands:
   that row as the edge control's box makes one (DEC-037 point 5), the ems at which the read
   names one at any scale, and those at which it names none, each with the most strong ink one
   hid there, as a share of the em squared.
+- **cuts.** It sets the words `grazes` sets, at each em on a page of its own, at the page's
+  right end, the page's right edge and its foot cutting them (`CUT_ACROSS`,
+  `CUT_ABOVE_THE_BASELINE`). Each page lies at its own place among the device's pixels, so the
+  tally's clip's start times the scale is a whole number at some draws and not at others. It
+  prints a line for each em, scale and palette: that start, in device pixels, the span's strong
+  ink, and the share of it past the page's edge as the read counts it and as its pictures place
+  each pixel, marked where the two differ. Then, for each palette, at how many draws the start
+  is whole and at how many it is not, at how many of each the two shares differ, by how much at
+  most, and at how many by scale.
 - **planted.** At each scale, the planted file as each start's first read draws it, light and
   in each forced palette, and the same file in a dark key, its scheme dark, drawn as the file a
   look draws. It prints each span of the háček plant, the dot plant and the plants the read
@@ -159,10 +174,11 @@ FORCED_SIGNAL = "forced-colors"
 
 #: For each span a tally reads, each pixel of its box widened by its em where its letters
 #: alone leave ink, from the tally's own four images, as the tally reads them
-#: (`viewing_browser.TALLY`): its row and column in the images, how far its letters alone
-#: change it, and how far they change it in the page drawn whole, each the most of the three
-#: channels; with the two colours, their difference, and the images' size.
-INKED = """async (images, clip, spans) => {
+#: (`viewing_browser.TALLY`), each pixel where the picture took it (`picture_start`): its row
+#: and column in the images, how far its letters alone change it, and how far they change it
+#: in the page drawn whole, each the most of the three channels; with the two colours, their
+#: difference, and the images' size.
+INKED = """async (images, clip, spans, scale) => {
   const decode = async (data) => {
     const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}), {
@@ -183,7 +199,9 @@ INKED = """async (images, clip, spans) => {
   const behind = channels(getComputedStyle(probe).backgroundColor);
   probe.remove();
   const apart = Math.max(...text.map((value, index) => Math.abs(value - behind[index])));
-  const wide = strong.width, across = strong.width / clip.width, down = strong.height / clip.height;
+  const wide = strong.width, high = strong.height;
+  const firstColumn = Math.floor(clip.x * scale + 0.5);
+  const firstRow = Math.floor(clip.y * scale + 0.5);
   const most = (one, other, at) => Math.max(
     Math.abs(one.data[at] - other.data[at]),
     Math.abs(one.data[at + 1] - other.data[at + 1]),
@@ -191,10 +209,10 @@ INKED = """async (images, clip, spans) => {
   );
   return {apart, text, behind, width: strong.width, height: strong.height, spans: spans.map(
     ({index, box}) => {
-      const left = Math.max(0, Math.floor((box.x - clip.x) * across));
-      const right = Math.min(wide, Math.ceil((box.x + box.width - clip.x) * across));
-      const top = Math.max(0, Math.floor((box.y - clip.y) * down));
-      const bottom = Math.min(strong.height, Math.ceil((box.y + box.height - clip.y) * down));
+      const left = Math.max(0, Math.floor(box.x * scale) - firstColumn);
+      const right = Math.min(wide, Math.ceil((box.x + box.width) * scale) - firstColumn);
+      const top = Math.max(0, Math.floor(box.y * scale) - firstRow);
+      const bottom = Math.min(high, Math.ceil((box.y + box.height) * scale) - firstRow);
       const pixels = [];
       for (let row = top; row < bottom; row++) {
         for (let column = left; column < right; column++) {
@@ -273,13 +291,11 @@ class Spot:
         return 2 * self.pixels[pixel][0] > self.apart
 
     def is_past(self, pixel: Pixel) -> bool:
-        """Whether `pixel` lies past its page's edge, as the tally places a pixel: by its
-        centre, in px of the document."""
+        """Whether `pixel` lies past its page's edge: by its centre, in px of the document,
+        where the picture took it (`picture_start`)."""
         row, column = pixel
-        across = self.size[0] / self.clip["width"]
-        down = self.size[1] / self.clip["height"]
-        x = self.clip["x"] + (column + 0.5) / across
-        y = self.clip["y"] + (row + 0.5) / down
+        x = (picture_start(self.clip["x"], self.scale) + column + 0.5) / self.scale
+        y = (picture_start(self.clip["y"], self.scale) + row + 0.5) / self.scale
         page = self.page
         return (
             y < page["y"]
@@ -480,7 +496,7 @@ def captured(browser: ModuleType, every: bool) -> Iterator[Capture]:
             capture.read(file, answer)
         elif function == browser.TALLY:
             images, clip, spans, *_ = arguments
-            inked = ask(self, INKED, images, clip, spans)
+            inked = ask(self, INKED, images, clip, spans, self.scale)
             capture.tallied(file, clip, self.scale, spans, answer, inked)
         return answer
 
@@ -1288,6 +1304,157 @@ def grazes(args: argparse.Namespace) -> int:
     return 0
 
 
+# Cuts: a text its page's edges cut, against where its pictures place each pixel.
+
+#: Where a cut page's edges cut its text, in ems of its font: its right edge after
+#: `CUT_ACROSS` of an em for each of the text's characters, past its left, and its foot
+#: `CUT_ABOVE_THE_BASELINE` above the text's baseline, through the middle of its small letters.
+CUT_ACROSS = 0.25
+CUT_ABOVE_THE_BASELINE = 0.25
+
+
+def cut_pages(words: Words, ems: Sequence[float], scale: float, least: float) -> list[Laid]:
+    """`words` at each of `ems`, drawn at `scale`, each on a page of its own whose right edge
+    and foot cut it (`CUT_ACROSS`, `CUT_ABOVE_THE_BASELINE`), its text at its right end. Each
+    page is at least `least` px wide, so the window draws each start's first read at the
+    start's own scale. Each page lies at its own place in the document, among the device's
+    pixels, as its size and those before it set it."""
+    pages = []
+    characters = len("".join(words.runs))
+    for at, em in enumerate(ems):
+        size = em / scale
+        page = f"{PAGE}-{at}"
+        reach = (TEXT_LEFT + CUT_ACROSS * characters) * size
+        width = max(reach, least)
+        plant = Plant(page, f"{page}/0-0", words, em, size, width - reach, 0.0)
+        height = (TEXT_TOP + BASELINE - CUT_ABOVE_THE_BASELINE) * size
+        pages.append(Laid(page, width, height, (plant,)))
+    return pages
+
+
+def _is_whole(value: float) -> bool:
+    return abs(value - round(value)) < 1e-9
+
+
+@dataclass(frozen=True)
+class Cut:
+    """A text its page's edges cut, as the read as built found it in one palette: the em the
+    read takes, in device pixels, the scale, and the tally's clip's start times the scale,
+    across and down, in device pixels; the span's strong ink as the tally counts it, and of
+    that what lies past its page's edge as the tally counts it and as its pictures place each
+    pixel (`Spot.is_past`). A span the read did not tally holds no strong ink."""
+
+    em: float
+    scale: float
+    palette: str
+    start: tuple[float, float] = (0.0, 0.0)
+    strong: int = 0
+    read: int = 0
+    pictured: int = 0
+
+    @property
+    def whole(self) -> bool:
+        """Whether the clip's start times the scale is a whole number on both axes."""
+        return all(_is_whole(at) for at in self.start)
+
+    @property
+    def differs(self) -> bool:
+        """Whether the cut read's share differs from the share its pictures give."""
+        return self.read != self.pictured
+
+    def share(self, past: int) -> float:
+        """`past` as a share of the span's strong ink."""
+        return past / self.strong if self.strong else 0.0
+
+
+def cut_of(plant: Plant, scale: float, reading: Reading) -> Cut:
+    """What `reading`, in one palette, found of `plant`'s text its page's edges cut."""
+    spot = reading.spot(plant.text)
+    if spot is None:
+        return Cut(plant.em, scale, reading.palette)
+    strong = [pixel for pixel in spot.pixels if spot.is_strong(pixel)]
+    return Cut(
+        spot.em * scale,
+        scale,
+        reading.palette,
+        (spot.clip["x"] * scale, spot.clip["y"] * scale),
+        spot.counted["strong"],
+        spot.counted.get("past", 0),
+        sum(spot.is_past(pixel) for pixel in strong),
+    )
+
+
+def cut_line(each: Cut) -> str:
+    """One em, scale and palette of a cut, as `cuts` prints it."""
+    across, down = each.start
+    return (
+        f"em {each.em:7.3f}  scale {each.scale:<6g}  {each.palette:<12}  start {across:.3f},"
+        f" {down:.3f}  strong {each.strong}  cut {each.read} ({each.share(each.read):.4f}) by the"
+        f" read, {each.pictured} ({each.share(each.pictured):.4f}) by its pictures"
+        f"{'  DIFFERS' if each.differs else ''}"
+    )
+
+
+def cut_summary(every: Sequence[Cut]) -> list[str]:
+    """For one palette's cuts: at how many draws the clip's start times the scale is whole and
+    at how many it is not, at how many of each the cut read's share differs from its
+    pictures', by how much at most, and each draw where it differs."""
+    found = [each for each in every if each.strong]
+    whole = [each for each in found if each.whole]
+    between = [each for each in found if not each.whole]
+    differ = [each for each in found if each.differs]
+    lines = [
+        f"{len(found)} draws{_ems(found)}: the clip's start times the scale whole on both axes"
+        f" at {len(whole)}, not at {len(between)}",
+        f"  the cut read's share differs from its pictures' at"
+        f" {sum(each.differs for each in between)} of those not whole, and at"
+        f" {sum(each.differs for each in whole)} of those whole",
+    ]
+    if differ:
+        pixels = max(abs(each.read - each.pictured) for each in differ)
+        share = max(abs(each.share(each.read) - each.share(each.pictured)) for each in differ)
+        lines.append(
+            f"  by at most {pixels} strong pixels, and at most {share:.4f} of the span's strong ink"
+        )
+        by_scale = {
+            scale: sum(each.scale == scale for each in differ)
+            for scale in sorted({each.scale for each in found})
+        }
+        lines.append(
+            "  by scale: " + ", ".join(f"{scale:g} {count}" for scale, count in by_scale.items())
+        )
+    return lines
+
+
+def cuts(args: argparse.Namespace) -> int:
+    found = modules()
+    browser = found.look.viewing_browser
+    face = args.face or found.look.FONT
+    scales = tuple(args.scale) or tuple(found.look.SCALES)
+    ems = found.reads.ems_of(args)
+    words = Words(args.words, (GRAZED[args.words],))
+    every: list[Cut] = []
+    try:
+        program = browser.find(args.browser)
+        for scale in scales:
+            pages = cut_pages(words, ems, scale, browser.PLANTED_WIDTH)
+            drawing = drawn(found, face, pages, scale, program, {}, args.mode, every=False)
+            plants = [plant for page in pages for plant in page.plants]
+            for reading in drawing.capture.of(FILE):
+                for plant in plants:
+                    each = cut_of(plant, scale, reading)
+                    every.append(each)
+                    print(cut_line(each), flush=True)
+    except browser.Stopped as stop:
+        print(f"the browser stopped: {stop}", file=sys.stderr)
+        return 1
+    for palette in palettes_of(every):
+        print()
+        print(f"in the {palette} palette, {GRAZED[args.words]!r}")
+        print("\n".join(cut_summary([each for each in every if each.palette == palette])))
+    return 0
+
+
 # The planted file, light, dark and in each forced palette.
 
 
@@ -1455,6 +1622,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     probes = (
         ("dots", "what the read names of a dot a box hides whole", dots, 40.0),
         ("grazes", "what the read names of a box's edge across a line's foot", grazes, 20.0),
+        (
+            "cuts",
+            "the cut read's share of a text its page's edges cut, beside its pictures'",
+            cuts,
+            20.0,
+        ),
     )
     for name, said, run, end in probes:
         probe = commands.add_parser(name, help=said)
@@ -1466,7 +1639,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         probe.add_argument("--scale", type=float, action="append", default=[])
         probe.add_argument("--face", type=Path, help="the face the plants are set in")
         probe.add_argument("--browser", type=Path, help="the browser to draw with")
-        if name == "grazes":
+        if name in ("grazes", "cuts"):
             probe.add_argument("--words", choices=sorted(GRAZED), default="descenders")
         probe.set_defaults(run=run)
     held = commands.add_parser("planted", help="the planted file in each key and forced palette")
