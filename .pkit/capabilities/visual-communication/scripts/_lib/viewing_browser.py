@@ -1,6 +1,6 @@
 """The viewing step's browser: a page file as images, and what the browser dropped
 (visual-communication DEC-020 points 6 to 9, DEC-023 point 6, DEC-031 point 5, DEC-015 point 2,
-DEC-024 points 1 and 4, DEC-027 points 2 to 4, DEC-037, DEC-039 point 5, DEC-054).
+DEC-024 points 1 and 4, DEC-027 points 2 to 4, DEC-037, DEC-039 point 5, DEC-054, DEC-081).
 
 This module alone calls the browser. It reads the HTML renderer's page files. It stands on the
 standard library and on the marks the renderer's declaration holds, so every other format
@@ -53,6 +53,11 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
   box, widened by its em, stays inside its page and meets no other text's and no box of a
   part painted after it, by z-index and then by the document's order. Spans whose widened
   boxes do not meet are drawn alone, and their colours changed, at once.
+- **Strokes that meet** (DEC-081). Where a span's hidden ink lies where its characters drawn
+  to join and the next line's both draw, and the next line's shows, it counts as shown for the
+  sliver and the share, and as hidden for islands (`meets`). Each line's strokes are drawn
+  alone, every other character hidden a cluster at a time, as the ink read hides a span
+  (`STROKES`), and the document is then as the file stands again (`UNSTROKE`).
 - **What it is not asked.** A text in the colour of what lies under it, or that reads poorly
   through a translucent fill, shows, and stays the reviewer's.
 - **The first read.** Each start first reads a file of its own in the renderer's form,
@@ -101,6 +106,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import itertools
 import json
 import math
 import os
@@ -118,7 +124,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 
-from _lib import islands
+from _lib import islands, meets
 from _lib.plugins import html_declaration
 
 #: The marks of the file, as the renderer that writes them declares them.
@@ -466,6 +472,129 @@ UNGROUND = """(ids, marks) => {
   for (const mark of marks) {
     document.querySelectorAll(`[${mark}]`).forEach((each) => each.removeAttribute(mark));
   }
+}"""
+
+#: The attribute that marks, within a span, a run of its clusters that are not drawn to join:
+#: a draw of the span's strokes alone hides each, as the ink read hides a span (DEC-081 point
+#: 2).
+LETTERS_MARK = "data-pkit-letters"
+
+#: The spans of `indices`, by their places among the document's spans, each text of theirs
+#: split in its clusters, as the browser segments them, a run of those not drawn to join, whose
+#: characters are not all of the ranges `joining`, each set apart in an element of its own
+#: that carries `mark`. Each character keeps its place on its line, in its run's face and size.
+#: A text inside a run's sign is left as it is.
+STROKES = """(span, mark, indices, joining) => {
+  const joins = (cluster) => [...cluster].every((character) => {
+    const point = character.codePointAt(0);
+    return joining.some(([low, high]) => low <= point && point <= high);
+  });
+  const clusters = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+  const spans = document.querySelectorAll(`[${span}]`);
+  for (const index of indices) {
+    const found = document.createTreeWalker(spans[index], NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (found.nextNode()) texts.push(found.currentNode);
+    for (const text of texts) {
+      if (text.parentElement.closest('svg')) continue;
+      const parts = document.createDocumentFragment();
+      let strokes = '', letters = '';
+      const flush = () => {
+        if (strokes) parts.append(document.createTextNode(strokes));
+        if (letters) {
+          const held = document.createElement('span');
+          held.setAttribute(mark, '');
+          held.textContent = letters;
+          parts.append(held);
+        }
+        strokes = '';
+        letters = '';
+      };
+      for (const {segment} of clusters.segment(text.data)) {
+        if (joins(segment)) {
+          if (letters) flush();
+          strokes += segment;
+        } else {
+          if (strokes) flush();
+          letters += segment;
+        }
+      }
+      flush();
+      text.replaceWith(parts);
+    }
+  }
+}"""
+
+#: Each span's text as `STROKES` found it: each element that carries `mark` its text again, and
+#: the texts of its span joined.
+UNSTROKE = """(mark) => {
+  const spans = new Set();
+  document.querySelectorAll(`[${mark}]`).forEach((held) => {
+    spans.add(held.parentNode);
+    held.replaceWith(document.createTextNode(held.textContent));
+  });
+  spans.forEach((span) => span.normalize());
+}"""
+
+#: The counted ink of four pairs of images of one clip, each a draw alone in the two colours of
+#: `STRENGTH`, within `box`: the span's letters, its strokes, the line after's letters and the
+#: line after's strokes; and, from a fifth pair, the page drawn whole with the line after's
+#: letters in each, how much of the line after's ink shows at each pixel of `hidden`. Each
+#: pixel is placed as `TALLY` places it, its darkness and what shows so measured (DEC-081 point
+#: 2).
+COUNTED = """async (images, clip, box, hidden, faint, scale) => {
+  const decode = async (data) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}), {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const decoded = await Promise.all(images.map(decode));
+  const probe = document.createElement('div');
+  probe.style.cssText = 'color:CanvasText;background-color:Canvas';
+  document.body.append(probe);
+  const channels = (colour) => (colour.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+  const text = channels(getComputedStyle(probe).color);
+  const behind = channels(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const apart = Math.max(...text.map((value, index) => Math.abs(value - behind[index])));
+  const wide = decoded[0].width, high = decoded[0].height;
+  const firstColumn = Math.floor(clip.x * scale + 0.5);
+  const firstRow = Math.floor(clip.y * scale + 0.5);
+  const most = (one, other, at) => Math.max(
+    Math.abs(one.data[at] - other.data[at]),
+    Math.abs(one.data[at + 1] - other.data[at + 1]),
+    Math.abs(one.data[at + 2] - other.data[at + 2]),
+  );
+  const left = Math.max(0, Math.floor(box.x * scale) - firstColumn);
+  const right = Math.min(wide, Math.ceil((box.x + box.width) * scale) - firstColumn);
+  const top = Math.max(0, Math.floor(box.y * scale) - firstRow);
+  const bottom = Math.min(high, Math.ceil((box.y + box.height) * scale) - firstRow);
+  const counted = (strong, ground) => {
+    const pixels = [];
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        const alone = most(strong, ground, (row * wide + column) * 4);
+        const dark = 255 - Math.floor((255 * alone) / apart);
+        if (dark <= faint) pixels.push([row, column, dark]);
+      }
+    }
+    return pixels;
+  };
+  const [shown, unshown] = decoded.slice(8, 10);
+  return {
+    drawn: [0, 2, 4, 6].map((at) => counted(decoded[at], decoded[at + 1])),
+    shows: hidden.map(([row, column]) => [
+      row,
+      column,
+      Math.floor((255 * most(shown, unshown, (row * wide + column) * 4)) / apart),
+    ]),
+  };
 }"""
 
 #: What `UNGROUND` takes out: every style and every mark of the reads.
@@ -1079,8 +1208,10 @@ def _lost(
     """Each span of `waiting` that a cause, cut past its page's edge or covered on its page,
     names, with the cause and what it lost (`_causes`, DEC-037 points 1 and 3, DEC-054 points
     1 to 3). The pre-filter passes over a span that can lose none, and the others are drawn in
-    batches."""
+    batches. Where a span's strokes meet those of the line after, the meets are read once its
+    batch is (`_meets`, DEC-081)."""
     on = {page["id"]: [span for _, _, span in _spans([page])] for page in found}
+    after = _lines_after(found)
     measured = [each for each in waiting if not _passed_over(each[0], each[2], on[each[0]["id"]])]
     draws = _strength_draws()
     for batch in _batches(measured):
@@ -1111,8 +1242,94 @@ def _lost(
             )
             for (page, element, span), count in zip(spans, counted, strict=True):
                 least = SLIVER * (span["em"] * started.scale) ** 2
-                for why, lost in _causes(count, least):
+                met = _meets(
+                    started, span, after.get(span["index"], ()), clips[held], images[held], count
+                )
+                for why, lost in _causes(count, least, met):
                     yield page, element, span, why, lost
+
+
+def _lines_after(found: Sequence[Mapping[str, Any]]) -> dict[int, Sequence[Mapping[str, Any]]]:
+    """The spans of the line after each span's own in its text, across its paragraphs, by the
+    span's place in the document (DEC-081)."""
+    after: dict[int, Sequence[Mapping[str, Any]]] = {}
+    for page in found:
+        for text in page["texts"]:
+            for line, below in itertools.pairwise(text["lines"]):
+                for span in line:
+                    after[span["index"]] = below
+    return after
+
+
+def _meets(
+    started: _Started,
+    span: Mapping[str, Any],
+    after: Sequence[Mapping[str, Any]],
+    clip: Mapping[str, int],
+    images: Sequence[str],
+    count: Mapping[str, Any],
+) -> frozenset[islands.Pixel]:
+    """The pixels of `span`'s counted ink, hidden on the page, where its strokes meet those of
+    the line `after` (`meets.met`, DEC-081 point 2), each placed in `clip` as the tally `count`
+    places it. `images` are its batch's draws, the span's letters alone first. Drawn in the
+    same clip: the line after's letters alone and the page drawn whole with them in each
+    colour; then, each character not drawn to join hidden a cluster at a time (`STROKES`), the
+    span's strokes alone and the line after's, each in the two colours. None are drawn where
+    nothing is hidden, where the span holds no character drawn to join, or where the line after
+    holds none."""
+    hidden = [[row, column] for row, column, _, shown in count.get("pixels") or () if shown == 0]
+    if (
+        not hidden
+        or not meets.holds_one(span["text"])
+        or not any(meets.holds_one(each["text"]) for each in after)
+    ):
+        return frozenset()
+    below = [each["index"] for each in after]
+    letters = _strength_draws()
+    strokes = tuple(
+        f"{draw}[{LETTERS_MARK}]{{visibility:hidden!important}}" for draw in letters[:2]
+    )
+    drawn: list[str] = [*images[:2]]
+
+    def draw(styles: Sequence[str], indices: Sequence[int]) -> list[str]:
+        started.ask(MARKED, MARKS["span"], MEASURED_MARK, list(indices))
+        pictures = []
+        for style in styles:
+            started.ask(STYLE, DRAW_STYLE, style)
+            started.ask(SETTLE)
+            pictures.append(base64.b64encode(started.picture(clip)).decode("ascii"))
+        return pictures
+
+    below_letters = draw(letters, below)
+    started.ask(STROKES, MARKS["span"], LETTERS_MARK, [span["index"], *below], meets.JOINING)
+    try:
+        drawn += draw(strokes, [span["index"]])
+        drawn += below_letters[:2]
+        drawn += draw(strokes, below)
+    finally:
+        started.ask(UNSTROKE, LETTERS_MARK)
+    drawn += below_letters[2:]
+    read = started.ask(
+        COUNTED,
+        drawn,
+        clip,
+        _widened(span, span["em"]),
+        hidden,
+        islands.FAINT,
+        started.scale,
+    )
+    own, own_letters, below_ink, below_strokes = (
+        {(row, column): dark for row, column, dark in pixels}
+        for pixels in (read["drawn"][1], read["drawn"][0], read["drawn"][2], read["drawn"][3])
+    )
+    return meets.met(
+        [(row, column) for row, column in hidden],
+        own=own,
+        own_letters=own_letters,
+        after=below_strokes,
+        after_letters=below_ink,
+        after_shows={(row, column): shown for row, column, shown in read["shows"]},
+    )
 
 
 @dataclass(frozen=True)
@@ -1126,28 +1343,34 @@ class Lost:
     by_size: bool
 
 
-def _causes(count: Mapping[str, Any], least: float) -> Iterator[tuple[str, Lost]]:
+def _causes(
+    count: Mapping[str, Any], least: float, met: Collection[islands.Pixel] = frozenset()
+) -> Iterator[tuple[str, Lost]]:
     """Each cause, `CUT` then `COVERED`, that the tally `count` of one span names, with what it
     lost: a cause whose loss of the span's strong ink is at least `least`, the sliver in device
     pixels, or that takes an island of its counted ink, however few its pixels (DEC-054 point
     1). Its counted ink past the page's edge is cut, and a cut takes an island only by cutting
     all of it. Its counted ink on the page that the page drawn whole hides is covered, and a
     cover takes an island where it leaves none of it showing at the island's level
-    (`islands.takes_an_island`). Each cause is judged alone."""
+    (`islands.takes_an_island`). A hidden pixel of `met`, where the span's strokes meet the
+    line after's, counts as shown for the sliver and the share, and as hidden for the island
+    (DEC-081 point 1). Each cause is judged alone."""
     pixels = count.get("pixels") or ()
     ink = {(row, column): dark for row, column, dark, _ in pixels}
     shows = {(row, column): shown for row, column, _, shown in pixels if shown is not None}
     beyond = [pixel for pixel in ink if pixel not in shows]
     hidden = [pixel for pixel, shown in shows.items() if not shown]
+    kept = [pixel for pixel in hidden if pixel not in met]
+    shown_at_meets = sum(ink[pixel] <= islands.STRONG for pixel in hidden if pixel in met)
     strong = count["strong"]
-    for why, lost, gone, showing in (
-        (CUT, count["past"], beyond, None),
-        (COVERED, count["hidden"], hidden, shows),
+    for why, lost, gone, counts, showing in (
+        (CUT, count["past"], beyond, beyond, None),
+        (COVERED, count["hidden"] - shown_at_meets, hidden, kept, shows),
     ):
         by_size = bool(strong) and lost >= least
         island = bool(gone) and islands.takes_an_island(ink, gone, showing)
         if by_size or island:
-            share = lost / strong if strong else len(gone) / len(ink)
+            share = lost / strong if strong else len(counts) / len(ink)
             yield why, Lost(share, island, by_size)
 
 
