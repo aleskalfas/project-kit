@@ -35,8 +35,8 @@ Skip it for projects whose claims are about their own internals — `pkit refs v
 - `decisions/DEC-003-validation-model.md` — the validator's contract (what's checked, what fails, exit codes).
 - `decisions/DEC-004-records-added-by-command.md` — the contract of `pkit evidence add`: what it writes, what it refuses, and that it writes nothing on a refusal.
 - `skills/evidence/` — the `evidence` skill, a composite (COR-020) dispatching to two operations: `add.md` walks an author through capturing a new record, adding it with `pkit evidence add` or by hand, and citing it in prose; `validate.md` through running the validator and resolving findings.
-- `scripts/validate.py` — the validator. PEP 723 self-contained Python script. Surfaces as `pkit evidence validate` per the capability-command-dispatch convention (per COR-021).
-- `scripts/add.py` — adds evidence records to a scope's `evidence.yaml`, whole or not at all. PEP 723 self-contained Python script. Surfaces as `pkit evidence add`; see [`pkit evidence add`](#pkit-evidence-add).
+- `scripts/validate.py` — the validator. A Python script that declares its own dependencies (PEP 723) and reads the scope through `scripts/_lib/records.py`. Surfaces as `pkit evidence validate` per the capability-command-dispatch convention (per COR-021).
+- `scripts/add.py` — adds evidence records to a scope's `evidence.yaml`, whole or not at all. A Python script that declares its own dependencies (PEP 723) and shares `scripts/_lib/records.py` with the validator. Surfaces as `pkit evidence add`; see [`pkit evidence add`](#pkit-evidence-add).
 - `scripts/_lib/records.py` — what both scripts share: where a scope's `evidence.yaml` lies, and how it is read.
 
 ## Adopter setup
@@ -102,7 +102,7 @@ This is the COR-017 citation form. `pkit refs validate` walks the capability's s
 ## Dependencies
 
 - **Backbone:** a version in the range the capability's [`package.yaml`](package.yaml) declares under `requires_backbone` (COR-017). The capability install/sync/upgrade mechanics depend on COR-017's runtime; the `pkit evidence validate` invocation depends on COR-021's capability-command dispatch landing in backbone v1.26.0.
-- **uv** on the adopter's PATH to run the capability's PEP 723 self-contained scripts. The first invocation of each installs its dependencies transparently.
+- **uv** on the adopter's PATH to run the capability's scripts, each of which declares its own dependencies (PEP 723). The first invocation of each installs its dependencies transparently.
 - No external accounts or services. The discipline is entirely local-file-based in this reference implementation.
 
 ## Variants
