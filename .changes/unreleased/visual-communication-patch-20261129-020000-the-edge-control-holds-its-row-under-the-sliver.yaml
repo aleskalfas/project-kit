@@ -3,12 +3,12 @@ kind: patch
 custom:
   category: Fixed
 body: >
-  Each browser start's first read sets its edge control at an em of 37.5
+  Each browser start's first read sets its edge control at an em of 42.8
   device pixels, no longer 40 (DEC-037 point 5, #3279). At 40, the last
   device row of the control's descenders held more strong ink than the
   sliver, so a box that hid that row whole named the control, and the read
-  left it unnamed only because its box's edge fell inside the row. At 37.5,
-  their foot lies less than half a device pixel into that row, which holds
-  less strong ink than the sliver in every key and forced palette, so the
-  read leaves the control unnamed wherever the box's edge falls across it.
-  No piece's look changes.
+  left it unnamed only because its box's edge fell inside the row. At 42.8,
+  that row holds less strong ink than the sliver in every key and forced
+  palette, as Chrome draws it on macOS and on Linux, so the read leaves the
+  control unnamed wherever the box's edge falls across it. No piece's look
+  changes.
