@@ -644,7 +644,7 @@ A top declares the smallest text size of each medium its pages are made for unde
 ```yaml
 smallest-text:
   screen: 11
-  room: "=:page-height / 40"
+  room: "=:page-height / 35"
 ```
 
 - **A fixed length,** a positive number of px, serves a medium that shows the top's pages at their own size, as a screen at hand shows a web page. On paper, a page with no physical size prints at the px its renderer declares, so a fixed length names a printed size there.

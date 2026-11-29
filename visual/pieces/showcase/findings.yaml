@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 0faa41fe035b9dd5c3337902ec2604aa8f1da50bc3be0a0e5653bfc37584d2d9
+  value: 224302871bb1f074904be110607346656c4f85b1f9465fe78cbf47ac7cc7133a
   inputs:
     - file: components/capability.yaml
       sha256: 49ab721151fd9313be944c5458fc6137819d61fbbe1d0bed713a7f6e0c385b4a
@@ -25,7 +25,7 @@ key:
     - library: foundations
       version: 1.2.0
       path: components/deck.yaml
-      sha256: 05deee3a348a544368c000ea8762ebbbc9729805e6ece4338327b5c0077330f8
+      sha256: 0d1596c5262d6e4a586571fe9ec93b70dc2d1c7082fe017cbb0095c6c10e0923
     - library: foundations
       version: 1.2.0
       path: components/figure.yaml
