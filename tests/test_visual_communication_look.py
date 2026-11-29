@@ -2172,10 +2172,11 @@ def test_a_piece_the_location_lacks_is_refused(flow: Path) -> None:
 
 def test_a_project_with_no_visual_work_is_refused_and_records_no_location(tmp_path: Path) -> None:
     root = project(tmp_path)
+    before = written(root)
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
     assert shown.stderr == f"error: the project holds no visual work, so no piece `{PIECE}`\n"
-    assert written(root) == {}
+    assert written(root) == before
 
 
 def test_a_lock_that_does_not_hold_is_refused(tmp_path: Path) -> None:

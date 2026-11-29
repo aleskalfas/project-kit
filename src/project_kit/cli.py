@@ -8878,7 +8878,14 @@ def _write_declared_defaults(
             f"to create it, then {fill}."
         )
         return
-    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"))
+    from project_kit import agent_overlay_values
+
+    try:
+        reader = agent_overlay_values.load(target_root, release=release)
+    except agent_overlay_values.Unreachable as exc:
+        click.echo(f"  {'skipped':<12} the capability's defaults: {exc.message}. Then {fill}.")
+        return
+    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"), reader)
     if dry_run:
         for line in _default_states(document, categories):
             click.echo(f"  {'would write' if 'to be written' in line else 'unchanged':<12} {line}")

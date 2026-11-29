@@ -44,6 +44,17 @@ it to, and the command says which commit it read (point 1).
   line names an undeclared pool (DEC-061 point 10). Where the milestones cannot
   be read, it says so and still takes the seat (ADR-072 point 6).
 
+- **Owner summaries.** Where the topology records where owner summaries live
+  (DEC-086), a take that claims the seat first proves that this clone's
+  credential writes a summary there, by a write that changes the seat's state
+  issue: the seat's label removed and added again, or the rewrite of its
+  region, whose hidden line names the take. Where the proof fails, the take
+  refuses, names the setting and the write that failed, and releases the seat.
+  It then clears the seat's summary from every open issue that carries it, and
+  names each one. A clear that fails is listed in the clone's runtime folder,
+  and the clone takes no work until it lands. A new session in a clone that
+  already holds the seat proves and clears nothing.
+
 - **A take for the seat's loop** (`--loop`) records the session that runs the
   loop on the seat's state issue, once the clone holds the seat (DEC-081 point
   4, DEC-084 points 1 and 3): its name, given by `--session-name` or the
@@ -83,13 +94,15 @@ Exit codes:
   1  refused: membership, no topology, the default branch, no free seat that
      matches, a seat another clone holds or took first, a seat that builds or
      an open gate under a credential that names no user's account (DEC-076
-     point 6); with --loop, the seat no longer this clone's, or another of its
-     sessions recorded after this one
+     point 6), or a credential that cannot write an owner summary, the seat
+     released (DEC-086 point 4); with --loop, the seat no longer this clone's,
+     or another of its sessions recorded after this one
   2  usage error: the capability is not found or not bootstrapped, no agent
      definition was given, --loop with no session name / this code cannot read
      the topology in full
-  3  GitHub failed, or the session's record could not be written (the seat is
-     held)
+  3  GitHub failed, the open issues could not be listed for the take's clears
+     (the seat released), or the session's record could not be written (the
+     seat is held)
 """
 
 from __future__ import annotations
@@ -111,6 +124,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     bootstrap_gate,
     consent,
+    instance_claims,
     instance_identity,
     pools,
     processes,
@@ -119,6 +133,7 @@ from _lib import (
     state_issues,
     topology,
 )
+from _lib import instance_ownership as ownership
 from _lib.gh import load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
@@ -383,6 +398,12 @@ def take_seat(
     outcome = state_issues.claim(seat.state_issue, topology.SEAT_KIND, seat.name, clone, snap.run)
     if outcome.outcome in (state_issues.CLAIMED, state_issues.HELD):
         instance_identity.write_seat_hint(capability_root, seat.name)
+        if outcome.outcome == state_issues.CLAIMED and tree.owner_summary is not None:
+            code = summaries_at_take(
+                seat, tree.owner_summary, outcome, clone, snap, capability_root
+            )
+            if code is not None:
+                return code
         _say_held(seat, "took", outcome.view)
         if loop is None:
             return 0
@@ -408,6 +429,93 @@ def take_seat(
         file=sys.stderr,
     )
     return 3
+
+
+def summaries_at_take(
+    seat: topology.Seat,
+    place: str,
+    outcome: state_issues.Outcome,
+    clone: state_issues.Clone,
+    snap: topology.Snapshot,
+    capability_root: Path,
+) -> int | None:
+    """At a take, where the topology records where owner summaries live, prove
+    that this clone's credential writes a summary there, then clear the seat's
+    summaries from every open issue (DEC-086 points 4 and 6, ADR-108 points 6
+    and 8). The exit code where the take ends here, the seat released, or None.
+
+    A proof that fails, and a listing of the open issues that fails, release
+    the seat, so the clone takes no work with its clears undone. A clear that
+    fails is listed, and holds back the clone's work until it lands."""
+    failure = prove_summary_write(seat, place, outcome, snap.run)
+    if failure is not None:
+        released = _release_taken(seat, clone, snap, capability_root)
+        print(
+            f"[refused] {VERB}: this clone's credential could not write an owner summary under "
+            f"`owner_summary: {place}`: {failure}. {released} (DEC-086 point 4).",
+            file=sys.stderr,
+        )
+        return 1
+    cleared = instance_claims.clear_at(snap, seat.name, capability_root, take=True)
+    if cleared is not None and cleared.unlisted is not None:
+        released = _release_taken(seat, clone, snap, capability_root)
+        print(
+            f"[error] {VERB}: the seat {seat.name}'s owner summaries could not be cleared, since "
+            f"{cleared.unlisted}. {released} Take it again once the open issues can be listed.",
+            file=sys.stderr,
+        )
+        return 3
+    return None
+
+
+def prove_summary_write(
+    seat: topology.Seat, place: str, outcome: state_issues.Outcome, run: state_issues.StateRun
+) -> str | None:
+    """Prove at a take that this clone's credential writes a summary under
+    ``place``, by a write that changes the seat's state issue (ADR-108 point 8);
+    the write that failed, or None.
+
+    Under a seat's label, the state-issue seam removes the seat's label from
+    its state issue and adds it, and the add that lands is the proof. In the
+    description, the proof is the take's rewrite of the seat's region, which
+    changes at each take, since its machine line names the take."""
+    assert seat.state_issue is not None
+    if place == ownership.SUMMARY_SEAT_LABEL:
+        written = state_issues.write_label(
+            ownership.seat_label_args(issue_number=seat.state_issue, seat=seat.name, remove=True),
+            ownership.seat_label_args(issue_number=seat.state_issue, seat=seat.name),
+            run,
+        )
+        return (
+            None
+            if written.outcome == state_issues.WROTE
+            else f"on #{seat.state_issue}, {written.cause}"
+        )
+    if outcome.view == state_issues.FAILED:
+        return f"the rewrite of the seat's region on #{seat.state_issue}, its state issue, failed"
+    return None
+
+
+def _release_taken(
+    seat: topology.Seat,
+    clone: state_issues.Clone,
+    snap: topology.Snapshot,
+    capability_root: Path,
+) -> str:
+    """Release the seat this take claimed, and forget it; what was done, as a
+    sentence."""
+    assert seat.state_issue is not None
+    released = state_issues.release(
+        seat.state_issue, topology.SEAT_KIND, seat.name, clone, snap.run
+    )
+    if released.outcome in (state_issues.RELEASED, state_issues.NOTHING, state_issues.NOT_HOLDER):
+        if instance_identity.read_seat_hint(capability_root) == seat.name:
+            instance_identity.clear_seat_hint(capability_root)
+        return f"The seat {seat.name} is released, and this clone holds no seat."
+    return (
+        f"The release of the seat {seat.name} failed too ({released.cause or released.outcome}): "
+        f"release it with `pkit pm release-seat {seat.name}`."
+    )
 
 
 def record_loop(
@@ -611,6 +719,8 @@ def _release_retired(
         if instance_identity.read_seat_hint(capability_root) == seat.name:
             instance_identity.clear_seat_hint(capability_root)
         print(f"  released the retired seat {seat.name} on #{seat.state_issue}")
+        if released.outcome == state_issues.RELEASED:
+            instance_claims.clear_at(snap, seat.name, capability_root, take=False)
         return True
     print(
         f"[error] the retired seat {seat.name} could not be released on #{seat.state_issue}: "

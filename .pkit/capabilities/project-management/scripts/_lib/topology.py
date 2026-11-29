@@ -59,6 +59,14 @@ the topology declares no pool, and ``Seat.pools`` None where a seat names none.
 :func:`stranded` names what would leave work stranded that the topology alone
 shows: a pool no seat serves, and a seat that builds and names no pool.
 
+Owner summaries
+---------------
+The settings may record where owner summaries live, ``owner_summary``: on a
+seat's label (``seat-label``) or in a block of the description
+(``description``) ([project-management:DEC-086-owner-summary] point 2).
+``Topology.owner_summary`` is None where they record none, and pkit then writes
+no summary. The setup that creates the seats' state issues records it.
+
 What this code cannot read
 --------------------------
 :func:`parse` marks a topology it cannot read in full: a key it does not know,
@@ -161,7 +169,14 @@ _SEAT_KEYS = frozenset(
     }
 )
 _SCOPE_KEYS = frozenset({"workstreams", "types"})
-_SETTINGS_KEYS = frozenset({"release_mode"})
+_SETTINGS_KEYS = frozenset({"release_mode", "owner_summary"})
+
+#: Where owner summaries live, where the topology records it (DEC-086 point 2):
+#: on a seat's label, or in a block of the description. The values are the
+#: ownership seam's, and no value of the ownership selector is one of them.
+SUMMARY_SEAT_LABEL = "seat-label"
+SUMMARY_DESCRIPTION = "description"
+SUMMARY_PLACES = (SUMMARY_SEAT_LABEL, SUMMARY_DESCRIPTION)
 
 # What a problem is about. A caller tells them apart by these codes.
 SHAPE = "shape"
@@ -262,6 +277,9 @@ class Topology:
     ref: str | None = None
     commit: str | None = None
     pools: tuple[str, ...] | None = None
+    #: Where owner summaries live, or None where the topology records none
+    #: (DEC-086 point 2).
+    owner_summary: str | None = None
 
     def seat(self, name: str) -> Seat | None:
         """The seat named ``name``, the first where two share it, or None."""
@@ -338,7 +356,7 @@ def parse(data: object, *, ref: str | None = None, commit: str | None = None) ->
                 f"reads {SCHEMA_VERSION}.",
             )
         )
-    release_mode = _settings(data.get("settings"), problems)
+    release_mode, owner_summary = _settings(data.get("settings"), problems)
     pools = _pool_names(data["pools"], "the topology", problems) if "pools" in data else None
     raw = data.get("seats")
     if raw is None:
@@ -350,7 +368,7 @@ def parse(data: object, *, ref: str | None = None, commit: str | None = None) ->
     problems += _across(seats)
     problems += _pools_across(seats, pools)
     problems += _directing_across(seats)
-    return Topology(tuple(seats), release_mode, tuple(problems), ref, commit, pools)
+    return Topology(tuple(seats), release_mode, tuple(problems), ref, commit, pools, owner_summary)
 
 
 def _pool_names(raw: object, where: str, problems: list[Problem]) -> tuple[str, ...]:
@@ -502,15 +520,28 @@ def not_understood_refusal(tree: Topology) -> str | None:
     )
 
 
-def _settings(raw: object, problems: list[Problem]) -> str:
+def _settings(raw: object, problems: list[Problem]) -> tuple[str, str | None]:
+    """The release mode, and where owner summaries live, or None where the
+    settings record none (DEC-059 point 2, DEC-086 point 2). A value this code
+    cannot read is a ``SHAPE`` problem, the mark of DEC-061 point 9."""
     if raw is None:
-        return TOLERANT
+        return TOLERANT, None
     if not isinstance(raw, dict):
         problems.append(Problem(SHAPE, "`settings` is not a mapping."))
-        return TOLERANT
+        return TOLERANT, None
     unknown = sorted(str(k) for k in raw if k not in _SETTINGS_KEYS)
     if unknown:
         problems.append(Problem(SHAPE, f"`settings` holds keys it has not: {', '.join(unknown)}."))
+    summary = raw.get("owner_summary")
+    if summary is not None and summary not in SUMMARY_PLACES:
+        problems.append(
+            Problem(
+                SHAPE,
+                f"`settings.owner_summary` is {summary!r}, and owner summaries live on "
+                f"{' or '.join(f'`{p}`' for p in SUMMARY_PLACES)} (DEC-086 point 2).",
+            )
+        )
+        summary = None
     mode = raw.get("release_mode", TOLERANT)
     if mode not in RELEASE_MODES:
         problems.append(
@@ -520,8 +551,8 @@ def _settings(raw: object, problems: list[Problem]) -> str:
                 f"`{TOLERANT}` mode so far (DEC-059 point 5).",
             )
         )
-        return TOLERANT
-    return str(mode)
+        return TOLERANT, summary
+    return str(mode), summary
 
 
 def _seat(entry: object, number: int, problems: list[Problem]) -> Seat | None:

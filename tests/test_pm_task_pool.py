@@ -121,6 +121,29 @@ def test_a_body_with_no_dependencies_section_names_none(tp) -> None:
     assert tp.dependencies("") == ()
 
 
+def test_dependencies_are_the_issues_the_section_reader_says_the_section_names(tp) -> None:
+    """The pool reads the section through the capability's one section reader
+    (ADR-109 point 7), and reads no other way."""
+    reader = importlib.import_module("_lib.body_sections")
+    body = "## Dependencies\n\n- Blocked by: #12, then #13\n- other/repo#4, #42\n"
+    named = reader.read(body, "Dependencies", label="Blocked by", own=42).named
+    assert tp.dependencies(body, own=42) == named == (12, 13)
+
+
+def test_readiness_still_reads_every_issue_the_section_names(tp, readers) -> None:
+    """Until the checks are on, a typed line or the declaration changes nothing:
+    each open issue the section names holds the Task back (DEC-085 point 11)."""
+    rows = [
+        _row(10, body="Feature: #1\n\n## Dependencies\n\n- Blocked by: #30\n"),
+        _row(
+            11, body="Feature: #1\n\n## Dependencies\n\nBlocked by: nothing, though #30 is near\n"
+        ),
+        _row(12, body="Feature: #1\n\n## Dependencies\n\nBlocked by: nothing\n"),
+        _row(13, body="Feature: #1\n\n## Dependencies\n\nBlocked by: #31\n"),
+    ]
+    assert _ready(tp, readers, rows, open_numbers=(10, 11, 12, 13, 30)) == [12, 13]
+
+
 # ---- the listing ------------------------------------------------------------------
 
 

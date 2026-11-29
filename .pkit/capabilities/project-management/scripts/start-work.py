@@ -48,6 +48,12 @@ Gates per DEC-026:
   - Code that cannot read the topology in full (DEC-061 point 9): a clone
     that holds a seat starts no work, and the refusal, before anything is
     written, says what this code did not understand.
+  - Where the topology records where owner summaries live (DEC-086), a
+    clone whose take of its seat has not cleared every summary of the seat
+    yet starts no work, and the refusal names each issue left (point 6). The
+    guard and the claim decide from the issue's comments, never its summary,
+    and each writes the summary its fold gives: the claim that wins, or the
+    seat whose claim holds the issue where the summary does not name it.
   - The take's own check of the Task's pool (DEC-061 point 5), where the
     topology declares pools of workers and the clone's seat builds: a Task
     outside the seat's pools, or one whose Milestone's pool cannot be read,
@@ -92,7 +98,8 @@ Exit codes:
      account it would assign refused, as a bot's account or one GitHub did not
      confirm as a user's (DEC-079 point 1) / no person is named whose work this
      is, or, under a credential that names no user's account, the project has
-     a topology (DEC-076 points 3 and 6)
+     a topology (DEC-076 points 3 and 6) / this clone's take of its seat has not
+     cleared every owner summary of the seat yet (DEC-086 point 6)
   *  a failed composed move-issue passes its exit code through
 """
 
@@ -342,6 +349,16 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    # A seat's take clears the seat's owner summaries, and its clone takes no
+    # work until each clear has landed (DEC-086 point 6, ADR-108 point 5).
+    if clone is not None and clone.summary is not None:
+        pending = instance_claims.clears_pending(capability_root)
+        if pending is not None:
+            print(
+                f"[refused] start-work #{args.issue_number}: {pending} Nothing was written.",
+                file=sys.stderr,
+            )
+            return 2
     # Under a credential that names no user's account, a clone in a project
     # with a topology starts no Task: it holds no seat that builds, and a Task
     # it started would stand In Progress with no claim that counts (DEC-076

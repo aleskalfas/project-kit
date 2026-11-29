@@ -9,8 +9,9 @@
   the face of its run's role that measures the character, a later family where the first
   lacks it, at its run's size, where the engine places it along the line and on the line's
   baseline (`text.Face.glyphs`). A run's sign counts with them, read from its drawing where
-  the scene places it. A character a font draws to join the next line's (`JOINING`) does
-  not count, and a glyph with no outline, such as a space's, draws nothing.
+  the scene places it. A character a font draws to join the next line's, one of the set
+  the look's reads take too (`meets.JOINING`), does not count, and a glyph with no outline,
+  such as a space's, draws nothing.
 - **When they touch.** Their outlines, each curve flattened into segments none further
   than `TOLERANCE` of its letter's size from the curve, share a point. Two lines' *reach*
   is the step at and below which they do: at the one point along the line where it is
@@ -52,6 +53,7 @@ from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 
 from _lib.findings import ATTENTION, FACT, Finding
+from _lib.meets import drawn_to_join
 from _lib.outlines import segments_of
 from _lib.scene import line_left
 from _lib.scene_checks import Reach, SceneCheck
@@ -71,11 +73,6 @@ LETTERS_UNMEASURED = "letters-touch-unmeasured"
 #: check reads letters that meet or part by less than about twice as much either way
 #: (DEC-053 point 1).
 TOLERANCE = 0.001
-
-#: The characters a font draws to join the next line's, which do not count (DEC-053 point
-#: 1): Unicode's Box Drawing, its Block Elements, and the pieces of a tall bracket or
-#: integral, each a range of code points, both ends included.
-JOINING = ((0x2500, 0x257F), (0x2580, 0x259F), (0x2320, 0x2321), (0x239B, 0x23B3))
 
 #: The check of letters across lines, with its reach (DEC-053 point 5, DEC-063 point 1).
 LETTERS_CHECK = SceneCheck(
@@ -115,12 +112,6 @@ _EXACT = 1e-9
 #: How many stretches of its width a shape's segments are kept by, so that few are read at
 #: one point along it.
 _STRETCHES = 64
-
-
-def joins(character: str) -> bool:
-    """Whether `character` is one a font draws to join the next line's (`JOINING`)."""
-    point = ord(character)
-    return any(low <= point <= high for low, high in JOINING)
 
 
 @dataclass(frozen=True)
@@ -327,7 +318,7 @@ def _letters(
         ends = dict(zip(starts, [*starts[1:], len(piece)], strict=True))
         for glyph in glyphs:
             characters = piece[glyph.cluster : ends[glyph.cluster]]
-            if characters and all(joins(character) for character in characters):
+            if drawn_to_join(characters):
                 continue
             if font.drawn_otherwise(glyph.id):
                 otherwise.append(
