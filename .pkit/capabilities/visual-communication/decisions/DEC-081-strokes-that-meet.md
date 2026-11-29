@@ -1,7 +1,7 @@
 ---
 id: DEC-081
 title: Strokes drawn to join across lines are no cover where they meet
-status: proposed
+status: accepted
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
