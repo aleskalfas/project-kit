@@ -111,6 +111,7 @@ pkit:
         - .pkit/adapters/claude-code/README.md#what-the-merge-keeps-under-permissions
         - .pkit/capabilities/project-management/README.md#6-optional-enable-project-manager-as-the-default-claude-code-agent
         - .pkit/permissions/README.md#default-agent-subject-resolution
+        - .pkit/permissions/README.md#a-deny-holds-against-the-forms-of-its-command
         - .pkit/permissions/README.md#grants-and-verdicts
         - .pkit/permissions/README.md#the-read-only-text-filters-and-uv-run
         - .pkit/permissions/README.md#what-keeps-a-grant-from-allowing
@@ -181,7 +182,7 @@ Research is desk work on the field an idea's canvas lies in: its competitors and
 
 **What ships for it:** the agent `agents/business-researcher.md`; the commands `research open` and `research add` ("The research commands" below); the note's schema, `schemas/research-note.schema.json`; and the permission fragment, `permissions/`, whose privilege `lean-business:beyond-research-save` recognizes every shell segment but the researcher's save, and whose grant denies it to `agent:business-researcher`.
 
-**What holds the researcher.** Its grant gives the web tools, the shell and the tool that writes a whole file, and withholds every tool that reads, searches or edits a file, any connected server's tools and the tool that starts an agent. Its definition keeps its shell to `pkit lean research add <idea> --from <file>`, one plain line, and its document to lean-business's folder of the agent workspace. Where the project turned the permission hook on, the fragment's deny holds its shell there too: it binds on every other command, on that command with any other word, and on any redirection reading or writing a file ([lean-business:DEC-006-business-researcher] point 4). A deny is an interlock, not a boundary, and a session opened with `claude --agent business-researcher` may not be judged as `agent:business-researcher` ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)), so there its definition and its grant alone hold it.
+**What holds the researcher.** Its grant gives the web tools, the shell and the tool that writes a whole file, and withholds every tool that reads, searches or edits a file, any connected server's tools and the tool that starts an agent. Its definition keeps its shell to `pkit lean research add <idea> --from <file>`, one plain line, and its document to lean-business's folder of the agent workspace. Where the project turned the permission hook on, the fragment's deny holds its shell there too: it binds on every other command, on that command with any other word, and on any redirection reading or writing a file ([lean-business:DEC-006-business-researcher] point 4). A deny is an interlock, not a boundary ([the permission model, "A deny holds against the forms of its command"](../../permissions/README.md#a-deny-holds-against-the-forms-of-its-command)), and a session opened with `claude --agent business-researcher` may not be judged as `agent:business-researcher` ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)), so there its definition and its grant alone hold it.
 
 **What to allow in advance,** so that a batch runs without a prompt:
 
