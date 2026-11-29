@@ -8,13 +8,14 @@
   cluster, the characters the renderer draws as one, holds characters drawn to join alone. So
   a stroke that carries a combining mark counts as a letter.
 - **A meet** (`met`). A pixel of a span's counted ink, hidden on the page, that the span's
-  own characters drawn to join and the line after's both draw, each as dark as its whole
-  line's letters drawn alone, where the line after's ink is not hidden wholly. A read counts
-  it as shown when it weighs a loss by its size, and reads islands on the page as it is
-  (DEC-081 points 1 and 2).
+  own characters drawn to join and the line after's both draw, the span's as dark as its own
+  letters drawn alone and the line after's as dark as all that line's letters drawn alone,
+  where the line after's ink is not hidden wholly. A read counts it as shown when it weighs a
+  loss by its size, and reads islands on the page as it is (DEC-081 points 1 and 2).
 - **Held to the page's drawing** (`held`). A draw of characters drawn to join that draws a
-  pixel darker than its line's letters drawn alone moved or changed a character, so the read
-  finds no meet in that span: the cautious side (DEC-081 point 2).
+  pixel darker than the letters of the same span, or of the line after, drawn alone draw it
+  moved or changed a character, so the read finds no meet in that span: the cautious side
+  (DEC-081 point 2).
 
 Each read gives it its draws as a darkness for each pixel of its counted ink, as `islands`
 takes them, drawn black on white, and how much of each pixel's ink the page drawn whole shows
@@ -72,9 +73,9 @@ def holds_one(said: str) -> bool:
 
 
 def held(drawn: Mapping[Pixel, int], letters: Mapping[Pixel, int]) -> bool:
-    """Whether a draw of a line's characters drawn to join, `drawn`, lies where the page draws
-    them: it draws no pixel darker than the same line's letters drawn alone, `letters`, draw it.
-    Each gives the darkness of each pixel of its counted ink."""
+    """Whether a draw of characters drawn to join, `drawn`, lies where the page draws them:
+    it draws no pixel darker than the letters of the same span, or of the line after, drawn
+    alone, `letters`, draw it. Each gives the darkness of each pixel of its counted ink."""
     return all(dark >= letters.get(pixel, ALL) for pixel, dark in drawn.items())
 
 
@@ -91,8 +92,8 @@ def met(
     and all its letters, each drawn alone; `after` and `after_letters` the line after's; each
     the darkness of each pixel of its counted ink. `after_shows` gives how much of the line
     after's ink the page drawn whole shows at each pixel, from 0, hidden wholly, to
-    `islands.ALL`. Where either draw of characters drawn to join is not `held` to its line's
-    letters, there is none."""
+    `islands.ALL`. Where either draw of characters drawn to join is not `held` to the letters of
+    the same span, or of the line after, there is none."""
     if not (held(own, own_letters) and held(after, after_letters)):
         return frozenset()
     return frozenset(
