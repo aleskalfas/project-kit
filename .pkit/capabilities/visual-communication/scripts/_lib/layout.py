@@ -140,12 +140,14 @@ DEC-012).
   or `cross-size` makes larger across than it asks for passes the rest on to the last part
   it draws, where that part places a component and gives no size across (`passed_on`).
   `colour` gives the items' default family, the family of each place (DEC-010 point 6): a
-  family's name, or a switch on an option of words, naming each word, whose each branch is
-  a family's name, null, no family from the pattern, or `:steps` (`STEPS`), an order's
-  steps. Under a word that gives the steps, place k of the n places the list draws takes
-  the step (k - 1) / (n - 1) of the way from the order's first end to its last, the first
-  end where it draws one (`colour_steps`, DEC-032 points 3 and 4), which paints as a
-  family: its fill and line are its colour, and its text the order's text. Under
+  family's name, which every place takes; a list of families' names, of which place k takes
+  the k-th, and a place past the last takes none from the pattern; or a switch on an option
+  of words, naming each word, whose each branch is either of those, null, no family from
+  the pattern, or `:steps` (`STEPS`), an order's steps. Under a word that gives the steps,
+  place k of the n places the list draws takes the step (k - 1) / (n - 1) of the way from
+  the order's first end to its last, the first end where it draws one (`colour_steps`,
+  DEC-032 points 3 and 4), which paints as a family: its fill and line are its colour, and
+  its text the order's text. Under
   foundations that declare no ends a place takes no step, which is stated at the piece's
   lock. The steps count a list's places as `:place` and `:places` do, so one list may take
   both. A part whose items are pages takes no `cross-size`. A part over a list of ties
@@ -1072,15 +1074,23 @@ def _steps_words(colour: Any) -> list[tuple[str, str]]:
 
 def _names_family(colour: Any, option: str, word: str) -> bool:
     """Whether a `repeat` part's `colour` may name a family for its places where `option`
-    takes `word`: a family's name does, and a switch on that option does where its branch
-    for the word names one; a switch on another option may, where any branch names one."""
+    takes `word`: a family's name or a list of them does, and a switch on that option does
+    where its branch for the word names one; a switch on another option may, where any
+    branch names one."""
     if not (isinstance(colour, Mapping) and SWITCH in colour):
-        return isinstance(colour, str) and colour != STEPS
+        return _family_given(colour)
     if colour[SWITCH] == option:
         branches = [colour.get(word)]
     else:
         branches = [branch for key, branch in colour.items() if key != SWITCH]
-    return any(isinstance(branch, str) and branch != STEPS for branch in branches)
+    return any(_family_given(branch) for branch in branches)
+
+
+def _family_given(value: Any) -> bool:
+    """Whether a `repeat` part's `colour`, or a branch of its switch, names a family for some
+    place: a family's name, or a list that holds one (DEC-010 point 6)."""
+    named = value if isinstance(value, list) else [value]
+    return any(isinstance(each, str) and each != STEPS for each in named)
 
 
 def _drawn_under(part: Part, option: str, word: str) -> bool:
@@ -2260,10 +2270,12 @@ class Component:
 
     def _read_place_colour(self, part: Part) -> None:
         """The family a `repeat` part gives each place of its list (DEC-010 point 6): a
-        family's name, or a switch on an option of words that names each word, whose each
-        branch is a family's name, `STEPS`, an order's steps, which only a word gives
-        (DEC-032 point 3), or null, no family from the pattern. None names an order, nor
-        one of its roles (point 6). The shape of a family's name is the schema's to judge."""
+        family's name, a list of them, one for each place in turn, or a switch on an option
+        of words that names each word, whose each branch is one of those, `STEPS`, an
+        order's steps, which only a word gives and which lies in its branch alone (DEC-032
+        point 3), or null, no family from the pattern. None names an order, nor one of its
+        roles (point 6). The shape of a family's name, and of a list, is the schema's to
+        judge."""
         where, value = f"parts.{part.name}.colour", part.spec["colour"]
         if not (isinstance(value, Mapping) and SWITCH in value):
             self._place_family(part, where, value, switched=False)
@@ -2283,7 +2295,7 @@ class Component:
                 self._shape(
                     f"{where}.{word}",
                     f"the branch `{word}` of the families of the places of `{part.name}` holds "
-                    f"a mapping: it names a family, `{STEPS}` or nothing",
+                    f"a mapping: it names a family, a list of them, `{STEPS}` or nothing",
                 )
                 branches[word] = None
         self._switched(
@@ -2295,8 +2307,12 @@ class Component:
 
     def _place_family(self, part: Part, where: str, value: Any, *, switched: bool) -> None:
         """What a `repeat` part gives its places, through its switch: `STEPS` in a branch of
-        a switch alone, or a family, which is no order (DEC-032 points 3 and 6)."""
-        if value != STEPS:
+        a switch alone, or a family, or a list of them, none of which is an order (DEC-010
+        point 6, DEC-032 points 3 and 6)."""
+        if isinstance(value, list):
+            for place, family in enumerate(value, start=1):
+                self._place_listed(part, f"{where}#{place}", family)
+        elif value != STEPS:
             self._family_named(
                 where,
                 value,
@@ -2310,6 +2326,25 @@ class Component:
                 "steps are a person's choice, by a word of an option, so `:steps` lies in a "
                 "branch of a switch on one",
             )
+
+    def _place_listed(self, part: Part, where: str, value: Any) -> None:
+        """One place's family in a list of them: a family, which is no order, and never
+        `STEPS`, which gives every place of a list a step, so it lies in a branch alone
+        (DEC-010 point 6, DEC-032 points 3 and 6)."""
+        if value == STEPS:
+            self._shape(
+                where,
+                f"the list `{part.name}` names `{STEPS}` among the families of its places: an "
+                "order's steps go to every place of a list, so `:steps` lies in a branch of a "
+                "switch alone",
+            )
+            return
+        self._family_named(
+            where,
+            value,
+            f"the list `{part.name}` gives a place the family",
+            f"a pattern gives a list's places an order's steps by `{STEPS}`, under a word",
+        )
 
     def _read_steps(self) -> None:
         """Each word that gives a list's places an order's steps names no family for any
@@ -4728,11 +4763,13 @@ class Instance:
     def _places(self, node: Node, count: int) -> list[tuple[str, str] | None]:
         """The family the part gives each of the `count` places its list draws, in turn, and
         where it comes from (DEC-010 point 6): the one its `colour` names, through its
-        switch; or, where the word its switch takes gives an order's steps, each place's
-        step, spread between the order's ends over the places drawn, every item counted,
-        one that names its own component included (DEC-032 points 3 and 4). None for each
-        where it names none, and where the foundations declare no ends, which is stated at
-        the piece's lock (point 7).
+        switch; where it names a list of families, the k-th for place k, and none for a
+        place past the last, whose item then takes its family as at a place the pattern
+        names none for, the list never starting again; or, where the word its switch takes
+        gives an order's steps, each place's step, spread between the order's ends over the
+        places drawn (DEC-032 points 3 and 4). Places count every item drawn, one that names
+        its own component included. None for each where it names none, and where the
+        foundations declare no ends, which is stated at the piece's lock (point 7).
 
         The switch is read once for the whole list, from this instance's options, and its
         branch serves every place. That holds since the switch takes an option of words
@@ -4741,6 +4778,12 @@ class Instance:
         part = node.part
         _, value, chosen = self.pick(f"parts.{part.name}.colour", part.spec.get("colour"))
         source = source_of_choice(chosen) if chosen else f"default:{self.component.use}"
+        if isinstance(value, list):
+            named = [
+                (family, source) if isinstance(family, str) and family and family != STEPS else None
+                for family in value[:count]
+            ]
+            return named + [None] * (count - len(named))
         if value != STEPS:
             return [(value, source) if isinstance(value, str) and value else None] * count
         order = self.ctx.order()
