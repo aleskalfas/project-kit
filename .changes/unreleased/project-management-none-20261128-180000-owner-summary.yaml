@@ -1,0 +1,16 @@
+component: project-management
+kind: none
+body: >
+  Internal. DEC-086, accepted by the maintainer (#3570), decides that in a
+  project with a topology of seats, where the topology records where owner
+  summaries live, on a seat's label or in a block of the description, the
+  listings read each issue's owner from that summary, which pkit writes at
+  each change of owner, save the listing of seats where it names the Tasks
+  in Review a released seat left. Whatever allows or refuses a write on
+  one issue still folds that issue's whole comment log and never decides
+  from the summary,
+  and the lower claim number still breaks a tie. It overturns DEC-043 and
+  DEC-059 in part and refines DEC-059 in place; ADR-108 says how the code
+  builds it, overturning ADR-041 and ADR-071 in part. Nothing is built
+  until its build (#3577), which declares its own changeset, so no surface
+  moves here.

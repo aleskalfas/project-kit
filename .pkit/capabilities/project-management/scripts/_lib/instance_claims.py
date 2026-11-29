@@ -29,10 +29,12 @@ no issue and is guarded by nothing. A claim names the seat, its number and the
 clone's key, in the audit-log facility's stamp (point 9). It counts only while
 that clone holds that seat, and only where the clone made it after its current
 take of the seat, judged when it is read. So a seat's release frees its clone's
-claims for good, with no write, even where the same clone takes the seat again
-(point 5). A planner's seat files with no owner, so its work enters the shared
-pool, and every other seat claims at filing; a worker claims at ``start-work``
-(point 7). Renewal, lapse and parking
+claims, with no write, even where the same clone takes the seat again (point
+5), while the counted events of the seat's state issue stand (ADR-041 point 7).
+A planner's seat files with no owner, so its work enters the shared
+pool, and a lead's seat files with no owner the work it leaves to its workers
+([project-management:DEC-081-delegation-between-seats] point 3). Every other
+filing claims at filing; a worker claims at ``start-work`` (point 7). Renewal, lapse and parking
 are not built yet. The reading carries the pools the topology declares, and
 the seat the pools it serves ([project-management:DEC-061-pools-of-workers]
 point 1). Where this code cannot read the topology in full, the reading
@@ -57,6 +59,13 @@ built by ``_lib/instance_ownership`` and nowhere else (ADR-041 point 3). Owners
 are read only through the seam's fold, ``resolve_owner`` (ADR-041 point 1). This
 module decides when each write fires and what a result means: the failure
 posture ADR-041 point 5 leaves to the caller.
+
+**Each fold reads the whole log** (ADR-041 point 1). A read of an issue takes
+its assignees, labels and body in one call, and its comment log through the
+seam's reader, paged to its end. A log that cannot be read whole is a read that
+failed, never a fold of the comments read so far, which could miss a later
+claim. So the guard refuses, the claim and the release fail, the move back from
+In Progress refuses, and the shared pool skips the issue.
 
 **The claim re-reads.** A claim writes its marker, reads the issue again and
 folds it. Where another instance claimed in the same instant, both markers are
@@ -103,6 +112,20 @@ that claims nothing, or keeps or refuses on a claim that may be this clone's
 own, says pkit cannot tell, and why, through ``membership.format_unresolved``.
 What each function writes, and decides, is as before.
 
+**A credential that names no user's account** (DEC-076 point 4). Under an
+App installation's token, a workflow's own token, or a credential GitHub gives
+no answer for, a clone takes no part in instance ownership on issues of work,
+whatever id it holds: none of its claims would count, since a claim counts
+only from the assignee's account (DEC-043 point 3), and a label it wrote would
+read as a claim of the person's own clone of its number. So :func:`this_clone`
+gives such a clone as one that only reads (``Clone.reads_only``): it claims
+nothing and releases nothing, and the clash guard reads the owner for it,
+refusing a Task any instance owns. Under an unresolved identity, a clone that
+holds an instance id, or took a seat, refuses instead, since a second run, once
+GitHub answers, tells whether its claim would count (:class:`Unconfirmed`).
+In a project with a topology, such a clone holds no seat that builds (DEC-076
+point 6); a planner's seat it took stands, and files with no owner.
+
 **The mirror.** In ``comment`` mode each claim and release regenerates the owner
 mirror from the fold, before the provenance footer, through
 ``provenance.stamp`` (ADR-037). The mirror is derived, so a failed write of it is
@@ -141,9 +164,10 @@ from _lib.membership import format_unresolved
 #: point 2), relative to the capability root.
 SETTINGS_RELATIVE = "project/instance-ownership.yaml"
 
-#: The fields one read of an issue takes: who it is assigned to, its labels, its
-#: comments (the event log) and its body (the mirror's home).
-VIEW_FIELDS = "assignees,labels,comments,body"
+#: The fields a read of an issue takes beside its comment log: who it is
+#: assigned to, its labels and its body (the mirror's home). The log, the event
+#: log a fold reads, is read whole through the shared reader (ADR-041 point 1).
+VIEW_FIELDS = "assignees,labels,body"
 
 # Outcomes. A claim ends CLAIMED, HELD, ELSEWHERE, NOT_CLAIMED, LOST or FAILED; a
 # release ends RELEASED, NOTHING, NOT_RELEASED or FAILED.
@@ -208,6 +232,28 @@ class Topology:
 
 
 @dataclass(frozen=True)
+class Credential:
+    """What instance ownership reads of the credential (DEC-076 point 4):
+    whether GitHub answered that it acts as a user's account, and, where it did
+    not, whether GitHub gave no answer at all, an unresolved identity."""
+
+    names_user: bool = True
+    unresolved: bool = False
+
+
+def credential_of(invoker: Any) -> Credential:
+    """The credential an identity (``membership.Identity``) was resolved under."""
+    return Credential(
+        names_user=bool(getattr(invoker, "names_user", True)),
+        unresolved=bool(getattr(invoker, "unresolved", False)),
+    )
+
+
+#: The number a clone that only reads carries: no instance has it.
+NO_INSTANCE = 0
+
+
+@dataclass(frozen=True)
 class Clone:
     """This clone, as instance ownership sees it: its instance number, the
     substrate the adopter selected, its GitHub account and its capability root
@@ -229,15 +275,33 @@ class Clone:
     refusal: str | None = None
     #: Why ``login`` could not be resolved, where it could not (#3162).
     login_cause: str | None = None
+    #: A clone under a credential that names no user's account, which takes no
+    #: part in instance ownership on issues of work: it claims and releases
+    #: nothing, and the clash guard reads the owner for it (DEC-076 point 4).
+    reads_only: bool = False
+    #: A clone that only reads, holds no instance id or seat, and lies in a
+    #: project with no topology: it says nothing of instance ownership, which
+    #: the project may not use, and only its clash guard acts.
+    quiet: bool = False
 
     @property
     def files_unowned(self) -> bool:
         """A planner files with no owner, so its work enters the shared pool
-        (DEC-059 point 7). Every other seat owns what it files."""
+        (DEC-059 point 7). Every other seat owns what it files, save what a lead
+        leaves to its workers (:attr:`files_for_workers`)."""
         return self.seat is not None and self.seat.role == PLANNER
+
+    @property
+    def files_for_workers(self) -> bool:
+        """A lead files with no owner the work it leaves to its workers, so the
+        work becomes ready for them, and owns what it files for itself to build
+        (DEC-081 point 3). Which is which is the lead's to say at each filing."""
+        return self.seat is not None and self.seat.role == LEAD
 
     def named(self) -> str:
         """How a line names this clone: its instance, and its seat where it holds one."""
+        if self.reads_only and self.seat is None:
+            return "a clone under a credential that names no user's account"
         if self.seat is None:
             return f"instance {self.instance}"
         return f"seat {self.seat.name}, instance {self.instance}"
@@ -289,8 +353,10 @@ class Unreleasable:
 
 def say(result: Result) -> None:
     """Print a result: its line on standard output, or on standard error where
-    it is a warning, and each note on standard error."""
-    print(result.line, file=sys.stderr if result.warning else sys.stdout)
+    it is a warning, and each note on standard error. A quiet clone's result
+    has no line, and prints none."""
+    if result.line:
+        print(result.line, file=sys.stderr if result.warning else sys.stdout)
     for note in result.notes:
         print(note, file=sys.stderr)
 
@@ -325,6 +391,7 @@ def this_clone(
     *,
     dry_run: bool = False,
     login_cause: str | None = None,
+    credential: Credential | None = None,
 ) -> Clone | None:
     """This clone, or ``None`` when it takes no part in instance ownership.
 
@@ -336,7 +403,21 @@ def this_clone(
     substrate selector is read only then. Raises :class:`Unconfirmed` where the
     clone took a seat and the seat cannot be confirmed; ``dry_run`` releases no
     retired seat (:func:`confirm_seat`). ``login_cause`` is why ``login`` could
-    not be resolved, where it could not (#3162)."""
+    not be resolved, where it could not (#3162).
+
+    ``credential`` is what the identity was resolved under. Where it names no
+    user's account, the clone only reads, whatever id it holds, and under an
+    unresolved identity a clone that holds an id or took a seat raises
+    :class:`Unconfirmed` (DEC-076 point 4, :func:`no_user_clone`)."""
+    if credential is not None and not credential.names_user:
+        return no_user_clone(
+            capability_root,
+            login,
+            config or {},
+            credential,
+            dry_run=dry_run,
+            login_cause=login_cause,
+        )
     if read_instance_id(capability_root) is None and read_seat_hint(capability_root) is None:
         return None
     reading = read_topology(
@@ -345,6 +426,63 @@ def this_clone(
     if reading is not None:
         return seat_clone(reading, capability_root, login)
     return numbered_clone(capability_root, login, login_cause)
+
+
+def no_user_clone(
+    capability_root: Path,
+    login: str | None,
+    config: dict,
+    credential: Credential,
+    *,
+    dry_run: bool = False,
+    login_cause: str | None = None,
+) -> Clone:
+    """This clone under a credential that names no user's account (DEC-076
+    points 4 and 6): one that only reads, whatever id it holds.
+
+    Under an unresolved identity, a clone that holds an instance id, or took a
+    seat, raises :class:`Unconfirmed`: it means to claim what it acts on, and
+    whether its claim would count cannot be told until GitHub answers. In a
+    project with a topology, a seat the clone took is confirmed as any is, and
+    only a planner's seat stands; the clone that only reads carries each seat's
+    holder, so the clash guard judges claims as a seat's clone does."""
+    holds = read_instance_id(capability_root) is not None
+    hint = read_seat_hint(capability_root)
+    if credential.unresolved and (holds or hint is not None):
+        what = "took a seat" if hint is not None else "holds an instance id"
+        raise Unconfirmed(
+            f"{format_unresolved(login_cause)}, and this clone {what}. Under an unresolved "
+            "identity a clone that means to claim acts as no instance, since whether its "
+            "claim would count cannot be told; run this again once GitHub answers "
+            "(DEC-076 point 4)."
+        )
+    reading = read_topology(
+        capability_root, config, login=login, login_cause=login_cause, dry_run=dry_run
+    )
+    if reading is not None and reading.seat is not None:
+        if reading.seat.role != PLANNER:
+            raise Unconfirmed(
+                f"this clone holds the seat {reading.seat.name}, a {reading.seat.role}'s, and "
+                "a clone under a credential that names no user's account holds no seat that "
+                "builds, since none of its claims on a Task would count (DEC-076 point 6). "
+                "Release the seat (`pkit pm release-seat`)."
+            )
+        clone = seat_clone(reading, capability_root, login)
+        if clone is not None:
+            return clone
+    substrate = ownership.resolve_substrate(_read_settings(capability_root))
+    return Clone(
+        NO_INSTANCE,
+        substrate,
+        None,
+        capability_root,
+        holders=reading.holders if reading is not None else None,
+        pools=reading.pools if reading is not None else None,
+        refusal=reading.refusal if reading is not None else None,
+        login_cause=login_cause,
+        reads_only=True,
+        quiet=reading is None and not holds and hint is None,
+    )
 
 
 def seat_clone(reading: Topology, capability_root: Path, login: str | None) -> Clone | None:
@@ -612,16 +750,27 @@ def _read_settings(capability_root: Path) -> dict[str, Any] | None:
 # ---- the plan lines a dry run and a summary print ----------------------
 
 
-def claim_plan(clone: Clone, assignee: str | None = None, *, filing: bool = False) -> str:
+def claim_plan(
+    clone: Clone, assignee: str | None = None, *, filing: bool = False, for_workers: bool = False
+) -> str:
     """What a claim will do, for a pre-flight summary. ``assignee`` is the
     account an issue being filed is assigned to, where it is known, and
-    ``filing`` says the claim is the one at filing. Where pkit cannot tell this
-    clone's account, :func:`claim` claims nothing, and the plan says why (#3162)."""
+    ``filing`` says the claim is the one at filing. ``for_workers`` says a
+    lead's seat files the issue for its workers (DEC-081 point 3). Where pkit
+    cannot tell this clone's account, :func:`claim` claims nothing, and the plan
+    says why (#3162)."""
     if filing and clone.files_unowned:
         return (
             f"not claimed: {clone.named()} is a planner's seat, which files with no owner, "
             "so the issue enters the shared pool"
         )
+    if filing and for_workers and clone.files_for_workers:
+        return (
+            f"not claimed: {clone.named()} is a lead's seat, which files with no owner the work "
+            "it leaves to its workers, so the issue becomes ready for them"
+        )
+    if clone.reads_only:
+        return f"not claimed: {_reads_only_clause()}"
     if not clone.login:
         return f"not claimed: {format_unresolved(clone.login_cause)}"
     if assignee is not None and assignee != clone.login:
@@ -631,16 +780,36 @@ def claim_plan(clone: Clone, assignee: str | None = None, *, filing: bool = Fals
     return f"claimed for {clone.named()} ({clone.substrate} substrate)"
 
 
-def claims_at_filing(clone: Clone, assignee: str | None) -> bool:
+def claims_at_filing(clone: Clone, assignee: str | None, *, for_workers: bool = False) -> bool:
     """Whether ``create-issue`` claims what it files: for this clone's own
-    account, and not from a planner's seat (DEC-035 points 3 and 5, DEC-059
-    point 7)."""
-    return assignee == clone.login and not clone.files_unowned
+    account, not from a planner's seat, and not what a lead's seat files for its
+    workers (DEC-035 points 3 and 5, DEC-059 point 7, DEC-081 point 3)."""
+    if for_workers and clone.files_for_workers:
+        return False
+    return assignee == clone.login and not clone.files_unowned and not clone.reads_only
+
+
+def for_workers_refusal(clone: Clone | None) -> str | None:
+    """Why this clone may not file for its workers, or None where it may: only a
+    lead's seat leaves work to its workers so, and a planner's seat files all its
+    work with no owner already (DEC-059 point 7, DEC-081 point 3)."""
+    if clone is not None and (clone.files_for_workers or clone.files_unowned):
+        return None
+    if clone is None or clone.seat is None:
+        held = "this clone holds no seat of a topology"
+    else:
+        held = f"{clone.named()} is a {clone.seat.role}'s seat"
+    return (
+        f"--for-workers files with no owner the work a lead's seat leaves to its workers, "
+        f"and {held}"
+    )
 
 
 def release_plan(clone: Clone, *, when: str = "on close") -> str:
     """What a release will do, for a pre-flight summary. ``when`` says what
     releases: the close, or the move back from In Progress (DEC-006)."""
+    if clone.reads_only:
+        return f"not released: {_reads_only_clause()}"
     return f"released {when} (this clone is {clone.named()}, {clone.substrate} substrate)"
 
 
@@ -658,12 +827,16 @@ def claim(issue_number: int, clone: Clone, config: dict, *, run: Run | None = No
     happened."""
     gh = run or _runner(config)
     n = issue_number
+    if clone.reads_only:
+        why = _reads_only_clause()
+        line = "" if clone.quiet else f"[note] ownership: #{n} is not claimed: {why}."
+        return Result(NOT_CLAIMED, line)
     if not clone.login:
         cannot_tell = format_unresolved(clone.login_cause)
         return Result(NOT_CLAIMED, f"[note] ownership: #{n} is not claimed: {cannot_tell}.")
-    issue = _read(gh, n)
+    issue, unread = _read(gh, n)
     if issue is None:
-        return Result(FAILED, f"[warn] ownership: #{n} could not be read, so it is not claimed.")
+        return Result(FAILED, f"[warn] ownership: {unread}, so it is not claimed.")
     assignees = _assignees(issue)
     if clone.login not in assignees:
         who = ", ".join(f"@{a}" for a in assignees) or "nobody"
@@ -695,7 +868,7 @@ def claim(issue_number: int, clone: Clone, config: dict, *, run: Run | None = No
         failure = _write_claim(gh, n, clone)
         if failure is not None:
             return Result(FAILED, f"[warn] ownership: the claim on #{n} failed: {failure}")
-        issue = _read(gh, n)
+        issue, _unread = _read(gh, n)
         if issue is None:
             return Result(
                 FAILED,
@@ -787,7 +960,7 @@ def _back_off(
             winner=winner,
             notes=tuple(notes),
         )
-    issue = _read(gh, n)
+    issue, _unread = _read(gh, n)
     if issue is not None:
         notes.extend(_mirror(gh, n, clone, issue, clone.login))
     return Result(
@@ -810,7 +983,6 @@ def guard(
     verb: str,
     flag: str,
     bypass: str | None,
-    invoker: Any,
     dry_run: bool = False,
     run: Run | None = None,
 ) -> Guard:
@@ -820,19 +992,20 @@ def guard(
     The owner is read through the seam's fold. An issue no claim holds, or one
     this clone holds, passes. In a project with a topology a claim that does not
     count is no claim, and a claim the fold cannot judge refuses as one that
-    counts (ADR-041 point 5). An issue that cannot be read refuses too, since
-    whose it is cannot be told. A bypass posts its audit comment before the
-    command writes, once however many commands of one act post it, and a dry run
-    posts none. ``flag`` is the command's spelling of the bypass (DEC-046).
+    counts (ADR-041 point 5). An issue that cannot be read, or whose comment log
+    cannot be read whole, refuses as such a claim does, since whose it is cannot
+    be told. A bypass posts its audit comment before the command writes, once
+    however many commands of one act post it, and a dry run posts none. ``flag``
+    is the command's spelling of the bypass (DEC-046).
     Where pkit cannot tell this clone's account, an instance of this clone's
     number may be its own, and the refusal says pkit cannot tell, and why
     (#3162); the audit comment a bypass posts is worded as before."""
     gh = run or _runner(config)
     n = issue_number
-    issue = _read(gh, n)
+    issue, unread = _read(gh, n)
     cannot_tell = ""
     if issue is None:
-        why = f"#{n} could not be read, so whose it is cannot be told"
+        why = f"{unread}, so whose it is cannot be told"
     else:
         assignees = _assignees(issue)
         account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
@@ -862,7 +1035,7 @@ def guard(
         )
     key = audit.audit_key(GUARD_AUDIT_WRITER, str(n), why, me, reason)
     body = (
-        f"{audit.render_audit_comment(clone.capability_root, invoker, reason)}\n\n"
+        f"{audit.render_audit_comment(clone.capability_root, reason)}\n\n"
         f"The clash guard was bypassed: {why}, and this clone, {me}, acted on it "
         f"(DEC-035 point 6).\n\n{key}"
     )
@@ -887,9 +1060,10 @@ def read_owner(
 ) -> ownership.OwnershipResolution | None:
     """The issue's owners, folded by the seam as the clash guard folds them:
     the markers of this clone's account where it is an assignee, else of the
-    first assignee. None where the issue could not be read. Writes nothing."""
+    first assignee. None where the issue, or its whole comment log, could not be
+    read. Writes nothing."""
     gh = run or _runner(config)
-    issue = _read(gh, issue_number)
+    issue, _unread = _read(gh, issue_number)
     if issue is None:
         return None
     assignees = _assignees(issue)
@@ -924,12 +1098,17 @@ def release(
     project with a topology the log's claims are judged against the seats'
     holders, as the claim and the guard judge them: a claim that counts, or one
     that cannot be judged, is released, and a void claim is no owner to release.
-    In ``comment`` mode it then regenerates the owner mirror."""
+    In ``comment`` mode it then regenerates the owner mirror. A clone that only
+    reads releases nothing (DEC-076 point 4)."""
     gh = run or _runner(config)
     n = issue_number
-    issue = _read(gh, n)
+    if clone.reads_only:
+        why = _reads_only_clause()
+        line = "" if clone.quiet else f"[note] ownership: #{n} is not released: {why}."
+        return Result(NOT_RELEASED, line)
+    issue, unread = _read(gh, n)
     if issue is None:
-        return Result(FAILED, f"[warn] ownership: #{n} could not be read, so it is not released.")
+        return Result(FAILED, f"[warn] ownership: {unread}, so it is not released.")
     assignees = _assignees(issue)
     account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
     logged = ownership.resolve_owner(
@@ -962,7 +1141,7 @@ def release(
     released = sorted((set() if kept else set(logged)) | set(labelled))
     notes: list[str] = []
     if clone.substrate == "comment":
-        reread = _read(gh, n)
+        reread, _unread = _read(gh, n)
         if reread is not None:
             notes.extend(_mirror(gh, n, clone, reread, account))
     if failures:
@@ -1006,22 +1185,22 @@ def cannot_release(
     takes no part in instance ownership (``clone`` is None), since such a clone
     touches no marker (DEC-035 point 1). So is a claim on the comment log made
     under another account, since the fold trusts no other author (DEC-043 point
-    3). An issue that cannot be read refuses too, since whose it is cannot be
-    told. ``login`` is the invoker's account, read where ``clone`` is None.
-    Writes nothing."""
+    3). An issue that cannot be read, or whose comment log cannot be read whole,
+    refuses too, since whose it is cannot be told. ``login`` is the invoker's
+    account, read where ``clone`` is None. Writes nothing."""
     gh = run or _runner(config)
     n = issue_number
-    issue = _read(gh, n)
+    issue, unread = _read(gh, n)
     if issue is None:
         return Unreleasable(
-            f"#{n} could not be read, so whose it is cannot be told",
+            f"{unread}, so whose it is cannot be told",
             "run this again once the issue can be read",
         )
     assignees = _assignees(issue)
     me = clone.login if clone is not None else login
     account = me if me in assignees else (assignees[0] if assignees else None)
     whose = f" of @{account}" if account else ""
-    if clone is not None:
+    if clone is not None and not clone.reads_only:
         logged = _logged(issue, account, clone.holders)
         if not logged.claimants or account == clone.login:
             return None
@@ -1035,9 +1214,15 @@ def cannot_release(
     owned = _owned_with_no_clone(issue, account, capability_root, config, login)
     if not owned:
         return None
+    why = (
+        "a clone under a credential that names no user's account takes no part in instance "
+        "ownership, so it releases no claim (DEC-076 point 4)"
+        if clone is not None
+        else "this clone takes no part in instance ownership, so it releases no claim "
+        "(DEC-035 point 1)"
+    )
     return Unreleasable(
-        f"#{n} is owned by {owned}{whose}, and this clone takes no part in instance "
-        "ownership, so it releases no claim (DEC-035 point 1)",
+        f"#{n} is owned by {owned}{whose}, and {why}",
         "run this from the owner's clone, or once the owner released it",
     )
 
@@ -1094,6 +1279,14 @@ def _owned_with_no_clone(
 
 
 # ---- shared steps -------------------------------------------------------------
+
+
+def _reads_only_clause() -> str:
+    """Why a clone that only reads claims and releases nothing (DEC-076 point 4)."""
+    return (
+        "a clone under a credential that names no user's account takes no part in "
+        "instance ownership, since none of its claims would count (DEC-076 point 4)"
+    )
 
 
 def _owner(resolution: ownership.OwnershipResolution, instance: int) -> str:
@@ -1193,16 +1386,27 @@ def _resolve(issue: dict, account: str | None, clone: Clone) -> ownership.Owners
     )
 
 
-def _read(gh: Run, n: int) -> dict | None:
-    """One read of the issue, or None when it failed."""
+def _read(gh: Run, n: int) -> tuple[dict | None, str]:
+    """One read of the issue for a fold, or None and why it failed.
+
+    The assignees, labels and body come in one call, and the comment log
+    through the seam's reader, paged to its end (ADR-041 point 1). The issue's
+    comments are the log's. A log that cannot be read whole fails the read,
+    since a fold of the comments read so far could miss a later claim."""
+    unread = f"#{n} could not be read"
     proc = gh(["gh", "issue", "view", str(n), "--json", VIEW_FIELDS])
     if not _ok(proc):
-        return None
+        return None, unread
     try:
         data = json.loads(getattr(proc, "stdout", "") or "")
     except (TypeError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+        return None, unread
+    if not isinstance(data, dict):
+        return None, unread
+    log = ownership.read_log(n, gh)
+    if not log.complete:
+        return None, f"#{n}'s comment log could not be read whole ({log.cause})"
+    return {**data, "comments": list(log.comments)}, ""
 
 
 def _assignees(issue: dict) -> list[str]:
@@ -1217,8 +1421,9 @@ def _labels(issue: dict) -> list[Any]:
     return list(issue.get("labels") or [])
 
 
-def _comments(issue: dict) -> list[dict]:
-    return [c for c in issue.get("comments") or [] if isinstance(c, dict)]
+def _comments(issue: dict) -> list[Any]:
+    """The issue's comment log, as the shared reader read it whole."""
+    return list(issue.get("comments") or [])
 
 
 def _ok(proc: Any) -> bool:

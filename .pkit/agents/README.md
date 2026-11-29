@@ -380,6 +380,9 @@ Every category a definition names resolves through the overlay, at the top level
 - **In a required channel,** `owns`, `needs`, `answers`, `reads.paths` or `reads.records`, the deploy skips the agent, loudly, and deploys the rest.
 - **Only in `reads.patterns`,** an optional read: the deploy drops the item, and deploys the agent anyway, as a generalist working without that corpus. A category named in both channels is required: the required reference wins.
 - **A bare key,** `category:` with no value, is undefined. An explicit empty list, `category: []`, resolves to no path. A bare optional key still deploys its agent, with a warning, since it is usually a stub left unfilled.
+- **An override** defines a category for its own agent alone. A bare key there leaves the category undefined for that agent, whatever the top level gives.
+
+`pkit agents`, `pkit agents reconcile` and `pkit agents adopt` read a category as undefined wherever the deploy does.
 
 ### Write-carrying categories
 
@@ -445,12 +448,21 @@ Three commands diagnose and repair the overlay, each described below (COR-013). 
 
 It also asks the query of each line still as written ("A capability's write categories" above). Where the answer differs, it shows the line, the answer and `pkit agents reconcile`. Where there is no answer, it says why.
 
+**Each hint acts.** Under a skipped agent, each hint names a command that acts on the category where it is undefined:
+
+- **A key given with no value** takes, by its category:
+  - **One with a conventional folder:** `adopt`, which fills the key.
+  - **A write-carrying category:** `reconcile --write`, which writes the empty list on the key, so the agent deploys inert.
+  - **A capability's write category the agent owns:** `reconcile --write` or `adopt`, which write its default on the key.
+  - **Any other:** the hint sends the person to the key's paths, since `reconcile --write` adds no stub beside a key.
+- **A bare key in an agent's own override** is named as `overrides.<agent>.<category>`, with neither `adopt` nor `reconcile`. Neither command writes into an override, and the override wins over the top level.
+
 #### `pkit agents adopt <agent> [--yes]`
 
 `pkit agents adopt` fills each undefined category of the agent that has a conventional folder, in one command. It writes each write category the agent owns too, from its default ("A capability's write categories" above):
 
 1. It creates the folder if absent, with a seed README on its purpose. A folder that exists but holds nothing gets the README too.
-2. It writes the category into the overlay, uncommented, with that path, and never over a value the project set.
+2. It writes the category into the overlay, uncommented, with that path, and never over a value the project set. A key given with no value takes the path on its own line.
 3. It runs the adapter's deploy, so the agent lands in `.claude/agents/` at once.
 
 **What it asks.** A category recorded over a folder that already holds documents, any entry at all, puts them within reach of every agent that names the category. They may read them, or write them where the category grants that. So it takes consent ([COR-049](../decisions/core/COR-049-documentation-roots.md) point 5):
@@ -468,22 +480,27 @@ It also asks the query of each line still as written ("A capability's write cate
 
 - an unknown agent
 - an agent that names no overlay category
-- a required category with no conventional folder, for which it names `reconcile`
+- a required category with no conventional folder, for which it names `reconcile`, or the key to set where the key is there with no value
+- a required category the agent's own override leaves bare, for which it names that key and writes nothing, since the override wins
 - a write-carrying category, where the refusal is structural and says so: core cannot enumerate the project's paths, so `adopt` has nothing to create
 - a capability's write category whose query gives no answer, or whose answer is refused, for which it names why and writes nothing
 
-An optional category with no conventional folder is no prerequisite: `adopt` leaves it undefined, names it as optional, and deploys the agent.
+An optional category with no conventional folder is no prerequisite: `adopt` leaves it undefined, names it as optional, and deploys the agent. It does the same where the agent's own override leaves an optional category bare.
 
 #### `pkit agents reconcile [--write]`
 
-`pkit agents reconcile` surfaces each category a definition names and the overlay leaves undefined into `overlay.yaml`. It is a dry run by default, and `--write` writes. A capability's write category comes first, and is written or moved from its default ("A capability's write categories" above). Every other missing category takes one of six states, through detect-then-fill logic:
+`pkit agents reconcile` surfaces each category a definition names and the overlay leaves undefined into `overlay.yaml`. It is a dry run by default, and `--write` writes. A capability's write category comes first, and is written or moved from its default ("A capability's write categories" above).
 
-1. **Missing and write-carrying:** written uncommented as `<category>: []`. The agent then deploys inert rather than being skipped, as on a fresh install. The project names real paths when ready.
-2. **Missing, with its conventional folder present:** written uncommented with that path, so the next sync deploys the agent with no manual step. Examples are `architecture-docs` with `docs/architecture/`, and `adr-records` with `docs/architecture/decisions/`.
-3. **Missing, only an optional read, with no conventional folder:** a commented stub is appended, framed as an optional read. The agent deploys without it, so uncomment it only to give the agent the project's corpus, never as a prerequisite.
-4. **Missing, required, with no conventional folder:** a commented stub is appended, such as `# architecture-docs:`, with `<path/relative/to/project/root>` guidance. The agent stays skipped until a path is set and sync runs, or until `adopt` creates the conventional folder.
-5. **A commented stub already there:** nothing is appended again, and the guidance splits by channel. A required stub is reported as action needed, since the agent is skipped until a path is set or `adopt` creates the conventional layout. An optional stub gets the same guidance framed as optional, since the agent deploys already.
-6. **Defined,** with paths or an explicit `[]`: nothing is written, and no value the project set is overwritten.
+A category is *missing* where a value at the top level would reach an agent that lacks it. Its top-level key is absent, or there with no value. A category defined only in one agent's override is missing for the other agents. Every other category takes one of these states, through detect-then-fill logic:
+
+1. **Missing and write-carrying:** written uncommented as `<category>: []`. The agent then deploys inert rather than being skipped, as on a fresh install. The project names real paths when ready. A key given with no value takes the empty list on its own line.
+2. **Missing, with its conventional folder present:** written uncommented with that path, so the next sync deploys the agent with no manual step. Examples are `architecture-docs` with `docs/architecture/`, and `adr-records` with `docs/architecture/decisions/`. A key given with no value takes the path on its own line.
+3. **A key given with no value, with neither fill:** nothing is written, since a stub beside the key adds nothing. The command lists the key, marks an optional one as optional, and says to set the key's paths. Where the category has a conventional folder, it names `adopt` too, which creates the folder and fills the key.
+4. **Key absent, only an optional read, with no conventional folder:** a commented stub is appended, framed as an optional read. The agent deploys without it, so uncomment it only to give the agent the project's corpus, never as a prerequisite.
+5. **Key absent, required, with no conventional folder:** a commented stub is appended, such as `# architecture-docs:`, with `<path/relative/to/project/root>` guidance. The agent stays skipped until a path is set and sync runs, or until `adopt` creates the conventional folder.
+6. **Key absent, with a commented stub already there:** nothing is appended again, and the guidance splits by channel. A required stub is reported as action needed, since the agent is skipped until a path is set or `adopt` creates the conventional layout. An optional stub gets the same guidance framed as optional, since the agent deploys already.
+7. **A bare key in an agent's own override:** listed as `overrides.<agent>.<category>`, and nothing is written into an override. The override wins over the top level for its agent, so no value recorded there reaches the agent. Set the key's paths, or remove the key so the top level reaches the agent.
+8. **Defined** for every agent that names it, with paths or an explicit `[]`: nothing is written, and no value the project set is overwritten. Only then does the command report the overlay complete.
 
 More of `reconcile`:
 

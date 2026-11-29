@@ -1,0 +1,14 @@
+component: backbone
+kind: patch
+custom:
+  category: Changed
+body: >
+  A command that reads files at a commit no longer starts a `git` process for
+  each file it reads: the commit's files are read through one, and its file
+  list is read once in a run, however often the command reads that commit.
+  The friction readings look up a record's file once for every anchor that
+  names it, and the agents overlay is parsed once for each text it holds. On
+  project-kit's own tree, `pkit friction artefacts --at` the default branch
+  took about a seventh of its earlier wall time. `pkit status`, the change check, the
+  rule-set readings and the capabilities' fillers that read through them gain
+  too. No command's output or options change.

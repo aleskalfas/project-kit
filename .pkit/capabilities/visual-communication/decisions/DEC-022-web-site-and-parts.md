@@ -85,6 +85,7 @@ Its content is in no other point.
 - **Text drawn to nothing** is checked on the whole page once, never band by band (DEC-015 point 3). So a text in an overlap, or across a cut, is reported once.
 - **On either route.** The step cuts what either tool draws: the tool that draws the SVG renderer's pages, and the browser that draws the HTML renderer's ([visual-communication:DEC-020-html-page-drawing] point 5).
 - **Read whole.** The report lists each page's bands in order. The reviewer reads every band of a page before it reports on that page, and its report names the bands it read.
+- **The first screen** (refinement per [visual-communication:DEC-080-readers-first-screen] point 4). A page taller than its screen at the size drawn, as that record defines a page's screen, is drawn too as its first screen, a strip from its top as tall as its screen.
 - **Height alone.** Bands cut a page's height. A page too wide for one image whose smallest text reads is drawn as wide as the command allows, and the report says that its smallest text may not read.
 - **Which sizes.** The step draws the combination DEC-015 point 5 sets by default, so a session names the other sizes. The reviewer's agent file, and the skill that guides building a piece, have a session name each size the piece names, a phone's among them.
 - **No limit on height.** Neither a skill nor a check limits how tall a page may be. A page past the largest page a format holds, such as a PDF page, is that renderer's to draw otherwise or refuse, and it reports the loss (DEC-001 point 2).
@@ -191,8 +192,8 @@ A page alone, such as the figure, can be placed in a slide, and a site cannot. S
   - **A site shown inside a slide,** which point 1 refuses. A slide shows a picture of the page instead, given as a picture file, which does not follow the site ([visual-communication:DEC-025-picture-files], Implications).
   - **A brand's drawing of a site's layout** says its page's height in its own file. How is decided by [visual-communication:DEC-034-brand-drawings] point 2.
   - **A logo in a header that follows the brand** is the brand's value of the picture role `picture.logo`, which the shared header shows ([visual-communication:DEC-025-picture-files] point 4).
-  - **A page shorter than a screen,** and where a screen's first view ends.
-  - **A brand's or a local part past a page's edge,** which only the reviewer sees until a finding covers it.
+  - **A page shorter than a screen,** and where a screen's first view ends (refinement per [visual-communication:DEC-080-readers-first-screen] points 1 and 3).
+  - **A brand's or a local part past a page's edge,** which only the reviewer sees until a finding covers it. A text past it is named as cut (refinement per [visual-communication:DEC-037-text-the-page-hides] point 1).
   - **The starter's older patterns, which follow no size,** and squash in a phone's main part. Each follows a size in a change of its own.
   - **A portal larger than one piece holds well,** such as a site whose pages lie in files of their own.
   - **A hover, a focus or a pressed state,** and a link between pages, wait for a need.

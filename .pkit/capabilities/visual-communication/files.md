@@ -6,6 +6,8 @@ pkit:
     anchors:
       path:
         - .pkit/capabilities/visual-communication/package.yaml
+        - .pkit/capabilities/visual-communication/agents/graphic-design-reviewer.md
+        - .pkit/capabilities/visual-communication/agents/graphic-sketcher.md
         - .pkit/capabilities/visual-communication/scripts/status.py
         - .pkit/capabilities/visual-communication/scripts/add.py
         - .pkit/capabilities/visual-communication/scripts/release.py
@@ -18,6 +20,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/new.py
         - .pkit/capabilities/visual-communication/scripts/prune.py
         - .pkit/capabilities/visual-communication/scripts/write-code.py
+        - .pkit/capabilities/visual-communication/scripts/draft.py
         - .pkit/capabilities/visual-communication/scripts/_lib/root.py
         - .pkit/capabilities/visual-communication/scripts/_lib/location.py
         - .pkit/capabilities/visual-communication/scripts/_lib/grant.py
@@ -35,6 +38,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/comparison.py
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pictures.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/paths.py
         - .pkit/capabilities/visual-communication/scripts/_lib/notations.py
         - .pkit/capabilities/visual-communication/scripts/_lib/outlines.py
         - .pkit/capabilities/visual-communication/scripts/_lib/keys.py
@@ -54,6 +58,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/fingerprint.py
         - .pkit/capabilities/visual-communication/scripts/_lib/code.py
         - .pkit/capabilities/visual-communication/scripts/_lib/briefs.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/drafts.py
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/schemas/config.schema.json
         - .pkit/capabilities/visual-communication/schemas/piece.schema.json
@@ -64,6 +69,7 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/library.schema.json
         - .pkit/capabilities/visual-communication/schemas/roles.schema.json
         - .pkit/capabilities/visual-communication/schemas/notation.schema.json
+        - .pkit/capabilities/visual-communication/schemas/review.schema.json
         - .pkit/capabilities/visual-communication/libraries/foundations/library.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/roles.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/figure.yaml
@@ -88,6 +94,7 @@ pkit:
         - tests/fixtures/visual-communication/libraries/test-notation/1.0.0/library.yaml
         - tests/fixtures/visual-communication/libraries/test-notation/1.0.0/notation.yaml
         - tests/fixtures/visual-communication/libraries/test-parts/1.0.0/roles.yaml
+        - .pkit/capabilities/visual-communication/schemas/config.yaml
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -183,11 +190,34 @@ pkit:
         - visual-communication:DEC-035#4
         - visual-communication:DEC-035#6
         - visual-communication:DEC-035#7
+        - visual-communication:DEC-044#1
+        - visual-communication:DEC-044#2
+        - visual-communication:DEC-044#3
         - visual-communication:DEC-036#1
         - visual-communication:DEC-036#2
         - visual-communication:DEC-036#3
         - visual-communication:DEC-036#7
         - visual-communication:DEC-036#8
+        - visual-communication:DEC-056#1
+        - visual-communication:DEC-056#2
+        - visual-communication:DEC-056#3
+        - visual-communication:DEC-056#4
+        - visual-communication:DEC-056#6
+        - visual-communication:DEC-068#4
+        - visual-communication:DEC-070#4
+        - visual-communication:DEC-070#5
+        - visual-communication:DEC-071#1
+        - visual-communication:DEC-071#3
+        - visual-communication:DEC-072
+        - visual-communication:DEC-055#1
+        - visual-communication:DEC-055#2
+        - visual-communication:DEC-055#7
+        - visual-communication:DEC-055#8
+        - visual-communication:DEC-053#4
+        - ADR-057#2
+      artefact:
+        - .pkit/cli/README.md#validate
+        - .pkit/permissions/README.md#the-agent-workspace
 ---
 
 # The files of the visual work
@@ -324,9 +354,21 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 - `exports/<piece>/`: the files `pkit visual export` and `pkit visual upgrade` make, but for the version `pkit visual mark-final` moved into the piece's folder;
 - `before-after/<piece>/`: a piece's scenes drawn around a change to its lock's versions, in `before/` without the change and in `after/` with it;
 - `handover/<piece>/`: what `pkit visual produce` hands a producer, and what the producer writes, until the command keeps it in the piece's folder;
-- `look/<piece>/`: the images, the frames and the report `pkit visual look` writes.
+- `look/<piece>/`: the images, the frames and the report `pkit visual look` writes;
+- `reviews/<piece>/`: the reviewer's report of each reading, kept whole in `reading-<n>.md` by a person or a session that dispatched the reviewer ([Where the review's reports are kept](outputs.md#where-the-reviews-reports-are-kept) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 
 *What is made from a piece* names the files in each. While `pkit visual look` runs, the folder also holds a temporary folder of the fonts it hands its tool, which the run removes.
+
+### The sketch, in the agent workspace
+
+A new presentation that the designer designs, or one it redesigns whole, starts as a *sketch*: a drawing of every page, which the agent `graphic-sketcher` draws by hand outside the engine (DEC-071 point 1). The sketch is no file of the visual work:
+
+- **Where.** In the agent workspace of the checkout the designer works in, at `.agent-workspace/visual-communication/sketch/<piece>/`, a folder for each piece, named as the piece is. That is the capability's own folder in the workspace ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)). None of it lies in the location, or in the clone's local folder (DEC-071 point 3).
+- **Never committed.** Nothing in the agent workspace is committed, so no file of the sketch is ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
+- **Who writes it.** `graphic-sketcher`, in a medium it draws freely and you can open, such as a web page it writes by hand. Its handoff names each file it wrote.
+- **Who reads it.** The designer, to rebuild it as the piece, and you. No command, check or review reads it, and none of the capability's formats apply to it. Once the rebuild is drawn, nothing draws from it: the piece's source is its content and its libraries.
+- **How long.** It is kept at least until your ship call on the piece. A later sketch of the same piece replaces it. The workspace's removal command does not reach it, since it refuses a path under a capability's own folder ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
+- **One checkout.** It lies only in the checkout the designer worked in, in its agent workspace, not with the pages the viewing step drew. Copy it to read it on another machine.
 
 ## Names, ids and the binding
 
@@ -362,9 +404,9 @@ pkit_schema: visual-communication:piece
 schema_version: 1
 ```
 
-The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports` and `code`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
+The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code` and `review`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
 
-No path binds a file, and the capability writes no line that points an editor at a schema (DEC-002 point 3). The core's data validation checks each bound file's shape against the schema it names. The check finds the configuration, and each file of the location's table that has a schema, by its name and place. It reports one whose binding is missing or names another schema (*What the check reports*). Token files, the Resolver document, fonts and pictures carry no binding: each keeps its own format.
+No path binds a file, and the capability writes no line that points an editor at a schema (DEC-002 point 3). The core's data validation checks the shape of each bound file it reads against the schema it names. The check finds the configuration, and each file of the location's table that has a schema, by its name and place. It reports one whose binding is missing or names another schema (*What the check reports*). The document a reviewer's report opens with, the fixed form of its report, names `visual-communication:review` ([visual-communication:DEC-070-ship-call-and-one-round] point 5), yet `pkit validate` checks no kept report. A kept report lies in a folder git ignores, such as the clone's local folder ([The clone's local folder](#the-clones-local-folder)), and the core's data validation reads only the files git sees (ADR-057 point 2). Nor does the check read them. Token files, the Resolver document, fonts and pictures carry no binding: each keeps its own format.
 
 ### How the files are read
 
@@ -408,6 +450,7 @@ lock:
 | `languages` | yes | The languages of its content, each once. The first is its source language. Each has its `content.<language>.yaml`. |
 | `audience` | yes | Who the piece is for, in words. |
 | `shown` | yes | Where the piece is shown, in words. |
+| `media` | no | The media it is shown in, which the check of a text's size measures by (DEC-055 point 1): `screen`, a screen at hand, read at arm's length or nearer; `room`, a screen read from across a room, projected or not; `paper`, a printed page. One of two forms holds for the whole piece, and either names one medium at least. A list, each medium once, such as `[screen, room]`, has each medium show every size the piece is drawn at. A mapping from each medium to the sizes it shows, such as `{screen: [desktop], room: [projector]}`, names under each medium one size at least, each once, and each a mode of the size axis the piece is drawn at, a key's size being its mode, else the axis's default. A size the piece is not drawn at fails. No scene reads it, so an export leaves it out. `shown` says the place in words beside it, and whoever writes the two keeps them in agreement. |
 | `explains` | yes | `true` where the piece explains, rather than only shows. |
 | `exports` | yes | The formats an export makes, of `svg`, `svg-modes`, `pdf` and `html` (*Exports* in *What is made from a piece*). `svg` and `svg-modes` write files of one name, so a piece names one of them. `svg-modes` takes no mode of no pair it reads that parts the piece's combinations (DEC-018 point 4). |
 | `state` | yes | The piece's stage of life, `draft`, `final` or `published`, which says who moves its lock ([The lock](#the-lock)). `pkit visual mark-final` sets `final`. A published piece owes a current copy, which each of its exports writes (*The current copy* in *What is made from a piece*). |
@@ -540,6 +583,7 @@ caption: The flow.
 - **`override`** points a painted part of the component at another role, by its token path, never at a value or a component token. `override: {b: accent}` paints the part `b` with `accent`.
 - **`concept`** names what the component it places stands for: a concept of a notation the piece names, as `<notation>/<concept>`, such as `concept: test-notation/store` ([Notations](#notations)). The concept gives the component its colour family; how a component paints with its family is in *Components*.
 - **A field of runs,** one its component marks as taking runs (*Components*), takes text, as any field of text does, or a list of *runs*: spans of its text, each in a style of its own (DEC-012 point 1). A run is text, set in the field's first style, or a mapping of `text`, which holds text, and perhaps `style`, one of the words of the field's run styles, and `concept`, written as above, which gives the run its colour family. The format fixes these three keys on a run, which places no component, so a run holds no other key and no reserved key binds it. The runs' texts are joined as written, with nothing between them. YAML drops the spaces at the edges of a plain text, so a run with a space at its edge is written in quotes, and so is a run whose text YAML would read as another value, such as `null` or `true` ([How the files are read](#how-the-files-are-read)). The field is filled where one of its runs holds text. A run carries no id: a list of runs holds runs, not items, so no rule of ids reaches it. A terminal's line, its command in the field's first style: `line: [{text: "$ ", style: prompt}, pkit visual render deck, {text: "  # draws every page", style: comment}]`.
+- **A field of paths,** one its component marks as holding paths (*Components*), takes a path, or a list of paths, each naming one file of the repository (DEC-056 points 1 and 2). A path is the names of folders and a file, joined by `/`, from the repository's root. It starts with no `/`, and holds no empty name, no `.` or `..`, no `\`, no control character, and no `*`, `?` or `[`, so it is no glob. It names, letter for letter, a file version control lists: one the index holds, whether or not the working tree holds it, or one not yet tracked and not ignored. A folder, a file git ignores, and a file in the folder of a piece's version handed out or of a published piece's copy name no document. A path is a citation, shown as it is written and never as a link, and the check finds whether its file is there, never whether it changed. The paths are the field's value, so they may differ between languages, as its text does. A list of paths holds texts, not items, and carries no ids, so no rule of ids reaches it. A slide's documents: `documents: [.pkit/decisions/core/COR-017-capability-pattern.md]`.
 - **An id** marks an item, or another component the content places, that another part of the piece names (DEC-001 point 3). It is unique in its list. Each list holds the same ids in every language as in the source language, in any order.
 
 Each key of a mapping that places a component must be a field or an option of that component, an arrangement field or an end field of its list where the mapping is an item, or a reserved key. A key that both an item's component and its list declare is read by neither (DEC-010 point 2, DEC-011 point 1). A key of a page in a layout must be a slot of that layout, `layout`, or a reserved key. How a component declares its fields, options, states, layouts, slots and lists is in *Components*.
@@ -576,7 +620,7 @@ pages:
           source: Jacques Bertin, Semiology of Graphics
 ```
 
-- **`piece`** is the part for the whole piece. It holds what concerns the piece, or more than one of its pages. A piece of one page, such as a figure, keeps all of its brief here, its takeaway included. So does the intent of a page not yet in the content. Whoever starts the page gives it its id in the content, and its part can then lie under `pages`.
+- **`piece`** is the part for the whole piece. It holds what concerns the piece, or more than one of its pages. A piece whose top is a page alone, such as a figure, keeps all of its brief here, its takeaway included. So does the intent of a page not yet in the content. Whoever starts the page gives it its id in the content, and its part can then lie under `pages`.
 - **`pages`** holds a part for each page the brief speaks of, keyed by the id the page carries in the content, such as a slide's id. A page the brief names carries an id, as anything another part of the piece names does ([Content files](#content-files)).
 
 Each part may hold these fields:
@@ -587,6 +631,7 @@ Each part may hold these fields:
 | `goals` | What the piece, or the page, must achieve with its audience, such as what the audience can do after it, one sentence each. |
 | `takeaway` | The one point a reader should leave the page with, only where the page has no *lead*. A lead is the text the page's content gives to state its point, such as a slide's lead under its title. No field says which text that is, so whoever writes or reviews the page reads it from the content. Where the page has a lead, the lead is its takeaway, and the brief does not repeat it. A cover or a section page often has none. |
 | `reasons` | Why each choice of the design was made, one reason for each choice, listed in the order of their aspects. |
+| `drafts` | The makers' record of drafts, which is no intent ([The makers' record of drafts](#the-makers-record-of-drafts)). |
 
 A reason holds these fields:
 
@@ -598,11 +643,38 @@ A reason holds these fields:
 | `principle` | yes | The principle the choice rests on: its `name`, and its `source`, such as an author and a work. A reason that names no principle is taste, which nobody can judge. |
 
 - **A key path** names a part of the content as a tie's end names its item ([Content files](#content-files)). It joins the keys the content file writes with `.`, and names each item of a list by its id, as `[<id>]`, never by its place. It may end at a field, a list's included. A page's part starts the path at its page, as `visual.levels`. The piece's part starts it at the content's top, as `slides[layers]`, or a site's `header`. A part inside a local component, or in shared content, takes no key path, since a key path reaches only the piece's own content: name it in the words.
+- **The makers' record of drafts** lies in `drafts` of the page's part, or of the part for the whole piece on a piece whose top is a page alone, such as a figure. See below.
 - **What a brief never holds.** Nothing the content holds: its text, its pictures, the component that draws each part, and any value or layout. Nothing `piece.yaml` declares: who the piece is for, where it is shown, whether it explains, its libraries and its lock. No reason for a library's own choice, such as why a brand's accent is the colour it is, which lives with the library. No requirement that binds more than this piece, which lives in a rule set.
 - **The methodology's container,** `pkit`, is kept free at the brief's top and in each mapping of it, as in a content file ([Reserved words](#reserved-words)). Its schema refuses every other key it does not declare.
 - **Who writes it.** A person, or an agent working for one. `pkit visual new` stamps it holding its binding alone, and says nothing in it. Its goals and relations come from whoever asks for the piece, and its reasons from whoever designs it, as they design.
 - **No command changes what it says.** No renderer, export or producer reads it. So a change to it moves no lock, changes no scene, and stales no output: no fingerprint reads it (*The input set of each kind* in *What the check reports*). `pkit visual take-up` copies it with the rest of a final piece's folder, as it is ([The lock](#the-lock)). An id renamed in the content leaves the brief naming what is gone, which the check fails until a person mends the brief.
 - **What the check reads of it.** Its shape is the core's data validation's. The check fails a page or a key path the brief names that names nothing in the content of the piece's source language: `brief-page` and `brief-path`, under *The brief* in *What the check reports*. A final piece's brief goes unread, but for its binding. Whether the drawn pages show what the brief asks is no check's to say. The capability's reviewer reads them against it, and reports each part of the brief a page does not show as a brief finding (DEC-030 point 6; *The reviewer* in the capability's README).
+
+#### The makers' record of drafts
+
+The designer owns each word of a piece that is not the asker's, and the asker's words include a lead, title or takeaway once the asker has seen it ([visual-communication:DEC-070-ship-call-and-one-round] point 4). The `drafts` of a part record the ones the designer drafted and the asker has not seen:
+
+```yaml
+cover:
+  takeaway: The talk is about how the method's parts fit together.
+  drafts:
+    - kind: takeaway
+      language: en
+      digest: sha256:dad3e08763728fe64fd8bc2e0d79408c525cdd32f6defc8ec8766ee5a37992e8
+```
+
+| Field | Required | What it holds |
+|---|---|---|
+| `kind` | yes | `lead`, `title` or `takeaway`. |
+| `language` | yes | The language of the text. |
+| `digest` | yes | `sha256:` and the hex of the SHA-256 of the text, normalised as below. |
+
+- **A digest, never the text.** An entry has no field for a text, and the schema refuses one. The page is the part the entry lies in.
+- **A page's lead or title that the piece's top holds** is recorded as one the page's own content gives: its entry lies in that page's part, by its kind and its language. Such a text lies in what the piece gives once for every page, such as the heading of a hero that a one-page site's shared header holds, which is that page's title (DEC-068 point 4).
+- **The text normalised.** The digest is taken over the text put in Unicode normalisation form C, then each run of white space, a line break among them, made one space, then the ends trimmed. So a text reflowed or re-indented keeps its digest, and a changed word, letter case or mark changes it.
+- **Written by whoever designs the piece,** as it drafts the text, and cleared once the asker has seen it. `pkit visual draft` gives the entry, its digest included, and writes nothing in the brief ([`pkit visual draft`](README.md#pkit-visual-draft-piece)). It finds a page where the piece's top declares its pages, the top read under the piece's lock or, before the piece's first render, under the versions that render would lock ([The lock](#the-lock)). So a draft is recorded as it is written. Where that render's search for a lock refuses, such as for a pinned draft with no lock, the command refuses too.
+- **What follows.** A lead, title or takeaway whose text no longer matches the digest recorded for its page, kind and language, or that the record lists nothing for, is the asker's. A piece with no brief has no record, so its leads, titles and takeaways are the asker's. `pkit visual draft --check` says which: the text *matches* the entry, *differs* from it, or has *no entry*, and only a match leaves it the designer's.
+- **Neither `pkit visual check` nor any renderer reads it.** Its shape alone is validated, by the core's data validation.
 
 ## Picture files
 
@@ -757,13 +829,22 @@ Every change to a version the capability ships reaches a project that brings it 
 
 ### The foundations
 
-The capability ships the foundations' released versions 1.0.0 and 1.1.0, each at `.pkit/capabilities/visual-communication/releases/foundations/<version>/` ([The libraries the capability ships](#the-libraries-the-capability-ships)). Each is of kind `components` and builds on nothing. Release 1.0.0 needs release 0.3.0, and release 1.1.0 needs release 0.4.0. Release 1.1.0 adds the size axis `device` ([Axes and modes](#axes-and-modes)), the top `site`, the roles `size.site` and `size.line`, the roles of a run's sign and ground, and the shapes. The top, the roles and the shapes are additions, which need a minor ([What a release compares](#what-a-release-compares)). The axis was one too, released while no brand could hold an axis of its own. A new shared axis now breaks, since a brand's own axis may take its name (DEC-004 point 5). Their version being built stays where it was, at `libraries/foundations/`, and carries 1.2.0. To release 1.1.0 it adds a fourth mode of `device`, `projector`, the roles of an order, each with a default, and their pairs, and the deck's tokens `title` and `lead`, the types of a page's title and of the line under it, each defaulting to the shared type the deck drew it in before. It changes the deck's look: the lead stands a small space under the title, and a slide's visual reaches down to one large space above its limit or its footer, or to the margin where it has neither. These need a minor, and only `pkit visual add foundations --being-built` takes it. A piece reads them from the library folder alone, so `pkit visual add foundations` copies the newest released version, 1.1.0, whole to `libraries/foundations/1.1.0/`, and `pkit visual add foundations@1.0.0` copies release 1.0.0 to `libraries/foundations/1.0.0/`. It lists each with `source: {kind: shipped}`, `released: true` and the hash the library's record keeps ([What the location holds](#what-the-location-holds)). The foundations hold:
+The capability ships the foundations' released versions 1.0.0 and 1.1.0, each at `.pkit/capabilities/visual-communication/releases/foundations/<version>/` ([The libraries the capability ships](#the-libraries-the-capability-ships)). Each is of kind `components` and builds on nothing. Release 1.0.0 needs release 0.3.0, and release 1.1.0 needs release 0.4.0. Release 1.1.0 adds the size axis `device` ([Axes and modes](#axes-and-modes)), the top `site`, the roles `size.site` and `size.line`, the roles of a run's sign and ground, and the shapes. The top, the roles and the shapes are additions, which need a minor ([What a release compares](#what-a-release-compares)). The axis was one too, released while no brand could hold an axis of its own. A new shared axis now breaks, since a brand's own axis may take its name (DEC-004 point 5). Their version being built stays where it was, at `libraries/foundations/`, and carries 1.2.0. To release 1.1.0 it adds a fourth mode of `device`, `projector`, the roles of an order, each with a default, and their pairs, the shared type of a page's title, `type.title`, and the shared type of running text read before the body, `type.lead`, each with a default, and the deck's tokens `title` and `lead`, the types of a page's title and of the line under it. The title defaults to the shared type the deck drew it in before, and the lead to `type.lead`, so under a brand that gives neither the lead nor `type.lead` a value, the lead takes the body the deck drew it in before (DEC-072 point 3). It changes the deck's look: the lead stands a small space under the title, and a slide's visual reaches down to one large space above its limit or its foot, or to the margin where it has neither. It adds to the slide an optional slot, `documents`, a list of the paths of the documents the slide's claim rests on (DEC-056 point 3). The deck's own drawing shows them under the footer, a small space between the two, a path to a line in the type of code, with no word before them, so the foot is the footer and the documents. A slide that gives none is drawn as before (DEC-056 point 4). These need a minor, and only `pkit visual add foundations --being-built` takes it. A piece reads them from the library folder alone, so `pkit visual add foundations` copies the newest released version, 1.1.0, whole to `libraries/foundations/1.1.0/`, and `pkit visual add foundations@1.0.0` copies release 1.0.0 to `libraries/foundations/1.0.0/`. It lists each with `source: {kind: shipped}`, `released: true` and the hash the library's record keeps ([What the location holds](#what-the-location-holds)). The foundations hold:
 
 - `library.yaml`;
 - `roles.yaml`, the shared roles, axes, colour families, shapes, an order's roles and contrast pairs that every library shares (DEC-004 points 2, 7 and 8, DEC-032 point 1, DEC-036 point 1);
 - `components/figure.yaml`, the top component `figure`, for a figure in a documentation page;
 - `components/deck.yaml`, the top component `deck`, for a presentation: each of its slides is a page, in its layout `cover` or `slide`, or drawn by the component it names;
 - `components/site.yaml`, the top component `site`, for a web page or a portal of several: each of its `pages` is a web page, in its layout `standard`, or drawn by the component it names (DEC-022 point 1).
+
+Their version being built declares the smallest text size of each medium each top's pages are made for (DEC-055 points 2 and 8; [A smallest text size](components.md#a-smallest-text-size)), each value with its source beside it in the top's file:
+
+- **The figure** is made for a screen at hand and for paper. On a screen it declares 11 px, and on paper 10.67 px.
+- **The deck** is made for a screen at hand and for a room. On a screen it declares 11 px.
+- **The site** is made for a screen at hand, and declares 11 px there.
+- **A screen at hand: 11 px,** from Apple's Human Interface Guidelines, *Typography*, whose table of default and minimum sizes gives a minimum of 11 pt on iOS and iPadOS and of 10 pt on macOS. It states a font size, in the point the platforms lay out in, which a browser on them takes as one CSS px. One value holds for every screen at hand, so the larger is taken.
+- **Paper: 10.67 px,** from PLOS ONE's figure guidelines, which ask that text within a figure be set at 8 to 12 point. It states a font size at the figure's printed size. A figure has no physical size, so it prints at the PDF export's px, 96 to the inch, and 8 pt, a seventy-second of an inch each, is 10.67 px at the scene's rounding.
+- **A room: none.** No top declares a room's smallest size until the display image size standard (ANSI/INFOCOMM V202.01) is read, in the edition it cites, since its publisher's page alone does not define the viewing ratio its least shares are given for, and a value drawn from it could not state what it assumes (DEC-055 point 8). So a piece shown in a room is stated as unmeasured there, and the review judges its texts there by `shown`. No value assumes a viewing ratio yet.
 
 A site of one page is a single web page. The layout `standard` has one slot, `main`. Its page lays the site's `header`, its `main` part and the site's `footer` one under another, each the page's whole width, on the page's background. Each part sets its own inset, so a colour it paints reaches the page's edge and its content keeps from it. A component that sets no inset touches the edge.
 
@@ -773,7 +854,7 @@ A site of one page is a single web page. The layout `standard` has one slot, `ma
 
 The top components the capability ships are the foundations' (DEC-007 point 1).
 
-Their shared roles are the colours `background`, `surface`, `text-primary`, `text-secondary`, `accent` and `line`. The dimensions are `space.1` to `space.4`, `size.figure`, `size.slide`, a slide's width, and `size.site`, the width of a site's pages. Its default, `{size.slide}`, draws a site as wide as a slide where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). `size.line` is the length of a line of text at most. Its default, `{size.figure}`, caps a line at a figure's width where a brand gives it no value. `space.sign-gap` is the gap between a run's sign and its first character, `space.ground-room` the room a run's ground leaves at each end of its span, and `space.ground-corner` the radius of the ground's corners there (DEC-036 point 3; [Text](components.md#text)). Each defaults to `{space.1}`, so no released brand owes them a value. The strokes are `stroke.thin`, an edge's width, and `stroke.thick`, the width of a line drawn on its own. The font families are `font.body` and `font.heading`. The typographies are `type.body`, `type.heading`, `type.strong`, the body's size and line height in a heavier weight, and `type.code`, a monospace type for code. The one picture role is `picture.logo`, the brand's logo, which no brand owes a value ([Picture roles](#picture-roles)).
+Their shared roles are the colours `background`, `surface`, `text-primary`, `text-secondary`, `accent` and `line`. The dimensions are `space.1` to `space.4`, `size.figure`, `size.slide`, a slide's width, and `size.site`, the width of a site's pages. Its default, `{size.slide}`, draws a site as wide as a slide where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). `size.line` is the length of a line of text at most. Its default, `{size.figure}`, caps a line at a figure's width where a brand gives it no value. `space.sign-gap` is the gap between a run's sign and its first character, `space.ground-room` the room a run's ground leaves at each end of its span, and `space.ground-corner` the radius of the ground's corners there (DEC-036 point 3; [Text](components.md#text)). Each defaults to `{space.1}`, so no released brand owes them a value. The strokes are `stroke.thin`, an edge's width, and `stroke.thick`, the width of a line drawn on its own. The font families are `font.body` and `font.heading`. The typographies are `type.body`, `type.heading`, `type.strong`, the body's size and line height in a heavier weight, and `type.code`, a monospace type for code. Their version being built adds `type.title`, the type of a page's title, which names the whole page, so a brand can set it apart from the heads of the page's parts. Its default, `{type.heading}`, sets a page's title as a heading where a brand gives it no value, so no released brand owes it one (DEC-004 point 7). It adds `type.lead` too, the type of running text read before the body, such as a page's opening paragraph or the line under a slide's title, which any component may name, a piece's own among them. It names a use of running text, not which text is a page's lead ([The brief](#the-brief)), and its default, `{type.body}`, sets it as the body where a brand gives it no value, so no released brand owes it one (DEC-072 points 1, 2 and 5). The one picture role is `picture.logo`, the brand's logo, which no brand owes a value ([Picture roles](#picture-roles)).
 
 They declare six colour families: `neutral`, `blue`, `green`, `orange`, `purple` and `red` (DEC-004 point 10). Each has three members: `fill`, the colour of what it paints; `line`, its edge; and `text`, the text on its fill. Each member is a shared colour role of the family's own, `family.<family>.<member>`, such as `family.blue.fill`, with no default, so a brand gives each a value. Each family's text and fill are a pair at the level `text`.
 
@@ -869,12 +950,13 @@ A change of how something looks breaks nothing (DEC-003 point 6). So it passes o
   - **What a field takes.** A field breaks where it no longer takes a type, a value or a count of items it took. A key below it, removed or newly required, breaks it too (DEC-003 point 6). Another change of its schema, such as its `description`, is neither a break nor an addition.
   - **Its options, states and exposed parts.** Each removed breaks, and so do an option's word removed and an option that comes to take another kind of thing (DEC-003 point 6). Each new one, and a new word, is an addition (DEC-009 point 7). An option's default word is neither.
   - **Its fields of runs.** A field that ceases to take runs breaks, and so do a change of its first word and a word removed (DEC-012 point 6). A field that comes to take runs, and a new word after the first, are additions.
+  - **Its fields of paths.** A field that comes to hold paths breaks, since content written for it may then fail the check of a path (DEC-056 point 6). A field that ceases to hold paths refuses no content, and is neither a break nor an addition. A new field of paths is a new field.
   - **Its lists.** A list's component field removed or renamed breaks, and so does marking a field it held as one (DEC-010 point 7). So does an arrangement field or one of its words removed. A new component field, arrangement field or word is an addition. An arrangement field's default is neither.
   - **Its ties.** End fields declared for a list it held break, and so do its end fields swapped or one removed (DEC-011 point 6). So does a component that ceases to take ends. A new list of ties is an addition.
   - **A top's layouts.** A layout or a slot removed breaks, and so does a new required slot (DEC-003 point 6, DEC-009 point 7). A top that makes its layouts its pages' forms, or ceases to, breaks too (DEC-010 point 7). A new layout and a new optional slot are additions. A slot of a page's form is compared as a field is, and a slot that comes to hold pages, or ceases to, breaks.
   - **Whether a top asks for a height.** A top that starts or ceases to ask for one breaks, since every page's size changes with it (DEC-022 point 8). A layout's height, said, changed or dropped, breaks nothing. A page under a top that asks for a height gets that height.
   - **A top's physical size.** A top that comes to declare one, ceases to, or changes its proportion breaks, since every page's height follows it (DEC-034 point 3). Two sizes have the same proportion where one, scaled to the other's width, gives the other's height within the rounding of whole millimetres, each side of each size taken as any length within half a millimetre of it. So A2 after A1, or A3 after A4, keeps the proportion, and US Letter after A4 changes it. A size changed in the same proportion is a change of how the pages look, and breaks nothing: each page draws as before, only larger or smaller in print. A top that moves from a height by a formula to a physical size is named once, as coming to declare one.
-  - **Its tokens** ([Tokens](components.md#tokens)). A token removed or of another type breaks, and so does one whose default's chain no longer ends at a shared role, where it did (DEC-035 point 6). A new token is an addition, whatever its chain ends at. Any other change, such as a default pointed at another role, or a part that starts or stops reading a token, is neither. A brand's own component's tokens are compared so too, as its file declares them.
+  - **Its tokens** ([Tokens](components.md#tokens)). A token removed or of another type breaks, and so does one whose default's chain no longer ends at a shared role, where it did (DEC-035 point 6). A new token is an addition, whatever its chain ends at. Any other change, such as a default pointed at another role, or a part that starts or stops reading a token, is neither. A brand's own component's tokens are compared so too, as the brand's resolution reads them (DEC-044 point 1).
 - **A library's own roles.** A role promises what the components that read it promise (DEC-008 point 7). So only an own role a stable or deprecated component reads, directly or through a default, a default of one of its tokens included, can break. It breaks where it is removed, changes type, or no longer ends its chain of defaults at a shared role, where it did. A new one such a component reads breaks where its chain ends at no shared role, and any other new own role is an addition.
 - **Pairs.** Every pair a library declares is compared, the foundations' included, whatever reads it (DEC-008 point 7). A pair removed, or its level lowered, breaks, and a new pair is an addition. A pair written the other way round is the same pair.
 - **The foundations' shared roles,** whatever reads them (DEC-004 point 5). A shared role removed, or of another type, breaks, and so does one that loses its default (DEC-004 point 7). A new shared role with no default breaks, since every brand must then give it a value. A new one with a default is an addition, and so is a new picture role, which no brand owes a value. A new top group of the shared roles breaks, even where each of its roles carries a default. No library takes its name (DEC-004 point 7), so it fails a library already named so (DEC-025 point 10).
@@ -890,7 +972,7 @@ A *brand* is a library of kind `brand`: it holds values (DEC-001 point 5). It ke
 
 The capability ships one brand to start from ([The neutral brand](#the-neutral-brand)). A project may write its own, and keeps it in its library folder as it keeps any library ([The library folder](#the-library-folder)).
 
-A brand's version may hold components, in `components/<component>.yaml`, as a component library's does. Among them are its *drawings*: each a component whose file names, under `draws`, the top and the one layout of it that it draws, such as `draws: {top: foundations/deck, layout: cover}` (DEC-034 point 1). Nothing else lists a brand's drawings, and content never names one. A drawing draws only for a top whose library the brand names among those it builds on (DEC-009 point 3). A brand may hold a top too, a component that declares `layouts`, and so serves it: the top's own drawing draws each of its layouts, under that brand and every brand built on it, and no brand holds a drawing of it (DEC-034 point 4). Along a chain of brands, the brand nearest the root that serves a top keeps its form, and a brand built on it draws none of that top (DEC-009 point 4). The brand checked alone reads each component it holds, as a component library's are read, and each drawing against the top it names ([A brand's drawing](components.md#a-brands-drawing)).
+A brand's version may hold components, in `components/<component>.yaml`, as a component library's does. Among them are its *drawings*: each a component whose file names, under `draws`, the top and the one layout of it that it draws, such as `draws: {top: foundations/deck, layout: cover}` (DEC-034 point 1). Nothing else lists a brand's drawings, and content never names one. A drawing draws only for a top whose library the brand names among those it builds on (DEC-009 point 3). A brand may hold a top too, a component that declares `layouts`, and so serves it: the top's own drawing draws each of its layouts, under that brand and every brand built on it, and no brand holds a drawing of it (DEC-034 point 4). Along a chain of brands, the brand nearest the root that serves a top keeps its form, and a brand built on it draws none of that top (DEC-009 point 4). The brand checked alone reads each component it holds, as a component library's are read, its tokens and their defaults among them, and each drawing against the top it names ([A brand's drawing](components.md#a-brands-drawing)). A brand gives its own components' tokens values ([A library's roles](#a-librarys-roles)).
 
 ### Token files
 
@@ -952,11 +1034,36 @@ The Resolver document holds `version` (`2025.10`), `sets`, `modifiers` and `reso
 - **A modifier** is a shared axis the brand varies, or an axis of the brand's own. Its `contexts` hold one list of sources for each mode the brand gives, the axis's default among them. Its `default` is the axis's default. It may hold `description` and `$extensions`. What a mode the brand leaves out takes, and how a modifier declares an axis of the brand's own, are under [Axes and modes](#axes-and-modes).
 - **`resolutionOrder`** names each set and each modifier once, as `{"$ref": "#/sets/<name>"}` or `{"$ref": "#/modifiers/<name>"}`. A later source wins.
 
-For each combination of modes, the capability merges the brand's sources in resolution order, over the roles' defaults, then resolves the aliases. A brand built on another merges its sources over its base's tokens instead ([Open roles](#open-roles)). Every shared role but a picture role must have a value of its declared type in every combination. The brand *exports* the shared roles, and each role of a library it names that it gives a value ([A library's roles](#a-librarys-roles)). It exports a picture role only where it gives it a value ([Picture roles](#picture-roles)). Its other tokens, such as a palette its roles alias, are private. They lie in groups of their own, outside the top groups of the shared roles.
+For each combination of modes, the capability merges the brand's sources in resolution order, over the roles' defaults, then resolves the aliases. A brand built on another merges its sources over its base's tokens instead ([Open roles](#open-roles)). Every shared role but a picture role must have a value of its declared type in every combination. The brand *exports* the shared roles, and each role of a library whose roles it reaches that it gives a value ([A library's roles](#a-librarys-roles)). It exports a picture role only where it gives it a value ([Picture roles](#picture-roles)). Its other tokens, such as a palette its roles alias, are private. They lie in groups of their own, outside the top groups of the shared roles.
 
 ### Fonts
 
 A `fontFamily` token names each family's font file in the capability's extension key, `pkit.visual-communication`, as `font.body` does above. `files` maps each family to a file of the brand's version folder, or to `{"hash": "sha256:<hex>"}`. A family named by its hash is a font the brand may not ship. The project commits it in the location's `fonts/`, where the capability finds it by the hash of its bytes (DEC-004 point 9). `measure` is `file`: the font is measured from its file. A font file is committed unchanged with its licence, where its licence allows (DEC-004 point 9).
+
+### Lines set tight on purpose
+
+A brand marks a typography role whose lines it sets tight on purpose with `tight-lines: true` in the capability's extension key on the role's token (DEC-053 point 4):
+
+```json
+{
+  "type": {
+    "heading": {
+      "$type": "typography",
+      "$value": {"fontFamily": "{font.heading}", "fontSize": {"value": 48, "unit": "px"}, "fontWeight": 600, "letterSpacing": {"value": 0, "unit": "px"}, "lineHeight": 0.95},
+      "$extensions": {"pkit.visual-communication": {"tight-lines": true}}
+    }
+  }
+}
+```
+
+It says that letters that meet across the lines of a text whose line step comes from that role are meant, so validation states them as a fact, `letters-touch-meant`, in place of asking for attention ([what the check reports](checks.md#scenes)). On a typography token the extension holds `tight-lines: true` alone. Any other key or value there, and `tight-lines` on a token of another type, is `tokens-shape`. The word changes no value: the role draws as it did without it.
+
+- **It counts only where its version gives the step.** The word counts where the number the role's line height takes lies in the file of the version that holds the word, however the role's token reaches it, through a chain of aliases or through a role a base opens. So a word on a role whose value aliases a role another version gives, such as a base's, counts for nothing, and nor does a base's word on a role whose number a brand built on it gives, through a role the base opens. Where more than one role gives a text its step, each carries the word, and their line heights come from the one version that holds it.
+- **Only a released version's word counts.** It counts where its version is one the list marks released, whose folder still matches the list's hash, and for a copy of a brand the capability ships, where that hash is also the one the capability records. A word in a version not yet released gives the check nothing.
+- **A value given drops the base's word.** A brand that gives a role its base opens a value writes its own token for the role, which takes the base's place whole, its `$extensions` with it ([Open roles](#open-roles)). So the base's word no longer lies on the role's token, and the brand writes the word on its own token where it means the setting too.
+- **It says nothing on a group.** The word speaks for one role's step, so `tight-lines` in a group's `$extensions` gives nothing, and asks the brand's owner for attention, `tight-lines-refused`, without failing. On a picture role's group it is `picture-shape`, as any key there but the file's is.
+
+A brand's version that writes the word is released only on a capability that reads it, since its release reads the version in full and names that capability's version as the release it needs (DEC-014 point 1).
 
 ### Picture roles
 
@@ -982,12 +1089,15 @@ A brand gives a picture role its value as an empty group at the role's path. DTC
 
 ### A library's roles
 
-A brand reaches the own roles of a library, to give one a value, open it or alias it, only where it names that library in its `builds-on`, by the major of the version it is resolved with (DEC-008 point 4). So every piece that uses the brand locks that library too ([The lock](#the-lock)). It reaches the component tokens of the library's components the same way. Each lies in its component's file, at `component.<library>.<component>.<name>` ([Tokens](components.md#tokens)), so a brand holds its value under `component.<library>`, apart from the library's own roles.
+A brand *reaches* the own roles of a library, to give one a value, open it or alias it, only where it names that library in its `builds-on`, by the major of the version it is resolved with, where it is that library, or where it has that library along its chain of bases (DEC-008 point 4). It reaches a component library's roles only by naming it, so every piece that uses the brand locks that library too ([The lock](#the-lock)). It reaches its own roles, and those of each brand along its chain, without naming any brand but its base, and naming a brand outside its chain reaches none of that brand's roles (DEC-044 points 1 to 3). It reaches the component tokens of a library's components the same way. Each lies in its component's file, at `component.<library>.<component>.<name>` ([Tokens](components.md#tokens)), so a brand holds its value under `component.<library>`, apart from the library's own roles.
 
-- **What it owes a library it names:** a value, in every combination, to each of the library's roles that has no default. Each token it holds under the library's name gives one of the library's roles a value of its type, and each it holds under `component.<library>` gives one of its components' tokens one. A token there that names none of them, or is of another type, gives nothing, and is a finding.
-- **Where it names none,** the library is at its defaults under the brand ([`roles.yaml`](#rolesyaml)). A token the brand holds under the library's name, or under `component.<library>`, stays private, and gives the library nothing. An alias to one of the library's roles fails.
-- **Under `component.<its own name>`,** where its own components' tokens lie, a brand's token stays private, with no finding.
-- **What it exports:** beside the shared roles, each role of a library it names that it, or its base, gives a value, a component token among them (DEC-008 point 5). A role it leaves at its default is not exported: its name is the library's, kept by the library's major.
+- **What it owes a library whose roles it reaches by naming it:** a value, in every combination, to each of the library's roles that has no default. Naming a brand other than its base adds nothing it owes.
+- **Its tokens under a library's name.** Each token it holds under the name of a library whose roles it reaches, but its own name, gives one of the library's roles a value of its type, and each it holds under `component.<library>`, for any library whose roles it reaches, gives one of its components' tokens one. A token there that names none of them, or is of another type, gives nothing, and is a finding. Built on a base, the brand gives such a role a value only as [Open roles](#open-roles) has it.
+- **Where it does not reach the library's roles,** the library is at its defaults under the brand, but for values its base gives ([`roles.yaml`](#rolesyaml)). A token the brand holds under the library's name, or under `component.<library>`, stays private, and gives the library nothing. An alias to one of the library's roles fails.
+- **Its own components' tokens** lie under `component.<its own name>`. They are the brand's own to give values, to open and to alias, whether or not it has a base, and it names no library for them (DEC-044 point 1). Each token it holds there gives one of them a value of its type. One that names none of them, or is of another type, gives nothing, and is a finding. Under its own name, outside `component`, a token stays private, with no finding, until the capability reads a brand's own roles.
+- **A brand along its chain,** its base, its base's base and so on, is reached through its base, without naming it (DEC-044 point 2). A token the brand holds under `component.<that brand's name>` is judged as any token under a library's name is, whether or not the brand names that brand, and gives a value only where its base opens it to it ([Open roles](#open-roles)). One under that brand's name, outside `component`, names none of its roles, since format 1 reads none, and is a finding.
+- **A brand outside its chain,** any other brand, is reached by nothing, not even by naming it in `builds-on` (DEC-044 point 3). A token the brand holds under that brand's name, or under `component.<that name>`, stays private, and asks the brand's owner for attention where a piece's lock holds both. Under the brand, that brand's components draw each of their tokens at its default.
+- **What it exports:** beside the shared roles, each role of a component library it names that it, or its base, gives a value, a component token among them, and each token of its own components or of a brand along its chain that it, or its base, gives a value (DEC-008 point 5, DEC-044 point 1). A role it leaves at its default is not exported: its name is the library's, kept by the library's major.
 
 The test brand itself builds on `foundations` alone. The capability's tests build a copy of it that names `test-parts`, with this `builds-on` and these tokens:
 
@@ -1020,23 +1130,23 @@ builds-on:
 open: [accent]
 ```
 
-A brand's `open` lists the roles that a brand built on it may give values: roles it exports, or groups of them by whole segments of their paths. Each entry names a shared role, a role or a component token of a library the brand names, or a group of them, such as `space`, or `component.ui.card` or `component.ui` for the tokens of a library `ui`. A group under `component` opens only the tokens of the libraries the brand names. The test brand opens `accent` and `space`.
+A brand's `open` lists the roles that a brand built on it may give values: roles it exports, or groups of them by whole segments of their paths. Each entry names a shared role, a role or a component token of a component library the brand names, a token of its own components or of a brand along its chain, or a group of them, such as `space`, or `component.ui.card` or `component.ui` for the tokens of a library `ui`, and `component.<its own name>` for its own components' (DEC-044 point 2). A group under `component` opens only the tokens of the component libraries the brand names, of its own components and of the brands along its chain. An entry that names a role of a brand outside its chain opens nothing, and fails. The test brand opens `accent` and `space`.
 
 The capability reads the base first, at the version the lock names, and its own base before it. In each combination of modes:
 
 - **The base's tokens come first,** then the brand's own sources, in its resolution order. The aliases are resolved after the merge.
 - **A value the brand gives an open role wins** in the combinations its sources cover, and the base's value holds elsewhere. Every token that aliases the role follows the merged value, the base's tokens included. The test edition gives `accent` a value in the dark colour scheme and at high contrast, so the test brand's accent holds in the light scheme at standard contrast.
-- **A value for a role the base does not open** fails, and the base's value holds.
-- **A library's role** takes the brand's value only where both the brand and its base name the library, and the base opens the role (DEC-008 point 4). A base opens a role of a library it names, a component token included, whether it gives it a value or not. A base that names no library leaves the library at its defaults for every brand built on it.
-- **An alias reaches only the shared roles, the roles of the libraries the brand names, and the brand's own tokens.** An alias to a token the base keeps private fails. Each brand's private tokens are its own, so a palette of one name in the base and in the brand never meets.
+- **A value for a role the base does not open** fails, and the base's value holds. A token of the brand's own components is not its base's to open: the brand gives it a value with no base opening it (DEC-044 point 1).
+- **A component library's role** takes the brand's value only where both the brand and its base name the library, and the base opens the role (DEC-008 point 4). A base opens a role of a component library it names, a component token included, whether it gives it a value or not. A base that does not name a component library leaves that library at its defaults for every brand built on it, but for values its own base gives. A role of a brand along the brand's chain takes the brand's value only where its base opens it to it, whether or not either names that brand (DEC-044 point 2).
+- **An alias reaches only the shared roles, the roles of the component libraries the brand names, the tokens of its own components and of the brands along its chain that its base exports, and the brand's own tokens.** An alias to a token the base keeps private fails. Each brand's private tokens are its own, so a palette of one name in the base and in the brand never meets.
 - **The brand varies values on its base's axes,** by their names and modes, in its own Resolver document. A modifier for another axis, a context for another mode, or another default fails.
-- **Each link of a chain narrows.** A base may build on a brand in turn. A brand's `open` names only roles its base opens to it. An entry that names more fails, and opens only what the base opens.
+- **Each link of a chain narrows.** A base may build on a brand in turn. A brand's `open` names only roles its base opens to it, and the tokens of its own components. An entry that names more fails, and opens only what the base opens.
 
 A brand's findings hold its base's too, each naming the base's version. A declared pair or a font is judged at the brand only where the brand's values change what the base gives.
 
 ### Axes and modes
 
-An *axis* is one way a brand's values vary, such as the colour scheme. A *mode* is one value on one axis, such as `dark` (DEC-004 point 2). The foundations declare the shared axes. Their release 1.0.0 declares two value axes: `colour-scheme`, with `light` and `dark`, and `contrast`, with `standard` and `high`. Their release 1.1.0 adds the size axis `device`, with `desktop`, `tablet` and `phone`, and the default `desktop`. Their version being built adds a fourth mode, `projector`, a screen read from across a room (DEC-021 point 1).
+An *axis* is one way a brand's values vary, such as the colour scheme. A *mode* is one value on one axis, such as `dark` (DEC-004 point 2). The foundations declare the shared axes. Their release 1.0.0 declares two value axes: `colour-scheme`, with `light` and `dark`, and `contrast`, with `standard` and `high`. Their release 1.1.0 adds the size axis `device`, with `desktop`, `tablet` and `phone`, and the default `desktop`. Their version being built adds a fourth mode, `projector`, a screen read from across a room (DEC-021 point 1). A mode names what a piece is drawn for, and the piece's `media` where it is shown, so no size chooses a medium: a deck projected that names no size is drawn at `desktop`, and its `media` hold it to the room (DEC-055 point 1; [`piece.yaml`](#pieceyaml)).
 
 - **A brand varies an axis** through a modifier of its Resolver document, in the modes it gives. It may leave out an axis it does not vary. It adds no mode to a shared axis, and changes no default.
 - **A brand that builds on no other may add axes of its own** (DEC-004 point 2). Each is a modifier whose name no shared axis takes, with its kind in the capability's extension key, `"$extensions": {"pkit.visual-communication": {"kind": "value"}}`, or `"size"`. Its contexts are its modes, two or more, each a name, and its `default` is one of them. The brand has the axis whole, and exports it with its modes (DEC-004 point 5). A modifier of no shared axis that declares no kind fails, and so does an axis of a brand's own that takes a shared axis's name ([What the check reports](checks.md)).
@@ -1050,13 +1160,13 @@ An *axis* is one way a brand's values vary, such as the colour scheme. A *mode* 
 
 ### The neutral brand
 
-The capability ships `neutral`, a brand to start from, so a project can draw before it writes a brand of its own. Its released version 1.0.0 lies at `.pkit/capabilities/visual-communication/releases/neutral/1.0.0/` ([The libraries the capability ships](#the-libraries-the-capability-ships)). It is of kind `brand` and needs release 0.3.0. Its version being built stays where it was, at `libraries/neutral/`. It carries 1.1.0, since it gives the sizes of `device` and an order's ends, additions, and takes cooler greys, a change of look, each of which needs a minor (DEC-013 point 3). It gives `projector` and an order's roles, which only the foundations' version being built declares, so it reads on that version alone, and is released after it (DEC-013 point 1). It is not released yet, so only `pkit visual add neutral --being-built` takes it.
+The capability ships `neutral`, a brand to start from, so a project can draw before it writes a brand of its own. Its released version 1.0.0 lies at `.pkit/capabilities/visual-communication/releases/neutral/1.0.0/` ([The libraries the capability ships](#the-libraries-the-capability-ships)). It is of kind `brand` and needs release 0.3.0. Its version being built stays where it was, at `libraries/neutral/`. It carries 1.1.0, since it gives the sizes of `device` and an order's ends, additions, and takes cooler greys and a larger lead, changes of look, each of which needs a minor (DEC-013 point 3). It gives `projector`, an order's roles, the type of a page's title and the lead type, which only the foundations' version being built declares, so it reads on that version alone, and is released after it (DEC-013 point 1). It is not released yet, so only `pkit visual add neutral --being-built` takes it.
 
 `pkit visual add neutral` copies the released version whole to `libraries/neutral/1.0.0/`. It lists it with `source: {kind: shipped}`, `released: true` and the hash the library's record keeps ([What the location holds](#what-the-location-holds)). A piece then names it as `brand: neutral` ([`piece.yaml`](#pieceyaml)).
 
 - **Its values.** It gives every shared role a value in each of the four combinations of the shared value axes ([Keys of combinations](#keys-of-combinations)), but `picture.logo`. It has no logo, which its version states as a fact ([Picture roles](#picture-roles)). Each pair the foundations declare reaches its level in all four.
 - **An order's ends.** Its version being built gives an order's roles, which the foundations being built add, values of its own (DEC-032 point 1; [The foundations](#the-foundations)): greys, so the steps between them differ in lightness alone, as a sequential scheme shows an order, and in no hue, which would read as kinds ([the design knowledge of colour](design-knowledge/colour.md)). In light, the first end is a mid grey and the last the pale grey of a rule; in dark, the first is a grey well above the page and the last one just above it. The order's text is the primary text, darker than both ends in light and lighter than both in dark. It keeps at least 5 to 1 on each end, so every step between keeps it, and the last end stands at least 1.35 to 1 off the page, so a level on it shows its shape with no edge. High contrast strengthens the text, as it does the rest of the text, and keeps the ends.
-- **Its sizes.** Its version being built gives `desktop`, `tablet`, `phone` and `projector`, each mode but the default from a token file of its own in `tokens/`. Its `size.site` is 1,280 px on a desktop, 768 px on a tablet, 390 px on a phone and 1,280 px on a projector, where a slide keeps a desktop's width. On a projector its body grows half again, to 24 px, and the rest is set from it: code at 22, and the deck's lead and title at 30 and 48. On every other size it gives the deck's title and lead the shared types the deck drew them in before. No other value changes with the size, so a piece that names no size takes the sizes and types it took under 1.0.0, in this version's colours.
+- **Its sizes.** Its version being built gives `desktop`, `tablet`, `phone` and `projector`, each mode but the default from a token file of its own in `tokens/`. Its `size.site` is 1,280 px on a desktop, 768 px on a tablet, 390 px on a phone and 1,280 px on a projector, where a slide keeps a desktop's width. On a projector its body grows half again, to 24 px, and the rest is set from it: code at 22, `type.lead` at 30 and the deck's title at 48. On every other size it gives the deck's title the shared type the deck drew it in before. It gives `type.title`, which the foundations being built add, a value of its own on every size: 36 px on a desktop and a tablet, the next step of its scale over its 24 px heading, 32 px on a phone, so a long word still fits the page's width, and 48 px on a projector, as the deck's title. It gives `type.lead`, which they add too, a value a step above its body on every size, in the body's family and weight: 20 px on a desktop, a tablet and a phone, and 30 px on a projector, each a 1.25 step over the body. It gives the deck's lead no value of its own, on any size, so a slide's lead, the cover's subtitle, the starter's lead under a page's title and any text a piece's own component sets in `type.lead` take one type, larger than the body on every size. No other value changes with the size. So a piece that names no size takes the sizes and types it took under 1.0.0, in this version's colours, but for each text it sets in `type.lead`, such as a slide's lead, which it draws at 20 px rather than at the body's 16: a change of look (DEC-013 point 3).
 - **Its look.** Greys, with a blue accent. Its version being built takes cool greys, each grey of 1.0.0 tilted a touch toward the accent's blue at the same luminance, so the brand reads calm and professional and each contrast stays within 0.3% of what it was. It adds three greys, tilted alike, for an order's ends. The colour families keep their hues in dark and at high contrast.
 - **The libraries it names.** It builds on the foundations alone, so the starter draws at its defaults ([`roles.yaml`](#rolesyaml)), and a project need not hold the starter to use it.
 - **Its open roles.** `open` is empty, so a brand built on it can change no value. A project that wants other values writes its own brand.

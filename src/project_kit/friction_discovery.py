@@ -4351,9 +4351,11 @@ def _documents_within(folder: str, files: Sequence[str]) -> list[str]:
 
 # --- the reading document: `pkit friction artefacts` ---------------------
 
-#: The version of the document `artefacts_document` returns. A change a reader
-#: could break against — a key removed, renamed or given another meaning —
-#: raises it; a key added does not.
+#: The version of the document `artefacts_document` returns. It rises only when
+#: one of the document's own keys, or a value of one of its sets, goes, a break
+#: the changeset declares at `major`; never for a key or a value added. No key or
+#: value comes to mean anything else, in place or by coming back (ADR-097 points
+#: 4 and 5).
 ARTEFACTS_SCHEMA_VERSION = 1
 
 #: Why a declared place or held folder holds no files: a capability declaration
@@ -4830,8 +4832,9 @@ class _AnchoredPoints:
     the state the document reads, its points through `record_points` (ADR-057 point 2).
 
     A record anchor's file is found by the friction checks' resolver of it
-    (`friction_check.record_file`), over that state's listing, and what an anchor
-    on one point finds in it by `RecordPoints.anchored` (COR-050 point 7):
+    (`friction_check.record_file`), over that state's listing, once for each record
+    however many anchors name it, and what an anchor on one point finds in it by
+    `RecordPoints.anchored` (COR-050 point 7):
 
     - **a live point** gives the lines of the record's file its section spans
       (`RecordPoints.span`), the section the checks compare. What else the point
@@ -4854,6 +4857,7 @@ class _AnchoredPoints:
         self._files: frozenset[str] | None = None
         self._records: dict[str, RecordPoints | None] = {}
         self._named: dict[str, str | None] = {}
+        self._paths: dict[str, str | None] = {}
 
     def record_named(self, path: str) -> str | None:
         """The record anchor that names the file at `path`, as the friction checks read it
@@ -4871,10 +4875,7 @@ class _AnchoredPoints:
         record, point_id = split_anchor(value)
         if point_id is None:
             return None
-        # The change check imports this module; the resolver of a record anchor's file is its.
-        from project_kit.friction_check import record_file
-
-        rel = record_file(self.root, self.files, record)
+        rel = self._path(record)
         if rel is None:
             return None
         points = self._read(rel)
@@ -4902,6 +4903,15 @@ class _AnchoredPoints:
         if self._files is None:
             self._files = frozenset(self.listing.files())
         return self._files
+
+    def _path(self, record: str) -> str | None:
+        """The file the state holds of `record`, looked up once."""
+        # The change check imports this module; the resolver of a record anchor's file is its.
+        from project_kit.friction_check import record_file
+
+        if record not in self._paths:
+            self._paths[record] = record_file(self.root, self.files, record)
+        return self._paths[record]
 
     def _read(self, rel: str) -> RecordPoints | None:
         """The record at `rel`, its points read once, or `None` when it is no text."""

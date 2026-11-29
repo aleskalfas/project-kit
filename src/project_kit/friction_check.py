@@ -219,6 +219,7 @@ The check writes nothing (point 13).
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import functools
 import heapq
@@ -1993,7 +1994,7 @@ class _Behind:
         exclusions that do not read there are read as head's."""
         found = self._states.get(sha)
         if found is None:
-            tree = CommitTree(self._root, sha)
+            tree = CommitTree(self._root, sha, self.blobs)
             side = Side(self._root, tree, discover_artefacts(self._root, tree=tree))
             if side.settings.exclude_unreadable is not None:
                 side = side.read_under(self._head.settings)
@@ -3679,8 +3680,23 @@ def run_change_check(
     while dormant, where there is nothing to compare and a missing base is
     only left out of the report.
     """
+    with contextlib.ExitStack() as trees:
+        return _change_check(target_root, base_ref, registry, resolved, named, trees)
+
+
+def _change_check(
+    target_root: Path,
+    base_ref: str | None,
+    registry: Mapping[str, ResolverCommand] | None,
+    resolved: default_branch.Base | None,
+    named: HeadState | None,
+    trees: contextlib.ExitStack,
+) -> ChangeCheck:
+    """`run_change_check`, each tree it reads at a commit left to `trees` to close."""
     head_tree: RepositoryTree = (
-        WorkingTree(target_root) if named is None else CommitTree(target_root, named.commit)
+        WorkingTree(target_root)
+        if named is None
+        else trees.enter_context(CommitTree(target_root, named.commit))
     )
     head_discovery = discover_artefacts(target_root, tree=head_tree)
     settings = head_discovery.settings
@@ -3710,7 +3726,7 @@ def run_change_check(
     answer_files.refuse_unmoved(head_discovery.artefacts, held)  # COR-062 point 11
     base_state = resolve_base(target_root, base_ref, resolved=resolved, head=named)
     diff = read_diff(target_root, base_state.commit, named)
-    base_tree = CommitTree(target_root, base_state.commit)
+    base_tree = trees.enter_context(CommitTree(target_root, base_state.commit))
     base = Side(target_root, base_tree, discover_artefacts(target_root, tree=base_tree))
     if named is None:
         kinds = AnchorKinds(
@@ -3878,9 +3894,11 @@ def _outdated_message(base: BaseState, head: HeadState) -> str:
 
 # --- output --------------------------------------------------------------------------
 
-#: The version of the document `render_json` returns. A change a reader could break
-#: against — a key removed, renamed or given another meaning — raises it; a key added
-#: does not. A document without it comes from a backbone that predates it: version 1.
+#: The version of the document `render_json` returns. It rises only when one of the
+#: document's own keys, or a value of one of its sets, goes, a break the changeset
+#: declares at `major`; never for a key or a value added. No key or value comes to
+#: mean anything else, in place or by coming back (ADR-097 points 4 and 5). A
+#: document without it comes from a backbone that predates it: version 1.
 CHANGE_SCHEMA_VERSION = 1
 
 

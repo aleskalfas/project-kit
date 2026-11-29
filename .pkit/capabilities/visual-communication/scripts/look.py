@@ -14,7 +14,9 @@ local folder, for a person or an agent to read (DEC-015, DEC-020 point 5, DEC-02
 
 It reads the piece's own file with its lock, computes the scenes under that lock and never
 moves it. It runs no helper and no producer, draws a produced picture as it stands, keeps
-no finding, takes no number and records no location. Its images show what a preview fills,
+no findings record, takes no number and records no location. It runs the checks a render
+runs on each scene it computes, and its report gives each image the findings that hold on
+it, with the checks that measured it (DEC-062). Its images show what a preview fills,
 and it says where one shows a stand-in, with why (`exports.preview_filling`). It reads a
 piece through the HTML renderer where the piece declares `html`, and through the SVG
 renderer otherwise; `--renderer` names either. Each renderer has a folder of its own in
@@ -22,8 +24,11 @@ renderer otherwise; `--renderer` names either. Each renderer has a folder of its
 renderer's pages, `<piece>.html/` for the HTML renderer's. Each image lies there beside its
 frames and one report, and a run replaces only what an earlier run left in that folder. A
 page too tall for one image is drawn in bands, each an image as wide as the page, and the
-run names them in order. The report says what the images cannot show as the renderer set
-it, a page too wide for its smallest text to read among it. See `_lib/viewing.py`.
+run names them in order. A page of a site, or of another top whose layouts are its pages'
+forms and which asks for no height, has a screen at each size, and where it is taller than
+its screen, its first screen is drawn too, as an image of its own, and the run names it
+(DEC-080). The report says what the images cannot show as the renderer set it, a page too
+wide for its smallest text to read among it. See `_lib/viewing.py`.
 
 - **The SVG renderer's pages** are drawn by resvg, through the wheel this script pins, with
   no network.
@@ -156,8 +161,8 @@ def _look(root: Path, args: argparse.Namespace) -> int:
     folder = viewing.folder_of(args.piece, wanted.renderer)
     pl.writable(root, root / folder / viewing.REPORT)
     filling = exports.preview_filling(project.piece)
-    results = viewing.scenes(project, wanted.languages, wanted.keys, facts=filling.facts)
-    viewed = viewing.view(project, results, wanted)
+    results, found = viewing.measured(project, wanted, facts=filling.facts)
+    viewed = viewing.view(project, results, wanted, found)
     written = viewing.write(root, folder, viewed)
     if viewed.stopped:
         _print_stop(written, viewed.report)
@@ -167,8 +172,8 @@ def _look(root: Path, args: argparse.Namespace) -> int:
 
 
 def _print(folder: str, report: Mapping[str, Any], stand_ins: str) -> None:
-    """What a run prints: the report, and `stand_ins`, what it says of a stand-in an image
-    shows, where one does."""
+    """What a run prints: the report, what the checks found first, and `stand_ins`, what it
+    says of a stand-in an image shows, where one does."""
     print(f"look: {len(report['images'])} image(s) in {folder}")
     _print_lock_and_renderer(report)
     tool = report["tool"]
@@ -185,6 +190,8 @@ def _print(folder: str, report: Mapping[str, Any], stand_ins: str) -> None:
         print(f"forced colours do not show: {forced['does-not-show']}")
     for each in report.get("page-files", []):
         print(f"page file: {folder}{each['file']}, to open in your own browser")
+    _print_checked(report)
+    _print_screens(report)
     through_svg = report["renderer"]["name"] == viewing.SVG
     for image in report["images"]:
         band = image.get("band")
@@ -232,6 +239,52 @@ def _print(folder: str, report: Mapping[str, Any], stand_ins: str) -> None:
     print(f"report: {folder}{viewing.REPORT}")
 
 
+def _print_checked(report: Mapping[str, Any]) -> None:
+    """What the checks found on the scenes the run computed (DEC-062 points 1 and 2): each
+    image's findings, each finding on no image drawn, each check that did not measure an
+    image, and why, and the release that ran them."""
+    capability = report["capability"]
+    print(
+        f"checks: {capability['name']} {capability['version']}, by the code a render runs; "
+        f"the reach of each in {viewing.REPORT}"
+    )
+    for image in report["images"]:
+        band = image.get("band")
+        if band and band["number"] > 1:
+            continue
+        for each in image["findings"]:
+            print(f"found: {_at(image)}: {_finding(each)}")
+        for each in image["not-measured"]:
+            print(f"not measured: {_at(image)}: `{each['check']}`: {each['why']}")
+    for each in report["on-no-image"]:
+        where = ", ".join(str(each[at]) for at in ("language", "key", "page") if each[at])
+        print(f"on no image drawn: {where or 'the piece'}: {_finding(each)}")
+
+
+def _print_screens(report: Mapping[str, Any]) -> None:
+    """The screen of each page that has one, at each key drawn (DEC-080 point 4): its height,
+    and the images of its first screen, or that it holds the page whole."""
+    for each in report[viewing.SCREENS]:
+        tall = f"{_at(each)}: {each['height']:g} px tall"
+        if each["holds-whole"]:
+            print(f"screen: {tall}, and holds the page whole, which its own image shows")
+            continue
+        at = ("language", "key", "page")
+        shown = ", ".join(
+            image["image"]
+            for image in report[viewing.FIRST_SCREENS]
+            if all(image[a] == each[a] for a in at)
+        )
+        print(f"first screen: {tall}, top to bottom: {shown}")
+
+
+def _finding(each: Mapping[str, Any]) -> str:
+    """A finding the report gives, in words: its label and check, its level, where it lies and
+    what it says."""
+    check = f" ({each['check']})" if each["check"] else ""
+    return f"`{each['label']}`{check}, {each['level']}, {each['location']}: {each['message']}"
+
+
 def _print_stop(folder: str, report: Mapping[str, Any]) -> None:
     """A stop, on standard error: what stopped the browser, what the folder holds, the ways on
     in their order, and what an agent does (DEC-020 point 8, DEC-024 points 4 and 6)."""
@@ -270,11 +323,44 @@ def _print_lock_and_renderer(report: Mapping[str, Any], to: Any = None) -> None:
 
 
 def _dropped(each: Mapping[str, Any]) -> str:
-    """What the report says of a text or a span left with nothing on its page."""
+    """What the report says of a text or a span its page does not show in full, in words for
+    its cause, with the share of its ink the cause loses where it gives one, and where its
+    cause took an island (DEC-037 point 2)."""
+    span, text, why = f"a span of the text `{each['element']}`", each["text"], each["why"]
     if "whole" in each:
         what = "text" if each["whole"] else "part of the text"
-        return f"the tool drew nothing of the {what} `{each['element']}`: {each['text']!r}"
-    return f"a span of the text `{each['element']}` left {each['why']}: {each['text']!r}"
+        subject = f"the {what} `{each['element']}`"
+        if why == viewing.viewing_browser.OFF_THE_PAGE:
+            return f"{subject} lies off its page: {text!r}"
+        return f"the tool drew nothing of {subject}: {text!r}"
+    if why == viewing.viewing_browser.CUT:
+        return (
+            f"{span} is cut by its page's edge, past which {_share(each)} of its ink lies"
+            f"{_island(each)}: {text!r}"
+        )
+    if why == viewing.viewing_browser.COVERED:
+        return (
+            f"{span} is covered by a part over it, which hides {_share(each)} of its ink"
+            f"{_island(each)}: {text!r}"
+        )
+    if why == viewing.viewing_browser.OFF_THE_PAGE:
+        return f"{span} lies off its page: {text!r}"
+    return f"{span} left {why}: {text!r}"
+
+
+def _share(each: Mapping[str, Any]) -> str:
+    """The share of a span's ink a cause loses, in whole percent, and never as none: of its
+    strong ink, or of its ink at the lightest level the reads take where it holds no strong
+    ink, so a faint mark lost whole reads 100% (DEC-045 point 2, DEC-054 point 3)."""
+    percent = round(each["share"] * 100)
+    return f"{percent}%" if percent else "under 1%"
+
+
+def _island(each: Mapping[str, Any]) -> str:
+    """What the report says of a cause that takes an island of a span's ink, leaving none of
+    it showing at its level, whatever its share, through either renderer (DEC-045 point 2,
+    DEC-054 point 3)."""
+    return " (one island of it gone, such as a dot)" if each.get(viewing.ISLAND) else ""
 
 
 def _otherwise(each: Mapping[str, Any]) -> str:

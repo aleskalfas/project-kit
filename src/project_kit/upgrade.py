@@ -69,6 +69,7 @@ from packaging.version import InvalidVersion, Version
 
 from project_kit.candidates import (
     is_candidate,
+    later_candidate,
     normal_form,
     recorded_candidate,
     refuse_above_base,
@@ -86,6 +87,7 @@ from project_kit.install import (
     seed_missing_paths,
 )
 from project_kit.manifest import (
+    ORIGIN_EXTERNALLY_SOURCED,
     ORIGIN_KIT_SHIPPED,
     BackboneManifest,
     ComponentManifest,
@@ -114,6 +116,7 @@ from project_kit.router import (
     is_routed_child,
     is_source_checkout,
     pin_file_path,
+    pinned_command,
     read_version_pin,
     run_bypassed,
     running_version,
@@ -177,7 +180,8 @@ def run_upgrade(
     running pkit's own candidate through upgrade's guard (point 7). In a project
     whose manifest records a candidate, *pre* targets that candidate, so it only
     finishes a move to it cut short, and no upgrade moves the project to any
-    other release (ADR-092 point 7).
+    other release (ADR-092 point 7). *pre* there names a later candidate
+    published, with the ways off that lead to it.
 
     **Pins by default** (ADR-064): an **un-pinned** project is pinned at the
     version its content just synced to, so pinning is the norm and a project
@@ -1338,7 +1342,7 @@ def reconcile_forward_via_target(
 
     Syncing to a newer version needs that version's code and bundled content,
     which the currently-installed tool does not carry. Bootstrap the target wheel
-    with `uvx project-kit@v<target>` and run its `upgrade` there — under the
+    with `uvx --from …@v<target> pkit` and run its `upgrade` there — under the
     router's PKIT_NO_ROUTE bypass, so the bootstrapped process runs self instead
     of routing back through this project's (older) pin. That upgrade syncs content
     and runs the forward migrations. Raises ClickException on a non-zero exit so
@@ -1361,13 +1365,12 @@ def reconcile_forward_via_target(
         raise click.ClickException(
             f"pkit {target} could not be fetched (offline, a missing tag, a credential the "
             f"server asked for, or uvx unavailable), so its upgrade did not run. The pin was "
-            f"not advanced; re-run where `uvx --from {DISTRIBUTION_GIT_URL}@v{target} "
-            "project-kit --version` resolves."
+            f"not advanced; re-run where `{pinned_command(target)} --version` resolves."
         ) from None
     if returncode != 0:
         raise click.ClickException(
             f"reconciling content forward to {target} failed: the bootstrapped "
-            f"`uvx project-kit@v{target} {' '.join(argv)}` exited {returncode}. The pin was "
+            f"`{pinned_command(target)} {' '.join(argv)}` exited {returncode}. The pin was "
             "not advanced; resolve the error reported above and retry."
         )
 
@@ -1491,11 +1494,13 @@ def _auto_advance_pinned(
     under *pre* the newest release, candidates included, which then takes the
     latest's place (ADR-089 point 8). Under *pre* in a project whose manifest,
     *recorded*, records a release candidate, that candidate takes the latest's
-    place instead, with no lookup (ADR-092 point 7).
+    place instead, whatever the source lists (ADR-092 point 7).
 
     It first refuses to move a project on a candidate to any release but that
     candidate (`refuse_move_off`): the release it would hand over to, or else
-    its own pin. It then checks three cases, in this order:
+    its own pin. Under *pre* on a candidate it then names a later candidate
+    published (`_name_a_later_candidate`). It then checks three cases, in this
+    order:
 
     1. **A newer latest release that resolves:** it hands over to the latest
        through the router's bypass, and returns True. The latest's upgrade runs
@@ -1526,7 +1531,7 @@ def _auto_advance_pinned(
         latest = _newest_release_or_candidate()
         named = _NEWEST_UNDER_PRE
     else:
-        latest = _latest_released_version()
+        latest = latest_released_version()
         named = _LATEST
     try:
         pinned_version: Version | None = Version(current_pin)
@@ -1544,6 +1549,9 @@ def _auto_advance_pinned(
         refuse_move_off(recorded, str(newer))
     else:
         _refuse_its_own_move_off(recorded, current_pin)
+
+    if pre and candidate is not None:
+        _name_a_later_candidate(candidate)
 
     if latest is None:
         click.secho(
@@ -1613,10 +1621,12 @@ def _hand_over_under_pre(
     no candidate, has already run.
 
     In a project whose manifest records a release *candidate*, `--pre` targets
-    that candidate, with no lookup: it hands over to it unless it is the running
-    pkit, so it only finishes a move to it cut short (ADR-092 point 7).
+    that candidate, whatever the source lists: it hands over to it unless it is
+    the running pkit, so it only finishes a move to it cut short (ADR-092 point
+    7). It first names a later candidate published (`_name_a_later_candidate`).
     """
     if candidate is not None:
+        _name_a_later_candidate(candidate)
         if _same_version(candidate, running_version()):
             return False
         refuse_no_pin(candidate, pin=pin)
@@ -1648,6 +1658,21 @@ def _hand_over_under_pre(
         target_root, current_pin, str(newest), _NEWEST_UNDER_PRE, dry_run=dry_run, force=force
     )
     return True
+
+
+def _name_a_later_candidate(candidate: str) -> None:
+    """Under `pkit upgrade --pre` in a project whose manifest records the release
+    *candidate*, name the newest candidate published where it is later, with the
+    ways off that lead to it (`candidates.later_candidate`). `--pre` targets
+    *candidate* still (ADR-092 point 7), so this moves nothing and writes nothing.
+    Where no later candidate is published, or the lookup fails, it prints nothing,
+    and the run's output is what it was before the lookup."""
+    newest = _newest_candidate()
+    recorded = public_version(candidate)
+    if newest is None or recorded is None or newest <= recorded:
+        return
+    for line in later_candidate(candidate, str(newest)):
+        click.echo(line)
 
 
 def _hand_over(
@@ -1783,7 +1808,7 @@ def _maybe_self_update_tool(*, self_update: bool, dry_run: bool) -> None:
       failed hand-over after a successful install stops it before it syncs or
       pins (point 3).
     """
-    latest = _latest_released_version()
+    latest = latest_released_version()
     if latest is None:
         click.echo()
         click.secho(
@@ -1981,7 +2006,7 @@ def _instruct_tool_update(latest: Version, running: Version) -> None:
     click.echo("    pkit upgrade")
 
 
-def _latest_released_version() -> Version | None:
+def latest_released_version() -> Version | None:
     """Query the distribution source for the highest release tag, pre-releases skipped.
 
     Best-effort per ADR-063 point 1: returns None on *any* failure — `git` missing
@@ -1990,23 +2015,38 @@ def _latest_released_version() -> Version | None:
     the same compiled distribution URL the router pins against (`router`), in git's
     spelling, so tool detection and route-2 pinning share one source of truth. git's
     terminal prompt is off, so a server that asks for a credential fails the lookup
-    at once (ADR-090 point 2).
+    at once (ADR-090 point 2). `pkit status` reads it too, for a pinned project's
+    backbone line (`status`).
     """
     return _newest_tagged_version(candidates=False)
 
 
 def _newest_release_or_candidate() -> Version | None:
     """The lookup of `pkit upgrade --pre`: the highest release tag or release
-    candidate tag, from the source `_latest_released_version` reads, with the same
+    candidate tag, from the source `latest_released_version` reads, with the same
     failures (ADR-089 point 8). A withdrawn candidate is passed by (ADR-092 point
     4), and every other pre-release and dev release is still skipped."""
     return _newest_tagged_version(candidates=True)
 
 
+def _newest_candidate() -> Version | None:
+    """The highest release candidate tag, a withdrawn one passed by, from the source
+    `latest_released_version` reads, with the same failures, or None where no tag
+    names one: the lookup by which `pkit upgrade --pre` names a later candidate in
+    a project on a candidate (ADR-092 points 4 and 7)."""
+    listing = _distribution_tags()
+    if listing is None:
+        return None
+    published = [
+        version for version in _tagged_versions(listing, candidates=True) if version.is_prerelease
+    ]
+    return max(published, default=None)
+
+
 def _newest_tagged_version(*, candidates: bool) -> Version | None:
     """The highest version the distribution source's tags name, release candidates
     among them only where *candidates* is set, or None on any failure of the
-    lookup or where no tag names one (`_latest_released_version`)."""
+    lookup or where no tag names one (`latest_released_version`)."""
     listing = _distribution_tags()
     if listing is None:
         return None
@@ -2079,6 +2119,14 @@ def _max_released_tag(ls_remote_output: str, *, candidates: bool = False) -> Ver
     (`_withdrawn_candidates`; ADR-092 point 4). Any other pre-release or dev
     release is skipped still.
     """
+    versions = _tagged_versions(ls_remote_output, candidates=candidates)
+    return max(versions) if versions else None
+
+
+def _tagged_versions(ls_remote_output: str, *, candidates: bool) -> list[Version]:
+    """Each version a tag in `git ls-remote --tags` output names, as
+    `_max_released_tag` reads the tags: a release version, and, where *candidates*
+    is set, a release candidate no withdrawal tag names."""
     withdrawn: set[str] = _withdrawn_candidates(ls_remote_output) if candidates else set()
     versions: list[Version] = []
     for ref in _listed_tag_refs(ls_remote_output):
@@ -2089,7 +2137,7 @@ def _max_released_tag(ls_remote_output: str, *, candidates: bool = False) -> Ver
             candidates and is_candidate(version) and version not in withdrawn
         ):
             versions.append(Version(version))
-    return max(versions) if versions else None
+    return versions
 
 
 def _resolve_compatibility(
@@ -2102,8 +2150,9 @@ def _resolve_compatibility(
 
     For each installed component, reads the `requires_backbone` range from the
     **source** `package.yaml` (the version it becomes after the upgrade's copy),
-    falling back to the installed copy for components the source no longer ships
-    (see `_resolve_package_yaml`). The file is read as the wiring resolver reads
+    falling back to the installed copy for components the source no longer ships,
+    and reading an externally-sourced capability's installed copy alone (see
+    `_resolve_package_yaml`). The file is read as the wiring resolver reads
     a package (`connections.read_package`), so the range is found however it is
     quoted, and compared through the resolver's one relation
     (`connections.range_admits`). Raises `click.ClickException` on conflict so
@@ -2156,6 +2205,10 @@ def _resolve_package_yaml(
     installed copy always lags the target). Falls back to the installed copy for
     a component the source no longer ships — the copy does not reach it, so
     its declared range still governs.
+
+    An externally-sourced capability is read from its installed copy alone: it
+    moves by its pin, and is never read as shipped, whatever the source ships
+    by its name (ADR-065 point 1, COR-041).
     """
     if entry.kind == "adapter":
         rel = Path("adapters") / entry.name / "package.yaml"
@@ -2163,7 +2216,12 @@ def _resolve_package_yaml(
         rel = Path("capabilities") / entry.name / "package.yaml"
     else:
         return None
-    for base in (source_kit, target_root / ".pkit"):
+    bases = (
+        (target_root / ".pkit",)
+        if entry.origin == ORIGIN_EXTERNALLY_SOURCED
+        else (source_kit, target_root / ".pkit")
+    )
+    for base in bases:
         candidate = base / rel
         if candidate.is_file():
             return candidate

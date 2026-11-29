@@ -7,7 +7,8 @@ define through a *hard* channel (any list key or `reads.paths` /
 `reads.records`); a category referenced *only* via `reads.patterns` is an
 **optional read** (ADR-052) whose absence never skips — the agent deploys
 without it and the undefined optional categories surface in their own
-`Optional` footer state. Plus an explicit `reconcile` that surfaces the
+`Optional` footer state, in the line `pkit status` says of them too
+(:func:`optional_reads_line`). Plus an explicit `reconcile` that surfaces the
 missing categories into the overlay as
 commented stubs or (when the conventional default directory exists) as
 uncommented, deploy-ready entries, and an explicit `adopt` that creates the
@@ -59,7 +60,7 @@ import io
 import re
 import shlex
 import subprocess
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -378,13 +379,13 @@ def expand_placeholders(
 
 def agent_overlay_statuses(target_root: Path) -> list[AgentOverlayStatus]:
     values = load_overlay_values(target_root)
-    defaults = set(values.defaults)
     out: list[AgentOverlayStatus] = []
     for name, (ns, src) in sorted(discover_kit_agents(target_root).items()):
         referenced = agent_referenced_categories(src)
         _hard, optional = agent_category_roles(src)
-        defined = defaults | set(values.overrides.get(name, {}))
-        missing = referenced - defined
+        # Undefined as the deploy reads it (`OverlayValues.resolve`): a bare key
+        # carries no value, so it leaves its category as undefined as an absent one.
+        missing = {cat for cat in referenced if values.resolve(name, cat) is None}
         out.append(
             AgentOverlayStatus(
                 name=name,
@@ -704,11 +705,36 @@ def missing_categories(target_root: Path) -> list[str]:
 def agents_reaching(target_root: Path) -> dict[str, list[str]]:
     """Each undefined category → the agents that reach it once it is recorded: every
     agent referencing it with no override of its own. Sorted by agent name."""
+    overrides = load_overlay_values(target_root).overrides
     reaching: dict[str, list[str]] = {}
     for st in agent_overlay_statuses(target_root):
+        # A bare key in the agent's own override leaves the category undefined for
+        # it, and still wins over a value recorded at the top level.
+        own = overrides.get(st.name, {})
         for cat in st.missing:
-            reaching.setdefault(cat, []).append(st.name)
+            if cat not in own:
+                reaching.setdefault(cat, []).append(st.name)
     return reaching
+
+
+def bare_overrides(target_root: Path) -> dict[str, list[str]]:
+    """Each category an agent's own override gives no value → those agents, both
+    sorted by name. The override wins over the top level (`OverlayValues.resolve`), so
+    no value recorded at the top level reaches them while the key stands: they are the
+    agents :func:`agents_reaching` leaves out."""
+    overrides = load_overlay_values(target_root).overrides
+    bare: dict[str, list[str]] = {}
+    for st in agent_overlay_statuses(target_root):
+        own = overrides.get(st.name, {})
+        for cat in st.missing:
+            if cat in own:
+                bare.setdefault(cat, []).append(st.name)
+    return dict(sorted(bare.items()))
+
+
+def override_keys(bare: Mapping[str, Sequence[str]]) -> list[str]:
+    """The overlay keys of :func:`bare_overrides`' answer, ``overrides.<agent>.<category>``."""
+    return [f"overrides.{agent}.{cat}" for cat, agents in bare.items() for agent in agents]
 
 
 def category_location_line(category: str, path: str, agents: Iterable[str]) -> str:
@@ -736,6 +762,37 @@ def optional_categories(target_root: Path) -> set[str]:
         hard |= h
         optional |= o
     return optional - hard
+
+
+def undefined_optional_reads(target_root: Path) -> dict[str, list[str]]:
+    """Each optional category the overlay leaves undefined → the agents that deploy
+    without it, both sorted by name (ADR-052).
+
+    The categories are the project-wide optional ones (:func:`optional_categories`).
+    An agent is listed where the category is undefined for it
+    (:func:`agent_overlay_statuses`), so a category defined only in one agent's
+    override lists the other agents that read it. A category defined for every
+    agent that reads it is left out, whatever its paths hold, an explicit empty
+    list among them.
+    """
+    optional = optional_categories(target_root)
+    undefined: dict[str, list[str]] = {}
+    for st in agent_overlay_statuses(target_root):
+        for cat in st.missing:
+            if cat in optional:
+                undefined.setdefault(cat, []).append(st.name)
+    return dict(sorted(undefined.items()))
+
+
+def optional_reads_line(undefined: Mapping[str, Sequence[str]]) -> str:
+    """What `pkit agents` and `pkit status` both say of *undefined*, the answer of
+    :func:`undefined_optional_reads`: each category with the agents that deploy
+    without it, framed as an enrichment and never a gap (ADR-052 point 5)."""
+    named = ", ".join(f"{cat} ({', '.join(agents)})" for cat, agents in undefined.items())
+    return (
+        "Optional categor(ies) undefined, each with the agents that deploy without it: "
+        f"{named}; `pkit agents reconcile` to define and enrich."
+    )
 
 
 def render_status(target_root: Path) -> str:
@@ -814,16 +871,10 @@ def render_status(target_root: Path) -> str:
     sections = [cli_render.section(**table) for table in tables]
     # Undefined *optional* categories (ADR-052): patterns-only reads no agent
     # references hard. Their absence never skips an agent — surface them as a
-    # non-blocking enrichment, not a gap.
-    optional_undefined = sorted(
-        set(missing_categories(target_root)) & optional_categories(target_root)
-    )
-    optional_line = None
-    if optional_undefined:
-        optional_line = (
-            f"Optional categor(ies) undefined ({', '.join(optional_undefined)}): "
-            f"agents deploy without them; `pkit agents reconcile` to define and enrich."
-        )
+    # non-blocking enrichment, not a gap. `pkit status` says the same line.
+    optional_reads = undefined_optional_reads(target_root)
+    optional_undefined = list(optional_reads)
+    optional_line = optional_reads_line(optional_reads) if optional_reads else None
 
     status_part = None
     if skipped:
@@ -831,6 +882,13 @@ def render_status(target_root: Path) -> str:
         # reported separately below and never contribute to a skip.
         missing = sorted(set(missing_categories(target_root)) - set(optional_undefined))
         cats = ", ".join(missing)
+        # Each hint names a command that acts where the category is undefined (#3569).
+        # The fill commands write at the top level, so they act on a category a value
+        # there would reach, and none on one an agent's own override gives no value,
+        # since that override wins for its agent.
+        values = load_overlay_values(target_root)
+        reached = set(agents_reaching(target_root))
+        shadowed = {c: a for c, a in bare_overrides(target_root).items() if c in missing}
         # `adopt` serves a skipped agent only when each required category it
         # lacks has a conventional folder to create; for any other it refuses.
         # So the lead line names `adopt` only for the agents it serves (#2469).
@@ -842,7 +900,8 @@ def render_status(target_root: Path) -> str:
             s.name
             for s in skipped
             if all(
-                c in conventional or (s.name, c) in owned_defaults
+                c not in values.overrides.get(s.name, {})
+                and (c in conventional or (s.name, c) in owned_defaults)
                 for c in set(s.missing) - set(s.optional)
             )
         ]
@@ -850,37 +909,61 @@ def render_status(target_root: Path) -> str:
         if adoptable:
             who = "the skipped agent(s)" if len(adoptable) == len(skipped) else ", ".join(adoptable)
             warn_lines.append(f"Deploy {who}:  pkit agents adopt <agent>")
-            warn_lines.append(
-                "Custom doc layout:            "
+            # `reconcile --write` stubs only a key that is not there; one given with no
+            # value takes its paths as it stands.
+            served = {
+                c for s in skipped if s.name in adoptable for c in set(s.missing) - set(s.optional)
+            }
+            layout = (
                 "pkit agents reconcile --write → set paths → pkit sync"
+                if any(c not in values.defaults for c in served)
+                else "set paths in overlay.yaml → pkit sync"
             )
+            warn_lines.append(f"Custom doc layout:            {layout}")
         # A capability's category: its default is written by the fill commands.
-        defaults = sorted({name for _owner, name in owned_defaults} & set(missing))
+        defaults = sorted({name for _owner, name in owned_defaults} & set(missing) & reached)
         if defaults:
             warn_lines.append(
                 f"A capability's default ({', '.join(defaults)}): `pkit agents reconcile` shows "
                 f"it, `--write` or `pkit agents adopt <agent>` writes it, then `pkit sync`."
             )
         # A category with no conventional folder, and not write-carrying, is the
-        # project's to locate: `adopt` has no folder to create for it.
+        # project's to locate: `adopt` has no folder to create for it. Where its key
+        # is there with no value, `reconcile --write` has no stub to add either.
         no_folder = [
             c
             for c in missing
-            if c not in conventional and c not in write_carrying_set and c not in defaults
+            if c in reached
+            and c not in conventional
+            and c not in write_carrying_set
+            and c not in defaults
         ]
-        if no_folder:
+        absent = [c for c in no_folder if c not in values.defaults]
+        if absent:
             warn_lines.append(
-                f"No conventional folder ({', '.join(no_folder)}): set the paths in overlay.yaml, "
+                f"No conventional folder ({', '.join(absent)}): set the paths in overlay.yaml, "
                 f"or stub them with `pkit agents reconcile --write`, then `pkit sync`."
+            )
+        bare = [c for c in no_folder if c in values.defaults]
+        if bare:
+            warn_lines.append(
+                f"Given with no value ({', '.join(bare)}): set the paths on each key in "
+                f"overlay.yaml, then `pkit sync`."
             )
         # A write-carrying category (ADR-051) names paths only the adopter can
         # enumerate, so `adopt` has nothing to create for it — say so here rather
         # than let the lead line send the adopter to a command that must refuse.
-        write_carrying = sorted(set(missing) & write_carrying_set)
+        write_carrying = sorted(set(missing) & write_carrying_set & reached)
         if write_carrying:
             warn_lines.append(
                 f"Not adoptable ({', '.join(write_carrying)}): reconcile --write fills "
                 f"it with an empty list; the agent then deploys inert."
+            )
+        if shadowed:
+            warn_lines.append(
+                f"No value in an agent's own override ({', '.join(override_keys(shadowed))}): "
+                f"set the paths there, or remove the key so the top level reaches the agent, "
+                f"then `pkit sync`."
             )
         if optional_line:
             warn_lines.append(optional_line)
@@ -928,30 +1011,41 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
     answer and each query with no answer; ``write`` makes the writes and moves
     (`_reconcile_defaults`). Such a category takes none of the states below.
 
-    Six states per other referenced category:
+    "Undefined" is the deploy's reading (`OverlayValues.resolve`, #3569). A
+    category is *missing* where a value recorded at the top level would reach an
+    agent that leaves it undefined: its top-level key is absent, or given with no
+    value, and a category defined only in another agent's override is missing
+    for the rest. The states per other referenced category:
 
     - **missing + write-carrying** (ADR-051): the category grants write
       authority over paths only the adopter can enumerate, so it has no
       conventional default and ships as an explicit empty list → write
       ``cat: []`` **uncommented**, which restores fresh-install parity: the
       agent deploys *inert* (owning nothing) rather than being skipped, and the
-      adopter nominates paths when they are ready.
-    - **missing + conventional dir exists** (detect-then-fill): the category is
-      absent from the overlay AND the conventional default directory for it
-      exists under the project root → write the category **uncommented** with
-      that path, ready for ``pkit sync`` to deploy the agent with no manual
-      editing.
-    - **missing + optional** (ADR-052): the category is absent, has no
+      adopter nominates paths when they are ready. A key given with no value
+      takes the empty list on its own line.
+    - **missing + conventional dir exists** (detect-then-fill): the conventional
+      default directory for the category exists under the project root → write
+      the category **uncommented** with that path, ready for ``pkit sync`` to
+      deploy the agent with no manual editing; over a key given with no value,
+      on that key.
+    - **key given with no value**, and neither fill above → report "set real
+      paths on the key" guidance; nothing is written, since a stub beside the
+      key adds nothing.
+    - **missing + optional** (ADR-052): the key is absent, there is no
       conventional dir to auto-fill, and every agent reads it only through
       ``reads.patterns`` → add a commented stub framed as an enrichment; the
       agent already deploys without it.
-    - **missing + conventional dir absent**: the category is absent AND there is
+    - **missing + conventional dir absent**: the key is absent AND there is
       no conventional default to auto-fill → add a commented stub; the adopter
       fills in real paths before ``pkit sync``.
-    - **commented-stub**: a ``# cat:`` line exists but is unfilled → report
+    - **commented-stub**: the key is absent and a ``# cat:`` line exists → report
       "uncomment + set real paths" guidance; do NOT duplicate the stub.
-    - **defined**: an uncommented ``cat:`` entry with paths → nothing to do;
-      an adopter-set value is never overwritten.
+    - **no value in an agent's own override** (:func:`bare_overrides`): the
+      override wins over the top level for its agent → report its key; nothing
+      is written into an override.
+    - **defined** for every agent that references it, with paths or ``[]`` →
+      nothing to do; an adopter-set value is never overwritten.
 
     Dry-run unless ``write``. An auto-fill over a folder that already holds
     documents is recorded with no prompt: ``write``, given to a command that
@@ -962,7 +1056,7 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
 
     **A missing overlay** is repaired here, the command that needs it: with
     ``write`` it is created from the seed first install writes, and nothing
-    else is written in that run. The next dry run reads the six states above
+    else is written in that run. The next dry run reads the states above
     against it, so ``write`` records no category the person has not been shown
     (COR-049 point 5). It is the one writer outside the lifecycle that creates
     a seed path (ADR-065 point 11): sync creates none, and a version transition
@@ -995,12 +1089,19 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
         to_add += defaults
     declared = {category.name for category in categories}
 
-    missing = [c for c in missing_categories(target_root) if c not in declared]
+    # Undefined as the deploy reads it (#3569). Each category a value recorded at the
+    # top level would reach is the top level's to fill, whether its key is not there
+    # or given with no value, one defined only in another agent's override among
+    # them. One an agent's own override gives no value is reported, and not written.
+    values = load_overlay_values(target_root)
+    reaching = agents_reaching(target_root)
+    top = [c for c in sorted(reaching) if c not in declared]
+    shadowed = bare_overrides(target_root)
     existing = path.read_text(encoding="utf-8")
 
-    def _is_defined(cat: str) -> bool:
-        """Uncommented ``cat:`` line — sync/deploy considers this defined."""
-        return bool(re.search(rf"(?m)^\s*{re.escape(cat)}\s*:", existing))
+    def _is_bare(cat: str) -> bool:
+        """A top-level key given with no value: there, yet the category is undefined."""
+        return cat in values.defaults
 
     def _is_commented_stub(cat: str) -> bool:
         """A ``# cat:`` stub exists but is not yet uncommented/filled."""
@@ -1016,33 +1117,37 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
             return default
         return None
 
-    truly_missing = [c for c in missing if not _is_defined(c) and not _is_commented_stub(c)]
+    # Categories that are stubbed-but-commented: not yet keys, need the adopter
+    # to uncomment + fill paths before sync will deploy the agent.
+    commented_stubs = [c for c in top if not _is_bare(c) and _is_commented_stub(c)]
 
-    # Partition missing categories, in precedence order: empty-fill
-    # (write-carrying, ADR-051), auto-fill (conventional dir exists),
+    # Partition the rest, in precedence order: empty-fill (write-carrying,
+    # ADR-051), auto-fill (conventional dir exists), then, for a key given with
+    # no value, guidance alone, since a stub beside it adds nothing; else an
     # optional-stub (a patterns-only read, ADR-052 — the agent already deploys),
     # or a plain (hard) stub.
     write_carrying = write_carrying_categories(target_root)
     optional = optional_categories(target_root)
     empty_fill: list[str] = []
     auto_fill: list[tuple[str, str]] = []  # (category, path)
+    bare_unfilled: list[str] = []
     optional_stub: list[str] = []
     to_stub: list[str] = []
-    for cat in truly_missing:
+    for cat in top:
+        if cat in commented_stubs:
+            continue
         if cat in write_carrying:
             empty_fill.append(cat)
             continue
         conv = _conventional_dir_exists(cat)
         if conv is not None:
             auto_fill.append((cat, conv))
+        elif _is_bare(cat):
+            bare_unfilled.append(cat)
         elif cat in optional:
             optional_stub.append(cat)
         else:
             to_stub.append(cat)
-
-    # Categories that are stubbed-but-commented: already in the file, need
-    # the adopter to uncomment + fill paths before sync will deploy the agent.
-    commented_stubs = [c for c in missing if _is_commented_stub(c)]
 
     if empty_fill:
         if lines:
@@ -1057,22 +1162,36 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
             )
         )
         for cat in empty_fill:
-            lines.append(f"  {cat}: []")
+            on_key = "  (on its key, given with no value)" if _is_bare(cat) else ""
+            lines.append(f"  {cat}: []{on_key}")
         if write:
             if not path.is_file():
                 raise FileNotFoundError(f"overlay not found at {path}; {_OVERLAY_REPAIR}")
-            block_lines = [
-                "",
-                "# --- added by `pkit agents reconcile` (write-carrying; ships empty) ---",
-                "# These categories grant an agent WRITE authority over paths only you can",
-                "# enumerate, so they ship as an explicit empty list: the agent deploys",
-                "# owning nothing. Add your own paths when ready — an entry that resolves",
-                "# into sync-managed content is refused at deploy time.",
-            ]
-            for cat in empty_fill:
-                block_lines.append(f"{cat}: []")
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write("\n".join(block_lines) + "\n")
+            # A key given with no value takes the empty list on its own line.
+            for cat in (c for c in empty_fill if _is_bare(c)):
+                filled = docs_roots.fill_bare_overlay_key(
+                    path.read_text(encoding="utf-8"), cat, [f"{cat}: []"]
+                )
+                if filled is None:
+                    raise click.ClickException(
+                        f"the key {cat} in {OVERLAY_PATH.as_posix()} could not be written "
+                        "over; set it to `[]` by hand."
+                    )
+                path.write_text(filled, encoding="utf-8")
+            appended = [c for c in empty_fill if not _is_bare(c)]
+            if appended:
+                block_lines = [
+                    "",
+                    "# --- added by `pkit agents reconcile` (write-carrying; ships empty) ---",
+                    "# These categories grant an agent WRITE authority over paths only you can",
+                    "# enumerate, so they ship as an explicit empty list: the agent deploys",
+                    "# owning nothing. Add your own paths when ready — an entry that resolves",
+                    "# into sync-managed content is refused at deploy time.",
+                ]
+                for cat in appended:
+                    block_lines.append(f"{cat}: []")
+                with path.open("a", encoding="utf-8") as fh:
+                    fh.write("\n".join(block_lines) + "\n")
             lines.append("")
             lines.append("empty list written — run `pkit sync` to deploy the agent(s) inert.")
         else:
@@ -1090,7 +1209,6 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
                 f"{verb} {len(auto_fill)} categor(ies) — conventional default directory exists:",
             )
         )
-        reaching = agents_reaching(target_root)
         for cat, conv_path in auto_fill:
             lines.append(category_location_line(cat, conv_path, reaching.get(cat, ())))
         if write:
@@ -1221,6 +1339,46 @@ def reconcile_overlay(target_root: Path, *, write: bool) -> tuple[list[str], str
                 "Optional — the agent already deploys. To give it your corpus: "
                 "uncomment + set real paths in overlay.yaml, then `pkit sync`."
             )
+
+    if bare_unfilled:
+        if lines:
+            lines.append("")
+        lines.append(
+            cli_render.style(
+                "strong",
+                f"{len(bare_unfilled)} categor(ies) given as a key with no value, which leaves "
+                "each undefined; with no folder to fill them, nothing is written:",
+            )
+        )
+        for cat in bare_unfilled:
+            optional_note = "  (optional: the agent already deploys without it)"
+            lines.append(f"  {cat}:" + (optional_note if cat in optional else ""))
+        lines.append("")
+        guidance = "Set real paths on each key in overlay.yaml, then `pkit sync`."
+        if any(c in conventional for c in bare_unfilled):
+            guidance += (
+                "\nOr create a category's conventional folder and record it there:  "
+                "pkit agents adopt <agent>"
+            )
+        lines.append(guidance)
+
+    if shadowed:
+        if lines:
+            lines.append("")
+        keys = override_keys(shadowed)
+        lines.append(
+            cli_render.style(
+                "strong",
+                f"{len(keys)} agent override(s) give a category no value, which wins over the "
+                "top level for that agent — nothing is written into an override:",
+            )
+        )
+        lines += [f"  {key}:" for key in keys]
+        lines.append("")
+        lines.append(
+            "Set real paths on each key, or remove it so the top level reaches the agent, "
+            "in overlay.yaml, then `pkit sync`."
+        )
 
     if not lines:
         # Every referenced category is fully defined — nothing left to do.
@@ -1389,7 +1547,9 @@ def adopt_agent(
     """Stand up an agent's overlay prerequisites in one step.
 
     For the named agent, for each overlay category it references that is not yet
-    defined in ``.pkit/agents/project/overlay.yaml``:
+    defined in ``.pkit/agents/project/overlay.yaml``, as the deploy reads it
+    (`OverlayValues.resolve`, #3569) — a key given with no value is undefined, and
+    is filled on its own line:
 
     1. Ensure the conventional default dir exists — create it (with a seed README)
        if absent, and give the seed README to one that exists but holds nothing.
@@ -1429,7 +1589,9 @@ def adopt_agent(
     as written, is left as it is. An answer refused, or a query with no answer,
     refuses the run before anything is written.
 
-    Raises :class:`click.ClickException` when the agent is unknown, or when a
+    Raises :class:`click.ClickException` when the agent is unknown, when its own
+    override gives a category it requires no value (that override wins over any
+    value recorded at the top level), or when a
     category it still needs has no conventional default (so no canonical dir can
     be created — the adopter must set the path via ``reconcile``). For a
     *write-carrying* category (ADR-051) that refusal is structural rather than
@@ -1457,9 +1619,27 @@ def adopt_agent(
             f"overlay not found at {path}; {_OVERLAY_REPAIR} Then adopt again."
         )
     existing = path.read_text(encoding="utf-8")
+    # Undefined as the deploy reads it (#3569): a key given with no value defines
+    # nothing, and another agent's override defines nothing for this one.
+    values = load_overlay_values(target_root)
+    own = values.overrides.get(agent_name, {})
 
     def _is_defined(cat: str) -> bool:
-        return bool(re.search(rf"(?m)^\s*{re.escape(cat)}\s*:", existing))
+        return values.resolve(agent_name, cat) is not None
+
+    # A category the agent's own override gives no value stays undefined whatever
+    # the top level records, since the override wins for it.
+    _hard, optional = agent_category_roles(src)
+    shadowed = sorted(c for c in referenced if c in own and not _is_defined(c))
+    shadowed_hard = {c: [agent_name] for c in shadowed if c not in optional}
+    if shadowed_hard:
+        raise click.ClickException(
+            f"agent {agent_name!r}: its own override gives "
+            f"{', '.join(override_keys(shadowed_hard))} no value, and wins over any value "
+            "`adopt` records at the top level.\n"
+            "Set real paths on each key, or remove it so the top level reaches the agent, in "
+            "overlay.yaml, then adopt again. Nothing was written."
+        )
 
     # The write categories the agent owns (ADR-088 point 6): each one point 4 lets
     # a writer write gets its query's answer, or `[]`; none is moved, and no folder
@@ -1482,12 +1662,14 @@ def adopt_agent(
 
     # Determine which categories need action. An optional read (ADR-052) with no
     # conventional default is not a prerequisite — the agent deploys without it —
-    # so it is set aside rather than refused; one *with* a default is wired as usual.
-    _hard, optional = agent_category_roles(src)
+    # so it is set aside rather than refused; one *with* a default is wired as usual,
+    # save where the agent's own override gives it no value, which no wiring reaches.
     conventional = conventional_category_defaults(target_root)
     others = sorted(referenced - owned_names)
     optional_unset = [
-        c for c in sorted(optional - owned_names) if not _is_defined(c) and c not in conventional
+        c
+        for c in sorted(optional - owned_names)
+        if not _is_defined(c) and (c not in conventional or c in shadowed)
     ]
     undefined = [c for c in others if not _is_defined(c) and c not in optional_unset]
     already_set = [c for c in others if _is_defined(c)] + [
@@ -1513,11 +1695,24 @@ def adopt_agent(
                 f"Run `pkit agents reconcile --write` — it fills them with an empty "
                 f"list, and the agent deploys owning nothing until you nominate paths."
             )
+        # `reconcile --write` stubs only a key that is not there; one given with no
+        # value takes its paths as it stands.
+        absent_keys = [c for c in no_default if c not in values.defaults]
+        bare_keys = [c for c in no_default if c in values.defaults]
+        steps: list[str] = []
+        if absent_keys:
+            steps.append(
+                f"Use `pkit agents reconcile --write` to add a commented stub for "
+                f"{', '.join(absent_keys)}, then set real paths manually."
+            )
+        if bare_keys:
+            steps.append(
+                f"Set real paths on the key of {', '.join(bare_keys)}, given with no value "
+                "in overlay.yaml."
+            )
         raise click.ClickException(
             f"agent {agent_name!r} references categor(ies) with no conventional default: "
-            f"{', '.join(no_default)}.\n"
-            f"Use `pkit agents reconcile --write` to add a commented stub, then set real "
-            f"paths manually before running `pkit sync`."
+            f"{', '.join(no_default)}.\n" + "\n".join(steps) + "\nThen run `pkit sync`."
         )
 
     # --- Consent, decided before anything is written (COR-049 point 5) ---

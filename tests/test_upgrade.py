@@ -436,7 +436,7 @@ def test_cli_upgrade_no_pin_flag_forwards(monkeypatch: pytest.MonkeyPatch) -> No
 
 def _stale(monkeypatch: pytest.MonkeyPatch, running: str = "0.1.0", latest: str = "9.9.9") -> None:
     monkeypatch.setattr(upgrade, "running_version", lambda: running)
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version(latest))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version(latest))
 
 
 def test_self_update_acts_when_stale_and_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1500,7 +1500,7 @@ def test_the_release_lookup_asks_the_https_url_with_the_terminal_prompt_off(
     stub_ls_remote.ls_remote_returncode = 0
     stub_ls_remote.ls_remote_stdout = _tag_output("2.5.0")
 
-    assert upgrade._latest_released_version() == Version("2.5.0")
+    assert upgrade.latest_released_version() == Version("2.5.0")
 
     assert stub_ls_remote.ls_remote_calls == [
         ["git", "ls-remote", "--tags", "https://github.com/aleskalfas/project-kit.git"]
@@ -1781,7 +1781,7 @@ def test_upgrade_pinned_child_auto_advances_to_latest(
     `uv tool install`, no manual escape (ADR-049)."""
     router.pin_file_path(installed_target).write_text("1.0.0\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version("2.0.0"))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version("2.0.0"))
 
     seen: dict[str, object] = {}
 
@@ -1824,7 +1824,7 @@ def test_upgrade_pinned_child_at_the_latest_release_stays_at_its_pin(
     (ADR-065 point 9)."""
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version(_this_pkit()))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version(_this_pkit()))
     _no_hand_over(monkeypatch, "an at-latest pin must not hand over")
 
     upgrade.run_upgrade(installed_target)
@@ -1844,7 +1844,7 @@ def test_upgrade_pinned_child_leaves_pin_when_ahead_of_latest(
     a pin, so it is left unchanged and no reconcile runs (ADR-049)."""
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version("1.0.0"))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version("1.0.0"))
     _no_hand_over(monkeypatch, "a pin ahead of latest must not hand over")
 
     upgrade.run_upgrade(installed_target)
@@ -1863,7 +1863,7 @@ def test_upgrade_pinned_child_degrades_when_latest_unresolvable(
     release and leave the pin unchanged; never brick the command (ADR-049)."""
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: None)
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: None)
     _no_hand_over(monkeypatch, "an unresolvable latest must not hand over")
 
     upgrade.run_upgrade(installed_target)  # must not raise
@@ -1886,7 +1886,7 @@ def test_upgrade_pinned_child_dry_run_runs_the_targets_upgrade_with_dry_run(
     point 9)."""
     router.pin_file_path(installed_target).write_text("1.0.0\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version("2.0.0"))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version("2.0.0"))
     handed: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(
         upgrade, "run_bypassed", lambda pin, argv, _environ=None: handed.append((pin, argv)) or 0
@@ -1911,7 +1911,7 @@ def test_upgrade_pinned_child_passes_force_to_the_newer_release(
     (ADR-065 point 9)."""
     router.pin_file_path(installed_target).write_text("1.0.0\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version("2.0.0"))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version("2.0.0"))
     handed: list[tuple[str, list[str], str | None]] = []
 
     def _bypassed(pin: str, argv: list[str], _environ: object = None) -> int:
@@ -1959,7 +1959,7 @@ def test_a_routed_child_with_no_newer_release_finishes_the_transition_to_its_pin
         "ahead-of-latest": Version("1.0.0"),
         "offline": None,
     }[latest]
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: found)
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: found)
     _no_hand_over(monkeypatch, "no newer release resolves, so nothing to hand over to")
     pin_at_copy: list[str | None] = []
     real_propagate = upgrade.propagate
@@ -2040,7 +2040,7 @@ def test_a_routed_child_refuses_content_ahead_of_its_pin_and_names_the_remedy(
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
     found = Version(_this_pkit()) if latest == "online" else None
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: found)
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: found)
     _no_hand_over(monkeypatch, "no newer release resolves, so nothing to hand over to")
     before = _tree_bytes(installed_target)
 
@@ -2090,7 +2090,7 @@ def test_upgrade_under_the_routers_fallback_refuses_before_it_writes(
         f"could not fetch, so this run is pkit {_this_pkit()}, not the pin."
     ) in message
     assert "Reconnect and run `pkit upgrade` again" in message
-    assert f"`uvx --from {router.DISTRIBUTION_GIT_URL}@v{pin} project-kit upgrade`" in message
+    assert f"`uvx --from {router.DISTRIBUTION_GIT_URL}@v{pin} pkit upgrade`" in message
     assert "uv tool install" not in message
     assert "SSH" not in message
     assert "`pkit unpin`, then `pkit upgrade`" in message
@@ -2141,7 +2141,7 @@ def test_a_routed_child_that_inherited_the_fallback_mark_never_meets_the_refusal
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
     monkeypatch.setenv(router._PIN_UNRESOLVED_ENV, _this_pkit())
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: None)
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: None)
 
     upgrade.run_upgrade(installed_target)  # must not raise
 
@@ -2333,7 +2333,7 @@ def test_upgrade_refuses_content_newer_than_this_pkit_and_writes_nothing(
     message = excinfo.value.message
     assert f"refusing to run `pkit upgrade`: this pkit is {_this_pkit()}" in message
     assert f"content ({_NEWER}, in .pkit/manifest.yaml)" in message
-    assert f"{router.DISTRIBUTION_GIT_URL}@v{_NEWER} project-kit upgrade" in message
+    assert f"{router.DISTRIBUTION_GIT_URL}@v{_NEWER} pkit upgrade" in message
     assert _tree_bytes(installed_target) == before
 
 
@@ -2379,7 +2379,7 @@ def test_upgrade_as_the_pinned_child_still_raises_a_pin_behind_its_content(
     _record_content_version(installed_target, _NEWER)
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version(_NEWER))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version(_NEWER))
     raised_to: list[str] = []
 
     def _reconciled(pin: str, _argv: list[str], _environ: object = None) -> int:
@@ -3856,7 +3856,7 @@ def test_a_pin_that_names_a_candidate_lets_its_routed_child_move_the_project(
     _run_as(monkeypatch, _real_source_copy(tmp_path), candidate)
     router.pin_file_path(installed_target).write_text(f"{candidate}\n", encoding="utf-8")
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: Version(_this_pkit()))
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: Version(_this_pkit()))
     _no_hand_over(monkeypatch, "the pin is ahead of the latest release")
 
     upgrade.run_upgrade(installed_target)
@@ -4122,20 +4122,24 @@ def test_a_first_hop_cut_short_goes_on_when_it_is_run_again(
 
 
 def test_a_move_under_pre_cut_short_hands_over_again_when_it_is_run_again(
-    installed_target: Path, stub_ls_remote: _RecordingRun, monkeypatch: pytest.MonkeyPatch
+    installed_target: Path,
+    stub_ls_remote: _RecordingRun,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """`pkit upgrade --pre` cut short leaves the candidate recorded as the target,
     the pin at the release the project left. Run again, its routed child hands
     over to the candidate once more, whose upgrade finishes the move (ADR-089
-    point 8). It targets the candidate the project records, with no lookup, so a
-    newer candidate or final release published since takes no part (ADR-092 point
-    7, ADR-065 point 9)."""
-    candidate = "3.0.0rc1"
+    point 8). It targets the candidate the project records, whatever the source
+    lists, so a newer candidate or final release published since takes no part
+    (ADR-092 point 7, ADR-065 point 9). Its one lookup only names the newer
+    candidate."""
+    candidate, later = "3.0.0rc1", "3.0.0rc2"
     router.pin_file_path(installed_target).write_text(f"{_this_pkit()}\n", encoding="utf-8")
     manifest.record_backbone_target(installed_target, candidate)
     monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
     stub_ls_remote.ls_remote_returncode = 0
-    stub_ls_remote.ls_remote_stdout = _tag_output(_this_pkit(), candidate, "3.0.0rc2", "3.0.0")
+    stub_ls_remote.ls_remote_stdout = _tag_output(_this_pkit(), candidate, later, "3.0.0")
     handed: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(
         upgrade, "run_bypassed", lambda pin, argv, _environ=None: handed.append((pin, argv)) or 0
@@ -4145,7 +4149,8 @@ def test_a_move_under_pre_cut_short_hands_over_again_when_it_is_run_again(
 
     assert handed == [(candidate, ["upgrade"])]
     assert router.read_version_pin(installed_target) == candidate
-    assert stub_ls_remote.ls_remote_calls == []
+    assert f"A later release candidate is published: {later}." in capsys.readouterr().out
+    assert len(stub_ls_remote.ls_remote_calls) == 1
 
 
 def test_the_lookup_under_pre_counts_candidates_in_their_normal_form_alone() -> None:
@@ -4285,33 +4290,89 @@ def test_a_plain_upgrade_moves_a_project_on_a_candidate_to_no_later_release(
     assert _tree_bytes(installed_target) == before
 
 
-def test_pre_on_a_candidate_targets_it_and_takes_no_later_release(
+def _on_a_candidate_under_its_pin(
+    target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Put *target* on a candidate above this pkit, pinned there, and run this upgrade
+    as that candidate's routed child. Returns the candidate."""
+    candidate = _a_candidate_above_this_pkit()
+    _run_as(monkeypatch, _real_source_copy(tmp_path), candidate)
+    _put_on(target, candidate)
+    _pin(target, candidate)
+    monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
+    return candidate
+
+
+def test_pre_on_a_candidate_names_a_later_candidate_and_takes_no_later_release(
     installed_target: Path,
     tmp_path: Path,
     stub_ls_remote: _RecordingRun,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Under `--pre`, a project on a candidate targets that candidate, with no lookup:
-    a later candidate and its final release take no part, and the project stays
-    where it is (ADR-092 point 7, ADR-065 point 9)."""
-    candidate = _a_candidate_above_this_pkit()
-    later = candidate.replace("rc1", "rc2")
-    _run_as(monkeypatch, _real_source_copy(tmp_path), candidate)
-    _put_on(installed_target, candidate)
-    _pin(installed_target, candidate)
-    monkeypatch.setenv(router._LOOP_GUARD_ENV, "1")
+    """Under `--pre`, a project on a candidate targets that candidate, and stays where
+    it is, writing nothing. It names the newest candidate published later than its
+    own, a withdrawn one passed by and the final release not taken for one, and the
+    ways off that lead to it (ADR-092 points 4 and 7, ADR-065 point 9)."""
+    candidate = _on_a_candidate_under_its_pin(installed_target, tmp_path, monkeypatch)
+    later, withdrawn = candidate.replace("rc1", "rc2"), candidate.replace("rc1", "rc3")
     stub_ls_remote.ls_remote_returncode = 0
-    stub_ls_remote.ls_remote_stdout = _tag_output(candidate, later, _the_final_of(candidate))
+    stub_ls_remote.ls_remote_stdout = _tag_output(
+        candidate, later, withdrawn, _the_final_of(candidate)
+    ) + _withdrawals(withdrawn)
     _no_hand_over(monkeypatch, "`--pre` on a candidate takes no later release")
+    before = _tree_bytes(installed_target)
 
     upgrade.run_upgrade(installed_target, pre=True)
 
-    out = capsys.readouterr().out
+    out = _one_line(capsys.readouterr().out)
+    assert (
+        f"A later release candidate is published: {later}. `pkit upgrade --pre` moves this "
+        f"project to no release but {candidate}, the candidate its manifest records"
+    ) in out
+    assert f"To leave {candidate}, leave the testers' branch" in out
+    assert "(PRJ-016 point 4)" in out
+    assert withdrawn not in out
     assert f"Already at the release candidate this project records (v{candidate})" in out
     assert f"Already at backbone v{candidate}" in out
-    assert stub_ls_remote.ls_remote_calls == []
     assert router.read_version_pin(installed_target) == candidate
+    assert _tree_bytes(installed_target) == before
+
+
+@pytest.mark.parametrize("lookup", ["offline", "no-later-candidate"])
+def test_pre_on_a_candidate_with_no_later_one_to_name_says_what_it_said_before(
+    installed_target: Path,
+    tmp_path: Path,
+    stub_ls_remote: _RecordingRun,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    lookup: str,
+) -> None:
+    """Under `--pre`, a project on a candidate where no later candidate is published,
+    a withdrawn one and the final release being none, or where the lookup fails,
+    prints only that it is at its candidate, with no warning, and writes nothing
+    (ADR-092 point 7)."""
+    candidate = _on_a_candidate_under_its_pin(installed_target, tmp_path, monkeypatch)
+    if lookup == "no-later-candidate":
+        withdrawn = candidate.replace("rc1", "rc2")
+        stub_ls_remote.ls_remote_returncode = 0
+        stub_ls_remote.ls_remote_stdout = _tag_output(
+            candidate, withdrawn, _the_final_of(candidate)
+        ) + _withdrawals(withdrawn)
+    _no_hand_over(monkeypatch, "`--pre` on a candidate takes no later release")
+    before = _tree_bytes(installed_target)
+
+    upgrade.run_upgrade(installed_target, pre=True)
+
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [
+        f"Already at the release candidate this project records (v{candidate}); the pin stays.",
+        f"Already at backbone v{candidate}; nothing to upgrade.",
+    ]
+    assert captured.err == ""
+    assert len(stub_ls_remote.ls_remote_calls) == 1
+    assert router.read_version_pin(installed_target) == candidate
+    assert _tree_bytes(installed_target) == before
 
 
 @pytest.mark.parametrize("run", ["unpinned", "bypassed", "router-fallback"])
@@ -4350,18 +4411,21 @@ def test_a_later_pkit_refuses_to_move_a_project_on_a_candidate_before_any_other_
 
 
 def test_pre_hands_a_move_cut_short_over_to_its_candidate_alone(
-    installed_target: Path, stub_ls_remote: _RecordingRun, monkeypatch: pytest.MonkeyPatch
+    installed_target: Path,
+    stub_ls_remote: _RecordingRun,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """In a project with no pin, a move onto a candidate cut short is finished by
     `pkit upgrade --pre`, which hands over to the candidate the project records,
-    not to a later one, and pins the project there (ADR-092 point 7)."""
+    not to a later one, names the later one, and pins the project there (ADR-092
+    point 7)."""
     candidate = _a_candidate_above_this_pkit()
+    later = candidate.replace("rc1", "rc2")
     _put_on(installed_target, candidate, completed=_this_pkit())
     assert router.read_version_pin(installed_target) is None
     stub_ls_remote.ls_remote_returncode = 0
-    stub_ls_remote.ls_remote_stdout = _tag_output(
-        _this_pkit(), candidate, candidate.replace("rc1", "rc2")
-    )
+    stub_ls_remote.ls_remote_stdout = _tag_output(_this_pkit(), candidate, later)
     handed: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(
         upgrade, "run_bypassed", lambda pin, argv, _environ=None: handed.append((pin, argv)) or 0
@@ -4371,6 +4435,7 @@ def test_pre_hands_a_move_cut_short_over_to_its_candidate_alone(
 
     assert handed == [(candidate, ["upgrade"])]
     assert router.read_version_pin(installed_target) == candidate
+    assert f"A later release candidate is published: {later}." in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("lookup", ["offline", "no-later-release"])

@@ -9,7 +9,7 @@ well-formed XML, so `ElementTree` reads it; an HTML parser reads the same elemen
 reader's signals meet is read from the file's rules (`met`), as CSS's cascade orders them, and
 so is what a reader gets around a fixed page (`around`), on screen and in print.
 
-The reference output below is pinned to the renderer's version, 1.8.0. A change that gives
+The reference output below is pinned to the renderer's version, 1.10.0. A change that gives
 another output for the same scene and values raises the version, and changes it with it
 (DEC-005 point 9). A font and a picture are pinned by what they hold, not by their bytes.
 Version 1.2.0 came with seam 5, which hands the renderer the picture each image shows, a PNG
@@ -23,7 +23,14 @@ stop a line at its arrowhead's base, and to draw a connector's turns round at th
 holds, as the canvas draws them: a line with no arrowhead and no radius draws as 1.6.0 drew it,
 but for the renderer's version it names. Version 1.8.0 came to paint a step of an order, at
 seam 9, with a custom property of its own (DEC-032 point 5): a scene of no step draws as 1.7.0
-drew it, but for the renderer's version it names.
+drew it, but for the renderer's version it names. Version 1.9.0 came to draw, under forced
+colours alone, a ground for each line of a text, beneath the lines of its run of texts, and a
+fill's edge inside the fill (DEC-039 points 1 to 4): each file holds the rules for them, and
+each text its lines' grounds. Version 1.10.0 came to draw, outside forced colours, each run's
+ground by its span's `::before`, in a stacking context of each text's own (DEC-039 point 3):
+the same scene draws another file. It also came to write a text's frame, a line's ground and
+a line's strut as percentages of the box each lies in, not in `cqw`, which Firefox's print
+took from the sheet's area (project-kit#3012): every file's lengths are written so.
 """
 
 from __future__ import annotations
@@ -31,6 +38,7 @@ from __future__ import annotations
 import ast
 import base64
 import io
+import itertools
 import re
 from collections.abc import Iterator, Mapping
 from html.parser import HTMLParser
@@ -141,7 +149,10 @@ def styled(node: ElementTree.Element) -> dict[str, str]:
 
 
 def px(share: str, width: float) -> float:
-    """A share of a page `width` px wide, in px of that page."""
+    """A share of a box `width` px wide, in px of the page: a length in `cqw` of a page that
+    wide, or a percentage of a box that wide, the page or a line (DEC-020 point 2)."""
+    if share.endswith("%"):
+        return float(share.removesuffix("%")) * width / 100
     assert share.endswith("cqw")
     return float(share.removesuffix("cqw")) * width / 100
 
@@ -271,7 +282,7 @@ def said(
 def test_it_is_shipped_through_the_seam_as_plain_data() -> None:
     assert seam.declaration("html", seam.RENDERER) == html_declaration.DECLARATION
     assert html.NAME == "html"
-    assert html.VERSION == "1.8.0"
+    assert html.VERSION == "1.10.0"
 
 
 def test_it_declares_what_it_draws_and_needs() -> None:
@@ -312,6 +323,7 @@ def test_its_module_holds_the_marks_as_data() -> None:
         "strut": "data-strut",
         "span": "data-span",
         "sign": "data-sign",
+        "ground": "data-ground",
     }
     assert html_declaration.DECLARATION["marks"] == html_declaration.MARKS
 
@@ -328,9 +340,9 @@ def test_each_text_is_one_element_at_its_frame_and_none_lies_in_svg() -> None:
     assert text.get(MARKS["text"]) == "figure/title"
     frame = styled(text)
     assert px(frame["left"], 200) == pytest.approx(10, abs=WITHIN)
-    assert px(frame["top"], 200) == pytest.approx(5, abs=WITHIN)
+    assert px(frame["margin-top"], 200) == pytest.approx(5, abs=WITHIN)
     assert px(frame["width"], 200) == pytest.approx(100, abs=WITHIN)
-    assert rule(root, "text") == "position:absolute"
+    assert rule(root, "text") == "position:absolute;top:0;isolation:isolate"
 
 
 def test_each_line_is_a_child_placed_alone_that_never_wraps() -> None:
@@ -356,7 +368,8 @@ def test_a_strut_opens_each_line_and_the_lines_top_is_its_baseline_less_its_heig
         strut = node[0]
         assert MARKS["strut"] in strut.attrib
         assert strut.tag == "span" and strut.text is None and len(strut) == 0
-        height = px(styled(strut)["height"], 200)
+        # The strut's height is a top padding, a share of its line, as wide as the frame.
+        height = px(styled(strut)["padding-top"], TITLE["width"])
         assert height == pytest.approx(16, abs=WITHIN)
         baseline = 15.2 + index * 20
         assert px(styled(node)["top"], 200) == pytest.approx(baseline - 16, abs=WITHIN)
@@ -387,13 +400,13 @@ def test_a_strut_is_a_whole_number_of_page_px_taller_than_any_run_rises(
 
     [found] = marked(read(scene(text)), "strut")
 
-    assert px(styled(found)["height"], 200) == pytest.approx(strut, abs=WITHIN)
+    assert px(styled(found)["padding-top"], 100) == pytest.approx(strut, abs=WITHIN)
 
 
 def test_a_line_of_no_span_still_stands_on_a_strut() -> None:
     blank = {**TITLE, "lines": [line(0, 15)]}
     [found] = marked(read(scene(blank)), "strut")
-    assert px(styled(found)["height"], 200) == pytest.approx(1, abs=WITHIN)
+    assert px(styled(found)["padding-top"], TITLE["width"]) == pytest.approx(1, abs=WITHIN)
 
 
 @pytest.mark.parametrize(
@@ -415,7 +428,9 @@ def test_a_line_wider_than_its_frame_keeps_the_place_its_anchor_gives_it(
     wide = {**said("figure/wide", "Antidisestablishment"), "text-anchor": anchor, "width": 100}
     wide["lines"] = [line(0, 15, (0, "Antidisestablishment", 140))]
 
-    [found] = marked(read(scene(wide)), "line")
+    root = read(scene(wide))
+    [found] = marked(root, "line")
+    [strut] = marked(root, "strut")
 
     place = styled(found)
     if left is None:
@@ -423,6 +438,9 @@ def test_a_line_wider_than_its_frame_keeps_the_place_its_anchor_gives_it(
     else:
         assert px(place["left"], 200) == pytest.approx(left, abs=WITHIN)
         assert px(place["width"], 200) == pytest.approx(width, abs=WITHIN)
+    # The strut's padding is a share of the line's box: the frame, or the box grown to hold it.
+    box = 100 if width is None else width
+    assert px(styled(strut)["padding-top"], box) == pytest.approx(16, abs=WITHIN)
 
 
 def test_runs_follow_each_other_and_no_span_takes_a_place_of_its_own() -> None:
@@ -482,18 +500,20 @@ def test_every_length_of_a_text_lies_within_a_hundredth_of_a_px_at_the_pages_own
     [row] = marked(root, "line")
     [strut] = marked(root, "strut")
     [span] = marked(root, "span")
-    for share, length in (
-        (styled(text)["left"], 1033.46),
-        (styled(text)["top"], 571.57),
-        (styled(text)["width"], 401.771),
-        (styled(strut)["height"], 18),
-        (styled(row)["top"], 19.391 - 18),
-        (styled(span)["font-size"], 17.333),
+    for share, length, whole in (
+        (styled(text)["left"], 1033.46, 1280),
+        (styled(text)["margin-top"], 571.57, 1280),
+        (styled(text)["width"], 401.771, 1280),
+        (styled(strut)["padding-top"], 18, 401.771),
+        (styled(row)["top"], 19.391 - 18, 1280),
+        (styled(span)["font-size"], 17.333, 1280),
     ):
-        assert px(share, 1280) == pytest.approx(length, abs=WITHIN)
+        assert px(share, whole) == pytest.approx(length, abs=WITHIN)
 
 
 def test_a_page_writes_no_length_but_a_share_of_its_width() -> None:
+    """A share is in `cqw`, but for a box laid on the page, a text's frame or a line's ground,
+    and for a line's strut, which are percentages of the box they lie in (the test below)."""
     root = read(scene(SAID, TITLE))
 
     [page] = marked(root, "page")
@@ -504,8 +524,53 @@ def test_a_page_writes_no_length_but_a_share_of_its_width() -> None:
         for prop, value in styled(node).items()
         if prop not in ("font-family", "font-weight", "color", "text-align")
     ]
-    assert {prop for prop, _ in declared} == {"left", "top", "width", "height", "font-size"}
-    assert all(value.endswith("cqw") for _, value in declared)
+    assert {prop for prop, _ in declared} == {
+        "left",
+        "margin-top",
+        "top",
+        "width",
+        "padding-top",
+        "font-size",
+    }
+    assert all(value.endswith(("cqw", "%")) for _, value in declared)
+
+
+#: What a box laid on the page and a line's strut hold: the place of a text's frame and of a
+#: line's ground, and the height of a ground and of a strut.
+LAID = {
+    "text": ("left", "margin-top", "width"),
+    "ground": ("left", "margin-top", "width", "padding-top"),
+    "strut": ("padding-top",),
+}
+
+
+def test_a_box_laid_on_the_page_and_a_strut_are_percentages_of_the_box_they_lie_in() -> None:
+    """Firefox's print takes the sheet's area for the page's width in a length of `cqw` there,
+    so a text left its shapes on a page that printed narrower or wider than the area
+    (project-kit#3012). Every other length on the page stays in `cqw`."""
+    root = read(scene(SAID, TITLE))
+
+    for what, held in LAID.items():
+        nodes = marked(root, what)
+        assert nodes
+        for node in nodes:
+            assert set(styled(node)) - {"text-align"} == set(held)
+            assert all(styled(node)[prop].endswith("%") for prop in held)
+    others = [
+        value
+        for what in ("line", "span")
+        for node in marked(root, what)
+        for prop, value in styled(node).items()
+        if prop in ("top", "left", "width", "font-size")
+    ]
+    assert others and all(value.endswith("cqw") for value in others)
+
+
+def test_a_strut_whose_line_has_no_width_keeps_a_share_of_the_pages_width() -> None:
+    """A percentage of no width is none, so such a strut is the page's share."""
+    narrow = {**TITLE, "width": 0, "lines": [line(0, 15, (0, "Plan", 0))]}
+    [strut] = marked(read(scene(narrow)), "strut")
+    assert styled(strut) == {"height": "8cqw"}
 
 
 # --- shapes -------------------------------------------------------------------------------------
@@ -571,7 +636,8 @@ def test_a_shape_keeps_the_moves_of_its_groups_and_no_group_is_an_element() -> N
 
     [layer] = marked(root, "layer")
     assert [
-        (node.get("transform"), [shape.get("data-id") for shape in node]) for node in layer
+        (node.get("transform"), [shape.get("data-id") for shape in node if parts(shape)])
+        for node in layer
     ] == [
         ("translate(11.5,22)", ["figure/outer/inner/dot"]),
         ("translate(10,20)", ["figure/outer/back"]),
@@ -581,7 +647,7 @@ def test_a_shape_keeps_the_moves_of_its_groups_and_no_group_is_an_element() -> N
 
 def test_a_shape_with_no_move_takes_no_group_around_it() -> None:
     [layer] = marked(read(scene(box("figure/plain"))), "layer")
-    assert [node.tag for node in layer] == ["rect"]
+    assert [node.tag for node in layer if parts(node)] == ["rect"]
 
 
 # --- layers and the tree's order ----------------------------------------------------------------
@@ -596,10 +662,18 @@ def leaves(elements: list[dict[str, Any]]) -> Iterator[str]:
             yield child["id"]
 
 
+def parts(node: ElementTree.Element) -> bool:
+    """Whether a node of a layer is a shape of the scene: neither the inset shape over an
+    opaque fill nor a clipped shape's definition, which draw under forced colours alone."""
+    return html.INSET not in node.attrib and node.tag != "defs"
+
+
 def document_order(page: ElementTree.Element) -> list[str]:
-    """Each text and shape of a page, in the document's order."""
+    """Each text and shape of a page, in the document's order. A line's ground is no part."""
     found = []
     for child in page:
+        if MARKS["ground"] in child.attrib:
+            continue
         if MARKS["text"] in child.attrib:
             found.append(str(child.get(MARKS["text"])))
         else:
@@ -637,7 +711,12 @@ def test_the_documents_order_is_the_trees_order() -> None:
     [page] = marked(read(ORDERED), "page")
 
     assert document_order(page) == list(leaves(ORDERED["children"]))
-    assert [node.tag for node in page] == ["div", "svg", "div", "svg"]
+    assert [node.tag for node in page if MARKS["ground"] not in node.attrib] == [
+        "div",
+        "svg",
+        "div",
+        "svg",
+    ]
 
 
 def test_a_layer_out_of_the_trees_order_fails() -> None:
@@ -703,7 +782,7 @@ def test_the_file_names_its_piece_key_and_renderer() -> None:
     root = read(scene(TITLE))
     assert root.get("data-piece") == "flow"
     assert root.get("data-key") == "default"
-    assert root.get("data-renderer") == "html 1.8.0"
+    assert root.get("data-renderer") == "html 1.10.0"
 
 
 def test_pages_follow_each_other_in_the_middle_of_the_window_with_the_declared_gap() -> None:
@@ -721,12 +800,25 @@ def test_the_file_sets_no_colour_around_its_pages() -> None:
     (DEC-026 point 5), and nothing lies around it."""
     root = read(scene(box("figure/back"), TITLE))
     rules = re.sub(r"@font-face\{[^}]*\}", "", sheet(root))
-    assert re.findall(r"background[^:]*:[^;}]*", rules) == [f"background:{html.GROUND_COLOUR}"]
+    # A run's ground, which a span's `::before` draws; print's page; and under forced colours
+    # a line's ground and a span's, which is none.
+    assert re.findall(r"background[^:]*:[^;}]*", rules) == [
+        f"background:var({html.RUN_GROUND})",
+        f"background:{html.GROUND_COLOUR}",
+        f"background:{html.GROUND_COLOUR}",
+        "background:none!important",
+    ]
     assert "background" not in kept(root)[PAGE]
     assert kept(root, PRINT)[PAGE]["background"] == html.GROUND_COLOUR
     held = re.findall(r"(?:^|\})([^{}@]+)\{([^{}]*)\}", re.sub(r"@media[^{]*\{", "}", rules))
     painting = {selector for selector, said in held if re.search(r"(?<!-)color:|fill:", said)}
-    assert painting <= {":root", f'[{MARKS["layer"]}] [fill="var(--accent)"]'}
+    assert painting <= {
+        ":root",
+        f'[{MARKS["layer"]}] [fill="var(--accent)"]',
+        f'[{MARKS["layer"]}] rect[fill="var(--accent)"]:not([stroke]),'
+        f'[{MARKS["layer"]}] ellipse[fill="var(--accent)"]:not([stroke])',
+        f"[{html.INSET}]",
+    }
     assert all(
         name.startswith("--") for name, _ in properties(root, ":root") if name != "color-scheme"
     )
@@ -757,7 +849,7 @@ def test_pages_of_two_sizes_each_keep_their_own_size_and_their_own_shares() -> N
         {"width": "min(100%,400px)", "aspect-ratio": "400/100"},
         {"width": "min(100%,200px)", "aspect-ratio": "200/200"},
     ]
-    assert [styled(text)["width"] for text in marked(root, "text")] == ["25cqw", "50cqw"]
+    assert [styled(text)["width"] for text in marked(root, "text")] == ["25%", "50%"]
 
 
 def test_drawn_says_which_pages_the_file_holds_in_order() -> None:
@@ -1170,7 +1262,7 @@ REFERENCE_KEYS = {"default": LIGHT, "colour-scheme.dark": DARK}
 PINNED = (
     "<!DOCTYPE html>\n"
     '<html lang="en" data-piece="flow" data-key="default" data-renderer="html '
-    '1.8.0">\n'
+    '1.10.0">\n'
     "<head>\n"
     '<meta charset="utf-8"/>\n'
     '<meta name="viewport" content="width=device-width,initial-scale=1"/>\n'
@@ -1185,14 +1277,21 @@ PINNED = (
     "body{margin:0}[data-page]{position:relative;container-type:inline-size;margin:0 "
     "auto}[data-page]+[data-page]{margin-top:24px}[data-layer]{position:absolute;"
     "left:0;top:0;width:100%;height:100%;pointer-events:none}"
-    "[data-text]{position:absolute}[data-line]{position:absolute;left:0;width:100%;"
-    "font-size:0;line-height:0;white-space:pre}[data-strut]{display:inline-block;"
-    "width:0}@media print{[data-page]{break-inside:avoid;background:Canvas;"
+    "[data-text]{position:absolute;top:0;isolation:isolate}[data-line]{position:absolute;"
+    "left:0;width:100%;font-size:0;line-height:0;white-space:pre}[data-strut]{"
+    "display:inline-block;width:0}[data-span]{position:relative}[data-span]::before{"
+    "content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;"
+    "background:var(--_ground)}[data-ground]{position:absolute;top:0;display:none;"
+    "pointer-events:none}"
+    "[data-inset]{display:none}@media print{[data-page]{break-inside:avoid;background:Canvas;"
     "-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
     "@media (forced-colors:active){[data-layer] [stroke]{stroke:CanvasText}"
     'marker path{fill:CanvasText}[data-layer] [fill="var(--surface)"]{fill:Canvas}'
-    '[data-layer] [fill="var(--surface)"]:not([stroke]){stroke:CanvasText;'
-    "stroke-width:1px}}</style>\n"
+    '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
+    '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
+    "[data-ground]{display:block;background:Canvas}[data-line]{forced-color-adjust:none}"
+    "[data-span]{forced-color-adjust:auto;background:none!important}"
+    "[data-span]::before{display:none}[data-inset]{display:inline;fill:Canvas}}</style>\n"
     "</head>\n"
     '<body><svg width="0" height="0" style="position:absolute"><defs><marker '
     'id="pkit-arrow-end--ink" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="5" '
@@ -1205,9 +1304,11 @@ PINNED = (
     'height="40" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,…"/>'
     '<g transform="translate(10.5,20)"><ellipse data-id="first/mark/dot" cx="25" '
     'cy="15" rx="25" ry="15" fill="var(--accent)"/></g></svg><div '
-    'data-text="first/mark/both" style="left:5.25cqw;top:25cqw;width:50cqw;'
+    'data-ground="first/mark/both" style="left:19.75%;margin-top:24.628%;width:21%;'
+    'padding-top:10.056%"></div><div '
+    'data-text="first/mark/both" style="left:5.25%;margin-top:25%;width:50%;'
     'text-align:center"><div data-line="" style="top:-0.5cqw"><span data-strut="" '
-    'style="height:8cqw"></span><span data-span="" style="font-family:&quot;Source '
+    'style="padding-top:16%"></span><span data-span="" style="font-family:&quot;Source '
     "Sans Pro&quot;, &quot;Source Sans Pro Semibold&quot;;font-size:8cqw;"
     'color:var(--ink)">Aé</span></div></div><svg data-layer="" viewBox="0 0 200 100">'
     '<g transform="translate(10.5,20)"><line data-id="first/mark/arrow" x1="0" '
@@ -1215,9 +1316,11 @@ PINNED = (
     'marker-end="url(#pkit-arrow-end--ink)"/></g><rect data-id="first/over" x="20" '
     'y="50" width="30" height="10" fill="var(--shade)"/></svg></div><div '
     'data-page="second" style="width:min(100%,120px);aspect-ratio:120/60"><div '
-    'data-text="second/said" style="left:0cqw;top:0cqw;width:50cqw"><div '
+    'data-ground="second/said" style="left:-0.83333%;margin-top:-0.62%;width:35%;'
+    'padding-top:16.76%"></div><div '
+    'data-text="second/said" style="left:0%;margin-top:0%;width:50%"><div '
     'data-line="" style="top:-0.83333cqw"><span data-strut="" '
-    'style="height:13.33333cqw"></span><span data-span="" style="font-family:&quot;'
+    'style="padding-top:26.66667%"></span><span data-span="" style="font-family:&quot;'
     'Source Sans Pro&quot;;font-size:13.33333cqw;color:var(--ink)">Ab &lt;c&gt;'
     '</span></div></div><svg data-layer="" viewBox="0 0 120 60"><line '
     'data-id="second/arrow" x1="0" y1="5" x2="45" y2="5" stroke="var(--ink)" '
@@ -1455,6 +1558,7 @@ def test_it_declares_what_its_shapes_take_under_forced_colours() -> None:
         "opaque-fills": "Canvas",
         "edge": {"colour": "CanvasText", "width": 1},
         "translucent-fills": "as drawn",
+        "grounds": {"colour": "Canvas", "margin": 1},
     }
 
 
@@ -1685,7 +1789,9 @@ def test_under_forced_colours_one_rule_gives_lines_the_text_colour_and_fills_the
         "[data-layer] [stroke]{stroke:CanvasText}"
         "marker path{fill:CanvasText}"
         '[data-layer] [fill="var(--surface)"]{fill:Canvas}'
-        '[data-layer] [fill="var(--surface)"]:not([stroke]){stroke:CanvasText;stroke-width:1px}'
+        '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
+        '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
+        f"{html.FORCED_SHEET}"
     )
     assert "#" not in forced(root)
 
@@ -1698,6 +1804,225 @@ def test_a_fill_opaque_in_every_key_takes_the_ground_and_one_translucent_in_none
     translucent["contrast.high"]["accent"] = {"components": [0, 0, 0], "alpha": 0.5}
     root = ElementTree.fromstring(draw(scene(tile), keys=EVERY, colours=translucent).document)
     assert "accent" not in forced(root)
+
+
+# --- under forced colours: a line's ground, and a fill's edge inside the fill (DEC-039) --------
+
+
+def reach_of(path: Path) -> tuple[float, float]:
+    """How far a font file's face reaches above its baseline and below it, in ems, as the
+    engine reads it: its `hhea` ascent and descent over its units per em."""
+    with TTFont(str(path), lazy=True) as font:
+        upem = font["head"].unitsPerEm  # pyright: ignore[reportAttributeAccessIssue] fontTools types no table's fields
+        return font["hhea"].ascent / upem, -font["hhea"].descent / upem
+
+
+def placed(node: ElementTree.Element, width: float) -> tuple[float, float, float, float]:
+    """A box laid on a page `width` px wide, its left, top, width and height in px of the page:
+    its top a top margin and its height a top padding, each a share of the page's width."""
+    style = styled(node)
+    left, top, wide, high = (
+        px(style[name], width) for name in ("left", "margin-top", "width", "padding-top")
+    )
+    return left, top, wide, high
+
+
+def kinds(page: ElementTree.Element) -> list[tuple[str, str]]:
+    """Each child of a page, as a ground, a text or a layer, with its trace id where it has one."""
+    found = []
+    for node in page:
+        if MARKS["ground"] in node.attrib:
+            found.append(("ground", str(node.get(MARKS["ground"]))))
+        elif MARKS["text"] in node.attrib:
+            found.append(("text", str(node.get(MARKS["text"]))))
+        else:
+            found.append(("layer", ""))
+    return found
+
+
+def test_the_grounds_of_a_run_of_texts_lie_beneath_its_lines_and_over_a_part_after_it() -> None:
+    """Each line's ground lies before the first text of its run of texts, so beneath all the
+    run's lines; a part between two texts ends the run, so the later text's grounds lie over
+    it (DEC-039 point 1)."""
+    later = {**said("figure/later", "Ab"), "y": 60}
+    drawn = scene(TITLE, {**said("figure/lead", "Under"), "y": 40}, box("figure/between"), later)
+
+    [page] = marked(read(drawn), "page")
+
+    assert kinds(page) == [
+        ("ground", "figure/title"),
+        ("ground", "figure/title"),
+        ("ground", "figure/lead"),
+        ("text", "figure/title"),
+        ("text", "figure/lead"),
+        ("layer", ""),
+        ("ground", "figure/later"),
+        ("text", "figure/later"),
+    ]
+
+
+def test_a_ground_covers_its_line_as_the_engine_measured_it_widened_by_the_margin() -> None:
+    """From the line's start to its end, as the engine measured it and its anchor places it,
+    widened at each end by the declared margin, and from the highest ascent to the lowest
+    descent of its runs' faces (DEC-039 point 2). `TITLE` is anchored at its middle, 100 px
+    wide at (10, 5), its lines 80 px and 9 px wide, their baselines 15.2 px below each
+    line's top, 20 px apart, in 16 px of Source Sans Pro."""
+    margin = html_declaration.DECLARATION["forced-colours"]["grounds"]["margin"]
+    ascent, descent = reach_of(FONT)
+
+    grounds = marked(read(scene(TITLE)), "ground")
+
+    expected = [
+        (10 + (100 - width) / 2 - margin, baseline - 16 * ascent, width + 2 * margin)
+        for width, baseline in ((80, 5 + 15.2), (9, 5 + 15.2 + 20))
+    ]
+    for ground, (left, top, width) in zip(grounds, expected, strict=True):
+        assert ground.get(MARKS["ground"]) == "figure/title"
+        assert placed(ground, 200) == pytest.approx(
+            (left, top, width, 16 * (ascent + descent)), abs=WITHIN
+        )
+
+
+def test_a_ground_takes_no_pointer_and_draws_only_under_forced_colours() -> None:
+    root = read(scene(TITLE))
+    assert rule(root, "ground") == "position:absolute;top:0;display:none;pointer-events:none"
+    assert "[data-ground]{display:block;background:Canvas}" in forced(root)
+    # The lines are kept out of the browser's backplate, and their spans left to forcing,
+    # with no ground of their own.
+    assert "[data-line]{forced-color-adjust:none}" in forced(root)
+    assert "[data-span]{forced-color-adjust:auto;background:none!important}" in forced(root)
+    assert "[data-span]::before{display:none}" in forced(root)
+
+
+#: Shapes filled in a colour opaque in every key, with no stroke: a box, a rounded box, an
+#: ellipse, a hairline, and two boxes that share an edge; and a box with a stroke of its own.
+EDGED = scene(
+    element("box", "figure/plain", x=10, y=10, width=40, height=20, fill="surface"),
+    element("box", "figure/rounded", x=60, y=10, width=40, height=20, fill="surface", rx=6),
+    element("ellipse", "figure/round", x=110, y=10, width=40, height=20, fill="surface"),
+    element("box", "figure/hairline", x=10, y=40, width=100, height=2, fill="surface"),
+    element("box", "figure/left", x=10, y=60, width=20, height=20, fill="surface"),
+    element("box", "figure/right", x=30, y=60, width=20, height=20, fill="surface"),
+    element("box", "figure/framed", x=60, y=60, width=20, height=20, fill="surface", stroke="ink"),
+    height=100,
+)
+
+
+def insets(layer: ElementTree.Element) -> dict[str, dict[str, str]]:
+    """The inset shape over each shape of a layer that has one, by the shape's trace id: its
+    tag and its geometry."""
+    found = {}
+    nodes = list(layer)
+    for shape, after in itertools.pairwise(nodes):
+        if html.INSET in after.attrib:
+            geometry = {name: value for name, value in after.attrib.items() if name != html.INSET}
+            found[str(shape.get("data-id"))] = {"tag": after.tag, **geometry}
+    return found
+
+
+def test_a_box_a_rounded_box_and_an_ellipse_take_the_inset_shape_and_a_hairline_none() -> None:
+    """Under the inset shape, in the reader's background colour, the fill takes their text
+    colour, so the edge lies inside the fill. Two boxes that share an edge each take their
+    own; a hairline, no thicker than twice the edge, takes none, and is drawn solid; a box
+    with a stroke of its own takes no edge (DEC-039 point 4)."""
+    root = read(EDGED)
+
+    [layer] = marked(root, "layer")
+    assert insets(layer) == {
+        "figure/plain": {"tag": "rect", "x": "11", "y": "11", "width": "38", "height": "18"},
+        "figure/rounded": {
+            "tag": "rect", "x": "61", "y": "11", "width": "38", "height": "18", "rx": "5",
+        },
+        "figure/round": {"tag": "ellipse", "cx": "130", "cy": "20", "rx": "19", "ry": "9"},
+        "figure/left": {"tag": "rect", "x": "11", "y": "61", "width": "18", "height": "18"},
+        "figure/right": {"tag": "rect", "x": "31", "y": "61", "width": "18", "height": "18"},
+    }  # fmt: skip
+    assert (
+        '[data-layer] rect[fill="var(--surface)"]:not([stroke]),'
+        '[data-layer] ellipse[fill="var(--surface)"]:not([stroke]){fill:CanvasText}'
+    ) in forced(root)
+    assert "[data-inset]{display:inline;fill:Canvas}" in forced(root)
+    assert "clip" not in sheet(root)
+
+
+#: Paths filled in a colour opaque in every key, with no stroke: one by the non-zero rule,
+#: and a shape with a hole, by the even-odd rule.
+HOLED = "M 0 0 L 30 0 L 30 30 L 0 30 Z M 10 10 L 20 10 L 20 20 L 10 20 Z"
+CLIPPED = scene(
+    element("path", "figure/whole", x=0, y=0, width=30, height=30, d=HOLED, fill="surface"),
+    element(
+        "path", "figure/holed", x=40, y=0, width=30, height=30, d=HOLED, fill="accent",
+        **{"fill-rule": "evenodd"},
+    ),
+)  # fmt: skip
+
+
+def test_a_path_and_a_shape_with_a_hole_take_the_clip_by_their_fill_rule() -> None:
+    """Each path is a clipped shape: its geometry defined once, which a `use` draws, marked
+    with its clip's number, and the clip holds a second `use` of it, its `clip-rule` the
+    shape's `fill-rule`. Under forced colours alone the edge is twice as wide, clipped to the
+    shape, so only its inner half shows (DEC-039 point 4)."""
+    root = read(CLIPPED)
+
+    [layer] = marked(root, "layer")
+    by_id = {node.get("id"): node for node in layer.iter() if node.get("id")}
+    drawn = [node for node in layer if "data-id" in node.attrib]
+    assert [(node.tag, node.get("data-id"), node.get(html.CLIP)) for node in drawn] == [
+        ("use", "figure/whole", "1"),
+        ("use", "figure/holed", "2"),
+    ]
+    for node, rule_of in zip(drawn, (None, "evenodd"), strict=True):
+        number = node.get(html.CLIP)
+        geometry = by_id[f"pkit-shape-{number}"]
+        assert node.get("href") == f"#pkit-shape-{number}"
+        assert (geometry.get("d"), geometry.get("fill-rule")) == (HOLED, rule_of)
+        [taken] = list(by_id[f"pkit-clip-{number}"])
+        assert (taken.tag, taken.get("href")) == ("use", f"#pkit-shape-{number}")
+        assert taken.get("clip-rule") == geometry.get("fill-rule")
+        assert f'[data-clip="{number}"]{{clip-path:url(#pkit-clip-{number})}}' in forced(root)
+    assert "[data-clip]{stroke:CanvasText;stroke-width:2px}" in forced(root)
+
+
+def test_a_shape_that_takes_an_edge_reports_a_stroke_no_key_gives_a_colour() -> None:
+    """A path, a box and an ellipse whose fill is opaque in every key, and whose stroke's role
+    no key gives a colour, take the edge, the path as a clipped shape, and each still reports
+    its stroke left out in each key (DEC-039 point 4, DEC-023 point 8)."""
+    look = {"fill": "surface", "stroke": "gone", "stroke-width": 1}
+    drawn = draw(
+        scene(
+            element("path", "figure/path", x=0, y=0, width=30, height=30, d=HOLED, **look),
+            element("box", "figure/box", x=40, y=0, width=30, height=30, **look),
+            element("ellipse", "figure/ellipse", x=80, y=0, width=30, height=30, **look),
+        ),
+        keys=EVERY,
+    )
+
+    [layer] = marked(ElementTree.fromstring(drawn.document), "layer")
+    assert [node.get("data-id") for node in layer if html.CLIP in node.attrib] == ["figure/path"]
+    assert set(insets(layer)) == {"figure/box", "figure/ellipse"}
+    assert [loss.as_dict() for loss in drawn.losses] == [
+        {
+            "plugin": "html",
+            "what": trace,
+            "did": "left-out",
+            "why": f"the brand gives the role `gone` of its stroke no colour in `{key}`",
+            "key": key,
+        }
+        for trace in ("figure/path", "figure/box", "figure/ellipse")
+        for key in EVERY
+    ]
+
+
+def test_no_clip_and_no_inset_shape_applies_outside_forced_colours() -> None:
+    """Outside forced colours the inset shape is hidden and no clip applies, so the layers
+    draw as the SVG renderer draws them (DEC-039 point 4, DEC-020 point 1)."""
+    for drawn in (EDGED, CLIPPED):
+        root = read(drawn)
+        assert "clip-path" not in plain_sheet(root)
+        assert rule(root, "ground").startswith("position:absolute;top:0;display:none")
+        assert re.search(rf"(?:^|\}})\[{html.INSET}\]\{{display:none\}}", plain_sheet(root))
+        assert not any("clip-path" in node.attrib for node in root.iter())
+        assert not any("stroke" in node.attrib for node in root.iter() if html.CLIP in node.attrib)
 
 
 def test_a_picture_draws_the_first_keys_variant_and_each_other_that_differs_is_a_loss(
@@ -2084,7 +2409,9 @@ def test_a_file_of_other_pages_holds_no_keyline_and_no_backdrop(drawn: dict[str,
     """Point 2: the scene's root says it, and a file of pages that are none holds no rule of
     fixed pages, on screen or in print (DEC-026 point 3)."""
     root = read(drawn)
-    assert not re.search(r"outline|border|color-mix|padding|max-width|@media screen", sheet(root))
+    # A run's ground takes its span's rounded corners (`border-radius`), which is no border.
+    unfixed = r"outline|border(?!-radius)|color-mix|padding|max-width|@media screen"
+    assert not re.search(unfixed, sheet(root))
     for reader in (SCREEN, PRINT):
         got = kept(root, reader)
         assert (got["html"], got["body"]) == ({}, {"margin": "0"})
