@@ -31,3 +31,6 @@ components:
     name: lean-business
     manifest: .pkit/capabilities/lean-business/project/manifest.yaml
     origin: incubated-in-repo
+  - kind: capability
+    name: evidence
+    manifest: .pkit/capabilities/evidence/project/manifest.yaml
