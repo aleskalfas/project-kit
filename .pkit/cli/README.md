@@ -111,6 +111,7 @@ pkit:
         - .pkit/agents/README.md#tool-access
         - .pkit/agents/README.md#authoring-a-definition
         - .pkit/agents/README.md#deploy-mechanics
+        - .pkit/agents/README.md#how-an-overlay-entry-is-read
         - .pkit/agents/storyboards.md#authoring
         - .pkit/agents/hooks.md#provider-precedence
         - .pkit/agents/hooks.md#unsatisfied-needs
@@ -1352,7 +1353,7 @@ Scaffolds a new decision-record stub per the schema in `.pkit/decisions/README.m
 
 A default branch with no commit yet holds nothing. That is no failure to read it (point 4), so the command says it on standard output, before the stamped line: `the default branch '<name>' has no commit yet, so it holds no record: <ID> is numbered past the working tree (COR-054 point 4).`
 
-For `core` and `project` namespaces, the target directory is fixed at `.pkit/decisions/<namespace>/`. For the `adr` namespace, the target directory is read from the agents overlay at `.pkit/agents/project/overlay.yaml` — specifically the first value the top-level `adr-records:` key gives (per COR-024's `<adr-records>` placeholder + COR-025's ADR decision space). The value is the text the overlay writes, compared as a path by the ownership module's rule ([the agents README, "How an overlay entry is read"](../agents/README.md#how-an-overlay-entry-is-read)). An explicit value always wins; the command refuses with a helpful message if:
+For `core` and `project` namespaces, the target directory is fixed at `.pkit/decisions/<namespace>/`. For the `adr` namespace, the target directory is read from the agents overlay at `.pkit/agents/project/overlay.yaml` — specifically the first value the top-level `adr-records:` key gives (per COR-024's `<adr-records>` placeholder + COR-025's ADR decision space). The value is the text the overlay writes ([the agents README, "How an overlay entry is read"](../agents/README.md#how-an-overlay-entry-is-read)), compared as a path by the ownership module's rule ([the lifecycle README, "The ownership predicates"](../lifecycle/README.md#the-ownership-predicates-ownershippy)). An explicit value always wins; the command refuses with a helpful message if:
 
 - the overlay file is missing,
 - the `adr-records:` key is present but empty,

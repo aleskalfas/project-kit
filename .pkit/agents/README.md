@@ -391,7 +391,7 @@ Every category a definition names resolves through the overlay, at the top level
 
 ### How an overlay entry is read
 
-Every part reads the overlay through one module, the agents area's reader of overlay values, `.pkit/agents/overlay_values.py` ([ADR-109](../../tech-docs/architecture/decisions/ADR-109-overlay-statement-deploy.md) point 1). Its callers are the deploy and the agent runner, `pkit agents` with its `reconcile` and `adopt`, and the reference graph's checks. So are the writers of a capability's defaults, the documentation roots, the stamping and numbering of ADRs, and a capability's own checks. None reads a value itself, so every part starts from the same text for each value (COR-075 point 9):
+Every part reads the overlay through one module, the agents area's reader of overlay values, `.pkit/agents/overlay_values.py`. Its callers are the deploy and the agent runner, `pkit agents` with its `reconcile` and `adopt`, and the reference graph's checks. So are the writers of a capability's defaults, the documentation roots, the stamping and numbering of ADRs, and a capability's own checks. None reads a value itself, so every part starts from the same text for each value (COR-075 point 9):
 
 - **An entry is the text written,** whatever its tag and whatever YAML would read it as. So `1.10`, `010`, `true` and `2026-01-01` are those texts, and a quoted `"null"` is the text `null`.
 - **Null names nothing:** a key with no value, `~`, or `null` unquoted, an override's key with no value included, which replaces the top-level value with nothing. A null within a list is no entry.
@@ -564,7 +564,7 @@ Each adapter handles its own deploy (COR-005), and future adapters for other har
    - It refuses an agent whose front matter gives another name than its file's.
    - It writes the agent's tool access from the reader's answer, in the harness's keys ("Tool access" above).
 4. It rewrites each storyboard the source names by its file name to the storyboard's path from the project's root ([`storyboards.md`](storyboards.md)).
-5. It opens the body with the statement of what the overlay names for the agent (COR-075, ADR-109 point 2). It holds three things:
+5. It opens the body with the statement of what the overlay names for the agent (COR-075). The statement holds three things:
    - a sentence that tells the agent how to read it
    - the mapping from each category the definition names to its values, as fenced JSON, `[]` for an empty list and `null` for nothing
    - a request to report a value it needed and could not use, in one line of its own that starts `Overlay values not used:`.
@@ -590,10 +590,12 @@ What it reports, a line for each definition, such as `created`, `updated`, `exis
 - **A folder with no definition named after it,** such as one half written, ships none, and the rest deploy.
 - **A refused agent** never stops the others, and stays the agent: no other definition's copy stands in for it (COR-013 point 8). What becomes of the copy written earlier from its definition depends on the cause, and on what the copy's mark records:
   - **Refused for its tool access,** the earlier copy is removed. It may give tools the definition no longer gives (COR-013 point 7). The agent is missing until its definition is mended.
-  - **Refused for another cause,** such as a gap in the overlay, the earlier copy stays only where three things hold. The deploy then says the copy is not of the current text, and otherwise removes it, naming why:
+  - **Refused for another cause,** such as a gap in the overlay, the earlier copy stays only where three things hold:
     - its mark's tool access gives nothing the current text's does not, each entry read whole with its argument
     - the mapping its mark records is what the overlay gives each recorded category now, compared as text
     - each value it records passes the check of write grants.
+
+    The deploy then says the copy is not of the current text, and otherwise removes it, naming why.
   - **Refused because its place holds both layouts,** there is no one current text, and the earlier copy is removed.
   - A copy whose mark records no definition is read as the agent's only where one place ships the name. One whose mark records no tool access, or no mapping, as a copy deployed before the statement, is never kept.
 - **An overlay that does not read** changes no copy. Each name is told in an `error` line naming why, and the run exits without a failure.
