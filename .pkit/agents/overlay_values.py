@@ -344,13 +344,19 @@ def _parse(text: str) -> Any:
     return _node_value(node, [])
 
 
-def _node_value(node: Any, stack: list) -> Any:
+def _enter(node: Any, stack: list) -> None:
+    """Push the collection *node* on *stack*, the collections being read, refusing
+    one already on it: an alias or a merge key naming a node that holds itself."""
     if any(seen is node for seen in stack):
         raise DoesNotRead("an alias names a node that holds itself")
+    stack.append(node)
+
+
+def _node_value(node: Any, stack: list) -> Any:
     kind = type(node).__name__
     if kind == "ScalarNode":
         return None if _is_null(node) else node.value
-    stack.append(node)
+    _enter(node, stack)
     try:
         if kind == "SequenceNode":
             return [_node_value(item, stack) for item in node.value]
@@ -386,7 +392,7 @@ def _merge_sources(node: Any, stack: list) -> list:
     for item in nodes:
         if type(item).__name__ != "MappingNode":
             raise DoesNotRead(f"a merge key {_MERGE_KEY!r} names something other than a mapping")
-        stack.append(item)
+        _enter(item, stack)
         try:
             sources.append(_mapping_value(item, stack))
         finally:

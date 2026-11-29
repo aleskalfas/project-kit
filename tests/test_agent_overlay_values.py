@@ -150,6 +150,9 @@ UNREAD = [
     ("overrides:\n  a: [x]\n", "`overrides.a`, is a list"),
     ("overrides:\n  a: text\n", "`overrides.a`, is the scalar"),
     ("a: &x [*x]\n", "holds itself"),
+    ("x: &a\n  <<: *a\n", "holds itself"),
+    ("x: &a\n  y:\n    <<: *a\n", "holds itself"),
+    ("x: &a\n  <<: [*a]\n", "holds itself"),
 ]
 
 
