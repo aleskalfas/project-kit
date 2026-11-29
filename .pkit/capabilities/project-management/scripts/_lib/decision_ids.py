@@ -76,10 +76,13 @@ Finding = tuple[str, str, str]
 class Answered:
     """What the backbone answered: for each id it answered, whether a record holds it,
     and, for each it resolved to one file, that file's path from the repository's
-    root."""
+    root and whether it is a copy the project receives."""
 
     held: Mapping[str, bool]
     paths: Mapping[str, str] = field(default_factory=lambda: {}, compare=False)
+    #: Whether each id held resolves to a copy the project receives (a synced
+    #: copy), where the entry says so.
+    received: Mapping[str, bool] = field(default_factory=lambda: {}, compare=False)
 
 
 @dataclass(frozen=True)
@@ -183,10 +186,15 @@ def reading_of(document: Mapping[str, Any]) -> Reading:
             if (path := keys.text_or_null(entry, "path", where)) is not None
             and held.get(keys.text(entry, "id", where))
         }
+        received = {
+            keys.text(entry, "id", where): entry["received"]
+            for where, entry in entries
+            if isinstance(entry.get("received"), bool)
+        }
     except keys.Untold as exc:
         # Read by its keys (ADR-097 point 3): never an id held or not that it did not say.
         return NotChecked(f"`pkit refs lookup --json` answered a document pm cannot read: {exc}")
-    return Answered(held, paths)
+    return Answered(held, paths, received)
 
 
 def once(read: Reader | None = None) -> Reader:

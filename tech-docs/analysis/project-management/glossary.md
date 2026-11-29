@@ -325,7 +325,7 @@ TERM-hint-of-a-wait:
   name: hint of a wait
   noun-forms: [hints of a wait]
   status: active
-  definition: "Task-body text placing the Task after an open issue, or citing decision records the branch its change merges into holds as neither accepted nor superseded"
+  definition: "Task-body text placing the Task after an open issue, or citing decision records the branch its change merges into does not hold as accepted"
   pkit:
     friction:
       anchors:
@@ -467,7 +467,7 @@ TERM-loop-of-waits:
 TERM-merge-gate:
   name: merge gate
   status: active
-  definition: "set of conditions a pull request must meet before project-management lands it: each verdict it needs standing, its checks green, and its issues' checkboxes ticked"
+  definition: "set of conditions a pull request must meet before project-management lands it, such as its verdicts standing, its checks green and its issues' checkboxes ticked"
   pkit:
     friction:
       anchors:
@@ -612,6 +612,8 @@ TERM-ready-task:
           - project-management:DEC-059#7
           - project-management:DEC-059#9
           - project-management:DEC-005
+          - project-management:DEC-085#8
+          - project-management:DEC-085#11
 TERM-recorded-session:
   name: recorded session
   noun-forms: [recorded sessions]
@@ -1118,6 +1120,7 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation
 **Distinctions:**
 
 - **Wait:** the recorded relation itself. A hint of a wait is never counted as one, and holds no [Task](#term-task--task) back (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and 7).
+- **A record the Task's own change carries:** a record whose file the Task's own branch changes. It is no hint of a wait, and a superseded record is one (DEC-085 point 7).
 - **A decision id no record holds:** an id the body cites that no [decision record](../core/glossary.md#term-decision-record--decision-record) holds at all, which the check of the ids a body cites reports ([DEC-010](../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)). A hint of a wait cites a record that exists, though not as accepted on the branch the Task's [change](../core/glossary.md#term-change--change) merges into.
 
 ## TERM-instance — instance
@@ -1219,8 +1222,9 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 **Distinctions:**
 
 - **Branch protection:** GitHub's own protection of a branch, which the hosting service holds. The merge gate is project-management's, and it runs before the merge is asked for ([DEC-003](../../../.pkit/capabilities/project-management/decisions/DEC-003-github-bound-substrate.md) and [DEC-028](../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
+- **A start held by waits:** once a [project](../core/glossary.md#term-project--project) turns the checks of waits on, the merge gate also refuses a [change](../core/glossary.md#term-change--change) that rests on work not landed. A [wait](#term-wait--wait) holds a [Task](#term-task--task)'s start too, which the merge gate does not judge (DEC-085 points [8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [9](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 - **Authorisation to merge:** the person's go-ahead for the pull request at its head. A gate that passes gives no [authorisation](#term-authorisation--authorisation), and an authorisation passes no gate ([DEC-055 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
-- **Change check:** the core's comparison of a head with its [base](../core/glossary.md#term-base--base). The landing command runs it to derive a [change](../core/glossary.md#term-change--change)'s answers ([DEC-065 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)), and the merge gate judges none of them (DEC-055 point 3).
+- **Change check:** the core's comparison of a head with its [base](../core/glossary.md#term-base--base). The landing command runs it to derive a change's answers ([DEC-065 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)), and the merge gate judges none of them (DEC-055 point 3).
 
 ## TERM-messaging-address — messaging address
 
@@ -1318,11 +1322,11 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#pool).
 
 Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#ready-task).
 
-**Example:** #1712 is in Backlog with no [owner](#term-owner--owner), and its `## Dependencies` section names only #1700, which is closed. So #1712 is a ready Task, and `pkit pm next-task` may start it.
+**Example:** #1712 is in Backlog with no [owner](#term-owner--owner), and its `## Dependencies` section names only #1700, which is closed. So #1712 is a ready Task, and `pkit pm next-task` may start it. Once the [project](../core/glossary.md#term-project--project) turns the checks of waits on, `next-task` reads #1712's waits instead. #1712 then stays ready only while none is open and it declares them ([DEC-085 point 11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
 
 **Distinctions:**
 
-- **A Task in Backlog:** scheduled, yet not ready while an [instance](#term-instance--instance) owns it or its dependencies name an open [issue](#term-issue--issue). A [Task](#term-task--task) in Backlog that a worker's own instance owns comes first for that worker (`next-task.py`).
+- **A Task in Backlog:** scheduled, yet not ready while an [instance](#term-instance--instance) owns it or its dependencies name an open [issue](#term-issue--issue). With the checks of waits on, an open [wait](#term-wait--wait) of its own or of an ancestor's holds it back too. A [Task](#term-task--task) in Backlog that a worker's own instance owns comes first for that worker (`next-task.py`).
 - **The shared pool:** the ready Tasks every [seat](#term-seat--seat) shares where the [topology](#term-topology--topology) declares no [pool](#term-pool--pool) ([DEC-059 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)). Where it declares pools, a seat takes only the ready Tasks of its pools ([DEC-061 point 5](../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
 ## TERM-recorded-session — recorded session

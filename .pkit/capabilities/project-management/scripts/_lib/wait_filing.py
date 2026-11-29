@@ -21,8 +21,14 @@ On a Task it also reports:
 - **each hint of a wait** no wait of the Task names (DEC-085 point 7), a warning:
   text that names an open issue as something the Task comes after, as in "after #N
   lands", "once #N" or "needs #N", and a record the branch the Task's change merges
-  into does not hold as accepted. Which issue proposes a record cannot be told from
-  the body, so each such record is flagged.
+  into does not hold as accepted, a superseded one among them. A record the Task's
+  own change carries is no hint: one whose file the Task's own branch,
+  ``<type>/<N>-<slug>`` here or at a remote this clone knows, changes since it left
+  that branch. Which issue proposes any other record cannot be told from the body,
+  so each such record is flagged.
+
+``validate-issue`` reports the hints of a Task's body too (:func:`hints`), since
+DEC-085 point 7 flags them wherever the capability validates a Task's body.
 
 Each finding is ``(severity, label, detail)``, as the body rules give them
 (``_lib/body_rules``). Nothing here writes.
@@ -213,6 +219,18 @@ def _declared(given: Body, reader: waits.Reader, key: waits_key.Key) -> list[Fin
 # ---- hints of a wait ---------------------------------------------------------------
 
 
+def hints(
+    given: Body,
+    *,
+    writer: wait_writes.Writer,
+    reader: waits.Reader,
+    records: RecordStates | None = None,
+) -> list[Finding]:
+    """The hints of a wait in a Task's body ``given`` that no wait of the Task names,
+    each a warning (DEC-085 point 7): what ``validate-issue`` reports of the waits."""
+    return _hints(given, writer, reader, records) if given.task else []
+
+
 def _hints(
     given: Body,
     writer: wait_writes.Writer,
@@ -287,16 +305,20 @@ def _record_hints(given: Body, records: RecordStates) -> list[Finding]:
         if record not in states:
             continue
         state = states[record]
-        if state == "accepted" or state == "superseded":
+        if state == "accepted":
             continue
         held = "does not hold it" if state is None else f"holds it as {state}"
+        remedy = (
+            "cite the record that supersedes it, or reword the text"
+            if state == "superseded"
+            else "record a wait on the issue whose change proposes it, or reword the text"
+        )
         findings.append(
             (
                 WARNING,
                 HINT,
                 f"the body cites {record}, and {branch} {held}, so the Task's work may rest on "
-                "a record not accepted: record a wait on the issue whose change proposes it, "
-                "or reword the text (DEC-085 point 7)",
+                f"a record not accepted: {remedy} (DEC-085 point 7)",
             )
         )
     return findings
@@ -315,6 +337,7 @@ def _readable(body: str) -> str:
 def record_states(
     root: Path,
     *,
+    issue: int | None = None,
     lookup: decision_ids.Reader | None = None,
     run: Callable[..., subprocess.CompletedProcess[str]] = backbone.run,
     git: sync_switch.Git | None = None,
@@ -323,7 +346,9 @@ def record_states(
     each cited record's path from the backbone (``pkit refs lookup``, through
     ``lookup``, which a command shares with its check of the ids a body cites), and
     its status as the branch holds it, from git objects. Where the records could not
-    be looked up, it gives no status, since the check of the cited ids says so."""
+    be looked up, it gives no status, since the check of the cited ids says so. Nor
+    does it give one for a record whose file the branch of ``issue``'s own work
+    changes, which that work carries (DEC-085 point 7)."""
 
     def states(ids: Sequence[str], slug: str | None) -> Mapping[str, str | None] | str:
         reading = (lookup or decision_ids.lookup)(ids)
@@ -332,9 +357,43 @@ def record_states(
         at, why = _commit(root, slug, run, git)
         if at is None:
             return why
-        return {record: _status_at(root, at, path, git) for record, path in reading.paths.items()}
+        runner = git or _git(root)
+        own = _own_paths(runner, at, issue) if issue is not None else set()
+        return {
+            record: status_at_commit(runner, at, path)
+            for record, path in reading.paths.items()
+            if path not in own
+        }
 
     return states
+
+
+#: A branch of an issue's work, ``<type>/<N>-<slug>``, as the issue branch names it.
+_ISSUE_BRANCH = re.compile(r"^[a-z][a-z0-9-]*/(\d+)-[A-Za-z0-9._-]+$")
+
+
+def _own_paths(runner: sync_switch.Git, at: str, issue: int) -> set[str]:
+    """The files the branch of ``issue``'s own work changes since it left the commit
+    ``at``: a branch of this clone, or a remote's branch this clone knows, named
+    ``<type>/<issue>-<slug>``."""
+    listed = _call(runner, ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"])
+    if listed is None or listed.returncode != 0:
+        return set()
+    paths: set[str] = set()
+    for ref in listed.stdout.split():
+        if ref.startswith("refs/heads/"):
+            name = ref.removeprefix("refs/heads/")
+        elif ref.startswith("refs/remotes/"):
+            name = ref.removeprefix("refs/remotes/").partition("/")[2]
+        else:
+            continue
+        m = _ISSUE_BRANCH.match(name)
+        if m is None or int(m.group(1)) != issue:
+            continue
+        diff = _call(runner, ["diff", "--name-only", "--no-renames", f"{at}...{ref}"])
+        if diff is not None and diff.returncode == 0:
+            paths.update(line for line in diff.stdout.splitlines() if line)
+    return paths
 
 
 def _commit(
@@ -363,10 +422,10 @@ def _commit(
     return None, f"`integration/{slug}` resolves to no commit here; fetch it"
 
 
-def _status_at(root: Path, commit: str, path: str, git: sync_switch.Git | None) -> str | None:
-    """The ``status`` a record's front matter gives at ``commit``, or None where the
+def status_at_commit(runner: sync_switch.Git, commit: str, path: str) -> str | None:
+    """The ``status`` the front matter of the record at ``path`` gives at ``commit``,
+    read through the git call ``runner``, its quotes left off; or None where the
     commit holds no such file or gives no status."""
-    runner = git or _git(root)
     listed = _call(runner, ["ls-tree", "-z", "--full-tree", "--name-only", commit, "--", path])
     if listed is None or listed.returncode != 0 or path not in listed.stdout.split("\0"):
         return None
@@ -380,7 +439,7 @@ def _status_at(root: Path, commit: str, path: str, git: sync_switch.Git | None) 
         if line.strip() == "---":
             break
         if match := _STATUS.match(line):
-            return match.group(1)
+            return match.group(1).strip("\"'") or None
     return None
 
 

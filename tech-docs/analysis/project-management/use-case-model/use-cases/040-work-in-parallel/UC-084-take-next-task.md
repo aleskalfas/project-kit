@@ -49,6 +49,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/handoff-issue.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
       record:
         - project-management:DEC-026
         - project-management:DEC-021
@@ -91,6 +92,8 @@ pkit:
         - COR-068
         - ADR-041#1
         - ADR-074#6
+        - project-management:DEC-085#8
+        - project-management:DEC-085#11
       artefact:
         - ACT-worker-agent
         - REQ-061
@@ -163,6 +166,7 @@ pkit:
 - **2f.** The worker's code cannot read the topology in full. The system takes nothing, says what it did not understand, and the use case ends ([DEC-061 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#9-code-that-cannot-read-the-topology-in-full-uses-none-of-the-authority-it-grants)).
 - **2g.** Where the [project](../../../../core/glossary.md#term-project--project)'s [substrate map](../../../glossary.md#term-substrate-map--substrate-map) binds the state to the board, the system reads where each Task stands from its card's Status ([DEC-062 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-062-axes-chosen-in-the-map.md#5-where-the-map-puts-state-on-the-board-the-boards-status-is-the-source-of-an-open-issues-position)). It reads the listed issues' cards, where an archived card still places its Task ([ADR-074 point 6](../../../../../architecture/decisions/ADR-074-board-carried-state-read.md#6-a-command-reads-the-cards-of-the-issues-it-acts-on-and-others-only-to-find-a-sign-that-the-board-answered-or-where-it-acts-on-the-whole-board-to-learn-from-its-walk-where-its-own-repositorys-open-issues-stand-refinement-per-adr-096-and-project-managementdec-072)). It reads a fixed page of each repository's recent issues only as a sign `gh` reads the board (ADR-074 point 6). The system skips a Task its card does not place, such as one with no Status, and warns of the Task ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **2h.** The board cannot be read, where the map binds the state to it. The system starts nothing, as where the Milestones cannot be read, and the use case ends ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
+- **2i.** The project turns the checks of waits on with `waits_checks: true` on its [default branch](../../../../core/glossary.md#term-default-branch--default-branch). The system then reads no `## Dependencies` section, and keeps a Task only where no [wait](../../../glossary.md#term-wait--wait) of its own or of an ancestor's is open. The Task must also declare its waits, or that it waits for nothing (DEC-085 points [8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)). Where the key cannot be read, the system keeps only the Tasks both readings keep, and warns of the key.
 
 - **3a.** The worker chooses a Task that only another seat may take. The system warns that the other seat is expected to take the Task, and goes on ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-045 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-045-named-per-user-instances.md#5-ownership-derivation-feeds-the-pm-layer-guard-only-and-degrades-gracefully)). Where the topology declares pools, `start-work` warns of a Task outside the pools of the worker's seat ([DEC-061 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
@@ -192,5 +196,4 @@ pkit:
 What the worker needs here that no accepted record decides yet:
 
 - **Taking over a Task in Backlog.** [project-management DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim) adds the takeover to `handoff-issue`, which [project-management DEC-026](../../../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md) lets act only on an [issue](../../../glossary.md#term-issue--issue) In Progress or in Review. No record says which of the two holds for a [Task](../../../glossary.md#term-task--task) in Backlog.
-- **Typed dependencies.** While `## Dependencies` is prose, `pkit pm next-task` reads each `#N` the section names. Typed `Blocked by:` lines are named in [project-management DEC-025](../../../../../../.pkit/capabilities/project-management/decisions/DEC-025-parallelization-primitive.md), and wait for lived evidence before they are built. [DEC-059](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md) names typed dependencies between Tasks for later.
 - **Whether the worker asks the person anything,** or only stops when the worker's [pull request](../../../../core/glossary.md#term-pull-request--pull-request) is ready to merge. The maintainer decided on 17 October that agents bring the person's decisions in one batch (#1675), and no record holds that decision yet.

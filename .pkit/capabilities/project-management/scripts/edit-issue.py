@@ -795,7 +795,9 @@ def _waits_findings(
         writer=run.writer,
         reader=run.reader,
         key=run.key,
-        records=wait_filing.record_states(sync_switch.repo_root(capability_root), lookup=records),
+        records=wait_filing.record_states(
+            sync_switch.repo_root(capability_root), issue=issue_number, lookup=records
+        ),
     )
     return [Finding(severity, label, detail) for severity, label, detail in found]
 

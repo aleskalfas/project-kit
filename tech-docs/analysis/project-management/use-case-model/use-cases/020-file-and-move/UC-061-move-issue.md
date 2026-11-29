@@ -57,6 +57,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/bootstrap_gate.py
         - .pkit/capabilities/project-management/schemas/workflow.yaml
         - .pkit/capabilities/project-management/skills/pm/transition-state.md
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/change_waits.py
       record:
         - project-management:DEC-013
         - project-management:DEC-006
@@ -110,6 +112,8 @@ pkit:
         - PRJ-004
         - ADR-063
         - ADR-074#1
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
       artefact:
         - REQ-040
         - REQ-041
@@ -204,12 +208,14 @@ pkit:
 - **6k.** The command runs as a user's account other than the developer's, such as one kept for a workflow. `start-work` assigns that account, not the developer. It refuses a Task assigned to the developer as one assigned to someone else, as in variant 6a ([DEC-021](../../../../../../.pkit/capabilities/project-management/decisions/DEC-021-team-membership-gate.md)).
 - **6l.** The parent issue of variant 6c stands anywhere but In Progress, where its close starts ([DEC-006](../../../../../../.pkit/capabilities/project-management/decisions/DEC-006-state-machine-and-cascade.md)). The system refuses and writes nothing, naming for a parent in Todo or Backlog the moves that bring it level first ([DEC-075](../../../../../../.pkit/capabilities/project-management/decisions/DEC-075-cascade-unread-ancestor.md)). It refuses the close where the parent's card places it nowhere as in variant 4c. The use case ends.
 - **6m.** The command runs under a credential that names no user's account, such as a GitHub App's. `start-work` takes the developer as the person `PM_INVOKER_LOGIN` names, and refuses a Task assigned to someone else, as in variant 6a. It assigns the developer a Task with no assignee, and claims the issue for no instance, yet still refuses a Task that an instance owns. Where `PM_INVOKER_LOGIN` names nobody, or the project has a topology, `start-work` refuses, says why, and changes nothing ([DEC-076 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-076-app-credentials.md#4-start-work-keeps-its-refusal-against-the-person-the-agent-works-for) and [point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-076-app-credentials.md#6-in-a-project-with-a-topology-a-clone-under-such-a-credential-builds-nothing)).
+- **6n.** The checks of waits are on, and a [wait](../../../glossary.md#term-wait--wait) of the Task's own or of an ancestor's is open, or the Task declares none. `start-work` refuses before it writes anything, and names each wait that holds the Task ([DEC-085 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)). The developer may pass `--bypass-waits "<R>"`, and the system posts the reason in an audit comment before it starts the Task ([DEC-014](../../../../../../.pkit/capabilities/project-management/decisions/DEC-014-validation-severity-model.md)).
 - **7a.** The developer moves the Task to Done directly: `pkit pm move-issue <N> --to done`. The system checks that each checkbox is ticked before it writes ([DEC-007](../../../../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md)).
 
 > [!WARNING]
 > **Not built yet:** `move-issue` writes the Done label without checking the checkboxes, and leaves the issue open. DEC-007 decides that an issue with an unticked checkbox cannot move to Done, and #1215 tracks it.
 
 - **7b.** The [change check](../../../../core/glossary.md#term-change-check--change-check) needs a program the [head](../../../../core/glossary.md#term-head--head) holds. The system cannot show that the head lies in the [base](../../../../core/glossary.md#term-base--base)'s own repository and holds no [builder agent](../../../glossary.md#term-builder-agent--builder-agent)'s commit ([DEC-067 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-067-heads-that-start-programs.md#1-a-head-on-the-bases-repository-may-start-programs)). So the system starts nothing the head holds, and asks the developer at a terminal to name the head for this run. With nobody there the system moves nothing and exits `2`, and `--force` moves on with a warning, starting nothing ([DEC-067 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-067-heads-that-start-programs.md#3-what-a-head-from-elsewhere-gets)).
+- **7c.** The checks of waits are on, and the [change](../../../../core/glossary.md#term-change--change) rests on another issue's work that has not landed, which no wait of the Task names. The change cites a record not accepted that the other issue's change proposes, or holds commits of that issue's branch. `review-work` refuses before it opens a pull request or makes one ready, and names the wait to record ([DEC-085 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 
 **Postconditions:** The [Task](../../../glossary.md#term-task--task) is in Review, and its [pull request](../../../../core/glossary.md#term-pull-request--pull-request) is open. Each [issue](../../../glossary.md#term-issue--issue) above the Task is in In Progress or later, except one the [cascade](../../../glossary.md#term-cascade--cascade) leaves behind, as in variants 5a and 5c to 5e. A [won't-do close](../../../glossary.md#term-wont-do-close--wont-do-close) leaves its issue in Done, and a [completed close](../../../glossary.md#term-completed-close--completed-close) leaves its Task there. An issue moved back is in Backlog or Todo.
 

@@ -148,8 +148,9 @@ def run(nt, monkeypatch: pytest.MonkeyPatch):
     id (none by default). `start` stands in for `start-work`; by default it
     records each start and answers 0. `seated` is the run's snapshot of the
     topology and the seat this clone took, where it took one. `yes` passes
-    `--yes`. `invoker` is the identity resolved, by default `me`'s. `starts`
-    holds `(number, dry_run)` for each start."""
+    `--yes`. `invoker` is the identity resolved, by default `me`'s. `key` is the
+    waits key as the default branch holds it, off by default. `starts` holds
+    `(number, dry_run)` for each start."""
 
     def go(
         pool: Pool,
@@ -161,8 +162,11 @@ def run(nt, monkeypatch: pytest.MonkeyPatch):
         config: dict | None = None,
         axes: dict | None = None,
         invoker: object = None,
+        key: str = "off",
     ) -> tuple[int, list[tuple[int, bool]]]:
         starts: list[tuple[int, bool]] = []
+        said = f"`waits_checks` is {key}"
+        monkeypatch.setattr(nt.waits_key, "read", lambda *_a, **_k: nt.waits_key.Key(key, said))
 
         def recorded(number: int, *, dry_run: bool, **_kw: Any) -> int:
             starts.append((number, dry_run))
@@ -226,6 +230,122 @@ def test_a_task_waiting_on_an_open_issue_is_skipped(run) -> None:
     rc, starts = run(pool)
     assert rc == 0
     assert starts == [(11, False)]
+
+
+# ---- ready in sequence, by the waits key (DEC-085 points 3 and 11) ---------------
+
+
+class Waits:
+    """The reader of waits next-task builds, standing in with each Task's answer:
+    an open wait on an issue, the declaration that it waits for nothing, or
+    neither. It records the listing it was primed with and each Task it read."""
+
+    def __init__(self, nt, answers: dict[int, str]) -> None:
+        self.waits = nt.waits
+        self.answers = answers
+        self.primed: list[Any] = []
+        self.read_for: list[int] = []
+
+    def prime(self, listing: Any) -> None:
+        self.primed.append(listing)
+
+    def read(self, number: int, *, own_only: bool = False) -> Any:
+        self.read_for.append(number)
+        w = self.waits
+        kind = self.answers.get(number, "nothing")
+        waited = (w.Wait(number, "#30", 30, (w.LINK,), w.OPEN),) if kind.startswith("waits") else ()
+        findings = (
+            (w.Finding(w.UNDECLARED, (number,), "undeclared"),) if kind == "undeclared" else ()
+        )
+        return w.Answer(
+            issue=number,
+            waits=waited,
+            declares_nothing=kind == "nothing",
+            named=(),
+            own=w.Verdict(),
+            ancestors=w.Verdict(),
+            findings=findings,
+        )
+
+
+@pytest.fixture
+def linked(nt, monkeypatch):
+    """With the key on or unread, next-task lists through GraphQL with each issue's
+    links: answered here from the pool as the listing it would give, and the reader
+    of waits stands in as `Waits`. Returns `use(pool, answers) -> Waits`."""
+
+    def use(pool: Pool, answers: dict[int, str]) -> Waits:
+        reader = Waits(nt, answers)
+
+        def listed(_config, *, state, limit, fields, gh_call):
+            assert (state, fields) == ("open", nt.task_pool.LIST_FIELDS)
+            rows = tuple(pool.issue(n) for n in sorted(pool.github.issues))
+            listing = nt.issue_list.IssueListing(rows=rows, returned=len(rows))
+            return nt.waits.Listing(listing, nt.waits.LISTED)
+
+        monkeypatch.setattr(nt.waits, "list_issues", listed)
+        monkeypatch.setattr(nt.wait_gates, "reader", lambda _root, _config: reader)
+        return reader
+
+    return use
+
+
+def test_with_the_key_on_a_task_is_ready_by_its_waits_not_its_prose(run, linked) -> None:
+    pool = Pool()
+    pool.add(10, priority="High", body="Feature: #1\n\n## Dependencies\n\n- #30, for context\n")
+    pool.add(11, priority="High")
+    pool.add(30, title="[Feature] the foundation")
+    reader = linked(pool, {10: "nothing", 11: "waits on #30"})
+    rc, starts = run(pool, key="on")
+    assert (rc, starts) == (0, [(10, False)])
+    assert pool.listed == []
+    assert len(reader.primed) == 1
+
+
+def test_with_the_key_on_a_task_that_declares_nothing_is_not_ready(run, linked) -> None:
+    pool = Pool()
+    pool.add(10, priority="High")
+    pool.add(11, priority="Low")
+    linked(pool, {10: "undeclared", 11: "nothing"})
+    rc, starts = run(pool, key="on")
+    assert (rc, starts) == (0, [(11, False)])
+
+
+def test_with_the_key_off_no_recorded_wait_holds_a_task_and_no_wait_is_read(
+    run, linked, nt, monkeypatch
+) -> None:
+    pool = Pool()
+    pool.add(10, priority="High")
+    reader = linked(pool, {10: "waits on #30"})
+    rc, starts = run(pool, key="off")
+    assert (rc, starts) == (0, [(10, False)])
+    assert reader.read_for == [] and reader.primed == []
+    assert pool.listed and pool.listed[0][1:3] == ["issue", "list"]
+
+
+def test_where_the_key_cannot_be_read_a_task_is_taken_only_where_both_readings_would(
+    run, linked, capsys
+) -> None:
+    pool = Pool()
+    pool.add(10, priority="High", body="Feature: #1\n\n## Dependencies\n\n- #30\n")
+    pool.add(11, priority="High")
+    pool.add(12, priority="Low")
+    pool.add(30, title="[Feature] the foundation")
+    linked(pool, {10: "nothing", 11: "waits on #30", 12: "nothing"})
+    rc, starts = run(pool, key="unread")
+    assert (rc, starts) == (0, [(12, False)])
+    assert "ready both with the checks of waits on and with them off" in capsys.readouterr().err
+
+
+def test_a_named_task_an_open_wait_holds_starts_nothing_and_says_why(
+    run, linked, nt, capsys
+) -> None:
+    pool = Pool()
+    pool.add(10, priority="High")
+    linked(pool, {10: "waits on #30"})
+    rc, starts = run(pool, key="on", extra=("--task", "10"))
+    assert (rc, starts) == (nt.EXIT_NOT_OFFERED, [])
+    assert "#10 waits on #30, whose work has not landed" in capsys.readouterr().err
 
 
 def test_a_task_another_instance_holds_is_skipped(run, nt, capsys) -> None:

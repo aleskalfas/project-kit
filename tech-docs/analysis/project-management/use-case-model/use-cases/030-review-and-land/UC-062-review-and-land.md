@@ -55,6 +55,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/sync_switch.py
         - .pkit/capabilities/project-management/agents/pm-reviewer.md
         - .pkit/capabilities/project-management/schemas/review-contributions.yaml
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/change_waits.py
       record:
         - COR-004
         - project-management:DEC-007
@@ -116,6 +118,8 @@ pkit:
         - ADR-042
         - ADR-066#1
         - ADR-066#10
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
       artefact:
         - REQ-040
         - REQ-041
@@ -232,6 +236,7 @@ pkit:
 - **13d.** The project's settings set `review.mode` to `human`. A person's approval counts in place of the verdicts: an approving review, a comment opening with `Approved`, or a [bypass](../../../glossary.md#term-bypass--bypass). `land-work` runs no reviewer ([DEC-027](../../../../../../.pkit/capabilities/project-management/decisions/DEC-027-review-modes.md)).
   - **Whose approval counts.** A review or a comment counts only from a user's account, and no review carrying a verdict's marker counts. Nor does an approval count from a registered reviewer agent's account, or from one the [backbone](../../../../core/glossary.md#term-backbone--backbone) cannot tell from the author. While an entry of the registered accounts has no spelling, no approval counts ([DEC-079 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-079-bots-are-no-person.md#3-only-a-persons-approval-counts-as-a-persons)).
   - **Who is asked.** `review-work` assigns as reviewers the developers the setting `review.human_review.reviewer_role` selects (DEC-027). It never asks the author, or a member the backbone cannot tell from the author. Nor does it ask a member whose entry names a bot's account or a reviewer agent's (DEC-079 point 3).
+- **13e.** The checks of waits are on, and a [wait](../../../glossary.md#term-wait--wait) of a closing Task's own is open, save one on an issue the pull request closes. The system refuses the merge, as it does a change resting on unfinished work no wait names (`UC-061` variant 7c). It refuses too a Task's change into a base its body does not name. No bypass clears these refusals (DEC-085 points [8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 - **14a.** The base merges through a merge queue. The backbone queues the pull request pinned to the head, and the system waits for the queue to merge it ([ADR-061](../../../../../architecture/decisions/ADR-061-hosting-service-acts-in-the-backbone.md)). Where the pull request still waits in the queue when the wait ends, or at once under `--no-wait`, the system exits `4`. A later run completes what follows the merge, once the queue has merged the pull request.
 - **14b.** The system reads the pull request open at another head while it waits for the queue (14a). The system has the backbone take the pull request out of the queue, runs nothing that follows a merge, and exits `3` ([DEC-026](../../../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md) and `pr_merge.py`). The system's last line says how that went:
   - **Taken out.** Nothing merged, and the path rejoins at step 1 for the new head.

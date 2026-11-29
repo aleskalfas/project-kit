@@ -507,10 +507,16 @@ class Reader:
 
     def prime(self, listing: Listing) -> None:
         """Take from a listing made through :func:`list_issues` the links each of its
-        rows carries whole, so the reader reads them alone only for the rest."""
+        rows carries whole, so the reader reads them alone only for the rest, and
+        what each row says of its issue's state, so an awaited issue the listing
+        holds costs no read of its own."""
         for row in listing.listing.rows or ():
             number = row.get("number") if isinstance(row, dict) else None
-            if not isinstance(number, int) or number in self._links:
+            if not isinstance(number, int):
+                continue
+            if number not in self._records and "state" in row and "body" in row:
+                self._known.setdefault(number, _row_record(row))
+            if number in self._links:
                 continue
             if listing.links == ABSENT:
                 self._links[number] = Links(ABSENT)
