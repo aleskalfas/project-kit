@@ -24,7 +24,7 @@ is the agent, it asks the picker the deploy asks (`agent_definitions`, ADR-087).
 Which fields of a definition name a category, through which channel, and what
 the overlay gives each one, it asks the agents area's reader of overlay values,
 `.pkit/agents/overlay_values.py`, the deploy's own reader, loaded through
-`agent_overlay_values` (ADR-109 point 1). It keeps no reading of its own. It
+`agent_overlay_values` (ADR-110 point 1). It keeps no reading of its own. It
 never writes a resolved agent; deployment stays the adapter's job.
 
 :func:`load_overlay_values` and :func:`expand_placeholders` are the backbone's
@@ -190,7 +190,7 @@ def agent_referenced_categories(target_root: Path, source: Path) -> set[str]:
 
 def agent_category_roles(target_root: Path, source: Path) -> tuple[set[str], set[str]]:
     """Split an agent's referenced categories into ``(hard, optional)``, by the
-    channel the reader of overlay values gives each (ADR-052, ADR-109 point 1): a
+    channel the reader of overlay values gives each (ADR-052, ADR-110 point 1): a
     category any required field names is *hard*, one only ``reads.patterns`` names
     is *optional*.
 
@@ -770,7 +770,7 @@ def render_status(target_root: Path) -> str:
     """The `pkit agents` read-view: per-agent deploy readiness + overlay gaps.
 
     Where the overlay does not read, each agent's line says it cannot tell, naming
-    why, and the rest of the view, which needs a value, is left out (ADR-109 point 1).
+    why, and the rest of the view, which needs a value, is left out (ADR-110 point 1).
     """
     try:
         statuses = agent_overlay_statuses(target_root)

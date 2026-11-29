@@ -1,4 +1,4 @@
-"""The one reader of the agents overlay's values (COR-075, ADR-109 point 1), the rule for
+"""The one reader of the agents overlay's values (COR-075, ADR-110 point 1), the rule for
 comparing a repository path the lifecycle area's ownership module holds, and the
 direction between the two modules.
 
@@ -68,7 +68,7 @@ ownership: Any = _load(OWNERSHIP_FILE, "test_ownership")
 )
 def test_a_value_is_the_text_written(written: str, values: tuple[str, ...]) -> None:
     """Every scalar is the text the overlay writes, whatever YAML would read it as: a
-    number, a boolean, a date, its tag or its quoting decide nothing (ADR-109 point 1)."""
+    number, a boolean, a date, its tag or its quoting decide nothing (ADR-110 point 1)."""
     assert reader.read(f"cat: {written}\n").top_level("cat").values == values
 
 
@@ -191,7 +191,7 @@ def test_the_backbone_reads_the_values_the_reader_reads_from_a_file_and_a_text(
 @pytest.mark.parametrize(("text", "says"), UNREAD[:9])
 def test_every_backbone_part_says_it_cannot_tell(tree: Path, text: str, says: str) -> None:
     """A command, a check, a report and a writer of defaults each say they cannot tell,
-    naming why; none reads such an overlay as naming nothing (ADR-109 point 1)."""
+    naming why; none reads such an overlay as naming nothing (ADR-110 point 1)."""
     (tree / OVERLAY).write_text(text, encoding="utf-8")
     with pytest.raises(agent_overlay_values.OverlayUnread, match="cannot be told"):
         ao.load_overlay_values(tree)

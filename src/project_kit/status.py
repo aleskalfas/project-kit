@@ -638,7 +638,7 @@ def _report_documentation(target_root: Path) -> None:
         inside = docs_roots.inside_root(target_root, roots)
         outside = docs_roots.outside_root(target_root, roots)
     except agent_overlay_values.OverlayUnread as exc:
-        # What the overlay records cannot be told (ADR-109 point 1): said, never empty.
+        # What the overlay records cannot be told (ADR-110 point 1): said, never empty.
         click.echo(f"    {'recorded':<18} cannot tell: {exc.message}")
         inside, outside = [], []
     except Exception:  # soft probe; a reader or rule it cannot reach is validate's finding
@@ -1048,7 +1048,7 @@ def _optional_reads_lines(target_root: Path) -> list[str]:
 
     The scan and the words are `pkit agents`' own (`agents_overlay`), so the two
     never disagree. An overlay that does not read is said to be so on the line, since
-    what it leaves undefined cannot be told (ADR-109 point 1). Otherwise it reads
+    what it leaves undefined cannot be told (ADR-110 point 1). Otherwise it reads
     forgivingly: a picker or a reader that cannot be reached leaves the line out.
     """
     from project_kit import agent_overlay_values, agents_overlay

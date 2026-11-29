@@ -10,6 +10,6 @@ body: >
   now reads the overlay through the backbone's reader of overlay values,
   `.pkit/agents/overlay_values.py`, and compares its paths by the ownership
   module's rule, both loaded from the tree, so it reads each entry as the
-  deploy does (ADR-109). An overlay whose `overrides`, or whose override for
+  deploy does (ADR-110). An overlay whose `overrides`, or whose override for
   one agent, is a list or a scalar, or whose top level is no mapping, now
   fails the check as one that cannot be read.

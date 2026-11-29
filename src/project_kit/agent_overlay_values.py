@@ -1,4 +1,4 @@
-"""The command's one loader of the tree's reader of overlay values (ADR-109 point 1).
+"""The command's one loader of the tree's reader of overlay values (ADR-110 point 1).
 
 What the agents overlay gives a category is read by one module,
 `.pkit/agents/overlay_values.py`, propagated neutral code at the root of the
@@ -17,7 +17,7 @@ than refuses catches it.
 
 **An overlay that does not read** raises `OverlayUnread`, naming why. A command
 that needs a value fails with it; a check reports it as an error finding; a
-report says, on the line that needed a value, that it cannot tell (ADR-109
+report says, on the line that needed a value, that it cannot tell (ADR-110
 point 1). None reads such an overlay as naming nothing.
 """
 

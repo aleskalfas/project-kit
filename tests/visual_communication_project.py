@@ -97,7 +97,7 @@ def write(path: Path, text: str) -> Path:
 
 #: The methodology's modules the capability loads from the tree, as sync copies them: the
 #: reader of overlay values and the ownership module's rule for comparing a repository path
-#: (ADR-109 point 1), which the designer's grant is read and compared by.
+#: (ADR-110 point 1), which the designer's grant is read and compared by.
 SYNCED_MODULES = (
     Path(".pkit") / "agents" / "overlay_values.py",
     Path(".pkit") / "lifecycle" / "ownership.py",

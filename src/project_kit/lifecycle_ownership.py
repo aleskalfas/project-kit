@@ -61,7 +61,7 @@ class Unreachable(click.ClickException):
 
 def require_ownership(target_root: Path) -> ModuleType:
     """The ownership module of the tree at *target_root*, holding the rule for
-    comparing a repository path (`repository_path`, ADR-109 point 1).
+    comparing a repository path (`repository_path`, ADR-110 point 1).
 
     A part that compares a value the agents overlay gives as a path compares by
     that rule alone, so where the tree has no such module it refuses that step:

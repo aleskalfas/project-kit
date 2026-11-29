@@ -1,4 +1,4 @@
-"""What the agents overlay gives a category, read once for every part (COR-075, ADR-109).
+"""What the agents overlay gives a category, read once for every part (COR-075, ADR-110).
 
 An agent's definition names a project's paths by `<category>` placeholders, and
 the overlay, `.pkit/agents/project/overlay.yaml`, gives each category its value
@@ -68,7 +68,7 @@ nothing of the `pkit` command or an adapter. Only the standard library at
 module level; the YAML library is imported inside the function that reads. A
 caller loads it from its file, without adding the area to Python's import path
 and without writing bytecode into the tree. A function keeps its name and its
-answer (ADR-109 point 1).
+answer (ADR-110 point 1).
 """
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ _MERGE_TAG = "tag:yaml.org,2002:merge"
 _MERGE_KEY = "<<"
 # The categories of the characters escaped wherever a value is shown: control
 # characters (C0, DEL and C1), format characters, surrogates, and the line and
-# paragraph separators (ADR-109 point 2).
+# paragraph separators (ADR-110 point 2).
 _HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 

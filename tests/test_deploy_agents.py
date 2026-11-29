@@ -1600,7 +1600,7 @@ def test_cores_copy_does_not_stand_in_for_a_refused_capability_definition(
     assert not (mock_kit / ".claude" / "agents" / "shared.md").exists()
 
 
-# --- the statement of the overlay's values (COR-075, ADR-109) -----------------------
+# --- the statement of the overlay's values (COR-075, ADR-110) -----------------------
 
 
 def _resolver_constant(name: str) -> str:
@@ -1705,7 +1705,7 @@ def test_an_entry_written_as_a_list_is_warned_of_and_deployed(mock_kit: Path) ->
 )
 def test_an_overlay_that_does_not_read_changes_no_copy(mock_kit: Path, text: str) -> None:
     """Every copy is left as it is, the error named for each name, the last case for
-    every agent and not only the one overridden (ADR-109 point 1)."""
+    every agent and not only the one overridden (ADR-110 point 1)."""
     first = _named_agent(mock_kit, "first", "reads:\n  paths:\n    - <cat>\n")
     second = _named_agent(mock_kit, "second", "description: Test.\n")
     _overlay(mock_kit, "cat: [docs/]\n")
@@ -1721,7 +1721,7 @@ def test_an_overlay_that_does_not_read_changes_no_copy(mock_kit: Path, text: str
     assert "its deployed copy is left as it is" in result.stdout
 
 
-# --- the kept copy (ADR-109 point 5) ------------------------------------------------
+# --- the kept copy (ADR-110 point 5) ------------------------------------------------
 
 
 def _refuse_text(root: Path, name: str, front: str) -> None:

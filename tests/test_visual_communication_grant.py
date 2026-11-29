@@ -100,7 +100,7 @@ def test_the_grant_is_what_the_backbone_resolves_for_the_designer(
     try:
         values = agents_overlay.load_overlay_values(root)
     except agent_overlay_values.OverlayUnread:
-        # An overlay that does not read tells nothing, to either (ADR-109 point 1).
+        # An overlay that does not read tells nothing, to either (ADR-110 point 1).
         with pytest.raises(ReadError, match="does not read"):
             grant.granted(root)
         return

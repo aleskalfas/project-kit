@@ -23,7 +23,7 @@ every writer of such a default shares:
   value again, with a comment above it; whether a line is still as written;
   and the one-line text edits a write and a move make (point 4). Whether a
   category has a value, and whether the overlay reads at all, it asks the
-  agents area's reader of overlay values, given the document's text (ADR-109
+  agents area's reader of overlay values, given the document's text (ADR-110
   point 1).
 
 The writers themselves are the fill commands (`agents_overlay`) and a
@@ -162,7 +162,7 @@ def capability_agents(component_dir: Path) -> dict[str, Path]:
 
 def owned_placeholders(reader: ModuleType, source: Path) -> set[str]:
     """The categories a definition's `owns` names, as the reader of overlay values
-    *reader* reads them (ADR-109 point 1)."""
+    *reader* reads them (ADR-110 point 1)."""
     try:
         match = _FRONT_MATTER.match(source.read_text(encoding="utf-8"))
         front: Any = _yaml.load(match.group(1)) if match else None
@@ -266,7 +266,7 @@ def _path_problem(path: Any) -> str | None:
 
 def overlap(left: str, right: str) -> bool:
     """True when two paths, each normalised by the rule for comparing paths
-    (`ownership.repository_path`, ADR-109 point 1), are equal or one contains the
+    (`ownership.repository_path`, ADR-110 point 1), are equal or one contains the
     other. The root, `.`, contains every path."""
     if "." in (left, right):
         return True
@@ -345,7 +345,7 @@ class OverlayDocument:
     """The overlay's text, read and edited a line at a time.
 
     Whether the overlay reads, and whether a category has a value, are asked of
-    the reader of overlay values *reader*, given the document's text (ADR-109
+    the reader of overlay values *reader*, given the document's text (ADR-110
     point 1); the line a writer writes, and whether it is still as written, are
     read from the text. A write and a move each change one line of the text, and
     leave every other byte as it was.

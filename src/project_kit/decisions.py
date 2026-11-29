@@ -239,7 +239,7 @@ def resolve_adr_records_dir(target_root: Path) -> Path:
 
 def adr_folder_named(target_root: Path, overlay: Any) -> str | None:
     """The folder of the ADR id-space that *overlay*, as the reader of overlay values
-    reads it (ADR-109 point 1), names at its top level, relative to the root by the one
+    reads it (ADR-110 point 1), names at its top level, relative to the root by the one
     rule for comparing a repository path: `None` where it names none a state could hold.
     The numbering check's reading asks here at a commit, where no folder is on disk.
     Raises `lifecycle_ownership.Unreachable` where the tree holds no such rule."""
@@ -263,7 +263,7 @@ def adr_folder_unread(target_root: Path, overlay: Any) -> str | None:
 
 
 def _load_overlay(target_root: Path) -> Any:
-    """The agents overlay as the reader of overlay values reads it (ADR-109 point 1),
+    """The agents overlay as the reader of overlay values reads it (ADR-110 point 1),
     each text parsed once in a process, refusing a missing file or one that does not
     read."""
     if not (target_root / _OVERLAY_PATH).is_file():
@@ -287,7 +287,7 @@ def _explicit_adr_records_dir(target_root: Path, overlay: Any) -> Path:
     """The directory the overlay's `adr-records` names, refused at each gate.
 
     Its first entry is compared by the one rule for comparing a repository path
-    (ADR-109 point 1), so an absolute path within the repository is taken. A relative
+    (ADR-110 point 1), so an absolute path within the repository is taken. A relative
     entry is written from the project's root, and the rule's root is the top of the
     repository the project lies in, where git finds one, so an ADR folder beside a
     project below the top is taken as it was before the rule."""

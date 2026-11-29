@@ -561,7 +561,7 @@ def test_status_says_it_cannot_tell_of_an_overlay_that_does_not_read(
     installed_target: Path,
 ) -> None:
     """Status survives an overlay that does not read, and says on the line that it cannot
-    tell, naming why (ADR-109 point 1), never reading it as naming nothing."""
+    tell, naming why (ADR-110 point 1), never reading it as naming nothing."""
     _read_optionally(installed_target, "producer")
     _overlay_gains(installed_target, "not: [closed\n")
     with pytest.raises(agent_overlay_values.OverlayUnread):

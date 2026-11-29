@@ -63,7 +63,7 @@ pkit:
         - ADR-088#5
         - ADR-088#7
         - COR-075
-        - ADR-109
+        - ADR-110
       artefact:
         - ACT-ai-agent
         - ACT-operator

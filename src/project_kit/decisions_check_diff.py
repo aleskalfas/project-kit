@@ -370,7 +370,7 @@ def adr_folder_at(target_root: Path, tree: fd.RepositoryTree) -> tuple[str | Non
     that state's overlay, `None` where it names none, and why the overlay does not read,
     where it may name one. The overlay's text at the state is read as the reader of
     overlay values reads it, and its folder compared by the one rule for comparing a
-    repository path (ADR-109 point 1); either missing from the tree is a reason too."""
+    repository path (ADR-110 point 1); either missing from the tree is a reason too."""
     text, unread = fd.read_text_at(tree, decisions.OVERLAY_RELPATH)
     if text is None:
         return None, unread

@@ -274,7 +274,7 @@ AGENT_DEFINITION = "agent-definition"
 UNPARSED_MANIFEST = "unparsed-manifest"
 
 # An agents overlay that does not read, or a reader of overlay values the command
-# cannot reach (ADR-109 point 1): what the overlay gives no category can be told,
+# cannot reach (ADR-110 point 1): what the overlay gives no category can be told,
 # and the deploy changes no copy, so the checks that rest on a value go without,
 # and an error (`_overlay_reading`).
 OVERLAY_VALUES = "overlay-values"
@@ -463,7 +463,7 @@ def _overlay_reading(
     artifacts: list[Artifact], target_root: Path
 ) -> tuple[Callable[[object], str | None] | None, agents_overlay.OverlayValues | None, list[Issue]]:
     """The reader of overlay values' test of a placeholder, the overlay as it reads
-    it, and the error findings where either cannot be had (ADR-109 point 1).
+    it, and the error findings where either cannot be had (ADR-110 point 1).
 
     The reader is loaded only where some definition could name a category. Where it
     cannot be reached, the error is at its path and the checks that test a
@@ -2493,7 +2493,7 @@ def resolved_owns(
     applies (a per-agent `overrides:` entry replaces the top-level default).
 
     Paths are normalised for comparison by the one rule for comparing a repository
-    path (`ownership.repository_path`, ADR-109 point 1); an entry that names no path
+    path (`ownership.repository_path`, ADR-110 point 1); an entry that names no path
     in the repository is left out. The mapped value is the overlay category the path
     came from, or None when the entry was already a literal path. Categories the overlay does not
     define contribute nothing — see :func:`_validate_ownership` for why that is

@@ -3,7 +3,7 @@ capability's category `visual-communication.work` (DEC-030 point 5, COR-073).
 
 - **Read as the deploy reads it.** What the overlay, `.pkit/agents/project/overlay.yaml`,
   gives the category is the answer of the agents area's reader of overlay values,
-  `.pkit/agents/overlay_values.py`, the deploy's own reader (COR-075 point 9, ADR-109
+  `.pkit/agents/overlay_values.py`, the deploy's own reader (COR-075 point 9, ADR-110
   point 1): the top-level value, which the designer's own block under `overrides:`
   replaces, never merged with it, each value the text the overlay writes. A key that is
   absent, or holds no value, gives the category no value: the deploy then skips the

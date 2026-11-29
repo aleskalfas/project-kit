@@ -273,12 +273,12 @@ class TopLevel(StrEnum):
     ABSENT = "absent"  # no top-level key
     BARE = "bare"  # a key given with no value, which leaves the category undefined
     VALUE = "value"  # a value, an explicit empty list among them
-    UNREAD = "unread"  # the overlay does not read (ADR-109 point 1)
+    UNREAD = "unread"  # the overlay does not read (ADR-110 point 1)
 
 
 def top_level_value(target_root: Path, text: str, category: str) -> TopLevel:
     """What the overlay text's top level gives *category* (:class:`TopLevel`), as the
-    tree's reader of overlay values reads it (ADR-109 point 1)."""
+    tree's reader of overlay values reads it (ADR-110 point 1)."""
     reader = agent_overlay_values.load(target_root)
     try:
         given: Any = reader.read(text).top_level(category)
@@ -539,7 +539,7 @@ def recorded_locations(target_root: Path) -> list[RecordedLocation]:
 
     The overlay's values are what the reader of overlay values gives each category's
     top level, each as the one rule for comparing a repository path normalises it, or
-    as written where it names no path in the repository (ADR-109 point 1). Raises
+    as written where it names no path in the repository (ADR-110 point 1). Raises
     `agent_overlay_values.OverlayUnread` where the overlay does not read, and the
     loaders' `Unreachable` where the tree holds no reader or rule."""
     found: list[RecordedLocation] = []
@@ -583,7 +583,7 @@ def inside_root(target_root: Path, roots: Roots | None = None) -> list[RecordedL
 
 def _lies_within(target_root: Path, rec: RecordedLocation, root: Path) -> bool:
     """Whether a recorded location is `root` or lies under it. The overlay's values are
-    compared by the one rule for comparing a repository path, on both sides (ADR-109
+    compared by the one rule for comparing a repository path, on both sides (ADR-110
     point 1); a capability's recorded locations as `is_within` compares them."""
     if rec.component != BACKBONE:
         return is_within(rec.path, root)

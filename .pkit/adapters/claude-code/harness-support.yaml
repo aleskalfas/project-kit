@@ -179,7 +179,7 @@ requirements:
       while it is on; a session after the harness shortens its context; Linux;
       and any other version. The answer covers the body of a copy started from
       its deployed definition: Claude Code gives a running agent none of the
-      front matter, which is why the statement is in the body (ADR-109 point 7).
+      front matter, which is why the statement is in the body (ADR-110 point 7).
     # The version #1731's measurement ran on. Only an author who measures
     # another version or way widens the range or narrows the cost (COR-047
     # point 2).

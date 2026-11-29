@@ -34,7 +34,7 @@ def kit_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     shutil.copy2(READER, tmp_path / ".pkit" / "agents" / READER.name)
     stage_picker(tmp_path / ".pkit")
     # The ownership module, whose rule the check of owners compares paths by
-    # (ADR-109 point 1).
+    # (ADR-110 point 1).
     (tmp_path / ".pkit" / "lifecycle").mkdir(exist_ok=True)
     shutil.copy2(REPO / ".pkit" / "lifecycle" / "ownership.py", tmp_path / ".pkit" / "lifecycle")
     monkeypatch.chdir(tmp_path)

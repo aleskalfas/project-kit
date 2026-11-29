@@ -27,14 +27,14 @@ no value) is dropped the same way but reported on stderr as a `warning:` line.
 Which fields name a category, through which channel, and what the overlay gives
 each one are the agents area's reader of overlay values' answers,
 `.pkit/agents/overlay_values.py`, which reads each value as the text the overlay
-writes (COR-075 point 9, ADR-109 point 1). This resolver keeps no reading of
+writes (COR-075 point 9, ADR-110 point 1). This resolver keeps no reading of
 its own. An entry written as a list or a mapping, and a null within a list, is
 warned of on a `warning: overlay value ` line and deployed. An overlay that does
 not read leaves the resolution one it cannot tell (status 5), so the deploy
 changes no copy.
 
 It opens the body with the statement of what the overlay names for the agent
-(COR-075 point 1, ADR-109 point 2): fixed words around the stated mapping,
+(COR-075 point 1, ADR-110 point 2): fixed words around the stated mapping,
 shown as JSON in a fenced block, and the request for one report line. A
 definition that names no category gets none.
 
@@ -75,7 +75,7 @@ or a front matter that gives the agent another name than its file's (COR-013
 point 8), it exits with status 1 (`REFUSED`). Given `--earlier <copy>`, the
 copy the deploy wrote before from the same definition, it exits instead with
 status 4 (`KEEP_EARLIER`) where all three hold, whatever caused the refusal
-(ADR-087 point 4, ADR-109 point 5): the tool access that copy's mark records
+(ADR-087 point 4, ADR-110 point 5): the tool access that copy's mark records
 gives nothing the current text's does not, each entry read whole with its
 argument; the mapping its mark records is what the overlay gives each recorded
 category now, compared as text; and each value it records passes the ownership
@@ -90,7 +90,7 @@ the front matter's first lines: the mark itself, then the definition the copy
 is written from (its place, COR-013 point 8), the digest of the text it read, as
 the agents area's picker computes it, the tool access the reader read from
 that text, in the methodology's keys (ADR-087 point 4), and the mapping the
-statement states, as the reader of overlay values writes it (ADR-109 point 4).
+statement states, as the reader of overlay values writes it (ADR-110 point 4).
 
 Two other entries ask the agents area's picker, `.pkit/agents/definition_source.py`,
 which definition of a name is the agent (COR-013 point 8, ADR-087 point 2):
@@ -145,7 +145,7 @@ ADAPTER_FOLDER = Path(__file__).resolve().parent
 # point 2), which loads the lifecycle's reader of the records from this tree.
 PICKER = TARGET_ROOT / ".pkit" / "agents" / "definition_source.py"
 
-# The agents area's reader of overlay values (ADR-109 point 1).
+# The agents area's reader of overlay values (ADR-110 point 1).
 OVERLAY_VALUES = TARGET_ROOT / ".pkit" / "agents" / "overlay_values.py"
 
 # The flag the agent runner passes: keep the methodology's keys of tool access.
@@ -170,7 +170,7 @@ TOOL_ACCESS_REFUSED = 3
 KEEP_EARLIER = 4
 CANNOT_TELL = 5
 
-# The deploy's mark, and the four lines beside it (ADR-087 point 4, ADR-109 point
+# The deploy's mark, and the four lines beside it (ADR-087 point 4, ADR-110 point
 # 4). The mark is the front matter's first line, which other parts and shipped
 # migrations match; `deploy-agents.sh` holds the same value, and a test holds the
 # two equal. YAML comments, so no harness reads them as keys.
@@ -192,7 +192,7 @@ MARK_LINES = 6
 # on a refusal; `deploy-agents.sh` reads it, and holds the same value.
 NOT_KEPT = "not kept: "
 
-# The statement of the agent's overlay (ADR-109 point 2): the words before the
+# The statement of the agent's overlay (ADR-110 point 2): the words before the
 # block of values, and the request for the report line after it.
 STATEMENT_OPENING = (
     "**What your project's overlay names for you.** Your definition names the categories "
@@ -218,7 +218,7 @@ STATEMENT_REQUEST = (
 
 # What a warning of an overlay value opens with, after the warning prefix: an
 # entry written as a list or a mapping, or a null within a list, which deploys
-# (ADR-109 point 1). The agent runner holds the same value, and a test holds the
+# (ADR-110 point 1). The agent runner holds the same value, and a test holds the
 # two equal.
 OVERLAY_VALUE_WARNING = "overlay value "
 
@@ -520,7 +520,7 @@ def policy_overrides(yaml: YAML, overlay_file: str, agent_name: str) -> dict:
 def statement(values: ModuleType, mapping: dict) -> str:
     """The statement of the agent's overlay: the opening words, the mapping as JSON
     in a fenced block whose fence no value can close, and the request for the report
-    line (ADR-109 point 2)."""
+    line (ADR-110 point 2)."""
     shown = values.block(mapping)
     longest = max((len(run) for run in re.findall(r"`+", shown)), default=0)
     fence = "`" * max(3, longest + 1)
@@ -926,7 +926,7 @@ def main(argv: list[str]) -> int:
 def why_not_kept(earlier: str, access, agent_name: str, overlay_file: str) -> str | None:
     """Why the copy at *earlier*, written from the agent's definition before, may not
     stay while its current text is refused for a cause other than its tool access,
-    or None where it stays (COR-013 point 8, ADR-087 point 4, ADR-109 point 5).
+    or None where it stays (COR-013 point 8, ADR-087 point 4, ADR-110 point 5).
 
     It stays only where all three hold, whatever caused the refusal: the tool access
     its mark records gives nothing *access* does not; the mapping its mark records is

@@ -773,7 +773,7 @@ def test_a_warning_of_a_value_deployed_refuses_nothing(
     runner: ModuleType, scene: Scene, warning: str
 ) -> None:
     """The optional-read warning, and the warning of an overlay value written as a list
-    or a mapping, which the resolver deploys as its text (ADR-109 point 1), drop no
+    or a mapping, which the resolver deploys as its text (ADR-110 point 1), drop no
     value the run passes."""
     _script(
         scene.adapter / "_resolve_agent.py",

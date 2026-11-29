@@ -791,7 +791,7 @@ def _write_category_findings(
 
 def _overlay_reader(component_dir: Path) -> ModuleType:
     """The reader of overlay values that tells which categories a definition's `owns`
-    names (ADR-109 point 1): the copy in the `.pkit/` tree the component lies in, a
+    names (ADR-110 point 1): the copy in the `.pkit/` tree the component lies in, a
     project's or a release's, else the running pkit's own. Raises
     `agent_overlay_values.Unreachable`."""
     tree = component_dir.parent.parent

@@ -143,7 +143,7 @@ is extended to pin the channel split across the two implementations.
 Their deployed copies carry the resolved path when the adopter defines it,
 and each running agent reads it from the statement of its overlay values
 that the deploy opens its body with (refinement per
-[ADR-109](ADR-109-overlay-statement-deploy.md)). They deploy cleanly (as
+[ADR-110](ADR-110-overlay-statement-deploy.md)). They deploy cleanly (as
 generalists) when the adopter does not define it.
 
 ## Rationale

@@ -499,7 +499,7 @@ ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)", re
 #: The resolver's warnings: a line with this prefix. One that drops the model
 #: or the effort refuses the run, and only the optional-read warning and the
 #: warning of an overlay value written as a list or a mapping, which the
-#: resolver deploys as its text (ADR-109 point 1), do not.
+#: resolver deploys as its text (ADR-110 point 1), do not.
 WARNING_PREFIX = "warning: "
 DROPPED_POLICY = re.compile(r"warning: (model|effort) ")
 OPTIONAL_READ = "warning: optional category <"

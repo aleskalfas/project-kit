@@ -41,7 +41,7 @@ Dependency direction is inward, as in ADR-003: the backbone CLI imports this,
 each adapter's resolver imports this, and this module imports neither.
 
 **The one rule for comparing a repository path** (:func:`repository_path`,
-ADR-109 point 1). Every part that compares a value the agents overlay gives as
+ADR-110 point 1). Every part that compares a value the agents overlay gives as
 a path compares by it, and by no rule of its own. It works on the entry's text
 alone, follows none of its links and asks nothing of what the tree holds; only
 the root the caller gives is resolved. It loads nothing, so the packaging
@@ -653,7 +653,7 @@ REPOSITORY_ROOT = "."
 
 def repository_path(target_root: Path | str, raw_path: str) -> str | None:
     """*raw_path*, a path as the agents overlay or a configuration value writes it,
-    as the one rule every part compares such a path by normalises it (ADR-109
+    as the one rule every part compares such a path by normalises it (ADR-110
     point 1): a POSIX path relative to the repository's root, `.` for the root
     itself, or None where it names no path in the repository.
 

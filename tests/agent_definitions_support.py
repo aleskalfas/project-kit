@@ -6,7 +6,7 @@ A command asks the picker, `.pkit/agents/definition_source.py`, which definition
 of each name is the agent, and the picker reads which capabilities are installed,
 their skips and the project's choices through `.pkit/lifecycle/capability_records.py`.
 What the overlay gives each category the agent names, it asks the reader of overlay
-values, `.pkit/agents/overlay_values.py` (ADR-109 point 1). Each is loaded from the
+values, `.pkit/agents/overlay_values.py` (ADR-110 point 1). Each is loaded from the
 tree the command works on, or from the release it brings (ADR-087 point 2), so a
 test that stands up a tree of its own copies them in.
 """

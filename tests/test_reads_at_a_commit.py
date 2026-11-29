@@ -277,7 +277,7 @@ def overlaid(tmp_path: Path) -> Iterator[Path]:
 
 def test_the_overlay_is_parsed_once_for_each_text(overlaid: Path) -> None:
     """The reader of overlay values parses each text of the overlay once in a process, and
-    gives each value as a tuple, which no caller can change (ADR-109 point 1)."""
+    gives each value as a tuple, which no caller can change (ADR-110 point 1)."""
     cache: Any = agent_overlay_values.load(overlaid)._read
     first = decisions._load_overlay(overlaid)
     second = decisions._load_overlay(overlaid)

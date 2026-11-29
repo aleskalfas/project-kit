@@ -1,5 +1,5 @@
 ---
-id: ADR-109
+id: ADR-110
 title: One module reads the overlay's values for every part, and the Claude Code deploy opens each agent's body with them
 status: accepted
 date: 2026-11-28
@@ -270,10 +270,10 @@ The workspace sentence is the same for every agent and every project, so the hoo
 ## Implications
 
 - **COR-075** is realised for Claude Code by this record.
-- **ADR-087 point 4** says the deploy records four things beside the mark: the definition, the digest, the tool access, and the mapping the copy's statement states (refinement per ADR-109). Its kept-copy sentence adds that a copy is kept only where the mapping its mark records is what the overlay gives each recorded category now, and each value it records passes the check of write grants, whatever caused the refusal, and that a copy whose mark records no mapping is not kept on a refusal.
-- **ADR-052 point 6** says the four agents' deployed copies carry the resolved path when the adopter defines it, and that each running agent reads it from the statement the deploy opens its body with (refinement per ADR-109). Its Implications bullet saying ADR-013's first point is realised, not amended, says the move makes the corpus path reach the deployed copy, from whose statement the running agent reads it, rather than reach the agent.
-- **ADR-013 point 1** says the deploy-time resolution substitutes the adopter's value into the deployed copy, and states it at the opening of the agent's instructions, where the running agent reads it (refinement per ADR-109).
-- **ADR-066 point 3,** in its bullet saying the rest is read and never passed, says that the values the overlay gives the definition's placeholder categories still reach the run, in the statement its instructions open with, while the fields themselves are not passed (refinement per ADR-109).
+- **ADR-087 point 4** says the deploy records four things beside the mark: the definition, the digest, the tool access, and the mapping the copy's statement states (refinement per ADR-110). Its kept-copy sentence adds that a copy is kept only where the mapping its mark records is what the overlay gives each recorded category now, and each value it records passes the check of write grants, whatever caused the refusal, and that a copy whose mark records no mapping is not kept on a refusal.
+- **ADR-052 point 6** says the four agents' deployed copies carry the resolved path when the adopter defines it, and that each running agent reads it from the statement the deploy opens its body with (refinement per ADR-110). Its Implications bullet saying ADR-013's first point is realised, not amended, says the move makes the corpus path reach the deployed copy, from whose statement the running agent reads it, rather than reach the agent.
+- **ADR-013 point 1** says the deploy-time resolution substitutes the adopter's value into the deployed copy, and states it at the opening of the agent's instructions, where the running agent reads it (refinement per ADR-110).
+- **ADR-066 point 3,** in its bullet saying the rest is read and never passed, says that the values the overlay gives the definition's placeholder categories still reach the run, in the statement its instructions open with, while the fields themselves are not passed (refinement per ADR-110).
 - **The build,** on the default branch as it stands, where the command parses each text of the overlay once and reads a commit's files through one reader per tree:
   - the module and its tests;
   - the resolver: its statement; its fourth line, with the prefix beside the other three; its warnings of point 1; its answer of cannot tell for an overlay that does not read; its kept-copy test, with its read of a kept copy's mark widened to six lines, and the ownership module's check of write grants asked for each recorded category; and its categories, channels and values taken from the module, so its own lists of fields and channels and its own lookup of an override leave it;

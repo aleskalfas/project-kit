@@ -1010,7 +1010,7 @@ def test_the_test_reads_nothing_but_the_stand_ins_inputs(
 
 # --- where it looks --------------------------------------------------------------------
 
-#: The reader of overlay values, which the ADR folder at a state is read by (ADR-109 point 1).
+#: The reader of overlay values, which the ADR folder at a state is read by (ADR-110 point 1).
 READER = ".pkit/agents/overlay_values.py"
 
 
@@ -1093,7 +1093,7 @@ def test_an_overlay_that_is_a_link_counts_as_one_proposal(repo: GitRepo) -> None
     ids=["no list", "quoted", "spelt otherwise"],
 )
 def test_an_entry_names_the_folder_its_text_names(repo: GitRepo, overlay: str) -> None:
-    """Each entry is the text written, compared by the one rule (ADR-109 point 1)."""
+    """Each entry is the text written, compared by the one rule (ADR-110 point 1)."""
     _branch(repo, _looks({CONFIG: ON, OVERLAY_RELPATH: overlay}))
     repo.commit("add", {"docs/adr/ADR-001-a.md": _record("proposed", record_id="ADR-001")})
 

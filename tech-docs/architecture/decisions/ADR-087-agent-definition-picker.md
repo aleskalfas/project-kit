@@ -80,7 +80,7 @@ The runner's unconfined form, for a name some place ships, passes the harness th
 
 ### 4. What the deploy writes and removes
 
-The deploy's mark on a copy keeps its text and its place in the copy's first lines, which other parts and shipped migrations match. Beside it, the deploy records four things: the definition the copy was written from, the digest of the text it read, the tool access the tool-access reader read from that text, and the mapping the copy's statement states, from each category its definition names to the value the overlay gives it, which the deploy opens the copy's body with (refinement per [ADR-109](ADR-109-overlay-statement-deploy.md)).
+The deploy's mark on a copy keeps its text and its place in the copy's first lines, which other parts and shipped migrations match. Beside it, the deploy records four things: the definition the copy was written from, the digest of the text it read, the tool access the tool-access reader read from that text, and the mapping the copy's statement states, from each category its definition names to the value the overlay gives it, which the deploy opens the copy's body with (refinement per [ADR-110](ADR-110-overlay-statement-deploy.md)).
 
 The deploy writes the copy of each name's agent, and never writes over a file in the harness's folder that carries no mark. Where such a file takes a name a place ships, the deploy says the harness may run it in the agent's place. It removes, and names, each copy it marked that was written from a definition that is not the agent, or that is of a name with no agent (COR-013 point 8).
 

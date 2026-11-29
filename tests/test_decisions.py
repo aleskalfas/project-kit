@@ -29,7 +29,7 @@ def kit_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 #: The reader of overlay values, and the ownership module whose rule the ADR folder is
-#: compared by (ADR-109 point 1), relative to a project root.
+#: compared by (ADR-110 point 1), relative to a project root.
 READER = Path(".pkit/agents/overlay_values.py")
 OWNERSHIP = Path(".pkit/lifecycle/ownership.py")
 
@@ -313,7 +313,7 @@ def test_stamp_decision_adr_refuses_duplicate_slug(kit_target: Path) -> None:
     ids=["absolute-within", "spelt-otherwise", "dot-dot"],
 )
 def test_resolve_adr_records_dir_compares_by_the_rule(kit_target: Path, written: str) -> None:
-    """The entry is compared by the ownership module's rule (ADR-109 point 1): an absolute
+    """The entry is compared by the ownership module's rule (ADR-110 point 1): an absolute
     path within the repository is taken, as is each spelling of one path."""
     adr_dir = kit_target / "docs" / "adr"
     adr_dir.mkdir(parents=True)

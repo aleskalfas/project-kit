@@ -20,7 +20,7 @@ from tests.agent_definitions_support import stage_picker
 
 REPO = Path(__file__).resolve().parents[1]
 OWNERSHIP = REPO / ".pkit" / "lifecycle" / "ownership.py"
-# The reader of overlay values a document asks, this checkout's (ADR-109 point 1).
+# The reader of overlay values a document asks, this checkout's (ADR-110 point 1).
 READER = agent_overlay_values.load(REPO)
 
 
