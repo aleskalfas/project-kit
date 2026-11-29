@@ -812,7 +812,7 @@ The owner is the assignee paired with an instance number. So a clone claims only
 
 The guard does not refuse on a claim that no longer counts, and refuses on one whose seat it could not read. Each command reads a seat's holder from the seat's state issue the first time a claim names that seat, and keeps it for the rest of its run.
 
-**Owner summaries** ([project-management:DEC-086-owner-summary], [pkit:ADR-108]). Where the topology records `settings.owner_summary`, each open issue of work carries a summary of its owner:
+**Owner summaries** ([project-management:DEC-086-owner-summary]). Where the topology records `settings.owner_summary`, each open issue of work carries a summary of its owner:
 
 - **Who reads it.** The listings read each Task's owner from its summary, in the one call that lists the issues, with no read of a log, save where `seats` names the Tasks in Review a released seat left, which summaries do not change ("The Tasks in Review a released seat left" below). A summary decides nothing: the commands that allow or refuse a write on one issue still fold its whole log ([project-management:DEC-086-owner-summary] point 1)
 - **Where it lives.** `seat-label` puts it on a seat's label, `seat:<name>`, whose description carries the seat's marker, so a label of that name without the marker is never read as one. `description` puts it in a block of the issue's description, where the owner line stood. Under either, the description shows no owner line
