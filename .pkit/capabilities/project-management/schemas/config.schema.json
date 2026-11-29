@@ -95,6 +95,10 @@
       "minimum": 0,
       "description": "Lead time in days for pre-close triage of a time-bound container per DEC-016."
     },
+    "waits_checks": {
+      "type": "boolean",
+      "description": "The key that turns on the checks that hold or refuse a Task by its waits (per project-management:DEC-085 point 11, contract ADR-109 point 10). `true` turns them on; `false`, or the key absent, leaves them off, and readiness is read from each Task's `## Dependencies` section as before. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, so no change turns off a check that judges it. Written by the install's question, with consent, or by a change a person authorises; an upgrade never writes it."
+    },
     "audit": {
       "type": "object",
       "additionalProperties": false,

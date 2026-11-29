@@ -159,3 +159,18 @@ requirements:
       pass for the wrong session. The requirement's truth is visible inside a
       session, where a command its shell runs reads the address, and in a
       message the session receives.
+  agent-holds-instructions:
+    title: A running agent holds the whole of its deployed instructions
+    behaviour: >-
+      An agent the harness starts from a deployed definition holds the whole
+      of that definition's instructions, from the start of its run, in every
+      way the harness starts an agent from a deployed definition.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-075 point 3 has the deploy
+      open each agent's instructions with what the overlay names for it, so
+      the agent is told its values only where it holds those instructions
+      whole. A measurement on project-kit#1731 read, from the transcript the
+      harness recorded of each run, the instructions each of 30 runs was given.
+      The requirement's truth is read after a run, from what the harness
+      records of the instructions it gave that run.

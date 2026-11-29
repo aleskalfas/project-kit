@@ -31,25 +31,6 @@ REPO = Path(__file__).resolve().parent.parent
 # --- anti-drift guard: backbone keys must match the adapter resolver ---------
 
 
-def test_resolvable_keys_match_adapter_resolver():
-    """The (B) backbone scan only stays correct if its resolvable-key set — and
-    the ADR-052 hard/optional channel split — equals what `_resolve_agent.py`
-    actually substitutes. Extract the resolver's *named* module-level tuples and
-    pin each against the backbone constant of the same name."""
-    resolver = (REPO / ".pkit" / "adapters" / "claude-code" / "_resolve_agent.py").read_text()
-
-    def _named_tuple(name: str) -> tuple[str, ...]:
-        # Match the module-level assignment `NAME[: annotation] = (...)` at the
-        # start of a line, ignoring any comment mentions of the same name.
-        m = re.search(rf"(?m)^{name}[^=(\n]*=\s*\(([^)]*)\)", resolver)
-        assert m, f"could not find the {name} tuple in _resolve_agent.py"
-        return tuple(re.findall(r'"([a-z]+)"', m.group(1)))
-
-    assert _named_tuple("RESOLVABLE_LIST_KEYS") == ao.RESOLVABLE_LIST_KEYS
-    assert _named_tuple("HARD_READS_KEYS") == ao.HARD_READS_KEYS
-    assert _named_tuple("OPTIONAL_READS_KEYS") == ao.OPTIONAL_READS_KEYS
-
-
 def test_policy_vocabulary_matches_adapter_resolver():
     """`pkit agents` and `pkit validate` judge model and effort (#1047) by the
     backbone's vocabulary; the deploy writes by the resolver's. Pin each named
@@ -251,7 +232,7 @@ def test_load_overlay_values_bare_key_resolves_to_undefined(tmp_path):
     proj = _project(tmp_path, overlay="code-paths:\ndocs-root:\n  - docs/\n")
     values = ao.load_overlay_values(proj)
     assert values.resolve("a", "code-paths") is None
-    assert values.resolve("a", "docs-root") == ["docs/"]
+    assert values.resolve("a", "docs-root") == ("docs/",)
 
 
 # --- discovery + reference-detection -----------------------------------------
@@ -266,7 +247,7 @@ def test_referenced_categories_only_from_resolvable_keys(tmp_path):
         reads_paths=["<workflow-docs>", "README.md"],
         body="prose mentions <not-a-real-ref> which must be ignored",
     )
-    cats = ao.agent_referenced_categories(src)
+    cats = ao.agent_referenced_categories(proj, src)
     assert cats == {"architecture-docs", "workflow-docs"}  # body token NOT counted
 
 
@@ -726,7 +707,7 @@ def test_reconcile_conventional_defaults_map_covers_architect_categories():
     category referenced by the core architect agent, matching the paths
     documented in that agent's prose."""
     architect_src = REPO / ".pkit" / "agents" / "core" / "architect.md"
-    cats = ao.agent_referenced_categories(architect_src)
+    cats = ao.agent_referenced_categories(REPO, architect_src)
     # Both architect categories have a registered conventional default.
     for cat in cats:
         assert cat in ao.CONVENTIONAL_CATEGORY_DEFAULTS, (
@@ -1145,8 +1126,8 @@ def test_reconcile_records_at_the_top_level_a_category_another_agents_override_d
     assert added == ["architecture-docs"]
     assert ao.missing_categories(proj) == []
     values = ao.load_overlay_values(proj)
-    assert values.resolve("one", "architecture-docs") == ["docs/custom/"]
-    assert values.resolve("two", "architecture-docs") == ["docs/architecture"]
+    assert values.resolve("one", "architecture-docs") == ("docs/custom/",)
+    assert values.resolve("two", "architecture-docs") == ("docs/architecture",)
 
 
 def test_reconcile_stubs_a_category_another_agents_override_defines(tmp_path):
@@ -1538,8 +1519,8 @@ def test_adopt_records_at_the_top_level_a_category_another_agents_override_defin
 
     assert result.categories_wired == ("architecture-docs",)
     values = ao.load_overlay_values(proj)
-    assert values.resolve("one", "architecture-docs") == ["docs/custom/"]
-    assert values.resolve("two", "architecture-docs") == ["docs/architecture"]
+    assert values.resolve("one", "architecture-docs") == ("docs/custom/",)
+    assert values.resolve("two", "architecture-docs") == ("docs/architecture",)
 
 
 def test_adopt_refuses_an_agent_whose_own_override_gives_a_required_category_no_value(

@@ -82,7 +82,7 @@ You own **no** paths. You read across the corpus to perform review; you do not m
 
 ## Reference grounding
 
-When you find a violation that maps to a principle named in a record, cite the record by ID. Per the bidirectional convention (COR-013), references in your output should match the references declared in your frontmatter. Pulling in additional records mid-session is fine when the review demands it — just be honest that you reached for them.
+When you find a violation that maps to a principle named in a record, cite the record by ID. Per the bidirectional convention (COR-013), the references in your output should be the records and documents these instructions cite, the ones "Key documents to read at session start" lists among them. Pulling in additional records mid-session is fine when the review demands it — just be honest that you reached for them.
 
 ## Patterns to call out specifically
 

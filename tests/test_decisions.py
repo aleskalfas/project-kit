@@ -19,11 +19,28 @@ from tests.adopter_repo import AdopterRepo, GitRepo, MakeAdopterRepo
 
 @pytest.fixture
 def kit_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Synthesise a minimal project tree with `.pkit/decisions/{core,project}/`."""
+    """Synthesise a minimal project tree with `.pkit/decisions/{core,project}/`, and the
+    reader of overlay values the ADR folder is read by."""
     (tmp_path / ".pkit" / "decisions" / "core").mkdir(parents=True)
     (tmp_path / ".pkit" / "decisions" / "project").mkdir(parents=True)
+    _stage_readers(tmp_path, ownership=False)
     monkeypatch.chdir(tmp_path)
     return tmp_path
+
+
+#: The reader of overlay values, and the ownership module whose rule the ADR folder is
+#: compared by (ADR-110 point 1), relative to a project root.
+READER = Path(".pkit/agents/overlay_values.py")
+OWNERSHIP = Path(".pkit/lifecycle/ownership.py")
+
+
+def _stage_readers(root: Path, *, ownership: bool = True) -> None:
+    """The reader of overlay values, and the ownership module where *ownership*, as sync
+    copies them. A tree holding the ownership module reads core's folder as a synced
+    copy, so a stamp into core stages none."""
+    for module in (READER, OWNERSHIP) if ownership else (READER,):
+        (root / module).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(__file__).resolve().parents[1] / module, root / module)
 
 
 @pytest.fixture(autouse=True)
@@ -190,6 +207,7 @@ def test_stamp_decision_uses_name_only_when_email_missing(
 
 
 def _write_overlay(kit_target: Path, content: str) -> Path:
+    _stage_readers(kit_target)
     overlay = kit_target / ".pkit" / "agents" / "project" / "overlay.yaml"
     overlay.parent.mkdir(parents=True, exist_ok=True)
     overlay.write_text(content, encoding="utf-8")
@@ -287,6 +305,35 @@ def test_stamp_decision_adr_refuses_duplicate_slug(kit_target: Path) -> None:
     decisions.stamp_decision(kit_target, namespace="adr", slug="dupe")
     with pytest.raises(click.ClickException, match="already exists"):
         decisions.stamp_decision(kit_target, namespace="adr", slug="dupe")
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["{root}/docs/adr/", "./docs//adr", " docs/x/../adr "],
+    ids=["absolute-within", "spelt-otherwise", "dot-dot"],
+)
+def test_resolve_adr_records_dir_compares_by_the_rule(kit_target: Path, written: str) -> None:
+    """The entry is compared by the ownership module's rule (ADR-110 point 1): an absolute
+    path within the repository is taken, as is each spelling of one path."""
+    adr_dir = kit_target / "docs" / "adr"
+    adr_dir.mkdir(parents=True)
+    _write_overlay(kit_target, f"adr-records:\n  - '{written.format(root=kit_target)}'\n")
+    assert decisions.resolve_adr_records_dir(kit_target) == adr_dir.resolve()
+
+
+def test_resolve_adr_records_dir_takes_an_unquoted_number_as_its_text(kit_target: Path) -> None:
+    (kit_target / "010").mkdir()
+    _write_overlay(kit_target, "adr-records:\n  - 010\n")
+    assert decisions.resolve_adr_records_dir(kit_target) == (kit_target / "010").resolve()
+
+
+def test_resolve_adr_records_dir_refuses_an_absolute_path_outside(
+    kit_target: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    outside = tmp_path_factory.mktemp("outside")
+    _write_overlay(kit_target, f"adr-records:\n  - {outside}\n")
+    with pytest.raises(click.ClickException, match="no path within the repository"):
+        decisions.resolve_adr_records_dir(kit_target)
 
 
 def test_resolve_adr_records_dir_returns_absolute_path(kit_target: Path) -> None:
@@ -828,6 +875,7 @@ def _cut_before(repo: GitRepo, files: dict[str, str | None]) -> None:
 def _stamp(repo: GitRepo, namespace: str, slug: str = "next") -> tuple[str, list[str]]:
     """Stamp a record; return its file name and what the stamp said of the default branch."""
     said: list[str] = []
+    _stage_readers(repo.root, ownership=namespace == "adr")
     target = decisions.stamp_decision(repo.root, namespace=namespace, slug=slug, warn=said.append)
     return target.name, said
 
@@ -1045,6 +1093,7 @@ def test_a_project_below_the_repository_s_top_reads_its_folders_from_the_top(
     in it, are read at the default branch's commit by their paths from the top."""
     monkeypatch.delenv(default_branch.CHECK_BASE_ENV, raising=False)
     repo = GitRepo.init(tmp_path / "work")
+    _stage_readers(repo.root / "proj")
     repo.commit(
         "first",
         {

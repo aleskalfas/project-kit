@@ -49,6 +49,7 @@ ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
 RUNNER = ADAPTER / "run-agent.py"
 DECLARATION = ADAPTER / "tool-access.json"
 READER = REPO_ROOT / ".pkit" / "agents" / "tool_access.py"
+OVERLAY_VALUES = REPO_ROOT / ".pkit" / "agents" / "overlay_values.py"
 PICKER = REPO_ROOT / ".pkit" / "agents" / "definition_source.py"
 RECORDS_READER = REPO_ROOT / ".pkit" / "lifecycle" / "capability_records.py"
 PROBE = ADAPTER / "probe-confined-run.py"
@@ -168,6 +169,7 @@ def _copy_tool_access(root: Path) -> None:
     (root / ".pkit" / "agents").mkdir(parents=True, exist_ok=True)
     shutil.copy2(READER, root / ".pkit" / "agents" / READER.name)
     shutil.copy2(PICKER, root / ".pkit" / "agents" / PICKER.name)
+    shutil.copy2(OVERLAY_VALUES, root / ".pkit" / "agents" / OVERLAY_VALUES.name)
     (root / ".pkit" / "lifecycle").mkdir(parents=True, exist_ok=True)
     shutil.copy2(RECORDS_READER, root / ".pkit" / "lifecycle" / RECORDS_READER.name)
 
@@ -759,14 +761,38 @@ def test_a_warning_that_may_drop_a_passed_value_refuses_the_run(
     assert not scene.started()
 
 
-def test_the_optional_read_warning_refuses_nothing(runner: ModuleType, scene: Scene) -> None:
-    warning = "warning: optional category <conventions> is set with no value in overlay.yaml"
+@pytest.mark.parametrize(
+    "warning",
+    [
+        "warning: optional category <conventions> is set with no value in overlay.yaml",
+        'warning: overlay value code-paths: an entry written as a list, given as ["a"]; deployed.',
+    ],
+    ids=["optional-read", "overlay-value"],
+)
+def test_a_warning_of_a_value_deployed_refuses_nothing(
+    runner: ModuleType, scene: Scene, warning: str
+) -> None:
+    """The optional-read warning, and the warning of an overlay value written as a list
+    or a mapping, which the resolver deploys as its text (ADR-110 point 1), drop no
+    value the run passes."""
     _script(
         scene.adapter / "_resolve_agent.py",
         f"import sys\nprint({warning!r}, file=sys.stderr)\n{IDENTITY_RESOLVER}",
     )
     scene.harness([INIT, RESULT])
     assert _run(runner, scene)["ending"] == "finished"
+
+
+def test_the_runner_lets_pass_the_resolvers_warning_of_an_overlay_value(
+    runner: ModuleType,
+) -> None:
+    """The runner's lead of the warning is the resolver's own, after the prefix."""
+    resolver = (REPO_ROOT / ".pkit" / "adapters" / "claude-code" / "_resolve_agent.py").read_text(
+        encoding="utf-8"
+    )
+    found = re.search(r'(?m)^OVERLAY_VALUE_WARNING = "([^"]*)"$', resolver)
+    assert found is not None
+    assert runner.WARNING_PREFIX + found.group(1) == runner.OVERLAY_VALUE
 
 
 def test_an_agent_the_deploy_would_not_pick_is_refused(runner: ModuleType, scene: Scene) -> None:

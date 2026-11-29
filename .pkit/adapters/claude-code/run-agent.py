@@ -497,10 +497,14 @@ ESCAPES = {
 ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)", re.DOTALL)
 
 #: The resolver's warnings: a line with this prefix. One that drops the model
-#: or the effort refuses the run, and only the optional-read warning does not.
+#: or the effort refuses the run, and only the optional-read warning and the
+#: warning of an overlay value written as a list or a mapping, which the
+#: resolver deploys as its text (ADR-110 point 1), do not.
 WARNING_PREFIX = "warning: "
 DROPPED_POLICY = re.compile(r"warning: (model|effort) ")
 OPTIONAL_READ = "warning: optional category <"
+OVERLAY_VALUE = "warning: overlay value "
+PASSING_WARNINGS = (OPTIONAL_READ, OVERLAY_VALUE)
 
 # The harness, once started: what a signal to stop ends first.
 _harness: list[subprocess.Popen[bytes]] = []
@@ -1367,7 +1371,7 @@ def resolve_definition(
             + (first.strip() or f"its resolver exited with {done.returncode}")
         )
     for line in errors.splitlines():
-        if not line.startswith(WARNING_PREFIX) or line.startswith(OPTIONAL_READ):
+        if not line.startswith(WARNING_PREFIX) or line.startswith(PASSING_WARNINGS):
             continue
         if DROPPED_POLICY.match(line):
             raise Refused(

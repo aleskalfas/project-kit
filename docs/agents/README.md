@@ -90,24 +90,28 @@ Each fence on this page starts from a fresh project where `pkit init` has run. B
 $ perl -0pi -e 's/architecture-docs:\n  - README.md\n//' .pkit/agents/project/overlay.yaml
 $ pkit agents | grep "^  architect"
   architect                       core  SKIPPED     model inherit  effort inherit  architecture-docs
-$ pkit sync | grep "skipped    architect"
+$ pkit sync | grep "architect"
   skipped    architect — architect: category <architecture-docs> referenced but not defined in overlay (<any>).
+           Deploy it:  pkit agents adopt architect
+  removed    .claude/agents/architect.md (its definition's current text is refused, and the copy deployed before may not stay: the overlay now gives <architecture-docs> otherwise than it states)
 $ printf 'architecture-docs:\n  - design/\n' >> .pkit/agents/project/overlay.yaml
 $ pkit sync | grep architect.md
-  updated    .claude/agents/architect.md
+  created    .claude/agents/architect.md
 $ grep -A2 "^owns:" .claude/agents/architect.md
 owns:
   - design/
   - docs/architecture/decisions/
-$ grep -o "The placeholders resolve via [^ ]*" .claude/agents/architect.md
-The placeholders resolve via `.pkit/agents/project/overlay.yaml`
+$ grep -A2 '^  "architecture-docs"' .claude/agents/architect.md
+  "architecture-docs": [
+    "design/"
+  ],
 ```
 
 What the output proves:
 
-- **Skipped while unset.** With no path for `architecture-docs`, `pkit agents` lists the architect as skipped, with the category it lacks. It lists each definition with the model and effort it runs at too. The sync skips the architect rather than deploy it with the placeholder, and leaves the copy an earlier deploy wrote as it was.
+- **Skipped while unset.** With no path for `architecture-docs`, `pkit agents` lists the architect as skipped, with the category it lacks. It lists each definition with the model and effort it runs at too. The sync skips the architect rather than deploy it with the placeholder. It removes the copy an earlier deploy wrote, since that copy states a path the overlay no longer gives.
 - **Deployed with your paths.** Once the overlay names `design/`, the sync deploys the architect again to `.claude/agents/`, where Claude Code reads it. Its front matter there owns `design/` in place of `<architecture-docs>` ([the reference, "Adopter overlay"](../../.pkit/agents/README.md#adopter-overlay)).
-- **The body sends it to the overlay.** The deploy fills the front matter alone, so the architect's body tells it where to find the paths behind its placeholders.
+- **The body is told its paths.** The deploy opens the architect's body with what the overlay gives each category it names. The architect reads `design/` there ([the reference, "Deploy mechanics"](../../.pkit/agents/README.md#deploy-mechanics)).
 
 > [!WARNING]
 > Only an agent's definition holds it to its role. Nothing at run time stops an agent from editing outside the paths it owns. To refuse an agent a command, deny it in the permission model ([the permissions guide, "Deny something to one agent"](../permissions/README.md#deny-something-to-one-agent)).
@@ -127,7 +131,7 @@ Without agent definitions, you write Claude Code's subagent files in `.claude/ag
 | A role your sessions can dispatch | ✅ Claude Code loads each file | ✅ The same, from the deployed copy |
 | Reviewers to challenge a draft and check a diff | ❌ You write each one | ✅ Four ship, and the architect beside them |
 | A shared role with your project's paths | ❌ You edit the role's file in each project | ✅ The overlay names the paths, and the role stays as shipped |
-| Your paths in the agent's instructions | ✅ The file holds them as you wrote them | ❌ The body keeps each placeholder, and sends the agent to the overlay |
+| Your paths in the agent's instructions | ✅ The file holds them as you wrote them | ❌ The body keeps each placeholder, and opens with the paths each stands for |
 | A role whose paths are missing | ❌ It runs with whatever paths its file names | ✅ The deploy skips it, and says how to set them |
 | A body that cites only what its front matter declares | ❌ Nothing checks it | ✅ `pkit refs validate` fails the definition |
 | A scripted dialogue designed before the role | ❌ Kept wherever you choose | ✅ A storyboard stamped beside the definition |
@@ -164,9 +168,9 @@ flowchart TD
 - **The sources.** The core's definitions are in `.pkit/agents/core/`, and an installed capability's are in its `agents/` folder. Each sync refreshes both. Yours are in `.pkit/agents/project/`, which no sync writes ([the reference, "Layout"](../../.pkit/agents/README.md#layout)).
 - **The core's six** are the four reviewers, the architect and the `process-author`. The `process-author` writes the checks behind a process definition, and owns nothing until you name its paths.
 - **One definition for each name.** Where two sources ship one name, the deploy takes yours, then a capability's, then the core's. Where yours keeps out a shipped one, each sync names both files on a `suspended` line ([the reference, "Deploy mechanics"](../../.pkit/agents/README.md#deploy-mechanics)).
-- **The overlay,** `.pkit/agents/project/overlay.yaml`, names your paths for each category, such as `adr-records`. A definition's front matter names the category as `<adr-records>`, and the deploy writes the paths in its place. `pkit init` writes the overlay with a value for each category the core's definitions name ([the reference, "Adopter overlay"](../../.pkit/agents/README.md#adopter-overlay)).
+- **The overlay,** `.pkit/agents/project/overlay.yaml`, names your paths for each category, such as `adr-records`. A definition's front matter names the category as `<adr-records>`, and the deploy writes the paths in its place. It opens the copy's body with them too, where the agent reads them. `pkit init` writes the overlay with a value for each category the core's definitions name ([the reference, "Adopter overlay"](../../.pkit/agents/README.md#adopter-overlay)).
 - **The deployed copy,** `.claude/agents/<name>.md`, is what Claude Code loads. Each sync writes it again from its source, so you edit the source, never the copy. A file of yours there stays: the deploy leaves a file it did not write, and reports it skipped ([the reference, "Deploy mechanics"](../../.pkit/agents/README.md#deploy-mechanics)).
-- **Skipped.** A definition whose required category the overlay leaves unset is skipped, and the others deploy. A copy an earlier deploy wrote stays as it was. `pkit agents` lists each definition as deployable or skipped ([the reference, `pkit agents`](../../.pkit/agents/README.md#pkit-agents)).
+- **Skipped.** A definition whose required category the overlay leaves unset is skipped, and the others deploy. A copy an earlier deploy wrote stays only where the paths it states are still the overlay's, and otherwise goes ([the reference, "Deploy mechanics"](../../.pkit/agents/README.md#deploy-mechanics)). `pkit agents` lists each definition as deployable or skipped ([the reference, `pkit agents`](../../.pkit/agents/README.md#pkit-agents)).
 - **Refused for its tool access.** A definition that names both `tools` and `withheld`, or withholds a tool Claude Code cannot withhold, is skipped too, and the deploy says why. The definition's earlier copy is removed, since that copy may give tools the definition no longer gives. Mend the definition and run `pkit sync` again ([the reference, "Tool access"](../../.pkit/agents/README.md#tool-access)).
 - **The session** dispatches an agent by its definition's name, such as "Use the critic agent on `docs/plan.md`". The definition's tool access decides which tools Claude Code gives the agent ([the reference, "Tool access"](../../.pkit/agents/README.md#tool-access)):
   - **With `tools:`,** the agent holds only the tools that list names.
@@ -253,7 +257,7 @@ Turn recurring work into a definition of your own, and design its dialogue as a 
    - when to delegate to the agent
    - what it reads
    - which paths it owns
-6. **Write your paths as they are.** The body keeps whatever it names. Name a path by a category, such as `<release-notes>`, only where another project or several agents share the definition's paths. Then name the category's paths in the overlay, and have the body send the agent there, as the architect's does.
+6. **Write your paths as they are.** The body keeps whatever it names. Name a path by a category, such as `<release-notes>`, only where another project or several agents share the definition's paths. Then name the category's paths in the overlay. The deploy opens the agent's body with them, and the body names the category where it uses them, as the architect's does.
 7. **Set its tools.** The stamp grants `Read`, `Glob`, `Grep` and `Bash`, and Claude Code gives the agent only those its `tools:` list names. Keep only the tools the role needs, and `Read` where it has a storyboard.
    - **Every tool but a few:** name those few in `withheld:`, in place of `tools:` and never beside it.
    - **An agent that must lack a tool,** such as a reviewer that must change no file, is granted its tools. A withheld list gives every tool it does not name, one a later release of Claude Code adds among them.

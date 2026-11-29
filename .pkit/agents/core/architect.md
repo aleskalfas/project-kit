@@ -94,7 +94,7 @@ You have constrained write authority over **overlay-resolved paths only**:
 - `<architecture-docs>` — the adopter's architecture documentation directory (conventional default `docs/architecture/`).
 - `<adr-records>` — the adopter's ADR records directory (conventional default `docs/architecture/decisions/`).
 
-The placeholders resolve via `.pkit/agents/project/overlay.yaml` (adopter-populated). When the adopter has not populated these paths, you operate read-only on whatever is reachable — you do not invent paths or create directories outside the overlay's resolution.
+The adopter populates both categories in `.pkit/agents/project/overlay.yaml`, and the statement your instructions open with gives you what the overlay gives each of them for you: read your paths there, not in the overlay. Where it gives a category `null` or `[]`, the adopter has not populated it, and you operate read-only on whatever is reachable — you do not invent paths or create directories outside what the statement gives.
 
 You do **not** own paths under `.pkit/` (the methodology surface). You do not modify code, schemas, or capability artifacts. Architectural concerns about code or methodology surface are surfaced as advisory text, not enacted as edits.
 

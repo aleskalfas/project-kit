@@ -1223,6 +1223,27 @@ def test_a_claim_whose_seat_cannot_be_read_refuses(run_main, sw, seats, capsys) 
     )
 
 
+def test_a_take_whose_clear_is_still_listed_starts_no_work(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """DEC-086 point 6: while a take's clear of its seat's summaries stays
+    listed, the clone takes no work, and nothing is written."""
+    claims = sw.instance_claims
+    ownership = claims.ownership
+    held = {"worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE)}
+    reading = claims.Topology(
+        claims.Seat("worker-2", 2, "worker"), held, summary=ownership.SUMMARY_SEAT_LABEL
+    )
+    topology_with(claims, monkeypatch, reading, key="k2")
+    monkeypatch.setattr(claims, "retry_summaries", lambda *_a, **_k: None)
+    monkeypatch.setattr(claims, "clears_pending", lambda _root: "the clear of #7 is listed.")
+    github = _assigned_42()
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), github=github)
+    assert (rc, mutations) == (2, [])
+    assert "[refused] start-work #42: the clear of #7 is listed." in capsys.readouterr().err
+    assert github.issues[42].comments == []
+
+
 def test_code_that_cannot_read_the_topology_in_full_makes_no_claim(
     run_main, sw, monkeypatch, capsys
 ) -> None:
