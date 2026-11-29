@@ -859,6 +859,44 @@ def test_with_the_key_on_the_last_wait_goes_only_with_the_declaration(
     assert "- Blocked by: nothing" in world.issues[10].body
 
 
+def test_a_removal_refused_after_another_writes_nothing_of_the_edit(
+    ei, monkeypatch, capsys
+) -> None:
+    # #20 goes, then #21 would be the last own wait without the declaration: the
+    # whole edit is checked first, so the #20 link stays.
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20, 21])
+    rc, world = _edit_waits(
+        ei, monkeypatch, ["--remove-wait", "20", "--remove-wait", "21"], key="on", issue=task
+    )
+    err = capsys.readouterr().err
+    assert rc == 1 and world.writes == []
+    assert world.issues[10].blocked_by == [20, 21]
+    assert "#20 and #21 are #10's last own waits" in err and "nothing was written" in err
+
+
+def test_an_add_beside_a_refused_removal_writes_nothing(ei, monkeypatch, capsys) -> None:
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--add-wait", "21", "--remove-wait", "20"],
+        issue=task,
+        links_fail={10},
+    )
+    assert rc == 1 and world.writes == []
+    assert "#10's blocked-by links could not be read" in capsys.readouterr().err
+
+
+def test_an_add_beside_the_declaration_writes_nothing(ei, monkeypatch, capsys) -> None:
+    rc, world = _edit_waits(ei, monkeypatch, ["--add-wait", "20", "--waits-on-nothing"])
+    assert rc == 1 and world.writes == []
+    assert "do not stand together" in capsys.readouterr().err
+
+
 def test_a_removal_whose_links_cannot_be_read_is_refused_not_reported_done(
     ei, monkeypatch, capsys
 ) -> None:

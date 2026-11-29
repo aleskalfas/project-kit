@@ -4244,6 +4244,21 @@ def test_a_wait_on_the_parent_it_is_filed_under_refuses_the_filing(
     assert "#1 is an ancestor of the issue" in capsys.readouterr().err
 
 
+def test_a_wait_refused_after_one_that_passes_files_nothing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    # Every `--waits-on` is checked before anything is filed, so one refused leaves
+    # no issue filed and no link of the waits before it written.
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(
+        ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20", "--waits-on", "1")
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "--waits-on 1 is refused" in capsys.readouterr().err
+
+
 def test_a_wait_asked_for_is_named_in_the_body_and_linked_once_filed(
     ci, tmp_path, monkeypatch
 ) -> None:

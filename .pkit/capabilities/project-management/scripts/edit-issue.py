@@ -44,7 +44,8 @@ one, and `--waits-on-nothing` writes the declaration that a Task waits for
 nothing, alone or with the removal of its last wait. The writer refuses a wait on
 the issue itself, on an issue that is no issue of this repository, or on its own
 ancestor, and, once the project turns the checks on, the removal of a Task's last
-wait without the declaration. Adds run before removals.
+wait without the declaration. The whole edit is checked before anything is
+written, so one refusal writes nothing of it; adds run before removals.
 
 A body edit writes the body as given. Each typed `Blocked by: #N` line it adds that
 the writer would refuse, or that lies in the form the project did not select, is
@@ -701,8 +702,9 @@ def _edit_waits(
     classification: dict,
     title: str,
 ) -> int:
-    """Write and remove the issue's waits through the writer: each added wait checked
-    before anything is written, adds before removals."""
+    """Write and remove the issue's waits through the writer: the whole edit checked
+    before anything is written, so one refusal writes nothing of it; adds before
+    removals."""
     run = _waits_run(
         capability_root=capability_root,
         config=config,
@@ -723,10 +725,12 @@ def _edit_waits(
         print(
             f"[warning] {run.key.said}; the edit goes on as with the checks off.", file=sys.stderr
         )
-    refused = [why for awaited in adds if (why := run.writer.check(number, awaited)) is not None]
+    refused = run.writer.refusals(
+        number, adds=adds, removes=removes, declaration=args.waits_on_nothing
+    )
     if refused:
         for why in refused:
-            print(f"[refused] the wait is refused: {why}", file=sys.stderr)
+            print(f"[refused] {why}", file=sys.stderr)
         print("[refused] nothing was written.", file=sys.stderr)
         return 1
     stop = _clash_guard(args, capability_root=capability_root, config=config, invoker=invoker)

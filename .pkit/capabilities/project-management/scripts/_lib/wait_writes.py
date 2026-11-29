@@ -29,6 +29,11 @@ links. Where a read it needs fails, it refuses and writes nothing, so it never
 reports a wait gone that it could not see. Where only the list of the Task's other
 waits is not whole, the declaration its caller passes says that the wait is the last.
 
+An edit of several waits is checked whole before any of it is written:
+:meth:`Writer.refusals` gives every refusal its adds and removals would meet, so a
+caller that writes nothing where one is found never writes part of an edit and then
+refuses the rest.
+
 The order of the writes
 -----------------------
 In the native form the body is written before the link, so a write cut short
@@ -194,27 +199,14 @@ class Writer:
 
     def add(self, waiting: int, awaited: int) -> Written:
         """Write issue ``waiting``'s wait on issue ``awaited``, after its checks."""
-        why = self.check(waiting, awaited)
-        if why is not None:
-            return self._said(REFUSED, waiting, awaited, f"the wait is refused: {why}")
+        targets = self._checked_add(waiting, awaited)
+        if isinstance(targets, str):
+            return self._said(REFUSED, waiting, awaited, targets)
         record = self._reader.record(waiting)
         if isinstance(record, containment.UnreadIssue):
             return self._said(
                 FAILED, waiting, awaited, f"#{waiting}'s record could not be read ({record.detail})"
             )
-        targets = self._targets(record, awaited)
-        if isinstance(targets, str):
-            return self._said(REFUSED, waiting, awaited, f"the wait is refused: {targets}")
-        for target in targets[1:]:
-            why = self.check(waiting, target)
-            if why is not None:
-                return self._said(
-                    REFUSED,
-                    waiting,
-                    awaited,
-                    f"the wait is refused: across an integration branch's edge it is a wait "
-                    f"on the branch's owner #{target} too, and {why}",
-                )
         body = str(record.issue.get("body") or "")
         if self.textual:
             change = wait_lines.Change(add_typed=targets, undeclare=True)
@@ -271,49 +263,18 @@ class Writer:
             return self._said(
                 FAILED, waiting, awaited, f"#{waiting}'s record could not be read ({record.detail})"
             )
-        targets = self._removal_targets(record, awaited)
+        targets = self._checked_removal(waiting, record, awaited)
         if isinstance(targets, str):
-            return self._said(
-                REFUSED,
-                waiting,
-                awaited,
-                f"the removal is refused: which links #{waiting}'s wait on #{awaited} has could "
-                f"not be told, since {targets}; nothing was written, so retry",
-            )
+            return self._said(REFUSED, waiting, awaited, targets)
         unlisted = self._unlisted(waiting)
-        if unlisted is not None and not self.textual:
-            return self._said(
-                REFUSED,
-                waiting,
-                awaited,
-                f"the removal is refused: whether #{waiting} waits on #{awaited} could not be "
-                f"told, since {unlisted}; nothing was written, so retry",
-            )
         answer = self._reader.read(waiting, own_only=True)
         body = str(record.issue.get("body") or "")
-        recorded = [wait for wait in answer.own_waits if wait.awaited in targets]
-        prose = {wait_lines.prose_line(target) for target in targets}
-        has_prose = any(line.strip() in prose for line in body.splitlines())
-        if not recorded and not has_prose:
+        if not self._waits_on(answer, body, targets):
             return self._said(ALREADY, waiting, awaited, f"#{waiting} does not wait on #{awaited}")
         remaining = [wait for wait in answer.own_waits if wait.awaited not in targets]
         if self._key_on and not declaration and not remaining:
-            if unlisted is not None:
-                return self._said(
-                    REFUSED,
-                    waiting,
-                    awaited,
-                    f"whether #{awaited} is #{waiting}'s last own wait could not be told "
-                    f"({unlisted}); with the checks on, pass the declaration that #{waiting} "
-                    "waits for nothing with the removal, or retry",
-                )
             return self._said(
-                REFUSED,
-                waiting,
-                awaited,
-                f"#{awaited} is #{waiting}'s last own wait, and with the checks on a Task "
-                "declares its waits or that it waits for nothing: pass the declaration "
-                f"(`{wait_lines.declaration_text()}`) with the removal",
+                REFUSED, waiting, awaited, self._last_wait_refusal(waiting, (awaited,), unlisted)
             )
         # Where the list of its waits is not whole, the declaration the caller passes
         # says that the wait is the last, as the refusal above asks of it.
@@ -414,7 +375,136 @@ class Writer:
             (f"#{waiting}'s body",),
         )
 
+    # ---- an edit, checked whole ----------------------------------------------------
+
+    def refusals(
+        self,
+        waiting: int,
+        *,
+        adds: Sequence[int] = (),
+        removes: Sequence[int] = (),
+        declaration: bool = False,
+    ) -> tuple[str, ...]:
+        """Every refusal an edit of issue ``waiting``'s waits meets, read before any
+        of it is written, so that one refused writes nothing of the edit: the checks
+        of each wait in ``adds``, and of the owner each is written on too across an
+        integration branch's edge; the reads each removal in ``removes`` needs; a
+        wait added beside ``declaration``, or both added and removed; and, while
+        the key is on, an edit whose
+        removals leave the issue no own wait without ``declaration``. The edit's
+        adds come before its removals, as :meth:`add` and :meth:`remove` write
+        them. Empty where the edit passes."""
+        record = self._reader.record(waiting)
+        if isinstance(record, containment.UnreadIssue):
+            return (f"#{waiting}'s record could not be read ({record.detail})",)
+        found: list[str] = []
+        added: list[int] = []
+        for awaited in adds:
+            targets = self._checked_add(waiting, awaited)
+            if isinstance(targets, str):
+                found.append(targets)
+            else:
+                added.extend(targets)
+        if adds and declaration:
+            found.append(
+                f"a wait and the declaration that #{waiting} waits for nothing do not stand "
+                "together: add its waits without the declaration"
+            )
+        for awaited in dict.fromkeys(number for number in adds if number in removes):
+            found.append(f"the wait on #{awaited} is both added and removed: edit it once")
+        if not removes:
+            return tuple(found)
+        answer = self._reader.read(waiting, own_only=True)
+        body = str(record.issue.get("body") or "")
+        removed: list[int] = []
+        gone: list[int] = []
+        for awaited in removes:
+            targets = self._checked_removal(waiting, record, awaited)
+            if isinstance(targets, str):
+                found.append(targets)
+                continue
+            removed.extend(targets)
+            if self._waits_on(answer, body, targets):
+                gone.append(awaited)
+        remaining = [wait for wait in answer.own_waits if wait.awaited not in removed]
+        left = remaining or [target for target in added if target not in removed]
+        if self._key_on and not declaration and gone and not left:
+            found.append(self._last_wait_refusal(waiting, gone, self._unlisted(waiting)))
+        return tuple(found)
+
     # ---- helpers -----------------------------------------------------------------
+
+    def _checked_add(self, waiting: int, awaited: int) -> tuple[int, ...] | str:
+        """The issues issue ``waiting``'s wait on issue ``awaited`` is written on,
+        once its checks and those of the integration branch's owner pass, or why the
+        wait is refused."""
+        why = self.check(waiting, awaited)
+        if why is not None:
+            return f"the wait is refused: {why}"
+        record = self._reader.record(waiting)
+        if isinstance(record, containment.UnreadIssue):
+            return f"the wait is refused: #{waiting}'s record could not be read ({record.detail})"
+        targets = self._targets(record, awaited)
+        if isinstance(targets, str):
+            return f"the wait is refused: {targets}"
+        for target in targets[1:]:
+            why = self.check(waiting, target)
+            if why is not None:
+                return (
+                    f"the wait is refused: across an integration branch's edge it is a wait "
+                    f"on the branch's owner #{target} too, and {why}"
+                )
+        return targets
+
+    def _checked_removal(
+        self, waiting: int, record: containment.IssueRecord, awaited: int
+    ) -> tuple[int, ...] | str:
+        """The issues a removal of issue ``waiting``'s wait on issue ``awaited``
+        takes the wait off, or why the removal is refused, since a read it needs
+        failed."""
+        targets = self._removal_targets(record, awaited)
+        if isinstance(targets, str):
+            return (
+                f"the removal is refused: which links #{waiting}'s wait on #{awaited} has could "
+                f"not be told, since {targets}; nothing was written, so retry"
+            )
+        unlisted = self._unlisted(waiting)
+        if unlisted is not None and not self.textual:
+            return (
+                f"the removal is refused: whether #{waiting} waits on #{awaited} could not be "
+                f"told, since {unlisted}; nothing was written, so retry"
+            )
+        return targets
+
+    @staticmethod
+    def _waits_on(answer: waits.Answer, body: str, targets: Sequence[int]) -> bool:
+        """Whether the issue ``answer`` reads, whose body is ``body``, records a
+        wait on one of ``targets``, or names one in the writer's line of prose."""
+        if any(wait.awaited in targets for wait in answer.own_waits):
+            return True
+        prose = {wait_lines.prose_line(target) for target in targets}
+        return any(line.strip() in prose for line in body.splitlines())
+
+    @staticmethod
+    def _last_wait_refusal(waiting: int, gone: Sequence[int], unlisted: str | None) -> str:
+        """Why the removal of the waits on ``gone``, which leaves issue ``waiting``
+        no own wait, is refused without the declaration while the key is on."""
+        named = " and ".join(f"#{number}" for number in gone)
+        last = (
+            f"{named} is #{waiting}'s last own wait"
+            if len(gone) == 1
+            else f"{named} are #{waiting}'s last own waits"
+        )
+        if unlisted is not None:
+            return (
+                f"whether {last} could not be told ({unlisted}); with the checks on, pass "
+                f"the declaration that #{waiting} waits for nothing with the removal, or retry"
+            )
+        return (
+            f"{last}, and with the checks on a Task declares its waits or that it waits "
+            f"for nothing: pass the declaration (`{wait_lines.declaration_text()}`) with "
+            "the removal"
+        )
 
     def targets_for(self, body: str, awaited: int) -> tuple[int, ...] | str:
         """The issues a wait on issue ``awaited`` from an issue whose body is ``body``

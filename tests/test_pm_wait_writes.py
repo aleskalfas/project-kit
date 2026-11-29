@@ -419,3 +419,49 @@ def test_a_body_whose_lines_end_in_crlf_keeps_the_line_written(world, selection,
     assert _writer(selection=selection).add(10, 20).outcome == wait_writes.ALREADY
     assert world.writes == []
 
+
+# ---- an edit, checked whole --------------------------------------------------------
+
+
+def test_an_edit_whose_removals_leave_no_wait_is_refused_whole(world) -> None:
+    world.add(_task(10, deps="", blocked_by=[20, 21]), Issue(20), Issue(21))
+    refused = _writer(key_on=True).refusals(10, removes=(20, 21))
+    assert refused == (
+        "#20 and #21 are #10's last own waits, and with the checks on a Task declares its "
+        "waits or that it waits for nothing: pass the declaration (`Blocked by: nothing`) "
+        "with the removal",
+    )
+    assert _writer(key_on=True).refusals(10, removes=(20, 21), declaration=True) == ()
+    # A wait added in the same edit is a wait the Task keeps.
+    world.add(Issue(22))
+    assert _writer(key_on=True).refusals(10, adds=(22,), removes=(20, 21)) == ()
+    # With the key off the last wait goes without the declaration.
+    assert _writer().refusals(10, removes=(20, 21)) == ()
+    assert world.writes == []
+
+
+def test_an_edit_names_every_refusal_of_its_adds_and_removals(world) -> None:
+    world.add(
+        Issue(
+            7, title="[Feature] Branched", body="Integration: integration/big\nEPIC: #1\n", parent=1
+        ),
+        Issue(30, body="Integration: integration/big\nFeature: #7\n", parent=7),
+        # #10 lies under #7, the owner of the branch: a wait on #30 is a wait on #7 too.
+        _task(10, deps="", parent=7, blocked_by=[20]),
+        Issue(20),
+    )
+    world.unreadable.add(20)
+    refused = _writer().refusals(10, adds=(30, 1), removes=(20,))
+    assert len(refused) == 3
+    assert "the branch's owner #7 too" in refused[0]
+    assert "#1 is an ancestor of #10" in refused[1]
+    assert "#20's record could not be read" in refused[2]
+    assert world.writes == []
+
+
+def test_an_edit_that_adds_a_wait_beside_the_declaration_or_adds_and_removes_one_is_refused(
+    world,
+) -> None:
+    world.add(_task(10, deps="", blocked_by=[20]), Issue(20), Issue(21))
+    assert "do not stand together" in _writer().refusals(10, adds=(21,), declaration=True)[0]
+    assert "both added and removed" in _writer().refusals(10, adds=(20,), removes=(20,))[0]
