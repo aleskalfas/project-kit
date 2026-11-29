@@ -11,11 +11,10 @@ import click
 import pytest
 from click.testing import CliRunner
 from packaging.version import Version
-from ruamel.yaml import YAMLError
 
+from project_kit import agent_overlay_values, install, router, upgrade
 from project_kit import agents_overlay as ao
 from project_kit import data_points as dp
-from project_kit import install, router, upgrade
 from project_kit import status as status_module
 from project_kit.acting_account import OFFLINE_VARIABLE
 from project_kit.cli import main, status
@@ -558,16 +557,34 @@ def test_status_shows_no_optional_line_on_a_fresh_install(installed_target: Path
     assert _after_the_counts(result.output) == []
 
 
-def test_status_survives_an_overlay_that_does_not_parse(installed_target: Path) -> None:
-    """Status reads forgivingly: an overlay it cannot read leaves the line out."""
+def test_status_says_it_cannot_tell_of_an_overlay_that_does_not_read(
+    installed_target: Path,
+) -> None:
+    """Status survives an overlay that does not read, and says on the line that it cannot
+    tell, naming why (ADR-110 point 1), never reading it as naming nothing."""
     _read_optionally(installed_target, "producer")
     _overlay_gains(installed_target, "not: [closed\n")
-    with pytest.raises(YAMLError):
+    with pytest.raises(agent_overlay_values.OverlayUnread):
         ao.undefined_optional_reads(installed_target)
 
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
-    assert _after_the_counts(result.output) == []
+    (line,) = _after_the_counts(result.output)
+    assert "cannot tell" in line and "does not parse" in line
+
+
+def test_status_says_it_cannot_tell_the_adr_folder_of_an_overlay_that_does_not_read(
+    installed_target: Path,
+) -> None:
+    """The Decisions section's ADR line says it cannot tell, naming why, where the overlay
+    does not read (ADR-110 point 1), rather than leaving the line out as for no folder."""
+    _overlay_gains(installed_target, "not: [closed\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    (line,) = [line for line in _section(result.output, "Decisions").splitlines() if "adr" in line]
+    assert line.split()[:3] == ["adr", "cannot", "tell:"]
+    assert "does not parse" in line
 
 
 def test_status_counts_flat_form_skills_in_source(installed_target: Path) -> None:

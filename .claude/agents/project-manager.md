@@ -3,6 +3,7 @@
 # pkit-definition: capability:project-management
 # pkit-digest: sha256:e41d3afb626d8ba109854de85b5e0c968857e3262c5f72855d99c4ec6151c4cf
 # pkit-tool-access: withheld: ["Monitor", "PowerShell", "RemoteTrigger", "Workflow", "SendMessage", "ListAgents"]
+# pkit-overlay: {}
 name: project-manager
 description: Project-management agent that files, validates, and transitions 
   GitHub issues per the methodology installed by the project-management 

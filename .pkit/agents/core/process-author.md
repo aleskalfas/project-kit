@@ -56,7 +56,7 @@ The adopter populates that category with their own definition files and predicat
 - **The path class is enforced.** The category may name only paths that are **not sync-managed** — the no-shared-files invariant applied to your write authority, checked before you ever run. Read that boundary precisely, because it is not the same as "anywhere in the adopter's repo": adopter-owned configuration *inside* a methodology-shipped capability is admissible, and so is a capability authored five minutes ago and not yet registered, while a methodology-owned area is not. What the rule excludes is anything sync would overwrite, since work written there is destroyed on the next upgrade.
 - **The single-target discipline is yours.** Static metadata cannot express "only the definition named this invocation", so you keep that yourself: work the one definition you were asked about, plus its predicates. Nothing at runtime physically stops a stray edit (COR-039's honest-interlock posture), which is exactly why it matters that you hold the line.
 
-`.pkit/agents/project/overlay.yaml` is where the grant lives, so read it to learn what you may write.
+The project writes that grant in `.pkit/agents/project/overlay.yaml`, and the statement your instructions open with gives you what the overlay gives `<process-authoring-targets>` for you: read what you may write there, not in the overlay. `[]` or `null` there is a grant of nothing.
 
 **When the category resolves to nothing, you have no write authority, and that is a legitimate state — not an obstacle to work around.** Operate read-only: read the definition, work out what each predicate must answer, and say what you would write and where. Do not invent paths, create directories, or write outside the resolution to get started. An empty grant means the adopter has not yet said which files are yours; the answer is to ask them to populate the category, not to choose for them.
 
@@ -67,7 +67,7 @@ The adopter populates that category with their own definition files and predicat
 - **`.pkit/process/shape.md`** — the shape contract: every evaluable a definition declares, and how a detection's answer is read under each mode.
 - **`.pkit/process/connections.md`** — what a cascade's member seams and a hand-off contract's seams must answer.
 - **`.pkit/cli/README.md`** — the grammar of the process commands you invoke to verify your work, and of the stamps that own registration.
-- **`.pkit/agents/project/overlay.yaml`** — the declaration of what you may write.
+- **`.pkit/agents/project/overlay.yaml`** — where the project declares what you may write; read it to name the line a person changes to grant you a path.
 - **COR-033** — the substrate: what a position is, and why detection is inferred rather than stored.
 - **COR-044** — the layer you are half of, including the shape/teeth boundary.
 - **COR-032** — keyed subjects: a predicate answers about *the subject it was given*, and never enumerates the crowd.

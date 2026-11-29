@@ -423,6 +423,7 @@ def grant_findings(root: Path) -> list[Finding]:
     overlay that cannot be read fails, since the check owes an answer it cannot give."""
     try:
         given = grant.granted(root)
+        at = {path: grant.relative(root, path) for path in given.paths or ()} if given else {}
     except (ReadError, OSError) as exc:
         said = f"the agents overlay cannot be read, so the designer's grant is not checked: {exc}"
         return [Finding(GRANT, FAILS, said, file=grant.OVERLAY, fix="mend the file")]
@@ -432,7 +433,6 @@ def grant_findings(root: Path) -> list[Finding]:
         recorded = location.configured(root)
     except location.LocationRefused:
         recorded = None  # the check reports it as `location`
-    at = {path: grant.relative(root, path) for path in given.paths}
     found: list[Finding] = []
     inside = {path for path, rel in at.items() if rel and grant.in_methodology(rel)}
     if inside:

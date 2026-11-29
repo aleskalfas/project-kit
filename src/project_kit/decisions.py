@@ -51,21 +51,23 @@ reader says them (`DefaultBranch.warnings`).
 
 from __future__ import annotations
 
-import copy
 import datetime as _dt
-import functools
-import io
 import re
 import subprocess
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 import click
-from ruamel.yaml import YAML
 
-from project_kit import agents_overlay, default_branch, docs_roots, lifecycle_ownership
+from project_kit import (
+    agent_overlay_values,
+    agents_overlay,
+    default_branch,
+    docs_roots,
+    lifecycle_ownership,
+)
 from project_kit.capability_namespace import resolve_capability_dir
 from project_kit.friction_git import SHORT, CommitTree, run_git
 
@@ -235,57 +237,40 @@ def resolve_adr_records_dir(target_root: Path) -> Path:
     return _explicit_adr_records_dir(target_root, _load_overlay(target_root))
 
 
-def adr_folder_named(overlay: Mapping[str, Any]) -> str | None:
-    """The folder of the ADR id-space that an overlay's mapping names, relative to the
-    root, read forgivingly: `None` where it names none a state could hold. The numbering
-    check's reading asks here at a commit, where no folder is on disk."""
-    entries = overlay.get(_ADR_CATEGORY)
-    if not isinstance(entries, list) or not entries:
+def adr_folder_named(target_root: Path, overlay: Any) -> str | None:
+    """The folder of the ADR id-space that *overlay*, as the reader of overlay values
+    reads it (ADR-110 point 1), names at its top level, relative to the root by the one
+    rule for comparing a repository path: `None` where it names none a state could hold.
+    The numbering check's reading asks here at a commit, where no folder is on disk.
+    Raises `lifecycle_ownership.Unreachable` where the tree holds no such rule."""
+    values: tuple[str, ...] | None = overlay.top_level(_ADR_CATEGORY).values
+    if not values:
         return None
-    first = cast(list[Any], entries)[0]
-    if not isinstance(first, str):
+    rule = lifecycle_ownership.require_ownership(target_root).repository_path
+    folder: str | None = rule(target_root, values[0])
+    inside = folder is not None and folder.split("/")[0] == ".pkit"
+    return None if folder in (None, ".") or inside else folder
+
+
+def adr_folder_unread(target_root: Path, overlay: Any) -> str | None:
+    """Why *overlay* writes an ADR folder `adr_folder_named` does not take, or `None`
+    where it takes it or nothing is written. So a reader told of no folder can tell a
+    project with none from a folder it could not read."""
+    values: tuple[str, ...] | None = overlay.top_level(_ADR_CATEGORY).values
+    if not values or adr_folder_named(target_root, overlay) is not None:
         return None
-    folder = PurePosixPath(first.rstrip("/"))
-    outside = folder.is_absolute() or ".." in folder.parts or folder.parts[:1] == (".pkit",)
-    return None if outside or not folder.parts else folder.as_posix()
+    return f"writes `{_ADR_CATEGORY}` as {list(values)!r}, which names no folder a state could hold"
 
 
-def adr_folder_unread(overlay: Mapping[str, Any]) -> str | None:
-    """Why an overlay's mapping writes an ADR folder `adr_folder_named` does not take, or
-    `None` where it takes it or nothing is written. So a reader told of no folder can tell
-    a project with none from a folder it could not read."""
-    written = overlay.get(_ADR_CATEGORY)
-    if written is None or written == [] or adr_folder_named(overlay) is not None:
-        return None
-    return f"writes `{_ADR_CATEGORY}` as {written!r}, which names no folder a state could hold"
-
-
-def _load_overlay(target_root: Path) -> dict[str, Any]:
-    """The agents overlay's top-level mapping, refusing a missing or malformed file."""
-    overlay_path = target_root / _OVERLAY_PATH
-    if not overlay_path.is_file():
+def _load_overlay(target_root: Path) -> Any:
+    """The agents overlay as the reader of overlay values reads it (ADR-110 point 1),
+    each text parsed once in a process, refusing a missing file or one that does not
+    read."""
+    if not (target_root / _OVERLAY_PATH).is_file():
         raise click.ClickException(
             f"{_OVERLAY_PATH} not found. ADR support requires the agents overlay; see COR-024."
         )
-
-    try:
-        data = copy.deepcopy(_parsed_overlay(overlay_path.read_bytes(), str(overlay_path)))
-    except Exception as exc:  # surface any YAML error as a click message
-        raise click.ClickException(f"failed to parse {_OVERLAY_PATH}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise click.ClickException(f"{_OVERLAY_PATH}: expected a mapping at top level.")
-    return cast(dict[str, Any], data)
-
-
-@functools.lru_cache(maxsize=16)
-def _parsed_overlay(raw: bytes, name: str) -> Any:
-    """The overlay's text `raw` parsed, kept for the life of the process, keyed on its
-    content: a run resolves the ADR folder once for each record it looks up, and the
-    text is the same each time. A caller copies what it is given before it changes it.
-    Read as the file `name`, so a parse error names its position in it."""
-    stream = io.BytesIO(raw)
-    stream.name = name
-    return YAML(typ="safe").load(stream)
+    return agent_overlay_values.read(target_root)
 
 
 def _missing_adr_records() -> click.ClickException:
@@ -298,19 +283,29 @@ def _missing_adr_records() -> click.ClickException:
     )
 
 
-def _explicit_adr_records_dir(target_root: Path, data: dict[str, Any]) -> Path:
-    """The directory the overlay's `adr-records` names, refused at each gate."""
-    adr_records = data.get(_ADR_CATEGORY)
+def _explicit_adr_records_dir(target_root: Path, overlay: Any) -> Path:
+    """The directory the overlay's `adr-records` names, refused at each gate.
+
+    Its first entry is compared by the one rule for comparing a repository path
+    (ADR-110 point 1), so an absolute path within the repository is taken. A relative
+    entry is written from the project's root, and the rule's root is the top of the
+    repository the project lies in, where git finds one, so an ADR folder beside a
+    project below the top is taken as it was before the rule."""
+    adr_records: tuple[str, ...] | None = overlay.top_level(_ADR_CATEGORY).values
     if not adr_records:
         raise _missing_adr_records()
-    if not isinstance(adr_records, list) or not isinstance(adr_records[0], str):
+    rule = lifecycle_ownership.require_ownership(target_root).repository_path
+    entry = adr_records[0].strip()
+    top = _comparison_top(target_root)
+    written = entry if entry.startswith("/") or not entry else f"{target_root.resolve()}/{entry}"
+    from_top: str | None = rule(top, written)
+    if from_top is None:
         raise click.ClickException(
-            f"overlay key 'adr-records' must be a non-empty list of path strings "
-            f"in {_OVERLAY_PATH}. See COR-024 / COR-025."
+            f"overlay key 'adr-records' names {adr_records[0]!r} in {_OVERLAY_PATH}, which is "
+            "no path within the repository. See COR-024 / COR-025."
         )
-
-    first_path = adr_records[0].rstrip("/")
-    candidate = _outside_pkit(target_root, first_path)
+    first_path = entry.rstrip("/") or entry
+    candidate = _outside_pkit(target_root, (top / from_top).as_posix(), shown=first_path)
 
     if not candidate.is_dir():
         raise click.ClickException(
@@ -321,11 +316,24 @@ def _explicit_adr_records_dir(target_root: Path, data: dict[str, Any]) -> Path:
     return candidate
 
 
-def _outside_pkit(target_root: Path, rel: str, *, derived_from: Path | None = None) -> Path:
+def _comparison_top(target_root: Path) -> Path:
+    """The root an `adr-records` entry is compared from: the top of the repository the
+    project lies in, else the project's root."""
+    try:
+        return _repository_top(target_root)
+    except click.ClickException:
+        return target_root.resolve()
+
+
+def _outside_pkit(
+    target_root: Path, rel: str, *, derived_from: Path | None = None, shown: str | None = None
+) -> Path:
     """`rel` resolved under the project root, refused when it lies inside `.pkit/`:
     ADR records describe the adopter's project, not the methodology (COR-025).
-    `derived_from` names the internal root a derived path came from, for the message."""
+    `derived_from` names the internal root a derived path came from, and `shown` the
+    entry as written, for the message."""
     candidate = (target_root / rel).resolve()
+    rel = shown if shown is not None else rel
     pkit_root = (target_root / ".pkit").resolve()
     if candidate == pkit_root or pkit_root in candidate.parents:
         origin = (
@@ -350,14 +358,11 @@ def _adr_records_dir_for_stamp(target_root: Path) -> tuple[Path, str | None]:
     root (COR-049 points 3 and 4) and returned as its repository-relative path too,
     for the stamp to record (point 5). The derived folder may not exist yet.
     """
-    data = _load_overlay(target_root)
-    if _ADR_CATEGORY in data:
-        return _explicit_adr_records_dir(target_root, data), None
-    overrides: Any = data.get("overrides")
-    if isinstance(overrides, dict) and any(
-        isinstance(block, dict) and _ADR_CATEGORY in block
-        for block in cast("dict[Any, Any]", overrides).values()
-    ):
+    overlay = _load_overlay(target_root)
+    if overlay.top_level(_ADR_CATEGORY).key is not None:
+        return _explicit_adr_records_dir(target_root, overlay), None
+    overrides: dict[str, dict[str, Any]] = overlay.overrides
+    if any(_ADR_CATEGORY in block for block in overrides.values()):
         # A per-agent override names the category with no top-level key beside it:
         # a divergence to reconcile by hand, so nothing is recorded or stamped.
         raise _missing_adr_records()

@@ -518,6 +518,23 @@ def test_a_record_the_default_branch_holds_at_its_own_path_is_no_clash(repo: Git
     assert _found(repo) == []
 
 
+def test_an_adr_folder_that_cannot_be_told_is_the_first_error(repo: GitRepo) -> None:
+    """Where the working tree's overlay names the ADR folder and the tree holds no reader
+    of overlay values, the check says it cannot tell which records the ADR id-space
+    holds, rather than comparing none in silence (ADR-110 point 1)."""
+    _branch(repo, {RECORD: _record(_points("1"))})
+    adr = "docs/architecture/decisions/ADR-001-a.md"
+    repo.write(
+        {
+            ".pkit/agents/project/overlay.yaml": "adr-records:\n  - docs/architecture/decisions/\n",
+            adr: _record(_points("1"), record_id="ADR-001"),
+        }
+    )
+
+    assert _found(repo) == [("error", ".pkit/agents/overlay_values.py")]
+    assert _messages(repo)[0].startswith("cannot tell which records the ADR id-space holds")
+
+
 # --- the accepted records the change alters ---------------------------------------------
 
 _Change = decisions_check_diff.ChangedRecord

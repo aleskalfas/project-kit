@@ -667,7 +667,7 @@ def test_seeded_overlay_ships_write_carrying_categories_as_empty_lists(
         assert f"{category}: []" in overlay.read_text(encoding="utf-8"), (
             f"seeded overlay is missing `{category}: []`"
         )
-        assert values.defaults[category] == [], (
+        assert values.defaults[category] == (), (
             f"seeded `{category}` must resolve to an empty list, not {values.defaults[category]!r}"
         )
     # Non-vacuous: the registry is populated, so the loop above asserted something.

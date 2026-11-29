@@ -30,6 +30,7 @@ pkit:
         - ADR-052#3
         - ADR-052#6
         - COR-013
+        - COR-075
         - COR-017
         - COR-031
         - COR-009
@@ -67,7 +68,7 @@ pkit:
 **Assumptions:**
 
 - The project has the software-engineering capability installed, and the adapter has deployed its `software-engineer` agent definition. The core provides both: a capability is installed, or registered in place where it is developed ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md), [COR-031](../../../../../../.pkit/decisions/core/COR-031-capability-origin.md)), and an adapter deploys its agents ([COR-013](../../../../../../.pkit/decisions/core/COR-013-agent-architecture.md)).
-- The running agent finds the conventions corpus the project names. The adapter writes its path into the deployed definition's front matter only, and the agent definition's text keeps `<project-conventions>` (ADR-052 points [3](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#3-undefined-optional-resolves-to-a-dropped-item-the-agent-deploys) and [6](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#6-the-agents-return-to-the-angle-bracket-form)).
+- The running agent finds the conventions corpus the project names. The adapter writes its path into the deployed definition's front matter, and the agent definition's text keeps `<project-conventions>` (ADR-052 points [3](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#3-undefined-optional-resolves-to-a-dropped-item-the-agent-deploys) and [6](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#6-the-agents-return-to-the-angle-bracket-form)). The adapter opens the definition's instructions with the path too, where the running agent reads it ([COR-075](../../../../../../.pkit/decisions/core/COR-075-agent-told-overlay.md)).
 - Nothing at run time holds the agent to the corpus. Where the project runs the code-review panel, its agents read the corpus too ([software-engineering DEC-002 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 - project-management's merge gate decides which reviewers a pull request needs ([project-management DEC-032 point D1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d1--the-required-local-reviewer-set-resolves-from-the-prs-closing-issues)). The gate leaves a passage for a person to the merge authoriser ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
 - The change builds only on accepted decision records ([RS-OPS-002](../../../../../../.pkit/rule-sets/ops.md#rs-ops-002--the-acceptance-gate) and COR-066 points [1](../../../../../../.pkit/decisions/core/COR-066-accepted-before-landing.md#1-a-proposal-lives-only-in-its-change) and [3](../../../../../../.pkit/decisions/core/COR-066-accepted-before-landing.md#3-the-person-sees-what-the-change-makes-accepted)).
