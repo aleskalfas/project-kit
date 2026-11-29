@@ -31,6 +31,7 @@ one for each component, drawn in English and in German. Run in this process
 
 from __future__ import annotations
 
+import copy
 import itertools
 import json
 import math
@@ -39,10 +40,15 @@ import shutil
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 
 from tests.in_process import load, run_main
+from tests.test_visual_communication_html import draw as draw_html
+from tests.test_visual_communication_html import forced
+from tests.test_visual_communication_svg import COLOURS as FIGURE_COLOURS
+from tests.test_visual_communication_svg import scene as figure
 from tests.visual_communication_project import (
     CAPABILITY,
     FIXTURES,
@@ -1359,21 +1365,33 @@ def sign_parts(component: Mapping[str, Any]) -> list[str]:
     return [name for name, part in component["parts"].items() if "sign" in part]
 
 
+#: The components whose concept shows by its sign alone, painted in their family's text with
+#: nothing else painted from it: a table's cell, which shows its concept as a card shows its
+#: own (the starter's README, *Signs*).
+SIGN_ALONE = ["cell"]
+
 #: The components that paint a part from their colour family, each of which draws its
-#: concept's sign (DEC-036 point 2).
-SIGNED = sorted(name for name, component in COMPONENTS.items() if family_paints(component))
+#: concept's sign (DEC-036 point 2), and those that show their concept by their sign alone.
+SIGNED = sorted(
+    name for name, component in COMPONENTS.items() if family_paints(component) or name in SIGN_ALONE
+)
 
 
 @pytest.mark.parametrize("name", sorted(COMPONENTS))
 def test_a_component_that_paints_from_its_family_places_one_sign_part(name: str) -> None:
     """A starter component whose parts paint from its instance's family takes one sign part,
     painted in the family's text, the member a brand makes legible (DEC-036 point 2). A
-    component that paints nothing from a family takes none."""
+    component that shows its concept by its sign alone takes one too, and declares a family
+    of its own, so it draws only the sign of the concept it names. Any other component that
+    paints nothing from a family takes none."""
     component = COMPONENTS[name]
     signs = sign_parts(component)
-    if not family_paints(component):
+    if name not in SIGNED:
         assert signs == [], name
         return
+    if name in SIGN_ALONE:
+        assert not family_paints(component), name
+        assert component.get("colour"), name
     assert len(signs) == 1, (name, signs)
     assert component["parts"][signs[0]]["sign"] == {"fill": ":colour.text"}, name
 
@@ -1544,6 +1562,120 @@ def test_a_legends_entries_draw_their_concepts_family_and_sign_beside_the_label_
         assert drawn[f"{held}/label"]["text"] == entry["label"]
         assert (f"{held}/sign" in drawn) is has_sign, entry["id"]
     assert any(NOTATION[e["concept"].removeprefix("test-notation/")][1] for e in entries)
+
+
+# --- a table's cell that names a concept ----------------------------------------------------------
+
+#: The row of the cell's reference piece whose cells name the test notation's person, whose
+#: concept has a sign: a cell with a head alone, one with a text alone, and one with both.
+SIGNED_ROW = "site/pages[cells]/main/rows[signs]"
+#: How far two places on a page, each summed from frames, may stray.
+PLACED = 0.01
+
+
+def signs_of(scene: Mapping[str, Any], component: str) -> dict[str, Any]:
+    """Each sign the starter's `component` draws in `scene`, by the trace id of the
+    component's element."""
+    drawn = by_id(scene)
+    return {
+        trace_id.rpartition("/")[0]: element
+        for trace_id, element in drawn.items()
+        if element["type"] == "path"
+        and drawn.get(trace_id.rpartition("/")[0], {}).get("component") == f"starter/{component}"
+    }
+
+
+def painted(sign: Mapping[str, Any]) -> dict[str, Any]:
+    """How a sign is painted, apart from where it stands and the outline it draws there."""
+    return {key: sign.get(key) for key in ("type", "fill", "fill-rule", "stroke", "stroke-width")}
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_cell_draws_the_sign_of_the_concept_it_names_as_a_card_draws_its_own(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """A cell that names a concept with a sign draws it, painted as a card's sign for that
+    concept, at the end of its head's row, or of its text's first row where it has no head.
+    A cell that names no concept draws none, nor does a cell take the sign of the table it
+    sits in (DEC-036 point 2)."""
+    scene = scenes[("cell", language)]
+    signs = signs_of(scene, "cell")
+    assert sorted(signs) == [f"{SIGNED_ROW}/cells[{cell}]" for cell in ("both", "head", "text")]
+    cards = [
+        sign
+        for held, sign in signs_of(scenes[("card", language)], "card").items()
+        if held.endswith(("items[head]", "items[text]"))
+    ]
+    assert cards
+    [page] = [each for each in elements(scene) if each.get("page")]
+    placed = {str(element["id"]): frame for element, frame in frames(page)}
+    for held, sign in signs.items():
+        assert all(painted(sign) == painted(card) for card in cards), held
+        cell, mark = placed[held], placed[str(sign["id"])]
+        assert mark[2] == pytest.approx(cell[2], abs=PLACED), held
+        row = placed.get(f"{held}/head") or placed[f"{held}/text"]
+        if f"{held}/head" in placed:
+            heading = max(row[3] - row[1], mark[3] - mark[1])
+            middle = (mark[1] + mark[3]) / 2
+            assert middle == pytest.approx(row[1] + heading / 2, abs=PLACED), held
+        else:
+            assert mark[1] == pytest.approx(row[1], abs=PLACED), held
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_check_holds_a_cells_sign_to_the_contrast_a_sign_needs(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    resolved: Mapping[str, tuple[Mapping[str, Any], list[str]]],
+    language: str,
+) -> None:
+    """A cell's sign is measured as a card's is, against the fill under it at WCAG's level
+    for other marks (DEC-036 point 8): drawn in its family's text, it holds in every
+    combination of the test brand, and painted as the page under it, it fails, once for
+    each cell."""
+    values, keys = resolved["cell"]
+    scene = copy.deepcopy(scenes[("cell", language)])
+    assert checks.drawn_contrast(scene, values, keys) == []
+    [page] = [each for each in elements(scene) if each.get("page")]
+    ground = page["children"][0]["fill"]
+    signs = signs_of(scene, "cell")
+    for sign in signs.values():
+        sign["fill"] = ground
+    found = {(each.code, each.where) for each in checks.drawn_contrast(scene, values, keys)}
+    assert found == {("contrast-drawn", str(sign["id"])) for sign in signs.values()}
+
+
+def forced_as_drawn(sign: Mapping[str, Any], values: Mapping[str, Any]) -> tuple[Any, ...]:
+    """What the HTML page draws for `sign` alone on a page, and what forced colours give it:
+    the drawn element's tag, whether it is clipped to draw an edge inside it, and the page's
+    rules under forced colours."""
+    alone = {**sign, "x": 0, "y": 0}
+    colours = {**FIGURE_COLOURS, str(sign["fill"]): values[str(sign["fill"])]["default"]}
+    root = ElementTree.fromstring(draw_html(figure(alone), colours={"default": colours}).document)
+    [node] = [node for node in root.iter() if node.get("data-id") == sign["id"]]
+    return node.tag, "data-clip" in node.attrib, forced(root)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_under_forced_colours_a_cells_sign_takes_what_a_cards_sign_takes(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    resolved: Mapping[str, tuple[Mapping[str, Any], list[str]]],
+    language: str,
+) -> None:
+    """A sign has no rule of its own under forced colours: the HTML page gives it what any
+    drawn shape takes (DEC-036 point 4), so a cell's sign takes there what a card's sign for
+    the same concept takes."""
+    cells = signs_of(scenes[("cell", language)], "cell").values()
+    [card] = [
+        sign
+        for held, sign in signs_of(scenes[("card", language)], "card").items()
+        if held.endswith("items[head]")
+    ]
+    card_values, _ = resolved["card"]
+    cell_values, _ = resolved["cell"]
+    expected = forced_as_drawn(card, card_values)
+    assert expected[1], "a sign with no stroke draws an edge inside it under forced colours"
+    for sign in cells:
+        assert forced_as_drawn(sign, cell_values) == expected, sign["id"]
 
 
 # --- the notes of layers, their ties and the connector's weight -------------------------------

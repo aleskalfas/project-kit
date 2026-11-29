@@ -308,6 +308,7 @@ Each web part fits every size the brand gives: a desktop, a tablet, a phone and 
 - **Options:** `inset`, its words `own` and `none`. With `own`, the default, the table sets its own inset, as [*Their inset*](#the-web-parts-by-their-job-on-a-page) says. With `none`, it sets none, so its head and its rows reach the edges of the width it gets. On a slide, whose layout keeps the margin, its first column then starts on the slide's margin.
 - **Lists:** `rows`, each drawn by the `row`, unless the component field `row` names another.
 - **Its columns.** A row cannot read the table's columns, so each row gives its cells the same spans, and the columns line up. A table keeps its columns on a phone, so a word in a narrow column must fit a phone's width.
+- **Its concepts.** A cell, a head of its first row as any other, that names a concept shows that concept's sign, as a card does, so a table tells its concepts apart by more than their columns ([`cell`](#cell)). A cell's sign takes room from its words, so a word beside it must fit a phone's width too. A table, and a row, that names a concept passes it to no cell.
 
 ## The web blocks
 
@@ -349,15 +350,15 @@ A web block draws one item of a web part's list.
 - **Form:** a head in a strong type, a text, or both, one under the other, each broken to the cell's width.
 - **Source:** the cells of the GOV.UK Design System's table and of the U.S. Web Design System's table, as for the `table`.
 - **Fields:** `head` and `text`, each optional. A first row of heads names the table's columns.
-- **Options:** none.
+- **Options:** none. A cell that names a concept with a sign shows the sign at the end of its head's row, or of its text's first row where it has no head, as a card does ([*Signs*](#signs)). Its family is `neutral`, so a cell that names no concept draws no sign, whatever the table it sits in names.
 
 ## Colours
 
 Each component's file declares its own colour family, or none. An item that names a concept takes the concept's family instead, and an item whose place in its list takes a family or a step of an order takes that before its component's. A state may then change it (visual-communication DEC-010 point 6).
 
-- **`neutral`:** the blocks `card`, `level`, `tag`, `group`, `code`, `aside` and `connector`, the web parts `header`, `title` and `section`, and the web block [`field`](#field). A field in `error` takes `red`.
+- **`neutral`:** the blocks `card`, `level`, `tag`, `group`, `code`, `aside` and `connector`, the web parts `header`, `title` and `section`, and the web blocks [`field`](#field) and [`cell`](#cell). A field in `error` takes `red`. A cell paints only its sign from its family.
 - **`blue`:** the web block [`button`](#button). A `disabled` button takes `neutral`.
-- **None:** the patterns, the web parts `navigation`, `sections`, `form` and `table`, and the web blocks `link`, `row` and `cell`. None of them takes a colour from a family.
+- **None:** the patterns, the web parts `navigation`, `sections`, `form` and `table`, and the web blocks `link` and `row`. None of them takes a colour from a family.
 
 A text in a family's text lies on that family's fill, whose contrast the capability's `files.md` describes under *The foundations*. On the surface, a card's texts take the shared roles `text-primary` and `text-secondary` instead. So a run of a card's text reads the family only where the card is tinted.
 
@@ -379,7 +380,7 @@ A connector's line takes its family's text, not its line. Nothing beside the lin
 
 ## Signs
 
-A concept that a piece shows by its colour shows a sign beside it too, so colour is never the only thing that tells it apart (visual-communication DEC-036 point 2). Each component that paints a part from its colour family draws, in a part of its own, the sign of the concept whose family it takes. Where its family comes from no concept, or the concept maps no sign, that part is not drawn, and has no size.
+A concept that a piece shows by its colour shows a sign beside it too, so colour is never the only thing that tells it apart (visual-communication DEC-036 point 2). Each component that paints a part from its colour family draws, in a part of its own, the sign of the concept whose family it takes. A cell paints nothing else from its family, and draws the sign of the concept it names alone, so a table shows its concepts as a card does. Where its family comes from no concept, or the concept maps no sign, that part is not drawn, and has no size.
 
 | Component | Where its sign stands |
 |---|---|
@@ -390,11 +391,12 @@ A concept that a piece shows by its colour shows a sign beside it too, so colour
 | `field` | in the box, before the text |
 | `header`, `title` | before the title |
 | `section` | before the head |
+| `cell` | at the end of the head's row, or of the text's first row where it has no head, as a card's |
 | `connector` | on the line, where [`connector`](#connector) places it |
 
-- **Its size** is the starter's own role `starter.sign`, the side of a square the sign fills whole. A web part's or a web block's sign is no wider than the room it gets: a header's than the room inside its insets, a title's than its words, a section's than its text, a field's than the field, and a button's than its label.
+- **Its size** is the starter's own role `starter.sign`, the side of a square the sign fills whole. A web part's or a web block's sign is no wider than the room it gets: a header's than the room inside its insets, a title's than its words, a section's than its text, a field's than the field, a button's than its label, and a cell's than the cell.
 - **Its paint** is its family's text, the member a brand makes legible, since a sign, as a connector's line, needs a contrast of 3 to 1 against what it lies on (visual-communication DEC-036 point 8). A state changes its paint, never its sign.
-- **The gap** between a sign and the text after it, in a tag, a button, a field, a header, a title and a section, is the shared role `space.sign-gap`, the gap a run's sign keeps. Between a block's sign and what stands before it, the gap is `space.2`.
+- **The gap** between a sign and the text after it, in a tag, a button, a field, a header, a title and a section, is the shared role `space.sign-gap`, the gap a run's sign keeps. Between a block's or a cell's sign and what stands before it, the gap is `space.2`.
 - **A run's sign.** A run of a card's or a level's text, or a plain run of a code block's text, that names a concept with a sign starts with that sign, in the run's paint (visual-communication DEC-036 point 3). A code block's prompts, commands and comments take shared roles, not a family, and draw no sign.
 - **A legend** says in words what each sign and colour stands for ([`legend`](#legend-what-does-each-colour-and-sign-stand-for)).
 
