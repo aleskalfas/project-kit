@@ -549,6 +549,9 @@ _READ_ONLY_EXEMPT = frozenset(
         "check-doc-mapping.py",
         # The topology's check (DEC-059): reads this clone, writes nothing.
         "check-topology.py",
+        # The check of the project's waits (DEC-085 point 4): reads the graph of
+        # every issue's waits, writes nothing.
+        "check-waits.py",
         # The doc-check point's filler (DEC-053): a query the backbone runs —
         # prints the mapping's obligations, writes nothing.
         "fill-doc-check.py",

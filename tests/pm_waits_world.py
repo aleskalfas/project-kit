@@ -56,6 +56,10 @@ class World:
     schema: str = "has"
     #: Whether `gh issue list` knows the `blockedBy` field.
     listing_links: bool = True
+    #: Whether `gh issue list` fails, whatever it asks for.
+    listing_fails: bool = False
+    #: The issues whose sub-issues cannot be read.
+    children_fail: set[int] = field(default_factory=set)
     #: How many of an issue's links a listing's row carries, where fewer than all.
     listed_only: dict[int, int] = field(default_factory=dict)
     #: The issues each merged pull request of an integration branch names as closed.
@@ -178,6 +182,8 @@ class World:
         return ok([[self.record(issue) for issue in self._blocking(self.issues[number])]])
 
     def _children(self, number: int):
+        if number in self.children_fail:
+            return subprocess.CompletedProcess([], 1, "", "gh: HTTP 502\n")
         children = [
             {
                 "number": issue.number,
@@ -198,6 +204,8 @@ class World:
 
     def _list(self, argv: list[str]):
         fields = argv[argv.index("--json") + 1].split(",")
+        if self.listing_fails:
+            return subprocess.CompletedProcess(argv, 1, "", "gh: HTTP 502\n")
         if "blockedBy" in fields and not self.listing_links:
             return subprocess.CompletedProcess(argv, 1, "", 'Unknown JSON field: "blockedBy"\n')
         rows = [self._row(issue, fields) for issue in self.issues.values()]
@@ -216,6 +224,8 @@ class World:
                 row[name] = issue.reason.upper() if issue.reason else None
             elif name == "labels":
                 row[name] = []
+            elif name == "url":
+                row[name] = issue_url(issue.repo, issue.number)
             elif name == "blockedBy":
                 blocking = self._blocking(issue)
                 carried = blocking[: self.listed_only.get(issue.number, len(blocking))]

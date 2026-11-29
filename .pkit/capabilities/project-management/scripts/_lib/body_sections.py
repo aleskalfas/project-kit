@@ -29,6 +29,9 @@ boxes, and a template's leftovers, keep rules of their own (ADR-109 point 7).
 :func:`kind_of` tells what one line of a section is, and :func:`locate` where the
 sections of a title lie in a body, line by line, so the section writer
 (``_lib/wait_lines``) rewrites a line only as this reader reads it.
+:func:`references` gives where in one line each issue it names lies, so a caller
+that reads what a line says of each issue, as the conversion of waits does
+(``_lib/wait_conversion``), reads the issues as this reader counts them.
 
 This module carries the one pattern that matches a ``<Label>: #<N>`` line,
 which the parent-reading guard excepts: it reads lines inside a section, never a
@@ -128,6 +131,27 @@ def read(body: str, title: str, *, label: str, own: int | None = None) -> Sectio
         elif kind == NEITHER:
             neither.append(line)
     return Section(tuple(lines), tuple(typed), tuple(declarations), tuple(neither), tuple(named))
+
+
+@dataclass(frozen=True)
+class Reference:
+    """One issue of this repository a line names as ``#N``, and where in the line
+    its ``#`` starts and its number ends."""
+
+    number: int
+    start: int
+    end: int
+
+
+def references(line: str) -> tuple[Reference, ...]:
+    """Each issue of this repository one line of a section names, as :func:`read`
+    counts it among the issues the section names, in the order the line names them:
+    another repository's issue and an issue named by its URL are none. The line is
+    one :func:`read` gives, its code spans and HTML comments already left out."""
+    return tuple(
+        Reference(int(match.group(1)), match.start(), match.end())
+        for match in _REFERENCE.finditer(line)
+    )
 
 
 #: What :func:`kind_of` says of a line of the label that is no typed line.

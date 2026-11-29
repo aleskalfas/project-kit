@@ -664,16 +664,9 @@ class Reader:
                     "blocked-by links were read, so the tracker has them",
                 ),
             )
-        recorded: dict[str, tuple[str, int | None, list[str]]] = {}
         for item in links.items:
-            awaited = item.number if self._here(item, here) else None
-            if awaited is not None and item.record is not None:
-                self._known.setdefault(awaited, item.record)
-            reference = f"#{item.number}" if awaited is not None else _ref(item)
-            _record_form(recorded, reference, awaited, LINK)
-        for typed in lines.typed:
-            reference = typed.reference if typed.issue is None else f"#{typed.issue}"
-            _record_form(recorded, reference, typed.issue, LINE)
+            if item.record is not None and placed_here(item, here):
+                self._known.setdefault(item.number, item.record)
         for line in lines.neither:
             _add(
                 findings,
@@ -685,10 +678,10 @@ class Reader:
                 ),
             )
         waits: list[Wait] = []
-        for reference, awaited, forms in recorded.values():
+        for wait in recorded(lines, links, here=here):
             waits.append(
                 self._wait(
-                    holder, reference, awaited, tuple(forms), issue, chain, given, mine,
+                    holder, wait.reference, wait.awaited, wait.forms, issue, chain, given, mine,
                     reasons, findings,
                 )
             )  # fmt: skip
@@ -973,6 +966,39 @@ class Reader:
         """The structural type of an issue's record, as the capability tells it."""
         return self._kind(issue)
 
+    # ---- reads the graph shares --------------------------------------------------
+
+    def use_corpus(self, corpus: containment.IssueCorpus) -> None:
+        """Take ``corpus``, a listing of every issue the caller made, as this run's
+        listing of every issue, so the reader lists them no more: the graph hands
+        the reader its own listing (ADR-109 point 4). A listing already read stays."""
+        if not self._corpus_read:
+            self._corpus_read = True
+            self._take(corpus)
+
+    def issue(self, number: int) -> dict[str, Any] | containment.UnreadIssue:
+        """What this run knows of issue ``number``: its record, a listing's row, or
+        what a read of links gave of it, read only where none of those holds it."""
+        return self._issue(number)
+
+    def children(self, number: int) -> containment.ChildResolution:
+        """Issue ``number``'s children, resolved once a run through the containment
+        seam, handed this run's listing of every issue."""
+        return self._child_set(number)
+
+    def may_contain(self, issue: dict[str, Any]) -> bool:
+        """Whether an issue may have children: a type that contains others, or a
+        type that cannot be told."""
+        return self._may_contain(issue)
+
+    def end(self, number: int, given: str | None) -> tuple[str, str | None]:
+        """Whether issue ``number``'s work has landed for an issue whose body names
+        the integration branch ``given``, or none: :data:`OPEN`, :data:`ENDED` or
+        :data:`UNKNOWN`, with why its end cannot be told, or why a closed issue's
+        wait stays open (DEC-085 point 1)."""
+        end = self._end(number, given, frozenset())
+        return end.end, end.why or end.unlanded
+
     def forget(self, number: int) -> None:
         """Forget what this run read of issue ``number``'s record and links, after a
         write to it."""
@@ -1057,14 +1083,19 @@ class Reader:
         state and close of each issue it holds."""
         if not self._corpus_read:
             self._corpus_read = True
-            self._corpus = containment.fetch_issue_corpus(
-                self._config, fields="number,title,body,state,stateReason,labels"
+            self._take(
+                containment.fetch_issue_corpus(
+                    self._config, fields="number,title,body,state,stateReason,labels"
+                )
             )
-            for row in self._corpus.rows if self._corpus is not None else ():
-                number = row.get("number")
-                if isinstance(number, int) and number not in self._records:
-                    self._known.setdefault(number, _row_record(row))
         return self._corpus
+
+    def _take(self, corpus: containment.IssueCorpus | None) -> None:
+        self._corpus = corpus
+        for row in corpus.rows if corpus is not None else ():
+            number = row.get("number")
+            if isinstance(number, int) and number not in self._records:
+                self._known.setdefault(number, _row_record(row))
 
     # ---- kinds -------------------------------------------------------------------
 
@@ -1092,16 +1123,6 @@ class Reader:
             return True
         entry = (self._issue_types.get("types") or {}).get(kind)
         return bool(entry.get("can_contain")) if isinstance(entry, dict) else True
-
-    @staticmethod
-    def _here(item: Linked, here: str | None) -> bool:
-        """Whether a link names an issue of this repository: no pull request, and
-        a repository that is this one's, as the waiting issue's record names it. A
-        link that names no repository, or a record that names none, is placed here,
-        as the containment seam places a sub-issue's number-only entry."""
-        if item.pull_request:
-            return False
-        return item.repository is None or here is None or item.repository.lower() == here.lower()
 
 
 # ---- helpers ----------------------------------------------------------------------
@@ -1144,17 +1165,55 @@ def _ref(item: Linked) -> str:
     return f"{item.repository}#{item.number}"
 
 
-def _record_form(
-    recorded: dict[str, tuple[str, int | None, list[str]]],
-    reference: str,
-    awaited: int | None,
-    form: str,
-) -> None:
-    """Count one form of a wait, a wait found in both forms counting once."""
-    key = f"#{awaited}" if awaited is not None else reference
-    entry = recorded.setdefault(key, (reference, awaited, []))
-    if form not in entry[2]:
-        entry[2].append(form)
+@dataclass(frozen=True)
+class Recorded:
+    """One wait an issue records, in either form or both: the awaited issue as
+    recorded, its number where it names an issue of this repository, None where
+    it names none, and the forms it was found in."""
+
+    reference: str
+    awaited: int | None
+    forms: tuple[str, ...]
+
+
+def recorded(
+    lines: body_sections.Section, links: Links, *, here: str | None
+) -> tuple[Recorded, ...]:
+    """The waits one issue records: its links, read as ``links``, and the typed
+    lines of its section, read as ``lines``, a wait found in both forms counting
+    once (DEC-085 point 3). ``here`` is this repository's name, as the issue's
+    record or a listing names it, None where neither names it."""
+    found: dict[str, tuple[str, int | None, list[str]]] = {}
+
+    def count(reference: str, awaited: int | None, form: str) -> None:
+        key = f"#{awaited}" if awaited is not None else reference
+        entry = found.setdefault(key, (reference, awaited, []))
+        if form not in entry[2]:
+            entry[2].append(form)
+
+    for item in links.items:
+        awaited = item.number if placed_here(item, here) else None
+        count(f"#{item.number}" if awaited is not None else _ref(item), awaited, LINK)
+    for typed in lines.typed:
+        count(typed.reference if typed.issue is None else f"#{typed.issue}", typed.issue, LINE)
+    return tuple(Recorded(ref, awaited, tuple(forms)) for ref, awaited, forms in found.values())
+
+
+def placed_here(item: Linked, here: str | None) -> bool:
+    """Whether a link names an issue of this repository: no pull request, and a
+    repository that is this one's. A link that names no repository, or a
+    ``here`` that names none, is placed here, as the containment seam places a
+    sub-issue's number-only entry."""
+    if item.pull_request:
+        return False
+    return item.repository is None or here is None or item.repository.lower() == here.lower()
+
+
+def repository_of(url: str) -> str | None:
+    """The repository an issue's URL names, ``owner/repo``, or None where it names
+    none, as a listing's ``url`` field gives it."""
+    m = _ISSUE_URL.match(url)
+    return _placed(m.group("repo")) if m else None
 
 
 def _add(findings: list[Finding], finding: Finding) -> None:
