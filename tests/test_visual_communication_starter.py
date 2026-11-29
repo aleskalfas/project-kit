@@ -1170,6 +1170,56 @@ def test_a_panels_span_gives_it_its_share_of_the_row(
     assert spans == set(SPAN["words"])
 
 
+#: The switch of the families `groups` gives its groups' places, by its option `hue`.
+GROUP_HUES = COMPONENTS["groups"]["parts"]["groups"]["colour"]
+#: The colour family each concept of the test notation maps to, by `<notation>/<concept>`.
+CONCEPT_FAMILIES = {
+    f"test-notation/{name}": concept["colour"]
+    for name, concept in read(TEST_NOTATION / "notation.yaml")["concepts"].items()
+}
+
+
+def group_family(group: Mapping[str, Any], listed: Mapping[str, Any], place: int, hue: str) -> str:
+    """The family a group of `groups` takes (DEC-010 point 6): its concept's, else the one the
+    component field `group` names, else its place's under the word `hue`, else the block
+    `group`'s own."""
+    concept = group.get("concept") or (listed.get("group") or {}).get("concept")
+    if concept is not None:
+        return CONCEPT_FAMILIES[concept]
+    named = GROUP_HUES[hue] or []
+    return named[place - 1] if place <= len(named) else COMPONENTS["group"]["colour"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_groups_box_takes_its_concepts_family_else_its_places_under_its_hue(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """With `hue: places` the first four groups take a family each, by place, but the one that
+    names a concept, and the fifth takes the group block's own. With `plain`, or no word, every
+    group takes its concept's family or the block's own, as before the option. Each word is
+    drawn, and a group past those the pattern names among them."""
+    hues: set[str] = set()
+    past = 0
+    for (piece, lang), scene in scenes.items():
+        if lang != language:
+            continue
+        content = read(PIECES / piece / f"content.{lang}.yaml")
+        drawn = by_id(scene)
+        for trace_id, element in drawn.items():
+            if element.get("component") != "starter/groups":
+                continue
+            listed = content_at(content, trace_id)
+            hue = listed.get("hue", COMPONENTS["groups"]["options"]["hue"][0])
+            hues.add(hue)
+            for place, group in enumerate(listed["groups"], start=1):
+                family = group_family(group, listed, place, hue)
+                past += hue == "places" and place > len(GROUP_HUES["places"])
+                box = drawn[f"{trace_id}/groups[{group['id']}]/box"]
+                assert box["fill"] == f"family.{family}.fill", (piece, trace_id, group["id"])
+    assert hues == set(COMPONENTS["groups"]["options"]["hue"])
+    assert past > 0
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_panels_of_a_row_end_on_one_edge_when_one_holds_panels_of_its_own(
     scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
