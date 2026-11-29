@@ -90,7 +90,7 @@ Every command of the capability that writes a wait writes it through one writer.
   - **each wait an issue has,** whether a container or a Task, started or not: each wait recorded on the issue, and each recorded on one of its ancestors. A wait across an integration branch's edge counts as one on the awaited issue and one on the branch's owner (point 1).
   - **each container as waiting on its children,** since a container reaches Done only once they have
 
-  A wait on an ancestor is one such loop, and a container's wait on an issue under it is another. Where the writer cannot read the waits, the parents and the integration branches the check needs, it refuses the wait and says why.
+  A wait on an ancestor is one such loop, and a container's wait on an issue under it is another. Where the writer cannot read the waits, the parents and the integration branches the check needs, it refuses the wait and says why. A parent in another repository ends both checks there, and they pass: the writer reads neither that parent's parents nor its waits until a record answers question 8 of point 12, and the reader's answer on such a Task's ancestors stays not whole (point 3) (refinement per [pkit:ADR-109]).
 
 The reader reports each loop it finds, whatever closed it: a wait written outside the capability, a change of parent, an issue reopened, or an integration branch named on an issue or removed from one. It reports too each other wait that the writer would refuse, such as a link made on the tracker's page or a line typed into a body. Once the project turns the checks on (point 11), each also holds its waiting issue back:
 

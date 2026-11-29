@@ -339,6 +339,7 @@ def repeat(**more: Any) -> dict[str, Any]:
             {"image": {"role": "picture.logo", "file": "logo.png"}, "width": "=:width"},
         ),
         ("an image of a role that is no path", {"image": {"role": "Logo"}, "width": "=:width"}),
+        ("an order's steps among the families of places", repeat(colour=["blue", ":steps"])),
     ],
     ids=lambda value: value if isinstance(value, str) else "",
 )
@@ -346,6 +347,19 @@ def test_the_schema_refuses_a_part_the_engine_refuses(case: str, part: dict[str,
     data = changed("parts.extra", part)
     assert problems(data) != [], case
     assert engine_issues(data) != [], case
+
+
+@pytest.mark.parametrize(
+    "colour",
+    [["blue", "green"], {"by": "emphasis", "normal": None, "strong": ["blue", "green"]}],
+    ids=["alone", "under a word"],
+)
+def test_a_list_gives_a_family_for_each_place_alone_or_under_a_word(colour: Any) -> None:
+    """A `repeat` part's `colour` may name a family for each place of its list, and may
+    switch such lists on an option of words (DEC-010 point 6)."""
+    data = changed("parts.extra", repeat(colour=colour))
+    assert problems(data) == []
+    assert engine_issues(data) == []
 
 
 @pytest.mark.parametrize(
@@ -379,6 +393,8 @@ def test_a_top_components_layouts_take_one_layout_with_its_slots(
         ("a state of another shape", "states", {"done": "success"}),
         ("a slot of another shape", "layouts", {"f": {"slots": {"text": {"pages": "yes"}}}}),
         ("a colour family that is no name", "colour", "Brand Blue"),
+        ("no family for any place", "parts.extra", repeat(colour=[])),
+        ("a place given no family in a list", "parts.extra", repeat(colour=["blue", None])),
     ],
 )
 def test_format_1_is_stricter_than_the_engine_where_the_engine_reads_nothing(
