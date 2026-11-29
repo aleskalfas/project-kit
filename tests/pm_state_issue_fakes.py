@@ -64,6 +64,8 @@ class FakeIssue:
     labels: list[str] = field(default_factory=list)
     assignees: list[str] = field(default_factory=list)
     milestone: int | None = None
+    #: The repository's labels' descriptions, by name, which a read gives.
+    label_descriptions: dict[str, str] = field(default_factory=dict)
 
     def record(self, number: int) -> dict[str, Any]:
         """The issue as `gh` gives it, in every field a read or a listing asks for."""
@@ -73,7 +75,10 @@ class FakeIssue:
             "state": self.state,
             "title": self.title,
             "body": self.body,
-            "labels": [{"name": name} for name in self.labels],
+            "labels": [
+                {"name": name, "description": self.label_descriptions.get(name, "")}
+                for name in self.labels
+            ],
             "assignees": [{"login": login} for login in self.assignees],
             "milestone": None
             if self.milestone is None
@@ -93,6 +98,8 @@ class FakeRepo:
     prs: dict[int, str] = field(default_factory=dict)
     #: The open milestones, as `gh api …/milestones?state=open` lists them.
     milestones: list[dict[str, Any]] = field(default_factory=list)
+    #: The repository's labels, each name with its description.
+    repo_labels: dict[str, str] = field(default_factory=dict)
 
     def add(
         self,
@@ -114,6 +121,7 @@ class FakeRepo:
             labels=list(labels),
             assignees=list(assignees),
             milestone=milestone,
+            label_descriptions=self.repo_labels,
         )
         return self.issues[number]
 
@@ -150,6 +158,8 @@ class FakeRepo:
             return self._api(argv)
         if argv[1:3] == ["pr", "list"]:
             return self._list_prs(argv)
+        if argv[1] == "label":
+            return self._label(argv)
         assert argv[1] == "issue", f"unexpected gh call: {argv}"
         verb = argv[2]
         if verb == "create":
@@ -181,6 +191,8 @@ class FakeRepo:
             if self._fails("comment-landed"):
                 return _done(argv, 1, stderr="HTTP 504: Gateway Timeout")
             return _done(argv)
+        if verb == "edit" and ("--add-label" in argv or "--remove-label" in argv):
+            return self._edit_label(argv, issue)
         if verb == "edit":
             if self._fails("edit"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
@@ -214,6 +226,38 @@ class FakeRepo:
             record = issue.record(number)
             rows.append({f: record[f] for f in fields})
         return _done(argv, stdout=json.dumps(rows[:limit]))
+
+    def _label(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
+        """`gh label list --limit <n> --json name,description`, and `gh label
+        create <name> --description <d>`."""
+        if argv[2] == "list":
+            if self._fails("label-list"):
+                return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+            rows = [{"name": n, "description": d} for n, d in sorted(self.repo_labels.items())]
+            return _done(argv, stdout=json.dumps(rows))
+        assert argv[2] == "create", f"unexpected gh label call: {argv}"
+        if self._fails("label-create"):
+            return _done(argv, 1, stderr="HTTP 403: Must have admin rights to Repository.")
+        self.repo_labels[argv[3]] = argv[argv.index("--description") + 1]
+        return _done(argv)
+
+    def _edit_label(self, argv: list[str], issue: FakeIssue) -> subprocess.CompletedProcess[str]:
+        """A label added to an issue, which the repository must hold, or removed."""
+        if "--add-label" in argv:
+            name = argv[argv.index("--add-label") + 1]
+            if self._fails("add-label"):
+                return _done(argv, 1, stderr="HTTP 403: Resource not accessible by integration")
+            if name not in self.repo_labels:
+                return _done(argv, 1, stderr=f"could not add label: '{name}' not found")
+            if name not in issue.labels:
+                issue.labels.append(name)
+            return _done(argv)
+        name = argv[argv.index("--remove-label") + 1]
+        if self._fails("remove-label"):
+            return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+        if name in issue.labels:
+            issue.labels.remove(name)
+        return _done(argv)
 
     def _list_prs(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         """`gh pr list --state open --limit <n> --json number,headRefName`: the

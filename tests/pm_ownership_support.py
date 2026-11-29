@@ -65,6 +65,7 @@ class FakeIssue:
     labels: list[str]
     comments: list[dict[str, Any]]
     body: str
+    state: str = "OPEN"
 
 
 @dataclass
@@ -78,6 +79,13 @@ class FakeGitHub:
     on_view: Callable[[int, int], None] | None = None
     views: dict[int, int] = field(default_factory=dict)
     view_comments: int | None = None
+    #: The description of each label the repository holds, where it has one.
+    label_descriptions: dict[str, str] = field(default_factory=dict)
+    #: Runs after each description written from a file, with the issue's number
+    #: and how many were written before: a test edits the body there to stand
+    #: for a person's edit made at the same time.
+    on_body: Callable[[int, int], None] | None = None
+    bodies_written: dict[int, int] = field(default_factory=dict)
 
     def add(
         self,
@@ -122,6 +130,8 @@ class FakeGitHub:
             if self._fails("label-create"):
                 return _done(argv, 1, stderr="HTTP 403: Must have admin rights")
             self.repo_labels.add(argv[3])
+            if "--description" in argv:
+                self.label_descriptions[argv[3]] = argv[argv.index("--description") + 1]
             return _done(argv)
         assert argv[1] == "issue", f"unexpected gh call: {argv}"
         verb, number = argv[2], int(argv[3])
@@ -135,9 +145,13 @@ class FakeGitHub:
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             record = {
                 "assignees": [{"login": a} for a in issue.assignees],
-                "labels": [{"name": n} for n in issue.labels],
+                "labels": [
+                    {"name": n, "description": self.label_descriptions.get(n, "")}
+                    for n in issue.labels
+                ],
                 "comments": list(issue.comments)[: self.view_comments],
                 "body": issue.body,
+                "state": issue.state,
             }
             fields = argv[argv.index("--json") + 1].split(",")
             return _done(argv, stdout=json.dumps({f: record[f] for f in fields}))
@@ -182,6 +196,8 @@ class FakeGitHub:
             issue.labels.append(name)
             return _done(argv)
         if "--remove-label" in argv:
+            if self._fails("remove-label-forbidden"):
+                return _done(argv, 1, stderr="HTTP 403: Resource not accessible by integration")
             if self._fails("remove-label"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             name = argv[argv.index("--remove-label") + 1]
@@ -192,6 +208,11 @@ class FakeGitHub:
             if self._fails("body"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             issue.body = Path(argv[argv.index("--body-file") + 1]).read_text(encoding="utf-8")
+            number = int(argv[3])
+            seen = self.bodies_written.get(number, 0)
+            self.bodies_written[number] = seen + 1
+            if self.on_body is not None:
+                self.on_body(number, seen)
             return _done(argv)
         raise AssertionError(f"unexpected gh issue edit: {argv}")
 

@@ -57,6 +57,26 @@ When each write fires — the claim at filing and at start-work, the same-instan
 back-off, the release on close — is ``_lib/instance_claims``'s, the lifecycle
 side of DEC-035.
 
+The owner summary (DEC-086, ADR-108 point 4)
+--------------------------------------------
+Where the topology records where owner summaries live, a summary of each issue's
+owner steers the listings, and never allows or refuses a write. It lives on a
+seat's label, or in a block of the description, in the region that held the
+mirror, which it replaces. :func:`read_summary` is the one reader of a summary,
+a pure function every reader calls, and answers a seat named, none, doubled or
+unreadable. The writes are built only here: :func:`seat_label_args` (a seat's
+label on an issue, and :func:`summary_label_writes`, which removes each other
+seat's label before it adds its own), :func:`seat_label_create_args` (the
+label's creation at setup, with its marker) and :func:`summary_body` (the
+block). A label is a seat's only where its name starts with
+:data:`SEAT_LABEL_PREFIX` and its description carries the seat's marker
+(:func:`seat_of_label`). Where summaries are kept no mirror is rendered.
+
+An end event, a release or an abandon, names the seat, its number and the
+clone's key of the claim it ends (:func:`end_fields`), read from the event that
+made that instance the owner. The fold still ends the claims of its number, so
+clones on older code and newer agree (ADR-108 point 3).
+
 A project with a topology of seats (ADR-041 point 7)
 ----------------------------------------------------
 In a project with a topology (DEC-059), every claim names the claimant's seat,
@@ -108,10 +128,12 @@ except ImportError:  # pragma: no cover
         gh_run = None  # type: ignore[assignment]
 try:
     from _lib import account_kind, audit_log, comment_log
+    from _lib.body_rules import lines_outside_fences
 except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
     import account_kind  # type: ignore[no-redef]
     import audit_log  # type: ignore[no-redef]
     import comment_log  # type: ignore[no-redef]
+    from body_rules import lines_outside_fences  # type: ignore[no-redef]
 
 
 # ---- vocabulary ---------------------------------------------------------
@@ -434,6 +456,18 @@ def _owning_events(events: list[OwnershipEvent]) -> dict[int, OwnershipEvent]:
     return owners
 
 
+def end_fields(resolution: OwnershipResolution, instance: int) -> dict[str, Any]:
+    """The fields an end event that ends ``instance``'s claim names: the seat,
+    its number and the clone's key of that claim, read from the event that made
+    ``instance`` the owner, its claim or the handoff to it (ADR-108 point 3).
+    Empty where that event names no seat, or the fold holds no such owner. The
+    fold ends the claims of an end event's number whatever it names."""
+    owner = _owning_events(list(resolution.events)).get(instance)
+    if owner is None or not owner.seat:
+        return {}
+    return {"seat": owner.seat, "seat_number": owner.seat_number, "clone": owner.clone}
+
+
 def judge_claim(
     instance: int, event: OwnershipEvent, holders: Mapping[str, Holder]
 ) -> ClaimJudgement:
@@ -715,6 +749,216 @@ def render_mirror_body(body: str, region: str) -> str:
         return _MIRROR_RE.sub(lambda _m: region, body)
     sep = "" if body.endswith("\n\n") else ("\n" if body.endswith("\n") else "\n\n")
     return f"{body}{sep}{region}\n"
+
+
+# ---- the owner summary (DEC-086, ADR-108 point 4) ---------------------------------
+
+#: Where summaries live, as the topology records it (DEC-086 point 2). Neither
+#: value is one the ownership selector takes (:data:`SUBSTRATES`), so the
+#: setting is never read as the place of the ownership marker.
+SUMMARY_SEAT_LABEL = "seat-label"
+SUMMARY_DESCRIPTION = "description"
+SUMMARY_PLACES = (SUMMARY_SEAT_LABEL, SUMMARY_DESCRIPTION)
+
+#: The prefix the capability reserves for a seat's label, and the marker its
+#: description carries. A label's name and description each fit GitHub's
+#: bounds for every seat's name, which is at most 40 characters.
+SEAT_LABEL_PREFIX = "seat:"
+_SEAT_MARKER = "(pkit:seat={seat})"
+
+#: How a summary reads (:func:`read_summary`).
+NAMED = "named"
+NO_OWNER = "none"
+DOUBLED = "doubled"
+UNREADABLE = "unreadable"
+
+#: The block's stamp, on a line of its own in the description's region.
+SUMMARY_PREFIX = "pkit:owner-summary"
+SUMMARY_VERSION = 1
+_SUMMARY_LINE = re.compile(r"<!--\s*pkit:owner-summary\b(?P<rest>.*?)-->")
+_SUMMARY_STAMP = re.compile(r"\s+v=(?P<v>[0-9]{1,6})(?:\s+seat=(?P<seat>[^\s>]*))?\s*")
+
+
+@dataclass(frozen=True)
+class Summary:
+    """What one issue's summary says (ADR-108 point 4): a seat named, none,
+    doubled, with the seats it names, or unreadable, where a seat's label or a
+    block names no seat of the run's topology, or a block cannot be parsed."""
+
+    reading: str
+    seats: tuple[str, ...] = ()
+
+    @property
+    def seat(self) -> str | None:
+        """The seat it names, where it names one alone."""
+        return self.seats[0] if self.reading == NAMED else None
+
+    def names(self, seat: str) -> bool:
+        """Whether it names ``seat``, alone or doubled."""
+        return self.reading in (NAMED, DOUBLED) and seat in self.seats
+
+    def holds(self) -> bool:
+        """Whether it can hold: it names one seat, or none."""
+        return self.reading in (NAMED, NO_OWNER)
+
+
+def seat_label_name(seat: str) -> str:
+    """The name of ``seat``'s label."""
+    return f"{SEAT_LABEL_PREFIX}{seat}"
+
+
+def seat_label_description(seat: str) -> str:
+    """The description of ``seat``'s label, which carries the seat's marker."""
+    return f"Owner summary of a pkit seat {_SEAT_MARKER.format(seat=seat)}"
+
+
+def _label_fields(label: Mapping[str, Any] | str) -> tuple[str, str]:
+    if isinstance(label, str):
+        return label, ""
+    return str(label.get("name") or ""), str(label.get("description") or "")
+
+
+def seat_of_label(label: Mapping[str, Any] | str) -> str | None:
+    """The seat whose label ``label`` is, or None: its name starts with the
+    reserved prefix and its description carries the seat's marker. A label
+    given by its name alone carries no description, so it is no seat's."""
+    name, description = _label_fields(label)
+    if not name.startswith(SEAT_LABEL_PREFIX):
+        return None
+    seat = name[len(SEAT_LABEL_PREFIX) :]
+    if not seat or _SEAT_MARKER.format(seat=seat) not in description:
+        return None
+    return seat
+
+
+def read_summary(
+    *,
+    labels: Iterable[Mapping[str, Any] | str],
+    body: str,
+    place: str,
+    seats: Iterable[str],
+) -> Summary:
+    """The summary an issue carries, under ``place``, the setting: the one
+    reader every reader of a summary calls (ADR-108 point 4). ``labels`` and
+    ``body`` are the issue's, as a listing or a read of one issue gives them,
+    and ``seats`` the names of the run's topology's seats. Reads no GitHub."""
+    known = frozenset(seats)
+    if place == SUMMARY_SEAT_LABEL:
+        named = tuple(dict.fromkeys(s for s in map(seat_of_label, labels) if s is not None))
+    elif place == SUMMARY_DESCRIPTION:
+        found = _blocks(body)
+        if any(seat is None for seat in found):
+            return Summary(UNREADABLE)
+        if len(found) > 1:
+            return Summary(DOUBLED, tuple(s for s in found if s))
+        named = tuple(s for s in found if s)
+    else:
+        return Summary(NO_OWNER)
+    if len(named) > 1:
+        return Summary(DOUBLED, named)
+    if not named:
+        return Summary(NO_OWNER)
+    if named[0] not in known:
+        return Summary(UNREADABLE, named)
+    return Summary(NAMED, named)
+
+
+def _blocks(body: str) -> list[str | None]:
+    """Each block's seat in ``body``, in order: a seat's name, ``""`` for a
+    block that names none, or None for a stamp that cannot be parsed."""
+    out: list[str | None] = []
+    for line in lines_outside_fences(body or ""):
+        match = _SUMMARY_LINE.fullmatch(line.strip())
+        if match is None:
+            continue
+        stamp = _SUMMARY_STAMP.fullmatch(match.group("rest"))
+        if stamp is None or int(stamp.group("v")) != SUMMARY_VERSION:
+            out.append(None)
+        else:
+            out.append(stamp.group("seat") or "")
+    return out
+
+
+def seat_label_args(*, issue_number: int | str, seat: str, remove: bool = False) -> list[str]:
+    """Construct the ``gh issue edit`` argv that adds ``seat``'s label to an
+    issue, or removes it (ADR-108 point 4): the summary's write under a seat's
+    label, and the seat's label a take writes on its state issue (point 7)."""
+    flag = "--remove-label" if remove else "--add-label"
+    return ["gh", "issue", "edit", str(issue_number), flag, seat_label_name(seat)]
+
+
+def seat_label_create_args(*, seat: str) -> list[str]:
+    """Construct the ``gh label create`` argv for ``seat``'s label, with its
+    marker: the setup's creation of it (DEC-086 point 4)."""
+    return [
+        "gh",
+        "label",
+        "create",
+        seat_label_name(seat),
+        "--description",
+        seat_label_description(seat),
+    ]
+
+
+def summary_label_writes(
+    *, issue_number: int | str, labels: Iterable[Mapping[str, Any] | str], seat: str | None
+) -> list[list[str]]:
+    """The writes that leave ``seat``'s label, or none where ``seat`` is None,
+    as the issue's summary, from ``labels``, the issue's as its read or its
+    listing's row shows them: the removal of each other seat's label first, and
+    then the addition of its own, where it is not there (ADR-108 point 4). Empty
+    where the labels already say so."""
+    present = [s for s in map(seat_of_label, labels) if s is not None]
+    writes = [
+        seat_label_args(issue_number=issue_number, seat=other, remove=True)
+        for other in dict.fromkeys(present)
+        if other != seat
+    ]
+    if seat is not None and seat not in present:
+        writes.append(seat_label_args(issue_number=issue_number, seat=seat))
+    return writes
+
+
+def summary_block(seat: str | None) -> str:
+    """The block that names ``seat`` as the owner, or none, in the region that
+    held the mirror (DEC-086 point 4)."""
+    stamp = (
+        f"<!-- {SUMMARY_PREFIX} v={SUMMARY_VERSION}" + (f" seat={seat}" if seat else "") + " -->"
+    )
+    said = f"**Owner:** the seat `{seat}`." if seat else "**Owner:** no seat owns this issue now."
+    note = "A summary for the listings: the issue's comments decide who owns it."
+    return f"{MIRROR_BEGIN}\n{stamp}\n> [!NOTE]\n> {said} {note}\n{MIRROR_END}"
+
+
+def summary_body(body: str, seat: str | None) -> str:
+    """``body`` with its block naming ``seat``, or none: the block's write
+    (ADR-108 point 4). The block takes the place of the first region, every
+    other region and every stray stamp leaves, so one block is left where two
+    were, and a body with no region gains one at its end, save that a body with
+    neither a region nor a stamp names no owner already, and is left as it is
+    by a clear. The caller writes the result only where it differs."""
+    body = body or ""
+    block = summary_block(seat)
+    token = "\x00pkit-owner-summary\x00"
+    placed = False
+
+    def first(_match: re.Match[str]) -> str:
+        nonlocal placed
+        if placed:
+            return ""
+        placed = True
+        return token
+
+    rest = _MIRROR_RE.sub(first, body)
+    lines = rest.split("\n")
+    kept = [line for line in lines if _SUMMARY_LINE.fullmatch(line.strip()) is None]
+    rest = "\n".join(kept)
+    if placed:
+        return rest.replace(token, block)
+    if seat is None and len(kept) == len(lines):
+        return body
+    sep = "" if not rest or rest.endswith("\n\n") else ("\n" if rest.endswith("\n") else "\n\n")
+    return f"{rest}{sep}{block}\n"
 
 
 # ---- selector resolution ------------------------------------------------
