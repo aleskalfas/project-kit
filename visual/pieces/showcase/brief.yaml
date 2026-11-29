@@ -193,8 +193,10 @@ pages:
         about: visual
         text: >-
           The page reads top to bottom in the lead's order: the commands first, across the
-          whole width, then the tree, then the legend that explains it, and the aside last
-          on its tinted ground with a bar, the mark of something beside the point.
+          whole width, then the tree, then the legend that explains it, and the aside last,
+          under the legend. It shares the surface every panel of the deck stands on, so its
+          ground does not set it apart; its bar along its left side, which no other panel
+          has, is the mark of something beside the point.
         principle:
           name: Without other cues the eye starts at the top left and reads in the direction of writing
           source: Cole Nussbaumer Knaflic, Storytelling with Data
@@ -202,7 +204,9 @@ pages:
         about: visual
         text: >-
           Commands and the tree in the code type, as a terminal prints them, at the
-          projector's 22 px; the legend and the aside in the body type.
+          projector's 21 px; the legend and the aside in the body type. The code type is
+          the body's own superfamily in monospace, so a command reads in the same voice as
+          the words beside it.
         principle:
           name: Texts of one kind share face, size and weight
           source: Robert Bringhurst, The Elements of Typographic Style
@@ -489,7 +493,7 @@ pages:
         about: visual
         text: >-
           The page takes the brand's projector type, read from across a room: the body at
-          24 px, the code a step under it, the lead at 30. pkit's names, a slot's and the
+          22 px, the code a pixel under it, the lead at 27. pkit's names, a slot's and the
           opening role's, are set in the code type, as pkit prints them, so the terminal's
           words look like the drawing's. A role's job is set in the body type, as the plain
           words it is. A capability's name is set in the strong type, the one bold level
@@ -535,9 +539,10 @@ pages:
           blocks are as tall as the opening one, and stand so that each arrow that can run
           level does. What it gives you stands the third step under the filling blocks, and
           the terminal's foot stands level with its last line's, so the two columns end
-          together. The frame takes no edge: one that a
-          projector keeps would have to hold 3:1, as a slot's outline does, and would then
-          vie with the slots it holds.
+          together. The frame takes the faint edge every panel of the deck
+          takes, the brand's line at its thin width: a projector washes the surface out,
+          and the edge keeps the frame's outline there, while it stays far fainter than the
+          slots' 3:1 outlines, so it does not vie with the slots it holds.
         principle:
           name: Space inside a group smaller than between groups, and few alignment edges shared across the page
           source: Robin Williams, The Non-Designer's Design Book; Josef Müller-Brockmann, Grid Systems in Graphic Design

@@ -2,7 +2,7 @@ pkit_schema: visual-communication:content
 schema_version: 1
 
 # The deck's pages, in the order of the talk. Its text comes from the talk's slides, cut to
-# what a slide holds under the neutral brand. The Czech file has the same ids.
+# what a slide holds under project-kit's brand. The Czech file has the same ids.
 slides:
   - id: fits
     layout: slide

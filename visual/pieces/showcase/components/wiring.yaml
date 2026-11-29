@@ -81,11 +81,13 @@ values:
   tray: "=@space.2"
 
 parts:
-  # The role's frame lies on the surface, with no edge: an edge legible on a projector
-  # would vie with the slots' outlines, so the frame holds its parts by its ground and by
-  # its narrow tray.
+  # The role's frame lies on the surface, edged as every panel of the deck is, with the
+  # brand's faint line at its thin width: a projector washes the surface's pale ground out,
+  # and the edge keeps the frame's outline, while it stays fainter than the slots' outlines
+  # it holds, so it does not vie with them. The frame holds its parts by that outline, its
+  # ground and its narrow tray.
   frame:
-    box: {fill: surface, rx: "=@space.1"}
+    box: {fill: surface, stroke: line, stroke-width: "=@stroke.thin", rx: "=@space.1"}
     width: "=frame-width"
     height: "=slots.bottom + tray"
   # The capability that opens the slots stands first, at the frame's top left, where the
