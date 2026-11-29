@@ -39,6 +39,7 @@ builds-on:
         needs:
           - Build my change with an agent that writes the change's code to my project's own conventions, read from wherever I keep them.
           - Decide each answer the change check did not ask of my change, named for me in the agent's hand-off, before anything writes it.
+          - Hold every change to my code to checks that tools run, such as a linter, a type checker and limits on size and complexity.
       - id: ACT-ai-agent
         name: AI agent
       - id: ACT-merge-authoriser
@@ -182,6 +183,7 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Actor:** [Developer](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-developer.md)
     - Build my change with an agent that writes the change's code to my project's own conventions, read from wherever I keep them.
     - Decide each answer the change check did not ask of my change, named for me in the agent's hand-off, before anything writes it.
+    - Hold every change to my code to checks that tools run, such as a linter, a type checker and limits on size and complexity.
   - **Actor:** [AI agent](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-ai-agent.md)
   - **Actor:** [Merge authoriser](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-merge-authoriser.md)
     - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.

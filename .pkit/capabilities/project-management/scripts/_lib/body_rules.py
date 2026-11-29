@@ -146,9 +146,17 @@ def lines_outside_fences(body: str) -> Iterator[str]:
     The lines of a fence never closed are read, so a fence this reader takes
     wrongly, such as one opened in a list item, hides no heading.
     """
+    for _index, line in numbered_lines_outside_fences(body):
+        yield line
+
+
+def numbered_lines_outside_fences(body: str) -> Iterator[tuple[int, str]]:
+    """The lines :func:`lines_outside_fences` gives, each with its index among
+    ``body.splitlines()``, in the same order: the lines of a fence never closed
+    come last."""
     fence = ""
-    held: list[str] = []
-    for line in body.splitlines():
+    held: list[tuple[int, str]] = []
+    for index, line in enumerate(body.splitlines()):
         match = _FENCE.match(line)
         if fence:
             if (
@@ -159,10 +167,10 @@ def lines_outside_fences(body: str) -> Iterator[str]:
             ):
                 fence, held = "", []
             else:
-                held.append(line)
+                held.append((index, line))
             continue
         if match and not (match.group(1)[0] == "`" and "`" in line[match.end() :]):
             fence = match.group(1)
             continue
-        yield line
+        yield index, line
     yield from held

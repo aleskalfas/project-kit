@@ -82,16 +82,17 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import axis_labels, body_sections, containment, default_branch, issue_list
+from _lib import axis_labels, body_sections, containment, default_branch, issue_list, wait_lines
 from _lib.gh import gh_run
 from _lib.lifecycle_inference import integration_slug
 from _lib.structural_type import infer_structural_type
 
 GhCall = Callable[..., "subprocess.CompletedProcess[str]"]
 
-#: The section that holds an issue's typed lines and its declaration, and their label.
-SECTION = "Dependencies"
-LABEL = "Blocked by"
+#: The section that holds an issue's typed lines and its declaration, and their label,
+#: as the section writer builds them (``_lib/wait_lines``).
+SECTION = wait_lines.SECTION
+LABEL = wait_lines.LABEL
 
 #: The forms a wait is found in (DEC-085 point 1).
 LINK = "link"
@@ -565,7 +566,7 @@ class Reader:
                     UNDECLARED,
                     (number,),
                     f"#{number} declares neither its waits nor that it waits for nothing "
-                    f"(`{LABEL}: nothing` in its `## {SECTION}` section)",
+                    f"(`{wait_lines.declaration_text()}` in its `## {SECTION}` section)",
                 ),
             )
         return Answer(
@@ -740,7 +741,8 @@ class Reader:
             how = (
                 f"link #{holder} as blocked by {reference}"
                 if selected == LINK
-                else f"write `{LABEL}: {reference}` in #{holder}'s `## {SECTION}` section"
+                else f"write `{wait_lines.typed_text(reference)}` in #{holder}'s "
+                f"`## {SECTION}` section"
             )
             _add(
                 findings,
@@ -950,6 +952,33 @@ class Reader:
                 if isinstance(number, int) and not isinstance(number, bool):
                     closing.add(number)
         return frozenset(closing)
+
+    # ---- reads the writer shares -----------------------------------------------
+
+    def record(self, number: int) -> containment.IssueRecord | containment.UnreadIssue:
+        """Issue ``number``'s record, read once a run through the containment seam."""
+        return self._record(number)
+
+    def links(self, number: int) -> Links:
+        """Issue ``number``'s links, read once a run, the failed read attributed."""
+        return self._links_of(number)
+
+    def owner_of(self, number: int, slug: str) -> int | str:
+        """The owner of integration branch ``slug`` above issue ``number``: the
+        topmost issue at or above it whose body names the branch, or why it cannot
+        be told."""
+        return self._owner(number, slug)
+
+    def kind(self, issue: dict[str, Any]) -> str | None:
+        """The structural type of an issue's record, as the capability tells it."""
+        return self._kind(issue)
+
+    def forget(self, number: int) -> None:
+        """Forget what this run read of issue ``number``'s record and links, after a
+        write to it."""
+        self._records.pop(number, None)
+        self._known.pop(number, None)
+        self._links.pop(number, None)
 
     # ---- reads -------------------------------------------------------------------
 

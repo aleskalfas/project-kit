@@ -37,6 +37,24 @@ asked at a terminal, or `--yes` on their word, refused off a terminal without
 it, and recorded in that audit comment. A move out of a pool, or within one,
 asks nothing.
 
+What the issue waits on ([project-management:DEC-085-issue-waits], [pkit:ADR-109]
+points 8 and 9) is written through the waits seam's writer, apart from any other
+edit: `--add-wait <N>` checks the wait and writes it, `--remove-wait <N>` removes
+one, and `--waits-on-nothing` writes the declaration that a Task waits for
+nothing, alone or with the removal of its last wait. The writer refuses a wait on
+the issue itself, on an issue that is no issue of this repository, or on its own
+ancestor, and, once the project turns the checks on, the removal of a Task's last
+wait without the declaration. The whole edit is checked before anything is
+written, so one refusal writes nothing of it; adds run before removals.
+
+A body edit writes the body as given. Each typed `Blocked by: #N` line it adds that
+the writer would refuse, or that lies in the form the project did not select, is
+reported, a line reworded reporting nothing anew. An edit that leaves a Task
+declaring neither a wait nor that it waits for nothing is a hard-reject finding
+once the project turns the checks on with `waits_checks` as the default branch holds
+it, and a warning before then; text that places a Task after an open issue no wait
+names, or cites a record its branch does not hold as accepted, is a warning.
+
 Refuses on hard-reject validation findings, and on any a schema declares
 bypassable-with-audit (no rule it checks is today); warns on warning-level
 findings. The `--force` flag is the operator override of either refusal
@@ -66,10 +84,11 @@ Exit codes:
   1  membership refusal / validation refusal / a milestone edit that would
      move the issue in the lifecycle or orphan its parent-ref / the clash
      guard refused an issue another instance owns / this clone's seat could
-     not be confirmed / a move into a pool off a terminal without --yes
+     not be confirmed / a move into a pool off a terminal without --yes / the
+     writer refused a wait or its removal
   2  usage error (issue not found; no mode specified; milestone matches no
      open milestone)
-  3  gh failure
+  3  gh failure, or a write of a wait failed or was cut short
 """  # noqa: E501 — a usage line is a command, kept whole
 
 from __future__ import annotations
@@ -100,8 +119,13 @@ from _lib import (
     pools,
     provenance,
     session_guard,
+    sync_switch,
     title_rules,
     use_case_citations,
+    wait_filing,
+    wait_writes,
+    waits,
+    waits_key,
 )
 from _lib import lifecycle_inference as infer
 from _lib.audit import audit_key
@@ -210,6 +234,38 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--add-wait",
+        type=int,
+        action="append",
+        default=None,
+        metavar="N",
+        help=(
+            "Write a wait of the issue on issue N through the waits writer (DEC-085): "
+            "checked, then written in the project's form. Repeat for more. Edits "
+            "waits only: no other change goes with it."
+        ),
+    )
+    parser.add_argument(
+        "--remove-wait",
+        type=int,
+        action="append",
+        default=None,
+        metavar="N",
+        help=(
+            "Remove the issue's wait on issue N through the waits writer. Repeat for "
+            "more. With the checks on, the removal of a Task's last wait carries "
+            "--waits-on-nothing."
+        ),
+    )
+    parser.add_argument(
+        "--waits-on-nothing",
+        action="store_true",
+        help=(
+            "Declare that the Task waits for nothing (DEC-085 point 6): alone, on a "
+            "Task with no wait, or with the removal of its last wait."
+        ),
+    )
+    parser.add_argument(
         "--reason",
         default=None,
         help=(
@@ -265,16 +321,26 @@ def main() -> int:
     args = parser.parse_args()
 
     milestone_requested = args.milestone is not None or args.clear_milestone
-    if (
-        args.body is None
-        and args.body_file is None
-        and args.append is None
-        and args.title is None
-        and not milestone_requested
-    ):
+    waits_requested = bool(args.add_wait or args.remove_wait or args.waits_on_nothing)
+    others_requested = (
+        args.body is not None
+        or args.body_file is not None
+        or args.append is not None
+        or args.title is not None
+        or milestone_requested
+    )
+    if not others_requested and not waits_requested:
         print(
             "error: nothing to edit. Pass --body, --body-file, --append, "
-            "--title, --milestone or --clear-milestone.",
+            "--title, --milestone, --clear-milestone, --add-wait, --remove-wait "
+            "or --waits-on-nothing.",
+            file=sys.stderr,
+        )
+        return 2
+    if waits_requested and others_requested:
+        print(
+            "error: --add-wait, --remove-wait and --waits-on-nothing edit the issue's "
+            "waits alone; make any other edit apart.",
             file=sys.stderr,
         )
         return 2
@@ -329,6 +395,17 @@ def main() -> int:
     issue = _gh_get_issue(args.issue_number, config)
     if issue is None:
         return 2
+
+    if waits_requested:
+        return _edit_waits(
+            args,
+            capability_root=capability_root,
+            config=config,
+            invoker=invoker,
+            issue_types=issue_types,
+            classification=classification,
+            title=str(issue.get("title", "")),
+        )
 
     current_title = str(issue.get("title", ""))
     # Work footer-free internally: strip any provenance region on read so
@@ -430,6 +507,9 @@ def main() -> int:
 
     # Validate the new state, scoped to the edited axes.
     findings: list[Finding] = []
+    # The records a body cites, looked up once for the check of the ids it cites and
+    # for the waits' hints.
+    cited_records = decision_ids.once()
     if title_changed or body_changed:
         findings = _validate(
             title=new_title,
@@ -445,8 +525,22 @@ def main() -> int:
             use_cases=use_case_citations.read_point if body_changed else None,
             # The records (DEC-010): asked of the backbone only for a body
             # edit whose body cites a decision id.
-            records=decision_ids.lookup if body_changed else None,
+            records=cited_records if body_changed else None,
         )
+        if body_changed:
+            # What the body's waits say (DEC-085, ADR-109 point 8): the typed lines
+            # it adds, its declaration, and its hints.
+            findings += _waits_findings(
+                args.issue_number,
+                before=current_body,
+                body=new_body,
+                title=new_title,
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                classification=classification,
+                records=cited_records,
+            )
         _print_findings(findings)
 
     has_hard_reject = any(f.severity == SEVERITY_HARD_REJECT for f in findings)
@@ -464,30 +558,9 @@ def main() -> int:
     # The clash guard (DEC-035 point 6), before anything is written: an edit of
     # an issue another instance owns is refused, unless a bypass posts its reason.
     # A seat is confirmed on its state issue first (DEC-059 point 6).
-    try:
-        clone = instance_claims.this_clone(
-            capability_root,
-            invoker.github_login,
-            config,
-            dry_run=args.dry_run,
-            login_cause=invoker.unresolved_cause,
-            credential=instance_claims.credential_of(invoker),
-        )
-    except instance_claims.Unconfirmed as exc:
-        return instance_claims.say_unconfirmed("edit-issue", args.issue_number, exc)
-    if clone is not None:
-        decision = instance_claims.guard(
-            args.issue_number,
-            clone,
-            config,
-            verb="edit-issue",
-            flag="--bypass-owner",
-            bypass=args.bypass_owner,
-            dry_run=args.dry_run,
-        )
-        instance_claims.say_guard(decision)
-        if decision.refused:
-            return 1
+    stop = _clash_guard(args, capability_root=capability_root, config=config, invoker=invoker)
+    if stop is not None:
+        return stop
 
     if args.dry_run:
         print("\n[dry-run] gh would be invoked; nothing written.")
@@ -542,6 +615,189 @@ def main() -> int:
 
     print(f"\n[ok] edited #{args.issue_number}.")
     return 0
+
+
+def _clash_guard(
+    args: argparse.Namespace, *, capability_root: Path, config: dict, invoker
+) -> int | None:
+    """The clash guard (DEC-035 point 6): the exit code where it refuses, None
+    where the edit goes on. A seat is confirmed on its state issue first (DEC-059
+    point 6)."""
+    try:
+        clone = instance_claims.this_clone(
+            capability_root,
+            invoker.github_login,
+            config,
+            dry_run=args.dry_run,
+            login_cause=invoker.unresolved_cause,
+            credential=instance_claims.credential_of(invoker),
+        )
+    except instance_claims.Unconfirmed as exc:
+        return instance_claims.say_unconfirmed("edit-issue", args.issue_number, exc)
+    if clone is not None:
+        decision = instance_claims.guard(
+            args.issue_number,
+            clone,
+            config,
+            verb="edit-issue",
+            flag="--bypass-owner",
+            bypass=args.bypass_owner,
+            dry_run=args.dry_run,
+        )
+        instance_claims.say_guard(decision)
+        if decision.refused:
+            return 1
+    return None
+
+
+# ---- waits (DEC-085, ADR-109) ---------------------------------------
+
+
+@dataclass(frozen=True)
+class WaitsRun:
+    """One run's reader, writer and key of waits."""
+
+    reader: waits.Reader
+    writer: wait_writes.Writer
+    key: waits_key.Key
+
+
+def _waits_run(
+    *,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+) -> WaitsRun:
+    """The reader and writer of waits, with the key as the copy at hand holds it:
+    an edit reads it without fetching (ADR-109 point 10)."""
+    substrate_map = axis_labels.load_substrate_map(capability_root)
+    selection = axis_labels.waits_selection(substrate_map)
+    key = waits_key.read(capability_root)
+    reader = waits.Reader(
+        config,
+        selection=selection,
+        issue_types=issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+    )
+    writer = wait_writes.Writer(
+        config,
+        reader=reader,
+        selection=selection,
+        key_on=key.on,
+        issue_types=issue_types,
+        capability_root=capability_root,
+    )
+    return WaitsRun(reader, writer, key)
+
+
+def _edit_waits(
+    args: argparse.Namespace,
+    *,
+    capability_root: Path,
+    config: dict,
+    invoker,
+    issue_types: dict,
+    classification: dict,
+    title: str,
+) -> int:
+    """Write and remove the issue's waits through the writer: the whole edit checked
+    before anything is written, so one refusal writes nothing of it; adds before
+    removals."""
+    run = _waits_run(
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+    )
+    number = args.issue_number
+    adds = list(dict.fromkeys(args.add_wait or ()))
+    removes = list(dict.fromkeys(args.remove_wait or ()))
+    print(f"edit-issue: #{number} {title}")
+    for awaited in adds:
+        print(f"  add wait:    #{awaited}")
+    for awaited in removes:
+        print(f"  remove wait: #{awaited}")
+    if args.waits_on_nothing:
+        print("  declare:     waits for nothing")
+    if run.key.unread:
+        print(
+            f"[warning] {run.key.said}; the edit goes on as with the checks off.", file=sys.stderr
+        )
+    refused = run.writer.refusals(
+        number, adds=adds, removes=removes, declaration=args.waits_on_nothing
+    )
+    if refused:
+        for why in refused:
+            print(f"[refused] {why}", file=sys.stderr)
+        print("[refused] nothing was written.", file=sys.stderr)
+        return 1
+    stop = _clash_guard(args, capability_root=capability_root, config=config, invoker=invoker)
+    if stop is not None:
+        return stop
+    if args.dry_run:
+        print("\n[dry-run] gh would be invoked; nothing written.")
+        return 0
+    if not args.yes and sys.stdin.isatty():
+        reply = input("Write the waits? [y/N] ").strip().lower()
+        if reply not in ("y", "yes"):
+            print("aborted.", file=sys.stderr)
+            return 0
+    results = [run.writer.add(number, awaited) for awaited in adds]
+    results += [
+        run.writer.remove(number, awaited, declaration=args.waits_on_nothing) for awaited in removes
+    ]
+    if args.waits_on_nothing and not removes:
+        results.append(run.writer.declare(number))
+    code = 0
+    for result in results:
+        tag = {
+            wait_writes.REFUSED: "[refused]",
+            wait_writes.FAILED: "[failed]",
+            wait_writes.CUT_SHORT: "[failed]",
+        }.get(result.outcome, "[ok]")
+        print(f"{tag} {result.detail}", file=sys.stderr if tag != "[ok]" else sys.stdout)
+        if result.outcome == wait_writes.REFUSED:
+            code = max(code, 1)
+        elif not result.ok:
+            code = 3
+    return code
+
+
+def _waits_findings(
+    issue_number: int,
+    *,
+    before: str,
+    body: str,
+    title: str,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+    records: decision_ids.Reader,
+) -> list[Finding]:
+    """What a body edit's waits report (``_lib/wait_filing``), as edit-issue's
+    findings."""
+    run = _waits_run(
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+    )
+    found = wait_filing.check(
+        wait_filing.Body(
+            body=body,
+            before=before,
+            issue=issue_number,
+            task=_is_task(title, issue_types, classification),
+        ),
+        writer=run.writer,
+        reader=run.reader,
+        key=run.key,
+        records=wait_filing.record_states(sync_switch.repo_root(capability_root), lookup=records),
+    )
+    return [Finding(severity, label, detail) for severity, label, detail in found]
 
 
 # ---- milestone move (#1049) -----------------------------------------
