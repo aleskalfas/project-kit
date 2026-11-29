@@ -8,10 +8,12 @@ provenance footer among it, as it read it.
 
 from __future__ import annotations
 
+import pytest
+
 from tests.in_process import load
 
-(wait_lines, waits, body_sections) = load(
-    "project-management", "wait_lines", "waits", "body_sections"
+(wait_lines, waits, body_sections, provenance) = load(
+    "project-management", "wait_lines", "waits", "body_sections", "provenance"
 )
 
 FOOTER = (
@@ -92,6 +94,29 @@ def test_a_body_with_no_section_gains_one_at_its_end_before_the_footer() -> None
     )
     footed = wait_lines.write("Feature: #5\n\n## What\n\nx" + FOOTER, _change(add_typed=(20,)))
     assert footed.endswith("## Dependencies\n\n- Blocked by: #20" + FOOTER)
+
+
+@pytest.mark.parametrize(
+    ("change", "line"),
+    [
+        ({"add_typed": (20,)}, wait_lines.typed_line(20)),
+        ({"declare": True}, wait_lines.declaration_line()),
+        ({"add_prose": (20,)}, wait_lines.prose_line(20)),
+    ],
+    ids=["typed", "declaration", "prose"],
+)
+def test_a_body_whose_lines_end_in_crlf_keeps_the_line_written_before_its_footer(
+    change, line: str
+) -> None:
+    # A body edited in GitHub's web editor ends its lines in `\r\n`: the footer is
+    # still found, so the section goes before it, and the stamp keeps the section.
+    body = ("Feature: #5\n\n## What\n\nx" + FOOTER).replace("\n", "\r\n")
+    written = wait_lines.write(body, _change(**change))
+    head, footer = written.split(provenance.MARKER_START)
+    assert line in head.splitlines() and "Dependencies" not in footer
+    stamped = provenance.stamp(written, provenance.Versions("1", "2", None))
+    assert line in stamped.splitlines()
+    assert stamped.count(provenance.MARKER_START) == 1
 
 
 def test_an_empty_section_takes_the_lines_apart_from_the_next_heading() -> None:

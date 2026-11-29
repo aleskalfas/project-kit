@@ -90,10 +90,7 @@ def write(body: str, change: Change) -> str:
     typed line of the issue, the same line of prose, or a declaration. New lines go
     after the last line of the first such section, and a body with no such section
     gains one at its end, before its provenance footer."""
-    head = provenance.strip_footer(body)
-    tail = body[len(head) :] if body.startswith(head) else ""
-    if not body.startswith(head):
-        head = body
+    head, tail = _split_footer(body)
     lines = head.splitlines()
     places = body_sections.locate(head, SECTION)
     dropped: set[int] = set()
@@ -128,6 +125,24 @@ def write(body: str, change: Change) -> str:
     if added:
         kept = _with_added(kept, lines, dropped, places, added)
     return "\n".join(kept) + tail
+
+
+def _split_footer(body: str) -> tuple[str, str]:
+    """``body`` cut where its provenance footer starts, or at its end where it has
+    none: the text before, blank lines at its end aside, and the rest, as it was
+    given. The cut falls at the
+    first line that is a sentinel, as ``provenance.strip_footer`` reads one, found
+    in the body itself, so a body whose lines end in ``\\r\\n`` keeps its footer
+    after the lines written."""
+    cut = len(body)
+    offset = 0
+    for line in body.splitlines(keepends=True):
+        if line.strip() in (provenance.MARKER_START, provenance.MARKER_END):
+            cut = offset
+            break
+        offset += len(line)
+    head = body[:cut].rstrip()
+    return head, body[len(head) :]
 
 
 def _new(numbers: tuple[int, ...]) -> list[int]:

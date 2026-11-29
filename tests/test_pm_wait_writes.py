@@ -397,3 +397,25 @@ def test_links_that_cannot_be_read_refuse_the_declaration(world) -> None:
     assert refused.outcome == wait_writes.REFUSED
     assert "#10's blocked-by links could not be read" in refused.detail
     assert world.writes == []
+
+
+@pytest.mark.parametrize(
+    ("selection", "line"),
+    [(TEXTUAL, wait_lines.typed_line(20)), (NATIVE, wait_lines.prose_line(20))],
+    ids=["textual", "native"],
+)
+def test_a_body_whose_lines_end_in_crlf_keeps_the_line_written(world, selection, line) -> None:
+    # A body edited in GitHub's web editor, its footer among it: the stamp the
+    # write carries never cuts the line it adds.
+    footer = (
+        "<!-- pkit-provenance:start -->\n\n---\n<sub>pkit</sub>\n<!-- pkit-provenance:end -->\n"
+    )
+    body = f"Feature: #5\n\n## What\n\nx\n\n{footer}".replace("\n", "\r\n")
+    task = Issue(10, body=body, parent=5)
+    world.add(task, Issue(20))
+    assert _writer(selection=selection).add(10, 20).outcome == wait_writes.WRITTEN
+    assert line in world.issues[10].body.splitlines()
+    world.writes.clear()
+    assert _writer(selection=selection).add(10, 20).outcome == wait_writes.ALREADY
+    assert world.writes == []
+
