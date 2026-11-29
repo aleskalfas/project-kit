@@ -37,14 +37,17 @@ a Task its account is assigned to, so only such a Task in Backlog may be its own
 
 Dependencies are prose
 ----------------------
-DEC-005 keeps dependencies as prose, in an optional ``## Dependencies`` section,
-and the typed ``Blocked by:`` line DEC-025 names is not built. :func:`dependencies`
-reads each ``#N`` the section names. It ignores what an HTML comment, a fenced
-code block or an inline code span holds, a reference to another repository's issue
-(``owner/repo#N``), an issue named only by its URL, and the Task itself. The pool
-is the repository's own (DEC-059, Implications), and DEC-025's open question 8
-leaves another repository's issues to a later record. A number that is no open
-issue, since it is closed, a pull request or not there, holds nothing back.
+Until a project turns the checks of [project-management:DEC-085-issue-waits] on,
+readiness is reckoned from the ``## Dependencies`` section, each open issue it
+names holding a Task back (its point 11). :func:`dependencies` reads the issues
+the section names through the capability's one section reader
+(``_lib/body_sections``, [pkit:ADR-109] point 7), which reads each ``#N`` save
+what an HTML comment, a fenced code block or an inline code span holds, a
+reference to another repository's issue (``owner/repo#N``), an issue named only
+by its URL, and the Task itself. The pool is the repository's own (DEC-059,
+Implications), and DEC-025's open question 8 leaves another repository's issues
+to a later record. A number that is no open issue, since it is closed, a pull
+request or not there, holds nothing back.
 
 The scope
 ---------
@@ -109,7 +112,6 @@ the worker takes it only where it could take that Task of its own choosing
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -118,16 +120,15 @@ from typing import Any
 from _lib import (
     axis_labels,
     board_status,
+    body_sections,
     classification_rules,
     instance_claims,
     issue_position,
-    provenance,
     state_issues,
     topology,
 )
 from _lib import instance_ownership as ownership
 from _lib import lifecycle_inference as infer
-from _lib.body_rules import lines_outside_fences
 from _lib.structural_type import infer_structural_type
 
 #: The fields of the one listing the pool reads: `id`, the issue's node id, joins
@@ -137,12 +138,10 @@ LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id"
 BACKLOG = "backlog"
 IN_PROGRESS = "in-progress"
 
-_HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
-_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-_CODE_SPAN = re.compile(r"(`+)(?:(?!\1).)+?\1")
-#: ``#N`` where no word character, slash or ampersand comes before it: ``a/b#12``
-#: names another repository's issue and ``&#12;`` is an HTML entity.
-_REFERENCE = re.compile(r"(?<![\w/&])#(\d{1,9})\b")
+#: The section that names a Task's dependencies, and the label of its typed
+#: lines (DEC-085 point 1).
+DEPENDENCIES = "Dependencies"
+BLOCKED_BY = "Blocked by"
 
 
 @dataclass(frozen=True)
@@ -309,7 +308,7 @@ def seat_scope(seat: instance_claims.Seat | None) -> topology.Scope | None:
     return None if seat is None else seat.scope
 
 
-# ---- dependencies (DEC-005) ------------------------------------------------
+# ---- dependencies (DEC-005, DEC-085 point 11) --------------------------------
 
 
 def dependencies(body: str, *, own: int | None = None) -> tuple[int, ...]:
@@ -317,21 +316,7 @@ def dependencies(body: str, *, own: int | None = None) -> tuple[int, ...]:
     the order they first appear, with ``own``, the Task's own number, left out.
 
     The module docstring lists what is read and what is ignored."""
-    text = _COMMENT.sub("", provenance.strip_footer(body or ""))
-    numbers: list[int] = []
-    inside = False
-    for line in lines_outside_fences(text):
-        heading = _HEADING.match(line)
-        if heading is not None and len(heading.group(1)) <= 2:
-            inside = len(heading.group(1)) == 2 and heading.group(2).lower() == "dependencies"
-            continue
-        if not inside:
-            continue
-        for match in _REFERENCE.finditer(_CODE_SPAN.sub("", line)):
-            number = int(match.group(1))
-            if number != own and number not in numbers:
-                numbers.append(number)
-    return tuple(numbers)
+    return body_sections.read(body, DEPENDENCIES, label=BLOCKED_BY, own=own).named
 
 
 # ---- the scope (DEC-059 point 7) ---------------------------------------------
