@@ -55,6 +55,13 @@ SCALE = 2.0
 #: the next line's strokes overlap the foot of the line above by 0.127 em (DEC-081, Context).
 TREE_STEP = 1.2727
 
+#: A closer step, at which the next line's strokes overlap the foot of the line above by 0.3
+#: em. A browser may draw a stroke's edges in the colour parts of its pixels, as Chrome does on
+#: Linux, and the next line's stroke then leaves a trace of the one above showing in half the
+#: columns where they meet: each meet still hides 12 pixels or more of a stroke's strong ink,
+#: and two meets more than the sliver, however a browser draws the edges.
+CLOSE_STEP = 1.1
+
 #: A tree drawn in text: each of its lines meets the next only where their strokes meet.
 TREE = (
     "root/",
@@ -546,21 +553,25 @@ def test_a_browser_a_draw_of_the_strokes_that_lies_elsewhere_than_the_page_draws
 ) -> None:
     """Each run of letters set apart a px wider moves the strokes after it along the line, so
     the draw of the strokes lies elsewhere than the page draws them, and the read finds no meet
-    (DEC-081 point 2)."""
-    assert through_a_browser(tmp_path, code_text("figure/tree", TREE)) == []
+    (DEC-081 point 2). The tree is set at `CLOSE_STEP`, so its lines lose more than the sliver
+    where the read finds no meet, whichever way the browser draws a stroke's edges."""
+    tree = code_text("figure/tree", TREE, step=CLOSE_STEP)
+    assert through_a_browser(tmp_path, tree) == []
     moved = viewing_browser.STROKES.replace(
         "held.textContent = letters;", "held.textContent = letters; held.style.marginRight = '1px';"
     )
     assert moved != viewing_browser.STROKES
     monkeypatch.setattr(viewing_browser, "STROKES", moved)
-    found = through_a_browser(tmp_path, code_text("figure/tree", TREE))
+    found = through_a_browser(tmp_path, tree)
     assert {text for text, *_ in found} >= set(TWO_STROKES_ON)
 
 
 @real_browser
 def test_a_browser_strokes_of_two_texts_that_meet_are_named(tmp_path: Path) -> None:
+    """The texts are set `CLOSE_STEP` apart, so the line above loses more than the sliver
+    whichever way the browser draws a stroke's edges."""
     upper = code_text("figure/upper", ["├ │ │"])
-    lower = code_text("figure/lower", ["│ │ │"], y=10 + TREE_STEP * SIZE)
+    lower = code_text("figure/lower", ["│ │ │"], y=10 + CLOSE_STEP * SIZE)
     assert through_a_browser(tmp_path, upper, lower) == [("├ │ │", COVERED, False)]
 
 
