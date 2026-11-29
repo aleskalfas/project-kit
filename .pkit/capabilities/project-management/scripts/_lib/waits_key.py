@@ -1,0 +1,126 @@
+"""The key that turns on the checks of an issue's waits, read as the default branch
+holds it ([pkit:ADR-109] point 10).
+
+[project-management:DEC-085-issue-waits] point 11 has a project turn on the checks
+that hold or refuse a Task by its waits with a key in this capability's project
+configuration: :data:`KEY`, ``true`` to turn them on. With the key absent, or
+``false``, they are off, and readiness is read from each Task's ``## Dependencies``
+section as before.
+
+:func:`read` is the one reader of the key. It reads the configuration at the commit
+the backbone resolves the default branch to (COR-054, ``_lib/default_branch``), from
+git objects, never from the working tree, so a change turns the checks on or off
+only once it merges, and no change turns off a check that judges it. Its three
+answers, from how the backbone resolves the branch (COR-054 points 2 and 4):
+
+- **resolved:** the key as the configuration at that commit holds it, off where
+  the key is absent
+- **no remote, and the branch before its first commit:** the branch holds nothing
+  yet, so the key is absent, and off
+- **unresolved,** or a configuration at that commit that cannot be parsed, or a
+  value of the key that is neither ``true`` nor ``false``: the key cannot be read,
+  and :attr:`Key.said` says why, with the fixes COR-054 point 4 names
+
+The waits seam never reads the key (ADR-109 point 6): its callers read it here and
+pass what it says into their own holding and refusing. A gate fetches the default
+branch before it reads the key, and refuses where it cannot read it; everything
+else reads the copy it has (ADR-109 point 10). The fetch is the gate's.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from _lib import backbone, default_branch, sync_switch
+
+#: The key in this capability's project configuration.
+KEY = "waits_checks"
+
+#: What a reading of the key says: the checks are on, off, or the key could not
+#: be read, which is neither.
+State = Literal["on", "off", "unread"]
+ON: State = "on"
+OFF: State = "off"
+UNREAD: State = "unread"
+
+#: The fixes COR-054 point 4 names for a default branch that resolves to no
+#: commit, as a reader of what the branch holds gives them.
+FIXES = (
+    "fetch the default branch from the project's remote, or declare its right name "
+    f"(`pkit config set {default_branch.BACKBONE_KEY} <name> --yes`)"
+)
+
+
+@dataclass(frozen=True)
+class Key:
+    """What one reading of the key says, and where it was read or why it could not
+    be, on one line."""
+
+    state: State
+    said: str
+
+    @property
+    def on(self) -> bool:
+        """Whether the checks are on. False for a key that could not be read too:
+        a caller that tells that case apart asks :attr:`unread`."""
+        return self.state == ON
+
+    @property
+    def unread(self) -> bool:
+        """Whether the key could not be read, so is neither on nor off."""
+        return self.state == UNREAD
+
+
+def state_in(config: Mapping[str, Any]) -> State:
+    """What the configuration ``config`` says of the key: on for ``true``, off for
+    ``false`` or no key, and unread for any other value. No I/O."""
+    value = config.get(KEY)
+    if value is None or value is False:
+        return OFF
+    return ON if value is True else UNREAD
+
+
+def read(
+    capability_root: Path,
+    *,
+    run: Callable[..., Any] = backbone.run,
+    git: sync_switch.Git | None = None,
+) -> Key:
+    """The key as the default branch holds it, read from git objects at the commit
+    the backbone resolves that branch to. Nothing is raised: a key that cannot be
+    read is :data:`UNREAD`, with why."""
+    try:
+        branch = default_branch.read(
+            cwd=sync_switch.repo_root(capability_root), run=run
+        ).default_branch
+    except default_branch.Unanswered as exc:
+        return Key(UNREAD, f"`{KEY}` could not be read: {exc}")
+    if branch.commit is None:
+        if branch.unborn:
+            return Key(
+                OFF,
+                f"the default branch `{branch.name}` has no commit yet, so it holds no "
+                f"`{KEY}`, and the checks are off",
+            )
+        problem = f": {branch.problem}" if branch.problem else ""
+        return Key(
+            UNREAD,
+            f"`{KEY}` could not be read: the default branch `{branch.name}` resolves to no "
+            f"commit{problem}; {FIXES} (COR-054 point 4)",
+        )
+    at = f"{branch.ref or branch.name} at {branch.commit[:7]}"
+    try:
+        held = sync_switch.config_of(sync_switch.text_at(capability_root, branch.commit, git=git))
+    except sync_switch.Unread as exc:
+        return Key(UNREAD, f"`{KEY}` could not be read at {at}: {exc}")
+    state = state_in(held)
+    if state == UNREAD:
+        return Key(
+            UNREAD,
+            f"`{KEY}` could not be read at {at}: it is {held.get(KEY)!r}, neither `true` "
+            "nor `false`",
+        )
+    return Key(state, f"`{KEY}` is {state}, as {at} holds it")

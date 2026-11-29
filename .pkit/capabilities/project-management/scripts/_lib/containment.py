@@ -517,7 +517,10 @@ class IssueRecord:
     ``issue`` holds the fields the pm scripts read off ``gh issue view --json``,
     in that shape: ``id`` (the issue's node id, by which its card on a board is
     found), ``title``, ``body``, ``labels`` (``{"name": …}`` objects), ``state``
-    (``OPEN`` / ``CLOSED``) and ``milestone``. ``parent`` is the issue's
+    (``OPEN`` / ``CLOSED``), ``stateReason`` (how it closed, as ``COMPLETED`` or
+    ``NOT_PLANNED``, ``None`` where the record says nothing) and ``milestone``;
+    and ``repository``, the ``owner/repo`` the record names as the issue's, or
+    ``None`` where it names none. ``parent`` is the issue's
     native parent, ``None`` when it has none (or when the instance's issue record
     does not carry the field); its ``repository`` is relative to the issue's own.
     """
@@ -532,11 +535,14 @@ class UnreadIssue:
 
     ``why`` is pm's reading of the failure; ``said`` is what ``gh`` printed for
     it (:class:`Said` — GitHub's error body, else gh's own stderr), quoted as
-    written, ``None`` when it printed nothing.
+    written, ``None`` when it printed nothing. ``not_issue`` is True where the
+    read answered and showed that the number names no issue of this
+    repository: a pull request, or an issue transferred elsewhere.
     """
 
     why: str
     said: Said | None = None
+    not_issue: bool = field(default=False, compare=False)
 
     @property
     def detail(self) -> str:
@@ -585,14 +591,15 @@ def read_issue_record(
     if not isinstance(record, dict):
         return UnreadIssue("gh's answer was not an issue's record")
     if "pull_request" in record:
-        return UnreadIssue(f"{name} is a pull request")
+        return UnreadIssue(f"{name} is a pull request", not_issue=True)
     number = record.get("number")
     if not isinstance(number, int) or isinstance(number, bool):
         return UnreadIssue("gh's answer was not an issue's record")
     if number != int(issue_number):
         return UnreadIssue(
             f"the record gh returned is #{number}'s, not {name}'s "
-            "(an issue transferred elsewhere, whose read was redirected)"
+            "(an issue transferred elsewhere, whose read was redirected)",
+            not_issue=True,
         )
     labels = [
         {"name": str(label.get("name", "")) if isinstance(label, dict) else str(label)}
@@ -604,7 +611,9 @@ def read_issue_record(
         "body": str(record.get("body") or ""),
         "labels": labels,
         "state": str(record.get("state") or "").upper(),
+        "stateReason": str(record["state_reason"]).upper() if record.get("state_reason") else None,
         "milestone": record.get("milestone"),
+        "repository": _url_repository(str(record.get("repository_url") or "")),
     }
     parent = _parse_native_parent(
         str(record.get("parent_issue_url") or ""), str(record.get("repository_url") or "")
