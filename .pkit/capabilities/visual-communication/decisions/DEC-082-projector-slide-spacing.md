@@ -1,7 +1,7 @@
 ---
 id: DEC-082
 title: A brand sets the margin at a slide's top and foot, and the neutral brand halves it on a projector
-status: proposed
+status: accepted
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
