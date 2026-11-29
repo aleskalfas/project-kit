@@ -1522,8 +1522,13 @@ UNDER_THE_HACEK = 0.53
 
 #: The edge control's em, and the command's text floor, which the ems of the háček plant and
 #: the dot plant take, in device pixels (DEC-037 point 5, DEC-015 point 5, DEC-054 point 4).
-#: The outputs page states the first, and a test holds the second to the viewing step's.
-CONTROL_EM = 40
+#: The outputs page states the first, and a test holds the second to the viewing step's. At
+#: the control's em, the last device row of its descenders holds less strong ink than the
+#: sliver in every key and forced palette, as Chrome draws it on macOS and on Linux, so a box
+#: that hides that row whole leaves the control unnamed, wherever its edge falls. Chrome on
+#: Linux fills that row with more strong ink than the sliver below an em of 42.69, and Chrome
+#: on macOS, in its dark palettes, from 43 (project-kit#3279).
+CONTROL_EM = 42.8
 TEXT_FLOOR = 10
 
 #: The fill of the planted file's boxes, opaque in every key, and of its translucent one.
