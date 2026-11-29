@@ -31,6 +31,8 @@ pkit:
         - project-management:DEC-076
         - project-management:DEC-081#3
         - project-management:DEC-081#4
+        - project-management:DEC-085#8
+        - project-management:DEC-085#11
       artefact:
         - TERM-topology
         - TERM-seat
@@ -308,7 +310,9 @@ Defined in [TERM-ready-task](../glossary.md#term-ready-task--ready-task).
 
 **Why:** An agent that builds needs work that no other agent holds, and whose prerequisites are done. A [Task](../glossary.md#term-task--task) that meets both is ready, and the [seats](../glossary.md#term-seat--seat) that build take their work from the ready Tasks ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)).
 
-A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, and that nothing it comes after holds back (DEC-059 point 7). With the checks of waits off, its `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue). With them on, no [wait](../glossary.md#term-wait--wait) of its own or of an ancestor's is open (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)). Its waits must also be read in full, and it must declare them or that it waits for nothing.
+A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, and that nothing it comes after holds back (DEC-059 point 7). With the checks of waits off, its `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue). With them on, no [wait](../glossary.md#term-wait--wait) of its own or of an ancestor's is open (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+
+With the checks on, its waits must also be read in full, and it must declare them or that it waits for nothing. Otherwise nothing shows that what it comes after has landed, so it is held back (DEC-085 point 8).
 
 In a [project](../../core/glossary.md#term-project--project) with a [topology](../glossary.md#term-topology--topology), a Task In Progress whose [ownership](../glossary.md#term-ownership--ownership) no longer counts is ready too ([DEC-059 point 9](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). Where the topology declares no [pool](../glossary.md#term-pool--pool), every seat shares the ready Tasks.
 

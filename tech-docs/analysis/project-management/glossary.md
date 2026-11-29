@@ -601,7 +601,7 @@ TERM-ready-task:
   name: ready Task
   noun-forms: [ready Tasks]
   status: active
-  definition: "issue for one unit of work, in Backlog with no owner and no open dependency, or In Progress under an ownership that no longer counts"
+  definition: "issue for one unit of work, in Backlog with no owner, held back by nothing it follows, or In Progress whose ownership no longer counts"
   pkit:
     friction:
       anchors:
@@ -1120,7 +1120,7 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation
 **Distinctions:**
 
 - **Wait:** the recorded relation itself. A hint of a wait is never counted as one, and holds no [Task](#term-task--task) back (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and 7).
-- **A record the Task's own change carries:** a record whose file the Task's own branch changes. It is no hint of a wait, and a superseded record is one (DEC-085 point 7).
+- **A record the Task's own change carries:** a record whose file the Task's own branch changes. It is no hint of a wait, while a superseded record is a hint of a wait (DEC-085 point 7).
 - **A decision id no record holds:** an id the body cites that no [decision record](../core/glossary.md#term-decision-record--decision-record) holds at all, which the check of the ids a body cites reports ([DEC-010](../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)). A hint of a wait cites a record that exists, though not as accepted on the branch the Task's [change](../core/glossary.md#term-change--change) merges into.
 
 ## TERM-instance — instance
@@ -1326,7 +1326,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#ready-task).
 
 **Distinctions:**
 
-- **A Task in Backlog:** scheduled, yet not ready while an [instance](#term-instance--instance) owns it or its dependencies name an open [issue](#term-issue--issue). With the checks of waits on, an open [wait](#term-wait--wait) of its own or of an ancestor's holds it back too. A [Task](#term-task--task) in Backlog that a worker's own instance owns comes first for that worker (`next-task.py`).
+- **A Task in Backlog:** scheduled, yet not ready while an [instance](#term-instance--instance) owns it or what it comes after holds it back. With the checks of waits off, that is an open [issue](#term-issue--issue) its dependencies name. With them on, it is an open [wait](#term-wait--wait) of its own or of an ancestor's, or waits not read in full or not declared. A [Task](#term-task--task) in Backlog that a worker's own instance owns comes first for that worker (`next-task.py`).
 - **The shared pool:** the ready Tasks every [seat](#term-seat--seat) shares where the [topology](#term-topology--topology) declares no [pool](#term-pool--pool) ([DEC-059 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)). Where it declares pools, a seat takes only the ready Tasks of its pools ([DEC-061 point 5](../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
 ## TERM-recorded-session — recorded session

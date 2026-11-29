@@ -30,7 +30,6 @@ pkit:
         - project-management:DEC-005
         - project-management:DEC-012
         - project-management:DEC-018
-        - project-management:DEC-025
         - project-management:DEC-035#3
         - project-management:DEC-059#1
         - project-management:DEC-059#2
@@ -45,6 +44,8 @@ pkit:
         - project-management:DEC-061#6
         - project-management:DEC-061#10
         - project-management:DEC-081#3
+        - project-management:DEC-085#1
+        - project-management:DEC-085#6
         - COR-013
         - COR-017
         - COR-024

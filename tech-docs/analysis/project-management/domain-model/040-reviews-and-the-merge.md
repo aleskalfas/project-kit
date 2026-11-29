@@ -20,6 +20,8 @@ pkit:
         - project-management:DEC-055#3
         - project-management:DEC-056
         - project-management:DEC-069
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
       artefact:
         - TERM-verdict
         - TERM-required-reviewer

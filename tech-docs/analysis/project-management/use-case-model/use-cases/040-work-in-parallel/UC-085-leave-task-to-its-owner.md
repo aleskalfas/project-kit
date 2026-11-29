@@ -29,6 +29,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/done-work.py
         - .pkit/capabilities/project-management/scripts/edit-issue.py
         - .pkit/capabilities/project-management/scripts/move-issue.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
       record:
         - project-management:DEC-035
         - project-management:DEC-035#3
