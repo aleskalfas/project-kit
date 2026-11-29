@@ -1,8 +1,8 @@
 ---
 rule-set: OPS
 loaded: true
-budget: 2371
-version: 8.0.0
+budget: 2663
+version: 9.0.0
 rules:
   RS-OPS-001:
     status: accepted
@@ -108,10 +108,16 @@ rules:
         unanchored-because: "A rule about how an agent talks with the person; no record or file carries it out."
   RS-OPS-018:
     status: accepted
-    origin: {date: 2026-06-14, by: "Aleš Kalfas", why: "A reader should learn what a reference says from the sentence, not by chasing a bare code (project-kit#13)."}
+    origin: {date: 2026-11-29, by: "Aleš Kalfas", why: "A reader should learn what a reference says from the sentence, not by chasing a bare code (project-kit#13). An issue's or a pull request's number tells the person no more than a record's, and a run of numbers tells them nothing about the work (project-kit#3590)."}
     pkit:
       friction:
-        unanchored-because: "A rule about how an agent words a reference to a rule, record or section; no record or file carries it out."
+        unanchored-because: "A rule about how an agent words a reference to anything with an identifier; no record or file carries it out."
+  RS-OPS-025:
+    status: accepted
+    origin: {date: 2026-11-29, by: "Aleš Kalfas", why: "A user who must decode an agent's terms, or picture a proposal from its rules alone, follows the work less well and decides with less to go on, and agents had to be asked for plain words and examples again in session after session (project-kit#3590)."}
+    pkit:
+      friction:
+        unanchored-because: "A rule about how an agent talks with the person; no record or file carries it out."
   RS-OPS-019:
     status: accepted
     origin: {decision: COR-039}
@@ -230,7 +236,11 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### RS-OPS-018 — Reference by meaning, then identifier
 
-**Reference by meaning, then identifier.** Say in plain words what a rule, record or section says, then give its identifier in brackets, as in "a Task must have a parent (DEC-005 P2.1)"; never a bare code, and no glyph such as § (project-kit#13).
+**Reference by meaning, then identifier.** Where a person will read what you write, say what each rule, record, issue, pull request, commit or other thing known by a code says or is, then give its code in brackets: "closed the login timeout fix (#214) and the retry limit (#215)", not "closed #214, #215". Use its title, looked up if need be, or a short plain summary. Once named, a short name may stand for it, never the code alone. A code in brackets that cites where a statement comes from meets this rule, and text a tool reads, such as a command, a branch name, a closing keyword or data, keeps the form the tool needs. Use no glyph such as § (project-kit#13; project-kit#3590).
+
+### RS-OPS-025 — Speak in the user's words, and walk a choice through an example
+
+**Speak in the user's words, and walk a choice through an example.** Write to the user in plain words, without jargon: replace a term of the project's own, a code or a name you made up that they have not used in this conversation, or say in a few words what it means where it first appears. When you put a choice to them or explain how a proposal would work, walk one concrete case through it, as in "say an upload fails: with A, the tool tries once more, then stops and names the file; with B, it skips the file and lists it at the end". Keep it short: put the question or the result first, give each point a sentence and at most one example, and leave the rest out until the user asks for it. Where they must accept a text word for word, show it unchanged, after that short version. Before you send, reread it as someone who has followed the conversation but seen none of the files or output you worked from. An agent whose words reach the user only through another agent leaves this rule to that agent (project-kit#3590).
 
 ## Working across repositories
 
