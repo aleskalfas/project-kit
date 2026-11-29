@@ -228,6 +228,16 @@ def test_a_body_write_that_fails_writes_nothing_more(world) -> None:
     assert written.left == ("#10's body", "the link to #20")
 
 
+def test_links_that_cannot_be_read_never_read_as_the_link_being_there(world) -> None:
+    # With the key on the body has nothing to change, so only the link write shows
+    # that the writer took the failed read for no link and tried it.
+    world.add(_task(10, deps=""), Issue(20))
+    world.links_fail.add(10)
+    written = _writer(key_on=True).add(10, 20)
+    assert written.outcome == wait_writes.WRITTEN
+    assert world.writes == [("link", 10, 20)]
+
+
 # ---- removing ----------------------------------------------------------------------
 
 
@@ -295,6 +305,79 @@ def test_across_an_edge_the_owners_link_goes_before_the_awaited_issues(world) ->
     assert world.writes == [("unlink", 10, 7), ("unlink", 10, 30)]
 
 
+@pytest.mark.parametrize(
+    ("key_on", "deps"),
+    [(True, ""), (False, wait_lines.prose_line(20))],
+    ids=["key-on-links-alone", "key-off-with-prose"],
+)
+def test_links_that_cannot_be_read_refuse_the_removal_and_leave_the_link(
+    world, key_on: bool, deps: str
+) -> None:
+    # With the key on no line of prose names the wait, so the link is its only
+    # record: a failed read of the links never reads as the wait being gone.
+    world.add(_task(10, deps=deps, blocked_by=[20]), Issue(20))
+    world.links_fail.add(10)
+    removed = _writer(key_on=key_on).remove(10, 20, declaration=True)
+    assert removed.outcome == wait_writes.REFUSED and not removed.ok
+    assert "#10's blocked-by links could not be read" in removed.detail
+    assert "nothing was written" in removed.detail
+    assert world.writes == []
+    assert world.issues[10].blocked_by == [20]
+
+
+def test_an_awaited_record_that_cannot_be_read_refuses_the_removal(world) -> None:
+    # Unread, the record cannot tell whether the wait has an owner's link too.
+    world.add(_task(10, deps="", blocked_by=[20]), Issue(20))
+    world.unreadable.add(20)
+    removed = _writer().remove(10, 20)
+    assert removed.outcome == wait_writes.REFUSED
+    assert "#20's record could not be read" in removed.detail
+    assert world.writes == []
+
+
+def test_an_owner_that_cannot_be_told_refuses_the_removal(world) -> None:
+    world.add(
+        Issue(
+            30,
+            body="Integration: integration/big\nFeature: #7\n",
+            parent=7,
+            parent_repo="other/repo",
+        ),
+        _task(10, deps="", parent=6, blocked_by=[30]),
+    )
+    removed = _writer().remove(10, 30)
+    assert removed.outcome == wait_writes.REFUSED
+    assert "the owner of `integration/big`" in removed.detail
+    assert world.writes == []
+    assert world.issues[10].blocked_by == [30]
+
+
+def test_in_the_typed_form_unread_links_leave_the_last_wait_to_the_declaration(world) -> None:
+    world.add(_task(10, deps="- Blocked by: #20, which decides"), Issue(20))
+    world.links_fail.add(10)
+    refused = _writer(selection=TEXTUAL, key_on=True).remove(10, 20)
+    assert refused.outcome == wait_writes.REFUSED
+    assert "#10's blocked-by links could not be read" in refused.detail
+    assert world.writes == []
+    removed = _writer(selection=TEXTUAL, key_on=True).remove(10, 20, declaration=True)
+    assert removed.outcome == wait_writes.REMOVED
+    section = _section(world, 10)
+    assert section.typed == () and len(section.declarations) == 1
+
+
+@pytest.mark.parametrize("selection", [NATIVE, TEXTUAL], ids=["native", "textual"])
+def test_an_end_that_cannot_be_told_keeps_the_declaration_passed(world, selection) -> None:
+    # #20 is closed with no word of how, so its end cannot be told: that leaves the
+    # list of #10's waits whole, and the declaration passed is written.
+    native = selection is NATIVE
+    deps = "" if native else "- Blocked by: #20, which decides"
+    world.add(_task(10, deps=deps, blocked_by=[20] if native else []), Issue(20, state="closed"))
+    removed = _writer(selection=selection, key_on=True).remove(10, 20, declaration=True)
+    assert removed.outcome == wait_writes.REMOVED
+    assert "declares that it waits for nothing" in removed.detail
+    assert len(_section(world, 10).declarations) == 1
+
+
 # ---- declaring ---------------------------------------------------------------------
 
 
@@ -305,3 +388,12 @@ def test_the_declaration_is_written_only_on_an_issue_with_no_wait(world) -> None
     refused = _writer().declare(11)
     assert refused.outcome == wait_writes.REFUSED
     assert "do not stand together" in refused.detail
+
+
+def test_links_that_cannot_be_read_refuse_the_declaration(world) -> None:
+    world.add(_task(10, deps=""), Issue(20))
+    world.links_fail.add(10)
+    refused = _writer().declare(10)
+    assert refused.outcome == wait_writes.REFUSED
+    assert "#10's blocked-by links could not be read" in refused.detail
+    assert world.writes == []

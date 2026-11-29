@@ -776,9 +776,10 @@ def test_gh_comment_call_sites_thread_config() -> None:
 # --- the issue's waits (DEC-085, ADR-109 points 8 and 9) ----------------------------
 
 
-def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None):
+def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None, links_fail=()):
     """Run edit-issue on #10, a Task under Feature #5, with GitHub as the waits seam
-    reads and writes it; returns (rc, the World)."""
+    reads and writes it, the blocked-by links of each issue in ``links_fail``
+    unreadable; returns (rc, the World)."""
     from types import SimpleNamespace
 
     from tests.pm_waits_world import Issue, World
@@ -790,6 +791,7 @@ def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=Non
         Issue(20),
         Issue(21),
     )
+    world.links_fail.update(links_fail)
     for module in (ei.waits, ei.waits.containment, ei.wait_writes, ei.wait_writes.wait_links):
         monkeypatch.setattr(module, "_gh_call", world)
     monkeypatch.setattr(ei.waits, "_default_branch", lambda config: "main")
@@ -855,6 +857,27 @@ def test_with_the_key_on_the_last_wait_goes_only_with_the_declaration(
     assert rc == 0
     assert world.writes == [("body", 10), ("unlink", 10, 20)]
     assert "- Blocked by: nothing" in world.issues[10].body
+
+
+def test_a_removal_whose_links_cannot_be_read_is_refused_not_reported_done(
+    ei, monkeypatch, capsys
+) -> None:
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--remove-wait", "20", "--waits-on-nothing"],
+        key="on",
+        issue=task,
+        links_fail={10},
+    )
+    out = capsys.readouterr()
+    assert rc == 1 and world.writes == []
+    assert world.issues[10].blocked_by == [20]
+    assert "[refused]" in out.err and "#10's blocked-by links could not be read" in out.err
+    assert "does not wait on" not in out.out + out.err
 
 
 def test_waits_are_edited_apart_from_any_other_edit(ei, monkeypatch, capsys) -> None:

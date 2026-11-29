@@ -23,6 +23,12 @@ A read a check needs that fails refuses the wait, and the refusal says which rea
 failed and why, naming no cause the read did not establish (ADR-109 point 5). The
 check for a loop of waits reads every issue, and comes with the graph.
 
+A removal reads too: the awaited issue's record, which tells whether the wait
+crosses an integration branch's edge, and, in the native form, the waiting issue's
+links. Where a read it needs fails, it refuses and writes nothing, so it never
+reports a wait gone that it could not see. Where only the list of the Task's other
+waits is not whole, the declaration its caller passes says that the wait is the last.
+
 The order of the writes
 -----------------------
 In the native form the body is written before the link, so a write cut short
@@ -265,9 +271,24 @@ class Writer:
             return self._said(
                 FAILED, waiting, awaited, f"#{waiting}'s record could not be read ({record.detail})"
             )
-        targets = self._targets(record, awaited)
+        targets = self._removal_targets(record, awaited)
         if isinstance(targets, str):
-            targets = (awaited,)
+            return self._said(
+                REFUSED,
+                waiting,
+                awaited,
+                f"the removal is refused: which links #{waiting}'s wait on #{awaited} has could "
+                f"not be told, since {targets}; nothing was written, so retry",
+            )
+        unlisted = self._unlisted(waiting)
+        if unlisted is not None and not self.textual:
+            return self._said(
+                REFUSED,
+                waiting,
+                awaited,
+                f"the removal is refused: whether #{waiting} waits on #{awaited} could not be "
+                f"told, since {unlisted}; nothing was written, so retry",
+            )
         answer = self._reader.read(waiting, own_only=True)
         body = str(record.issue.get("body") or "")
         recorded = [wait for wait in answer.own_waits if wait.awaited in targets]
@@ -276,16 +297,14 @@ class Writer:
         if not recorded and not has_prose:
             return self._said(ALREADY, waiting, awaited, f"#{waiting} does not wait on #{awaited}")
         remaining = [wait for wait in answer.own_waits if wait.awaited not in targets]
-        last = not remaining and answer.own.whole
         if self._key_on and not declaration and not remaining:
-            if not answer.own.whole:
-                cause = "; ".join(answer.own.reasons)
+            if unlisted is not None:
                 return self._said(
                     REFUSED,
                     waiting,
                     awaited,
                     f"whether #{awaited} is #{waiting}'s last own wait could not be told "
-                    f"({cause}); with the checks on, pass the declaration that #{waiting} "
+                    f"({unlisted}); with the checks on, pass the declaration that #{waiting} "
                     "waits for nothing with the removal, or retry",
                 )
             return self._said(
@@ -296,7 +315,9 @@ class Writer:
                 "declares its waits or that it waits for nothing: pass the declaration "
                 f"(`{wait_lines.declaration_text()}`) with the removal",
             )
-        declare = declaration and last
+        # Where the list of its waits is not whole, the declaration the caller passes
+        # says that the wait is the last, as the refusal above asks of it.
+        declare = declaration and not remaining
         steps: list[str] = []
         done: list[str] = []
         if self.textual:
@@ -412,6 +433,27 @@ class Writer:
 
     def _targets(self, record: containment.IssueRecord, awaited: int) -> tuple[int, ...] | str:
         return self.targets_for(str(record.issue.get("body") or ""), awaited)
+
+    def _removal_targets(
+        self, record: containment.IssueRecord, awaited: int
+    ) -> tuple[int, ...] | str:
+        """The issues a removal of a wait on issue ``awaited`` takes the wait off, or
+        why they cannot be told. An awaited record that could not be read cannot
+        tell whether the wait crosses an integration branch's edge, so it leaves
+        them untold, where the checks of an added wait refuse it first."""
+        known = self._reader.record(awaited)
+        if isinstance(known, containment.UnreadIssue) and not known.not_issue:
+            return f"#{awaited}'s record could not be read ({known.detail})"
+        return self._targets(record, awaited)
+
+    def _unlisted(self, waiting: int) -> str | None:
+        """Why issue ``waiting``'s own waits cannot be listed whole, or None where they
+        can: its blocked-by links could not be read, and the tracker was not
+        established to have none."""
+        links = self._reader.links(waiting)
+        if links.status == waits.FAILED:
+            return f"#{waiting}'s blocked-by links could not be read: {links.why}"
+        return None
 
     def _linked(self, waiting: int, record: containment.IssueRecord) -> set[int]:
         """The issues of this repository issue ``waiting`` is linked as blocked by,
