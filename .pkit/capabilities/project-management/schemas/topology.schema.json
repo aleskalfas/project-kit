@@ -29,6 +29,11 @@
           "type": "string",
           "enum": ["tolerant"],
           "description": "The mode in which a seat is released (DEC-059 point 5). `tolerant`, the default and the only mode built: a seat stays taken until its clone releases it, or until a release by force."
+        },
+        "owner_summary": {
+          "type": "string",
+          "enum": ["seat-label", "description"],
+          "description": "Optional. Where owner summaries live (DEC-086 point 2): on a label for each seat (`seat-label`), or in a block of each issue's description (`description`). pkit then writes a summary of each issue's owner at each change of owner, which the listings read in the one call that lists the issues; no summary allows or refuses a write. `pkit pm create-seats --owner-summaries` tries the seats' labels and records it. Absent: pkit writes no summary, and the listings fold each issue's comments. Code that does not know the key takes no work from a topology that records it (DEC-061 point 9)."
         }
       }
     },
