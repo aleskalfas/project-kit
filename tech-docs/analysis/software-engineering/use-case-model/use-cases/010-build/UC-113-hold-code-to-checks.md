@@ -75,7 +75,7 @@ pkit:
 
 ## Open for the design
 
-What the developer needs here that no accepted record decides yet. #3630 and #3632 plan the records that decide each. Once those records are accepted, this use case anchors them, and its steps describe what they decide.
+What the developer needs here that no accepted decision record decides yet. #3630 and #3632 plan the records that decide each. Once those records are accepted, this use case anchors them, and its steps describe what they decide.
 
 - **Checks the system ships.** software-engineering ships no check of code. A project's code meets a linter, a formatter, a type checker or a limit only where the project sets each up itself.
 - **A capability for each language.** The tools, their settings and their numbers for a language would come in a capability of their own, such as `software-engineering-python` (#2658).
