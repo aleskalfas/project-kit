@@ -1,7 +1,7 @@
 ---
 id: COR-075
 title: A running agent is told what its overlay names for it, and every part reads one text for each value
-status: proposed
+status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
