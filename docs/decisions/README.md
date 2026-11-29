@@ -309,7 +309,7 @@ $ pkit decisions check-diff 2>/dev/null
     PRJ-001 (`.pkit/decisions/project/PRJ-001-squash-merge.md`): point 2 (The pull request title becomes the message) removed and point 3 (The pull request title becomes the message) added
 $ echo '## Amendment (2026-11-02)' >> .pkit/decisions/project/PRJ-001-squash-merge.md
 $ pkit decisions validate
-  Validated 1 decision record(s) and 24 rule(s). No id collisions found.
+  Validated 1 decision record(s) and 25 rule(s). No id collisions found.
   1 warning(s) of revision narration, which do not fail the check (.pkit/decisions/README.md, "Refining an accepted record"):
     .pkit/decisions/project/PRJ-001-squash-merge.md:30
       → amendment heading "## Amendment (2026-11-02)" — a record states what is true; git history is its change log.
