@@ -61,7 +61,10 @@ One issue's links are read through REST, a hundred a page, every page. Where man
 issues are read, their links come in the listing of issues that lists them
 (:func:`list_issues`), the first 50 and their count, and :meth:`Reader.prime` takes
 from each row the links it carries whole; an issue with more is read alone. Read
-either way, one issue gives the same answer (ADR-109 point 4).
+either way, one issue gives the same answer (ADR-109 point 4). `gh issue list` has
+no field for links, so that listing is the one read of issues made through GraphQL
+(``issue_list.list_issue_nodes``), with each issue's ``blockedBy`` connection in its
+selection.
 
 A read of links that fails is attributed by asking the tracker's GraphQL schema
 whether its issue type has a ``blockedBy`` field (:func:`tracker_has_links`), at most
@@ -78,7 +81,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -136,6 +139,9 @@ KINDS = (
 #: The field of the one read of issues that carries each issue's links, and what a
 #: listing says of them: listed in its rows, established absent, or not listed.
 LINKS_FIELD = "blockedBy"
+#: Each issue's links as a listing asks for them in its GraphQL selection: the
+#: first 50 and their count.
+LINKS_SELECTION = f"{LINKS_FIELD}(first:50){{totalCount nodes{{number url}}}}"
 LISTED = "listed"
 ABSENT = "absent"
 UNLISTED = "unlisted"
@@ -329,36 +335,43 @@ def _ask_schema(config: dict[str, Any], gh_call: GhCall | None) -> bool | None:
 
 def list_issues(
     config: dict[str, Any],
-    flags: Sequence[str],
     *,
+    state: str,
+    limit: int,
     fields: str,
     gh_call: GhCall | None = None,
 ) -> Listing:
-    """The one read of issues (``issue_list.list_issues``), with each issue's links
-    asked for in it: the first 50 and their count (ADR-109 point 3).
+    """The one read of issues made through GraphQL (``issue_list.list_issue_nodes``),
+    ``state`` and up to ``limit`` of them in ``fields``, with each issue's links asked
+    for in it: the first 50 and their count (ADR-109 point 3).
 
     Where the listing that asked for links fails, the tracker's schema is asked
     whether it has them. Where it has none, the listing is made again without them,
     and says they are :data:`ABSENT`. Where it has them, or could not say, the
     listing is made again without them too, so its caller has its rows, and says
-    they are :data:`UNLISTED`: :meth:`Reader.prime` takes no links from it, and the
-    reader reads each issue's links alone. A listing that fails without links is
-    returned as it failed."""
+    they are :data:`UNLISTED`, and why: :meth:`Reader.prime` takes no links from
+    it, and the reader reads each issue's links alone. A listing that fails without
+    links is returned as it failed."""
     gh = gh_call or _gh_call
-    asked = issue_list.list_issues(config, flags, fields=f"{fields},{LINKS_FIELD}", gh_call=gh)
+
+    def listed(selection: str) -> issue_list.IssueListing:
+        return issue_list.list_issue_nodes(
+            config, state=state, limit=limit, fields=fields, selection=selection, gh_call=gh
+        )
+
+    asked = listed(LINKS_SELECTION)
     if asked.rows is not None:
         return Listing(asked, LISTED)
     has = tracker_has_links(config, gh_call=gh)
-    again = issue_list.list_issues(config, flags, fields=fields, gh_call=gh)
+    again = listed("")
     if has is False:
         return Listing(again, ABSENT)
-    said = _last_line(asked.stderr)
     return Listing(
         again,
         UNLISTED,
         why=(
-            "the listing that asked for each issue's links failed"
-            + (f" (gh said: {said!r})" if said else "")
+            "the listing of issues that asked for each issue's blocked-by links failed"
+            + (f" {asked.why}" if asked.why else "")
             + f", and {_not_absent(has)}"
         ),
     )
@@ -370,9 +383,11 @@ def _not_absent(has: bool | None) -> str:
     return "the tracker's schema has blocked-by links, so the failure is not their absence"
 
 
-def _last_line(text: str | None) -> str:
+def _first_line(text: str | None) -> str:
+    """The first line `gh` printed, which says what failed; any after it only
+    help."""
     lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
-    return lines[-1] if lines else ""
+    return lines[0] if lines else ""
 
 
 _REPOSITORY_URL = re.compile(r"/repos/(?P<repo>[^/]+/[^/]+)/?$")
@@ -664,16 +679,9 @@ class Reader:
                     "blocked-by links were read, so the tracker has them",
                 ),
             )
-        recorded: dict[str, tuple[str, int | None, list[str]]] = {}
         for item in links.items:
-            awaited = item.number if self._here(item, here) else None
-            if awaited is not None and item.record is not None:
-                self._known.setdefault(awaited, item.record)
-            reference = f"#{item.number}" if awaited is not None else _ref(item)
-            _record_form(recorded, reference, awaited, LINK)
-        for typed in lines.typed:
-            reference = typed.reference if typed.issue is None else f"#{typed.issue}"
-            _record_form(recorded, reference, typed.issue, LINE)
+            if item.record is not None and placed_here(item, here):
+                self._known.setdefault(item.number, item.record)
         for line in lines.neither:
             _add(
                 findings,
@@ -685,10 +693,10 @@ class Reader:
                 ),
             )
         waits: list[Wait] = []
-        for reference, awaited, forms in recorded.values():
+        for wait in recorded(lines, links, here=here):
             waits.append(
                 self._wait(
-                    holder, reference, awaited, tuple(forms), issue, chain, given, mine,
+                    holder, wait.reference, wait.awaited, wait.forms, issue, chain, given, mine,
                     reasons, findings,
                 )
             )  # fmt: skip
@@ -936,7 +944,7 @@ class Reader:
         except FileNotFoundError:
             return f"{cannot}: `gh` is not on PATH"
         if proc.returncode != 0:
-            said = _last_line(proc.stderr)
+            said = _first_line(proc.stderr)
             return f"{cannot}: gh exited {proc.returncode}" + (f" ({said})" if said else "")
         try:
             rows = json.loads(proc.stdout or "")
@@ -972,6 +980,39 @@ class Reader:
     def kind(self, issue: dict[str, Any]) -> str | None:
         """The structural type of an issue's record, as the capability tells it."""
         return self._kind(issue)
+
+    # ---- reads the graph shares --------------------------------------------------
+
+    def use_corpus(self, corpus: containment.IssueCorpus) -> None:
+        """Take ``corpus``, a listing of every issue the caller made, as this run's
+        listing of every issue, so the reader lists them no more: the graph hands
+        the reader its own listing (ADR-109 point 4). A listing already read stays."""
+        if not self._corpus_read:
+            self._corpus_read = True
+            self._take(corpus)
+
+    def issue(self, number: int) -> dict[str, Any] | containment.UnreadIssue:
+        """What this run knows of issue ``number``: its record, a listing's row, or
+        what a read of links gave of it, read only where none of those holds it."""
+        return self._issue(number)
+
+    def children(self, number: int) -> containment.ChildResolution:
+        """Issue ``number``'s children, resolved once a run through the containment
+        seam, handed this run's listing of every issue."""
+        return self._child_set(number)
+
+    def may_contain(self, issue: dict[str, Any]) -> bool:
+        """Whether an issue may have children: a type that contains others, or a
+        type that cannot be told."""
+        return self._may_contain(issue)
+
+    def end(self, number: int, given: str | None) -> tuple[str, str | None]:
+        """Whether issue ``number``'s work has landed for an issue whose body names
+        the integration branch ``given``, or none: :data:`OPEN`, :data:`ENDED` or
+        :data:`UNKNOWN`, with why its end cannot be told, or why a closed issue's
+        wait stays open (DEC-085 point 1)."""
+        end = self._end(number, given, frozenset())
+        return end.end, end.why or end.unlanded
 
     def forget(self, number: int) -> None:
         """Forget what this run read of issue ``number``'s record and links, after a
@@ -1013,7 +1054,7 @@ class Reader:
         except FileNotFoundError:
             return self._failed("`gh` is not on PATH")
         if proc.returncode != 0:
-            said = _last_line(proc.stderr)
+            said = _first_line(proc.stderr)
             return self._failed(f"gh exited {proc.returncode}" + (f" ({said})" if said else ""))
         try:
             pages = json.loads(proc.stdout or "")
@@ -1057,14 +1098,19 @@ class Reader:
         state and close of each issue it holds."""
         if not self._corpus_read:
             self._corpus_read = True
-            self._corpus = containment.fetch_issue_corpus(
-                self._config, fields="number,title,body,state,stateReason,labels"
+            self._take(
+                containment.fetch_issue_corpus(
+                    self._config, fields="number,title,body,state,stateReason,labels"
+                )
             )
-            for row in self._corpus.rows if self._corpus is not None else ():
-                number = row.get("number")
-                if isinstance(number, int) and number not in self._records:
-                    self._known.setdefault(number, _row_record(row))
         return self._corpus
+
+    def _take(self, corpus: containment.IssueCorpus | None) -> None:
+        self._corpus = corpus
+        for row in corpus.rows if corpus is not None else ():
+            number = row.get("number")
+            if isinstance(number, int) and number not in self._records:
+                self._known.setdefault(number, _row_record(row))
 
     # ---- kinds -------------------------------------------------------------------
 
@@ -1092,16 +1138,6 @@ class Reader:
             return True
         entry = (self._issue_types.get("types") or {}).get(kind)
         return bool(entry.get("can_contain")) if isinstance(entry, dict) else True
-
-    @staticmethod
-    def _here(item: Linked, here: str | None) -> bool:
-        """Whether a link names an issue of this repository: no pull request, and
-        a repository that is this one's, as the waiting issue's record names it. A
-        link that names no repository, or a record that names none, is placed here,
-        as the containment seam places a sub-issue's number-only entry."""
-        if item.pull_request:
-            return False
-        return item.repository is None or here is None or item.repository.lower() == here.lower()
 
 
 # ---- helpers ----------------------------------------------------------------------
@@ -1144,17 +1180,55 @@ def _ref(item: Linked) -> str:
     return f"{item.repository}#{item.number}"
 
 
-def _record_form(
-    recorded: dict[str, tuple[str, int | None, list[str]]],
-    reference: str,
-    awaited: int | None,
-    form: str,
-) -> None:
-    """Count one form of a wait, a wait found in both forms counting once."""
-    key = f"#{awaited}" if awaited is not None else reference
-    entry = recorded.setdefault(key, (reference, awaited, []))
-    if form not in entry[2]:
-        entry[2].append(form)
+@dataclass(frozen=True)
+class Recorded:
+    """One wait an issue records, in either form or both: the awaited issue as
+    recorded, its number where it names an issue of this repository, None where
+    it names none, and the forms it was found in."""
+
+    reference: str
+    awaited: int | None
+    forms: tuple[str, ...]
+
+
+def recorded(
+    lines: body_sections.Section, links: Links, *, here: str | None
+) -> tuple[Recorded, ...]:
+    """The waits one issue records: its links, read as ``links``, and the typed
+    lines of its section, read as ``lines``, a wait found in both forms counting
+    once (DEC-085 point 3). ``here`` is this repository's name, as the issue's
+    record or a listing names it, None where neither names it."""
+    found: dict[str, tuple[str, int | None, list[str]]] = {}
+
+    def count(reference: str, awaited: int | None, form: str) -> None:
+        key = f"#{awaited}" if awaited is not None else reference
+        entry = found.setdefault(key, (reference, awaited, []))
+        if form not in entry[2]:
+            entry[2].append(form)
+
+    for item in links.items:
+        awaited = item.number if placed_here(item, here) else None
+        count(f"#{item.number}" if awaited is not None else _ref(item), awaited, LINK)
+    for typed in lines.typed:
+        count(typed.reference if typed.issue is None else f"#{typed.issue}", typed.issue, LINE)
+    return tuple(Recorded(ref, awaited, tuple(forms)) for ref, awaited, forms in found.values())
+
+
+def placed_here(item: Linked, here: str | None) -> bool:
+    """Whether a link names an issue of this repository: no pull request, and a
+    repository that is this one's. A link that names no repository, or a
+    ``here`` that names none, is placed here, as the containment seam places a
+    sub-issue's number-only entry."""
+    if item.pull_request:
+        return False
+    return item.repository is None or here is None or item.repository.lower() == here.lower()
+
+
+def repository_of(url: str) -> str | None:
+    """The repository an issue's URL names, ``owner/repo``, or None where it names
+    none, as a listing's ``url`` field gives it."""
+    m = _ISSUE_URL.match(url)
+    return _placed(m.group("repo")) if m else None
 
 
 def _add(findings: list[Finding], finding: Finding) -> None:

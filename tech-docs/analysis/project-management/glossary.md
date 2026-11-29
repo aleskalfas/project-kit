@@ -452,6 +452,18 @@ TERM-loop:
           - COR-005
           - COR-006
           - COR-020
+TERM-loop-of-waits:
+  name: loop of waits
+  noun-forms: [loops of waits]
+  status: active
+  definition: "chain in which each issue is not to start until the next one's work has landed, leading back to the issue it starts from"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/wait_graph.py
+        record:
+          - project-management:DEC-085#4
 TERM-merge-gate:
   name: merge gate
   status: active
@@ -1188,6 +1200,15 @@ Explained in [VIEW-classification-of-issues](domain-model/020-classification-of-
 
 - **One operation:** what a person asks of a session in the seat's clone, such as a look at something. Such a session takes up the seat, runs no loop and records nothing of itself ([DEC-081 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
 - **Round:** one pass through a loop, which ends where the next round begins (`work-loop.md`).
+
+## TERM-loop-of-waits — loop of waits
+
+**Example:** the [Task](#term-task--task) #1712 sits under the [Feature](#term-feature--feature) #1690, which waits on #1698. A [wait](#term-wait--wait) of #1698 on #1712 would close a loop of waits: #1698 would wait on #1712, and #1712 holds its parent's wait on #1698. So the [system](../core/glossary.md#term-system--system) refuses that wait, saying it `closes a loop of waits` and naming the chain. `check-waits` lists each loop of waits it finds, however it closed, under `loops` ([DEC-085 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#4-a-wait-is-checked-when-it-is-written)).
+
+**Distinctions:**
+
+- **Loop:** the series of rounds a [seat](#term-seat--seat)'s agent runs. It shares only the word.
+- **A wait on an ancestor:** the system refuses it with a reason of its own. It is the shortest loop of waits, since a Task holds each wait of its ancestors. An [issue](#term-issue--issue) with children also counts as waiting on them, since it reaches Done only after they have (DEC-085 point 4).
 
 ## TERM-merge-gate — merge gate
 
