@@ -771,3 +771,139 @@ def test_gh_comment_call_sites_thread_config() -> None:
             f"positional arg(s) and no `config` keyword; the definition requires "
             f"{required} — `config` was dropped (bug #567)."
         )
+
+
+# --- the issue's waits (DEC-085, ADR-109 points 8 and 9) ----------------------------
+
+
+def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None):
+    """Run edit-issue on #10, a Task under Feature #5, with GitHub as the waits seam
+    reads and writes it; returns (rc, the World)."""
+    from types import SimpleNamespace
+
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[EPIC] An epic", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(5, title="[Feature] A feature", body="EPIC: #1\n", parent=1),
+        issue or Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5),
+        Issue(20),
+        Issue(21),
+    )
+    for module in (ei.waits, ei.waits.containment, ei.wait_writes, ei.wait_writes.wait_links):
+        monkeypatch.setattr(module, "_gh_call", world)
+    monkeypatch.setattr(ei.waits, "_default_branch", lambda config: "main")
+    ei.waits.forget_service_answers()
+    monkeypatch.setattr(
+        ei.waits_key, "read", lambda *_a, **_k: ei.waits_key.Key(key, f"`waits_checks` is {key}")
+    )
+    monkeypatch.setattr(ei.axis_labels, "load_substrate_map", lambda *_a, **_k: None)
+    monkeypatch.setattr(sys, "argv", ["edit-issue", "10", "--yes", *argv])
+    monkeypatch.setattr(ei, "resolve_capability_root", lambda _explicit: CAP_ROOT)
+    monkeypatch.setattr(ei.bootstrap_gate, "enforce", lambda *a, **k: True)
+    monkeypatch.setattr(ei.session_guard, "enforce", lambda **k: True)
+    monkeypatch.setattr(ei, "load_adopter_config", lambda _root: {})
+    monkeypatch.setattr(ei, "_read_members", lambda *a: [])
+    monkeypatch.setattr(
+        ei,
+        "resolve_invoker_identity",
+        lambda **k: SimpleNamespace(github_login="me", unresolved_cause=None),
+    )
+    monkeypatch.setattr(ei, "check_membership", lambda *a: SimpleNamespace(allowed=True))
+    monkeypatch.setattr(ei.instance_claims, "this_clone", lambda *a, **k: None)
+    record = world.issues[10]
+    monkeypatch.setattr(
+        ei,
+        "_gh_get_issue",
+        lambda _n, _config: {
+            "title": record.title,
+            "body": record.body,
+            "state": "OPEN",
+            "labels": [],
+            "milestone": None,
+        },
+    )
+    return ei.main(), world
+
+
+def test_a_wait_is_added_through_the_writer_body_first(ei, monkeypatch) -> None:
+    rc, world = _edit_waits(ei, monkeypatch, ["--add-wait", "20"])
+    assert rc == 0
+    assert world.writes == [("body", 10), ("link", 10, 20)]
+
+
+def test_a_wait_the_writer_refuses_writes_nothing(ei, monkeypatch, capsys) -> None:
+    rc, world = _edit_waits(ei, monkeypatch, ["--add-wait", "20", "--add-wait", "5"])
+    assert rc == 1
+    assert world.writes == []
+    assert "#5 is an ancestor of #10" in capsys.readouterr().err
+
+
+def test_with_the_key_on_the_last_wait_goes_only_with_the_declaration(
+    ei, monkeypatch, capsys
+) -> None:
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(ei, monkeypatch, ["--remove-wait", "20"], key="on", issue=task)
+    assert rc == 1 and world.writes == []
+    assert "pass the declaration" in capsys.readouterr().err
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(
+        ei, monkeypatch, ["--remove-wait", "20", "--waits-on-nothing"], key="on", issue=task
+    )
+    assert rc == 0
+    assert world.writes == [("body", 10), ("unlink", 10, 20)]
+    assert "- Blocked by: nothing" in world.issues[10].body
+
+
+def test_waits_are_edited_apart_from_any_other_edit(ei, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(sys, "argv", ["edit-issue", "10", "--add-wait", "20", "--title", "x"])
+    assert ei.main() == 2
+    assert "edit the issue's waits alone" in capsys.readouterr().err
+
+
+def _body_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, before: str):
+    from tests.pm_waits_world import Issue
+
+    path = tmp_path / "body.md"
+    path.write_text(new_body, encoding="utf-8")
+    writes: list = []
+    monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
+    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: True)
+    monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
+    task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
+    task.body, task.parent = before, 5
+    rc, _world = _edit_waits(ei, monkeypatch, ["--body-file", str(path)], key=key, issue=task)
+    return rc, writes
+
+
+_TASK_BODY = (
+    "Feature: #5\n\n## What\nx\n\n## Acceptance criteria\n- [ ] y\n\n## Doc impact\n- [ ] z\n"
+)
+
+
+def test_with_the_key_on_an_edit_leaving_a_task_undeclared_is_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    before = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: nothing\n"
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, _TASK_BODY, key="on", before=before)
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.waits.undeclared" in capsys.readouterr().out
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, _TASK_BODY, key="off", before=before)
+    assert rc == 0 and writes
+
+
+def test_an_edit_that_rewords_a_typed_line_reports_nothing_anew(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    before = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: #5\n"
+    after = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: #5, reworded\n"
+    rc, _ = _body_edit(ei, monkeypatch, tmp_path, after, key="on", before=before)
+    assert rc == 0
+    assert "body.waits.refused-line" not in capsys.readouterr().out
+    after = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: #5\n- Blocked by: #1\n"
+    rc, _ = _body_edit(ei, monkeypatch, tmp_path, after, key="on", before=before)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "body.waits.refused-line" in out and "#1 is an ancestor of #10" in out

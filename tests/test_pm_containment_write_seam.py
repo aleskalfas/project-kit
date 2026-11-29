@@ -400,6 +400,7 @@ def test_read_issue_record_reads_the_issue_and_its_native_parent_in_one_call(
     assert calls == [["gh", "api", "repos/{owner}/{repo}/issues/344"]]
     assert read.issue == {
         "id": "I_kwDO344",
+        "database_id": 999,
         "title": "[Feature] A feature",
         "body": "EPIC: #7\n\n## What\n",
         "labels": [{"name": "state:backlog"}],
