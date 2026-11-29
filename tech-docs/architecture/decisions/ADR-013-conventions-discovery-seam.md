@@ -24,7 +24,7 @@ This ADR records the **cross-cutting contract** — the discovery seam itself, o
 
 ### 1. The discovery mechanism is the overlay placeholder, never a path
 
-A consuming agent declares `<project-conventions>` in its frontmatter `reads.patterns` and cites it in its body; the deploy-time overlay resolution ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) rule 5) substitutes the adopter's resolved value. The agent never names a filesystem path for conventions. This is the identical machinery `architect` rides for `<architecture-docs>` / `<adr-records>` ([COR-024](../../../.pkit/decisions/core/COR-024-critic-and-architect-agents.md)).
+A consuming agent declares `<project-conventions>` in its frontmatter `reads.patterns` and cites it in its body; the deploy-time overlay resolution ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) rule 5) substitutes the adopter's resolved value into the deployed copy, and states it at the opening of the agent's instructions, where the running agent reads it (refinement per [ADR-109](ADR-109-overlay-statement-deploy.md)). The agent never names a filesystem path for conventions. This is the identical machinery `architect` rides for `<architecture-docs>` / `<adr-records>` ([COR-024](../../../.pkit/decisions/core/COR-024-critic-and-architect-agents.md)).
 
 ### 2. The category is adopter-owned and capability-independent
 
