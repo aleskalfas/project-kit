@@ -790,7 +790,7 @@ class _Judge:
     def tree(self, sha: str) -> CommitTree:
         found = self._trees.get(sha)
         if found is None:
-            found = self._trees[sha] = CommitTree(self.head.root, sha)
+            found = self._trees[sha] = CommitTree(self.head.root, sha, self.blobs)
         return found
 
     def matched_at(self, point: int, pattern: str) -> tuple[str, ...]:
@@ -2754,7 +2754,24 @@ def run_artefact_check(
             "HEAD names no commit (or this is not a git repository); the whole-repository check "
             "reads history, so commit first."
         )
-    tree = CommitTree(target_root, head_sha)
+    # One `git cat-file` process serves the check, as it serves `run_repository_check`.
+    blobs = BlobReader(target_root)
+    try:
+        return _check_one(target_root, head_sha, blobs, select, registry)
+    finally:
+        blobs.close()
+
+
+def _check_one(
+    target_root: Path,
+    head_sha: str,
+    blobs: BlobReader,
+    select: Callable[[Discovery], Artefact],
+    registry: Mapping[str, ResolverCommand] | None,
+) -> ArtefactCheck | None:
+    """`run_artefact_check` of the commit HEAD names, `head_sha`, its files and its
+    history's blobs read through `blobs`."""
+    tree = CommitTree(target_root, head_sha, blobs)
     discovery = discover_artefacts(target_root, tree=tree)
     if not discovery.places:
         return None
@@ -2770,20 +2787,16 @@ def run_artefact_check(
     side = Side(target_root, tree, discovery)
     kinds = head_kinds(side, registry, anchors_of(artefact))
     history = read_history(target_root, head_sha)
-    blobs = BlobReader(target_root)
-    try:
-        judge = _Judge(side, tree, history, Walker(history, blobs), blobs, kinds)
-        answers = judge.answers_of(artefact)
-        if not _judged(artefact, judge):
-            return ArtefactCheck(head, bool(history.shallow), artefact, None, (), answers=answers)
-        report, findings = _check_artefact(artefact, judge)
-        traced = _traced(artefact, judge, findings)
-        point = None if report is None else _index_of(history, report)
-        files = _anchor_files(judge, artefact, point)
-        stale = {f.anchor for f in findings if f.kind is RepositoryFindingKind.STALE}
-        diffs = _part_diffs(judge, stale, point)
-    finally:
-        blobs.close()
+    judge = _Judge(side, tree, history, Walker(history, blobs), blobs, kinds)
+    answers = judge.answers_of(artefact)
+    if not _judged(artefact, judge):
+        return ArtefactCheck(head, bool(history.shallow), artefact, None, (), answers=answers)
+    report, findings = _check_artefact(artefact, judge)
+    traced = _traced(artefact, judge, findings)
+    point = None if report is None else _index_of(history, report)
+    files = _anchor_files(judge, artefact, point)
+    stale = {f.anchor for f in findings if f.kind is RepositoryFindingKind.STALE}
+    diffs = _part_diffs(judge, stale, point)
     return ArtefactCheck(
         head, bool(history.shallow), artefact, report, traced, files, diffs, answers
     )

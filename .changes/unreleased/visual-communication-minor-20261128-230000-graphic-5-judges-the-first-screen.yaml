@@ -1,0 +1,38 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  The viewing step draws a page's first screen (#3413, DEC-080). A page of a
+  site, or of any other top whose layouts are its pages' forms and which asks
+  for no height, has a screen at each size: as wide as the page, and as tall
+  as nine sixteenths of its width at `desktop` and at `projector`, five
+  quarters at `tablet` and sixteen ninths at `phone`, and as at `desktop` at
+  any other size or where the piece is drawn at no size. Where the page is
+  taller than its screen, `pkit visual look` draws its first screen too, the
+  strip from its top as tall as its screen, as an image of its own,
+  `<piece>.<language>.<key>.first-screen.png`, at the scale of the page's own
+  images, with its frames and its page's findings, in bands where it is too
+  tall for one image, and under no forced palette. The report lists each such
+  image in a new list of its own, `first-screens`, and its new list `screens`
+  gives each page that has a screen, at each key, its screen's height and
+  whether it holds the page whole. The graphic-design reviewer reads each
+  first screen and judges on it whether a reader meets the page's head, its
+  focal point or its action there, and judges a page of sections whole at a
+  size where its screen holds it. The designer places one of the three on each
+  page's first screen, and the design knowledge's topic on where reading
+  starts teaches the Nielsen Norman Group's studies of scrolling. The rule set
+  `GRAPHIC` rises to 5.0.0, a new major: `RS-GRAPHIC-001` asks that the first
+  screen of a page taller than its screen show at least one of the page's
+  head, its focal point and its action, an action counting by its strongest
+  instance, and judges a page of sections whole at a size where its screen
+  holds it, and `RS-GRAPHIC-007` weighs such a page whole there, and weighs no
+  screen apart. A project's set that inherits an earlier major of `GRAPHIC`
+  fails validation, and no rule of `GRAPHIC` binds through it, until the
+  project moves its pin: read `RS-GRAPHIC-001` and `RS-GRAPHIC-007` in
+  `rule-sets/graphic.md`, then write `GRAPHIC@5` in the set's `inherits`.
+  Where the same release raises the set to 3.0.0 or 4.0.0 too, neither ships,
+  so a project writes `GRAPHIC@5` wherever another note of the release says
+  `GRAPHIC@3` or `GRAPHIC@4`, and reads the rules those notes name beside
+  these two. No migration moves a pin, since the project's own reading of the
+  rules is what it waits for.

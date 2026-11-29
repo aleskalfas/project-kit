@@ -24,8 +24,11 @@ renderer otherwise; `--renderer` names either. Each renderer has a folder of its
 renderer's pages, `<piece>.html/` for the HTML renderer's. Each image lies there beside its
 frames and one report, and a run replaces only what an earlier run left in that folder. A
 page too tall for one image is drawn in bands, each an image as wide as the page, and the
-run names them in order. The report says what the images cannot show as the renderer set
-it, a page too wide for its smallest text to read among it. See `_lib/viewing.py`.
+run names them in order. A page of a site, or of another top whose layouts are its pages'
+forms and which asks for no height, has a screen at each size, and where it is taller than
+its screen, its first screen is drawn too, as an image of its own, and the run names it
+(DEC-080). The report says what the images cannot show as the renderer set it, a page too
+wide for its smallest text to read among it. See `_lib/viewing.py`.
 
 - **The SVG renderer's pages** are drawn by resvg, through the wheel this script pins, with
   no network.
@@ -188,6 +191,7 @@ def _print(folder: str, report: Mapping[str, Any], stand_ins: str) -> None:
     for each in report.get("page-files", []):
         print(f"page file: {folder}{each['file']}, to open in your own browser")
     _print_checked(report)
+    _print_screens(report)
     through_svg = report["renderer"]["name"] == viewing.SVG
     for image in report["images"]:
         band = image.get("band")
@@ -255,6 +259,23 @@ def _print_checked(report: Mapping[str, Any]) -> None:
     for each in report["on-no-image"]:
         where = ", ".join(str(each[at]) for at in ("language", "key", "page") if each[at])
         print(f"on no image drawn: {where or 'the piece'}: {_finding(each)}")
+
+
+def _print_screens(report: Mapping[str, Any]) -> None:
+    """The screen of each page that has one, at each key drawn (DEC-080 point 4): its height,
+    and the images of its first screen, or that it holds the page whole."""
+    for each in report[viewing.SCREENS]:
+        tall = f"{_at(each)}: {each['height']:g} px tall"
+        if each["holds-whole"]:
+            print(f"screen: {tall}, and holds the page whole, which its own image shows")
+            continue
+        at = ("language", "key", "page")
+        shown = ", ".join(
+            image["image"]
+            for image in report[viewing.FIRST_SCREENS]
+            if all(image[a] == each[a] for a in at)
+        )
+        print(f"first screen: {tall}, top to bottom: {shown}")
 
 
 def _finding(each: Mapping[str, Any]) -> str:

@@ -35,7 +35,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, cast
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
@@ -266,23 +266,84 @@ def record_location(
     return _record_capability_location(target_root, component, name, rel)
 
 
+class TopLevel(StrEnum):
+    """What the overlay's top level gives a category, as the deploy reads it."""
+
+    ABSENT = "absent"  # no top-level key
+    BARE = "bare"  # a key given with no value, which leaves the category undefined
+    VALUE = "value"  # a value, an explicit empty list among them
+    UNREAD = "unread"  # the overlay does not parse to a mapping
+
+
+def _top_level_mapping(text: str) -> dict[str, Any] | None:
+    """The overlay's parsed top level; an empty mapping for an empty text, None where
+    it does not parse to a mapping."""
+    if not text.strip():
+        return {}
+    try:
+        data: Any = _parse_yaml(text)
+    except YAMLError:
+        return None
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        return None
+    return {str(k): v for k, v in cast("dict[Any, Any]", data).items()}
+
+
+def top_level_value(text: str, category: str) -> TopLevel:
+    """What the overlay text's top level gives *category* (:class:`TopLevel`)."""
+    data = _top_level_mapping(text)
+    if data is None:
+        return TopLevel.UNREAD
+    if category not in data:
+        return TopLevel.ABSENT
+    return TopLevel.BARE if data[category] is None else TopLevel.VALUE
+
+
+def fill_bare_overlay_key(text: str, category: str, lines: list[str]) -> str | None:
+    """*text* with the top-level key of *category*, given with no value, replaced by
+    *lines*, every other line kept as it was. None where the top level holds no
+    such key, or where the text that results does not give the category a value."""
+    if top_level_value(text, category) is not TopLevel.BARE:
+        return None
+    pattern = re.compile(rf"^{re.escape(category)}[ \t]*:")
+    kept = text.splitlines(keepends=True)
+    for index, line in enumerate(kept):
+        if pattern.match(line):
+            ending = line[len(line.rstrip("\r\n")) :] or "\n"
+            filled = "".join([*kept[:index], "\n".join(lines) + ending, *kept[index + 1 :]])
+            return filled if top_level_value(filled, category) is TopLevel.VALUE else None
+    return None
+
+
 def _record_overlay_category(target_root: Path, category: str, rel: str, *, by: str) -> Path | None:
+    """Record *category* at the overlay's top level, where the top level gives it no
+    value: over a key given with no value, else appended. A per-agent override
+    gives no other agent a value, so it leaves the top level to record (#3569)."""
     overlay = target_root / _OVERLAY_RELPATH
     if not overlay.is_file():
         raise FileNotFoundError(f"overlay not found at {overlay}; run `pkit init` first.")
     existing = overlay.read_text(encoding="utf-8")
-    if re.search(rf"(?m)^\s*{re.escape(category)}\s*:", existing):
-        return None  # explicit already: never overwritten (COR-049 point 3)
-    block = [
-        "",
-        f"# --- {category}: recorded by `{by}` from the documentation roots (COR-049 point 5) ---",
-        f"{category}:",
-        f"  - {rel}",
-    ]
-    with overlay.open("a", encoding="utf-8") as fh:
-        if existing and not existing.endswith("\n"):
-            fh.write("\n")
-        fh.write("\n".join(block) + "\n")
+    comment = (
+        f"# --- {category}: recorded by `{by}` from the documentation roots (COR-049 point 5) ---"
+    )
+    entry = [f"{category}:", f"  - {rel}"]
+    match top_level_value(existing, category):
+        case TopLevel.VALUE:
+            return None  # explicit already: never overwritten (COR-049 point 3)
+        case TopLevel.UNREAD:
+            return None  # what the top level gives cannot be told, so nothing is written
+        case TopLevel.BARE:
+            filled = fill_bare_overlay_key(existing, category, [comment, *entry])
+            if filled is None:
+                return None
+            overlay.write_text(filled, encoding="utf-8")
+        case TopLevel.ABSENT:
+            with overlay.open("a", encoding="utf-8") as fh:
+                if existing and not existing.endswith("\n"):
+                    fh.write("\n")
+                fh.write("\n".join(["", comment, *entry]) + "\n")
     return overlay
 
 
@@ -597,6 +658,11 @@ def _load_yaml(path: Path) -> Any:
     if not path.is_file():
         return None
     try:
-        return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        return _parse_yaml(path.read_text(encoding="utf-8"))
     except (OSError, YAMLError):
         return None
+
+
+def _parse_yaml(text: str) -> Any:
+    """*text* parsed as YAML; raises `YAMLError`."""
+    return YAML(typ="safe").load(text)

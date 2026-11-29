@@ -1,0 +1,17 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit agents reconcile` and `pkit agents adopt` read an overlay category as
+  undefined wherever the deploy and `pkit agents` do (#3569). A key given with
+  no value is undefined: both commands now fill it on its own line, with the
+  conventional folder, or with `[]` for a write-carrying category, where they
+  left it as it was. `reconcile` reports a key it has nothing to fill it with.
+  A category defined only in one agent's override is undefined for the other
+  agents, and both commands now record it at the top level for them. A key
+  with no value in an agent's own override is reported by its key, and `adopt`
+  refuses an agent whose required category it leaves undefined. So
+  `reconcile` no longer says the overlay is complete while an agent is skipped
+  for a category. `pkit agents` hints name, for each such state, a command
+  that acts on it. No migration: nothing an installed project holds changes.

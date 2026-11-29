@@ -20,6 +20,8 @@ pays nothing for it. What it asks of a page it asks in JavaScript, which the bro
 - **Regions.** A page the caller hands with regions of its height, its bands, is drawn as an
   image of each, as wide as the page, in order (DEC-022 point 7). The reads read the whole
   page, once.
+- **The first screen.** A page the caller hands with the regions of its first screen is drawn
+  too as an image of each, after its own, as its bands are (DEC-080 point 4).
 - **Each mode in that one start.** The caller names the reader's signals the file reads, each
   with the values it may take, and the signals of each mode to draw, each a set of CSS media
   features such as `prefers-color-scheme: dark`. The module knows no axis. It opens the file
@@ -382,7 +384,11 @@ MEASURED_MARK = "data-pkit-measured"
 #: is strong where its letters alone change it by more than half the two colours'
 #: difference. One on the page counts as hidden where the page drawn whole does not change
 #: as the letters change. Each span is read within its box, widened by its em, which meets
-#: no other's (DEC-037 point 3).
+#: no other's (DEC-037 point 3). Each pixel is placed on the page where the picture took it,
+#: `scale` device pixels to a px: a picture of a clip starts at the device pixel nearest the
+#: clip's start, a half rounding up, and each of its pixels is the next device pixel, as
+#: Chrome's pictures were measured to (project-kit#3262). So a pixel lies past the page's edge
+#: where its centre does.
 #: Where some pixel of a span's counted ink, at `faint` or darker, lies past its page's edge or
 #: is hidden, it gives each such pixel too, for the measure of islands: its row and its column,
 #: its darkness, and how much of its ink the page drawn whole shows, `null` past the edge
@@ -390,7 +396,7 @@ MEASURED_MARK = "data-pkit-measured"
 #: difference its letters alone change it by, in 255ths rounded down, and what shows is the
 #: share the page drawn whole changes it by, so rounded. So a pixel is strong ink exactly
 #: where its darkness is `islands.STRONG` or darker, the difference being at most 255.
-TALLY = """async (images, clip, spans, faint) => {
+TALLY = """async (images, clip, spans, faint, scale) => {
   const decode = async (data) => {
     const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}), {
@@ -411,28 +417,30 @@ TALLY = """async (images, clip, spans, faint) => {
   const behind = channels(getComputedStyle(probe).backgroundColor);
   probe.remove();
   const apart = Math.max(...text.map((value, index) => Math.abs(value - behind[index])));
-  const wide = strong.width, across = strong.width / clip.width, down = strong.height / clip.height;
+  const wide = strong.width, high = strong.height;
+  const firstColumn = Math.floor(clip.x * scale + 0.5);
+  const firstRow = Math.floor(clip.y * scale + 0.5);
   const most = (one, other, at) => Math.max(
     Math.abs(one.data[at] - other.data[at]),
     Math.abs(one.data[at + 1] - other.data[at + 1]),
     Math.abs(one.data[at + 2] - other.data[at + 2]),
   );
   return spans.map(({box, page}) => {
-    const left = Math.max(0, Math.floor((box.x - clip.x) * across));
-    const right = Math.min(wide, Math.ceil((box.x + box.width - clip.x) * across));
-    const top = Math.max(0, Math.floor((box.y - clip.y) * down));
-    const bottom = Math.min(strong.height, Math.ceil((box.y + box.height - clip.y) * down));
+    const left = Math.max(0, Math.floor(box.x * scale) - firstColumn);
+    const right = Math.min(wide, Math.ceil((box.x + box.width) * scale) - firstColumn);
+    const top = Math.max(0, Math.floor(box.y * scale) - firstRow);
+    const bottom = Math.min(high, Math.ceil((box.y + box.height) * scale) - firstRow);
     let found = 0, past = 0, hidden = 0, lost = false;
     const pixels = [];
     for (let row = top; row < bottom; row++) {
-      const y = clip.y + (row + 0.5) / down;
+      const y = (firstRow + row + 0.5) / scale;
       const outside = y < page.y || y >= page.y + page.height;
       for (let column = left; column < right; column++) {
         const at = (row * wide + column) * 4;
         const alone = most(strong, ground, at);
         const dark = 255 - Math.floor((255 * alone) / apart);
         if (dark > faint) continue;
-        const x = clip.x + (column + 0.5) / across;
+        const x = (firstColumn + column + 0.5) / scale;
         const beyond = outside || x < page.x || x >= page.x + page.width;
         const whole = beyond ? 0 : most(shown, unshown, at);
         const gone = beyond || whole === 0;
@@ -508,26 +516,31 @@ class Text:
 
 @dataclass(frozen=True)
 class Page:
-    """A page wanted of the file: its trace id, its size in px, its texts, and the regions of
-    its height to draw, each a top and a height in its px, none where it is drawn whole."""
+    """A page wanted of the file: its trace id, its size in px, its texts, the regions of its
+    height to draw, each a top and a height in its px, none where it is drawn whole, and the
+    regions of its first screen to draw, none where it takes no image of its own (DEC-080
+    point 4)."""
 
     id: str
     width: float
     height: float
     texts: tuple[Text, ...]
     regions: tuple[tuple[float, float], ...] = ()
+    screen: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
 class Image:
-    """A page drawn: its trace id, the PNG file's bytes, its size in pixels, and the number of
-    the region it shows, from 1, or 0 where it shows the page whole."""
+    """A page drawn: its trace id, the PNG file's bytes, its size in pixels, the number of the
+    region it shows, from 1, or 0 where it shows the page whole, or its first screen whole,
+    and whether it shows the page's first screen, the region numbered among that screen's."""
 
     page: str
     image: bytes
     width: int
     height: int
     band: int = 0
+    screen: bool = False
 
 
 @dataclass(frozen=True)
@@ -789,21 +802,34 @@ def _found(started: _Started, pages: Sequence[Page]) -> list[Mapping[str, Any]]:
 
 def _images(started: _Started, page: Page, held: Mapping[str, Any]) -> Iterator[Image]:
     """The images of `page`, which the document holds as `held`: one of the whole page, or one
-    of each of its regions, each as wide as the page (DEC-022 point 7)."""
+    of each of its regions, each as wide as the page (DEC-022 point 7); then one of each region
+    of its first screen, numbered among them where they are more than one (DEC-080 point 4)."""
     if not page.regions:
         yield _image(started, held, {side: held[side] for side in ("x", "y", "width", "height")})
-        return
     for number, (top, height) in enumerate(page.regions, 1):
-        clip = {"x": held["x"], "y": held["y"] + top, "width": held["width"], "height": height}
-        yield _image(started, held, clip, number)
+        yield _image(started, held, _strip(held, top, height), number)
+    many = len(page.screen) > 1
+    for number, (top, height) in enumerate(page.screen, 1):
+        yield _image(started, held, _strip(held, top, height), number if many else 0, screen=True)
+
+
+def _strip(held: Mapping[str, Any], top: float, height: float) -> dict[str, float]:
+    """The clip of a strip of the page the document holds as `held`, from `top` down `height`
+    px, as wide as the page."""
+    return {"x": held["x"], "y": held["y"] + top, "width": held["width"], "height": height}
 
 
 def _image(
-    started: _Started, held: Mapping[str, Any], clip: Mapping[str, float], band: int = 0
+    started: _Started,
+    held: Mapping[str, Any],
+    clip: Mapping[str, float],
+    band: int = 0,
+    *,
+    screen: bool = False,
 ) -> Image:
     picture = started.picture(clip)
     width, height = struct.unpack(">II", picture[PNG_SIZE])
-    return Image(held["id"], picture, width, height, band)
+    return Image(held["id"], picture, width, height, band, screen)
 
 
 def _read(started: _Started, pages: Sequence[Page], found: Sequence[Mapping[str, Any]]) -> Read:
@@ -1080,7 +1106,9 @@ def _lost(
                 }
                 for page, _, span in spans
             ]
-            counted = started.ask(TALLY, images[held], clips[held], asked, islands.FAINT)
+            counted = started.ask(
+                TALLY, images[held], clips[held], asked, islands.FAINT, started.scale
+            )
             for (page, element, span), count in zip(spans, counted, strict=True):
                 least = SLIVER * (span["em"] * started.scale) ** 2
                 for why, lost in _causes(count, least):
