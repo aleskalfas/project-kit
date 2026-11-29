@@ -1,5 +1,5 @@
 ---
-id: DEC-081
+id: DEC-082
 title: On a projector, a slide's margin and the space around its picture step down
 status: proposed
 date: 2026-11-29
