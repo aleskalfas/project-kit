@@ -679,8 +679,9 @@ def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     the foundations being built as on their release 1.0.0, a piece that names no size draws
     byte for byte the same, in each renderer (DEC-022 point 3, DEC-021 point 2): the deck of
     the card's reference piece, in two languages and four combinations, and a figure. The
-    deck being built places its lead and its visual otherwise, which the comparison of the
-    foundations takes back (`starter.DECK_PLACES`). The starter being built reads the
+    deck being built places its lead and its visual otherwise, and stands a page's ends by a
+    margin of its own, which the comparison of the foundations takes back
+    (`starter.DECK_PLACES`). The starter being built reads the
     foundations' gap after a sign, which their release lacks, so the two foundations draw
     the starter's newest release. The starter's and the neutral brand's tests draw every
     reference piece so in SVG."""
