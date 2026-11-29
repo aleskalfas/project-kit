@@ -152,6 +152,7 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/starter/README.md#the-web-parts-by-their-job-on-a-page
         - .pkit/capabilities/visual-communication/libraries/starter/README.md#signs
         - .pkit/capabilities/visual-communication/libraries/starter/README.md#an-orders-steps
+        - .pkit/capabilities/visual-communication/libraries/starter/README.md#groups-which-items-belong-together
         - .pkit/capabilities/visual-communication/components.md#
         - .pkit/capabilities/visual-communication/components.md#values-states-and-colour
         - .pkit/capabilities/visual-communication/components.md#how-the-engine-computes-a-scene
