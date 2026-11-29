@@ -1,7 +1,7 @@
 ---
 id: ADR-109
 title: One seam reads an issue's waits and says whether its answer is whole, and one writer writes each form
-status: proposed
+status: accepted
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
