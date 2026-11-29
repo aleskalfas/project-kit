@@ -22,6 +22,9 @@ body: >
   its body names. These gates fetch the default branch before they read the key,
   and refuse where they cannot read it. With the key off, nothing changes: a
   project converts its sections with `convert-waits` before it turns the key on.
+  The install does not ask about the key yet, and nothing yet refuses an edit or
+  a move that takes an issue off an unmerged integration branch: both come with
+  #3646.
   `validate-issue` now reports a hint of a wait on a Task, as filing and editing
   do. A record the Task's own branch changes is no longer a hint, and a cited
   superseded record now is. A record whose status is quoted now reads as its
