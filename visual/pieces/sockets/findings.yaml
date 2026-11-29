@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 962837ea1b917e3ca0199d31d867ebe9138e942281726ba5dbd3a6d06b017ce3
+  value: b992764deb78b17b5fcadab47f48d63a531252fde648766eaca3ba5cb50a8bdb
   inputs:
     - file: content.cs.yaml
       sha256: 151dbbc838ad85baf0f8703cafe19def90ec17fc6641c7f79ebdffe2cf01cdf9
@@ -19,7 +19,7 @@ key:
     - library: foundations
       version: 1.2.0
       path: components/deck.yaml
-      sha256: 0d1596c5262d6e4a586571fe9ec93b70dc2d1c7082fe017cbb0095c6c10e0923
+      sha256: 3c9bcac8a032986e50d75785ec0157934430c5cdf03acfec23d6254eae284863
     - library: foundations
       version: 1.2.0
       path: components/figure.yaml
@@ -87,7 +87,7 @@ key:
     - library: neutral
       version: 1.1.0
       path: tokens/projector.tokens.json
-      sha256: ac8c38a56f681f6f42126ca196caa47f00c3702a3d846d34a0083b98ce058de0
+      sha256: 7116e6692fc990db4b0ab46b02b2559ea28ba812db9efedd5bea59d6dd9debe2
     - library: neutral
       version: 1.1.0
       path: tokens/tablet.tokens.json

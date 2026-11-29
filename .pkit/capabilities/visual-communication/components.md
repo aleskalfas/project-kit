@@ -156,6 +156,9 @@ pkit:
         - visual-communication:DEC-078#1
         - visual-communication:DEC-078#2
         - visual-communication:DEC-079#4
+        - visual-communication:DEC-082#1
+        - visual-communication:DEC-082#2
+        - visual-communication:DEC-082#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#shapes
@@ -518,7 +521,7 @@ A top component declares `layouts`, by name. Each layout has a *drawing*, the pa
 - **`preferred`:** the height of a page in that layout, `preferred: {height: <formula>}`, by a formula on its drawing's parts (DEC-022 point 3). A layout says it where the top asks for no height, and may say it where the top asks for one, by a formula or through its [physical size](#a-physical-size). It never says a width.
 - **`parts`:** the layout's drawing, which draws one page. Every layout has one. It takes the page's slots, the top's other fields and the words of the top's options, as the content gives them to the top, and the states, colour and values the top declares (DEC-009 point 5). Its `:width` and `:height` are the page's size. A part that shows a slot is named after the slot, as the deck's are, so what the slot places keeps one trace id under every drawing ([A brand's drawing](#a-brands-drawing)).
 
-The deck's field of pages, its tokens, and its slide trimmed to two of its slots, their descriptions left out ([The foundations](files.md#the-foundations)):
+The deck's field of pages, its margins, its tokens, and its slide trimmed to two of its slots, their descriptions left out ([The foundations](files.md#the-foundations)). Its margin at a page's sides is two large spaces. Its margin at a page's top and foot is two of the step its token `end-margin-step` gives, which defaults to the largest step of space, so a brand that gives the token no value draws every page with two large spaces there too. A brand may give it a value at a size where it sets its type apart, as the neutral brand does on a projector, so a slide's picture gets back some of the height a larger type takes. The spaces between a slide's groups and inside them take none of it (DEC-082 points 1 to 3):
 
 ```yaml
 fields:
@@ -530,9 +533,13 @@ fields:
       minItems: 1
       items: {type: object}
       x-pkit-pages: true
+values:
+  margin: "=@space.4 * 2"
+  end-margin: "=@component.foundations.deck.end-margin-step * 2"
 tokens:
   title: {type: typography, default: '{type.heading}'}
   lead: {type: typography, default: '{type.lead}'}
+  end-margin-step: {type: dimension, default: '{space.4}'}
 layouts:
   slide:
     slots:
@@ -543,7 +550,7 @@ layouts:
       title:
         text: {content: title, style: component.foundations.deck.title, fill: text-primary}
         x: "=margin"
-        y: "=margin"
+        y: "=end-margin"
         width: "=:width - 2 * margin"
       lead:
         when: lead

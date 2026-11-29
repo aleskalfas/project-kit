@@ -396,13 +396,15 @@ ADDED_ROLES = {
     "type.lead": "type.body",
 }
 
-#: The tokens the deck of the foundations being built declares, each by the shared type its
+#: The tokens the deck of the foundations being built declares, each by the shared role its
 #: default aliases (DEC-035 point 4): its title's, the type their release 1.0.0 draws it in,
-#: and its lead's, the lead type, whose own default is the type that release draws the lead
-#: in (DEC-072 point 3).
+#: its lead's, the lead type, whose own default is the type that release draws the lead in
+#: (DEC-072 point 3), and the step of the margin at a page's top and foot, the largest step
+#: of space, two of which that release's margin is (DEC-082 point 1).
 DECK_TOKENS = {
     "component.foundations.deck.title": "type.heading",
     "component.foundations.deck.lead": "type.lead",
+    "component.foundations.deck.end-margin-step": "space.4",
 }
 
 #: Where the deck of the foundations being built places its parts other than their release
@@ -411,8 +413,12 @@ DECK_TOKENS = {
 #: one large space above its limit or its foot only where each is drawn, where the
 #: release leaves two above its footer on a slide with no limit. Its foot holds a slide's
 #: documents under its footer, which a slide that gives none leaves where the release
-#: places it (DEC-056 point 4).
+#: places it (DEC-056 point 4). A page's title, on a slide, and the link at a cover's foot
+#: stand by the margin at its top and foot, which the release's single margin gives on every
+#: side (DEC-082 point 1).
 DECK_PLACES = {
+    'y: "=end-margin"': 'y: "=margin"',
+    'y: "=:height - end-margin - link.height"': 'y: "=:height - margin - link.height"',
     'y: "=title.bottom + @space.2"': 'y: "=title.bottom + @space.3"',
     'height: "=limit.y - min(limit.height, @space.1) / @space.1 * @space.4 - visual.y"': (
         'height: "=limit.y - @space.4 - visual.y"'
@@ -476,8 +482,9 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     `size.line`, those of a run's sign and ground and an order's, the type of a page's title,
     the lead type and their deck's tokens to their release 1.0.0, and the test brand 1.0.0
     gives no size (DEC-021 points 2 and 9, DEC-022 point 3, DEC-035 point 4, DEC-036 point 3,
-    DEC-072 point 3). Their deck places its lead and its visual otherwise, which the
-    comparison takes back (`DECK_PLACES`). So each reference piece of a component the
+    DEC-072 point 3). Their deck places its lead and its visual otherwise, and stands a
+    page's ends by a margin of its own, which the comparison takes back (`DECK_PLACES`;
+    DEC-082 point 1). So each reference piece of a component the
     starter's release holds, drawn with that release, draws on them as on their release,
     byte for byte: each preview, but for the foundations' version they name, and its
     values, but for the roles and the tokens they add. The starter being built reads roles
