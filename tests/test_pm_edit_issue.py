@@ -792,6 +792,8 @@ def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=Non
         Issue(21),
     )
     world.links_fail.update(links_fail)
+    # A listing of every issue, which the loop check reads, carries none of them.
+    world.listed_only.update(dict.fromkeys(links_fail, 0))
     for module in (ei.waits, ei.waits.containment, ei.wait_writes, ei.wait_writes.wait_links):
         monkeypatch.setattr(module, "_gh_call", world)
     monkeypatch.setattr(ei.waits, "_default_branch", lambda config: "main")

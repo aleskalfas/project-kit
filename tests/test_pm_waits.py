@@ -350,7 +350,7 @@ def _scene(world: World) -> None:
 def test_the_listing_and_the_per_issue_read_give_one_task_the_same_answer(world) -> None:
     _scene(world)
     alone = _reader().read(10)
-    listing = waits.list_issues({}, ["--state", "open"], fields="number,body")
+    listing = waits.list_issues({}, state="all", limit=1000, fields="number,body")
     assert listing.links == waits.LISTED
     world.calls.clear()
     over = _reader().read_listing(listing)
@@ -363,7 +363,7 @@ def test_a_row_that_carries_fewer_links_than_its_count_is_read_alone(world) -> N
     _scene(world)
     world.listed_only[10] = 1
     alone = _reader().read(10)
-    listing = waits.list_issues({}, ["--state", "open"], fields="number,body")
+    listing = waits.list_issues({}, state="all", limit=1000, fields="number,body")
     world.calls.clear()
     over = _reader().read_listing(listing)
     assert over[10] == alone
@@ -377,10 +377,14 @@ def test_a_listing_gh_cannot_ask_links_of_is_made_again_and_each_issue_read_alon
 ) -> None:
     _scene(world)
     world.listing_links = False
-    listing = waits.list_issues({}, ["--state", "open"], fields="number,body")
+    listing = waits.list_issues({}, state="all", limit=1000, fields="number,body")
     assert listing.links == waits.UNLISTED
     assert listing.listing.rows is not None and len(listing.listing.rows) == len(world.issues)
-    assert listing.why is not None and "Unknown JSON field" in listing.why
+    assert listing.why is not None
+    assert (
+        "the listing of issues that asked for each issue's blocked-by links failed on its "
+        "page 1: gh exited 1 (Something went wrong while executing your query.)"
+    ) in listing.why
     assert "schema has blocked-by links" in listing.why
     assert _reader().read_listing(listing)[10] == _reader().read(10)
 
@@ -389,7 +393,7 @@ def test_a_listing_on_a_tracker_without_links_is_made_again_without_them(world) 
     _scene(world)
     world.listing_links = False
     world.schema = "none"
-    listing = waits.list_issues({}, ["--state", "open"], fields="number,body")
+    listing = waits.list_issues({}, state="all", limit=1000, fields="number,body")
     assert listing.links == waits.ABSENT
     world.calls.clear()
     answer = _reader().read_listing(listing)[10]
