@@ -63,13 +63,10 @@ Each finding has a *standing*: **new**, which fails the check, **held**, which t
 
 ### 5. A bundle's command keeps the obligations of a command another runs
 
-The floor's check runs a command another capability registers, so the command keeps these obligations, which its bundle declares on it:
+The floor's check runs the command a bundle's entry names, so the command keeps the obligations core states for a command a slot's entry names, which its bundle declares on it, and the check runs it through the backbone's means of running query commands (COR-052 point 8). The floor adds:
 
 - **A time bound, the floor's check's to enforce.** The bundle declares in its entry how long one call of its command may run. The floor's check stops a call that overruns it, and the overrun is a failing finding (point 6). A project whose code needs longer sets a longer bound for a bundle in the floor's project file (point 8).
-- **No network.** The command reaches no network. Its tools are installed with what they run on, so none downloads anything while it runs.
-- **The same answer on the same input.** The same files under the same environment give the same findings and the same measures, wherever and whenever the command runs.
-- **What it may write.** Nothing the project owns and tracks. A tool may write its own cache where the tool keeps it, in a place the project's version control ignores or outside the repository. No finding depends on what the cache holds.
-- **Declared, and trusted.** The bundle declares these on its command, as a capability declares a resolver's (COR-050 point 2). The floor's check enforces the time bound and trusts the rest. A project that needs a boundary confines the command where it runs it.
+- **What a tool's cache may write.** A tool may write its own cache where the tool keeps it, in a place the project's version control ignores or outside the repository. No finding depends on what the cache holds.
 
 ### 6. No file passes in silence
 
@@ -176,7 +173,7 @@ No baseline is stored. The check measures the code at the head and at the base, 
 
 **Why the bundle measures sizes and complexity.** A function's lines, branches and parameters are found only by parsing its language. A counter in software-engineering would be one more parser for each language, and the bundle already brings its language's tools.
 
-**Why the command's obligations are stated here.** The check's answer is only as steady as the commands it runs. A command that reached the network, or answered differently on the same files, would make the base and the head differ for reasons no change made. The obligations are those the backbone asks of the commands it runs for a capability (COR-050 point 2), stated for a command one capability runs for another.
+**Why the command keeps core's obligations.** The check's answer is only as steady as the commands it runs. A command that reached the network, or answered differently on the same files, would make the base and the head differ for reasons no change made. Core states those obligations for every command a slot's entry names (COR-052 point 8), so the floor adds only its bound and what a tool's cache may write.
 
 **Why reasons on exclusions, exceptions and loosenings.** An escape with no trace turns a gate into a suggestion. An override that leaves its reason where the reviewer reads it keeps the gate's intent and still lets a real exception through ([pkit:ADR-019] point 6). Reasons in a file of the project's own, rather than in comments in the tools' settings, are data the check can read and fail on. A suppression wider than a line hides code no line names, so it is a loosening, and warnings count so that a severity lowered hides nothing.
 
@@ -241,13 +238,13 @@ No baseline is stored. The check measures the code at the head and at the base, 
 ## Implications
 
 - **Built by the Tasks of project-kit#2658.** The floor's check, its comparison with the base and the Python bundle running its linter end to end (project-kit#3631), the limits and their comparison (project-kit#3634), and the type checker (project-kit#3636). Until each is built, nothing of it runs.
+- **The backbone's part is built by project-kit#3645:** validation of the declaration on a command a slot's entry names, the backbone's means of running such a command (COR-052 point 8), and REQ-007's fifth use. The floor's check (project-kit#3631) waits on it.
 - **software-engineering's package metadata** declares the role and its point, the point's companion schema with the entry and the finding in it, the floor's project file's schema, the floor's check and the validator, as each is built. The README describes them, and names the floor's project file.
 - **The lifecycle reads the mandatory mark on a contribution** (COR-053 point 6). Where it reads the mark on process connections alone, reading it on a data contribution is a surface change of the backbone, built with the first bundle (project-kit#3631) and declared by a backbone changeset of its own. The bundle's `requires_backbone` floor follows that release. On a backbone older than it, which reads no mark on a contribution, a bundle whose range admits it installs, and validation reports the mark unmet: the intended degradation.
 - **The uninstall's check scans the bundle's environment files.** Uninstall refuses while the project's tree refers to a capability's files (COR-017). For a bundle, the files of its environment it declares (point 7) are scanned for such references too, so the line a person added, still naming the bundle's settings, holds the uninstall until the person removes it.
 - **The Python bundle** is decided in the first record of `software-engineering-python`: its tools, its starting numbers, the files of its environment, how it finds the project's environment, how its base's run resolves the project's modules to the base's copy, the forms of suppression its tools honour, and how it names functions. A bundle for another language answers the same questions in its own capability's record.
 - **project-management's warning at the merge** where nothing requires the floor is project-management's record to decide (project-kit#3632), and its `land-work` shows the floor's findings (project-kit#3635).
-- **Open, and awaiting the person.** Each stays as this record states it until the person decides:
-  - **A command one capability runs for another.** The core records bound the commands the backbone runs for a capability: a resolver, a slot's filler and a validator (COR-050 point 2, COR-052 point 6, COR-055 point 3). None bounds a command that one capability runs for another through a slot's entry, as the floor's check runs a bundle's. Point 5 states that contract for the floor alone. Whether core states it once, for every slot whose entries name commands, awaits the person.
+- **Open, and awaiting the person.** It stays as this record states it until the person decides:
   - **The name of a bundle's capability.** Point 4 names it for software-engineering and the language, such as `software-engineering-python`. The name awaits the person.
 - **The edits this record names,** made once a person accepts it. Each edit to an accepted record changes what that record decides, so the person decides each as a decision of its own (the decisions README, "Refining an accepted record"):
   - **[software-engineering:DEC-001-producer-agent-and-conventions-seam] point 3** says that what a tool holds lives in the floor's settings, which a capability for a language ships and the project's configuration extends, and not in the agent's body or in the corpus. The body still names no tool and no number. Its Rationale, "Why conventions-thin", says that the floor is the same with and without a corpus, so a comparison of the two still measures the corpus, and that what the floor adds is measured with the floor and without it. Each takes a pointer to this record.
