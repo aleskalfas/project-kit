@@ -1,7 +1,7 @@
 ---
 id: DEC-083
 title: The designer draws variants of an open choice, and the person steers the rounds
-status: proposed
+status: accepted
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
