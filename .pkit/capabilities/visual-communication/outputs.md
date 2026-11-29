@@ -180,6 +180,7 @@ pkit:
         - visual-communication:DEC-066#2
         - visual-communication:DEC-070#2
         - visual-communication:DEC-070#5
+        - visual-communication:DEC-083#3
         - visual-communication:DEC-074#1
         - visual-communication:DEC-074#2
         - visual-communication:DEC-074#3
@@ -1067,7 +1068,7 @@ A project's build pipeline may draw each piece's HTML pages on every change it c
 [The reviewer](README.md#the-reviewer) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> writes a report for each reading of a piece. It writes no file: it replies with the report, and whoever dispatched it keeps the report whole, as it was written, and commits none of it.
 
 - **A person, or a session,** keeps it in `.pkit/capabilities/visual-communication/project/local/reviews/<piece>/reading-<n>.md`, `<n>` counting the piece's readings from 1. That folder lies in the clone's local folder, as the look's images do ([The clone's local folder](files.md#the-clones-local-folder); DEC-015 point 4). A look replaces its own folder, and leaves this one.
-- **The designer** keeps the reports of its round in a file of its own in the agent workspace, since its grant names nothing inside the methodology's folder ([visual-communication:DEC-030-design-agents] point 5).
-- **The second reading of a round** is told the file that keeps the first's report, and reads it only once its own findings are written. It then says of each finding of the first whether the page still shows it ([visual-communication:DEC-070-ship-call-and-one-round] point 5).
-- **Kept as written.** Nobody summarises, filters or answers a report before it is kept, or before the second reading reads it. The round hands the person the second report as the reviewer wrote it (DEC-070 point 2).
+- **The designer** keeps the reports of its rounds in a file of its own in the agent workspace, since its grant names nothing inside the methodology's folder ([visual-communication:DEC-030-design-agents] point 5).
+- **Each reading that follows a mend** is told the file that keeps the report of the reading before, and reads it only once its own findings are written. It then says of each finding of that report whether the page still shows it ([visual-communication:DEC-070-ship-call-and-one-round] point 5; [visual-communication:DEC-083-variants-and-rounds] point 3).
+- **Kept as written.** Nobody summarises, filters or answers a report before it is kept, or before the next reading reads it. Each hand-over gives the person the last reading's report as the reviewer wrote it (DEC-070 point 2; DEC-083 point 3).
 - **Not validated.** `pkit validate` checks no kept report, though the document it opens with names its schema ([The binding](files.md#the-binding)).
