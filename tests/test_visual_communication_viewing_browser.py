@@ -513,6 +513,36 @@ def test_a_page_handed_its_regions_is_drawn_by_a_clip_of_each_as_wide_as_the_pag
     ]
 
 
+#: The first screen of a page 390 px wide, at a phone's share, and that screen in two bands
+#: (visual-communication DEC-080 point 4).
+SCREEN = ((0.0, 693.33),)
+SCREEN_BANDS = ((0.0, 400.0), (377.6, 315.73))
+
+
+@pytest.mark.parametrize(("regions", "screen"), [((), SCREEN), (BANDS, SCREEN), ((), SCREEN_BANDS)])
+def test_a_page_handed_its_first_screen_is_drawn_too_by_a_clip_of_each_of_its_regions(
+    tmp_path: Path,
+    regions: tuple[tuple[float, float], ...],
+    screen: tuple[tuple[float, float], ...],
+) -> None:
+    """After the page's own images, whole or in bands, each region of its first screen, as
+    wide as the page, numbered among them where they are more than one."""
+    pages = [{**page("tall", 390.0, 5000.0, text("a", [span("a", 0)])), "x": 8.0, "y": 744.0}]
+    [wanted] = as_scene(pages)
+    held = dataclasses.replace(wanted, regions=regions, screen=screen)
+    drawing, program = drawn(tmp_path, [held], documents={FILE: {"pages": pages}})
+    images = drawing.shown[0].images
+    own = regions or ((0.0, 5000.0),)
+    assert [(each.page, each.band, each.screen) for each in images] == [
+        *(("tall", number if regions else 0, False) for number in range(1, len(own) + 1)),
+        *(("tall", number if len(screen) > 1 else 0, True) for number in range(1, len(screen) + 1)),
+    ]
+    assert file_clips(program) == [
+        {"x": 8.0, "y": 744.0 + top, "width": 390.0, "height": height, "scale": 1}
+        for top, height in (*own, *screen)
+    ]
+
+
 def test_a_page_in_bands_is_read_once_whole_a_span_in_an_overlap_among_it(tmp_path: Path) -> None:
     """The span with no ink lies where the first two bands overlap."""
     lost = span("lost", 0, ink=(), y=1690.0)
@@ -723,7 +753,7 @@ def evaluated(program: Path, function: str) -> list[list[Any]]:
 
 def tallied(program: Path) -> list[list[int]]:
     """The spans, by their places in the document, of each batch whose strong ink was read."""
-    return [[each["index"] for each in asked] for _, _, asked, _ in evaluated(program, TALLY)]
+    return [[each["index"] for each in asked] for _, _, asked, *_ in evaluated(program, TALLY)]
 
 
 TALLY = viewing_browser.TALLY
@@ -968,7 +998,16 @@ def test_spans_whose_widened_boxes_do_not_meet_are_drawn_alone_at_once(tmp_path:
         if mark == viewing_browser.MEASURED_MARK
     ]
     assert measured == [[0, 2], [1], []]
-    assert [len(images) for images, _, _, _ in evaluated(program, TALLY)] == [4, 4]
+    assert [len(images) for images, *_ in evaluated(program, TALLY)] == [4, 4]
+
+
+def test_the_tally_places_each_pixel_where_the_picture_took_it_at_the_starts_scale(
+    tmp_path: Path,
+) -> None:
+    """The tally is handed the device scale the start draws at, so it places each pixel of a
+    picture from the device pixel the picture starts at (project-kit#3262, project-kit#3273)."""
+    _, program = drawn(tmp_path, scale=1.225, documents={FILE: one_page(span("one", 0))})
+    assert [scale for *_, scale in evaluated(program, TALLY)] == [1.225]
 
 
 def test_each_batch_is_read_in_its_letters_alone_then_in_the_page_drawn_whole(
