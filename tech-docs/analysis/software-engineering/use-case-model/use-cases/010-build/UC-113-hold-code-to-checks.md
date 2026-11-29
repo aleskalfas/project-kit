@@ -65,7 +65,11 @@ pkit:
 - **3a.** The project names no fast checks, such as a project with no linter and no type checker. The agent runs only the tests of what the change changes, and nothing else checks the change's code while the agent builds it. The path goes on at step 4.
 - **4a.** The project does not run its full suite on each change before the change lands. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
 
-**Postconditions:** The tests of what the change changes, and the project's fast checks, ran on the change while it was built. The project runs its full suite on the change before the change lands, or the agent ran it, or said that it could not.
+**Postconditions:** The tests of what the change changes, and the project's fast checks, ran on the change while it was built. One of these holds of the full suite:
+
+- The project runs its full suite on the change before the change lands.
+- The agent ran it.
+- The agent said that it could not.
 
 **Minimal guarantees:** None.
 
