@@ -1,0 +1,131 @@
+{
+  "$description": "The dark colour scheme: what each scheme paints with, redefined.",
+  "scheme": {
+    "$description": "The dark scheme: the slate read from its other end, a deep slate page and a paper-white ink, each hue's fill a deep step and its text a pale one, so every pair the light scheme keeps legible stays legible, and the petrol accent a lighter step.",
+    "$type": "color",
+    "paper": {
+      "$value": "{palette.grey.850}"
+    },
+    "raised": {
+      "$value": "{palette.grey.750}"
+    },
+    "ink": {
+      "$value": "{palette.grey.50}"
+    },
+    "ink-soft": {
+      "$value": "{palette.grey.400}"
+    },
+    "rule": {
+      "$value": "{palette.grey.700}"
+    },
+    "accent": {
+      "$value": "{palette.petrol.400}"
+    },
+    "strong-ink": {
+      "$value": "{palette.white}"
+    },
+    "strong-ink-soft": {
+      "$value": "{palette.grey.100}"
+    },
+    "strong-paper": {
+      "$value": "{palette.black}"
+    },
+    "strong-accent": {
+      "$value": "{palette.petrol.100}"
+    },
+    "order": {
+      "$description": "The two ends of an order's steps in dark: a slate lighter than the page that the paper-white text still holds 5.4 to 1 on, and a slate between the raised ground and a rule, about 1.5 to 1 off the page, so the last step stands apart from a surface beside it.",
+      "first": {
+        "$value": "{palette.grey.600}"
+      },
+      "last": {
+        "$value": "{palette.grey.725}"
+      }
+    },
+    "blue": {
+      "fill": {
+        "$value": "{palette.blue.950}"
+      },
+      "line": {
+        "$value": "{palette.blue.400}"
+      },
+      "text": {
+        "$value": "{palette.blue.100}"
+      },
+      "strong-line": {
+        "$value": "{palette.blue.100}"
+      },
+      "strong-text": {
+        "$value": "{palette.blue.50}"
+      }
+    },
+    "green": {
+      "fill": {
+        "$value": "{palette.green.950}"
+      },
+      "line": {
+        "$value": "{palette.green.400}"
+      },
+      "text": {
+        "$value": "{palette.green.100}"
+      },
+      "strong-line": {
+        "$value": "{palette.green.100}"
+      },
+      "strong-text": {
+        "$value": "{palette.green.50}"
+      }
+    },
+    "orange": {
+      "fill": {
+        "$value": "{palette.orange.950}"
+      },
+      "line": {
+        "$value": "{palette.orange.400}"
+      },
+      "text": {
+        "$value": "{palette.orange.100}"
+      },
+      "strong-line": {
+        "$value": "{palette.orange.100}"
+      },
+      "strong-text": {
+        "$value": "{palette.orange.50}"
+      }
+    },
+    "purple": {
+      "fill": {
+        "$value": "{palette.purple.950}"
+      },
+      "line": {
+        "$value": "{palette.purple.400}"
+      },
+      "text": {
+        "$value": "{palette.purple.100}"
+      },
+      "strong-line": {
+        "$value": "{palette.purple.100}"
+      },
+      "strong-text": {
+        "$value": "{palette.purple.50}"
+      }
+    },
+    "red": {
+      "fill": {
+        "$value": "{palette.red.950}"
+      },
+      "line": {
+        "$value": "{palette.red.400}"
+      },
+      "text": {
+        "$value": "{palette.red.100}"
+      },
+      "strong-line": {
+        "$value": "{palette.red.100}"
+      },
+      "strong-text": {
+        "$value": "{palette.red.50}"
+      }
+    }
+  }
+}

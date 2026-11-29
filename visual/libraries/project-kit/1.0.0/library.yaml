@@ -1,0 +1,43 @@
+pkit_schema: visual-communication:library
+schema_version: 1
+
+# project-kit's brand (ADR-104): the look of project-kit's own pieces, which project-kit
+# keeps and never ships. It builds on the foundations with no base, so every value in it is
+# project-kit's own choice (ADR-104 point 2). Its first version starts from nothing: no
+# value is copied from the neutral brand.
+#
+# Its character follows what project-kit is, a calm, rule-based tool for developers. The
+# page is a quiet slate ground with an ink-black text, the one mark of its own a deep
+# petrol, the colour of ink on a technical drawing, and parts drawn with nearly square
+# corners, as if to a rule. Its type is IBM Plex, an engineered grotesque with a monospace
+# of the same skeleton, so a command on a page reads in the same voice as the words around
+# it.
+#
+# It gives every shared role a value in light and dark, at both contrasts, and the four
+# sizes of the size axis `device`, each but the desktop from a token file of its own: a
+# site's width on a tablet and a phone, a smaller title on a phone, and on a projector the
+# larger type and lines a slide is read in from across a room (DEC-021 point 2). It names
+# the starter, to draw its cards and tags with nearly square corners, so a piece in this
+# brand locks the starter too (DEC-008 point 4). It draws no layout, so each top draws its
+# own (DEC-009 point 3). It gives no logo yet: one made outside the capability joins it as
+# `picture.logo` once project-kit's maintainer picks one (DEC-025 point 4). It opens no
+# role.
+#
+# Fonts: IBM Plex Sans, Regular and SemiBold, and IBM Plex Mono, Regular, from IBM Plex
+# 6.5.3, each committed unchanged in fonts/ beside their one licence, the SIL Open Font
+# License 1.1, which lets a public repository hold and pass on the files unchanged
+# (DEC-004 point 9; PRJ-012, Implications). Plex is a Reserved Font Name, so a modified
+# file could not keep the name; these files are not modified.
+#
+# Not released yet, so it may still change. A released version never changes: a change is
+# a new version (DEC-003 point 6).
+name: project-kit
+version: 1.0.0
+kind: brand
+needs-release: 0.1.0
+builds-on:
+  - {name: foundations, major: 1}
+  - {name: starter, major: 1}
+dtcg: "2025.10"
+resolver: project-kit.resolver.json
+open: []

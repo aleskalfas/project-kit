@@ -197,3 +197,9 @@ libraries:
     versions:
       1.0.0:
         released: false
+  project-kit:
+    source:
+      kind: project
+    versions:
+      1.0.0:
+        released: false

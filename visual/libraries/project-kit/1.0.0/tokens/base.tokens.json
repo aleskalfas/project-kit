@@ -1,0 +1,488 @@
+{
+  "$description": "project-kit's brand at its defaults: the light colour scheme, standard contrast, a desktop.",
+  "scheme": {
+    "$description": "What the light scheme paints with; private. The dark scheme redefines it.",
+    "$type": "color",
+    "paper": {
+      "$value": "{palette.grey.0}"
+    },
+    "raised": {
+      "$value": "{palette.grey.50}"
+    },
+    "ink": {
+      "$value": "{palette.grey.900}"
+    },
+    "ink-soft": {
+      "$value": "{palette.grey.600}"
+    },
+    "rule": {
+      "$value": "{palette.grey.200}"
+    },
+    "accent": {
+      "$value": "{palette.petrol.600}"
+    },
+    "strong-ink": {
+      "$value": "{palette.black}"
+    },
+    "strong-ink-soft": {
+      "$value": "{palette.grey.750}"
+    },
+    "strong-paper": {
+      "$value": "{palette.white}"
+    },
+    "strong-accent": {
+      "$value": "{palette.petrol.800}"
+    },
+    "order": {
+      "$description": "The two ends of an order's steps in light: a mid slate that the ink still holds 5.9 to 1 on, and the pale slate of a rule, 1.37 to 1 off the page.",
+      "first": {
+        "$value": "{palette.grey.500}"
+      },
+      "last": {
+        "$value": "{palette.grey.200}"
+      }
+    },
+    "blue": {
+      "fill": {
+        "$value": "{palette.blue.50}"
+      },
+      "line": {
+        "$value": "{palette.blue.600}"
+      },
+      "text": {
+        "$value": "{palette.blue.800}"
+      },
+      "strong-line": {
+        "$value": "{palette.blue.800}"
+      },
+      "strong-text": {
+        "$value": "{palette.blue.900}"
+      }
+    },
+    "green": {
+      "fill": {
+        "$value": "{palette.green.50}"
+      },
+      "line": {
+        "$value": "{palette.green.600}"
+      },
+      "text": {
+        "$value": "{palette.green.800}"
+      },
+      "strong-line": {
+        "$value": "{palette.green.800}"
+      },
+      "strong-text": {
+        "$value": "{palette.green.900}"
+      }
+    },
+    "orange": {
+      "fill": {
+        "$value": "{palette.orange.50}"
+      },
+      "line": {
+        "$value": "{palette.orange.600}"
+      },
+      "text": {
+        "$value": "{palette.orange.800}"
+      },
+      "strong-line": {
+        "$value": "{palette.orange.800}"
+      },
+      "strong-text": {
+        "$value": "{palette.orange.900}"
+      }
+    },
+    "purple": {
+      "fill": {
+        "$value": "{palette.purple.50}"
+      },
+      "line": {
+        "$value": "{palette.purple.600}"
+      },
+      "text": {
+        "$value": "{palette.purple.800}"
+      },
+      "strong-line": {
+        "$value": "{palette.purple.800}"
+      },
+      "strong-text": {
+        "$value": "{palette.purple.900}"
+      }
+    },
+    "red": {
+      "fill": {
+        "$value": "{palette.red.50}"
+      },
+      "line": {
+        "$value": "{palette.red.600}"
+      },
+      "text": {
+        "$value": "{palette.red.800}"
+      },
+      "strong-line": {
+        "$value": "{palette.red.800}"
+      },
+      "strong-text": {
+        "$value": "{palette.red.900}"
+      }
+    }
+  },
+  "background": {
+    "$type": "color",
+    "$value": "{scheme.paper}",
+    "$description": "The ground of a page: a paper white a breath off pure white, toward the slate, so a projected slide does not glare and text still reaches more than 17 to 1 on it."
+  },
+  "surface": {
+    "$type": "color",
+    "$value": "{scheme.raised}",
+    "$description": "A quiet ground a step above the page, for a part that holds others, such as a frame or a terminal: a pale slate, set apart by its edge where a projector washes it out."
+  },
+  "text-primary": {
+    "$type": "color",
+    "$value": "{scheme.ink}",
+    "$description": "The text a reader reads first: an ink black leaning to the slate, more than 17 to 1 on the page, not pure black, so long text reads without glare (WCAG 2, 1.4.6)."
+  },
+  "text-secondary": {
+    "$type": "color",
+    "$value": "{scheme.ink-soft}",
+    "$description": "Text that steps back, such as a lead, a comment or a source line: a mid slate at 5.8 to 1 on the page and 5.4 on the surface, so stepping back never costs legibility (WCAG 2, 1.4.3)."
+  },
+  "accent": {
+    "$type": "color",
+    "$value": "{scheme.accent}",
+    "$description": "The one hue the brand marks with by itself, a deep petrol: calm, technical and apart from the five families' hues, so a mark in it never reads as a concept. At 5.6 to 1 it holds as text."
+  },
+  "line": {
+    "$type": "color",
+    "$value": "{scheme.rule}",
+    "$description": "The edge of a part and a rule between rows: a pale slate, faint by design, since a line that only groups should never vie with the text it groups."
+  },
+  "family": {
+    "$description": "The members of the foundations' colour families: the neutral family paints with the surface, the line and the primary text, and each hue with what the colour scheme gives it. Beside them lie an order's roles, which form no family.",
+    "$type": "color",
+    "neutral": {
+      "fill": {
+        "$value": "{surface}"
+      },
+      "line": {
+        "$value": "{line}"
+      },
+      "text": {
+        "$value": "{text-primary}"
+      }
+    },
+    "blue": {
+      "fill": {
+        "$value": "{scheme.blue.fill}"
+      },
+      "line": {
+        "$value": "{scheme.blue.line}"
+      },
+      "text": {
+        "$value": "{scheme.blue.text}"
+      }
+    },
+    "green": {
+      "fill": {
+        "$value": "{scheme.green.fill}"
+      },
+      "line": {
+        "$value": "{scheme.green.line}"
+      },
+      "text": {
+        "$value": "{scheme.green.text}"
+      }
+    },
+    "orange": {
+      "fill": {
+        "$value": "{scheme.orange.fill}"
+      },
+      "line": {
+        "$value": "{scheme.orange.line}"
+      },
+      "text": {
+        "$value": "{scheme.orange.text}"
+      }
+    },
+    "purple": {
+      "fill": {
+        "$value": "{scheme.purple.fill}"
+      },
+      "line": {
+        "$value": "{scheme.purple.line}"
+      },
+      "text": {
+        "$value": "{scheme.purple.text}"
+      }
+    },
+    "red": {
+      "fill": {
+        "$value": "{scheme.red.fill}"
+      },
+      "line": {
+        "$value": "{scheme.red.line}"
+      },
+      "text": {
+        "$value": "{scheme.red.text}"
+      }
+    },
+    "order": {
+      "$description": "An order's two ends and the text on every step between them: slates, so the steps vary in lightness alone, which the eye reads as an order, and in no hue, which it would read as kinds (Jacques Bertin, the visual variables; Cynthia Brewer, a sequential scheme). The first end lies furthest from the page, so the order's source stands out most; the last stays at least 1.37 to 1 off it, so a level's shape shows with no edge. The text is the primary text, at least 5.3 to 1 on each end in either scheme.",
+      "first": {
+        "$value": "{scheme.order.first}"
+      },
+      "last": {
+        "$value": "{scheme.order.last}"
+      },
+      "text": {
+        "$value": "{text-primary}"
+      }
+    }
+  },
+  "space": {
+    "$description": "Four steps that double, 4, 8, 16 and 32 px, on a grid of 4: few enough that every gap is one of them, so space inside a group stays visibly smaller than space between groups (Robin Williams, proximity; Josef Müller-Brockmann, one module that every distance repeats).",
+    "$type": "dimension",
+    "1": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "3": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "4": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    }
+  },
+  "size": {
+    "$description": "The widths a piece is laid out in.",
+    "$type": "dimension",
+    "figure": {
+      "$description": "The width of a figure's page.",
+      "$value": {
+        "value": 960,
+        "unit": "px"
+      }
+    },
+    "slide": {
+      "$description": "The width of a slide, 1,280 px, a 16:9 page whose height the deck takes as 720.",
+      "$value": {
+        "value": 1280,
+        "unit": "px"
+      }
+    },
+    "site": {
+      "$description": "The width of a site's page on a desktop.",
+      "$value": {
+        "value": 1280,
+        "unit": "px"
+      }
+    },
+    "line": {
+      "$description": "The length of a line of text, at most: 560 px, about 78 characters of the body at a desktop, within the measure Robert Bringhurst and Matthew Butterick give for one column.",
+      "$value": {
+        "value": 560,
+        "unit": "px"
+      }
+    }
+  },
+  "stroke": {
+    "$description": "Two widths of line: a thin one for an edge, which only groups, and a thick one for a line drawn on its own, such as a connector, which a reader follows.",
+    "$type": "dimension",
+    "thin": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "thick": {
+      "$description": "A line drawn on its own, such as a connector, whose arrowheads it sizes.",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "font": {
+    "$description": "IBM Plex Sans, an open grotesque drawn for the meeting of people and machines: even, upright and engineered, with a large x-height that holds at small sizes and across a room, and a semibold for heads. Licensed under the SIL Open Font License 1.1, committed unchanged in fonts/ beside its licence.",
+    "$type": "fontFamily",
+    "body": {
+      "$value": [
+        "IBM Plex Sans"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "IBM Plex Sans": "fonts/IBMPlexSans-Regular.otf"
+          },
+          "measure": "file"
+        }
+      }
+    },
+    "heading": {
+      "$value": [
+        "IBM Plex Sans SemiBold"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "IBM Plex Sans SemiBold": "fonts/IBMPlexSans-SemiBold.otf"
+          },
+          "measure": "file"
+        }
+      }
+    }
+  },
+  "typeface": {
+    "$description": "The families the brand's types take beside the shared ones; private.",
+    "$type": "fontFamily",
+    "code": {
+      "$value": [
+        "IBM Plex Mono"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "IBM Plex Mono": "fonts/IBMPlexMono-Regular.otf"
+          },
+          "measure": "file"
+        }
+      },
+      "$description": "IBM Plex Mono, the monospace of the same superfamily, for the type of code: it shares the sans's skeleton, so a command on a page reads as the same voice as the words around it. SIL Open Font License 1.1."
+    }
+  },
+  "type": {
+    "$description": "The types at a desktop, from one scale of 1.25 on a body of 16 px, rounded to whole pixels: 16, 20, 25, 31 and 39 (Robert Bringhurst, a scale; Tim Brown, a modular scale). The body is set at 1.5, since Plex's large x-height wants open lines; the head differs from the body by size and weight; a strong run is the body in the semibold; code is a step under the body, since a monospace face sets wider.",
+    "$type": "typography",
+    "body": {
+      "$value": {
+        "fontFamily": "{font.body}",
+        "fontSize": {
+          "value": 16,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.5
+      }
+    },
+    "heading": {
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 25,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.2
+      }
+    },
+    "strong": {
+      "$description": "A strong phrase in the body's text: the body's size and line height, in the semibold.",
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 16,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.5
+      }
+    },
+    "code": {
+      "$description": "Code, as a terminal or a file shows it: IBM Plex Mono at 14 px.",
+      "$value": {
+        "fontFamily": "{typeface.code}",
+        "fontSize": {
+          "value": 14,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.5
+      }
+    },
+    "title": {
+      "$description": "A page's title, which names the whole page: the semibold at 39 px, two steps of the scale over the head, so it stands apart from the heads of the page's parts.",
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 39,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.15
+      }
+    },
+    "lead": {
+      "$description": "Running text read before the body, such as a page's lead: the body's family and weight a step of 1.25 over it, at 20 px.",
+      "$value": {
+        "fontFamily": "{font.body}",
+        "fontSize": {
+          "value": 20,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.4
+      }
+    }
+  },
+  "starter": {
+    "$description": "The starter's roles the brand sets apart from their defaults.",
+    "$type": "dimension",
+    "corner": {
+      "$description": "The radius of a card's and a tag's corners: 2 px, nearly square, so a part reads as drawn to a rule rather than as a soft button.",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "component": {
+    "$description": "The tokens of the components of the libraries the brand names: the deck's title takes the shared type of a page's title at every size. The deck's lead takes the lead type, as its default does.",
+    "foundations": {
+      "deck": {
+        "$type": "typography",
+        "title": {
+          "$value": "{type.title}"
+        }
+      }
+    }
+  }
+}
