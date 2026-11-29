@@ -6,6 +6,8 @@ date: 2026-11-19
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-006](DEC-006-business-researcher.md).** Overturned: that the capability needs and declares no other capability, in the summary's "It needs no other capability, and meets three others only at seams it names", the Decision's lead ("works with no other capability installed"), point 8's lead, the rationale "Why independent" and the Implications' "and no dependency". The capability requires the evidence capability, for its research notes. What stands: the three seams of point 8.
+
 **In plain terms:** the capability guides a person, or a team, through the lean method of validating a business model. They sketch a canvas for each way the business could work, judge it at the desk, rank what is riskiest in it, declare an experiment before it runs, read its result against what was declared, and end each cycle, 90 days by default and one at a time for an idea, in persevere, pivot or pause for the variant that did best. Being away costs nothing: nothing expires, and a person who comes back finds, from the files alone, where they left off and what waits on them. The capability carries the method's work toward product/market fit, and the method's growth stage joins it later. The method comes from *Running Lean* (third edition, Ash Maurya), credited and told in the capability's own words. The capability ships no passage of the book and no wording of the canvas template, and nothing it ships is under the template's licence. It needs no other capability, and meets three others only at seams it names.
 
 ## Context
@@ -36,6 +38,7 @@ The capability carries the lean method of validating a business model, as *Runni
   - an experiment on the riskiest, declared before it runs, with an expectation it could fail and a time box
   - its result, held against what was declared, and the next action it leads to
   - the cycle the experiments run in, one at a time for an idea and exploring one or more of its shortlisted variants, and its review, which names the variant that did best. Its window is sized when it is planned, 90 days by default. Life may suspend it, and nothing extends it.
+- **Beside the loop, research:** desk research on an idea's field, which informs the person's canvas and verdicts and never validates (refinement per [lean-business:DEC-006-business-researcher]).
 - **Its stages.** It carries the work of the method's first stages, from the first canvas toward product/market fit. The gates that mark a stage reached, customer/problem fit, problem/solution fit and product/market fit, come later with the parts that judge them (point 2), and so does how the capability records a stage reached. Growth, the method's work once paying customers arrive, extends this capability when it comes, and never becomes a capability of its own, so one capability holds the whole method.
 - **What belongs here.** A part of the method belongs in the capability when it helps a person decide, on evidence, whether a business model works. A tool for running the business once it works, such as invoicing or a customer database, does not.
 
@@ -90,7 +93,7 @@ Every file the capability ships is under the methodology's own licence, and none
 ### 7. Its words
 
 The terms the capability's records use:
-- **An idea:** one business a person explores, with one goal. It holds one or more variants.
+- **An idea:** one business a person explores, with one goal. It holds one or more variants. While a person scans its field, an idea may hold only its research, with no goal or variant yet (refinement per [lean-business:DEC-006-business-researcher]).
 - **A variant:** one story of how the idea makes a business, told on one canvas, of one archetype: *direct*, where the customer pays; *multisided*, where one side pays for another's use; or *marketplace*, where the business brings buyers and sellers together.
 - **A canvas:** the one-page model of a variant, in the boxes of the Lean Canvas (point 6), each box holding entries.
 - **A side:** one group of customers that a multisided or marketplace model serves, each with segments of its own. A *segment* is one kind of customer the canvas names in its customer-segments box.
