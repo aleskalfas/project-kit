@@ -129,7 +129,7 @@ Each pattern answers one question a visual answers. Choose a pattern by its ques
 
 - **Form:** groups side by side in one row, each as wide as the others and as tall as the tallest. Each group is a box that holds its items under its head. Where the content asks, each group takes a hue of its own by its place.
 - **Source:** Nancy Duarte's cluster (*slide:ology*, chapter 3). Yuri Engelhardt's containment and clustering check it. Its hues follow Cynthia Brewer's qualitative schemes, which tell kinds that have no order apart by hue.
-- **Options:** `hue`, its words `plain` and `places`. With `plain`, the default, each group takes its own component's colour family, so the block `group` draws every group `neutral`. With `places`, the first four groups take the families `blue`, `green`, `orange` and `purple`, one each in turn, the order in which the foundations declare them. A fifth group, and each after it, takes no family from its place, so it takes its own component's, as with `plain`: the families never start again from the first (visual-communication DEC-010 point 6). Either way, a group that names a concept takes its concept's family.
+- **Options:** `hue`, its words `plain` and `places`. With `plain`, the default, each group takes its own component's colour family, so the block `group` draws every group `neutral`. With `places`, the first four groups take the families `blue`, `green`, `orange` and `purple`, one each in turn, the order in which the foundations declare them. `red`, which they declare next, is left out, since the starter gives it to a field in `error`, and one hue means one thing in a piece. A fifth group, and each after it, takes no family from its place, so it takes its own component's, as with `plain`: the families never start again from the first (visual-communication DEC-010 point 6). Either way, a group that names a concept takes its concept's family.
 - **What the hues show:** that each group stands apart from the others, which its box and its head show too, so its hue is never the only thing that tells it apart. A hue by place says nothing of what a group is: it names no concept, so the group draws no sign for it. A notation maps its concepts to the same families, so on a page whose items name concepts, a group's hue may read as one of them. There, draw the groups `plain`, or let each group name its concept.
 - **Lists:** `groups`, each drawn by the block `group`, unless the component field `group` names another. Each group holds a list of its own, its `items`.
 - **Its boundaries:** a group's items belong together, where a list's belong to no group. Groups say what belongs together, and a network what is connected to what.
@@ -359,7 +359,7 @@ Each component's file declares its own colour family, or none. An item that name
 - **`neutral`:** the blocks `card`, `level`, `tag`, `group`, `code`, `aside` and `connector`, the web parts `header`, `title` and `section`, and the web block [`field`](#field). A field in `error` takes `red`.
 - **`blue`:** the web block [`button`](#button). A `disabled` button takes `neutral`.
 - **None:** the patterns, the web parts `navigation`, `sections`, `form` and `table`, and the web blocks `link`, `row` and `cell`. None of them takes a colour from a family.
-- **By place:** `groups` with `hue: places` gives its first four groups `blue`, `green`, `orange` and `purple`, in turn, before the block `group`'s own `neutral` ([`groups`](#groups-which-items-belong-together)). `red` is left out, since the starter gives it to a field in `error`, and one hue means one thing in a piece. `layers` gives its levels an order's steps instead ([*An order's steps*](#an-orders-steps)).
+- **By place:** `groups` with `hue: places` gives its groups families by their place, which its options list ([`groups`](#groups-which-items-belong-together)). `layers` gives its levels an order's steps instead ([*An order's steps*](#an-orders-steps)).
 
 A text in a family's text lies on that family's fill, whose contrast the capability's `files.md` describes under *The foundations*. On the surface, a card's texts take the shared roles `text-primary` and `text-secondary` instead. So a run of a card's text reads the family only where the card is tinted.
 
@@ -438,9 +438,7 @@ At the defaults a connector's line is as wide as a line drawn on its own, not as
 
 - **A picture's points.** No component of the starter draws a picture with points, so a tie ends at a picture's box, never at a point in it. A picture file has no points (visual-communication DEC-025 point 7), and no producer ships yet, so no piece holds a produced picture whose points a block could expose (the capability's `outputs.md`, under *Produced pictures*).
 - **A legend in a column,** or one the engine fills from the concepts a page names. A legend's entries stand in one row, and content lists each (visual-communication DEC-036 point 6).
-- **`wired`,** one of the kinds of slide the showcase deck's talk draws again and again, which the starter's second wave adds (project-kit#3129).
-- **Evidence beside its claim,** which the second wave adds too (project-kit#3129).
-- **`map`,** another kind of slide the talk draws again and again, which the second wave adds (project-kit#3129).
+- **The other patterns and blocks** of the starter's second wave (project-kit#3129).
 - **Other arrangement fields.** A panel's `span` and a cell's are the only ones, so no other item chooses its own size or place in its list.
 - **A menu that folds the links away.** On a phone a header lists its links under its title, where a design system shows a menu button.
 - **A table that scrolls across,** or stacks its cells on a phone. A table keeps its columns at every size.

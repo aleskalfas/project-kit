@@ -28,7 +28,6 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/foundations/components/deck.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/site.yaml
         - .pkit/capabilities/visual-communication/libraries/starter/components/layers.yaml
-        - .pkit/capabilities/visual-communication/libraries/starter/components/groups.yaml
         - tests/fixtures/visual-communication/libraries/tests/1.0.0/library.yaml
         - tests/fixtures/visual-communication/libraries/tests/1.0.0/components/steps.yaml
         - tests/fixtures/visual-communication/libraries/tests/1.0.0/components/card.yaml
@@ -779,7 +778,7 @@ parts:
     row: {gap: "=@space.2", sizes: equal}
 ```
 
-In the starter, `layers` gives its levels' places `colour: {by: shade, steps: ":steps", plain: null}`. What it draws by default is in the starter's README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. `groups` gives its groups' places `colour: {by: hue, plain: null, places: [blue, green, orange, purple]}`, so with `hue: places` a fifth group takes no family from its place. What the hues show there is in the starter's README, under [`groups`](libraries/starter/README.md#groups-which-items-belong-together) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+In the starter, `layers` gives its levels' places `colour: {by: shade, steps: ":steps", plain: null}`. What it draws by default is in the starter's README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. What the starter's `groups` gives its groups' places is in its README, under [`groups`](libraries/starter/README.md#groups-which-items-belong-together) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
 The part's *layout operator*, `row` or `column`, lays the items along a line, across or down. Its settings take the names of CSS flexible layout:
 

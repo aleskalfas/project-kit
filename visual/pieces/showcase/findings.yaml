@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 00a9e72dd0b9a1cda1c37c7fbea143eb299a32eb705e30a0e4bf96307a954821
+  value: 0faa41fe035b9dd5c3337902ec2604aa8f1da50bc3be0a0e5653bfc37584d2d9
   inputs:
     - file: components/capability.yaml
       sha256: 49ab721151fd9313be944c5458fc6137819d61fbbe1d0bed713a7f6e0c385b4a
@@ -109,7 +109,7 @@ key:
     - library: starter
       version: 1.1.0
       path: README.md
-      sha256: 201bbd717d4906201cee17c913193c420432b3884765dc56c89cfc80428e38c2
+      sha256: d7a5f368b82d425de9393cd7c722b239b4bbbb2aaa474f9c7879bc5cafb95547
     - library: starter
       version: 1.1.0
       path: components/aside.yaml
