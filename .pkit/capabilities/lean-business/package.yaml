@@ -101,7 +101,7 @@ commands:
     help: "Remove a draft experiment never declared (DEC-003 point 3). Content: asks nothing. Refused once declared."
   record-estimate:
     script: scripts/record_estimate.py
-    help: "Record your own guess at the number an experiment's result is held against, <experiment> <value>, made alone before it is declared; a second by the same person replaces the first (DEC-002 point 9). The person's act: asks at a terminal, needs --person-decided off one. Refused once declared, and while its cycle is suspended."
+    help: "Record your own estimate of the number an experiment's result is held against, made alone before it is declared: <experiment> <value>, your guess, which the question reads back, or <experiment> --no-guess, a deliberate skip with today's date (DEC-005; DEC-002 point 9). Each person gives one, and it is final: a second by the same person is refused, a guess or a skip. The person's act: asks at a terminal, needs --person-decided off one. Refused once declared, and while its cycle is suspended."
   declare:
     script: scripts/declare.py
     help: "Declare an experiment, freezing it: records who and when, the shortlisting it rests on and the declaration's fingerprint (DEC-002 point 9; DEC-003 points 3 and 7). Its time box starting today takes it into running, later into declared. The person's move: asks at a terminal, needs --person-decided off one. Refused where the declaring gates refuse it; warns where a riskier assumption is untested."

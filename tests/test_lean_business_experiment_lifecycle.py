@@ -890,7 +890,8 @@ def test_a_draft_whose_time_box_started_before_today_is_declared_into_neither(
     [
         (
             (drop("estimates"),),
-            "it was declared without an estimate, made alone before the declaration",
+            "it was declared without an estimate, a guess or a deliberate skip, made alone "
+            "before the declaration",
         ),
         ((drop("learn"),), "it was declared without `learn`, which a generative declaration needs"),
         (
@@ -1230,7 +1231,8 @@ def test_a_refusal_the_files_show_stands_beside_what_cannot_be_told(tmp_path: Pa
     root = scene(tmp_path, *DRAFT, drop("estimates"))
     unread(GOAL)(root)
     assert refusal(DECLARE_DECLARED, root, DECLARED_ON) == (
-        "it was declared without an estimate, made alone before the declaration"
+        "it was declared without an estimate, a guess or a deliberate skip, made alone "
+        "before the declaration"
     )
 
 

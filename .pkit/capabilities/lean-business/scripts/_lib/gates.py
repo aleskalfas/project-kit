@@ -26,7 +26,7 @@ The gates, each named for the act it gates:
 
 - the desk stage (DEC-003 point 2): `verdict_order`, `judging`, `yes_content`,
   `stale_before`, `shortlisting`, `stale_verdicts` and `split`;
-- an experiment (DEC-003 point 3; DEC-002 points 9 and 10): `declaring`,
+- an experiment (DEC-003 point 3; DEC-002 points 9 and 10): `estimating`, `declaring`,
   `stale_shortlisting`, `unexplored`, `stopping`, `result` and `deciding`;
 - a cycle (DEC-003 point 4; DEC-002 point 11): `planning`, `changing` and `deciding_cycle`;
 - the idea's goal (DEC-002 point 3): `setting_goal`.
@@ -236,6 +236,39 @@ def _stale_verdict(step: str) -> Refusal:
 # --- an experiment -------------------------------------------------------------------------------
 
 
+def estimates_of(experiment: Mapping[str, Any], who: str) -> list[int]:
+    """Where each estimate `who` gave on `experiment` stands in its list, a guess or a
+    deliberate skip alike (DEC-005 point 1)."""
+    return [
+        index
+        for index, entry in enumerate(_list(experiment.get("estimates")))
+        if isinstance(entry, Mapping) and entry.get("by") == who
+    ]
+
+
+def estimating(experiment: Mapping[str, Any]) -> list[Refusal]:
+    """Why the estimates of `experiment` break the rule that each person gives one, a guess
+    or a deliberate skip, and that it is final (DEC-005 point 3): each estimate after a
+    person's first. `record-estimate` refuses a second by asking whether the person gave
+    one (`estimates_of`), and the check reports each one here."""
+    found: list[Refusal] = []
+    seen: set[object] = set()
+    for index, entry in enumerate(_list(experiment.get("estimates"))):
+        if not isinstance(entry, Mapping) or not isinstance(entry.get("by"), str):
+            continue
+        who = entry["by"]
+        if who in seen:
+            found.append(
+                Refusal(
+                    f"/estimates/{index}",
+                    f"`{who}` gave an estimate here after giving one already: each person "
+                    f"gives one, a guess or a deliberate skip, and it is final",
+                )
+            )
+        seen.add(who)
+    return found
+
+
 def declaring(
     experiment: Mapping[str, Any],
     on: date,
@@ -251,7 +284,8 @@ def declaring(
     or `canvas` is None, what needs it is another finding's to report, such as a reference
     that names nothing.
 
-    - every field its kind needs, and at least one estimate;
+    - every field its kind needs, and at least one estimate, a guess or a deliberate skip
+      (DEC-005 point 2);
     - a time box of fourteen days at most, ending no earlier than it starts, and starting
       no earlier than `on`;
     - an expected range whose low is no higher than its high;
@@ -273,7 +307,10 @@ def declaring(
             f"it was declared without {', '.join(missing)}, which a {kind} declaration needs"
         )
     if not [e for e in _list(experiment.get("estimates")) if isinstance(e, Mapping)]:
-        found.append("it was declared without an estimate, made alone before the declaration")
+        found.append(
+            "it was declared without an estimate, a guess or a deliberate skip, made alone "
+            "before the declaration"
+        )
     start, end = day(experiment.get("start")), day(experiment.get("end"))
     if start is not None and end is not None:
         held = (end - start).days + 1

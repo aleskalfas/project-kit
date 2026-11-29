@@ -118,6 +118,7 @@ def test_the_days_the_check_reads_are_each_day_the_schemas_hold() -> None:
         "stopped/when",
         "result/when",
         "decision/when",
+        "estimates/*/skipped",
     }
     assert places("cycle") >= {
         "window/start",
@@ -330,6 +331,24 @@ REFUSED: list[tuple[str, str, str, Callable[[Any], None]]] = [
         _set(("declared", "rested-on"), {"form": 1, "sha256": "a" * 64}),
     ),
     (
+        "an-estimate-both-a-guess-and-a-skip",
+        "experiment",
+        "experiments/first-interviews.yaml",
+        _set(("estimates", 0, "skipped"), "2026-11-28"),
+    ),
+    (
+        "an-estimate-neither-a-guess-nor-a-skip",
+        "experiment",
+        "experiments/first-interviews.yaml",
+        _set(("estimates", 0, "value"), _DROP),
+    ),
+    (
+        "a-skip-on-no-day",
+        "experiment",
+        "experiments/first-interviews.yaml",
+        _set(("estimates", 0), {"by": "A. Founder", "skipped": "no guess"}),
+    ),
+    (
         "a-plan-without-its-first-planning",
         "cycle",
         "cycles/first.yaml",
@@ -348,6 +367,13 @@ def test_a_shape_the_records_refuse_is_refused(
     assert errors(name, data) == []
     change(data)
     assert errors(name, data)
+
+
+def test_an_estimate_may_be_a_deliberate_skip_with_its_day() -> None:
+    """An estimate is a guess, or a deliberate skip with its day (DEC-005 point 1)."""
+    data = copy.deepcopy(fixture("experiments/first-interviews.yaml"))
+    data["estimates"] = [{"by": "A. Founder", "skipped": "2026-11-28"}]
+    assert errors("experiment", data) == []
 
 
 @pytest.mark.parametrize(

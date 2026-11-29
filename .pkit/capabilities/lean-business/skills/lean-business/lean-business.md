@@ -155,7 +155,7 @@ Two kinds of command write an idea's files, and you treat them differently (DEC-
 - **Content,** which the commands write without asking: a variant, its entries, sides, archetype and authors, the estimate's inputs, the traction target, assumptions, and a draft experiment's fields. You may run them as you draft with the person, then show the person what each wrote, such as the grid `pkit lean canvas` draws. Two parts of it are the person's to give, never yours to fill in:
   - **their words,** in every entry (see "The person's words" below)
   - **the estimate's inputs,** which are the person's guesses: ask for each, and write the number they give
-- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided` (DEC-003 point 5). Each records who decided and when, save the ranking, which records neither, and an estimate, which records its maker alone (DEC-002 points 2 and 9):
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided` (DEC-003 point 5). Each records who decided and when, save the ranking, which records neither, and an estimate, which records its maker alone, and a skip its maker and day (DEC-002 points 2 and 9; DEC-005):
   - **at the desk:** the goal (DEC-002 points 2 and 3), a verdict, a shortlisting, shelving and splitting
   - **before a test:** the ranking, a cycle's plan, an estimate (DEC-002 point 9) and a declaration
   - **after it:** a stopping rule reached, a result, a next action and a cycle's decision
@@ -177,7 +177,7 @@ Take each of the person's judgements in these steps:
 
 Two kinds of answer take these steps with a difference:
 
-- **An estimate** is a guess made alone, before anyone compares (DEC-002 point 9), so core rule 17 holds your recommendation back from it. It takes no suggestion and no recommendation: step 1 shows nothing, and step 2 offers nothing. Ask for the person's guess before you show any number, the bar included, and offer no value, range or hint, even when asked, until their guess is recorded. Run `record-estimate` only with the number they gave, without the flag and then with it (`experiment.md`).
+- **An estimate** is a guess made alone, before anyone compares (DEC-002 point 9), so core rule 17 holds your recommendation back from it. It takes no suggestion and no recommendation: step 1 shows nothing, and step 2 offers nothing. Ask for the person's guess before you show any number, the bar included, and offer no value, range or hint, even when asked, until their guess or their "no guess" is recorded. Run `record-estimate` only with the number they gave, or with `--no-guess` where they said they have none, without the flag and then with it (`experiment.md`).
 - **What happened** is the person's to report, not a choice among suggestions: what an experiment measured, what a key result reached, and whether and when life kept them away. Offer no value of your own for it. Ask for a count before you show the bar it is held against, and only then set the declaration or the plan beside it (`result.md`, `review.md`). The words that go with it, such as what was learned or a reason, take suggestions as any of the person's words do. Relay a day the files or a command give as theirs, never as a value of yours: the first day of the suspension the briefing offers, as a question (`return.md`), and today, which `resume` takes where the person names no earlier day (`suspend.md`).
 
 Hold to these, whatever the request:

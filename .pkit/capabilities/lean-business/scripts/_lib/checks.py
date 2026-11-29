@@ -626,6 +626,7 @@ class ExperimentCheck:
         self.idea.reference(self.idea.model.cycle_of(self.e), self.rel, "/cycle")
         if assumption is not None and self.cycle is not None:
             self.idea.refused(self.rel, gates.unexplored(self.data, self.cycle), "cycle-variants")
+        self.idea.refused(self.rel, gates.estimating(self.data), "estimates")
         if model.declared(self.data):
             self._declaration()
         else:

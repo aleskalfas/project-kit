@@ -38,13 +38,14 @@ Each author guesses the number the result will reach, alone, before anyone compa
 
 - **Ask for the person's guess before you show any number** of yours, the bar included. Set out nothing that bears on it.
 - **Never propose a value,** a range, a hint or a lean, even when asked, until their guess is recorded.
-- **Record their own number.** Run `record-estimate` with the number they gave, first without the flag, showing them its question, and on their confirmation with it. It records them as its maker:
+- **Record their own number.** Run `record-estimate` with the number they gave, first without the flag, showing them its question, and on their confirmation with it. It records them as its maker. The command's question reads the guess back, such as “Your guess: 5 of the 20 cafés sign up. Save it?”; run it with `--person-decided` only on their yes:
 
   ```
   pkit lean record-estimate <experiment> <their guess> --person-decided
   ```
 
-- **In a team,** each author runs `record-estimate` themselves, so each guess carries its maker's name. A second guess by the same person replaces their first.
+- **No guess is an answer.** Where the person has no guess to give, record it: `pkit lean record-estimate <experiment> --no-guess --person-decided`. Offer the two answers with no recommendation.
+- **In a team,** each author runs `record-estimate` themselves, so each guess carries its maker's name. Each person gives one estimate, and it is final: `record-estimate` refuses a second by the same person.
 
 ## 5. Set the bar the result is held against
 

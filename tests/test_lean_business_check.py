@@ -902,6 +902,26 @@ def test_a_declaration_rests_on_the_shortlisting_that_stood_on_its_day(tmp_path:
     assert found(root) == []
 
 
+@pytest.mark.parametrize(
+    "second",
+    [{"by": "A. Founder", "value": 0.07}, {"by": "A. Founder", "skipped": "2026-11-29"}],
+    ids=["a-guess", "a-skip"],
+)
+def test_two_estimates_by_one_person_fail(tmp_path: Path, second: dict[str, Any]) -> None:
+    """Each person gives one estimate, a guess or a skip, and it is final (DEC-005 point 3),
+    whether a command or a hand edit wrote two."""
+    root = project(tmp_path)
+    edit(root, LANDING, put("estimates", [{"by": "A. Founder", "value": 0.05}, second]))
+    assert found(root) == [("error", "estimates", f"{LANDING}#/estimates/1")]
+    assert "after giving one already" in messages(root, "estimates")[0]
+
+
+def test_a_deliberate_skip_is_the_estimate_a_declaration_needs(tmp_path: Path) -> None:
+    root = project(tmp_path)
+    edit(root, LANDING, put("estimates", [{"by": "A. Founder", "skipped": "2026-11-29"}]))
+    assert found(root) == []
+
+
 def test_a_declaration_resting_on_another_shortlisting_than_the_one_kept(tmp_path: Path) -> None:
     root = project(tmp_path)
     other = {"form": 1, "sha256": "1" * 64}

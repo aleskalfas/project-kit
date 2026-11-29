@@ -1862,11 +1862,11 @@ def declaring_experiment(subject: Experiment, on: date, target: str) -> Answer:
     places it, and explores that variant (`gates.unexplored`). Before the write, the
     experiment is drafted, and the declaring gate lets it through on `on`, resting on the
     shortlisting the canvas keeps (`gates.declaring`): every field its kind needs, at least
-    one estimate, and a time box of fourteen days at most, starting no earlier than `on`.
-    After, the declaration records who declared it, the day, the shortlisting it rested on
-    and its fingerprint, which matches what it declared, and the declaring gate lets it
-    through as the check asks it, on that day, resting on that shortlisting
-    (`acts.as_stood`)."""
+    one estimate, a guess or a deliberate skip, and a time box of fourteen days at most,
+    starting no earlier than `on`. After, the declaration records who declared it, the day,
+    the shortlisting it rested on and its fingerprint, which matches what it declared, and
+    the declaring gate lets it through as the check asks it, on that day, resting on that
+    shortlisting (`acts.as_stood`)."""
     assert subject.data is not None and subject.idea is not None and subject.held is not None
     data = subject.data
     declared = _declaration(subject)

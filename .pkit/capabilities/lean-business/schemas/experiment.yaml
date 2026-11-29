@@ -13,7 +13,8 @@
 #   `at-most`; `source`, `estimate` or `traction-target`; `effects` known in advance;
 #   `control`, earlier `cohorts` or a `split` with the share `exposed`.
 # - Every experiment: `start` and `end`, the days of its time box, fourteen at most;
-#   `authors`; `estimates`, each person's guess, made alone, `by` and `value`.
+#   `authors`; `estimates`, one for each person, made alone and final once given: a guess,
+#   `by` and `value`, or a deliberate skip, `by` and `skipped`, its day (DEC-005).
 # - `declared` — once declared: `by`, `when`, `rested-on`, the variant's shortlisting its
 #   gate read, by its `fingerprint` and the day it was recorded, `when`, and `fingerprint`,
 #   over every field above and the rest of `declared`. None of them changes again; a
@@ -44,6 +45,9 @@ start: 2026-12-01
 end: 2026-12-14
 authors:
   - A. Founder
+  - B. Partner
 estimates:
   - by: A. Founder
     value: 6
+  - by: B. Partner
+    skipped: 2026-11-28

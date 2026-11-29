@@ -90,9 +90,9 @@ def planned(world: lb.World) -> None:
     assert run.code == 0, run.err
 
 
-def drafted(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-25") -> None:
+def unestimated(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-25") -> None:
     """A generative draft in the second cycle, on the untested assumption, its time box from
-    `start` through `end`, with the person's estimate."""
+    `start` through `end`, with no estimate yet."""
     planned(world)
     run = world.run(
         "new_experiment",
@@ -107,6 +107,11 @@ def drafted(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-2
     assert run.code == 0, run.err
     run = world.run("draft_experiment", DRAFT, *GENERATIVE, "--start", start, "--end", end)
     assert run.code == 0, run.err
+
+
+def drafted(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-25") -> None:
+    """The draft `unestimated` makes, with the person's estimate."""
+    unestimated(world, start=start, end=end)
     run = world.run("record_estimate", DRAFT, "6", "--person-decided")
     assert run.code == 0, run.err
 
@@ -876,25 +881,69 @@ def test_a_draft_in_a_suspended_cycle_is_warned_of(world: lb.World) -> None:
 # --- record-estimate --------------------------------------------------------------------------
 
 
-def test_record_estimate_replaces_the_same_persons_earlier_one(world: lb.World) -> None:
+def test_record_estimate_reads_the_guess_back_before_it_saves_it(world: lb.World) -> None:
     drafted(world)
     run = world.run("record_estimate", DRAFT, "4", who="B. Partner", terminal=True, answers=[True])
     assert run.code == 0, run.err
     assert run.asked == [
-        f"Record 4 as your own estimate for `{DRAFT}`, made alone, before seeing anyone else's?"
+        f"Your guess: 4. Save it? It is your estimate for `{DRAFT}`, made alone, before seeing "
+        f"anyone else's, and it is final once saved."
     ]
-    run = world.run("record_estimate", DRAFT, "7.5", "--person-decided")
-    assert run.code == 0, run.err
-    assert "It replaces your earlier one." in run.out
     assert world.read(DRAFT_FILE)["estimates"] == [
-        {"by": lb.PERSON, "value": 7.5},
+        {"by": lb.PERSON, "value": 6},
         {"by": "B. Partner", "value": 4},
     ]
 
 
+def test_record_estimate_records_no_guess_as_a_deliberate_skip(world: lb.World) -> None:
+    unestimated(world)
+    run = world.run("record_estimate", DRAFT, "--no-guess", terminal=True, answers=[True])
+    assert run.code == 0, run.err
+    assert run.asked == [
+        f"No guess for `{DRAFT}`: record that you have none to give? It counts as your "
+        f"estimate, and it is final once saved."
+    ]
+    assert f"Recorded that {lb.PERSON} has no guess for `{DRAFT}`, today, {DAY}." in run.out
+    assert world.read(DRAFT_FILE)["estimates"] == [{"by": lb.PERSON, "skipped": DAY}]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("6", "7.5"), ("6", "--no-guess"), ("--no-guess", "7.5"), ("--no-guess", "--no-guess")],
+    ids=["a-guess-after-a-guess", "a-skip-after-a-guess", "a-guess-after-a-skip", "a-skip-twice"],
+)
+def test_record_estimate_refuses_a_second_estimate_by_the_same_person(
+    world: lb.World, first: str, second: str
+) -> None:
+    unestimated(world)
+    assert world.run("record_estimate", DRAFT, first, "--person-decided").code == 0
+    kept = lb.snapshot(world.root)
+    run = world.run("record_estimate", DRAFT, second, "--person-decided")
+    assert run.code == 1
+    given = "a deliberate skip" if first == "--no-guess" else "a guess"
+    assert f"{lb.PERSON} gave an estimate for `{DRAFT}` already, {given}" in run.err
+    assert "each person gives one, a guess or a deliberate skip, and it is final" in run.err
+    assert lb.snapshot(world.root) == kept
+
+
+@pytest.mark.parametrize("argv", [(), ("6", "--no-guess")], ids=["neither", "both"])
+def test_record_estimate_takes_a_guess_or_no_guess(world: lb.World, argv: tuple[str, ...]) -> None:
+    unestimated(world)
+    with pytest.raises(SystemExit) as raised:
+        world.run("record_estimate", DRAFT, *argv)
+    assert raised.value.code == 2
+
+
+def test_the_declaring_gate_takes_a_deliberate_skip_as_an_estimate(world: lb.World) -> None:
+    unestimated(world)
+    assert world.run("record_estimate", DRAFT, "--no-guess", "--person-decided").code == 0
+    run = world.run("declare", DRAFT, "--person-decided")
+    assert run.code == 0, run.err
+
+
 @pytest.mark.parametrize("value", ["nan", "inf", "1e400"])
 def test_record_estimate_refuses_a_guess_that_is_not_finite(world: lb.World, value: str) -> None:
-    drafted(world)
+    unestimated(world)
     kept = lb.snapshot(world.root)
     run = world.run("record_estimate", DRAFT, value, "--person-decided")
     assert run.code == 1
@@ -1364,7 +1413,7 @@ def ended(world: lb.World) -> None:
 ASKING: dict[str, tuple[Callable[[lb.World], None], tuple[str, ...]]] = {
     "plan_cycle": (lambda _: None, (SECOND, *PLAN)),
     "change_plan": (planned, (SECOND, "--objective", "Keep them")),
-    "record_estimate": (drafted, (DRAFT, "7")),
+    "record_estimate": (unestimated, (DRAFT, "7")),
     "declare": (drafted, (DRAFT,)),
     "reach_stopping_rule": (running, (DRAFT,)),
     "record_result": (ended, (DRAFT, "--evidence", "Notes", "--learned", "Some")),

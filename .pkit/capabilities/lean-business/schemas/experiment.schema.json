@@ -3,7 +3,7 @@
   "$id": "experiment.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "An experiment — lean-business capability",
-  "description": "Formal shape of `<location>/<idea>/experiments/<experiment>.yaml` (lean-business DEC-002 points 9 and 10): one test of one assumption, naming the assumption it tests and the cycle it runs in. Its declared fields depend on its kind: a `generative` experiment, run to discover, says what it sets out to learn, its stopping rule and what counts as fit; an `evaluative` one, run to measure traction, says its one action, its metric, its expected outcome with the direction that counts as success, where that number comes from, the effects known in advance and its control. Every experiment has a time box given by its start and end days, its authors and the estimates made alone before it was declared. Once declared, `declared` records who declared it and when, the shortlisting its gate read, by its fingerprint and its day, and the declaration's own fingerprint, and no declared field, nor any field of that record, changes again. Recorded after: the stopping rule reached, for a generative experiment; the result; and the person's next action. Pass or fail is worked out from the result and the declared expectation, never stored. A draft may leave any declared field out, so which fields a declaration needs, its time box of fourteen days at most and whether its fingerprint still matches are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `experiment` namespace, each experiment one entry named by its `id`, which `[experiment:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/<idea>/experiments/<experiment>.yaml` (lean-business DEC-002 points 9 and 10): one test of one assumption, naming the assumption it tests and the cycle it runs in. Its declared fields depend on its kind: a `generative` experiment, run to discover, says what it sets out to learn, its stopping rule and what counts as fit; an `evaluative` one, run to measure traction, says its one action, its metric, its expected outcome with the direction that counts as success, where that number comes from, the effects known in advance and its control. Every experiment has a time box given by its start and end days, its authors and the estimates made alone before it was declared, each a guess or a deliberate skip. Once declared, `declared` records who declared it and when, the shortlisting its gate read, by its fingerprint and its day, and the declaration's own fingerprint, and no declared field, nor any field of that record, changes again. Recorded after: the stopping rule reached, for a generative experiment; the result; and the person's next action. Pass or fail is worked out from the result and the declared expectation, never stored. A draft may leave any declared field out, so which fields a declaration needs, its time box of fourteen days at most and whether its fingerprint still matches are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `experiment` namespace, each experiment one entry named by its `id`, which `[experiment:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -197,13 +197,24 @@
       "$ref": "shapes.schema.json#/$defs/authors"
     },
     "estimates": {
-      "description": "Each person's guess at the number its result is held against, made alone before the declaration.",
+      "description": "One for each person who gave one, made alone before the declaration: a guess at the number its result is held against, or a deliberate skip, with its day, where the person had no guess to give (DEC-005 point 1). Each person gives one, and it is final, which the capability's check holds, since no shape can (DEC-005 point 3).",
       "type": "array",
       "items": {
         "type": "object",
         "required": [
-          "by",
-          "value"
+          "by"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "value"
+            ]
+          },
+          {
+            "required": [
+              "skipped"
+            ]
+          }
         ],
         "additionalProperties": false,
         "properties": {
@@ -211,7 +222,12 @@
             "$ref": "shapes.schema.json#/$defs/person"
           },
           "value": {
+            "description": "The person's guess.",
             "type": "number"
+          },
+          "skipped": {
+            "description": "The day the person said they had no guess to give: a deliberate skip, which the declaring gate counts as an estimate (DEC-005 points 1 and 2).",
+            "$ref": "shapes.schema.json#/$defs/day"
           }
         }
       }
