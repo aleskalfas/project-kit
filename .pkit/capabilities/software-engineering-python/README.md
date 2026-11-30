@@ -35,7 +35,7 @@ The project may change any number. Each loosening needs its reason.
 ## What a project needs
 
 - **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock. The capability installs nothing, and its checks reach no network.
-- **One line in each tool's configuration** that extends the capability's settings file. The floor's check prints each line where it is missing. The `software-engineer` agent adds it in the change it builds, with a `pyproject.toml` and the lock where the project has none.
+- **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing. The counter takes no line: a project changes its numbers in the `[tool.software-engineering-python]` table of its `pyproject.toml`. The `software-engineer` agent adds it in the change it builds, with a `pyproject.toml` and the lock where the project has none.
 
 ## Its decisions
 
