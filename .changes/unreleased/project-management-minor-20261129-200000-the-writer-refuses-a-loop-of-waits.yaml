@@ -1,0 +1,18 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A loop of waits is refused, checked and converted (DEC-085 points 4 and 10,
+  ADR-109 points 4 and 5, #3621). `scripts/_lib/wait_graph` reads every issue's
+  waits at once, open and closed, under the containment seam's ceiling, and says
+  when it is not whole. The writer of waits now refuses a wait that closes a loop,
+  counting each container as waiting on its children and each issue as inheriting
+  its ancestors' waits, so an EPIC's wait on its own Task is refused, and filing
+  and editing report a typed line that closes one. `check-waits` checks the whole
+  project's waits and reports each loop and each wait the writer would refuse,
+  with `--json` for a program. `convert-waits` proposes the waits each open
+  issue's `## Dependencies` section means as a file a person reviews, flags the
+  unclear ones, and with `--apply` writes only what the person accepted, paced
+  beneath GitHub's write limits. A wait the writer would have written before, and
+  that closes a loop, is now refused.

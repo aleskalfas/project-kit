@@ -14,6 +14,7 @@ GitHub is faked by `World` (`tests/pm_waits_world`).
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -247,3 +248,70 @@ def test_record_states_reads_each_status_at_the_default_branch(monkeypatch) -> N
     # The records not looked up give no status: the check of the cited ids says so.
     missing = wait_filing.record_states(Path("."), lookup=lambda ids: dids.NotChecked("no"))
     assert missing(["ADR-901"], None) == {}
+
+
+def test_a_superseded_record_is_a_hint_and_says_to_cite_what_supersedes_it(world) -> None:
+    body = _deps("- Blocked by: nothing") + "\nIt follows ADR-901.\n"
+    [detail] = [
+        detail
+        for _s, label, detail in _check(body, records=lambda ids, slug: {"ADR-901": "superseded"})
+        if label == wait_filing.HINT
+    ]
+    assert "the default branch holds it as superseded" in detail
+    assert "cite the record that supersedes it" in detail
+
+
+def test_validate_issue_reads_the_hints_of_a_task_alone(world) -> None:
+    reader = waits.Reader({}, selection=NATIVE, issue_types=ISSUE_TYPES)
+    writer = wait_writes.Writer(
+        {},
+        reader=reader,
+        selection=NATIVE,
+        key_on=False,
+        issue_types=ISSUE_TYPES,
+        capability_root=ROOT,
+    )
+    body = _deps("- Blocked by: nothing") + "\nOnce #20 lands.\n"
+    task = wait_filing.Body(body=body, before=None, issue=10, task=True)
+    [(severity, label, _detail)] = wait_filing.hints(task, writer=writer, reader=reader)
+    assert (severity, label) == (wait_filing.WARNING, wait_filing.HINT)
+    feature = wait_filing.Body(body=body, before=None, issue=10, task=False)
+    assert wait_filing.hints(feature, writer=writer, reader=reader) == []
+
+
+def test_a_record_the_tasks_own_branch_changes_is_no_hint(monkeypatch, tmp_path) -> None:
+    def git(*args: str) -> str:
+        done = subprocess.run(
+            ["git", "-C", str(tmp_path), *args], capture_output=True, text=True, check=True
+        )
+        return done.stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "T")
+    git("config", "commit.gpgsign", "false")
+    git("config", "core.hooksPath", os.devnull)
+    (tmp_path / "README.md").write_text("a\n", "utf-8")
+    git("add", "README.md")
+    git("commit", "-q", "-m", "a")
+    main = git("rev-parse", "HEAD")
+    for branch, path in (
+        ("feat/10-mine", "adr/ADR-901-a.md"),
+        ("feat/11-other", "adr/ADR-902-b.md"),
+    ):
+        git("checkout", "-q", "-b", branch, "main")
+        (tmp_path / "adr").mkdir(exist_ok=True)
+        (tmp_path / path).write_text("---\nstatus: proposed\n---\n", "utf-8")
+        git("add", path)
+        git("commit", "-q", "-m", path)
+    branch = wait_filing.default_branch.Branch("main", True, "main", main, None)
+    reading = wait_filing.default_branch.Reading(branch, None)
+    monkeypatch.setattr(wait_filing.default_branch, "read", lambda **_k: reading)
+    lookup = lambda ids: dids.Answered(  # noqa: E731
+        {"ADR-901": True, "ADR-902": True},
+        {"ADR-901": "adr/ADR-901-a.md", "ADR-902": "adr/ADR-902-b.md"},
+    )
+    states = wait_filing.record_states(tmp_path, issue=10, lookup=lookup)
+    assert states(["ADR-901", "ADR-902"], None) == {"ADR-902": None}
+    unowned = wait_filing.record_states(tmp_path, lookup=lookup)
+    assert unowned(["ADR-901", "ADR-902"], None) == {"ADR-901": None, "ADR-902": None}

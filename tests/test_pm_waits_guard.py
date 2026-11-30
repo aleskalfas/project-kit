@@ -43,8 +43,12 @@ _WRITE = re.compile(
 )
 #: The relation's REST path, read or written.
 _PATH = re.compile(r"dependencies/block(?:ed_by|ing)\b")
-#: The relation asked for as a field of a listing.
-_FIELD = re.compile(r"(?:^|,)(?:blockedBy|blocking)(?:,|$)")
+#: The relation asked for as a field of a listing, or as a connection of a GraphQL
+#: selection.
+_FIELD = re.compile(
+    r"(?:^|,)(?:blockedBy|blocking)(?:,|$)"
+    r"|\b(?:blockedBy|blocking)\s*(?:\(\s*(?:first|last|after|before)\s*:|\{)"
+)
 #: A typed line's label before its colon, as text or as a pattern; or the label alone.
 _LINE = re.compile(r"blocked(?:\s+|\\s[+*]?)by(?:\s*|\\s[+*]?):", re.IGNORECASE)
 _LABEL = re.compile(r"^\s*blocked\s+by\s*$", re.IGNORECASE)
@@ -140,7 +144,10 @@ def test_the_detectors_know_each_form_from_prose() -> None:
     for text in ("blocked-by links", "--no-blocking-thing-at-all-x", "add_blocked_by"):
         assert not _WRITE.search(text), text
     assert _FIELD.search("number,title,blockedBy") and _FIELD.search("blocking")
+    for text in ("nodes{number blockedBy(first:50){totalCount}}", "blocking { nodes { url } }"):
+        assert _FIELD.search(text), text
     assert not _FIELD.search("the most blocking verdict")
+    assert not _FIELD.search("the blocking (open) wait")
     for text in ("- Blocked by: #", r"blocked\s+by\s*:", "Blocked by:", "Blocked by"):
         assert _LINE.search(text) or _LABEL.match(text), text
     for text in ("#10 linked as blocked by #20", "blocked-by link"):

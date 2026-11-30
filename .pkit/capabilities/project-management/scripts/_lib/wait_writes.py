@@ -18,10 +18,22 @@ The checks, cheapest first
    seam (``containment.resolve_parent``), following every parent in this repository
    it gives. A parent in another repository ends the walk there, and the check
    passes (DEC-085 point 4, as ADR-109 refines it).
+4. closes a loop of waits: the awaited issue is under the waiting issue, or
+   reaches, through a chain of waits in the graph of every issue's waits
+   (``_lib/wait_graph``), the waiting issue, an issue under it, which inherits the
+   wait, or one of its ancestors, which waits on what is under it. The chain counts
+   each issue's own waits and those it inherits, and each container as waiting on
+   its children, so an EPIC's wait on its own Task is refused, and so is a
+   Feature's wait on an issue that waits on one of the Feature's Tasks. The graph
+   is read once a run, the first time this check is reached, so a wait the first
+   three refuse never pays for it, and each wait this writer writes or removes is
+   counted in it after.
 
 A read a check needs that fails refuses the wait, and the refusal says which read
-failed and why, naming no cause the read did not establish (ADR-109 point 5). The
-check for a loop of waits reads every issue, and comes with the graph.
+failed and why, naming no cause the read did not establish (ADR-109 point 5). A
+graph that is not whole refuses every wait whose loop check it holds back, and a
+loop that passes a wait whose end cannot be told refuses as one that could not be
+told.
 
 A removal reads too: the awaited issue's record, which tells whether the wait
 crosses an integration branch's edge, and, in the native form, the waiting issue's
@@ -68,7 +80,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import axis_labels, containment, provenance, wait_lines, wait_links, waits
+from _lib import axis_labels, containment, provenance, wait_graph, wait_lines, wait_links, waits
 from _lib.gh import gh_run
 from _lib.lifecycle_inference import integration_slug
 
@@ -111,7 +123,10 @@ class Writer:
     each issue's links are read once a run, and what a write changed is read again.
 
     ``key_on`` is what the caller read of the key that turns the checks on
-    (``_lib/waits_key``): the writer never reads it (ADR-109 point 10)."""
+    (``_lib/waits_key``): the writer never reads it (ADR-109 point 10). ``graph``
+    is the graph of every issue's waits where the caller read it already, as the
+    conversion does; the writer reads it otherwise, the first time its loop check
+    needs it. ``gh_call`` makes each of its writes, and only those."""
 
     def __init__(
         self,
@@ -123,6 +138,7 @@ class Writer:
         issue_types: dict[str, Any],
         capability_root: Path,
         gh_call: GhCall | None = None,
+        graph: wait_graph.Graph | None = None,
     ) -> None:
         self._config = config
         self._reader = reader
@@ -131,6 +147,7 @@ class Writer:
         self._issue_types = issue_types
         self._capability_root = capability_root
         self._gh_call = gh_call
+        self._graph = graph
 
     @property
     def textual(self) -> bool:
@@ -163,7 +180,39 @@ class Writer:
             return (
                 f"#{awaited} is an ancestor of {who}, which a wait on it would hold back for good"
             )
+        return self._loop(waiting, awaited, who, ancestors)
+
+    def _loop(
+        self, waiting: int | None, awaited: int, who: str, ancestors: Sequence[int]
+    ) -> str | None:
+        """Why a wait of issue ``waiting`` on issue ``awaited`` is refused as one that
+        closes a loop of waits, or could not be told not to, read over the graph of
+        every issue's waits; None where it closes none."""
+        graph = self.graph()
+        found = graph.closes_loop(waiting, awaited, ancestors=ancestors)
+        loop = found.loop
+        if loop is not None and loop.holds:
+            closing = _closing(loop, waiting, awaited, who, ancestors)
+            return f"a wait of {who} on #{awaited} closes a loop of waits: {closing}"
+        untold = list(dict.fromkeys([*graph.reasons, *found.untold]))
+        if loop is not None:
+            closing = _closing(loop, waiting, awaited, who, ancestors)
+            untold.insert(0, f"it would close a loop if this holds: {closing}")
+        if untold:
+            return (
+                f"whether a wait of {who} on #{awaited} closes a loop of waits could not be "
+                f"told: {'; '.join(untold)}"
+            )
         return None
+
+    def graph(self) -> wait_graph.Graph:
+        """The graph of every issue's waits, read once a run, the first time a check
+        needs it, with each wait this writer writes or removes counted in it."""
+        if self._graph is None:
+            self._graph = wait_graph.Graph.read(
+                self._config, self._reader, selection=self._selection
+            )
+        return self._graph
 
     def ancestors(self, number: int) -> tuple[int, ...] | str:
         """Every ancestor in this repository of issue ``number``, or why the walk
@@ -235,6 +284,8 @@ class Writer:
                     )
                 done.append(step)
         self._reader.forget(waiting)
+        if self._graph is not None:
+            self._graph.wrote(waiting, added=targets)
         across = (
             f", and on the owner of its integration branch, #{targets[1]}"
             if len(targets) > 1
@@ -322,6 +373,8 @@ class Writer:
                     return self._stopped(waiting, awaited, done, steps, failed)
                 done.append(steps[-1])
         self._reader.forget(waiting)
+        if self._graph is not None:
+            self._graph.wrote(waiting, removed=targets)
         if not done:
             return self._said(ALREADY, waiting, awaited, f"#{waiting} does not wait on #{awaited}")
         tail = ", and declares that it waits for nothing" if declare else ""
@@ -389,9 +442,10 @@ class Writer:
         of it is written, so that one refused writes nothing of the edit: the checks
         of each wait in ``adds``, and of the owner each is written on too across an
         integration branch's edge; the reads each removal in ``removes`` needs; a
-        wait added beside ``declaration``, or both added and removed; and, while
-        the key is on, an edit whose
-        removals leave the issue no own wait without ``declaration``. The edit's
+        wait added beside ``declaration``, or both added and removed; while the key
+        is on, an edit whose removals leave the issue no own wait without
+        ``declaration``; and ``declaration`` beside removals that leave the issue
+        an own wait, which it would not write. The edit's
         adds come before its removals, as :meth:`add` and :meth:`remove` write
         them. Empty where the edit passes."""
         record = self._reader.record(waiting)
@@ -430,6 +484,13 @@ class Writer:
         left = remaining or [target for target in added if target not in removed]
         if self._key_on and not declaration and gone and not left:
             found.append(self._last_wait_refusal(waiting, gone, self._unlisted(waiting)))
+        if declaration and remaining:
+            others = ", ".join(f"#{wait.awaited}" for wait in remaining if wait.awaited is not None)
+            found.append(
+                f"#{waiting} still waits on {others or 'other issues'} once the removal is "
+                f"written, so it does not wait for nothing: remove its waits without the "
+                "declaration, or remove each of them with it"
+            )
         return tuple(found)
 
     # ---- helpers -----------------------------------------------------------------
@@ -631,3 +692,24 @@ class Writer:
         outcome: str, waiting: int, awaited: int, detail: str, done: Sequence[str] = ()
     ) -> Written:
         return Written(outcome, waiting, awaited, detail, tuple(done))
+
+
+def _closing(
+    loop: wait_graph.Loop,
+    waiting: int | None,
+    awaited: int,
+    who: str,
+    ancestors: Sequence[int],
+) -> str:
+    """How the chain ``loop`` found from the awaited issue leads back, so that the
+    wait would close a loop, in a sentence's clause."""
+    if not loop.edges:
+        return f"#{awaited} is under {who}, so it inherits the wait and would wait on itself"
+    end = loop.edges[-1].target
+    if end == waiting:
+        back = f"so {who} would wait on itself through #{awaited}"
+    elif end in ancestors:
+        back = f"and #{end} is above {who}, so it waits on {who}'s work"
+    else:
+        back = f"and #{end} is under {who}, so it inherits the wait on #{awaited}"
+    return f"{loop.says()}; {back}"

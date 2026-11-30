@@ -1636,6 +1636,17 @@ def fetch_issue_corpus(
         )
     except FileNotFoundError:
         return None
+    return corpus_of(listing, limit=limit)
+
+
+def corpus_of(
+    listing: issue_list.IssueListing, *, limit: int = CORPUS_CEILING
+) -> IssueCorpus | None:
+    """The corpus a listing of every issue gives, made with ``--limit limit``, and
+    whether it is whole, as :func:`fetch_issue_corpus` judges it. ``None`` where the
+    listing failed. A caller that lists every issue through the one read of issues
+    with fields of its own, as the waits seam's graph does with each issue's links,
+    judges its listing here, so the seam keeps one notion of a whole corpus."""
     if listing.rows is None:
         return None
     rows = tuple(row for row in listing.rows if isinstance(row, dict))

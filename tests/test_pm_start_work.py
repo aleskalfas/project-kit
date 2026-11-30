@@ -486,6 +486,8 @@ def run_main(sw: Any, monkeypatch: pytest.MonkeyPatch, backbone: Any) -> Any:
             mutations.append(("move", target))
             if kw.get("bypass_owner"):
                 mutations.append(("move-bypass", kw["bypass_owner"]))
+            if kw.get("bypass_waits"):
+                mutations.append(("move-bypass-waits", kw["bypass_waits"]))
             return move_rc
 
         monkeypatch.setattr(sw, "_create_branch", create_branch)
@@ -524,6 +526,41 @@ def test_proceeds_from_backlog(run_main) -> None:
         ("assignee", "me"),
         ("move", "in-progress"),
     ]
+
+
+def test_a_task_its_waits_hold_back_is_refused_before_anything_is_written(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """The start gate (DEC-085 point 8) runs before the branch and the assignee."""
+    asked: list[tuple[int, str | None]] = []
+
+    def gate(_root, _config, number, *, verb, bypass, dry_run=False):
+        asked.append((number, bypass))
+        return sw.wait_gates.Start(refusal="[refused] start-work #42: its waits hold it back")
+
+    monkeypatch.setattr(sw.wait_gates, "start_gate", gate)
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]))
+    assert rc == 2 and mutations == [] and asked == [(42, None)]
+    err = capsys.readouterr().err
+    assert "its waits hold it back" in err and "Nothing was written." in err
+
+
+def test_a_bypass_of_the_start_gate_is_handed_to_the_move(run_main, sw, monkeypatch) -> None:
+    def gate(_root, _config, number, *, verb, bypass, dry_run=False):
+        return sw.wait_gates.Start(note="[warn] waits: let through", bypassed=True)
+
+    monkeypatch.setattr(sw.wait_gates, "start_gate", gate)
+    rc, mutations = run_main(
+        _task(["type:bug", "state:backlog"]), extra=("--bypass-waits", "built with #41")
+    )
+    assert rc == 0
+    assert ("move-bypass-waits", "built with #41") in mutations
+
+
+def test_a_task_already_in_progress_meets_no_start_gate(run_main, sw, monkeypatch) -> None:
+    monkeypatch.setattr(sw.wait_gates, "start_gate", lambda *a, **k: pytest.fail("gated"))
+    rc, _mutations = run_main(_task(["type:bug", "state:in-progress"]))
+    assert rc == 0
 
 
 def test_the_account_start_work_would_assign_github_answers_as_a_bot_is_refused(
