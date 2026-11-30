@@ -45,5 +45,5 @@ Cite them as `[software-engineering-python:DEC-NNN-<slug>]`.
 
 ## Dependencies
 
-- **software-engineering**, whose floor this capability fills. The capability's contribution to the floor is marked as needing it, so it installs only beside it.
-- **Python** and a project environment, at `.venv` or active in the run.
+- **The floor's slot, at the version that ships the floor.** The capability's contribution is marked as needing it, so it installs only where software-engineering provides it.
+- **Python** and a project environment, at `.venv` or active in the run. Where the project installs its own package in place, the type check relies on an install by path entry, as uv makes, rather than by an import hook.
