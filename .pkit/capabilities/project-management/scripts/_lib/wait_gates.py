@@ -32,9 +32,10 @@ a Task back, for each caller to refuse or hold by its own severity (ADR-043):
 - :func:`leave_refusals` gives why an edit or a move takes an issue off an
   integration branch that has not merged: it removes the branch's marker from the
   issue's body, the owner's own among them, or puts an issue that names the branch
-  under a parent outside the branch's owner (DEC-085 point 8). The edit refuses it
-  as a hard reject with the key on (point 11); :func:`branch_hold` says whether a
-  branch still holds its issues.
+  under a parent outside the branch's owner, or under no issue at all, a milestone
+  or no parent line (DEC-085 point 8). The edit refuses it as a hard reject with the
+  key on (point 11); :func:`parent_move` says what a first line's change moves the
+  issue to, and :func:`branch_hold` whether a branch still holds its issues.
 
 The key
 -------
@@ -63,6 +64,7 @@ from _lib import (
     audit,
     axis_labels,
     backbone,
+    body_parent_ref,
     change_waits,
     containment,
     default_branch,
@@ -256,6 +258,28 @@ _WAY_OFF = (
 )
 
 
+@dataclass(frozen=True)
+class NoIssue:
+    """A move that puts an issue under no issue: a first line that names a milestone,
+    or no first line at all, where the line before named an issue."""
+
+
+#: The one :class:`NoIssue`, which :func:`parent_move` gives and
+#: :func:`leave_refusals` takes.
+NO_ISSUE = NoIssue()
+
+
+def parent_move(before: str, to: int | None) -> int | NoIssue | None:
+    """What a move puts an issue whose body is ``before`` under, where its first line
+    comes to name issue ``to`` as its parent, None where it names no issue: None where
+    the line names the issue ``before`` names, or names none as ``before`` does, so the
+    parent stays; :data:`NO_ISSUE` where ``before`` names an issue and the line names
+    none, a milestone or nothing; else ``to``."""
+    if to == body_parent_ref.named_issue(before):
+        return None
+    return NO_ISSUE if to is None else to
+
+
 def branch_hold(given: waits.Reader, number: int, slug: str) -> int | None | str:
     """Whether ``integration/<slug>``, which issue ``number``'s body names, still holds
     its issues on it: the number of its owner, the topmost issue at or above
@@ -285,7 +309,7 @@ def leave_refusals(
     number: int,
     before: str,
     after: str,
-    new_parent: int | None = None,
+    new_parent: int | NoIssue | None = None,
     ancestors: Callable[[int], tuple[int, ...] | str],
 ) -> list[str]:
     """Why an edit or a move of issue ``number`` takes it off an integration branch
@@ -293,13 +317,14 @@ def leave_refusals(
     point 8).
 
     ``before`` is the issue's body as it stands and ``after`` the body the edit
-    writes. ``new_parent`` is the parent a move puts the issue under, None where the
-    parent stays. ``ancestors`` gives an issue's ancestors in this repository, or why
-    they cannot be told. The edit takes the issue off the branch its ``before`` names
-    where ``after`` no longer names it, or where ``new_parent`` is neither the
-    branch's owner nor under it, the owner itself moving freely. Where it removes the
-    marker or moves the issue, and whether the branch still holds it cannot be told,
-    why is the clause."""
+    writes. ``new_parent`` is the parent a move puts the issue under, as
+    :func:`parent_move` gives it: None where the parent stays, and :data:`NO_ISSUE`
+    where the move puts it under no issue. ``ancestors`` gives an issue's ancestors in
+    this repository, or why they cannot be told. The edit takes the issue off the
+    branch its ``before`` names where ``after`` no longer names it, or where
+    ``new_parent`` is neither the branch's owner nor under it, no issue among them,
+    the owner itself moving freely. Where it removes the marker or moves the issue,
+    and whether the branch still holds it cannot be told, why is the clause."""
     slug = integration_slug(before)
     if slug is None:
         return []
@@ -325,7 +350,12 @@ def leave_refusals(
             f"the edit removes the marker `Integration: integration/{slug}` from {whose} "
             f"while {held}; {_WAY_OFF}"
         )
-    if new_parent is not None and hold != number and new_parent != hold:
+    if isinstance(new_parent, NoIssue) and hold != number:
+        reasons.append(
+            f"the move puts #{number} under no issue, a milestone or no parent line, which "
+            f"takes it out from under #{hold}, the owner of {branch}, while {held}; {_WAY_OFF}"
+        )
+    elif isinstance(new_parent, int) and hold != number and new_parent != hold:
         above = ancestors(new_parent)
         if isinstance(above, str):
             reasons.append(

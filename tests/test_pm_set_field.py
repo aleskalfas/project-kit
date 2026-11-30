@@ -2177,8 +2177,10 @@ _BIG = "Integration: integration/big\n"
 
 def _run_branch_move(sf, monkeypatch, tmp_path, number: int, parent: int, *, key: str):
     """`set-field <number> --parent <parent> --dry-run` over GitHub as the waits seam
-    reads it: Feature #40 owns `integration/big`, with Task #41 and Feature #42 under
-    it; Feature #5 lies outside it. Returns (the captured run, the World)."""
+    reads it: Feature #40 owns `integration/big`, with Task #41, Feature #42 and
+    EPIC #45 under it, the EPIC's first line naming #40 though its type sits only
+    under a milestone, so its `--parent` writes a milestone line; Feature #5 lies
+    outside it. Returns (the captured run, the World)."""
     from tests.pm_waits_world import Issue, World
 
     world = World().add(
@@ -2187,6 +2189,7 @@ def _run_branch_move(sf, monkeypatch, tmp_path, number: int, parent: int, *, key
         Issue(40, title="[Feature] Big", body=f"{_BIG}EPIC: #1\n", parent=1),
         Issue(41, title="[Task] do a thing", body=f"{_BIG}Feature: #40\n\n## What\nx\n", parent=40),
         Issue(42, title="[Feature] Part", body=f"{_BIG}Feature: #40\n", parent=40),
+        Issue(45, title="[EPIC] Inner", body=f"{_BIG}Feature: #40\n", parent=40),
     )
     monkeypatch.setattr(sf.containment, "_gh_call", world)
     # The native parent a move reads is the native-link tests' own; here it is none.
@@ -2221,6 +2224,33 @@ def test_with_the_key_on_a_move_out_from_under_the_owner_is_refused(
         "[refused] cannot set --parent: moving #41 under #5 takes it out from under #40, the "
         "owner of `integration/big`, while `integration/big` has not merged"
     ) in out
+
+
+def test_with_the_key_on_a_move_under_a_milestone_is_refused(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """A milestone line in place of one that named the owner takes the issue out from
+    under it, as a move under an issue outside it does."""
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 45, 3, key="on")
+    out = capsys.readouterr().out
+    assert captured["rc"] == 1 and captured["bodies"] == []
+    assert (
+        "[refused] cannot set --parent: the move puts #45 under no issue, a milestone or no "
+        "parent line, which takes it out from under #40, the owner of `integration/big`"
+    ) in out
+
+
+def test_re_setting_the_same_parent_reads_nothing_of_the_branch(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """A parent that stays moves nothing, so a read of the branch that would fail
+    refuses no such `--parent`."""
+    monkeypatch.setattr(
+        sf.wait_gates.waits.Reader, "branch_merged", lambda self, slug: "the merges are unread"
+    )
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 40, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
 
 
 def test_a_move_under_the_owner_is_not_refused(sf, tmp_path, monkeypatch, capsys) -> None:

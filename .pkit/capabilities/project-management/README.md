@@ -334,7 +334,7 @@ The pool reads the key from the copy at hand. The start, the review and the merg
 **An issue leaves its integration branch only by being filed anew** (DEC-085 point 8). Until a merged pull request brings `integration/<slug>` into the default branch, or its owner closes as not planned, no edit takes an issue off the branch, with the key on:
 
 - **The marker stays.** `edit-issue` refuses, as a hard reject, a body edit that removes the `Integration: integration/<slug>` marker from any issue, the owner's own among them.
-- **The issue stays under the owner.** `set-field --parent` refuses to move an issue that names the branch under a parent that is neither the owner nor under it, and `edit-issue` refuses a body edit whose first line does so. The owner itself moves freely.
+- **The issue stays under the owner.** `set-field --parent` refuses to move an issue that names the branch under a parent that is neither the owner nor under it, and `edit-issue` refuses a body edit whose first line does so. A move under no issue is one of them: a first line that named an issue coming to name a milestone, or removed. The owner itself moves freely.
 - **No flag clears it.** `edit-issue --force` writes no such edit and posts no audit comment, and `set-field` has no override.
 - **What cannot be told refuses too.** Where an edit or a move would take an issue off and it cannot be told whether the branch still holds it, such as when the read of its merged pull requests or of the owner's record fails, the edit or the move is refused. An edit that keeps the marker and the parent reads nothing of the branch.
 

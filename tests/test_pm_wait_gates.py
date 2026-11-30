@@ -451,7 +451,7 @@ def branch(world: World) -> World:
     )
 
 
-def _leaves(number: int, *, after: str | None = None, new_parent: int | None = None):
+def _leaves(number: int, *, after: str | None = None, new_parent=None):
     reader = waits.Reader({}, selection=axis_labels.WaitsSelection(), issue_types=ISSUE_TYPES)
     writer = wait_writes.Writer(
         {},
@@ -544,6 +544,49 @@ def test_a_move_that_stays_under_the_owner_passes(branch, parent) -> None:
 
 def test_the_owner_itself_moves_freely(branch) -> None:
     assert _leaves(40, new_parent=5) == []
+
+
+def test_moving_an_issue_under_no_issue_is_refused(branch) -> None:
+    """A first line that comes to name a milestone, or goes, takes the issue out from
+    under the owner as a move under an issue outside it does."""
+    [reason] = _leaves(41, new_parent=wait_gates.NO_ISSUE)
+    assert reason.startswith(
+        "the move puts #41 under no issue, a milestone or no parent line, which takes it out "
+        "from under #40, the owner of `integration/big`, while `integration/big` has not merged"
+    )
+    assert reason.endswith("filed anew outside it (DEC-085 point 8)")
+
+
+def test_the_owner_itself_moves_under_no_issue_freely(branch) -> None:
+    assert _leaves(40, new_parent=wait_gates.NO_ISSUE) == []
+
+
+def test_once_the_branch_has_merged_a_move_under_no_issue_passes(branch) -> None:
+    branch.merged["integration/big"] = [40]
+    assert _leaves(41, new_parent=wait_gates.NO_ISSUE) == []
+
+
+@pytest.mark.parametrize(
+    ("before", "to", "moved"),
+    [
+        ("Feature: #40\n", 40, None),
+        ("Feature: #40\n", 5, 5),
+        ("Feature: #40\n", None, wait_gates.NO_ISSUE),
+        ("Milestone: [#3](../milestone/3)\n", None, None),
+        ("Milestone: [#3](../milestone/3)\n", 40, 40),
+        ("## What\nx\n", None, None),
+    ],
+    ids=[
+        "same-issue",
+        "another-issue",
+        "issue-to-none",
+        "none-to-none",
+        "none-to-issue",
+        "no-line",
+    ],
+)
+def test_parent_move_tells_what_a_first_line_moves_the_issue_to(before, to, moved) -> None:
+    assert wait_gates.parent_move(before, to) == moved
 
 
 def test_a_move_whose_new_parent_cannot_be_placed_is_refused(branch) -> None:

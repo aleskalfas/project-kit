@@ -1050,6 +1050,26 @@ def test_with_the_key_on_a_first_line_moving_out_from_under_the_owner_is_refused
     assert "moving #10 under #5 takes it out from under #40" in out
 
 
+_UNDER_A_MILESTONE = _KEPT.replace("Feature: #40", "Milestone: [#3](../milestone/3)")
+_PARENT_LINE_REMOVED = _KEPT.replace("Feature: #40\n\n", "")
+
+
+@pytest.mark.parametrize(
+    "moved", [_UNDER_A_MILESTONE, _PARENT_LINE_REMOVED], ids=["milestone", "removed"]
+)
+@pytest.mark.parametrize("flags", [(), ("--force",)], ids=["plain", "force"])
+def test_with_the_key_on_a_first_line_moving_under_no_issue_is_refused(
+    ei, monkeypatch, tmp_path, capsys, moved, flags
+) -> None:
+    """A first line that named the owner and comes to name a milestone, or goes,
+    takes the issue out from under it, and --force writes no such edit."""
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, moved, key="on", flags=flags)
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in out
+    assert "the move puts #10 under no issue, a milestone or no parent line, which takes" in out
+
+
 def test_an_edit_that_keeps_the_issue_on_its_branch_is_not_refused(
     ei, monkeypatch, tmp_path, capsys
 ) -> None:

@@ -53,7 +53,8 @@ seam (`_lib.containment.move_sub_issue`; never a raw `gh` call here):
     under the branch's owner while the branch has not merged and its owner has
     not closed as not planned ([project-management:DEC-085-issue-waits] point
     8): once the project turns the checks of waits on, a `--parent` that is
-    neither the owner nor under it is refused before anything is written; where
+    neither the owner nor under it, or that writes a milestone line in place of
+    a line that named an issue, is refused before anything is written; where
     the key could not be read, it is warned of and goes on. The owner itself
     moves freely. A Task leaves its integration branch only by being closed as
     not planned and filed anew outside it.
@@ -418,7 +419,7 @@ def main() -> int:
             errors += _leave_refusals(
                 args.issue_number,
                 body,
-                body_parent_ref.named_issue(parent_ref_line),
+                wait_gates.parent_move(body, body_parent_ref.named_issue(parent_ref_line)),
                 capability_root=capability_root,
                 config=config,
                 issue_types=issue_types,
@@ -1309,19 +1310,20 @@ def _rejoin(lines: list[str], body: str) -> str:
 def _leave_refusals(
     issue_number: int,
     body: str,
-    new_parent: int | None,
+    new_parent: int | wait_gates.NoIssue | None,
     *,
     capability_root: Path,
     config: dict,
     issue_types: dict,
     substrate_map: axis_labels.SubstrateMap | None,
 ) -> list[str]:
-    """Why moving the issue under ``new_parent`` takes it out from under the owner of
-    an integration branch its body names that has not merged (DEC-085 point 8), each
-    a refusal once the project turns the checks on. Where the key could not be read,
-    each is printed as a warning and the move goes on, as an edit does with the key
-    off (ADR-109 point 10). With the key off, or a parent that names no issue,
-    nothing is read."""
+    """Why moving the issue under ``new_parent``, as `wait_gates.parent_move` gives
+    it, takes it out from under the owner of an integration branch its body names
+    that has not merged (DEC-085 point 8), each a refusal once the project turns the
+    checks on: a parent outside the owner, or no issue, as a milestone line puts it
+    under. Where the key could not be read, each is printed as a warning and the move
+    goes on, as an edit does with the key off (ADR-109 point 10). With the key off,
+    or a parent that stays, nothing is read."""
     if new_parent is None or infer.integration_slug(body) is None:
         return []
     key = waits_key.read(capability_root)

@@ -18,7 +18,7 @@ body: >
   branch or its owner closes as not planned, `edit-issue` refuses, as a hard
   reject `--force` does not clear, a body edit that removes the branch's marker
   from any issue, the owner's own among them, or whose first line moves an issue
-  that names the branch out from under its owner, and `set-field --parent`
-  refuses such a move. Where whether the branch still holds the issue cannot be
+  that names the branch out from under its owner, under a parent outside it, a
+  milestone or no parent line, and `set-field --parent` refuses such a move. Where whether the branch still holds the issue cannot be
   told, such an edit or move is refused too. Where an edit cannot read the key,
   it goes on and warns. With the key off, nothing changes.

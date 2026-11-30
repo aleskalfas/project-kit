@@ -59,7 +59,8 @@ A body edit may not take the issue off an integration branch that has not merged
 (DEC-085 point 8): until a merged pull request brings `integration/<slug>` into the
 default branch, or its owner closes as not planned, an edit that removes the
 branch's marker from any issue, the owner's own among them, or whose first line
-moves an issue that names the branch under a parent outside the branch's owner, is
+moves an issue that names the branch under a parent outside the branch's owner, or
+under no issue, a first line that named one naming a milestone or going, is
 a hard-reject finding once the project turns the checks on, which `--force` does not
 clear, and a warning where the key could not be read. So is an edit where it cannot
 be told whether the branch still holds the issue. A Task leaves its integration
@@ -854,7 +855,8 @@ def _leave_findings(
 ) -> list[Finding]:
     """Whether a body edit takes the issue off an integration branch that has not
     merged (DEC-085 point 8): it removes the branch's marker, or its first line moves
-    the issue under a parent outside the branch's owner. With the key on, a hard
+    the issue under a parent outside the branch's owner, or under no issue, where a
+    line that named one comes to name a milestone or goes. With the key on, a hard
     reject; where the key could not be read, a warning that the checks, once on,
     refuse it; with the key off, nothing is read (point 11)."""
     if infer.integration_slug(before) is None:
@@ -867,13 +869,12 @@ def _leave_findings(
     )
     if run.key.state == waits_key.OFF:
         return []
-    moved_to = body_parent_ref.named_issue(after)
     reasons = wait_gates.leave_refusals(
         run.reader,
         number=issue_number,
         before=before,
         after=after,
-        new_parent=moved_to if moved_to != body_parent_ref.named_issue(before) else None,
+        new_parent=wait_gates.parent_move(before, body_parent_ref.named_issue(after)),
         ancestors=run.writer.ancestors,
     )
     if run.key.on:
