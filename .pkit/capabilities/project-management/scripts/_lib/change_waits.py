@@ -407,6 +407,9 @@ class _Reading:
         if resolved.returncode != 0:
             return _said("git rev-parse", resolved)
         head = resolved.stdout.strip()
+        own = self._unlanded(head)
+        if isinstance(own, str):
+            return own
         found: dict[int, _Held] = {}
         for line in listed.stdout.splitlines():
             ref, _space, tip = line.strip().partition(" ")
@@ -417,19 +420,27 @@ class _Reading:
             issue = int(m.group(1))
             if issue in found or issue in self.change.closes:
                 continue
-            shared = self.git(["merge-base", head, ref])
-            commit = shared.stdout.strip()
-            if shared.returncode != 0 or not commit or commit == head:
+            theirs = self._unlanded(tip)
+            if isinstance(theirs, str):
+                return theirs
+            # The head and the branch share commits that have not landed. A branch
+            # that holds the head was cut from the change, and shares only the
+            # change's own. ``diverged`` where the head does not hold its tip either.
+            if head in theirs or own.isdisjoint(theirs):
                 continue
-            if any(self._holds(landed, commit) for landed in (default, self.change.base_commit)):
-                continue
-            found[issue] = _Held(issue, name, diverged=commit != tip)
+            found[issue] = _Held(issue, name, diverged=tip not in own)
         return [found[issue] for issue in sorted(found)]
 
-    def _holds(self, commit: str, ancestor: str) -> bool:
-        """Whether ``commit``'s history holds ``ancestor``. Only git's answer that it
-        does not counts as not, so a read that fails counts no branch."""
-        return self.git(["merge-base", "--is-ancestor", ancestor, commit]).returncode != 1
+    def _unlanded(self, commit: str) -> set[str] | str:
+        """The commits ``commit``'s history holds that neither the default branch nor
+        the branch the change merges into holds; or why git could not list them.
+        Which commits two histories share is read from these lists, never from a
+        merge-base, which a capability's script does not compute (COR-054 point 5)."""
+        landed = (self.change.default_commit, self.change.base_commit)
+        listed = self.git(["rev-list", commit, *(f"^{tip}" for tip in dict.fromkeys(landed))])
+        if listed.returncode != 0:
+            return _said("git rev-list", listed)
+        return set(listed.stdout.split())
 
 
 def _branch_name(ref: str) -> str | None:

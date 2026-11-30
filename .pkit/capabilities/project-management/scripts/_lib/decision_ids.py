@@ -80,8 +80,8 @@ class Answered:
 
     held: Mapping[str, bool]
     paths: Mapping[str, str] = field(default_factory=lambda: {}, compare=False)
-    #: Whether each id held resolves to a copy the project receives (a synced
-    #: copy), where the entry says so.
+    #: Whether each id answered resolves to a copy the project receives (a synced
+    #: copy).
     received: Mapping[str, bool] = field(default_factory=lambda: {}, compare=False)
 
 
@@ -186,10 +186,11 @@ def reading_of(document: Mapping[str, Any]) -> Reading:
             if (path := keys.text_or_null(entry, "path", where)) is not None
             and held.get(keys.text(entry, "id", where))
         }
+        # Whether each id is a copy the project receives: a key the contract always
+        # prints true or false, so an entry without it, or null, tells nothing.
         received = {
-            keys.text(entry, "id", where): entry["received"]
+            keys.text(entry, "id", where): keys.flag(entry, "received", where)
             for where, entry in entries
-            if isinstance(entry.get("received"), bool)
         }
     except keys.Untold as exc:
         # Read by its keys (ADR-097 point 3): never an id held or not that it did not say.
