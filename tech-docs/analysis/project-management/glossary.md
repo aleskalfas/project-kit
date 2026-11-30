@@ -169,7 +169,7 @@ TERM-checkbox:
 TERM-checks-of-waits:
   name: checks of waits
   status: active
-  definition: "refusals and holds that keep a Task, from its filing to its merge, behind work it rests on that has not landed, turned on or off together by one key in the project's configuration"
+  definition: "refusals and holds that keep a Task behind unfinished work it rests on, turned on or off by one key in the project's configuration"
   pkit:
     friction:
       anchors:
@@ -634,7 +634,7 @@ TERM-ready-task:
   name: ready Task
   noun-forms: [ready Tasks]
   status: active
-  definition: "issue for one unit of work in Backlog with no owner, with no open issue its `## Dependencies` section names while the checks of waits are off, and with its waits, or that it has none, declared, read in full and none open, an ancestor's included, while they are on; or one In Progress whose ownership no longer counts"
+  definition: "issue for one unit of work, in Backlog with no owner and shown free of unfinished prerequisites, or In Progress whose ownership no longer counts"
   pkit:
     friction:
       anchors:
@@ -1035,7 +1035,7 @@ Explained in [VIEW-issues-and-their-hierarchy](domain-model/010-issues-and-their
 
 ## TERM-checks-of-waits — checks of waits
 
-**Example:** #1712 is in Backlog and declares no waits. While the [default branch](../core/glossary.md#term-default-branch--default-branch)'s project-management configuration holds no `waits_checks` key, the checks of waits are off, so `pkit pm next-task` may give #1712 out and `start-work` starts it. Once a [change](../core/glossary.md#term-change--change) a person authorises sets `waits_checks: true` there and merges, the checks are on: `next-task` holds #1712 back, and `start-work` refuses it until it declares its waits, or that it waits for nothing, or `--bypass-waits` gives a reason (DEC-085 points [6](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#6-a-task-declares-its-waits-or-that-it-waits-for-nothing), [8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+**Example:** #1712 is in Backlog and declares no waits. With no `waits_checks` key on the [default branch](../core/glossary.md#term-default-branch--default-branch), the checks of waits are off, and `start-work` starts #1712. Once a [change](../core/glossary.md#term-change--change) a person authorises sets `waits_checks: true` there, the checks are on. `start-work` then refuses #1712 until it declares its waits, or that it has none, or `--bypass-waits` gives a reason (DEC-085 points [6](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#6-a-task-declares-its-waits-or-that-it-waits-for-nothing), [8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
 
 **Distinctions:**
 
