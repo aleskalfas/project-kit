@@ -166,6 +166,19 @@ TERM-checkbox:
         record:
           - project-management:DEC-007
           - project-management:DEC-038
+TERM-checks-of-waits:
+  name: checks of waits
+  status: active
+  definition: "refusals and holds that keep a Task, from its filing to its merge, behind work it rests on that has not landed, turned on or off together by one key in the project's configuration"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/waits_key.py
+        record:
+          - project-management:DEC-085#11
+          - COR-001
+          - COR-010
 TERM-classification-axis:
   name: classification axis
   noun-forms: [classification axes]
@@ -374,6 +387,10 @@ TERM-integration-branch:
         record:
           - project-management:DEC-013
           - project-management:DEC-085#8
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-issue:
   name: issue
   status: active
@@ -617,7 +634,7 @@ TERM-ready-task:
   name: ready Task
   noun-forms: [ready Tasks]
   status: active
-  definition: "issue for one unit of work, in Backlog with no owner, held back by nothing it follows, or In Progress whose ownership no longer counts"
+  definition: "issue for one unit of work in Backlog with no owner, with no open issue its `## Dependencies` section names while the checks of waits are off, and with its waits, or that it has none, declared, read in full and none open, an ancestor's included, while they are on; or one In Progress whose ownership no longer counts"
   pkit:
     friction:
       anchors:
@@ -1016,6 +1033,16 @@ Explained in [VIEW-issues-and-their-hierarchy](domain-model/010-issues-and-their
 - **Sub-task:** a checkbox of a [Task](#term-task--task)'s body that names a piece of work. It holds up the close as any checkbox does ([DEC-004](../../../.pkit/capabilities/project-management/decisions/DEC-004-six-level-hierarchy.md) and [DEC-007](../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md)).
 - **Acceptance criteria:** the section of a [Feature](#term-feature--feature)'s or a Task's body that holds its checkboxes. An [EPIC](#term-epic--epic) holds its own under *Success criteria* ([DEC-010](../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)).
 
+## TERM-checks-of-waits — checks of waits
+
+**Example:** #1712 is in Backlog and declares no waits. While the [default branch](../core/glossary.md#term-default-branch--default-branch)'s project-management configuration holds no `waits_checks` key, the checks of waits are off, so `pkit pm next-task` may give #1712 out and `start-work` starts it. Once a [change](../core/glossary.md#term-change--change) a person authorises sets `waits_checks: true` there and merges, the checks are on: `next-task` holds #1712 back, and `start-work` refuses it until it declares its waits, or that it waits for nothing, or `--bypass-waits` gives a reason (DEC-085 points [6](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#6-a-task-declares-its-waits-or-that-it-waits-for-nothing), [8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+
+**Distinctions:**
+
+- **Wait:** the recorded relation the checks read. The [capability](../core/glossary.md#term-capability--capability) records and reports a [wait](#term-wait--wait) with the checks off too, yet then it holds no [Task](#term-task--task) back (DEC-085 point 11).
+- **A writer's refusal of a wait:** the refusal of a wait the capability would write, such as one that closes a [loop of waits](#term-loop-of-waits--loop-of-waits). It applies with the key off too, since it refuses a wait, never a Task (DEC-085 points [4](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#4-a-wait-is-checked-when-it-is-written) and 11).
+- **Merge gate:** the conditions a [pull request](../core/glossary.md#term-pull-request--pull-request) must meet before project-management lands it. With the checks of waits on, the [merge gate](#term-merge-gate--merge-gate) refuses a change whose Task's own waits are open, among its other conditions. With them off, it reads no wait (DEC-085 point 8).
+
 ## TERM-classification-axis — classification axis
 
 Explained in [VIEW-classification-of-issues](domain-model/020-classification-of-issues.md#classification-axis).
@@ -1159,7 +1186,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#instance).
 **Distinctions:**
 
 - **Default branch:** the branch a [project](../core/glossary.md#term-project--project)'s work lands on in the end. An integration branch merges into it once, with the change that closes the [issue](#term-issue--issue) that names it (DEC-013).
-- **A Task's own branch:** the branch of one Task's work, `<type>/<N>-<slug>`. Once a project turns the checks of waits on, a Task whose body names an integration branch merges its change only into it. A Task whose body names none merges into no integration branch ([DEC-085 point 8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)).
+- **A Task's own branch:** the branch of one Task's work, `<type>/<N>-<slug>`. Once a project turns the [checks of waits](#term-checks-of-waits--checks-of-waits) on, a Task whose body names an integration branch merges its change only into it. A Task whose body names none merges into no integration branch ([DEC-085 point 8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)).
 
 ## TERM-issue — issue
 
@@ -1247,7 +1274,7 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 **Distinctions:**
 
 - **Branch protection:** GitHub's own protection of a branch, which the hosting service holds. The merge gate is project-management's, and it runs before the merge is asked for ([DEC-003](../../../.pkit/capabilities/project-management/decisions/DEC-003-github-bound-substrate.md) and [DEC-028](../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
-- **A start held by waits:** once a [project](../core/glossary.md#term-project--project) turns the checks of waits on, the merge gate also refuses a [change](../core/glossary.md#term-change--change) that rests on work not landed. A [wait](#term-wait--wait) holds a [Task](#term-task--task)'s start too, which the merge gate does not judge (DEC-085 points [8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [9](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
+- **A start held by waits:** once a [project](../core/glossary.md#term-project--project) turns the [checks of waits](#term-checks-of-waits--checks-of-waits) on, the merge gate also refuses a [change](../core/glossary.md#term-change--change) that rests on work not landed. A [wait](#term-wait--wait) holds a [Task](#term-task--task)'s start too, which the merge gate does not judge (DEC-085 points [8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [9](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 - **Authorisation to merge:** the person's go-ahead for the pull request at its head. A gate that passes gives no [authorisation](#term-authorisation--authorisation), and an authorisation passes no gate ([DEC-055 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
 - **Change check:** the core's comparison of a head with its [base](../core/glossary.md#term-base--base). The landing command runs it to derive a change's answers ([DEC-065 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)), and the merge gate judges none of them (DEC-055 point 3).
 
@@ -1347,7 +1374,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#pool).
 
 Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#ready-task).
 
-**Example:** #1712 is in Backlog with no [owner](#term-owner--owner), and its `## Dependencies` section names only #1700, which is closed. So #1712 is a ready Task, and `pkit pm next-task` may start it. Once the [project](../core/glossary.md#term-project--project) turns the checks of waits on, `next-task` reads #1712's waits instead. #1712 then stays ready only while none is open and it declares them ([DEC-085 point 11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+**Example:** #1712 is in Backlog with no [owner](#term-owner--owner), and its `## Dependencies` section names only #1700, which is closed. So #1712 is a ready Task, and `pkit pm next-task` may start it. Once the [project](../core/glossary.md#term-project--project) turns the [checks of waits](#term-checks-of-waits--checks-of-waits) on, `next-task` reads #1712's waits instead. #1712 then stays ready only while none is open and it declares them ([DEC-085 point 11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
 
 **Distinctions:**
 
@@ -1494,7 +1521,7 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 **Distinctions:**
 
 - **Parent:** the [issue](#term-issue--issue) a [Task](#term-task--task) sits under. A parent is no wait: a Task may start while its parent is open. A wait of the parent's is the Task's too, and holds back its start (DEC-085 point 1).
-- **Dependency:** an issue the prose of a Task's `## Dependencies` section names. The prose records no wait. Until the [project](../core/glossary.md#term-project--project) turns the checks of waits on, readiness is still reckoned from the issues the section names (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+- **Dependency:** an issue the prose of a Task's `## Dependencies` section names. The prose records no wait. Until the [project](../core/glossary.md#term-project--project) turns the [checks of waits](#term-checks-of-waits--checks-of-waits) on, readiness is still reckoned from the issues the section names (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
 - **Waiting, as a dictionary has it:** a command, a [pull request](../core/glossary.md#term-pull-request--pull-request) or a person waiting for something, such as `land-work` waiting for checks to finish. That is no relation the [system](../core/glossary.md#term-system--system) records between two issues.
 - **Hint of a wait:** text in a Task's body that places the Task after an open issue, or cites a record not yet accepted. The system flags it, save where a wait names its issue, and never counts it as a wait ([DEC-085 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#7-a-hint-of-a-wait-with-no-wait-is-flagged)).
 

@@ -310,7 +310,7 @@ Defined in [TERM-ready-task](../glossary.md#term-ready-task--ready-task).
 
 **Why:** An agent that builds needs work that no other agent holds, and whose prerequisites are done. A [Task](../glossary.md#term-task--task) that meets both is ready, and the [seats](../glossary.md#term-seat--seat) that build take their work from the ready Tasks ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)).
 
-A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, and that nothing it comes after holds back (DEC-059 point 7). With the checks of waits off, its `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue). With them on, no [wait](../glossary.md#term-wait--wait) of its own or of an ancestor's is open (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, and that nothing it comes after holds back (DEC-059 point 7). With the [checks of waits](../glossary.md#term-checks-of-waits--checks-of-waits) off, its `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue). With them on, no [wait](../glossary.md#term-wait--wait) of its own or of an ancestor's is open (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
 
 With the checks on, its waits must also be read in full, and it must declare them or that it waits for nothing. Otherwise nothing shows that what it comes after has landed, so it is held back (DEC-085 point 8).
 
@@ -323,7 +323,7 @@ In a [project](../../core/glossary.md#term-project--project) with a [topology](.
 - A seat that builds takes its next Task from the ready Tasks that fall in its [scope](../glossary.md#term-scope--scope) (DEC-059 point 7).
 - Where the topology declares pools, a seat that builds takes only the ready Tasks of its pools ([DEC-061 point 5](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
-**States:** A Task becomes ready once it is in Backlog with no [owner](../glossary.md#term-owner--owner) and what it comes after has landed. It stops being ready once an instance owns it. A Task In Progress becomes ready again once its ownership stops counting (DEC-059 point 9).
+**States:** A Task becomes ready once it is in Backlog with no [owner](../glossary.md#term-owner--owner) and nothing it comes after holds it back, as above. It stops being ready once an instance owns it. A Task In Progress becomes ready again once its ownership stops counting (DEC-059 point 9).
 
 **Always true:**
 
