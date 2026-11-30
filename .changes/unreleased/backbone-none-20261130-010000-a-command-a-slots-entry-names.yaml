@@ -1,9 +1,10 @@
 component: backbone
 kind: none
 body: >
-  Internal. COR-052 gains point 8, on a command a slot's entry names for the
-  slot's consumer to run: a query command whose answer its consumer reads,
-  marked in the slot's schema, checked by validation and run through the
-  backbone's means. Point 6's one-subject limit is for the queries whose
-  answer the backbone reads. Nothing the backbone does changes until
-  project-kit#3645 builds it.
+  Design-ahead. COR-052 gains point 8, on a command a slot's entry names for
+  the slot's consumer to run: a query command whose answer its consumer
+  reads, marked in the slot's schema, checked by validation and run through
+  the backbone's means; a project's own entry may name a file of the
+  project's, where the slot admits one. Point 6's one-subject limit is for
+  the queries whose answer the backbone reads. Nothing the backbone does
+  changes until project-kit#3645 builds it.
