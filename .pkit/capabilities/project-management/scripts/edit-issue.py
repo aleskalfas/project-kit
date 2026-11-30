@@ -55,11 +55,24 @@ once the project turns the checks on with `waits_checks` as the default branch h
 it, and a warning before then; text that places a Task after an open issue no wait
 names, or cites a record its branch does not hold as accepted, is a warning.
 
+A body edit may not take the issue off an integration branch that has not merged
+(DEC-085 point 8): until a merged pull request brings `integration/<slug>` into the
+default branch, or its owner closes as not planned, an edit that removes the
+branch's marker from any issue, the owner's own among them, or whose first line
+moves an issue that names the branch under a parent outside the branch's owner, or
+under no issue, a first line that named one naming a milestone or going, is
+a hard-reject finding once the project turns the checks on, which `--force` does not
+clear, and a warning where the key could not be read. So is an edit where it cannot
+be told whether the branch still holds the issue. A Task leaves its integration
+branch only by being closed as not planned and filed anew outside it. With the key
+off, nothing of this is read.
+
 Refuses on hard-reject validation findings, and on any a schema declares
 bypassable-with-audit (no rule it checks is today); warns on warning-level
 findings. The `--force` flag is the operator override of either refusal
 (the `--force` layer per DEC-046 — distinct from the reason-based `--bypass`
-mechanism), recording an audit comment.
+mechanism), recording an audit comment, save the refusal of an edit that takes
+the issue off an integration branch, which it does not clear.
 
 Membership gate per DEC-021 runs at startup.
 
@@ -123,6 +136,7 @@ from _lib import (
     title_rules,
     use_case_citations,
     wait_filing,
+    wait_gates,
     wait_writes,
     waits,
     waits_key,
@@ -282,7 +296,8 @@ def main() -> int:
             "hard-reject or bypassable-with-audit, with an audit comment (the "
             "`--force` layer per DEC-046 — a hard-reject is force-overridable "
             "out of band, distinct from the `--bypass` mechanism). Default: "
-            "refuse on either."
+            "refuse on either. It does not clear an edit that takes the issue "
+            "off an integration branch that has not merged (DEC-085 point 8)."
         ),
     )
     parser.add_argument(
@@ -541,10 +556,32 @@ def main() -> int:
                 classification=classification,
                 records=cited_records,
             )
+            # An edit that takes the issue off an integration branch not merged
+            # (DEC-085 point 8).
+            findings += _leave_findings(
+                args.issue_number,
+                before=current_body,
+                after=new_body,
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                classification=classification,
+            )
         _print_findings(findings)
 
     has_hard_reject = any(f.severity == SEVERITY_HARD_REJECT for f in findings)
     has_bypassable = any(f.severity == SEVERITY_BYPASSABLE for f in findings)
+
+    # An edit that takes the issue off an integration branch not merged is refused
+    # whatever the flags: DEC-085 point 8 rejects the audited way off a branch while
+    # the checks are on, so --force writes nothing past it.
+    if any(f.severity == SEVERITY_HARD_REJECT and f.label == LEAVES_BRANCH for f in findings):
+        print(
+            "\n[refused] the edit takes the issue off an integration branch that has not "
+            "merged, a hard reject --force does not clear (DEC-085 point 8).",
+            file=sys.stderr,
+        )
+        return 1
 
     if (has_hard_reject or has_bypassable) and not args.force:
         sev = "hard-reject" if has_hard_reject else "bypassable-with-audit"
@@ -800,6 +837,57 @@ def _waits_findings(
         ),
     )
     return [Finding(severity, label, detail) for severity, label, detail in found]
+
+
+#: The label of an edit that takes an issue off an integration branch not merged.
+LEAVES_BRANCH = "body.integration-branch.leave"
+
+
+def _leave_findings(
+    issue_number: int,
+    *,
+    before: str,
+    after: str,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+) -> list[Finding]:
+    """Whether a body edit takes the issue off an integration branch that has not
+    merged (DEC-085 point 8): it removes the branch's marker, or its first line moves
+    the issue under a parent outside the branch's owner, or under no issue, where a
+    line that named one comes to name a milestone or goes. With the key on, a hard
+    reject; where the key could not be read, a warning that the checks, once on,
+    refuse it; with the key off, nothing is read (point 11)."""
+    if infer.integration_slug(before) is None:
+        return []
+    run = _waits_run(
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+    )
+    if run.key.state == waits_key.OFF:
+        return []
+    reasons = wait_gates.leave_refusals(
+        run.reader,
+        number=issue_number,
+        before=before,
+        after=after,
+        new_parent=wait_gates.parent_move(before, body_parent_ref.named_issue(after)),
+        ancestors=run.writer.ancestors,
+    )
+    if run.key.on:
+        return [Finding(SEVERITY_HARD_REJECT, LEAVES_BRANCH, reason) for reason in reasons]
+    if not reasons:
+        return []
+    return [
+        Finding(SEVERITY_WARNING, wait_filing.KEY_UNREAD, run.key.said),
+        *(
+            Finding(SEVERITY_WARNING, LEAVES_BRANCH, f"{reason}; the checks, once on, refuse it")
+            for reason in reasons
+        ),
+    ]
 
 
 # ---- milestone move (#1049) -----------------------------------------

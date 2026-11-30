@@ -776,10 +776,12 @@ def test_gh_comment_call_sites_thread_config() -> None:
 # --- the issue's waits (DEC-085, ADR-109 points 8 and 9) ----------------------------
 
 
-def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None, links_fail=()):
+def _edit_waits(
+    ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None, links_fail=(), extra=()
+):
     """Run edit-issue on #10, a Task under Feature #5, with GitHub as the waits seam
     reads and writes it, the blocked-by links of each issue in ``links_fail``
-    unreadable; returns (rc, the World)."""
+    unreadable, and the issues in ``extra`` beside them; returns (rc, the World)."""
     from types import SimpleNamespace
 
     from tests.pm_waits_world import Issue, World
@@ -790,6 +792,7 @@ def _edit_waits(ei, monkeypatch, argv: list[str], *, key: str = "off", issue=Non
         issue or Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5),
         Issue(20),
         Issue(21),
+        *extra,
     )
     world.links_fail.update(links_fail)
     # A listing of every issue, which the loop check reads, carries none of them.
@@ -970,3 +973,130 @@ def test_an_edit_that_rewords_a_typed_line_reports_nothing_anew(
     assert rc == 0
     out = capsys.readouterr().out
     assert "body.waits.refused-line" in out and "#1 is an ancestor of #10" in out
+
+
+# --- an edit that takes an issue off an integration branch (DEC-085 point 8) ----------
+
+_BIG = "Integration: integration/big\n"
+_DECLARED = "\n## Dependencies\n\n- Blocked by: nothing\n"
+
+
+def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=None, flags=()):
+    """Edit Task #10, under Feature #40, which owns `integration/big`, to ``new_body``,
+    with ``flags`` beside the body; Feature #5 lies outside the branch. Returns (rc,
+    the writes, the World); each comment posted is among the writes."""
+    from tests.pm_waits_world import Issue
+
+    path = tmp_path / "body.md"
+    path.write_text(new_body, encoding="utf-8")
+    writes: list = []
+    monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
+    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: writes.append(a) or True)
+    monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
+    task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
+    task.body = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
+    task.parent = 40
+    owner = Issue(40, title="[Feature] Big", body=f"{_BIG}EPIC: #1\n", parent=1)
+    if merged is not None:
+        monkeypatch.setattr(ei.waits.Reader, "branch_merged", lambda self, slug: merged)
+    rc, world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--body-file", str(path), *flags],
+        key=key,
+        issue=task,
+        extra=(owner,),
+    )
+    return rc, writes, world
+
+
+_KEPT = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
+
+
+def test_with_the_key_on_removing_the_marker_is_refused(ei, monkeypatch, tmp_path, capsys) -> None:
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, _KEPT.removeprefix(_BIG), key="on")
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in out
+    assert "removes the marker `Integration: integration/big` from #10" in out
+    assert "closed as not planned and filed anew outside it (DEC-085 point 8)" in out
+
+
+@pytest.mark.parametrize("leaves", ["marker", "parent"])
+def test_force_writes_no_edit_that_takes_the_issue_off_its_branch(
+    ei, monkeypatch, tmp_path, capsys, leaves
+) -> None:
+    """DEC-085 point 8 rejects the audited way off a branch while the checks are on,
+    so --force neither writes the edit nor posts an audit comment."""
+    body = (
+        _KEPT.removeprefix(_BIG)
+        if leaves == "marker"
+        else _KEPT.replace("Feature: #40", "Feature: #5")
+    )
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, body, key="on", flags=("--force",))
+    captured = capsys.readouterr()
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in captured.out
+    assert "a hard reject --force does not clear (DEC-085 point 8)" in captured.err
+
+
+def test_with_the_key_on_a_first_line_moving_out_from_under_the_owner_is_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    moved = _KEPT.replace("Feature: #40", "Feature: #5")
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, moved, key="on")
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "moving #10 under #5 takes it out from under #40" in out
+
+
+_UNDER_A_MILESTONE = _KEPT.replace("Feature: #40", "Milestone: [#3](../milestone/3)")
+_PARENT_LINE_REMOVED = _KEPT.replace("Feature: #40\n\n", "")
+
+
+@pytest.mark.parametrize(
+    "moved", [_UNDER_A_MILESTONE, _PARENT_LINE_REMOVED], ids=["milestone", "removed"]
+)
+@pytest.mark.parametrize("flags", [(), ("--force",)], ids=["plain", "force"])
+def test_with_the_key_on_a_first_line_moving_under_no_issue_is_refused(
+    ei, monkeypatch, tmp_path, capsys, moved, flags
+) -> None:
+    """A first line that named the owner and comes to name a milestone, or goes,
+    takes the issue out from under it, and --force writes no such edit."""
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, moved, key="on", flags=flags)
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in out
+    assert "the move puts #10 under no issue, a milestone or no parent line, which takes" in out
+
+
+def test_an_edit_that_keeps_the_issue_on_its_branch_is_not_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, _KEPT + "\nMore.\n", key="on")
+    assert rc == 0 and writes
+    assert "body.integration-branch.leave" not in capsys.readouterr().out
+
+
+def test_once_the_branch_has_merged_the_marker_may_go(ei, monkeypatch, tmp_path, capsys) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="on", merged=True)
+    assert rc == 0 and writes
+    assert "body.integration-branch.leave" not in capsys.readouterr().out
+
+
+def test_with_the_key_off_nothing_of_the_branch_is_read(ei, monkeypatch, tmp_path, capsys) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, world = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="off")
+    assert rc == 0 and writes
+    assert "body.integration-branch.leave" not in capsys.readouterr().out
+    assert world.calls_to("pr") == 0
+
+
+def test_with_the_key_unread_the_edit_goes_on_and_warns(ei, monkeypatch, tmp_path, capsys) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="unread")
+    out = capsys.readouterr().out
+    assert rc == 0 and writes
+    assert "[warning] body.integration-branch.leave" in out
+    assert "the checks, once on, refuse it" in out

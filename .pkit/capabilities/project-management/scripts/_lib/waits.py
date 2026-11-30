@@ -467,6 +467,15 @@ class _End:
 _ENDED = _End(ENDED)
 
 
+@dataclass(frozen=True)
+class _Merges:
+    """The merged pull requests that bring an integration branch into the default
+    branch: how many there are, and the issues they name as closed."""
+
+    count: int
+    closing: frozenset[int]
+
+
 # ---- the reader -----------------------------------------------------------------
 
 
@@ -501,7 +510,7 @@ class Reader:
         self._corpus: containment.IssueCorpus | None = None
         self._corpus_read = False
         self._owners: dict[tuple[int, str], int | str] = {}
-        self._merged: dict[str, frozenset[int] | str] = {}
+        self._merged: dict[str, _Merges | str] = {}
 
     # ---- entries ---------------------------------------------------------------
 
@@ -874,10 +883,10 @@ class Reader:
         owner = self._owner(number, slug)
         if isinstance(owner, str):
             return _End(UNKNOWN, owner)
-        merged = self._merged_closing(slug)
+        merged = self._merges(slug)
         if isinstance(merged, str):
             return _End(UNKNOWN, merged)
-        if owner not in merged:
+        if owner not in merged.closing:
             return _End(OPEN)
         return self._children_landed(owner, slug, seen | {owner})
 
@@ -921,12 +930,12 @@ class Reader:
             current = marked[0]
             seen.add(current)
 
-    def _merged_closing(self, slug: str) -> frozenset[int] | str:
-        """The issues the merged pull requests that bring ``integration/<slug>`` into
-        the default branch name as closed, or why they cannot be read."""
+    def _merges(self, slug: str) -> _Merges | str:
+        """The merged pull requests that bring ``integration/<slug>`` into the default
+        branch, or why they cannot be read."""
         if slug in self._merged:
             return self._merged[slug]
-        answer: frozenset[int] | str
+        answer: _Merges | str
         base = _default_branch(self._config)
         if base is None:
             answer = (
@@ -938,7 +947,7 @@ class Reader:
         self._merged[slug] = answer
         return answer
 
-    def _read_merged(self, slug: str, base: str) -> frozenset[int] | str:
+    def _read_merged(self, slug: str, base: str) -> _Merges | str:
         argv = [
             "gh", "pr", "list", "--state", "merged", "--base", base,
             "--head", f"integration/{slug}", "--json", "number,closingIssuesReferences",
@@ -965,7 +974,7 @@ class Reader:
                 number = ref.get("number") if isinstance(ref, dict) else None
                 if isinstance(number, int) and not isinstance(number, bool):
                     closing.add(number)
-        return frozenset(closing)
+        return _Merges(len(rows), frozenset(closing))
 
     # ---- reads the writer shares -----------------------------------------------
 
@@ -982,6 +991,12 @@ class Reader:
         topmost issue at or above it whose body names the branch, or why it cannot
         be told."""
         return self._owner(number, slug)
+
+    def branch_merged(self, slug: str) -> bool | str:
+        """Whether a merged pull request brought ``integration/<slug>`` into the
+        default branch, or why that cannot be told."""
+        merges = self._merges(slug)
+        return merges if isinstance(merges, str) else merges.count > 0
 
     def kind(self, issue: dict[str, Any]) -> str | None:
         """The structural type of an issue's record, as the capability tells it."""
