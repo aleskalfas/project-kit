@@ -183,6 +183,10 @@ answers:
             kind: record
             value: ADR-057#3
           reason: "COR-052 point 8 and ADR-057 point 3 add a command a slot's entry names, which the backbone's means runs for the slot's consumer under the bound the entry declares, or a longer one the project sets, in place of the fixed thirty seconds. The requirement's statement lists the commands the fixed bound covers and does not yet name this one as outside it; project-kit#3645 builds the means and states the exception with it."
+        - anchor:
+            kind: record
+            value: ADR-057#5
+          reason: "ADR-057's summary now names the command a slot's entry names among the queries, with a bound its entry declares in place of the fixed thirty seconds; REQ-006 is to name that command as outside its fixed bound, with project-kit#3645, which builds the means that runs it."
   - artefact: .pkit/lifecycle/README.md
     read:
       - 20261025T221340Z-215a759f.yaml
