@@ -177,6 +177,17 @@ def test_a_step_that_waits_comes_after_the_step_it_waits_on_whatever_its_state(w
     assert " 4. [after]   Waits on the untold — after step 3" in text
 
 
+def test_a_running_step_comes_after_the_step_it_waits_on_and_stays_running(world) -> None:
+    world.add(_task(10, "Ready first"), _task(11, "Already building", body=""))
+    world.issues[11].blocked_by = [10]
+    view = _view(states={11: "in-progress"})
+    step = _steps(view)[11]
+    assert (step.state, step.after) == (ladder.RUNNING, ())
+    # By state alone the running step would lead; it comes after what it waits on.
+    assert [s.number for s in view.ladders[0].groups[0].steps] == [10, 11]
+    assert " 2. [running] Already building\n" in ladder.render(view)
+
+
 def test_waits_in_a_loop_still_list_every_step_once(world) -> None:
     world.add(_task(10, "One", body=""), _task(11, "Other", body=""), _task(12, "Free"))
     world.issues[10].blocked_by = [11]
@@ -261,6 +272,38 @@ def test_records_whose_status_cannot_be_read_leave_a_step_unknown(world) -> None
     world.add(_task(10, "Cites a record", body="\n\nRests on ADR-900." + NOTHING))
     view = _view(records=lambda number: lambda ids, slug: "the default branch could not be read")
     assert _steps(view)[10].state == ladder.UNKNOWN
+    assert not view.whole
+
+
+def test_a_record_lookup_that_fails_leaves_a_step_unknown_through_the_command(
+    world, tmp_path: Any
+) -> None:
+    # Filing gives no status where `pkit refs lookup` gave no answer; the ladder
+    # reads that as could not tell, never as no hold.
+    world.add(_task(10, "Cites a record", body="\n\nRests on ADR-900." + NOTHING))
+    not_checked = show_ladder.decision_ids.NotChecked("`pkit` is not on PATH")
+    view = _view(records=show_ladder._records_for(tmp_path, read=lambda ids: not_checked))
+    step = _steps(view)[10]
+    assert step.state == ladder.UNKNOWN
+    assert not step.side_by_side
+    assert "`pkit` is not on PATH" in step.unknown[-1]
+    assert "[partial]" in ladder.render(view)
+
+
+def test_a_record_the_lookup_leaves_untold_leaves_its_step_unknown(world, tmp_path: Any) -> None:
+    # ADR-900 is held but names no one file, ADR-902 is not answered: neither can be
+    # told. ADR-901 no record holds, which filing's check of the cited ids reports.
+    world.add(
+        _task(10, "Cites a record with no one file", body="\n\nRests on ADR-900." + NOTHING),
+        _task(11, "Cites an id no record holds", body="\n\nRests on ADR-901." + NOTHING),
+        _task(12, "Cites an id not answered", body="\n\nRests on ADR-902." + NOTHING),
+    )
+    answered = show_ladder.decision_ids.Answered({"ADR-900": True, "ADR-901": False})
+    view = _view(records=show_ladder._records_for(tmp_path, read=lambda ids: answered))
+    steps = _steps(view)
+    assert [steps[n].state for n in (10, 11, 12)] == [ladder.UNKNOWN, ladder.READY, ladder.UNKNOWN]
+    assert "names no one file" in steps[10].unknown[-1]
+    assert "gave no answer" in steps[12].unknown[-1]
     assert not view.whole
 
 

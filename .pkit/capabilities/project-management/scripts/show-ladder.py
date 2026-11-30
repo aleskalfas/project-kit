@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -237,13 +237,47 @@ def _epics(
     return list(dict.fromkeys(named))
 
 
-def _records_for(root: Path) -> ladder.RecordsFor:
+def _records_for(root: Path, read: decision_ids.Reader | None = None) -> ladder.RecordsFor:
     """For a step's issue, the reader of the statuses of the records it cites, as
     filing reads them for that issue: it gives none for a record the issue's own
     branch changes (DEC-085 point 7). The readers share one lookup of the records'
-    paths for each list of ids."""
-    lookup = decision_ids.once()
-    return lambda number: wait_filing.record_states(root, issue=number, lookup=lookup)
+    paths for each list of ids, through ``read``, by default ``decision_ids.lookup``.
+
+    Filing leaves a lookup that could not be made to its check of the cited ids, so
+    its reader gives no status then. The ladder reads that as could not tell: why
+    the lookup failed, for every record; and, for a record the lookup did not
+    answer, or holds but names no one file for, that its status cannot be told."""
+    lookup = decision_ids.once(read)
+
+    def reader(number: int) -> ladder.RecordStates:
+        filed = wait_filing.record_states(root, issue=number, lookup=lookup)
+
+        def states(
+            ids: Sequence[str], slug: str | None
+        ) -> Mapping[str, str | None | ladder.Untold] | str:
+            reading = lookup(ids)
+            if isinstance(reading, decision_ids.NotChecked):
+                return f"the records could not be looked up: {reading.why}"
+            given = filed(ids, slug)
+            if isinstance(given, str):
+                return given
+            untold = {
+                record: ladder.Untold(_untold(reading, record))
+                for record in ids
+                if record not in reading.held
+                or (reading.held[record] and record not in reading.paths)
+            }
+            return {**given, **untold}
+
+        return states
+
+    return reader
+
+
+def _untold(reading: decision_ids.Answered, record: str) -> str:
+    if record not in reading.held:
+        return "`pkit refs lookup` gave no answer for it"
+    return "`pkit refs lookup` names no one file for it"
 
 
 def _read_yaml(path: Path, yaml_loader: YAML) -> dict[str, Any]:

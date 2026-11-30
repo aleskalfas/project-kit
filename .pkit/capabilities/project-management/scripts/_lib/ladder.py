@@ -69,7 +69,7 @@ STATES = (DONE, RUNNING, READY, AFTER, DECIDE, UNKNOWN)
 #: What each state means, for the legend.
 MEANINGS = {
     DONE: "its work is done",
-    RUNNING: "running now: in progress, or in review",
+    RUNNING: "running now: in progress, in review, or closed by an open pull request",
     READY: "can start now: nothing it waits on is still open",
     AFTER: "comes after the steps it names, whose work has not landed",
     DECIDE: (
@@ -101,7 +101,6 @@ _TASK = "task"
 _SETTLED = (DONE, RUNNING)
 _GROUP_KINDS = ("feature", "umbrella")
 _COMPLETED = "COMPLETED"
-_ACCEPTED = "accepted"
 #: The statuses of a record that wait on a person: proposed, or not on the branch.
 _UNDECIDED = ("proposed", None)
 
@@ -114,9 +113,18 @@ _BARE_PATH = re.compile(r"(?<![\w/.:-])(?:[\w.-]+/)+[\w-][\w.-]*\.[A-Za-z][A-Za-
 #: A path as a code span holds it: a folder, or a file with its extension.
 _SPAN_PATH = re.compile(r"^(?:\./)?(?:[\w.-]+/)*[\w.-]+(?:/|\.[A-Za-z][A-Za-z0-9]{0,7})$")
 
+
+@dataclass(frozen=True)
+class Untold:
+    """A cited record whose status could not be told, and why."""
+
+    why: str
+
+
 #: The status of each record a step cites, as the branch its change merges into
-#: holds it, or why the statuses could not be read: ``wait_filing.record_states``.
-RecordStates = Callable[[Sequence[str], str | None], "Mapping[str, str | None] | str"]
+#: holds it, :class:`Untold` for one whose status could not be told, or why none
+#: could be read. A record it gives nothing for holds no step.
+RecordStates = Callable[[Sequence[str], str | None], "Mapping[str, str | None | Untold] | str"]
 #: For a step's issue, the reader of the statuses of the records it cites, as filing
 #: reads them for that issue: ``wait_filing.record_states`` with ``issue``, which
 #: gives no status for a record the issue's own branch changes (DEC-085 point 7).
@@ -181,12 +189,22 @@ class Step:
     files: tuple[str, ...] = ()
     #: Each other open step that touches a file this one touches, with the file.
     shares: tuple[tuple[int, str], ...] = ()
+    #: The open issues a running step waits on, read only to order it.
+    ordered_after: tuple[int, ...] = ()
 
     @property
     def side_by_side(self) -> bool:
         """Whether the step is ready now and touches no file another open step
         touches."""
         return self.state == READY and not self.shares
+
+    @property
+    def waits_on(self) -> tuple[int, ...]:
+        """The issues the step comes after in the order of its group."""
+        return (
+            *(a.number for a in self.after if a.number is not None),
+            *self.ordered_after,
+        )
 
 
 @dataclass(frozen=True)
@@ -377,8 +395,6 @@ def _step(number: int, facts: Facts, prs: _Prs) -> Step | None:
         return None
     files = tuple(dict.fromkeys([*notes_files(body), *prs.files.get(number, ())]))
     lifecycle = facts.state_of(number)
-    if lifecycle in RUNNING_STATES or number in prs.closing:
-        return Step(number, words, RUNNING, files=files)
     after: list[Awaited] = []
     unknown: list[str] = []
     decide: list[str] = []
@@ -388,6 +404,10 @@ def _step(number: int, facts: Facts, prs: _Prs) -> Step | None:
                 _await(after, Awaited(named, f"#{named}"))
     if facts.key != waits_key.OFF:
         _by_waits(facts.source.read(number), after, unknown)
+    if lifecycle in RUNNING_STATES or number in prs.closing:
+        # A running step's waits only order it: its state is its issue's.
+        ordered = tuple(dict.fromkeys(a.number for a in after if a.number is not None))
+        return Step(number, words, RUNNING, files=files, ordered_after=ordered)
     if lifecycle == TODO:
         decide.append("it is not scheduled yet")
     elif lifecycle != BACKLOG:
@@ -456,13 +476,24 @@ def _decisions(steps: dict[int, Step], facts: Facts, reasons: list[str]) -> None
                 why = f"whether the records it cites are accepted could not be read ({states})"
                 steps[number] = replace(step, unknown=(*step.unknown, why))
                 continue
-            held = tuple(
-                _undecided(record, states[record], branch)
-                for record in cited
-                if record in states and states[record] in _UNDECIDED
+            untold: list[str] = []
+            held: list[str] = []
+            for record in cited:
+                if record not in states:
+                    continue
+                status = states[record]
+                if isinstance(status, Untold):
+                    _add(
+                        reasons,
+                        f"whether {record} is accepted on {branch} could not be read "
+                        f"({status.why})",
+                    )
+                    untold.append(f"whether {record} is accepted could not be read ({status.why})")
+                elif status in _UNDECIDED:
+                    held.append(_undecided(record, status, branch))
+            steps[number] = replace(
+                step, decide=(*step.decide, *held), unknown=(*step.unknown, *untold)
             )
-            if held:
-                steps[number] = replace(step, decide=(*step.decide, *held))
     for number, step in steps.items():
         if step.state not in _SETTLED:
             steps[number] = replace(step, state=_settled(step))
@@ -536,9 +567,9 @@ def _ordered(
             step
             for step in left
             if all(
-                awaited.number in placed
-                for awaited in step.after
-                if awaited.number in inside and awaited.number != step.number
+                awaited in placed
+                for awaited in step.waits_on
+                if awaited in inside and awaited != step.number
             )
         )
         chosen = next(free, left[0])
@@ -559,11 +590,7 @@ def _depths(steps: Mapping[int, Step]) -> dict[int, int]:
         step = steps.get(number)
         if step is None or number in seen:
             return 0
-        below = [
-            of(awaited.number, seen | {number}) + 1
-            for awaited in step.after
-            if awaited.number is not None and awaited.number in steps
-        ]
+        below = [of(awaited, seen | {number}) + 1 for awaited in step.waits_on if awaited in steps]
         depth[number] = max(below, default=0)
         return depth[number]
 
