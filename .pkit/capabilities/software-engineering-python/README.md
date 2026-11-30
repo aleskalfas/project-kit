@@ -1,0 +1,38 @@
+# software-engineering-python capability
+
+This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). Install it in a project that writes Python and has software-engineering installed.
+
+> [!WARNING]
+> **Not built yet.** This capability holds its record and nothing that runs. project-kit#3631 builds its first tool, ruff, and registers the capability. project-kit#3634 builds its counter of sizes and complexity, and project-kit#3636 its type checker.
+
+## What it holds
+
+The floor's check, `pkit software-engineering check`, runs these tools on the Python files a change touches, and fails only on what the change made worse than its base:
+
+- **ruff**, which lints and formats the code.
+- **pyright**, which checks types in its standard mode.
+- **A counter of its own**, which measures each file's lines, and each function's statements, complexity and parameters.
+
+Its starting numbers are the ones Python's linters ship as their defaults:
+
+- **A file:** 1,000 lines.
+- **A function:** 50 statements, and a complexity of 10.
+- **Parameters:** five for each function. A test function's parameters are not counted, since its fixtures arrive through them.
+
+The project may change any number. Each loosening needs its reason.
+
+## What a project needs
+
+- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock. The capability installs nothing, and its checks reach no network.
+- **One line in each tool's configuration** that extends the capability's settings file. The floor's check prints each line where it is missing. The `software-engineer` agent adds it in the change it builds, with a `pyproject.toml` and the lock where the project has none.
+
+## Its decisions
+
+- [software-engineering-python:DEC-001-python-floor]: the files it covers, its tools, the project's environment, its numbers and how each is counted, how it names a function, its settings, the forms of suppression and where each reason goes.
+
+Cite them as `[software-engineering-python:DEC-NNN-<slug>]`.
+
+## Dependencies
+
+- **software-engineering**, whose floor this capability fills.
+- **Python** and **uv**, with the project's environment at `.venv` or active in the run.

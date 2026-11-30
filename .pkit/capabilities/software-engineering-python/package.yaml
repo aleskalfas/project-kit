@@ -1,0 +1,14 @@
+schema_version: 1
+component:
+  kind: capability
+  name: software-engineering-python
+  version: 0.1.0
+description: Python's checks for software-engineering's floor — ruff, pyright and a counter of sizes and complexity, run from the project's own environment.
+requires_backbone: ">=2.2.0,<3.0.0"
+# The capability fills software-engineering's floor (DEC-001; software-engineering
+# DEC-005 point 4). Nothing of it is built or registered yet: the Task that
+# builds the floor's slot raises this floor to the release that ships it, by
+# declaring `requires_capabilities: {software-engineering: release}` (COR-030).
+requires_capabilities:
+  - name: software-engineering
+    version: ">=0.3.2,<1.0.0"
