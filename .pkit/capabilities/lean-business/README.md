@@ -467,4 +467,4 @@ Inside this capability's own content, cite decisions by their filename stem: `[l
 
 - **The evidence capability,** a version that ships `pkit evidence add`, which `research add` writes the records through, and whose schema checks the research folder's `evidence.yaml` ([lean-business:DEC-006-business-researcher] point 3). Install it first ("Adopter setup" above).
 
-The capability reads no other capability. A later view may read its status's structured form, and the experiments' results may cite evidence records, without either becoming a dependency ([lean-business:DEC-001-lean-business-discipline] point 8).
+lean-business requires one capability, evidence, which grounds research notes (see above). It reads no other, and a later view may read its status's structured form without becoming a dependency ([lean-business:DEC-001-lean-business-discipline] point 8; [lean-business:DEC-006-business-researcher] point 3).
