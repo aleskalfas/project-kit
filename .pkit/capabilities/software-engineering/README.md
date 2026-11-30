@@ -15,7 +15,7 @@ pkit:
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
+      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
       artefact:
         - RS-SWE-001
         - .pkit/agents/README.md#adopter-overlay
@@ -48,6 +48,7 @@ software-engineering makes the code agents write follow a project's own conventi
 - [The conventions corpus](#the-conventions-corpus)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
 - [The code-review panel](#the-code-review-panel)
+- [The floor of checks](#the-floor-of-checks)
 - [Its operational rules](#its-operational-rules)
 - [Citing this capability's decisions](#citing-this-capabilitys-decisions)
 - [Dependencies](#dependencies)
@@ -236,17 +237,28 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 - **As information.** What they are shown stops nothing.
 - **A later head.** Their authorisation covers a later head whose only changes since lie in the answer files the change adds, a clean merge of the base aside. `docs-reviewer`'s verdict goes stale on such a head, as on any change.
 
+## The floor of checks
+
+The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. None of it is built yet. The parts below are what the record decides.
+
+- **The floor's check.** A command software-engineering registers, which runs the floor on the files a change touches, at the change and at its base, under one environment. It fails only on what the change added: a finding the base did not have, or an item over its limit that grew. Nothing is stored between runs. A touched file no bundle covers is reported, and a missing tool, a crash or an overrun fails (DEC-005 points 2, 6 and 7).
+- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*. A capability for one language brings one, such as `software-engineering-python`. A project may add a check of its own, whose id starts with `project.`. The backbone's means runs each bundle's command under its entry's time bound (COR-052 point 8, DEC-005 points 4 and 5).
+- **The comparison with the base.** Each line of the change is traced to its origin at the base. So a moved or renamed file keeps its findings and sizes, and code copied or added is new. A change to a bundle's settings or tools measures the base under the new environment too. What it newly reports in code already there is then held (DEC-005 point 7).
+- **The floor's project file.** It lies in software-engineering's project tier. It holds each exclusion, the reason for each loosening in the tools' own configuration, and any longer time bound. The check reports each exclusion, exception, loosening and removed bundle, with its reason, on every run (DEC-005 points 8 and 10).
+- **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where a tool reads the project's configuration, the check prints the one line that extends the bundle's file. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
+- **The panel and the floor.** No reviewer of the panel repeats a finding the floor's check reports. The panel judges the exceptions, exclusions and loosenings a change makes, and design the floor does not hold ([software-engineering:DEC-002-code-review-panel] point 4).
+
 ## Its operational rules
 
 Wherever software-engineering is installed, every session loads the capability's operational rules, and its accepted rules bind on the session's work (COR-070).
 
 - **Where they are kept.** `rule-sets/swe.md` holds the loaded rule set `SWE`. `rules.md` is the loaded file that `pkit rule-sets generate` writes from it. A project edits neither.
 - **How a session reaches them.** Through the capabilities' rules index, which the project's `CLAUDE.md` includes ([the rules README, "The capabilities' rules index"](../../rules/README.md#the-capabilities-rules-index)).
-- **Its rule.** `software-engineering:RS-SWE-001` says which tests a session runs while it builds a change, and when it runs the project's full suite.
+- **Its rule.** `software-engineering:RS-SWE-001` says which tests a session runs while it builds a change, and when it runs the project's full suite. Where a language's capability fills the floor's slot, the session also runs the floor's check. It adds in its change any tool or setting the check finds missing.
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]` and `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`. Cite its rule as `[software-engineering:RS-SWE-001]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]` and `[software-engineering:DEC-005-floor-of-checks]`. Cite its rule as `[software-engineering:RS-SWE-001]`.
 
 ## Dependencies
 
