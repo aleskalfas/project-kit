@@ -981,16 +981,17 @@ _BIG = "Integration: integration/big\n"
 _DECLARED = "\n## Dependencies\n\n- Blocked by: nothing\n"
 
 
-def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=None):
-    """Edit Task #10, under Feature #40, which owns `integration/big`, to ``new_body``;
-    Feature #5 lies outside the branch. Returns (rc, the writes, the World)."""
+def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=None, flags=()):
+    """Edit Task #10, under Feature #40, which owns `integration/big`, to ``new_body``,
+    with ``flags`` beside the body; Feature #5 lies outside the branch. Returns (rc,
+    the writes, the World); each comment posted is among the writes."""
     from tests.pm_waits_world import Issue
 
     path = tmp_path / "body.md"
     path.write_text(new_body, encoding="utf-8")
     writes: list = []
     monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
-    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: True)
+    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: writes.append(a) or True)
     monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
     task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
     task.body = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
@@ -999,7 +1000,12 @@ def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=N
     if merged is not None:
         monkeypatch.setattr(ei.waits.Reader, "branch_merged", lambda self, slug: merged)
     rc, world = _edit_waits(
-        ei, monkeypatch, ["--body-file", str(path)], key=key, issue=task, extra=(owner,)
+        ei,
+        monkeypatch,
+        ["--body-file", str(path), *flags],
+        key=key,
+        issue=task,
+        extra=(owner,),
     )
     return rc, writes, world
 
@@ -1014,6 +1020,24 @@ def test_with_the_key_on_removing_the_marker_is_refused(ei, monkeypatch, tmp_pat
     assert "[hard-reject] body.integration-branch.leave" in out
     assert "removes the marker `Integration: integration/big` from #10" in out
     assert "closed as not planned and filed anew outside it (DEC-085 point 8)" in out
+
+
+@pytest.mark.parametrize("leaves", ["marker", "parent"])
+def test_force_writes_no_edit_that_takes_the_issue_off_its_branch(
+    ei, monkeypatch, tmp_path, capsys, leaves
+) -> None:
+    """DEC-085 point 8 rejects the audited way off a branch while the checks are on,
+    so --force neither writes the edit nor posts an audit comment."""
+    body = (
+        _KEPT.removeprefix(_BIG)
+        if leaves == "marker"
+        else _KEPT.replace("Feature: #40", "Feature: #5")
+    )
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, body, key="on", flags=("--force",))
+    captured = capsys.readouterr()
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in captured.out
+    assert "a hard reject --force does not clear (DEC-085 point 8)" in captured.err
 
 
 def test_with_the_key_on_a_first_line_moving_out_from_under_the_owner_is_refused(

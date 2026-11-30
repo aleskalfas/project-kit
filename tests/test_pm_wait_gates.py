@@ -559,6 +559,14 @@ def test_a_branch_whose_merges_cannot_be_read_holds_its_issues(branch, monkeypat
     assert "the default branch could not be told" in reason
 
 
+def test_an_edit_that_leaves_nothing_reads_nothing_of_the_branch(branch, monkeypatch) -> None:
+    """A read of the branch that would fail refuses no edit that keeps the marker and
+    the parent, since nothing of the branch is read for it."""
+    monkeypatch.setattr(waits, "_default_branch", lambda config: None)
+    assert _leaves(41, after=branch.issues[41].body + "More words.\n") == []
+    assert branch.calls_to("pr") == 0
+
+
 def test_an_owner_that_cannot_be_told_holds_its_issues(branch) -> None:
     branch.unreadable.add(40)
     [reason] = _leaves(41, after=_unmarked(branch, 41))

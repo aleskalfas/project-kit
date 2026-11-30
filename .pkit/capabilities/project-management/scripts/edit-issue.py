@@ -60,15 +60,18 @@ A body edit may not take the issue off an integration branch that has not merged
 default branch, or its owner closes as not planned, an edit that removes the
 branch's marker from any issue, the owner's own among them, or whose first line
 moves an issue that names the branch under a parent outside the branch's owner, is
-a hard-reject finding once the project turns the checks on, and a warning where the
-key could not be read. A Task leaves its integration branch only by being closed as
-not planned and filed anew outside it. With the key off, nothing of this is read.
+a hard-reject finding once the project turns the checks on, which `--force` does not
+clear, and a warning where the key could not be read. So is an edit where it cannot
+be told whether the branch still holds the issue. A Task leaves its integration
+branch only by being closed as not planned and filed anew outside it. With the key
+off, nothing of this is read.
 
 Refuses on hard-reject validation findings, and on any a schema declares
 bypassable-with-audit (no rule it checks is today); warns on warning-level
 findings. The `--force` flag is the operator override of either refusal
 (the `--force` layer per DEC-046 — distinct from the reason-based `--bypass`
-mechanism), recording an audit comment.
+mechanism), recording an audit comment, save the refusal of an edit that takes
+the issue off an integration branch, which it does not clear.
 
 Membership gate per DEC-021 runs at startup.
 
@@ -292,7 +295,8 @@ def main() -> int:
             "hard-reject or bypassable-with-audit, with an audit comment (the "
             "`--force` layer per DEC-046 — a hard-reject is force-overridable "
             "out of band, distinct from the `--bypass` mechanism). Default: "
-            "refuse on either."
+            "refuse on either. It does not clear an edit that takes the issue "
+            "off an integration branch that has not merged (DEC-085 point 8)."
         ),
     )
     parser.add_argument(
@@ -566,6 +570,17 @@ def main() -> int:
 
     has_hard_reject = any(f.severity == SEVERITY_HARD_REJECT for f in findings)
     has_bypassable = any(f.severity == SEVERITY_BYPASSABLE for f in findings)
+
+    # An edit that takes the issue off an integration branch not merged is refused
+    # whatever the flags: DEC-085 point 8 rejects the audited way off a branch while
+    # the checks are on, so --force writes nothing past it.
+    if any(f.severity == SEVERITY_HARD_REJECT and f.label == LEAVES_BRANCH for f in findings):
+        print(
+            "\n[refused] the edit takes the issue off an integration branch that has not "
+            "merged, a hard reject --force does not clear (DEC-085 point 8).",
+            file=sys.stderr,
+        )
+        return 1
 
     if (has_hard_reject or has_bypassable) and not args.force:
         sev = "hard-reject" if has_hard_reject else "bypassable-with-audit"

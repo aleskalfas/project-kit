@@ -297,9 +297,16 @@ def leave_refusals(
     parent stays. ``ancestors`` gives an issue's ancestors in this repository, or why
     they cannot be told. The edit takes the issue off the branch its ``before`` names
     where ``after`` no longer names it, or where ``new_parent`` is neither the
-    branch's owner nor under it, the owner itself moving freely."""
+    branch's owner nor under it, the owner itself moving freely. Where it removes the
+    marker or moves the issue, and whether the branch still holds it cannot be told,
+    why is the clause."""
     slug = integration_slug(before)
     if slug is None:
+        return []
+    # An edit that keeps the marker and the parent leaves nothing, so nothing of the
+    # branch is read, and a read that fails refuses no such edit.
+    removes = integration_slug(after) != slug
+    if not removes and new_parent is None:
         return []
     branch = f"`integration/{slug}`"
     hold = branch_hold(given, number, slug)
@@ -312,7 +319,7 @@ def leave_refusals(
         "closed as not planned"
     )
     reasons: list[str] = []
-    if integration_slug(after) != slug:
+    if removes:
         whose = f"#{number}, the branch's owner," if hold == number else f"#{number}"
         reasons.append(
             f"the edit removes the marker `Integration: integration/{slug}` from {whose} "
