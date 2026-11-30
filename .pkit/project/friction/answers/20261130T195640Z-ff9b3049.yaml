@@ -869,10 +869,11 @@ answers:
       - 20261115T215333Z-1b18b920.yaml
       - 20261118T191220Z-3b107524.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:03:37Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Have a page read as its declared reader would read it" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Have a page read as its declared reader would read it" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on COR-052 points 6 and 8, the use case still resolves the readers data point through the backbone and reads entries that name no command, so its steps hold under both.
   - artefact: tech-docs/analysis/living-docs/use-case-model/use-cases/030-keep-current/UC-045-propose-page-fix.md
     read:
       - 20261101T145723Z-19f805b0.yaml
@@ -1251,10 +1252,12 @@ answers:
             value: COR-066#2
           reason: "Its variant 4c gives the delegate's own procedure, named by the default branch's configuration and deciding each answer another agent drafted; COR-072 adds the level, the stop on each machine to show the setting's words and the record of the level and area, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
   - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md
+    read:
+      - 20261130T162837Z-7ee6ba7f.yaml
     revalidated:
       at: 2026-11-30T20:05:00Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Hold every change to my code to checks that tools run" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Hold every change to my code to checks that tools run" does not say what a record anchor compares, so what it says still holds. Read with the default branch's update, which brought the use case to the floor of checks, its steps still say nothing of what a record anchor compares, so it holds under both.
   - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-080-check-answers.md
     read:
       - 20261026T043015Z-eb9c3dc3.yaml
@@ -1303,10 +1306,16 @@ answers:
       - 20261118T093416Z-ae3913ed.yaml
       - 20261118T191220Z-3b107524.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
     revalidated:
       at: 2026-11-30T20:05:14Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Have a change's code reviewed for correctness and security" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Have a change's code reviewed for correctness and security" does not say what a record anchor compares, so what it says still holds. The default branch's deferral on software-engineering DEC-002, for the floor's check project-kit#3631 builds, stands as it was.
+      deferred:
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: software-engineering DEC-002 point 4 now says that no reviewer of the panel repeats a finding the floor's check reports, and that the panel judges a change's exceptions, exclusions and loosenings to the floor. The use case's reviewers judge a diff with no floor's check to read, since none is built; project-kit#3631 builds the check, and the steps on what the reviewers leave to it follow it.
   - artefact: tech-docs/analysis/living-docs/use-case-model/use-cases/010-set-up/UC-043-set-up-space.md
     read:
       - 20261101T145723Z-19f805b0.yaml
@@ -1370,10 +1379,11 @@ answers:
       - 20261118T110156Z-9a08eba0.yaml
       - 20261118T191220Z-3b107524.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:05:28Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Write a page for the reader it names" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Write a page for the reader it names" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on COR-052 points 6 and 8, the use case still resolves the readers data point and checks a page's reader against entries that name no command, so its steps hold under both.
   - artefact: tech-docs/analysis/living-docs/use-case-model/journeys/JRN-015-publish-page-for-reader.md
     read:
       - 20261102T131549Z-52c0b26a.yaml
@@ -1928,10 +1938,16 @@ answers:
       - 20261110T212240Z-c6177e80.yaml
       - 20261110T224334Z-b3165ab6.yaml
       - 20261118T191220Z-3b107524.yaml
+      - 20261130T095057Z-3871ef20.yaml
     revalidated:
       at: 2026-11-30T20:06:45Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. The view says an anchor on a record's point stands on the point's section and on what says whether and how the record binds, which those names are not, and it lists no front-matter field a record anchor compares, so it still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. The view says an anchor on a record's point stands on the point's section and on what says whether and how the record binds, which those names are not, and it lists no front-matter field a record anchor compares, so it still holds. The default branch's deferral on ADR-057, for the query-command term project-kit#3645 narrows, stands as it was, and COR-050's edit leaves that term alone.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-057
+          reason: "ADR-057 point 3 now covers a command a slot's entry names (COR-052 point 8): it takes no positional subject, reads one document on standard input, and runs under the bound its entry declares rather than the fixed thirty seconds; and a tool's cache that version control ignores no longer breaks read-only. The view explains the query-command term as the glossary defines it, thirty-second bound included; it follows the term, which project-kit#3645 narrows with the build of the means."
   - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-001-build-under-conventions.md
     read:
       - 20261026T043015Z-eb9c3dc3.yaml
@@ -1978,10 +1994,11 @@ answers:
       - 20261129T024907Z-634f3092.yaml
       - 20261129T041429Z-d7846535.yaml
       - 20261129T185618Z-4f0b0636.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
     revalidated:
       at: 2026-11-30T20:06:52Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Build my change under my project's conventions" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Build my change under my project's conventions" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on software-engineering DEC-001 point 3 and DEC-002 point 4, the use case's steps hold under both.
   - artefact: tech-docs/analysis/core/domain-model/040-versions-and-copies.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -2057,11 +2074,25 @@ answers:
       - 20261112T094911Z-6ef4bac4.yaml
       - 20261113T155900Z-499e23c9.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
       - moved-c65929ef6b08.yaml
     revalidated:
       at: 2026-11-30T20:07:20Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Constraint · A query command is offline, read-only and deterministic" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Constraint · A query command is offline, read-only and deterministic" does not say what a record anchor compares, so what it says still holds. The default branch's deferrals on COR-052 point 6 and ADR-057 points 3 and 4, for the use project-kit#3645 builds, stand as they were.
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-052#6
+          reason: "COR-052 gains point 8: a command a slot's entry names, which the slot's consumer runs through the backbone's means, is a query command and keeps its contract. REQ-007 lists four uses of a query command; the fifth, with the tests that verify it, is project-kit#3645's, which builds the validation and the run it rests on."
+        - anchor:
+            kind: record
+            value: ADR-057#3
+          reason: "ADR-057 point 3 now covers a command a slot's entry names (COR-052 point 8): it takes no positional subject, reads one document on standard input, and runs under the bound its entry declares rather than the fixed thirty seconds; and a tool's cache that version control ignores no longer breaks read-only. REQ-007 lists four uses of a query command; the fifth, with the tests that verify it, is project-kit#3645's, which builds the validation and the run it rests on."
+        - anchor:
+            kind: record
+            value: ADR-057#4
+          reason: "ADR-057 point 4 now says a project's own file that a slot's entry names runs as the working tree holds it, with the backbone's permissions and outside the sandbox on macOS, as an incubated capability's code does, that project-kit#3213 closes that gap for all such code, and that nothing prepares the file's dependencies. REQ-007 lists four uses of a query command; the fifth, a command a slot's entry names, a project's own file among them, with the tests that verify it, is project-kit#3645's, which builds the means."
   - artefact: tech-docs/analysis/core/requirements/quality/REQ-004-missing-answer-never-clean.md
     read:
       - 20261029T003116Z-3df0ccea.yaml
@@ -2081,11 +2112,12 @@ answers:
       - 20261113T155900Z-499e23c9.yaml
       - 20261115T235027Z-ae2f6a42.yaml
       - 20261116T050447Z-1124df2d.yaml
+      - 20261129T224542Z-a34d10a7.yaml
       - moved-97da208f5979.yaml
     revalidated:
       at: 2026-11-30T20:07:27Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Quality · A check never reads a missing result as one that found nothing" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Quality · A check never reads a missing result as one that found nothing" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on COR-052 points 6 and 8, the requirement holds under both, since a command that gives no answer is still never read as a clean one.
   - artefact: tech-docs/analysis/core/requirements/quality/REQ-006-command-time-bound.md
     read:
       - 20261029T003116Z-3df0ccea.yaml
@@ -2102,11 +2134,25 @@ answers:
       - 20261112T094911Z-6ef4bac4.yaml
       - 20261113T155900Z-499e23c9.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
       - moved-4695bf771ed9.yaml
     revalidated:
       at: 2026-11-30T20:07:34Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Quality · The backbone stops a command it runs for an anchor, a data point, validation, a capability's default or a process after thirty seconds" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Quality · The backbone stops a command it runs for an anchor, a data point, validation, a capability's default or a process after thirty seconds" does not say what a record anchor compares, so what it says still holds. The default branch's deferrals on COR-052 point 6 and ADR-057 points 3 and 5, for the exception project-kit#3645 states, stand as they were.
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-052#6
+          reason: "COR-052 point 8 and ADR-057 point 3 add a command a slot's entry names, which the backbone's means runs for the slot's consumer under the bound the entry declares, or a longer one the project sets, in place of the fixed thirty seconds. The requirement's statement lists the commands the fixed bound covers and does not yet name this one as outside it; project-kit#3645 builds the means and states the exception with it."
+        - anchor:
+            kind: record
+            value: ADR-057#3
+          reason: "COR-052 point 8 and ADR-057 point 3 add a command a slot's entry names, which the backbone's means runs for the slot's consumer under the bound the entry declares, or a longer one the project sets, in place of the fixed thirty seconds. The requirement's statement lists the commands the fixed bound covers and does not yet name this one as outside it; project-kit#3645 builds the means and states the exception with it."
+        - anchor:
+            kind: record
+            value: ADR-057#5
+          reason: "ADR-057's summary now names the command a slot's entry names among the queries, with a bound its entry declares in place of the fixed thirty seconds; REQ-006 is to name that command as outside its fixed bound, with project-kit#3645, which builds the means that runs it."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-005-anchor-document.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -2208,10 +2254,20 @@ answers:
       - 20261128T215034Z-a40f7a34.yaml
       - 20261128T220026Z-96ee031a.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:07:48Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Manifest schema" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Manifest schema" does not say what a record anchor compares, so what it says still holds. The default branch's deferrals on COR-052 and ADR-057, for the check and the means project-kit#3645 builds, stand as they were.
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-052
+          reason: "COR-052 gains point 8: a command a slot's entry names, which the slot's consumer runs, declares the query contract, and validation reports one without it in a field the slot's schema marks. The manifest's list of the commands that must declare it, and of what the packages check reports, describes what is built; project-kit#3645 builds the check for the new use, and the list follows it."
+        - anchor:
+            kind: record
+            value: ADR-057
+          reason: "ADR-057 point 3 now covers a command a slot's entry names (COR-052 point 8): it takes no positional subject, reads one document on standard input, and runs under the bound its entry declares rather than the fixed thirty seconds; and a tool's cache that version control ignores no longer breaks read-only. The manifest's list of the commands that declare the query contract, what the packages check reports, and the query policy of how a registered command is run describe what is built; project-kit#3645 builds the check and the means for the new use, and the manifest follows it."
   - artefact: .pkit/lifecycle/migrations.md
     read:
       - 20261110T212240Z-c6177e80.yaml
@@ -2369,10 +2425,11 @@ answers:
       - 20261128T215034Z-a40f7a34.yaml
       - 20261128T220026Z-96ee031a.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:08:10Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Lifecycle" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Lifecycle" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on COR-052 points 6 and 8, the README's account of how a data point resolves and runs its fillers holds under both.
   - artefact: .pkit/rule-sets/ops.md#RS-OPS-020
     read:
       - 20261104T204935Z-0fa72585.yaml
@@ -2787,10 +2844,11 @@ answers:
       - 20261116T235151Z-9133c139.yaml
       - 20261117T001525Z-e0e74889.yaml
       - 20261118T191220Z-3b107524.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:09:00Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "software-analysis capability" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "software-analysis capability" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on COR-052 points 6 and 8, its fillers are still command fillers the backbone runs and no slot it reads names a command, so it holds under both.
   - artefact: .pkit/capabilities/doc-examples/README.md
     read:
       - 20261026T043015Z-eb9c3dc3.yaml
@@ -2995,10 +3053,11 @@ answers:
       - 20261128T215034Z-a40f7a34.yaml
       - 20261128T220026Z-96ee031a.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:09:22Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Backbone file schemas" does not say what a record anchor compares, so what it says still holds. Its deferrals stand as they were.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "Backbone file schemas" does not say what a record anchor compares, so what it says still holds. Its deferrals stand as they were. Read with the default branch's revalidation on COR-052 point 8 and ADR-057 point 3, the filler envelope and its binding hold under both.
       deferred:
         - anchor:
             kind: record
@@ -3332,10 +3391,11 @@ answers:
       - 20261128T103844Z-690238a3.yaml
       - 20261128T215034Z-a40f7a34.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
     revalidated:
       at: 2026-11-30T20:09:58Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "living-docs capability" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "living-docs capability" does not say what a record anchor compares, so what it says still holds. Read with the default branch's revalidation on COR-052 points 6 and 8, its documentation-check filler still takes no subject and living-docs runs no command an entry names, so it holds under both.
   - artefact: docs/capabilities/living-docs/010-set-up-your-spaces.md
     read:
       - 20261102T131549Z-52c0b26a.yaml
@@ -4163,10 +4223,12 @@ answers:
       - 20261128T143604Z-e01e61d4.yaml
       - 20261128T215034Z-a40f7a34.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261129T191455Z-6e8a0b88.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
     revalidated:
       at: 2026-11-30T20:11:42Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "software-engineering capability" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "software-engineering capability" does not say what a record anchor compares, so what it says still holds. Read with the default branch's update, which added the floor of checks to it, it still says nothing of what a record anchor compares, so it holds under both.
   - artefact: README.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -4465,10 +4527,24 @@ answers:
       - 20261128T143604Z-e01e61d4.yaml
       - 20261128T215034Z-a40f7a34.yaml
       - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
     revalidated:
       at: 2026-11-30T20:12:04Z
       outcome: unchanged
-      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "software-engineering" does not say what a record anchor compares, so what it says still holds.
+      unchanged-because: COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. "software-engineering" does not say what a record anchor compares, so what it says still holds. The default branch's deferrals on RS-SWE-001 and software-engineering DEC-001 and DEC-002, for the floor's check project-kit#3631 builds, stand as they were.
+      deferred:
+        - anchor:
+            kind: artefact
+            value: RS-SWE-001
+          reason: The guide tells a person how to use software-engineering as built. DEC-005, now accepted, adds the floor of checks, and DEC-001 point 3, DEC-002 point 4 and RS-SWE-001 say what a tool holds, what the reviewers leave to the floor's check and that a builder runs it; none of it runs until the check and a language's capability are built. project-kit#3631 builds the check, and the guide's account of it, its advice on linters in CI and its line on the rule follow it.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-001
+          reason: The guide tells a person how to use software-engineering as built. DEC-005, now accepted, adds the floor of checks, and DEC-001 point 3, DEC-002 point 4 and RS-SWE-001 say what a tool holds, what the reviewers leave to the floor's check and that a builder runs it; none of it runs until the check and a language's capability are built. project-kit#3631 builds the check, and the guide's account of it, its advice on linters in CI and its line on the rule follow it.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: The guide tells a person how to use software-engineering as built. DEC-005, now accepted, adds the floor of checks, and DEC-001 point 3, DEC-002 point 4 and RS-SWE-001 say what a tool holds, what the reviewers leave to the floor's check and that a builder runs it; none of it runs until the check and a language's capability are built. project-kit#3631 builds the check, and the guide's account of it, its advice on linters in CI and its line on the rule follow it.
   - artefact: .pkit/cli/README.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -4652,10 +4728,11 @@ answers:
       - 20261128T220026Z-96ee031a.yaml
       - 20261129T024907Z-634f3092.yaml
       - 20261129T025053Z-dd81c655.yaml
+      - 20261130T095057Z-3871ef20.yaml
     revalidated:
       at: 2026-11-30T20:14:16Z
       outcome: unchanged
-      unchanged-because: "COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. Its friction checks still say what the check does today, reading a record's own fields whole outside the pkit container, and no record yet carries those names, since the decision-record specification gives them no field until #3654, so the check and the record read every record held alike. Friction's build of the names (#3655) brings the section to them. Its deferrals stand as they were."
+      unchanged-because: "COR-050's Decision lead now leaves the names a record's front matter gives under COR-067 and COR-076 (its points needing nothing, the points it overturns or takes up, its deferred builds and their starts) out of the content an anchor on the record stands on; no point's own text changed. Its friction checks still say what the check does today, reading a record's own fields whole outside the pkit container, and no record yet carries those names, since the decision-record specification gives them no field until #3654, so the check and the record read every record held alike. Friction's build of the names (#3655) brings the section to them. Its deferrals stand as they were. The default branch's deferral on ADR-057, for the means project-kit#3645 builds and documents here, stands as it was too."
       deferred:
         - anchor:
             kind: record
@@ -4717,3 +4794,7 @@ answers:
             kind: record
             value: COR-070
           reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: ADR-057
+          reason: "ADR-057 point 3 now covers a command a slot's entry names (COR-052 point 8): it takes no positional subject, reads one document on standard input, and runs under the bound its entry declares rather than the fixed thirty seconds; and a tool's cache that version control ignores no longer breaks read-only. The reference describes the shared runner and the commands it runs today; project-kit#3645 builds the means a slot's consumer runs an entry's command through, and documents it in this reference, as its doc impact names."
