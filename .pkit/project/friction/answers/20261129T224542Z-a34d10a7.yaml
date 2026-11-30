@@ -528,10 +528,13 @@ answers:
       - 20261128T143604Z-e01e61d4.yaml
       - 20261129T024907Z-634f3092.yaml
       - 20261129T162049Z-9414effd.yaml
+      - 20261129T223949Z-8c38dc11.yaml
+      - 20261130T103537Z-bb3a417c.yaml
+      - 20261130T104120Z-ace062d8.yaml
     revalidated:
-      at: 2026-11-30T10:30:58Z
+      at: 2026-11-30T17:30:00Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case reads the use-case data point's entries when planning; they name no command, so nothing in its steps or guarantees changes. Read with the default branch's later revalidation, for batch-plan having each Task it files record its waits and edit-issue refusing --waits-on-nothing beside a removal that leaves other waits, the steps of planning an intent, its plan and its one approval still hold.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case reads the use-case data point's entries when planning; they name no command, so nothing in its steps or guarantees changes. Read with the default branch's later revalidations — batch-plan having each Task it files record its waits and edit-issue refusing --waits-on-nothing beside a removal that leaves other waits; the project-manager offering the ladder of the work when a person asks what is done and what remains; and edit-issue refusing an edit that removes an integration marker or moves an issue out from under the branch's owner — the steps of planning an intent, its slicing, its plan and its one approval still hold, since the plan files new bodies, moves no issue off a branch, and the slot's entries it reads name no command.
   - artefact: .pkit/capabilities/software-analysis/README.md
     read:
       - 20261026T012010Z-c6210192.yaml
