@@ -1,13 +1,24 @@
+---
+reader: act-ai-agent
+kind: reference
+pkit:
+  friction:
+    anchors:
+      path:
+        - .pkit/capabilities/software-engineering-python/decisions/**
+      record: ["software-engineering-python:DEC-001", "software-engineering:DEC-005"]
+---
+
 # software-engineering-python capability
 
-This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). Install it in a project that writes Python and has software-engineering installed.
+This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes Python and has software-engineering installed installs it.
 
 > [!WARNING]
-> **Not built yet.** This capability holds its record and nothing that runs. project-kit#3631 builds its first tool, ruff, and registers the capability. project-kit#3634 builds its counter of sizes and complexity, and project-kit#3636 its type checker.
+> **Not built yet.** This capability holds its record and this page, and nothing that runs or installs. project-kit#3631 builds its first tool, ruff, and makes it installable. project-kit#3634 builds its counter of sizes and complexity, and project-kit#3636 its type checker.
 
 ## What it holds
 
-The floor's check, `pkit software-engineering check`, runs these tools on the Python files a change touches, and fails only on what the change made worse than its base:
+The floor's check runs these tools on the Python files a change touches, and fails only on what the change made worse than its base:
 
 - **ruff**, which lints and formats the code.
 - **pyright**, which checks types in its standard mode.
@@ -34,5 +45,5 @@ Cite them as `[software-engineering-python:DEC-NNN-<slug>]`.
 
 ## Dependencies
 
-- **software-engineering**, whose floor this capability fills.
-- **Python** and **uv**, with the project's environment at `.venv` or active in the run.
+- **software-engineering**, whose floor this capability fills. The capability's contribution to the floor is marked as needing it, so it installs only beside it.
+- **Python** and a project environment, at `.venv` or active in the run.
