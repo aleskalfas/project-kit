@@ -1191,6 +1191,33 @@ Both steps of `convert-waits` read the graph, so both also warn of each loop and
 
 A caller reads a `kind` it does not know as could not tell.
 
+#### The ladder of the work — `show-ladder` (#1548)
+
+`pkit pm show-ladder [EPIC ...] [--numbers]` shows a person what is done and what remains: for each open EPIC, or each EPIC named, its Tasks as steps in groups. Each Feature or Umbrella under the EPIC, at any depth, is a group, and the Tasks filed directly under the EPIC are a group of their own. Each step reads in plain words, as its Task's title without its `[Task]` prefix, and `--numbers` adds each issue's number. It writes nothing, and keeps no list of its own: everything is read from the tracker, through `scripts/_lib/ladder`.
+
+- **The groups** come from the EPICs and their children, read down through the containment seam.
+- **What a step waits on** is read as the pool reads it, by the key that turns on the checks of waits, as the copy at hand holds the default branch ("What waits hold back", above). With the key off, each open issue its `## Dependencies` section names. With it on, each open wait of its own or of an ancestor's, through the one reader of waits. Where the key cannot be read, both readings count.
+- **The order** inside a group follows the states below, save that a step that waits comes after each step of its group it waits on, whatever either step's state, a running step among them. Only steps whose waits run in a loop, one waiting on the other, cannot all keep this, and the loop is broken at its first step by state.
+
+Each step carries one state:
+
+| State | What it means |
+|---|---|
+| `[done]` | Its Task closed as completed, or closed with no reason recorded. A Task closed otherwise, such as not planned, is no step. |
+| `[running]` | Running now: In Progress or in Review, or closed by an open pull request. |
+| `[ready]` | Can start now: in Backlog, and nothing it waits on is still open. |
+| `[after]` | Comes after the steps it names, whose work has not landed. A step in the same group is named by its place, `after step 2`, and any other by its words. A wait the step inherits says which container records it. |
+| `[decide]` | Waits on a person's decision: it cites a record that the branch its change merges into, the default branch or its integration branch, holds only as proposed, or does not hold yet, its status read as filing reads it (DEC-085 point 7); or it is in Todo, not scheduled yet. A superseded record it cites is no decision a person owes, and holds nothing here. |
+| `[unknown]` | What it waits on, or where it stands, cannot be told: its issue could not be read; its waits, or its ancestors', could not be read in full; it declares neither its waits nor that it waits for nothing while the checks are on; its lifecycle state, as its labels or its card's Status give it, does not place it; or the status of a record it cites could not be read, because the records could not be looked up, the lookup gave no answer for it or named no one file for it, or the branch could not be read. A step is never shown ready where this cannot be told. |
+
+A step that both waits and needs a decision shows `[after]`, and says both.
+
+**Side by side.** A ready step that touches no file another ready or running step touches is marked `side by side`: it can run at the same time as them. One that does is marked `in turn`, naming the file and the step, so the two run one after the other. A step touches each file its `## Implementation notes` section names, as a path in a code span or a path with a folder and an extension in its prose, and each file an open pull request that closes it changes. A step whose notes name no file touches none. The ladder counts every path both steps name, a cautious reading: [project-management:DEC-066-fold-tasks-that-share-a-file] point 1 counts a file only where both Tasks change what is already in it, so a step marked `in turn` may be one that decision lets run beside the other.
+
+**Where a read is not whole,** it is said above the ladder, marked `[partial]`: a listing of issues past the containment seam's ceiling, or a child set that could not be read in full, where a step may be missing; a board's Status, or the status of the records a step cites, that could not be read, which leave each step they touch `[unknown]`, save that a step already `[after]` or `[decide]` keeps that state and says what cannot be told; and open pull requests that could not be read, where a step reads as its state says, and the files they change are not counted. The ladder ends with a legend of the states. It exits 0 once the ladder is shown, 1 on a membership refusal, and 2 where an issue named is no EPIC, or the issues could not be listed.
+
+**Its cost.** It lists every issue, open and closed, with each issue's blocked-by links, a hundred issues a call, resolves the children of each container under the EPICs shown, reads each open step through the one reader of waits where the checks of waits are on, or where the key cannot be read, and reads the open pull requests once. For each open step that is not running and cites a record, it reads from git the branch its change merges into and what the step's own branches change, and it looks the records up once for each branch they merge into.
+
 #### When the board does not answer (per [pkit:ADR-096])
 
 Under every credential, a read of the board tells a board that did not answer from one that answered empty. So no command reports a finding, or acts on a value, from a board it could not read. Every read of the board goes through one seam, `scripts/_lib/board_fields` with `scripts/_lib/board_answer`, and a scan of the scripts holds that no other script builds one ([pkit:ADR-096] point 6).
