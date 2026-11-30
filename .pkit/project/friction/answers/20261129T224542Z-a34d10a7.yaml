@@ -119,7 +119,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The term's distinctions say a failed filler is never read as empty and a filler reads settled state, never a run's base; both still hold, and it names no subject limit.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The term's distinctions say a failed filler is never read as empty and a filler reads settled state, never a run's base; both still hold, and it names no subject limit.
   - artefact: tech-docs/analysis/project-management/glossary.md#TERM-use-case-entry
     read:
       - 20261102T222657Z-8f1fae4a.yaml
@@ -131,7 +131,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The term says what an entry of the use-case data point names and how an issue cites it; nothing it says rests on the subject limit or on commands an entry names.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The term says what an entry of the use-case data point names and how an issue cites it; nothing it says rests on the subject limit or on commands an entry names.
   - artefact: tech-docs/analysis/core/requirements/quality/REQ-004-missing-answer-never-clean.md
     read:
       - 20261029T003116Z-3df0ccea.yaml
@@ -155,7 +155,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The requirement says a command that gives no answer is never read as a clean one; point 6's failing closed is as it was, and point 8 has the new command fail closed the same way.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The requirement says a command that gives no answer is never read as a clean one; point 6's failing closed is as it was, and point 8 has the new command fail closed the same way.
   - artefact: tech-docs/analysis/core/requirements/quality/REQ-006-command-time-bound.md
     read:
       - 20261029T003116Z-3df0ccea.yaml
@@ -283,7 +283,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The README says how a data point resolves and runs its fillers, and that a resolver takes one subject; each still holds, and nothing it describes runs a command an entry names.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The README says how a data point resolves and runs its fillers, and that a resolver takes one subject; each still holds, and nothing it describes runs a command an entry names.
   - artefact: .pkit/capabilities/living-docs/README.md
     read:
       - 20261026T012010Z-c6210192.yaml
@@ -377,7 +377,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The README's documentation-check filler takes no subject and is bounded by the backbone, both as point 6 still says; living-docs runs no command a slot's entry names.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The README's documentation-check filler takes no subject and is bounded by the backbone, both as point 6 still says; living-docs runs no command a slot's entry names.
   - artefact: tech-docs/analysis/core/domain-model/030-capabilities-areas-and-connection-points.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -394,7 +394,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The view's data point, fillers, policies and failing closed are as they were, and the view describes resolution, which runs no command an entry names.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The view's data point, fillers, policies and failing closed are as they were, and the view describes resolution, which runs no command an entry names.
   - artefact: tech-docs/analysis/living-docs/use-case-model/use-cases/020-write/UC-046-review-page-as-reader.md
     read:
       - 20261101T145723Z-19f805b0.yaml
@@ -428,7 +428,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case resolves the readers data point through the backbone and reads its entries; its entries name no command, so nothing in its steps changes.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case resolves the readers data point through the backbone and reads its entries; its entries name no command, so nothing in its steps changes.
   - artefact: tech-docs/analysis/living-docs/use-case-model/use-cases/020-write/UC-044-write-page.md
     read:
       - 20261101T145723Z-19f805b0.yaml
@@ -466,7 +466,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case resolves the readers data point and checks a page's reader against it; its entries name no command, so nothing in its steps changes.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case resolves the readers data point and checks a page's reader against it; its entries name no command, so nothing in its steps changes.
   - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/010-plan/UC-063-plan-intent.md
     read:
       - 20261029T002130Z-82af462f.yaml
@@ -527,7 +527,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case reads the use-case data point's entries when planning; they name no command, so nothing in its steps or guarantees changes. Read with the default branch's later revalidation, for batch-plan having each Task it files record its waits and edit-issue refusing --waits-on-nothing beside a removal that leaves other waits, the steps of planning an intent, its plan and its one approval still hold.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case reads the use-case data point's entries when planning; they name no command, so nothing in its steps or guarantees changes. Read with the default branch's later revalidation, for batch-plan having each Task it files record its waits and edit-issue refusing --waits-on-nothing beside a removal that leaves other waits, the steps of planning an intent, its plan and its one approval still hold.
   - artefact: .pkit/capabilities/software-analysis/README.md
     read:
       - 20261026T012010Z-c6210192.yaml
@@ -577,7 +577,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The README's fillers are command fillers the backbone runs, and no slot software-analysis reads names a command for it to run, so what it says holds.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The README's fillers are command fillers the backbone runs, and no slot software-analysis reads names a command for it to run, so what it says holds.
   - artefact: .pkit/schemas/backbone-files.md
     read:
       - 20261104T121552Z-b67de55f.yaml
@@ -631,7 +631,7 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The schema document describes the filler envelope and its binding, which point 8 leaves as they were; a command an entry names is defined by the slot's own companion schema, not by a backbone file. ADR-057 point 3 adds that command's bound, its input as one document on standard input and the tool cache version control ignores, none of which the envelope or its binding holds.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The schema document describes the filler envelope and its binding, which point 8 leaves as they were; a command an entry names is defined by the slot's own companion schema, not by a backbone file. ADR-057 point 3 adds that command's bound, its input as one document on standard input and the tool cache version control ignores, none of which the envelope or its binding holds.
       deferred:
         - anchor:
             kind: record
@@ -732,4 +732,4 @@ answers:
     revalidated:
       at: 2026-11-30T10:30:58Z
       outcome: unchanged
-      unchanged-because: COR-052 point 6 now says that a query command takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case declares roles, data points and processes and has validation check them; it names no command an entry carries for another capability to run, which UC-113's floor of checks is the first to use.
+      unchanged-because: COR-052 point 6 now says that a query command whose answer the backbone reads takes at most one subject and that a command a slot's entry names takes what the slot's schema defines, and new point 8 has the slot's consumer run such a command through the backbone's means, which it asks by the slot and the entry's id and which runs the command a capability registers or, for a project's entry, a file of the project's own. The use case declares roles, data points and processes and has validation check them; it names no command an entry carries for another capability to run, which UC-113's floor of checks is the first to use.
