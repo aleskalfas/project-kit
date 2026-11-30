@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -1145,6 +1146,7 @@ def _run_main(
     board_state=None,
     board_write_ok: bool = True,
     others: dict[int, dict] | None = None,
+    key: str = "off",
 ) -> dict:
     """Drive `sf.main()` with the gh seams stubbed; return rc + captured writes.
 
@@ -1152,9 +1154,14 @@ def _run_main(
     a main() test states the board situation as data. Board writes are captured
     rather than issued; `board_write_ok=False` makes the write fail at the point of
     writing (the exit-3 path). `issue` answers every issue read but those
-    `others` answers by number (a `--parent`'s title read).
+    `others` answers by number (a `--parent`'s title read). `key` is what the key of
+    the checks of waits says, off unless a test says otherwise (DEC-085 point 11).
     """
     captured: dict = {"labels": [], "titles": [], "bodies": [], "board": []}
+
+    monkeypatch.setattr(
+        sf.waits_key, "read", lambda *_a, **_k: sf.waits_key.Key(key, f"`waits_checks` is {key}")
+    )
 
     monkeypatch.setattr(sf, "gh_get_issue", lambda n, *a, **k: (others or {}).get(n, issue))
     if board_state is not None:
@@ -2158,3 +2165,97 @@ def test_main_parent_naming_the_issue_itself_is_refused(sf, tmp_path, monkeypatc
     assert captured["rc"] == 1
     assert native.calls == [] and captured["bodies"] == []
     assert "cannot be its own parent" in capsys.readouterr().out
+
+
+# --- a move out from under an integration branch's owner (DEC-085 point 8) -----------
+# Until the branch merges, or its owner closes as not planned, `--parent` does not
+# move an issue that names the branch out from under its owner, once the project
+# turns the checks of waits on. The owner itself moves freely.
+
+_BIG = "Integration: integration/big\n"
+
+
+def _run_branch_move(sf, monkeypatch, tmp_path, number: int, parent: int, *, key: str):
+    """`set-field <number> --parent <parent> --dry-run` over GitHub as the waits seam
+    reads it: Feature #40 owns `integration/big`, with Task #41 and Feature #42 under
+    it; Feature #5 lies outside it. Returns (the captured run, the World)."""
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[EPIC] An epic", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(5, title="[Feature] Outside", body="EPIC: #1\n", parent=1),
+        Issue(40, title="[Feature] Big", body=f"{_BIG}EPIC: #1\n", parent=1),
+        Issue(41, title="[Task] do a thing", body=f"{_BIG}Feature: #40\n\n## What\nx\n", parent=40),
+        Issue(42, title="[Feature] Part", body=f"{_BIG}Feature: #40\n", parent=40),
+    )
+    monkeypatch.setattr(sf.containment, "_gh_call", world)
+    # The native parent a move reads is the native-link tests' own; here it is none.
+    monkeypatch.setattr(
+        sf.containment, "read_link_state", lambda *_a, **_k: SimpleNamespace(parent=None)
+    )
+    monkeypatch.setattr(sf.wait_gates.waits, "_gh_call", world)
+    monkeypatch.setattr(sf.wait_gates.waits, "_default_branch", lambda config: "main")
+    sf.wait_gates.waits.forget_service_answers()
+    record = world.issues[number]
+    issue = {**_TASK_ISSUE, "title": record.title, "body": record.body}
+    others = {n: {"title": world.issues[n].title} for n in (5, 40, 42)}
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=_stage_with_shipped_types(tmp_path),
+        argv=[str(number), "--parent", str(parent), "--dry-run"],
+        issue=issue,
+        others=others,
+        key=key,
+    )
+    return captured, world
+
+
+def test_with_the_key_on_a_move_out_from_under_the_owner_is_refused(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="on")
+    out = capsys.readouterr().out
+    assert captured["rc"] == 1 and captured["bodies"] == []
+    assert (
+        "[refused] cannot set --parent: moving #41 under #5 takes it out from under #40, the "
+        "owner of `integration/big`, while `integration/big` has not merged"
+    ) in out
+
+
+def test_a_move_under_the_owner_is_not_refused(sf, tmp_path, monkeypatch, capsys) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 42, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_the_owner_moves_freely(sf, tmp_path, monkeypatch, capsys) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 40, 5, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_once_the_branch_has_merged_the_move_is_not_refused(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(sf.wait_gates.waits.Reader, "branch_merged", lambda self, slug: True)
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_with_the_key_unread_the_move_is_warned_of_and_goes_on(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="unread")
+    out = capsys.readouterr().out
+    assert captured["rc"] == 0
+    assert "  [warn] parent: moving #41 under #5 takes it out from under #40" in out
+    assert "the checks, once on, refuse it" in out
+
+
+def test_with_the_key_off_nothing_of_the_branch_is_read(sf, tmp_path, monkeypatch, capsys) -> None:
+    captured, world = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="off")
+    assert captured["rc"] == 0
+    assert world.calls_to("pr") == 0
+    assert "integration/big" not in capsys.readouterr().out

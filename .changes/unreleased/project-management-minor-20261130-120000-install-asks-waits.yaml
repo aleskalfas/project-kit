@@ -1,0 +1,22 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  The install asks whether to turn the checks of waits on, and no edit takes an
+  issue off an integration branch that has not merged (DEC-085 points 8 and 11,
+  #3646). The install's `bootstrap`, the run that finds no bootstrap stamp, asks
+  at a terminal where `project/config.yaml` holds no `waits_checks` key, once its
+  plan has run clean, and writes the answer as that key. The question shows how
+  many open issues the tracker holds; its default is on only where the tracker was
+  read in full and holds none, and elsewhere it is off and points to
+  `convert-waits` first. With nobody to ask, nothing is written unless
+  `--waits-checks` (on) or `--no-waits-checks` (off) answers it, on any run where
+  the key is absent. A later run asks nothing, and nothing is written over a key
+  the project holds, so a project that upgrades keeps working as before. With the
+  key on, until a merged pull request brings `integration/<slug>` into the default
+  branch or its owner closes as not planned, `edit-issue` refuses, as a hard
+  reject, a body edit that removes the branch's marker from any issue, the owner's
+  own among them, or whose first line moves an issue that names the branch out
+  from under its owner, and `set-field --parent` refuses such a move. Where an edit
+  cannot read the key, it goes on and warns. With the key off, nothing changes.

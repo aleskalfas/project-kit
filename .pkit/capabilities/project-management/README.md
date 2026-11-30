@@ -229,6 +229,13 @@ pkit project-management bootstrap --with-starter-epic
 
 EPICs are PM-authority filing per [project-management:DEC-008-pm-and-implementer-roles]; the flag is the PM's explicit authorisation gesture.
 
+**Bootstrap asks whether to turn the checks of waits on** ([project-management:DEC-085-issue-waits] point 11). The checks hold a Task back until the work it waits for has landed ("What waits hold back", below). A new project starts with them on, so the install's bootstrap, the run that finds no bootstrap stamp, asks you at a terminal where `project/config.yaml` holds no `waits_checks` key, once its plan has run clean. It records your answer there as `waits_checks: true` or `false`. The key counts once that file merges into the default branch.
+
+- **What it shows.** How many open issues the tracker holds, or that they could not be read in full.
+- **Its default answer** is on only where the tracker was read in full and holds no open issue. Elsewhere it is off. Say the tracker holds 12 open issues: their `## Dependencies` sections are not waits yet, so turned on now, every open Task would be held until it records its waits. The question then points you to `convert-waits` first ("Checking and converting waits", below).
+- **With nobody at a terminal,** nothing is written and the checks stay off, unless you pass `--waits-checks`. `--no-waits-checks` records them off. Either flag is your answer, and counts on any run where the key is absent.
+- **A later run of bootstrap,** as after an upgrade, asks nothing, and nothing is ever written over a key the project holds. A project turns the checks on or off afterwards by a change it authorises to `waits_checks`.
+
 ### 4. Verify with pre-check
 
 ```
@@ -324,7 +331,14 @@ The **form of an issue's waits is selectable** the same way (per [project-manage
 
 The pool reads the key from the copy at hand. The start, the review and the merge fetch the default branch first, and refuse where the fetch fails or the key cannot be read. The review and the merge are hard rejects, which no bypass, `--force` among them, clears.
 
-Two parts of DEC-085 are not built yet, and #3646 builds them. The install does not yet ask whether to turn the checks on (DEC-085 point 11), so a project turns them on by writing `waits_checks: true` in a change it authorises, once it has converted its sections. Nothing yet refuses an edit or a move that takes an issue off an integration branch that has not merged (DEC-085 point 8).
+**An issue leaves its integration branch only by being filed anew** (DEC-085 point 8). Until a merged pull request brings `integration/<slug>` into the default branch, or its owner closes as not planned, no edit takes an issue off the branch, with the key on:
+
+- **The marker stays.** `edit-issue` refuses, as a hard reject, a body edit that removes the `Integration: integration/<slug>` marker from any issue, the owner's own among them.
+- **The issue stays under the owner.** `set-field --parent` refuses to move an issue that names the branch under a parent that is neither the owner nor under it, and `edit-issue` refuses a body edit whose first line does so. The owner itself moves freely.
+
+A Task leaves the branch by being closed as not planned and filed anew outside it, where it declares its waits afresh. An edit reads the key from the copy at hand: where it cannot be read, the edit goes on and warns that the checks, once on, refuse it. With the key off, nothing of this is read.
+
+The install asks whether to turn the checks on (DEC-085 point 11), as "3. Bootstrap" above says. A project that upgrades turns them on by writing `waits_checks: true` in a change it authorises, once it has converted its sections.
 
 **`show-tree --limit` bounds the view, and a bounded view says so.** The flag is a deliberate view control for a large tracker and keeps its default. What changed is honesty about the result: the tree is built from the seam's corpus, which reports whether it was enumerated to exhaustion, so a render is labelled `[partial]` whenever it may be short — because the issue fetch struck the limit, or because the seam could not vouch for some parent's child set (an unreadable native panel), or because the PR fetch struck the limit (so PR-to-issue links and orphan-PR detection may miss PRs). The note names which it was, since the remedies differ and raising `--limit` cannot help with the unvouched case; a PR truncation is independent of the issue-side causes, so it is appended to whichever of them also holds — on stdout *and* stderr in text (so a redirected render keeps the caveat), as a `> **Partial view**` note in markdown, and as `"complete": false` with an `incomplete_reason` in JSON ([The tree](#the-tree-show-tree)). Without that a reader cannot tell "this parent has no other children" from "I stopped looking" — and this is the diagnostic people use to judge whether a container is ready to close. A complete render carries no notice, so the label means something.
 

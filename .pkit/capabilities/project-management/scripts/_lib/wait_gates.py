@@ -29,6 +29,12 @@ a Task back, for each caller to refuse or hold by its own severity (ADR-043):
   hold (DEC-085 point 9, ``_lib/change_waits``). Before the merge it is refused too
   while a wait of the Task's own is open, save one on an issue the change closes,
   and where the change's base is not the one the Task's body names (point 8).
+- :func:`leave_refusals` gives why an edit or a move takes an issue off an
+  integration branch that has not merged: it removes the branch's marker from the
+  issue's body, the owner's own among them, or puts an issue that names the branch
+  under a parent outside the branch's owner (DEC-085 point 8). The edit refuses it
+  as a hard reject with the key on (point 11); :func:`branch_hold` says whether a
+  branch still holds its issues.
 
 The key
 -------
@@ -237,6 +243,94 @@ def base_refusal(number: int, body: str, base: str) -> str | None:
 def refusal_lines(head: str, reasons: Iterable[str]) -> str:
     """A refusal's lines: ``head``, then each reason as a bullet."""
     return "\n".join([head, *(f"  - {reason}" for reason in reasons)])
+
+
+# ---- leaving an integration branch ------------------------------------------------
+
+#: How a closed issue's record says it closed as not planned.
+_NOT_PLANNED = "NOT_PLANNED"
+#: The way off an integration branch DEC-085 point 8 leaves a Task.
+_WAY_OFF = (
+    "a Task leaves its integration branch only by being closed as not planned and filed "
+    "anew outside it (DEC-085 point 8)"
+)
+
+
+def branch_hold(given: waits.Reader, number: int, slug: str) -> int | None | str:
+    """Whether ``integration/<slug>``, which issue ``number``'s body names, still holds
+    its issues on it: the number of its owner, the topmost issue at or above
+    ``number`` whose body names it, while no merged pull request has brought it into
+    the default branch and the owner has not closed as not planned; None where it
+    holds nothing; or why that cannot be told (DEC-085 point 8)."""
+    owner = given.owner_of(number, slug)
+    if isinstance(owner, str):
+        return owner
+    merged = given.branch_merged(slug)
+    if isinstance(merged, str):
+        return merged
+    if merged:
+        return None
+    known = given.issue(owner)
+    if isinstance(known, containment.UnreadIssue):
+        return f"#{owner}'s record could not be read ({known.detail})"
+    closed = str(known.get("state") or "").upper() == "CLOSED"
+    if closed and str(known.get("stateReason") or "").upper() == _NOT_PLANNED:
+        return None
+    return owner
+
+
+def leave_refusals(
+    given: waits.Reader,
+    *,
+    number: int,
+    before: str,
+    after: str,
+    new_parent: int | None = None,
+    ancestors: Callable[[int], tuple[int, ...] | str],
+) -> list[str]:
+    """Why an edit or a move of issue ``number`` takes it off an integration branch
+    that has not merged, each a clause; empty where it takes it off none (DEC-085
+    point 8).
+
+    ``before`` is the issue's body as it stands and ``after`` the body the edit
+    writes. ``new_parent`` is the parent a move puts the issue under, None where the
+    parent stays. ``ancestors`` gives an issue's ancestors in this repository, or why
+    they cannot be told. The edit takes the issue off the branch its ``before`` names
+    where ``after`` no longer names it, or where ``new_parent`` is neither the
+    branch's owner nor under it, the owner itself moving freely."""
+    slug = integration_slug(before)
+    if slug is None:
+        return []
+    branch = f"`integration/{slug}`"
+    hold = branch_hold(given, number, slug)
+    if hold is None:
+        return []
+    if isinstance(hold, str):
+        return [f"whether #{number} may leave {branch} could not be told, so it does not: {hold}"]
+    held = (
+        f"{branch} has not merged into the default branch, and its owner #{hold} has not "
+        "closed as not planned"
+    )
+    reasons: list[str] = []
+    if integration_slug(after) != slug:
+        whose = f"#{number}, the branch's owner," if hold == number else f"#{number}"
+        reasons.append(
+            f"the edit removes the marker `Integration: integration/{slug}` from {whose} "
+            f"while {held}; {_WAY_OFF}"
+        )
+    if new_parent is not None and hold != number and new_parent != hold:
+        above = ancestors(new_parent)
+        if isinstance(above, str):
+            reasons.append(
+                f"whether #{new_parent} is under #{hold}, the owner of {branch}, could not "
+                f"be told, so #{number} is not moved under it: {above}"
+            )
+        elif hold not in above:
+            reasons.append(
+                f"moving #{number} under #{new_parent} takes it out from under #{hold}, the "
+                f"owner of {branch}, while {held}; {_WAY_OFF}"
+            )
+    return reasons
 
 
 # ---- the start ------------------------------------------------------------------

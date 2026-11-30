@@ -55,6 +55,15 @@ once the project turns the checks on with `waits_checks` as the default branch h
 it, and a warning before then; text that places a Task after an open issue no wait
 names, or cites a record its branch does not hold as accepted, is a warning.
 
+A body edit may not take the issue off an integration branch that has not merged
+(DEC-085 point 8): until a merged pull request brings `integration/<slug>` into the
+default branch, or its owner closes as not planned, an edit that removes the
+branch's marker from any issue, the owner's own among them, or whose first line
+moves an issue that names the branch under a parent outside the branch's owner, is
+a hard-reject finding once the project turns the checks on, and a warning where the
+key could not be read. A Task leaves its integration branch only by being closed as
+not planned and filed anew outside it. With the key off, nothing of this is read.
+
 Refuses on hard-reject validation findings, and on any a schema declares
 bypassable-with-audit (no rule it checks is today); warns on warning-level
 findings. The `--force` flag is the operator override of either refusal
@@ -123,6 +132,7 @@ from _lib import (
     title_rules,
     use_case_citations,
     wait_filing,
+    wait_gates,
     wait_writes,
     waits,
     waits_key,
@@ -541,6 +551,17 @@ def main() -> int:
                 classification=classification,
                 records=cited_records,
             )
+            # An edit that takes the issue off an integration branch not merged
+            # (DEC-085 point 8).
+            findings += _leave_findings(
+                args.issue_number,
+                before=current_body,
+                after=new_body,
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                classification=classification,
+            )
         _print_findings(findings)
 
     has_hard_reject = any(f.severity == SEVERITY_HARD_REJECT for f in findings)
@@ -800,6 +821,57 @@ def _waits_findings(
         ),
     )
     return [Finding(severity, label, detail) for severity, label, detail in found]
+
+
+#: The label of an edit that takes an issue off an integration branch not merged.
+LEAVES_BRANCH = "body.integration-branch.leave"
+
+
+def _leave_findings(
+    issue_number: int,
+    *,
+    before: str,
+    after: str,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+) -> list[Finding]:
+    """Whether a body edit takes the issue off an integration branch that has not
+    merged (DEC-085 point 8): it removes the branch's marker, or its first line moves
+    the issue under a parent outside the branch's owner. With the key on, a hard
+    reject; where the key could not be read, a warning that the checks, once on,
+    refuse it; with the key off, nothing is read (point 11)."""
+    if infer.integration_slug(before) is None:
+        return []
+    run = _waits_run(
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+    )
+    if run.key.state == waits_key.OFF:
+        return []
+    moved_to = body_parent_ref.named_issue(after)
+    reasons = wait_gates.leave_refusals(
+        run.reader,
+        number=issue_number,
+        before=before,
+        after=after,
+        new_parent=moved_to if moved_to != body_parent_ref.named_issue(before) else None,
+        ancestors=run.writer.ancestors,
+    )
+    if run.key.on:
+        return [Finding(SEVERITY_HARD_REJECT, LEAVES_BRANCH, reason) for reason in reasons]
+    if not reasons:
+        return []
+    return [
+        Finding(SEVERITY_WARNING, wait_filing.KEY_UNREAD, run.key.said),
+        *(
+            Finding(SEVERITY_WARNING, LEAVES_BRANCH, f"{reason}; the checks, once on, refuse it")
+            for reason in reasons
+        ),
+    ]
 
 
 # ---- milestone move (#1049) -----------------------------------------
