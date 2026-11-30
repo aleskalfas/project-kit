@@ -119,17 +119,12 @@ pkit:
 > [!WARNING]
 > **Not built yet:** no command reads the settings in force or reports a loosening. DEC-005 point 10 decides that the code checks read them and report each loosening with its reason, and #3631 tracks it.
 
-- **3g.** On the path of 3b, a language's checks give no answer:
-  - one of its tools cannot run
-  - its command crashes
-  - its command runs past its time bound
-
-  The code checks fail, and name the language's checks that gave no answer ([DEC-005 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)). The use case ends.
+- **3g.** On the path of 3b, a language's checks give no answer: their command crashes, or runs past its time bound. A missing tool is not this case but 3c's. The code checks fail, and name the language's checks that gave no answer ([DEC-005 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)). The use case ends.
 
 > [!WARNING]
 > **Not built yet:** the backbone runs no command a language's capability names, so nothing bounds it or reads its missing answer. DEC-005 point 6 decides that no answer fails the code checks, and #3645 tracks the backbone's part.
 
-- **3h.** On the path of 3b, the project added a check of its own: a script in its repository, named in the code checks' project file. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
+- **3h.** On the path of 3b, the project added a check of its own: a script in its repository, named among the project's own entries for the code checks, apart from the file that holds its exclusions and loosenings. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
 
 > [!WARNING]
 > **Not built yet:** the backbone runs no script a project's file names for the code checks. DEC-005 point 4 decides that a project may add such a check, and #3645 tracks the backbone's part.
