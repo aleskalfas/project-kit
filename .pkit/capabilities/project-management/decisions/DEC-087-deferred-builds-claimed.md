@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **In plain terms:** a record may commit to build a part later, once something outside the planned work happens, and names that point in its front matter as a *deferred build* ([COR-076](../../../decisions/core/COR-076-deferred-builds-named.md)). The record names no issue. This record decides how an issue says it builds such a point, how its work is kept from starting too early, and when the capability checks the claims:
 
-- **The line.** The issue that builds the part carries a typed line naming the record's point, in a section of its own. Say a project's record PRJ-104 names its point 4 a deferred build: the issue's `## Deferred builds` section holds `Builds: PRJ-104#4`.
+- **The line.** The issue that builds the part carries a typed line naming the record's point, in a section of its own. Say a project's record PRJ-NNN names its point 4 a deferred build: the issue's `## Deferred builds` section holds `Builds: PRJ-NNN#4`.
 - **Its waits.** The issue waits on the issue that proposes the record, and on a *watch issue* that states what starts the build, so its work does not start before both have landed.
 - **When a change makes a deferred build owed,** by accepting its record or otherwise, it is refused before review and before its merge unless an open issue claims each such build.
 - **When an issue that builds one closes as completed,** the close is held for the person who authorises it unless an artefact marks the point as carried out. Their go-ahead ends the claim, and leaves a mark owed.
@@ -28,18 +28,18 @@ The deferral this record would have caught is this capability's own. [project-ma
 
 ### 1. An issue claims a deferred build with a typed `Builds:` line
 
-An issue *claims* a deferred build (COR-076 point 4) when its `## Deferred builds` section holds a line naming the build's point. Say a project's record PRJ-104 names its point 4 a deferred build, and a capability `billing` names point 2 of its DEC-004 one:
+An issue *claims* a deferred build (COR-076 point 4) when its `## Deferred builds` section holds a line naming the build's point. Say a project's record PRJ-NNN names its point 4 a deferred build, and a capability `billing` names point 2 of its DEC-004 one:
 
 ```
 ## Deferred builds
 
-Builds: PRJ-104#4
+Builds: PRJ-NNN#4
 Builds: billing:DEC-004#2
 ```
 
 - **The point** is named as an anchor's value names one (the decision-record specification, "Citing"): the record's id, `#`, and the point's id. A core record, a project's own record and an architecture record are named by their ids alone. A capability's record is always named with its capability, as `<capability>:DEC-NNN#N`, so a line names one record wherever the issue sits. A bare `DEC-NNN` is not a claim.
 - **Where it sits.** The line is read in the issue's `## Deferred builds` section alone, which is optional ([project-management:DEC-010-issue-body-minimum-structure]). A line of the same shape elsewhere in the body, such as a description that quotes it, is no claim.
-- **One point a line.** The line may open with a list marker. After the point it may go on with words that explain, as in `- Builds: PRJ-104#4, the cache's read path`. A point its words name after that is explanation.
+- **One point a line.** The line may open with a list marker. After the point it may go on with words that explain, as in `- Builds: PRJ-NNN#4, the cache's read path`. A point its words name after that is explanation.
 - **Not a line:** one inside an HTML comment, a fenced code block or a code span, as for a wait (DEC-085 point 1).
 - **Any issue may claim,** whatever its type: a Task that builds the part, or a Feature or an EPIC that gathers the work. One issue may claim several points, and several issues one.
 - **The line names no state.** Whether the build may start is read from the issue's waits (point 2), as for any issue.
