@@ -124,7 +124,7 @@ pkit:
 > [!WARNING]
 > **Not built yet:** the backbone runs no command a language's capability names, so nothing bounds it or reads its missing answer. DEC-005 point 6 decides that no answer fails the code checks, and #3645 tracks the backbone's part.
 
-- **3h.** On the path of 3b, the project added a check of its own: a script in its repository, named among the project's own entries for the code checks, apart from the file that holds its exclusions and loosenings. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
+- **3h.** On the path of 3b, the project added a check of its own: a script in its repository. The project names it among its own entries for the code checks, not in the file of its exclusions. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
 
 > [!WARNING]
 > **Not built yet:** the backbone runs no script a project's file names for the code checks. DEC-005 point 4 decides that a project may add such a check, and #3645 tracks the backbone's part.
