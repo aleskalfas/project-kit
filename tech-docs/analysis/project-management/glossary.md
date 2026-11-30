@@ -360,6 +360,20 @@ TERM-instance:
           - project-management:DEC-076#4
           - COR-001
           - COR-010
+TERM-integration-branch:
+  name: integration branch
+  status: active
+  noun-forms: [integration branches]
+  definition: "long-running shared line of commits named in an issue's body, which its Tasks' changes merge into and which lands as one change closing that issue"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/schemas/git-conventions.yaml
+          - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        record:
+          - project-management:DEC-013
+          - project-management:DEC-085#8
 TERM-issue:
   name: issue
   status: active
@@ -1135,6 +1149,15 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#instance).
 - **A clone with no number:** a clone that never set a number. Such a clone marks nothing and is guarded by nothing, as before instances existed, with two exceptions. It cannot move back from In Progress an [issue](#term-issue--issue) an instance owns, since it cannot release the [owner](#term-owner--owner) (DEC-035 point 1). Under a credential that names no user's account, the clash guard reads the owner for every clone, this one among them ([DEC-076 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-076-app-credentials.md#4-start-work-keeps-its-refusal-against-the-person-the-agent-works-for)).
 - **A linked worktree:** a further working tree of a clone. Whether a linked worktree reads the clone's identity, or may set a separate identity, is not decided yet ([DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) and #1140).
 - **Seat:** a place in a [topology](#term-topology--topology), taken by a clone. The clone's name and number are then the [seat](#term-seat--seat)'s, and never typed (DEC-059 point 6).
+
+## TERM-integration-branch — integration branch
+
+**Example:** a [Feature](#term-feature--feature)'s body names `integration/new-sync` on its first line, and so does the body of each [Task](#term-task--task) under it. Each Task's [change](../core/glossary.md#term-change--change) merges into `integration/new-sync`. Once the last of those Tasks closes, one change brings the branch into `main` and closes the Feature ([DEC-013](../../../.pkit/capabilities/project-management/decisions/DEC-013-branch-and-pr-conventions.md)).
+
+**Distinctions:**
+
+- **Default branch:** the branch a [project](../core/glossary.md#term-project--project)'s work lands on in the end. An integration branch merges into it once, with the change that closes the [issue](#term-issue--issue) that names it (DEC-013).
+- **A Task's own branch:** the branch of one Task's work, `<type>/<N>-<slug>`. Once a project turns the checks of waits on, a Task whose body names an integration branch merges its change only into it. A Task whose body names none merges into no integration branch ([DEC-085 point 8](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)).
 
 ## TERM-issue — issue
 
