@@ -215,36 +215,36 @@ def test_a_task_not_scheduled_yet_waits_on_a_persons_decision(world) -> None:
 
 def test_a_task_that_cites_a_record_not_accepted_waits_on_a_persons_decision(world) -> None:
     world.add(
-        _task(10, "Builds on a proposal", body="\n\nRests on ADR-900 and ADR-1." + NOTHING),
-        _task(11, "Builds on a record in review", body="\n\nRests on ADR-901." + NOTHING),
+        _task(10, "Builds on a proposal", body="\n\nRests on ADR-013 and ADR-002." + NOTHING),
+        _task(11, "Builds on a record in review", body="\n\nRests on ADR-023." + NOTHING),
     )
     asked: list[tuple[int, list[str], str | None]] = []
 
     def records(number: int) -> Any:
         def states(ids: Sequence[str], slug: str | None) -> Mapping[str, str | None]:
             asked.append((number, list(ids), slug))
-            return {"ADR-900": "proposed", "ADR-1": "accepted", "ADR-901": None}
+            return {"ADR-013": "proposed", "ADR-002": "accepted", "ADR-023": None}
 
         return states
 
     steps = _steps(_view(records=records))
-    ids = ["ADR-900", "ADR-1", "ADR-901"]
+    ids = ["ADR-013", "ADR-002", "ADR-023"]
     assert asked == [(10, ids, None), (11, ids, None)]
     assert steps[10].state == ladder.DECIDE
-    assert steps[10].decide == ("ADR-900 is proposed, not accepted yet",)
-    assert steps[11].decide == ("ADR-901 is not on the default branch yet",)
+    assert steps[10].decide == ("ADR-013 is proposed, not accepted yet",)
+    assert steps[11].decide == ("ADR-023 is not on the default branch yet",)
 
 
 def test_a_record_a_tasks_own_branch_changes_holds_only_the_other_tasks(world) -> None:
     # Filing gives no status for a record the Task's own branch changes (DEC-085
     # point 7), so the Task that carries the proposal is not held by it.
     world.add(
-        _task(10, "Carries the proposal", body="\n\nRests on ADR-900." + NOTHING),
-        _task(11, "Builds on the proposal", body="\n\nRests on ADR-900." + NOTHING),
+        _task(10, "Carries the proposal", body="\n\nRests on ADR-013." + NOTHING),
+        _task(11, "Builds on the proposal", body="\n\nRests on ADR-013." + NOTHING),
     )
 
     def records(number: int) -> Any:
-        return lambda ids, slug: {} if number == 10 else {"ADR-900": "proposed"}
+        return lambda ids, slug: {} if number == 10 else {"ADR-013": "proposed"}
 
     steps = _steps(_view(records=records))
     assert steps[10].state == ladder.READY
@@ -269,7 +269,7 @@ def test_the_command_reads_each_steps_records_as_filing_reads_them_for_its_issue
 
 
 def test_records_whose_status_cannot_be_read_leave_a_step_unknown(world) -> None:
-    world.add(_task(10, "Cites a record", body="\n\nRests on ADR-900." + NOTHING))
+    world.add(_task(10, "Cites a record", body="\n\nRests on ADR-013." + NOTHING))
     view = _view(records=lambda number: lambda ids, slug: "the default branch could not be read")
     assert _steps(view)[10].state == ladder.UNKNOWN
     assert not view.whole
@@ -280,7 +280,7 @@ def test_a_record_lookup_that_fails_leaves_a_step_unknown_through_the_command(
 ) -> None:
     # Filing gives no status where `pkit refs lookup` gave no answer; the ladder
     # reads that as could not tell, never as no hold.
-    world.add(_task(10, "Cites a record", body="\n\nRests on ADR-900." + NOTHING))
+    world.add(_task(10, "Cites a record", body="\n\nRests on ADR-013." + NOTHING))
     not_checked = show_ladder.decision_ids.NotChecked("`pkit` is not on PATH")
     view = _view(records=show_ladder._records_for(tmp_path, read=lambda ids: not_checked))
     step = _steps(view)[10]
@@ -291,14 +291,14 @@ def test_a_record_lookup_that_fails_leaves_a_step_unknown_through_the_command(
 
 
 def test_a_record_the_lookup_leaves_untold_leaves_its_step_unknown(world, tmp_path: Any) -> None:
-    # ADR-900 is held but names no one file, ADR-902 is not answered: neither can be
-    # told. ADR-901 no record holds, which filing's check of the cited ids reports.
+    # ADR-013 is held but names no one file, ADR-055 is not answered: neither can be
+    # told. ADR-023 no record holds, which filing's check of the cited ids reports.
     world.add(
-        _task(10, "Cites a record with no one file", body="\n\nRests on ADR-900." + NOTHING),
-        _task(11, "Cites an id no record holds", body="\n\nRests on ADR-901." + NOTHING),
-        _task(12, "Cites an id not answered", body="\n\nRests on ADR-902." + NOTHING),
+        _task(10, "Cites a record with no one file", body="\n\nRests on ADR-013." + NOTHING),
+        _task(11, "Cites an id no record holds", body="\n\nRests on ADR-023." + NOTHING),
+        _task(12, "Cites an id not answered", body="\n\nRests on ADR-055." + NOTHING),
     )
-    answered = show_ladder.decision_ids.Answered({"ADR-900": True, "ADR-901": False})
+    answered = show_ladder.decision_ids.Answered({"ADR-013": True, "ADR-023": False})
     view = _view(records=show_ladder._records_for(tmp_path, read=lambda ids: answered))
     steps = _steps(view)
     assert [steps[n].state for n in (10, 11, 12)] == [ladder.UNKNOWN, ladder.READY, ladder.UNKNOWN]
