@@ -1,8 +1,8 @@
 ---
 id: DEC-001
 title: Python code meets the floor through ruff, pyright and a counter of the bundle's own
-status: proposed
-date: 2026-11-30
+status: accepted
+date: 2026-12-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
