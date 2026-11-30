@@ -24,6 +24,19 @@ merge:
     refuse. The PR body's own checkboxes also count.
   * PR title must match `titles.yaml`'s `pr` regex (Conventional
     Commits).
+  * The waits gate ([project-management:DEC-085-issue-waits] points 8 and 9),
+    once the project turns the checks of waits on with `waits_checks`, as the
+    default branch holds it once fetched (`_lib/wait_gates`): a hard reject while
+    a wait of a closing Task's own is open, save one on an issue the PR closes,
+    while those cannot be read in full or the Task declares neither its waits nor
+    that it waits for nothing; on a base other than the integration branch the
+    Task names, or an integration branch where it names none; where the change
+    rests on another issue's work that has not landed, citing a record that
+    issue's change proposes or holding commits of its branch, and its Task waits
+    on none of it; where the PR merges into the default branch and cites a record
+    of the project's own that branch does not hold, unless it carries the record
+    accepted (`_lib/change_waits`); and where the key cannot be read. No bypass
+    clears it.
   * CI-status gate (#498): the PR's `statusCheckRollup` must be green.
     A failing or still-pending check refuses the merge, naming the
     offending checks, unless `--bypass-ci "<reason>"` is supplied — a
@@ -115,8 +128,8 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  merged (or dry-run reported); on a merged PR, what follows the merge ran,
      now or by an earlier run from this clone
-  1  membership / merge-queue / checkbox / title / CI-status refusal; a PR
-     someone else merged without a queue
+  1  membership / merge-queue / checkbox / title / waits / CI-status refusal; a
+     PR someone else merged without a queue
   2  usage error (PR not found); the PR or its checks could not be read, which
      merges nothing (#1952); a run with no `--yes` and no terminal to ask at,
      which merges nothing (#1760)
@@ -147,7 +160,7 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, merge_queue, pr_merge, session_guard, sync_switch
+from _lib import bootstrap_gate, merge_queue, pr_merge, session_guard, sync_switch, wait_gates
 from _lib.audit import bypass_audit_key, render_ci_bypass_audit_body
 
 # DEC-007's checkbox close-gate — the ONE implementation (`_lib.checkbox_gate`),
@@ -382,6 +395,15 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
+
+    # The waits gate (DEC-085 points 8 and 9), once the project turns the checks of
+    # waits on: refused, as a hard reject, while a wait of a closing Task's own is
+    # open, save one on an issue this PR closes, on a base its Task does not name,
+    # where the change rests on unfinished work its Task waits on none of, and,
+    # into the default branch, where it cites a record that branch does not hold.
+    waits_stop = _waits_gate(args.pr_number, pr, closing_issues, capability_root, config)
+    if waits_stop is not None:
+        return waits_stop
 
     # CI-status gate (#498). A reviewer's APPROVED verdict is not evidence CI
     # passed — refuse to land a PR whose checks are red or still running. A
@@ -958,6 +980,39 @@ def _switch_hold(head: str, base: str, capability_root: Path, config: dict) -> s
     """Whether merging ``head`` into ``base`` turns on the sync's switch, read
     from the host, which holds both whether or not this clone does."""
     return sync_switch.on_host(head, base, capability_root, config)
+
+
+def _waits_gate(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> int | None:
+    """The waits gate on the merge (DEC-085 points 8 and 9): the exit code of its
+    refusal, said on standard error, or None where it passes or the key is off."""
+    gate = wait_gates.change_gate(
+        capability_root,
+        config,
+        phase=wait_gates.MERGE,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] waits: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"\n[refused] waits gate: PR #{pr_number} does not merge while what it "
+                "rests on has not landed (DEC-085 points 8 and 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
 
 
 def _gh_get_pr(pr_number: int, config: dict) -> dict | None:

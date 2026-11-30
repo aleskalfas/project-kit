@@ -53,6 +53,16 @@ Gates per DEC-026:
     and a refusal is printed and overridden, and the audit comment below names
     either. open-pr warns of a missing sentence; edit-pr derives nothing and
     warns of none.
+  - The waits gate ([project-management:DEC-085-issue-waits] point 9), once the
+    project turns the checks of waits on with `waits_checks`, as the default
+    branch holds it once fetched (`_lib/wait_gates`): before any PR is opened or
+    made ready, a hard reject where the change rests on another issue's work that
+    has not landed, citing a record that issue's change proposes or holding
+    commits of its branch, and its Task waits on none of it; where the change
+    merges into the default branch and cites a record of the project's own that
+    branch does not hold, unless it carries the record accepted
+    (`_lib/change_waits`); and where the key cannot be read. `--force` does not
+    clear it.
   - The clash guard (DEC-035 point 6), with an instance id set or a seat of
     a topology held: an issue another instance owns is refused before any PR
     is opened or made ready and before reviewers are requested, at
@@ -97,7 +107,8 @@ Exit codes:
   0  PR ready + issue in Review (moved there, or already there)
   1  membership or foreign-repo refusal / PR body not ready for review
      (validate-at-ready, an updated document with no sentence, or a sentence that
-     reads as a closing reference; --force overrides) / the clash guard refused an
+     reads as a closing reference; --force overrides) / the waits gate refused a
+     change that rests on unfinished work / the clash guard refused an
      issue another instance owns /
      this clone's seat could not be confirmed
   2  usage error / gate failure / illegal transition / issue not found /
@@ -115,6 +126,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -140,6 +152,7 @@ from _lib import (
     pr_review,
     pr_validation,
     session_guard,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
 from _lib.audit import (
@@ -470,6 +483,13 @@ def main() -> int:
     except head_programs.TwoOpen as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    # The waits gate (DEC-085 point 9), before the PR is opened or made ready, once
+    # the project turns the checks of waits on: a hard reject where the change rests
+    # on unfinished work its Task waits on none of, or, into the default branch,
+    # cites a record that branch does not hold. `--force` does not clear it.
+    waits_stop = _waits_gate(args.issue_number, branch, base, existing_pr, capability_root, config)
+    if waits_stop is not None:
+        return waits_stop
     move = _Move(
         args.issue_number,
         capability_root,
@@ -1059,6 +1079,75 @@ def _unaudited(pr_number: int | None, opened_url: str | None) -> str:
         f"again, since the PR is ready: undo it with `{undo}` and run again, or say on the PR "
         "what --force passed."
     )
+
+
+def _waits_gate(
+    issue_number: int,
+    branch: str,
+    base: str,
+    existing_pr: dict | None,
+    capability_root: Path,
+    config: dict,
+) -> int | None:
+    """The waits gate on putting the change up for review (DEC-085 point 9): the exit
+    code of its refusal, said on standard error, or None where it passes or the key
+    is off. The change is the open PR's, its head and the issues it closes, or,
+    before one is open, the branch's own tip closing the issue. With the key off,
+    nothing of the change is read."""
+    key = wait_gates.gate_key(capability_root)
+    if key.state == wait_gates.waits_key.OFF:
+        return None
+    closes = [issue_number]
+    pr_number: int | None = None
+    head = ""
+    cross = False
+    if existing_pr is not None:
+        pr_number = existing_pr.get("number")
+        description = _gh_pr_description(pr_number, config)
+        if description is None:
+            return 3
+        closes += pr_validation.extract_closing_issues(description.body)
+        head, cross = description.head, description.cross_repository
+    if not head:
+        head = _branch_tip(branch)
+    gate = wait_gates.change_gate(
+        capability_root,
+        config,
+        phase=wait_gates.REVIEW,
+        pr=pr_number,
+        base=base,
+        head=head,
+        head_branch=branch,
+        cross_repository=cross,
+        closes=closes,
+        key=key,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] waits: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"[refused] waits gate: #{issue_number}'s change is not put up for review "
+                "while it rests on work that has not landed (DEC-085 point 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _branch_tip(branch: str) -> str:
+    """The commit the local branch ``branch`` names, or empty where it names none."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{branch}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
 #: What review-work reads of a PR: its description, the head and base the author's

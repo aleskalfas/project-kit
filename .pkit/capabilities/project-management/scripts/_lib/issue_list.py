@@ -133,6 +133,9 @@ NODE_FIELDS = {
     "stateReason": "stateReason",
     "url": "url",
     "labels": "labels(first:100){nodes{name}}",
+    "assignees": "assignees(first:100){nodes{login}}",
+    "milestone": "milestone{number title}",
+    "id": "id",
 }
 #: The issues a page of :func:`list_issue_nodes` asks for: GraphQL's most.
 PAGE = 100
@@ -154,7 +157,8 @@ def list_issue_nodes(
 
     ``state`` is ``open``, ``closed`` or ``all``. ``fields`` names fields of
     :data:`NODE_FIELDS`, and each comes back in `gh issue list`'s shape: a label
-    as ``{"name": ...}``. ``selection`` is GraphQL the caller adds to each issue's
+    as ``{"name": ...}``, an assignee as ``{"login": ...}``, and ``id`` the
+    issue's node id. ``selection`` is GraphQL the caller adds to each issue's
     selection, such as a connection `gh issue list` has no field for, and each key
     it adds comes back as GraphQL gives it. A page that fails fails the listing,
     and its ``why`` names the page and what failed, as ``on its page 2: gh exited
@@ -241,12 +245,14 @@ def _page(
 
 
 def _node_row(node: Any) -> Any:
-    """A GraphQL issue in `gh issue list`'s shape: its labels a list."""
+    """A GraphQL issue in `gh issue list`'s shape: its labels and its assignees
+    lists."""
     if not isinstance(node, dict):
         return node
-    labels = node.get("labels")
-    if isinstance(labels, dict):
-        node = {**node, "labels": list(labels.get("nodes") or [])}
+    for name in ("labels", "assignees"):
+        connection = node.get(name)
+        if isinstance(connection, dict):
+            node = {**node, name: list(connection.get("nodes") or [])}
     return node
 
 

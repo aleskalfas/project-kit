@@ -465,3 +465,13 @@ def test_an_edit_that_adds_a_wait_beside_the_declaration_or_adds_and_removes_one
     world.add(_task(10, deps="", blocked_by=[20]), Issue(20), Issue(21))
     assert "do not stand together" in _writer().refusals(10, adds=(21,), declaration=True)[0]
     assert "both added and removed" in _writer().refusals(10, adds=(20,), removes=(20,))[0]
+
+
+def test_the_declaration_beside_removals_that_leave_other_waits_is_refused(world) -> None:
+    """`--remove-wait 20 --waits-on-nothing` on a Task that waits on #21 too would
+    write no declaration, so the edit is refused rather than drop it unsaid."""
+    world.add(_task(10, deps="", blocked_by=[20, 21]), Issue(20), Issue(21))
+    for key_on in (True, False):
+        [refused] = _writer(key_on=key_on).refusals(10, removes=(20,), declaration=True)
+        assert refused.startswith("#10 still waits on #21 once the removal is written")
+    assert world.writes == []

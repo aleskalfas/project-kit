@@ -20,6 +20,8 @@ pkit:
         - project-management:DEC-055#3
         - project-management:DEC-056
         - project-management:DEC-069
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
       artefact:
         - TERM-verdict
         - TERM-required-reviewer
@@ -139,7 +141,7 @@ Defined in [TERM-merge-gate](../glossary.md#term-merge-gate--merge-gate).
 
 **Why:** An approval counts only for what its [reviewer](../../core/glossary.md#term-reviewer--reviewer) saw. So the gate judges one [head](../../core/glossary.md#term-head--head), and the merge is pinned to it. A push between the two then fails a direct merge, rather than landing commits no [verdict](../glossary.md#term-verdict--verdict) covers ([DEC-028](../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). A [Task](../glossary.md#term-task--task)'s [checkboxes](../glossary.md#term-checkbox--checkbox) are checked before the merge, since closing the Task by the merge would otherwise pass them by ([DEC-007](../../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md)).
 
-The merge gate is the set of conditions project-management holds a [pull request](../../core/glossary.md#term-pull-request--pull-request) to before it lands it. Each [required reviewer](../glossary.md#term-required-reviewer--required-reviewer)'s latest verdict must be a standing approval, and the pull request's checks must be green ([DEC-026](../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)). The checkboxes of each [issue](../glossary.md#term-issue--issue) the pull request closes must be ticked.
+The merge gate is the set of conditions project-management holds a [pull request](../../core/glossary.md#term-pull-request--pull-request) to before it lands it. Each [required reviewer](../glossary.md#term-required-reviewer--required-reviewer)'s latest verdict must be a standing approval, and the pull request's checks must be green ([DEC-026](../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)). The checkboxes of each [issue](../glossary.md#term-issue--issue) the pull request closes must be ticked. Once a [project](../../core/glossary.md#term-project--project) turns the [checks of waits](../glossary.md#term-checks-of-waits--checks-of-waits) on, the work the [change](../../core/glossary.md#term-change--change) rests on must have landed too (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [9](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 
 **Attributes:** None.
 
@@ -148,6 +150,7 @@ The merge gate is the set of conditions project-management holds a [pull request
 - It reads each required reviewer's latest verdict (DEC-028).
 - It reads the checkboxes of each issue the pull request closes (DEC-007).
 - It judges one head of the pull request (DEC-028).
+- It reads the waits of each Task the pull request closes, once a project turns their checks on (DEC-085 point 8).
 
 **States:** None.
 

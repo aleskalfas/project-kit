@@ -115,6 +115,16 @@ pull request stay as they are.
 
 Membership gate per DEC-021 runs at startup.
 
+The start gate ([project-management:DEC-085-issue-waits] point 8): once the project
+turns the checks of waits on with `waits_checks`, as the default branch holds it
+once fetched, a Task's move from backlog into in-progress is refused while one of
+its waits is open, its own or an ancestor's, while its waits cannot be read in
+full, or while it declares neither its waits nor that it waits for nothing, and
+where the key cannot be read (`_lib/wait_gates`). It is bypassable-with-audit
+(DEC-014): `--bypass-waits "<reason>"` posts the reason on the issue as an audit
+comment first, and a verb that composes this one hands on its own, whose comment
+this one finds posted. With the key off it reads nothing more.
+
 The clash guard (DEC-035 point 6) runs before anything is written, and after a
 move back's own checks, where this
 clone set an instance id or holds a seat of a topology: a move of an issue
@@ -138,7 +148,9 @@ Exit codes:
      left incomplete is a warning, not a failure: the issue's move stands,
      and so does a move back whose release of the owner failed
   1  membership refusal / authorisation refusal / the clash guard refused an
-     issue another instance owns / this clone's seat could not be confirmed /
+     issue another instance owns / the start gate refused a Task its waits hold
+     back, or the key of waits could not be read / this clone's seat could not
+     be confirmed /
      a move back with no reason, or of a container with a child in-progress or
      in review, or whose children cannot all be told, or of an issue with an
      owner this clone cannot release, or where the board carries the state /
@@ -182,6 +194,7 @@ from _lib import (
     move_journal,
     session_guard,
     state_timeline,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
 
@@ -323,6 +336,18 @@ def main() -> int:
             "instance owns (bypassable-with-audit per DEC-014, DEC-035 point 6): "
             "the reason is posted on the issue as an audit comment before the "
             "move. Distinct from --bypass, which clears the transition's gate."
+        ),
+    )
+    parser.add_argument(
+        wait_gates.START_BYPASS,
+        dest="bypass_waits",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Bypass the start gate, which refuses a Task's move into in-progress while "
+            "its waits hold it back, once the project turns the checks of waits on "
+            "(bypassable-with-audit per DEC-014, DEC-085 point 8): the reason is posted "
+            "on the issue as an audit comment before the move."
         ),
     )
     parser.add_argument(
@@ -712,6 +737,24 @@ def main() -> int:
         return checked
     transition = checked
 
+    # The start gate (DEC-085 point 8): a Task's move into in-progress is refused
+    # while its waits hold it back, once the project turns the checks of waits on.
+    # Checked before anything is written; a bypass posts its reason first.
+    if _starts_task(current_state, args.to, structural_type):
+        start = wait_gates.start_gate(
+            capability_root,
+            config,
+            args.issue_number,
+            verb="move-issue",
+            bypass=args.bypass_waits,
+            dry_run=args.dry_run,
+        )
+        if start.refusal is not None:
+            print(start.refusal, file=sys.stderr)
+            return 1
+        if start.note is not None:
+            print(start.note, file=sys.stderr if start.bypassed else sys.stdout)
+
     # Why the work stopped, on a move back, which its checks above required.
     move_back_reason = (args.reason or "").strip() if move_back else ""
 
@@ -962,6 +1005,12 @@ def main() -> int:
 
 
 # ---- the move's gates ------------------------------------------------
+
+
+def _starts_task(current_state: str, target: str, structural_type: str | None) -> bool:
+    """Whether the move starts a Task: its move from backlog into in-progress, the
+    move the start gate of DEC-085 point 8 holds."""
+    return current_state == "backlog" and target == "in-progress" and structural_type == "task"
 
 
 def _check_move(
