@@ -2,7 +2,7 @@
 
 A piece is a folder under the location's `pieces/`. It holds `piece.yaml`, which says what the piece is, and a content file for each language, which says what it shows ([A piece](../../files.md#a-piece)). It may keep a brief too, which says what the piece must show and why its design is as it is ([The brief](../../files.md#the-brief)). You bring its libraries first, stamp its files with `pkit visual new`, fill them, and let the first render write the lock.
 
-**A piece rebuilt from a sketch** starts by these steps too, once `graphic-sketcher` has drawn the sketch ([The sketch](../../README.md#the-sketch)):
+**A piece rebuilt from a sketch** starts by these steps too, once `graphic-sketcher` has drawn two or three sketches and the person has chosen one ([The sketch](../../README.md#the-sketch)):
 - **Its words** come from the asker's text, or from the content of a piece redesigned whole, and never from the sketch. They go into the content in step 5, then into every language.
 - **Its form is the sketch's.** The designer keeps each page's structure, its form and the visual variables that carry it, its hierarchy and its arrangement, unless the sketch's form bends the content's meaning. It takes type, colour and space from the brand's roles that do the sketch's choices' job where the piece is shown, and writes no raw value.
 - **A stand-in.** Where the brand, the engine or a library cannot draw a part as the sketch does, the designer draws the nearest that keeps the part's meaning, and sends the lack to its owner as a request or a need. The brief's reason for that part names the lack and its owner, in step 4.

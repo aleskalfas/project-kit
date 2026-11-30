@@ -516,7 +516,9 @@ class IssueRecord:
 
     ``issue`` holds the fields the pm scripts read off ``gh issue view --json``,
     in that shape: ``id`` (the issue's node id, by which its card on a board is
-    found), ``title``, ``body``, ``labels`` (``{"name": …}`` objects), ``state``
+    found), ``database_id`` (the integer id a REST write of a relation names, such
+    as a blocked-by link, ``None`` where the record carries none), ``title``,
+    ``body``, ``labels`` (``{"name": …}`` objects), ``state``
     (``OPEN`` / ``CLOSED``), ``stateReason`` (how it closed, as ``COMPLETED`` or
     ``NOT_PLANNED``, ``None`` where the record says nothing) and ``milestone``;
     and ``repository``, the ``owner/repo`` the record names as the issue's, or
@@ -607,6 +609,7 @@ def read_issue_record(
     ]
     issue = {
         "id": str(record.get("node_id") or ""),
+        "database_id": _database_id(record.get("id")),
         "title": str(record.get("title") or ""),
         "body": str(record.get("body") or ""),
         "labels": labels,
@@ -619,6 +622,19 @@ def read_issue_record(
         str(record.get("parent_issue_url") or ""), str(record.get("repository_url") or "")
     )
     return IssueRecord(issue=issue, parent=parent)
+
+
+def _database_id(value: Any) -> int | None:
+    """A record's integer id, or None where it carries none."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def refusal_said(stdout: str, stderr: str) -> Said | None:
+    """What ``gh api`` printed for a refused call, as the operator is told it:
+    GitHub's error body's words, else gh's own stderr, else None. A writer of
+    another relation, such as a blocked-by link, quotes a refusal as this seam
+    quotes one (ADR-109 point 8)."""
+    return _Refusal.read(stdout, stderr).said
 
 
 def _parse_native_parent(parent_url: str, repository_url: str) -> NativeParent | None:
@@ -1620,6 +1636,17 @@ def fetch_issue_corpus(
         )
     except FileNotFoundError:
         return None
+    return corpus_of(listing, limit=limit)
+
+
+def corpus_of(
+    listing: issue_list.IssueListing, *, limit: int = CORPUS_CEILING
+) -> IssueCorpus | None:
+    """The corpus a listing of every issue gives, made with ``--limit limit``, and
+    whether it is whole, as :func:`fetch_issue_corpus` judges it. ``None`` where the
+    listing failed. A caller that lists every issue through the one read of issues
+    with fields of its own, as the waits seam's graph does with each issue's links,
+    judges its listing here, so the seam keeps one notion of a whole corpus."""
     if listing.rows is None:
         return None
     rows = tuple(row for row in listing.rows if isinstance(row, dict))

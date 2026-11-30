@@ -695,3 +695,7 @@ def wire(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(script, "resolve_invoker_identity", lambda config=None: INVOKER)
     for script in scripts[1:]:
         monkeypatch.setattr(script, "fire_hooks", lambda *a, **kw: None)
+    # The checks of waits are off, as in a project that never turned them on.
+    gates = world.mi.wait_gates
+    off = gates.waits_key.Key(gates.waits_key.OFF, "`waits_checks` is off in a test")
+    monkeypatch.setattr(gates, "gate_key", lambda *a, **kw: off)

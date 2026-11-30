@@ -41,6 +41,14 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/session_guard.py
         - .pkit/capabilities/project-management/scripts/_lib/membership.py
         - .pkit/capabilities/project-management/scripts/_lib/bootstrap_gate.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_filing.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_writes.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_graph.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_lines.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_links.py
+        - .pkit/capabilities/project-management/scripts/_lib/waits.py
+        - .pkit/capabilities/project-management/scripts/_lib/waits_key.py
+        - .pkit/capabilities/project-management/scripts/_lib/body_sections.py
         - .pkit/capabilities/project-management/schemas/issue-types.yaml
         - .pkit/capabilities/project-management/schemas/body-format.yaml
         - .pkit/capabilities/project-management/schemas/titles.yaml
@@ -66,6 +74,7 @@ pkit:
         - project-management:DEC-061#6
         - project-management:DEC-076#3
         - project-management:DEC-079#1
+        - project-management:DEC-085
         - COR-005
         - COR-013
         - COR-017
@@ -122,7 +131,7 @@ pkit:
 
 1. The developer chooses the [Task](../../../glossary.md#term-task--task)'s parent, its title, its [kind of work](../../../glossary.md#term-kind-of-work--kind-of-work), its priority and its [workstream](../../../glossary.md#term-workstream--workstream) ([DEC-004](../../../../../../.pkit/capabilities/project-management/decisions/DEC-004-six-level-hierarchy.md) and [DEC-012](../../../../../../.pkit/capabilities/project-management/decisions/DEC-012-classification-axes.md)).
 2. The developer writes the body in a file, opening with the [parent reference](../../../glossary.md#term-parent-reference--parent-reference), or leaves the body to the Task's template ([DEC-010](../../../../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)).
-3. The developer runs `pkit pm create-issue --type task --title "<title>" --parent <N>`, with `--kind`, `--priority`, `--workstream` and, where they wrote one, `--body-file`.
+3. The developer runs `pkit pm create-issue --type task --title "<title>" --parent <N>`, with `--kind`, `--priority`, `--workstream` and, where they wrote one, `--body-file`. They pass `--waits-on <M>` for each [issue](../../../glossary.md#term-issue--issue) the Task waits on, or `--waits-on-nothing` where it waits on none.
 4. At its entry, the [system](../../../../core/glossary.md#term-system--system) checks the [project](../../../../core/glossary.md#term-project--project)'s prerequisites, and that whoever runs the command is a member where the team keeps a list ([REQ-041](../../../requirements/functional/REQ-041-gates-before-writing.md)). Wherever GitHub names a user's account the command runs as, that account is whoever runs the command, not the person an agent works for. The system then checks that the repository it would write in is the session's own. Where it is another, the system asks the operator, and with nobody to ask it refuses ([core:REQ-012](../../../../core/requirements/functional/REQ-012-ask-before-another-repository.md)).
 5. The system composes the title from the prefix of the Task's kind of work and `<title>`, such as `[Bug] <title>`. It checks the title against the title formats the [capability](../../../../core/glossary.md#term-capability--capability) declares ([DEC-011](../../../../../../.pkit/capabilities/project-management/decisions/DEC-011-title-formats.md)).
 6. The system reads the parent's type, and checks that a Task may sit under it: a [Feature](../../../glossary.md#term-feature--feature), an [Umbrella](../../../glossary.md#term-umbrella--umbrella) or an [EPIC](../../../glossary.md#term-epic--epic) ([DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)).
@@ -138,7 +147,7 @@ pkit:
 
 9. The system checks that the body holds each section a Task requires: `## What`, `## Acceptance criteria` and `## Doc impact`. It checks too that the body holds no heading of the first level, since the title is that heading. It warns of what a body should not hold, such as a reference to a line of a file (DEC-010).
 
-10. The system lists each placeholder of the template left in the body, and each [use-case entry](../../../glossary.md#term-use-case-entry--use-case-entry) the body cites that the [data point](../../../../core/glossary.md#term-data-point--data-point) lacks. It lists too each decision id the body cites that no [decision record](../../../../core/glossary.md#term-decision-record--decision-record) holds (DEC-010). None of these stops the filing ([DEC-031](../../../../../../.pkit/capabilities/project-management/decisions/DEC-031-reject-unauthored-placeholder-bodies.md) and [DEC-054 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#4-the-rule)).
+10. The system lists each placeholder of the template left in the body, and each [use-case entry](../../../glossary.md#term-use-case-entry--use-case-entry) the body cites that the [data point](../../../../core/glossary.md#term-data-point--data-point) lacks. It lists too each decision id the body cites that no [decision record](../../../../core/glossary.md#term-decision-record--decision-record) holds (DEC-010). It also lists each [hint of a wait](../../../glossary.md#term-hint-of-a-wait--hint-of-a-wait), save one naming an issue that a [wait](../../../glossary.md#term-wait--wait) of the Task names. None of these stops the filing ([DEC-031](../../../../../../.pkit/capabilities/project-management/decisions/DEC-031-reject-unauthored-placeholder-bodies.md), [DEC-054 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#4-the-rule) and [DEC-085 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#7-a-hint-of-a-wait-with-no-wait-is-flagged)).
 11. The system prints the Task it is about to file, with its title, type, kind of work, priority, workstream, parent and labels. At a terminal, without `--yes`, it asks before it writes.
 12. The system files the Task, with its labels and its assignee ([DEC-019](../../../../../../.pkit/capabilities/project-management/decisions/DEC-019-mandatory-issue-state.md)), and prints `[ok] created: <url>`. It posts a comment that records the [versions](../../../../core/glossary.md#term-version--version) it was filed under ([DEC-041](../../../../../../.pkit/capabilities/project-management/decisions/DEC-041-version-provenance-stamp.md)).
 13. The system links the Task to its parent as a GitHub sub-issue, and prints `[ok] linked #<n> as a native sub-issue of #<N>` (DEC-005 and [DEC-039](../../../../../../.pkit/capabilities/project-management/decisions/DEC-039-containment-substrate-selection.md)).
@@ -167,6 +176,8 @@ pkit:
 - **7b.** The workstreams file lacks the given workstream, or holds it as deprecated. The system refuses, naming the active workstreams, and writes nothing ([DEC-012](../../../../../../.pkit/capabilities/project-management/decisions/DEC-012-classification-axes.md) and [DEC-018](../../../../../../.pkit/capabilities/project-management/decisions/DEC-018-workstream-taxonomy-and-lifecycle.md)). The use case ends.
 - **8a.** The file's first line is no parent reference of a Task's forms, or it names a parent other than `--parent`. The system refuses, quoting the forms, and writes nothing ([DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)). The use case ends.
 - **9a.** The body lacks a section a Task requires, or holds a heading of the first level. The system refuses, naming what is wrong, and writes nothing ([DEC-010](../../../../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)). The use case ends.
+- **9b.** The Task declares neither a [wait](../../../glossary.md#term-wait--wait) nor that it waits for nothing, by `--waits-on`, `--waits-on-nothing` or a line of its `## Dependencies` section. Where the project's configuration on its [default branch](../../../../core/glossary.md#term-default-branch--default-branch) holds `waits_checks: true`, the system refuses, writes nothing, and the use case ends. Otherwise it warns, and the path goes on ([DEC-085 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#6-a-task-declares-its-waits-or-that-it-waits-for-nothing)).
+- **9c.** A wait of `--waits-on` is on the Task's own parent or another of its ancestors, or names no [issue](../../../glossary.md#term-issue--issue) of the repository. Or it closes a [loop of waits](../../../glossary.md#term-loop-of-waits--loop-of-waits), such as a wait on an issue that waits on the Task's parent. The system refuses, says why, and writes nothing, and the use case ends. A line of the body that names such a wait is reported, and the path goes on ([DEC-085 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#4-a-wait-is-checked-when-it-is-written)).
 
 - **10a.** The body still holds a placeholder of the template. The system warns, and files the Task. Its first move of the [issue lifecycle](../../../glossary.md#term-issue-lifecycle--issue-lifecycle) is then refused until the body is written ([DEC-031](../../../../../../.pkit/capabilities/project-management/decisions/DEC-031-reject-unauthored-placeholder-bodies.md)).
 - **11a.** The developer says no at the terminal. The system writes nothing, and the use case ends.
@@ -176,6 +187,7 @@ pkit:
 - **12a.** GitHub refuses the filing. The system says so and exits `3`, and nothing is filed. The use case ends.
 - **13a.** The link to the parent fails. The system warns that the Task is filed under its parent by its body alone, and names `pkit pm link-parent <n>`, which makes the link ([DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)). The use case ends with the Task filed.
 - **13b.** The project keeps containment as text, where its GitHub has no sub-issues. The system makes no link, and rewrites the comment on the parent that lists its children ([DEC-039](../../../../../../.pkit/capabilities/project-management/decisions/DEC-039-containment-substrate-selection.md)).
+- **13c.** A wait of `--waits-on` is not written after the Task is filed. The system says what it wrote and what it left, names `pkit pm edit-issue <n> --add-wait <M>`, which writes it, and exits `5`. The use case ends with the Task filed.
 
 **Postconditions:**
 
