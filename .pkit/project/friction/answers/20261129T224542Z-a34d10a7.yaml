@@ -30,7 +30,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-057#4
-          reason: "ADR-057 point 4 now says the means runs a project's own file that a slot's entry names only as the default branch holds it, since the backbone runs outside the sandbox, and that what such a file starts in turn, and its dependencies, are not held. REQ-007 lists four uses of a query command; the fifth, a command a slot's entry names, a project's own file among them, with the tests that verify it, is project-kit#3645's, which builds the means."
+          reason: "ADR-057 point 4 now says the means runs a project's own file that a slot's entry names only as the default branch holds it, in a clean copy of that branch's tree, since the backbone runs outside the sandbox, and that the project's environment outside version control, and the file's dependencies, are not held. REQ-007 lists four uses of a query command; the fifth, a command a slot's entry names, a project's own file among them, with the tests that verify it, is project-kit#3645's, which builds the means."
   - artefact: .pkit/lifecycle/manifest.md
     read:
       - 20261109T103219Z-76953beb.yaml
