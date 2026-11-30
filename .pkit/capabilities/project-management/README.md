@@ -1197,7 +1197,7 @@ A caller reads a `kind` it does not know as could not tell.
 
 - **The groups** come from the EPICs and their children, read down through the containment seam.
 - **What a step waits on** is read as the pool reads it, by the key that turns on the checks of waits, as the copy at hand holds the default branch ("What waits hold back", above). With the key off, each open issue its `## Dependencies` section names. With it on, each open wait of its own or of an ancestor's, through the one reader of waits. Where the key cannot be read, both readings count.
-- **The order** inside a group follows the states below, and a step that waits comes after the step it waits on.
+- **The order** inside a group follows the states below, save that a step that waits comes after each step of its group it waits on, whatever that step's state. Only steps whose waits run in a loop, one waiting on the other, cannot all keep this, and the loop is broken at its first step by state.
 
 Each step carries one state:
 
@@ -1212,11 +1212,11 @@ Each step carries one state:
 
 A step that both waits and needs a decision shows `[after]`, and says both.
 
-**Side by side.** A ready step that touches no file another ready or running step touches is marked `side by side`: it can run at the same time as them. One that does is marked `in turn`, naming the file and the step, so the two run one after the other. A step touches each file its `## Implementation notes` section names, as a path in a code span or a path with a folder and an extension in its prose, and each file an open pull request that closes it changes. A step whose notes name no file touches none, as two Tasks share a file only where their notes name it ([project-management:DEC-066-fold-tasks-that-share-a-file] point 1).
+**Side by side.** A ready step that touches no file another ready or running step touches is marked `side by side`: it can run at the same time as them. One that does is marked `in turn`, naming the file and the step, so the two run one after the other. A step touches each file its `## Implementation notes` section names, as a path in a code span or a path with a folder and an extension in its prose, and each file an open pull request that closes it changes. A step whose notes name no file touches none. The ladder counts every path both steps name, a cautious reading: [project-management:DEC-066-fold-tasks-that-share-a-file] point 1 counts a file only where both Tasks change what is already in it, so a step marked `in turn` may be one that decision lets run beside the other.
 
 **Where a read is not whole,** it is said above the ladder, marked `[partial]`: a listing of issues past the containment seam's ceiling, or a child set that could not be read in full, where a step may be missing; a board's Status, or the status of the records a step cites, that could not be read, which leave each step they touch `[unknown]`; and open pull requests that could not be read, where a step reads as its state says, and the files they change are not counted. The ladder ends with a legend of the states. It exits 0 once the ladder is shown, 1 on a membership refusal, and 2 where an issue named is no EPIC, or the issues could not be listed.
 
-**Its cost.** It lists every issue, open and closed, with each issue's blocked-by links, a hundred issues a call, resolves the children of each container under the EPICs shown, reads each open step that is not running through the one reader of waits, and reads the open pull requests once.
+**Its cost.** It lists every issue, open and closed, with each issue's blocked-by links, a hundred issues a call, resolves the children of each container under the EPICs shown, reads each open step that is not running through the one reader of waits where the checks of waits are on, or where the key cannot be read, and reads the open pull requests once. For each open step that is not running and cites a record, it reads from git the branch its change merges into and what the step's own branches change, and it looks the records up once for each branch they merge into.
 
 #### When the board does not answer (per [pkit:ADR-096])
 

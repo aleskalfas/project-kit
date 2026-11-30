@@ -62,6 +62,7 @@ from _lib import (
     bootstrap_gate,
     change_waits,
     containment,
+    decision_ids,
     ladder,
     lifecycle_inference,
     sync_switch,
@@ -204,7 +205,7 @@ def main() -> int:
             state_of=state_of,
             still_open=still_open,
             prs=change_waits.open_prs_of(config)(),
-            records=wait_filing.record_states(sync_switch.repo_root(capability_root)),
+            records=_records_for(sync_switch.repo_root(capability_root)),
         ),
     )
     if notes:
@@ -234,6 +235,15 @@ def _epics(
         if kind(row) != _EPIC:
             return f"#{number} is no EPIC; name an EPIC, or none to show every open EPIC."
     return list(dict.fromkeys(named))
+
+
+def _records_for(root: Path) -> ladder.RecordsFor:
+    """For a step's issue, the reader of the statuses of the records it cites, as
+    filing reads them for that issue: it gives none for a record the issue's own
+    branch changes (DEC-085 point 7). The readers share one lookup of the records'
+    paths for each list of ids."""
+    lookup = decision_ids.once()
+    return lambda number: wait_filing.record_states(root, issue=number, lookup=lookup)
 
 
 def _read_yaml(path: Path, yaml_loader: YAML) -> dict[str, Any]:

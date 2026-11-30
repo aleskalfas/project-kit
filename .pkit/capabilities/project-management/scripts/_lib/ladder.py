@@ -35,11 +35,13 @@ asked about, from the tracker alone, with no list kept by hand:
   touches can run beside the others. A step touches each file its
   ``## Implementation notes`` section names, and, where an open pull request closes
   it, each file that pull request changes. A step whose notes name no file touches
-  none, as two Tasks share a file only where their notes name it
-  ([project-management:DEC-066-fold-tasks-that-share-a-file] point 1).
+  none. Every path both steps name counts, a more cautious reading than
+  [project-management:DEC-066-fold-tasks-that-share-a-file] point 1, which counts
+  a file only where both Tasks change what is already in it.
 
-The order inside a group follows the states, done first, and among the steps that
-wait, each after what it waits on. A read that could not be made whole is said in
+The order inside a group follows the states, done first, save that a step that
+waits comes after each step of its group it waits on, whatever that step's state,
+where their waits do not run in a loop. A read that could not be made whole is said in
 :attr:`View.reasons`, and the steps it touches are unknown, never ready.
 
 Nothing here writes, and nothing here sets a severity: the ladder only shows.
@@ -115,6 +117,10 @@ _SPAN_PATH = re.compile(r"^(?:\./)?(?:[\w.-]+/)*[\w.-]+(?:/|\.[A-Za-z][A-Za-z0-9
 #: The status of each record a step cites, as the branch its change merges into
 #: holds it, or why the statuses could not be read: ``wait_filing.record_states``.
 RecordStates = Callable[[Sequence[str], str | None], "Mapping[str, str | None] | str"]
+#: For a step's issue, the reader of the statuses of the records it cites, as filing
+#: reads them for that issue: ``wait_filing.record_states`` with ``issue``, which
+#: gives no status for a record the issue's own branch changes (DEC-085 point 7).
+RecordsFor = Callable[[int], RecordStates]
 
 
 class Source(Protocol):
@@ -139,15 +145,16 @@ class Facts:
     (``waits_key``). ``state_of`` gives an open Task's lifecycle state.
     ``still_open`` are the numbers of every open issue, for the key-off reading.
     ``prs`` are the open pull requests, each with the issues it closes and its
-    files, or why they could not be read. ``records`` reads the status of the
-    records a step cites, None where nothing reads them."""
+    files, or why they could not be read. ``records`` gives, for a step's issue,
+    the reader of the status of the records the step cites, as filing reads them for
+    that issue, None where nothing reads them."""
 
     source: Source
     key: str
     state_of: Callable[[int], str]
     still_open: Collection[int]
     prs: Sequence[Mapping[str, Any]] | str = ()
-    records: RecordStates | None = None
+    records: RecordsFor | None = None
 
 
 @dataclass(frozen=True)
@@ -266,7 +273,7 @@ def build(epics: Sequence[int], facts: Facts) -> View:
                 Group(
                     group,
                     group_words,
-                    tuple(sorted((steps[n] for n in numbers if n in steps), key=order)),
+                    _ordered([steps[n] for n in numbers if n in steps], order),
                     own=own,
                 )
                 for group, group_words, own, numbers in groups
@@ -425,24 +432,27 @@ def _await(after: list[Awaited], awaited: Awaited) -> None:
 
 def _decisions(steps: dict[int, Step], facts: Facts, reasons: list[str]) -> None:
     """Mark each open step that is not running with the records it cites that the
-    branch its change merges into holds only as proposed, or does not hold yet, and
-    settle each step's state: after, then a person's decision, then unknown, then
-    ready."""
+    branch its change merges into holds only as proposed, or does not hold yet, as
+    filing reads them for the step's issue, and settle each step's state: after,
+    then a person's decision, then unknown, then ready.
+
+    Each step's reader is asked with every record the steps of its branch cite, so
+    a reader that looks the records up once for each list of ids, as
+    ``decision_ids.once`` does, looks them up once for each branch."""
     for slug, cited_by in _cited(steps, facts.source).items():
         if facts.records is None:
             break
         ids = list(dict.fromkeys(record for cited in cited_by.values() for record in cited))
-        states = facts.records(ids, slug)
         branch = f"`integration/{slug}`" if slug else "the default branch"
-        if isinstance(states, str):
-            _add(
-                reasons,
-                f"whether the records the steps cite are accepted on {branch} could not be "
-                f"read ({states})",
-            )
         for number, cited in cited_by.items():
+            states = facts.records(number)(ids, slug)
             step = steps[number]
             if isinstance(states, str):
+                _add(
+                    reasons,
+                    f"whether the records the steps cite are accepted on {branch} could not "
+                    f"be read ({states})",
+                )
                 why = f"whether the records it cites are accepted could not be read ({states})"
                 steps[number] = replace(step, unknown=(*step.unknown, why))
                 continue
@@ -507,6 +517,35 @@ def _shares(steps: dict[int, Step]) -> None:
                 shares.append((other.number, common[0]))
         if shares:
             steps[step.number] = replace(step, shares=tuple(shares))
+
+
+def _ordered(
+    members: Sequence[Step], key: Callable[[Step], tuple[int, int, int]]
+) -> tuple[Step, ...]:
+    """A group's steps by ``key``, save that a step never comes before a step of the
+    group it waits on, whatever their states: each place takes the first step by
+    ``key`` whose waits inside the group are all placed. Where waits run in a loop,
+    which the writer of waits refuses, the loop is broken at its first step by
+    ``key``."""
+    left = sorted(members, key=key)
+    inside = {step.number for step in left}
+    placed: set[int] = set()
+    ordered: list[Step] = []
+    while left:
+        free = (
+            step
+            for step in left
+            if all(
+                awaited.number in placed
+                for awaited in step.after
+                if awaited.number in inside and awaited.number != step.number
+            )
+        )
+        chosen = next(free, left[0])
+        ordered.append(chosen)
+        placed.add(chosen.number)
+        left.remove(chosen)
+    return tuple(ordered)
 
 
 def _depths(steps: Mapping[int, Step]) -> dict[int, int]:

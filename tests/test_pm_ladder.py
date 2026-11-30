@@ -152,6 +152,40 @@ def test_a_task_that_waits_on_an_open_issue_comes_after_it(world) -> None:
     assert "[after]   Third — after step 2" in text
 
 
+def test_a_step_that_waits_comes_after_the_step_it_waits_on_whatever_its_state(world) -> None:
+    world.add(
+        _task(10, "Not scheduled"),
+        _task(11, "Cannot be told"),
+        _task(12, "Waits on the unscheduled", body=""),
+        _task(13, "Waits on the untold", body=""),
+    )
+    world.issues[12].blocked_by = [10]
+    world.issues[13].blocked_by = [11]
+    view = _view(states={10: ladder.TODO, 11: "unknown-state"})
+    steps = _steps(view)
+    assert [steps[n].state for n in (10, 11, 12, 13)] == [
+        ladder.DECIDE,
+        ladder.UNKNOWN,
+        ladder.AFTER,
+        ladder.AFTER,
+    ]
+    order = [s.number for s in view.ladders[0].groups[0].steps]
+    # By state alone both waiting steps would lead; each comes after what it waits on.
+    assert order == [10, 12, 11, 13]
+    text = ladder.render(view)
+    assert " 2. [after]   Waits on the unscheduled — after step 1" in text
+    assert " 4. [after]   Waits on the untold — after step 3" in text
+
+
+def test_waits_in_a_loop_still_list_every_step_once(world) -> None:
+    world.add(_task(10, "One", body=""), _task(11, "Other", body=""), _task(12, "Free"))
+    world.issues[10].blocked_by = [11]
+    world.issues[11].blocked_by = [10]
+    group = _view().ladders[0].groups[0]
+    assert sorted(s.number for s in group.steps) == [10, 11, 12]
+    assert group.steps[0].number == 12
+
+
 def test_a_task_inherits_the_wait_of_its_feature(world) -> None:
     world.add(_task(10, "Under a feature that waits"), _task(20, "Elsewhere", parent=6))
     world.issues[5].blocked_by = [20]
@@ -173,22 +207,59 @@ def test_a_task_that_cites_a_record_not_accepted_waits_on_a_persons_decision(wor
         _task(10, "Builds on a proposal", body="\n\nRests on ADR-900 and ADR-1." + NOTHING),
         _task(11, "Builds on a record in review", body="\n\nRests on ADR-901." + NOTHING),
     )
-    asked: list[tuple[list[str], str | None]] = []
+    asked: list[tuple[int, list[str], str | None]] = []
 
-    def records(ids: Sequence[str], slug: str | None) -> Mapping[str, str | None]:
-        asked.append((list(ids), slug))
-        return {"ADR-900": "proposed", "ADR-1": "accepted", "ADR-901": None}
+    def records(number: int) -> Any:
+        def states(ids: Sequence[str], slug: str | None) -> Mapping[str, str | None]:
+            asked.append((number, list(ids), slug))
+            return {"ADR-900": "proposed", "ADR-1": "accepted", "ADR-901": None}
+
+        return states
 
     steps = _steps(_view(records=records))
-    assert asked == [(["ADR-900", "ADR-1", "ADR-901"], None)]
+    ids = ["ADR-900", "ADR-1", "ADR-901"]
+    assert asked == [(10, ids, None), (11, ids, None)]
     assert steps[10].state == ladder.DECIDE
     assert steps[10].decide == ("ADR-900 is proposed, not accepted yet",)
     assert steps[11].decide == ("ADR-901 is not on the default branch yet",)
 
 
+def test_a_record_a_tasks_own_branch_changes_holds_only_the_other_tasks(world) -> None:
+    # Filing gives no status for a record the Task's own branch changes (DEC-085
+    # point 7), so the Task that carries the proposal is not held by it.
+    world.add(
+        _task(10, "Carries the proposal", body="\n\nRests on ADR-900." + NOTHING),
+        _task(11, "Builds on the proposal", body="\n\nRests on ADR-900." + NOTHING),
+    )
+
+    def records(number: int) -> Any:
+        return lambda ids, slug: {} if number == 10 else {"ADR-900": "proposed"}
+
+    steps = _steps(_view(records=records))
+    assert steps[10].state == ladder.READY
+    assert steps[11].state == ladder.DECIDE
+
+
+def test_the_command_reads_each_steps_records_as_filing_reads_them_for_its_issue(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    made: list[tuple[Any, int | None, Any]] = []
+
+    def record_states(root: Any, *, issue: int | None = None, lookup: Any = None) -> Any:
+        made.append((root, issue, lookup))
+        return lambda ids, slug: {}
+
+    monkeypatch.setattr(show_ladder.wait_filing, "record_states", record_states)
+    records_for = show_ladder._records_for(tmp_path)
+    records_for(10)
+    records_for(11)
+    assert [(root, issue) for root, issue, _lookup in made] == [(tmp_path, 10), (tmp_path, 11)]
+    assert made[0][2] is made[1][2] is not None
+
+
 def test_records_whose_status_cannot_be_read_leave_a_step_unknown(world) -> None:
     world.add(_task(10, "Cites a record", body="\n\nRests on ADR-900." + NOTHING))
-    view = _view(records=lambda ids, slug: "the default branch could not be read")
+    view = _view(records=lambda number: lambda ids, slug: "the default branch could not be read")
     assert _steps(view)[10].state == ladder.UNKNOWN
     assert not view.whole
 
