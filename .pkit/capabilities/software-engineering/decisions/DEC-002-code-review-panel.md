@@ -52,7 +52,7 @@ Each agent withholds `APPROVED` **only on objective failures of the change** wit
 
 ### 4. Knowledge split
 
-Each agent body carries only **universal** review knowledge; project-specific rules are read from the overlay-resolved `<project-conventions>` corpus (ADR-013), mirroring DEC-001's producer discipline — so a later generation-side sharing (feeding `software-engineer`) is a non-breaking addition, not a body-extraction migration.
+Each agent body carries only **universal** review knowledge; project-specific rules are read from the overlay-resolved `<project-conventions>` corpus (ADR-013), mirroring DEC-001's producer discipline — so a later generation-side sharing (feeding `software-engineer`) is a non-breaking addition, not a body-extraction migration. No reviewer of the panel repeats a finding the floor's check reports (refinement per [software-engineering:DEC-005-floor-of-checks]). The panel judges the exceptions, exclusions and loosenings a change makes to the floor, and whether their reasons hold, and may judge design the floor does not hold, such as a short function that does two things.
 
 ### 5. Composability
 
