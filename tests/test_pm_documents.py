@@ -536,6 +536,11 @@ def test_the_issue_documents_hold_their_contracts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     check(SHOW_ISSUE, {"answer": _issue_documents(show_issue, tmp_path / "show", monkeypatch)})
+    # The check of a Task's hints of a wait reads the key of waits at the default branch,
+    # which `pkit repository base` resolves: the key is off here, as the edits' tests
+    # give it, and no process is started for it.
+    off = validate_issue.waits_key.Key(validate_issue.waits_key.OFF, "`waits_checks` is off")
+    monkeypatch.setattr(validate_issue.waits_key, "read", lambda *_a, **_k: off)
     validated = _issue_documents(validate_issue, tmp_path / "validate", monkeypatch)
     check(
         VALIDATE_ISSUE,
