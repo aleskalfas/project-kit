@@ -325,7 +325,7 @@ TERM-hint-of-a-wait:
   name: hint of a wait
   noun-forms: [hints of a wait]
   status: active
-  definition: "Task-body text placing the Task after an open issue, or citing decision records the branch its change merges into does not hold as accepted"
+  definition: "Task-body text placing the Task after an open issue, or citing decision records its branch leaves unchanged, unaccepted on the branch it merges into"
   pkit:
     friction:
       anchors:
@@ -492,6 +492,8 @@ TERM-merge-gate:
           - project-management:DEC-028
           - project-management:DEC-007
           - project-management:DEC-026
+          - project-management:DEC-085#8
+          - project-management:DEC-085#9
           - COR-009#1
           - COR-009#2
           - COR-009#3
