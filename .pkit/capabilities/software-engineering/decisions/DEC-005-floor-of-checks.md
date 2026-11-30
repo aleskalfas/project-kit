@@ -1,7 +1,7 @@
 ---
 id: DEC-005
 title: Code meets a floor of checks that tools hold, filled by a capability for each language
-status: proposed
+status: accepted
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
