@@ -4719,3 +4719,31 @@ def test_a_failed_move_ahead_of_the_move_to_done_on_a_merged_pr_is_owed(
     ended = dw.run(["42", "--yes"])
     assert (ended.kind, ended.exit_code) == (dw.FOLLOW_UP_OWED, dw.EXIT_MERGED_MOVE_OWED)
     assert ended.reason.startswith("error: move-issue exited 3 moving #42 in-progress → review")
+
+
+# ---- the waits gate (DEC-085 points 8 and 9) ------------------------------------------
+
+
+def test_a_merge_the_waits_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
+    """The waits gate is a hard reject that no bypass clears: nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return dw.wait_gates.Gate(refusals=("#42 waits on #7, whose work has not landed",))
+
+    monkeypatch.setattr(dw.wait_gates, "change_gate", gate)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass", "fine", "--bypass-ci", "fine"])
+    assert rc == 1
+    assert calls["merged"] is False
+    assert asked[0]["phase"] == dw.wait_gates.MERGE and 42 in asked[0]["closes"]
+    err = capsys.readouterr().err
+    assert "does not merge while what it rests on has not landed" in err
+
+
+def test_a_merge_the_waits_gate_passes_merges(dw, monkeypatch):
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    monkeypatch.setattr(dw.wait_gates, "change_gate", lambda *a, **k: dw.wait_gates.Gate())
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+    assert calls["merged"] is True

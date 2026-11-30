@@ -442,9 +442,10 @@ class Writer:
         of it is written, so that one refused writes nothing of the edit: the checks
         of each wait in ``adds``, and of the owner each is written on too across an
         integration branch's edge; the reads each removal in ``removes`` needs; a
-        wait added beside ``declaration``, or both added and removed; and, while
-        the key is on, an edit whose
-        removals leave the issue no own wait without ``declaration``. The edit's
+        wait added beside ``declaration``, or both added and removed; while the key
+        is on, an edit whose removals leave the issue no own wait without
+        ``declaration``; and ``declaration`` beside removals that leave the issue
+        an own wait, which it would not write. The edit's
         adds come before its removals, as :meth:`add` and :meth:`remove` write
         them. Empty where the edit passes."""
         record = self._reader.record(waiting)
@@ -483,6 +484,13 @@ class Writer:
         left = remaining or [target for target in added if target not in removed]
         if self._key_on and not declaration and gone and not left:
             found.append(self._last_wait_refusal(waiting, gone, self._unlisted(waiting)))
+        if declaration and remaining:
+            others = ", ".join(f"#{wait.awaited}" for wait in remaining if wait.awaited is not None)
+            found.append(
+                f"#{waiting} still waits on {others or 'other issues'} once the removal is "
+                f"written, so it does not wait for nothing: remove its waits without the "
+                "declaration, or remove each of them with it"
+            )
         return tuple(found)
 
     # ---- helpers -----------------------------------------------------------------

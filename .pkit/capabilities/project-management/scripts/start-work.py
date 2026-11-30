@@ -54,6 +54,17 @@ Gates per DEC-026:
     guard and the claim decide from the issue's comments, never its summary,
     and each writes the summary its fold gives: the claim that wins, or the
     seat whose claim holds the issue where the summary does not name it.
+  - The start gate on the Task's waits ([project-management:DEC-085-issue-waits]
+    point 8), once the project turns the checks of waits on with `waits_checks`,
+    as the default branch holds it once fetched: a Task is refused, before
+    anything is written, while one of its waits is open, its own or an
+    ancestor's, while its waits cannot be read in full, or while it declares
+    neither its waits nor that it waits for nothing, and where the key cannot be
+    read (`_lib/wait_gates`). Bypassable-with-audit (DEC-014): `--bypass-waits
+    "<reason>"` posts the reason on the issue as an audit comment, and the
+    composed move-issue is handed the same reason, so it posts no second one.
+    A Task built in one change with the issue it waits on starts by the bypass,
+    with that as its reason (DEC-085, Rationale).
   - The take's own check of the Task's pool (DEC-061 point 5), where the
     topology declares pools of workers and the clone's seat builds: a Task
     outside the seat's pools, or one whose Milestone's pool cannot be read,
@@ -92,7 +103,8 @@ Exit codes:
      board carries the state, a card whose Status does not place the issue, or
      a board that cannot be read / another
      instance claimed the issue in the same instant and keeps it, or claimed
-     it first, so this clone did not move the issue / the clash guard refused
+     it first, so this clone did not move the issue / the start gate refused a
+     Task its waits hold back, or the key of waits could not be read / the clash guard refused
      an issue another instance owns / this clone's seat could not be confirmed
      / this code cannot read the topology in full (DEC-061 point 9) / the
      account it would assign refused, as a bot's account or one GitHub did not
@@ -127,6 +139,7 @@ from _lib import (
     issue_position,
     pools,
     session_guard,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
 from _lib.assignees import refusal as assignee_refusal
@@ -183,6 +196,18 @@ def main() -> int:
             "(bypassable-with-audit per DEC-014, DEC-035 point 6): the reason is "
             "posted on the issue as an audit comment before anything is written, "
             "and the work starts unclaimed."
+        ),
+    )
+    parser.add_argument(
+        wait_gates.START_BYPASS,
+        dest="bypass_waits",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Bypass the start gate, which refuses a Task while its waits hold it back, "
+            "once the project turns the checks of waits on (bypassable-with-audit per "
+            "DEC-014, DEC-085 point 8): the reason is posted on the issue as an audit "
+            "comment before anything is written, and handed to the move."
         ),
     )
     session_guard.add_override_argument(parser)
@@ -279,6 +304,28 @@ def main() -> int:
     if refusal is not None:
         print(refusal, file=sys.stderr)
         return 2
+
+    # The start gate (DEC-085 point 8), before anything is written, so a refusal
+    # leaves no branch or assignee behind: a Task is refused while its waits hold
+    # it back, once the project turns the checks of waits on. A bypass posts its
+    # reason, and is handed to the move, which finds the comment posted.
+    waits_bypass: str | None = None
+    if current == "backlog":
+        start = wait_gates.start_gate(
+            capability_root,
+            config,
+            args.issue_number,
+            verb="start-work",
+            bypass=args.bypass_waits,
+            dry_run=args.dry_run,
+        )
+        if start.refusal is not None:
+            print(f"{start.refusal}\n  Nothing was written.", file=sys.stderr)
+            return 2
+        if start.note is not None:
+            print(start.note, file=sys.stderr if start.bypassed else sys.stdout)
+        if start.bypassed:
+            waits_bypass = args.bypass_waits
 
     # Derive branch name from issue title + type axis. The type value resolves
     # through the ADR-026 read seam — a greenfield `type:*` label OR a brownfield
@@ -487,6 +534,7 @@ def main() -> int:
         capability_root_arg=args.capability_root,
         allow_foreign_repo=args.allow_foreign_repo,
         **({"bypass_owner": owner_bypass} if owner_bypass else {}),
+        **({"bypass_waits": waits_bypass} if waits_bypass else {}),
     )
     if rc != 0:
         print(

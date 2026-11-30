@@ -65,6 +65,18 @@ The rule itself lives once in `_lib.checkbox_gate`, shared with
 `close-issue`, `merge-pr` and the engine's `gate-checkboxes-ticked`
 predicate.
 
+Waits gate ([project-management:DEC-085-issue-waits] points 8 and 9): in front of
+the merge, once the project turns the checks of waits on with `waits_checks`, as
+the default branch holds it once fetched (`_lib/wait_gates`), a hard reject while a
+wait of a closing Task's own is open, save one on an issue the PR closes, while
+those cannot be read in full or the Task declares neither its waits nor that it
+waits for nothing; on a base other than the integration branch the Task names, or
+an integration branch where it names none; where the change rests on another
+issue's work that has not landed and its Task waits on none of it; where the PR
+merges into the default branch and cites a record of the project's own that branch
+does not hold, unless it carries the record accepted (`_lib/change_waits`); and
+where the key cannot be read. No bypass clears it.
+
 CI-status gate (#498): in front of the merge, the PR's `statusCheckRollup`
 must be green — a failing or still-pending check refuses the merge (an
 APPROVED verdict is not evidence CI passed). A rollup with no checks is what
@@ -298,6 +310,7 @@ from _lib import (
     pr_review,
     session_guard,
     sync_switch,
+    wait_gates,
 )
 
 # The position and transition-table readers move-issue and start-work use, so
@@ -1097,6 +1110,38 @@ def run(
         # how this one went missing for as long as it did (#734).
         print(f"  checkbox-gate: {checkbox_gate.passed_via} (#{closing_issue.number})")
     to_close = [c.number for c in closing if not c.already_closed]
+
+    # The waits gate (DEC-085 points 8 and 9), once the project turns the checks of
+    # waits on: a hard reject, which no bypass clears, while a wait of a closing
+    # Task's own is open, save one on an issue this PR closes, on a base its Task
+    # does not name, where the change rests on unfinished work its Task waits on
+    # none of, and, into the default branch, where it cites a record that branch
+    # does not hold.
+    waits_gate = wait_gates.change_gate(
+        capability_root,
+        config,
+        phase=wait_gates.MERGE,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=[c.number for c in closing],
+    )
+    for warning in waits_gate.warnings:
+        print(f"  [warn] waits: {warning}", file=sys.stderr)
+    if waits_gate.refusals:
+        return _ended(
+            REFUSED,
+            1,
+            wait_gates.refusal_lines(
+                f"[refused] waits gate: PR #{pr_number} does not merge while what it rests on "
+                "has not landed (DEC-085 points 8 and 9):",
+                waits_gate.refusals,
+            ),
+        )
+    if waits_gate.note is not None:
+        print(waits_gate.note)
 
     # The declared move the issue makes before the merge when it never reached
     # Review (#1162), so that the merge's own move to done is a declared one.

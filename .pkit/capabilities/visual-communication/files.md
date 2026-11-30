@@ -209,6 +209,8 @@ pkit:
         - visual-communication:DEC-071#1
         - visual-communication:DEC-071#3
         - visual-communication:DEC-072
+        - visual-communication:DEC-083#1
+        - visual-communication:DEC-083#2
         - visual-communication:DEC-082#1
         - visual-communication:DEC-082#2
         - visual-communication:DEC-082#3
@@ -366,14 +368,24 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 
 ### The sketch, in the agent workspace
 
-A new presentation that the designer designs, or one it redesigns whole, starts as a *sketch*: a drawing of every page, which the agent `graphic-sketcher` draws by hand outside the engine (DEC-071 point 1). The sketch is no file of the visual work:
+A new presentation that the designer designs, or one it redesigns whole, starts as two or three *sketches*, each a drawing of every page, which the agent `graphic-sketcher` draws by hand outside the engine (DEC-071 point 1, DEC-083 point 2). A sketch is no file of the visual work:
 
-- **Where.** In the agent workspace of the checkout the designer works in, at `.agent-workspace/visual-communication/sketch/<piece>/`, a folder for each piece, named as the piece is. That is the capability's own folder in the workspace ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)). None of it lies in the location, or in the clone's local folder (DEC-071 point 3).
-- **Never committed.** Nothing in the agent workspace is committed, so no file of the sketch is ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
-- **Who writes it.** `graphic-sketcher`, in a medium it draws freely and you can open, such as a web page it writes by hand. Its handoff names each file it wrote.
-- **Who reads it.** The designer, to rebuild it as the piece, and you. No command, check or review reads it, and none of the capability's formats apply to it. Once the rebuild is drawn, nothing draws from it: the piece's source is its content and its libraries.
-- **How long.** It is kept at least until your ship call on the piece. A later sketch of the same piece replaces it. The workspace's removal command does not reach it, since it refuses a path under a capability's own folder ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
-- **One checkout.** It lies only in the checkout the designer worked in, in its agent workspace, not with the pages the viewing step drew. Copy it to read it on another machine.
+- **Where.** In the agent workspace of the checkout the designer works in, at `.agent-workspace/visual-communication/sketch/<piece>/`, a folder for each piece, named as the piece is, and in it `1/`, `2/` and `3/`, a folder for each sketch. That is the capability's own folder in the workspace ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)). None of it lies in the location, or in the clone's local folder (DEC-071 point 3).
+- **Never committed.** Nothing in the agent workspace is committed, so no file of a sketch is ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
+- **Who writes it.** `graphic-sketcher`, in a medium it draws freely and you can open, such as a web page it writes by hand. Its handoff names each file it wrote, and how each pair of sketches differs.
+- **Who reads them.** You, to choose one, and the designer, to rebuild the one you chose as the piece. No command, check or review reads a sketch, and none of the capability's formats apply to one. Once the rebuild is drawn, nothing draws from them: the piece's source is its content and its libraries.
+- **How long.** They are kept at least until your ship call on the piece. Sketches drawn when the piece starts again replace the earlier ones. The workspace's removal command does not reach them, since it refuses a path under a capability's own folder ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
+- **One checkout.** They lie only in the checkout the designer worked in, in its agent workspace, not with the pages the viewing step drew. Copy them to read them on another machine.
+
+### Variants of an open choice, in the agent workspace
+
+Where a choice of design is open, the designer draws two or three *variants* of it, and you choose among them (DEC-083 point 1). The commands draw a piece only in the location, and a look draws its images again on each run, so the designer draws the variants in turn:
+
+- **Drawn in the location.** Each variant is drawn in the piece's own files, or a brand's in a version not yet released, and rendered, checked and looked at there.
+- **Copied before the next.** Before it draws the next, the designer copies what it drew of the variant, its sources and its images, to `.agent-workspace/visual-communication/variants/<kind>/<name>/<choice>/` in the checkout it works in, a folder for each variant within it. `<kind>` is `piece` or `brand`, `<name>` is the piece's or the brand's, and `<choice>` is `whole` or the page or the part that is open, as the piece names it.
+- **The chosen one brought back.** Once you choose, the designer brings the chosen variant's sources back into the location, and draws it whole.
+- **Never committed while open.** Neither the piece's files nor the brand's are committed while they hold a variant you have not chosen, and no file of a variant you set aside is ever committed. Nothing in the agent workspace is committed ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
+- **How long.** The copies are kept at least until your ship call on the piece, so you may name a mend toward any of them. Variants drawn later for the same choice replace the earlier ones in its folder. The workspace's removal command does not reach them, since it refuses a path under a capability's own folder ([the permissions README, "The agent workspace"](../../permissions/README.md#the-agent-workspace)).
 
 ## Names, ids and the binding
 

@@ -101,6 +101,26 @@ def outside_any_session(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(session_guard.CLAUDE_CODE_ANCHOR, raising=False)
 
 
+#: What a test's gate reads of the key of waits, unless the test says otherwise.
+WAITS_OFF = "`waits_checks` is off in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_waits_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that never turned the checks of waits on, whatever
+    this checkout's default branch holds. A gate of project-management reads the key at
+    the default branch once it has fetched it ([pkit:ADR-109] point 3), which no test
+    may reach. Each copy of `_lib/wait_gates` loaded answers the key off; a test that
+    needs it on, or the reading itself, stands in for it in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "wait_gates.py")):
+            continue
+        off = module.waits_key.Key(module.waits_key.OFF, WAITS_OFF)
+        monkeypatch.setattr(module, "gate_key", lambda *_a, _off=off, **_k: _off)
+
+
 @pytest.fixture(scope="session")
 def unguarded_modules() -> frozenset[str]:
     """The test modules the process guard does not hold yet (`in_process.BASELINE`)."""

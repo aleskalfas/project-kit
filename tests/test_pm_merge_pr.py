@@ -1379,3 +1379,33 @@ def test_an_unreadable_queue_merges_nothing(mp, monkeypatch, capsys):
     assert "cannot tell how the base branch merges: HTTP 502. Nothing was merged." in (
         capsys.readouterr().err
     )
+
+
+# ---- the waits gate (DEC-085 points 8 and 9) ------------------------------------------
+
+
+def test_a_merge_its_waits_gate_refuses_is_not_merged(mp, monkeypatch, capsys):
+    """The waits gate is a hard reject: no bypass clears it, and nothing merges."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return mp.wait_gates.Gate(refusals=("#42 waits on #7, whose work has not landed",))
+
+    monkeypatch.setattr(mp.wait_gates, "change_gate", gate)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--bypass-ci", "advisory", "--yes"])
+    assert rc == 1 and calls["merged"] is False
+    assert asked[0]["phase"] == mp.wait_gates.MERGE and asked[0]["head"] == "sha-head"
+    err = capsys.readouterr().err
+    assert "[refused] waits gate: PR #99 does not merge" in err
+    assert "#42 waits on #7, whose work has not landed" in err
+
+
+def test_a_merge_the_waits_gate_passes_goes_on(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    monkeypatch.setattr(
+        mp.wait_gates, "change_gate", lambda *a, **k: mp.wait_gates.Gate(warnings=("unsure",))
+    )
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
+    assert calls["merged"] is True

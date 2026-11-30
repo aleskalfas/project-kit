@@ -15,13 +15,21 @@ the topology declares pools of workers, from the pools its seat serves:
 
 It picks the next ready Task, the highest in priority first (DEC-012), within
 the scope of the seat this clone holds, and starts it, claimed, through
-`start-work`. A ready Task is an open Task in Backlog with no owner whose
-`## Dependencies` section names no open issue (DEC-005), or, in a project with a
-topology, a Task In Progress whose claim no longer counts (DEC-059 point 9).
-A Task in Backlog that this clone's instance owns, as a lead owns what it files,
-is its own work, outside the pool: with its dependencies closed and within the
-scope, it comes before every pool Task. `_lib/task_pool` reckons readiness, and
-its docstring says which references the section is read for.
+`start-work`. A ready Task is an open Task in Backlog with no owner that is
+ready in sequence, or, in a project with a topology, a Task In Progress whose
+claim no longer counts (DEC-059 point 9). A Task in Backlog that this clone's
+instance owns, as a lead owns what it files, is its own work, outside the pool:
+ready in sequence and within the scope, it comes before every pool Task.
+
+Ready in sequence is reckoned by the key that turns on the checks of waits
+(`waits_checks`, DEC-085 point 11), as the copy at hand holds the default branch:
+with it off, a Task whose `## Dependencies` section names no open issue, as before
+(DEC-005); with it on, a Task that declares its waits or that it waits for nothing,
+none of whose own or ancestors' waits is open, and whose waits could be read in
+full, through the waits seam's one reader (DEC-085 point 3). Where the key cannot
+be read, a Task is ready only where both readings would take it. `_lib/task_pool`
+reckons readiness, and its docstring says which references the section is read
+for.
 
 Steps:
   - The gates `start-work` runs: the bootstrap gate, membership (DEC-021) and
@@ -40,7 +48,10 @@ Steps:
     A seat that names no pool takes nothing. Where no pool is declared, no
     milestone is read, and every seat takes from the one shared pool.
   - One listing of the open issues of work (`_lib/issue_list`), which leaves
-    state issues out. The ready Tasks are ranked from it. Where pkit cannot
+    state issues out. With the key on, or unread, it is the listing made through
+    GraphQL with each issue's blocked-by links in it (`_lib/waits.list_issues`),
+    so the reader reads a Task's links alone only where the listing cannot carry
+    them whole. The ready Tasks are ranked from it. Where pkit cannot
     tell which account is acting, every Task with an assignee is left out, as
     `start-work` would refuse it, and a note says so, and why (#3162).
   - Where the substrate map binds the state to the board, each Task's state is
@@ -119,6 +130,9 @@ from _lib import (
     state_issues,
     task_pool,
     topology,
+    wait_gates,
+    waits,
+    waits_key,
 )
 from _lib.gh import gh_run, load_adopter_config
 from _lib.membership import (
@@ -250,9 +264,25 @@ def main() -> int:
             print(f"[warn] next-task: {warning}", file=sys.stderr)
         milestones = pool_map.numbers(taker.pools)
 
-    listing = _list_open(config, args.limit)
-    if listing is None:
+    # Ready in sequence is reckoned by the key as the copy at hand holds it
+    # (DEC-085 point 11, ADR-109 point 10): with it on, or unread, the listing
+    # carries each issue's links for the one reader of waits.
+    key = waits_key.read(capability_root)
+    if key.unread:
+        print(
+            f"[warn] next-task: {key.said}; a Task is taken only where it is ready both "
+            "with the checks of waits on and with them off.",
+            file=sys.stderr,
+        )
+    reading = _list_open(config, args.limit, links=key.state != waits_key.OFF)
+    if reading is None:
         return 3
+    listing, linked = reading
+    readiness = task_pool.Readiness(key)
+    if linked is not None:
+        reader = wait_gates.reader(capability_root, config)
+        reader.prime(linked)
+        readiness = task_pool.Readiness(key, answer=reader.read)
     if listing.returned >= args.limit:
         print(
             f"[refused] next-task: the listing reached its limit of {args.limit} open issues, "
@@ -294,6 +324,7 @@ def main() -> int:
         takes_over=taker.takes_over,
         readers=readers,
         milestones=milestones,
+        readiness=readiness,
     )
     for number, why in task_pool.unplaced(
         listing.rows or (),
@@ -314,6 +345,7 @@ def main() -> int:
             takes_over=taker.takes_over,
             readers=readers,
             milestones=milestones,
+            readiness=readiness,
         )
         if why is not None:
             return _not_offered(args.task, why)
@@ -439,24 +471,36 @@ def main() -> int:
 # ---- helpers -----------------------------------------------------------------
 
 
-def _list_open(config: dict, limit: int) -> issue_list.IssueListing | None:
-    """The open issues of work, through the one read of issues, or None after
-    saying why it failed."""
+def _list_open(
+    config: dict, limit: int, *, links: bool
+) -> tuple[issue_list.IssueListing, waits.Listing | None] | None:
+    """The open issues of work, through the one read of issues, and, with
+    ``links``, the listing made with each issue's blocked-by links in it for the
+    reader of waits (ADR-109 point 3); or None after saying why it failed."""
     try:
-        listing = issue_list.list_issues(
-            config,
-            ["--state", "open", "--limit", str(limit)],
-            fields=task_pool.LIST_FIELDS,
-            gh_call=_gh,
-        )
+        if links:
+            linked = waits.list_issues(
+                config, state="open", limit=limit, fields=task_pool.LIST_FIELDS, gh_call=_gh
+            )
+            listing = linked.listing
+        else:
+            linked = None
+            listing = issue_list.list_issues(
+                config,
+                ["--state", "open", "--limit", str(limit)],
+                fields=task_pool.LIST_FIELDS,
+                gh_call=_gh,
+            )
     except FileNotFoundError:
         print("error: `gh` is not on PATH. Install GitHub CLI.", file=sys.stderr)
         return None
     if listing.rows is None:
-        said = listing.stderr.strip() or "`gh issue list` returned no JSON list"
+        said = listing.stderr.strip() or listing.why or "`gh issue list` returned no JSON list"
         print(f"error: the open issues could not be read: {said}", file=sys.stderr)
         return None
-    return listing
+    if linked is not None and linked.why is not None:
+        print(f"[note] next-task: {linked.why}; each Task's links are read alone.")
+    return listing, linked
 
 
 def _gh(argv: list[str], config: dict, **kwargs: object) -> subprocess.CompletedProcess[str]:

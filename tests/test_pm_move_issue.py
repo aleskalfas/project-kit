@@ -1726,3 +1726,48 @@ def test_read_children_says_a_child_set_it_cannot_list_in_full(mi, monkeypatch) 
     assert mi._read_children(10, {}, None).incomplete == "a native read failed"
     monkeypatch.setattr(mi.containment, "fetch_issue_corpus", lambda _config: None)
     assert "could not be read" in (mi._read_children(10, {}, None).incomplete or "")
+
+
+# ---- the start gate on a Task's waits (DEC-085 point 8) ---------------------------------
+
+
+def _start_42(monkeypatch, gate, *extra: str, state: str = "backlog") -> tuple[int, list]:
+    """Move #42, a Task in ``state``, to In Progress with the start gate ``gate``."""
+    issue = {
+        "title": "[Task] do the thing",
+        "labels": ["type:bug", f"state:{state}"],
+        "assignees": [{"login": "me"}],
+        "state": "OPEN",
+        "body": "## What\nx",
+        "milestone": None,
+    }
+    move = MoveIssueInProcess(monkeypatch, issue)
+    asked: list = []
+
+    def start_gate(_root, _config, number, **kw):
+        asked.append((number, kw["bypass"]))
+        return gate
+
+    monkeypatch.setattr(move.module.wait_gates, "start_gate", start_gate)
+    FakeEngine(status_at(state)).install(monkeypatch)
+    argv = [sys.executable, "move-issue.py", "42", "--to", "in-progress", "--yes", *extra]
+    return move.run(argv).returncode, asked
+
+
+def test_the_start_gate_refuses_a_task_its_waits_hold_back(mi, monkeypatch, capsys) -> None:
+    refused = mi.wait_gates.Start(refusal="[refused] move-issue #42: its waits hold it back")
+    rc, asked = _start_42(monkeypatch, refused)
+    assert rc == 1 and asked == [(42, None)]
+    assert "its waits hold it back" in capsys.readouterr().err
+
+
+def test_a_move_that_starts_no_task_meets_no_start_gate(mi, monkeypatch) -> None:
+    refused = mi.wait_gates.Start(refusal="refused")
+    _rc, asked = _start_42(monkeypatch, refused, state="in-progress")
+    assert asked == []
+
+
+def test_starting_a_task_is_its_move_from_backlog_to_in_progress(mi) -> None:
+    assert mi._starts_task("backlog", "in-progress", "task")
+    assert not mi._starts_task("backlog", "in-progress", "feature")
+    assert not mi._starts_task("todo", "backlog", "task")
