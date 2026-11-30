@@ -21,7 +21,17 @@ change rests on an issue's work where it:
 - **holds** commits of that issue's branch, ``<type>/<N>-<slug>``, the issue being a
   Task, which the default branch does not hold: a branch of this clone, or a remote's
   branch it knows, whose tip the default branch does not hold, and with which the
-  change's head shares a commit the default branch does not hold.
+  change's head shares a commit that neither the default branch nor the branch the
+  change merges into holds. A commit the branch it merges into holds is no commit the
+  change carries, such as a sibling's under the same integration branch, whose work
+  a Task under that branch rests on with no wait (DEC-085 point 8).
+
+  Shared commits that are the change's own are left out: where the other branch holds
+  the change's head, it was cut from the change, and holds no work the change rests
+  on. Where each branch holds commits the other lacks, the commits alone cannot tell
+  which was cut from which. The issue's branch is then left out where that issue waits
+  on an issue the change closes, since it rests on the change; otherwise the refusal
+  names both ways to record the wait.
 
 **Whatever issues and their closes say,** a change that merges into the default
 branch is refused, as a hard reject, where it cites a record of the project's own
@@ -104,10 +114,25 @@ class Found:
 
 @dataclass
 class _Rest:
-    """An issue whose work the change rests on, and how, each a clause."""
+    """An issue whose work the change rests on, and how, each a clause; and each
+    branch of it that may have been cut from the change instead, which only the
+    issue's wait can tell."""
 
     issue: int
     how: list[str] = field(default_factory=list)
+    diverged: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _Held:
+    """An issue's branch with which the change's head shares commits that are not
+    the change's own as far as the commits tell: the issue's number and the branch.
+    ``diverged`` where each holds commits the other lacks, so that the branch may as
+    well have been cut from the change."""
+
+    issue: int
+    name: str
+    diverged: bool
 
 
 def pattern(record: str) -> re.Pattern[str] | None:
@@ -185,11 +210,15 @@ def check(
             f"which issues' branches the change holds commits of could not be read: {held}"
         )
     else:
-        for issue, ref in held:
-            if issue in change.closes:
+        for branch in held:
+            if branch.issue in change.closes:
                 continue
-            rest = rests.setdefault(issue, _Rest(issue))
-            rest.how.append(f"holds commits of #{issue}'s branch `{ref}`")
+            if branch.diverged and _rests_on_change(reader, branch.issue, change.closes):
+                continue
+            rest = rests.setdefault(branch.issue, _Rest(branch.issue))
+            rest.how.append(f"holds commits of #{branch.issue}'s branch `{branch.name}`")
+            if branch.diverged:
+                rest.diverged.append(branch.name)
     refusals += _unwaited(change, rests.values(), reader)
     return Found(tuple(refusals), tuple(warnings))
 
@@ -246,12 +275,25 @@ def _unwaited(change: Change, rests: Collection[_Rest], reader: waits.Reader) ->
             continue
         first = change.tasks[0] if change.tasks else None
         how = f"`pkit pm edit-issue {first} --add-wait {rest.issue}`" if first else "a wait on it"
+        reverse = ""
+        if rest.diverged and first:
+            cut = " or ".join(f"`{name}`" for name in rest.diverged)
+            reverse = (
+                f", or, where {cut} was cut from this change, record #{rest.issue}'s wait on "
+                f"#{first} (`pkit pm edit-issue {rest.issue} --add-wait {first}`)"
+            )
         out.append(
             f"the change {' and '.join(rest.how)}, whose work has not landed, and {tasks} does not "
-            f"wait on #{rest.issue}: record the wait ({how}), or close #{rest.issue} with this "
-            "change (DEC-085 point 9)"
+            f"wait on #{rest.issue}: record the wait ({how}){reverse}, or close #{rest.issue} "
+            "with this change (DEC-085 point 9)"
         )
     return out
+
+
+def _rests_on_change(reader: waits.Reader, issue: int, closes: Collection[int]) -> bool:
+    """Whether issue ``issue`` waits on an issue the change closes, its own wait or
+    an ancestor's, so that its branch rests on the change."""
+    return any(wait.awaited in closes for wait in reader.read(issue).waits)
 
 
 def _owner_waited(reader: waits.Reader, issue: int, given: str | None, waited: set[int]) -> bool:
@@ -348,35 +390,46 @@ class _Reading:
             return "held"
         return status
 
-    def branches(self) -> list[tuple[int, str]] | str:
-        """Each issue's branch whose commits the change's head holds and the default
-        branch does not: the issue's number and the branch."""
+    def branches(self) -> list[_Held] | str:
+        """Each issue's branch whose commits the change's head holds, and neither the
+        default branch nor the branch the change merges into does, that are not the
+        change's own, as the module docstring says."""
         default = self.change.default_commit
         listed = self.git(
             [
-                "for-each-ref", "--format=%(refname)", "--no-merged", default,
+                "for-each-ref", "--format=%(refname) %(objectname)", "--no-merged", default,
                 "refs/heads", "refs/remotes",
             ]
         )  # fmt: skip
         if listed.returncode != 0:
             return _said("git for-each-ref", listed)
-        found: dict[int, str] = {}
-        for ref in listed.stdout.splitlines():
-            name = _branch_name(ref.strip())
+        resolved = self.git(["rev-parse", "--verify", "--quiet", f"{self.change.head}^{{commit}}"])
+        if resolved.returncode != 0:
+            return _said("git rev-parse", resolved)
+        head = resolved.stdout.strip()
+        found: dict[int, _Held] = {}
+        for line in listed.stdout.splitlines():
+            ref, _space, tip = line.strip().partition(" ")
+            name = _branch_name(ref)
             m = _ISSUE_BRANCH.match(name or "")
             if name is None or m is None:
                 continue
             issue = int(m.group(1))
             if issue in found or issue in self.change.closes:
                 continue
-            shared = self.git(["merge-base", self.change.head, ref.strip()])
+            shared = self.git(["merge-base", head, ref])
             commit = shared.stdout.strip()
-            if shared.returncode != 0 or not commit:
+            if shared.returncode != 0 or not commit or commit == head:
                 continue
-            ancestor = self.git(["merge-base", "--is-ancestor", commit, default])
-            if ancestor.returncode == 1:
-                found[issue] = name
-        return sorted(found.items())
+            if any(self._holds(landed, commit) for landed in (default, self.change.base_commit)):
+                continue
+            found[issue] = _Held(issue, name, diverged=commit != tip)
+        return [found[issue] for issue in sorted(found)]
+
+    def _holds(self, commit: str, ancestor: str) -> bool:
+        """Whether ``commit``'s history holds ``ancestor``. Only git's answer that it
+        does not counts as not, so a read that fails counts no branch."""
+        return self.git(["merge-base", "--is-ancestor", ancestor, commit]).returncode != 1
 
 
 def _branch_name(ref: str) -> str | None:

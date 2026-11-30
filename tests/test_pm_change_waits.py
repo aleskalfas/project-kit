@@ -284,6 +284,72 @@ def test_the_changes_own_branch_is_not_another_tasks(repo, world) -> None:
     assert _check(repo, head) == change_waits.Found()
 
 
+def test_a_branch_cut_from_the_changes_head_holds_nothing_the_change_rests_on(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    head = repo.commit("src/mine.py", "y\n")
+    repo.branch("feat/30-after-mine", "feat/10-mine")
+    repo.commit("src/theirs.py", "x\n")
+    assert _check(repo, head) == change_waits.Found()
+
+
+def _cut_then_both_moved_on(repo: Repo) -> str:
+    """#30's branch cut from #10's, after which each takes a commit of its own: the
+    head of #10's change."""
+    repo.branch("feat/10-mine")
+    repo.commit("src/mine.py", "y\n")
+    repo.branch("feat/30-after-mine", "feat/10-mine")
+    repo.commit("src/theirs.py", "x\n")
+    repo.git("checkout", "-q", "feat/10-mine")
+    return repo.commit("src/mine.py", "y2\n")
+
+
+def test_a_branch_cut_from_the_change_that_waits_on_it_holds_nothing_it_rests_on(
+    repo, world
+) -> None:
+    world.issues[30].blocked_by = [10]
+    head = _cut_then_both_moved_on(repo)
+    assert _check(repo, head) == change_waits.Found()
+
+
+def test_branches_each_ahead_of_the_other_name_both_ways_to_record_the_wait(repo, world) -> None:
+    head = _cut_then_both_moved_on(repo)
+    [refusal] = _check(repo, head).refusals
+    assert "holds commits of #30's branch `feat/30-after-mine`" in refusal
+    assert "`pkit pm edit-issue 10 --add-wait 30`" in refusal
+    assert (
+        "where `feat/30-after-mine` was cut from this change, record #30's wait on #10 "
+        "(`pkit pm edit-issue 30 --add-wait 10`)"
+    ) in refusal
+
+
+def test_a_sibling_under_the_same_integration_branch_is_rested_on_with_no_wait(repo, world) -> None:
+    under = (
+        "Integration: integration/big\n\nFeature: #5\n\n## Dependencies\n\n- Blocked by: nothing\n"
+    )
+    world.issues[10].body = under
+    world.add(Issue(20, body=under, parent=5))
+    repo.branch("integration/big")
+    repo.commit("src/landed.py", "a sibling's merged work\n")
+    repo.branch("feat/20-sibling", "integration/big")
+    repo.commit("src/sibling.py", "x\n")
+    repo.branch("feat/10-mine", "integration/big")
+    head = repo.commit("src/mine.py", "y\n")
+    assert _check(repo, head, base="integration/big") == change_waits.Found()
+
+
+def test_a_change_built_on_a_siblings_branch_still_waits_on_it(repo, world) -> None:
+    repo.branch("integration/big")
+    repo.commit("src/landed.py", "a sibling's merged work\n")
+    world.add(Issue(20, parent=5))
+    repo.branch("feat/20-sibling", "integration/big")
+    repo.commit("src/sibling.py", "x\n")
+    repo.branch("feat/10-mine", "feat/20-sibling")
+    head = repo.commit("src/mine.py", "y\n")
+    [refusal] = _check(repo, head, base="integration/big").refusals
+    assert "holds commits of #20's branch `feat/20-sibling`" in refusal
+    assert "was cut from this change" not in refusal
+
+
 # ---- the record's file -----------------------------------------------------------------
 
 
