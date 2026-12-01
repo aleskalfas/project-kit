@@ -532,6 +532,7 @@ def change_gate(
         git=change_waits.git_in(sync_switch.repo_root(capability_root)),
         open_prs=change_waits.open_prs_of(config),
         received=change_waits.received_of(),
+        examples=change_waits.examples_of(capability_root),
     )
     refusals += found.refusals
     note = (
