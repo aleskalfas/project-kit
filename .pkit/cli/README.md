@@ -71,6 +71,7 @@ pkit:
         - src/project_kit/friction_check.py
         - src/project_kit/friction_validate.py
         - src/project_kit/friction_discovery.py
+        - src/project_kit/friction_marks.py
         - src/project_kit/friction_git.py
         - src/project_kit/friction_history.py
         - src/project_kit/friction_repository.py
