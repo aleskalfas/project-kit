@@ -1266,6 +1266,10 @@ FRICTION_ARTEFACTS = Contract(
                 "artefacts[].anchors": "object",
                 "artefacts[].anchors{}": "list",
                 "artefacts[].anchors{}[]": "str",
+                "artefacts[].marks": "object",
+                "artefacts[].marks{}": "object",
+                "artefacts[].marks{}{}": "list",
+                "artefacts[].marks{}{}[]": "str",
                 "artefacts[].unanchored_because": "str|null",
                 "artefacts[].fields": "object",
                 **{f"artefacts[].{key}": kind for key, kind in _SPAN.items()},
@@ -1338,7 +1342,16 @@ FRICTION_ARTEFACTS = Contract(
         "artefacts[].kind": frozenset({"document", "entry"}),
         "held[].skipped.reason": _HELD_SKIPS,
     },
-    data=frozenset({"types", "unplaced", "unplaced{}", "artefacts[].anchors"}),
+    data=frozenset(
+        {
+            "types",
+            "unplaced",
+            "unplaced{}",
+            "artefacts[].anchors",
+            "artefacts[].marks",
+            "artefacts[].marks{}",
+        }
+    ),
     payloads=frozenset({"files[].fields", "artefacts[].fields", "held_files[].fields"}),
 )
 
@@ -1401,6 +1414,11 @@ def _artefacts_states(repo: AdopterRepo) -> Iterator[dict[str, Any]]:
                 "version: 1.0.0\n", "version: 1.0.0\nscope: [notes/**]\n"
             ),
             "notes/broken.md": "---\ntitle: [unclosed\n---\n\n# Broken\n",
+            "notes/marked.md": (
+                "---\nid: marked\npkit:\n  friction:\n"
+                "    anchors: {path: [src/cli.py], record: ['COR-050#1']}\n"
+                "    marks: {'COR-050#1': {path: [src/cli.py]}, COR-050: {}}\n---\n\nMarked.\n"
+            ),
         }
     )
     yield fd.artefacts_document(repo.root)
@@ -1566,6 +1584,20 @@ FRICTION_CHECK = Contract(
                 "history.shallow": "bool",
                 "history.cut": "list",
                 "history.cut[]": "str",
+                "marks": "list",
+                "marks[]": "object",
+                "marks[].artefact": "str",
+                "marks[].location": "str",
+                "marks[].point": "str",
+                "marks[].change": "str",
+                "marks[].anchors": "object|null",
+                "marks[].anchors{}": "list",
+                "marks[].anchors{}[]": "str",
+                "marks[].before": "object|null",
+                "marks[].before{}": "list",
+                "marks[].before{}[]": "str",
+                "marks[].fails": "list",
+                "marks[].fails[]": "str",
             }
         ),
         "refusal": Form(
@@ -1597,7 +1629,9 @@ FRICTION_CHECK = Contract(
         "written:status": frozenset({"stands", "bump", "edited", "written-back"}),
         "written:outcome": frozenset({"updated", "unchanged", "deferred"}),
         "refused.kind": frozenset({"resolver-elsewhere"}),
+        "marks[].change": frozenset({"added", "removed", "changed", "unchanged"}),
     },
+    data=frozenset({"marks[].anchors", "marks[].before"}),
 )
 
 
@@ -1623,7 +1657,7 @@ def _written(answer: str, status: fc.AnswerStatus, **revisit: Any) -> fc.Written
 def _change_check() -> dict[str, Any]:
     """A change check holding every key: a finding of each kind, each kind of answer the
     change writes in each status, an answer moved, revalidations answered apart at the
-    base's tip, and a history cut."""
+    base's tip, a history cut, and a mark listed in each change."""
     anchor = fd.Anchor("path", "src/**")
     written = [
         _written(answer, status)
@@ -1668,6 +1702,18 @@ def _change_check() -> dict[str, Any]:
         shallow=True,
         cut=("docs/guide.md",),
         moved=(_written("updated", fc.AnswerStatus.STANDS),),
+        marks=tuple(
+            fc.ListedMark(
+                "guide",
+                "docs/guide.md",
+                "PRJ-002#3",
+                change,
+                {"path": ("src/**",)},
+                {"path": ("src/**",)},
+                ("it names the path anchor 'lib/**', which the artefact does not hold",),
+            )
+            for change in fc.MarkChange
+        ),
         apart_at_tip=(
             fc.ApartAtTip(
                 "guide",

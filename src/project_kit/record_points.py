@@ -59,6 +59,14 @@ holds it, and this module calls nothing of the friction engine.
   the numbering check finds a point under another id (COR-058 point 8).
   `id_series` splits an id into its series and its number, which count apart
   (COR-058 point 3).
+- `NAME_FIELDS` are the fields of a record's front matter that hold its
+  names (COR-067 point 2, COR-076 points 2 to 4; ADR-112 point 2): what
+  artefact discovery leaves out of a record's content (COR-050, its lead).
+- `point_key` reads a record anchor's value in the one form a mark's key
+  takes (ADR-112 point 1): a capability's record without its slug. So the
+  judgement of whether an artefact marks a point resolves the anchors a mark
+  rests on here (`friction_marks`; ADR-057 point 2). `is_point_key` says
+  whether a text is in that form.
 
 An anchor may name one point, and what the point stands on is the
 anchors-and-friction record's (COR-050 points 2 and 5, as COR-058 point 10
@@ -106,6 +114,12 @@ POINT_MARK = "#"
 #: The record's own fields every point stands on: its status, supersession and title.
 GROUND_FIELDS = ("status", "supersedes", "superseded_by", "title")
 
+#: The fields of a record's front matter that hold its names (ADR-112 point 2): the
+#: points of its own that need nothing to carry them out and its deferred builds, and
+#: the points of other records it overturns or takes up (COR-067 point 2, COR-076 points
+#: 2 to 4). No anchor on a record stands on them (COR-050, its lead).
+NAME_FIELDS = ("nothing-to-carry-out", "deferred-builds", "overturns", "takes-up")
+
 # A point heading's title (COR-058 point 1): a number, a full stop and a space, or a
 # label — letters then a number — a space, an em dash and a space; then the title.
 _NUMBERED = re.compile(r"^(\d+)\. +(\S.*)$")
@@ -116,6 +130,16 @@ _OPENS_WITH_ID = re.compile(r"^(?:\d|[A-Za-z]+\d+(?!\w))")
 
 # A point id, as `retired-points` names one: a number, or a label.
 _POINT_ID = re.compile(r"^(?:\d+|[A-Za-z]+\d+)$")
+
+# A point in the one form a mark's key takes (ADR-112 point 1): a core, project or
+# architectural record's id, or a capability's record by its capability and its id
+# without its slug, then, for one point, `#` and the point's id.
+_POINT_KEY = re.compile(
+    r"^(?:(?:COR|PRJ|ADR)-\d+|[a-z][a-z0-9-]*[a-z0-9]:DEC-\d+)(?:#(?:\d+|[A-Za-z]+\d+))?$"
+)
+
+# A capability's record as an anchor may write it, with its slug or without.
+_CAPABILITY_RECORD = re.compile(r"^([a-z][a-z0-9-]*[a-z0-9]:DEC-\d+)(?:-[a-z0-9]+)*$")
 
 # A point id's series and number. Numbers and each series of labels count apart
 # (COR-058 point 3); a number's series is the empty prefix.
@@ -531,6 +555,25 @@ def split_anchor(value: str) -> tuple[str, str | None]:
     `("docs/guide.md", "")` for the lead `docs/guide.md#` (`artefact_parts`)."""
     record, mark, point = value.rpartition(POINT_MARK)
     return (record, point) if mark else (value, None)
+
+
+def is_point_key(text: str) -> bool:
+    """Whether `text` names a point, or a record whole, in the one form a mark's key takes
+    (ADR-112 point 1): `PRJ-NNN#3`, `<capability>:DEC-NNN#2` without the record's slug,
+    or a record's id alone."""
+    return _POINT_KEY.match(text) is not None
+
+
+def point_key(value: str) -> str:
+    """A record anchor's value in the form a mark's key takes (ADR-112 point 1): a
+    capability's record by its capability and its id, its slug dropped, so
+    `software-engineering:DEC-001-producer#2` reads `software-engineering:DEC-001#2`.
+    Any other value is returned as written, so it meets no key it does not name."""
+    record, point = split_anchor(value)
+    found = _CAPABILITY_RECORD.match(record)
+    if found is not None:
+        record = found.group(1)
+    return record if point is None else f"{record}{POINT_MARK}{point}"
 
 
 def id_series(point_id: str) -> tuple[str, int] | None:
