@@ -15,10 +15,11 @@ pkit:
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
+      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
       artefact:
         - RS-SWE-001
         - .pkit/agents/README.md#adopter-overlay
+        - .pkit/agents/README.md#deploy-mechanics
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#the-rule-set-reviewer
         - .pkit/agents/README.md#body-conventions
@@ -71,8 +72,8 @@ software-engineering makes the code agents write follow a project's own conventi
 The conventions corpus is the project's own coding standards, kept where the project names them. Each agent of the capability reads it before it writes or judges code ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).
 
 - **Where it is named.** The `project-conventions` category of the project's agent overlay lists the paths that hold it ([the agents README, "Adopter overlay"](../../agents/README.md#adopter-overlay)). `pkit agents reconcile --write` appends a stub of the category, to fill in.
-- **How an agent finds it.** `pkit sync` deploys each agent with those paths under `reads.patterns` in its front matter. The agent's text keeps the placeholder `<project-conventions>`, and the agent reads whatever the category resolves to.
-- **Optional.** With the category undefined, the read drops from each agent's front matter, and each agent still deploys. `pkit agents` lists the category as optional, and `pkit agents reconcile` proposes it as optional, never as a blocker.
+- **How an agent finds it.** `pkit sync` opens each agent's instructions with a statement of the paths the category gives, and the agent reads them there ([the agents README, "Deploy mechanics"](../../agents/README.md#deploy-mechanics)). Its text keeps the placeholder `<project-conventions>`, which stands for those paths. The deployed copy's front matter lists them too, under `reads.patterns`, for the tools that read it.
+- **Optional.** With the category undefined, each agent still deploys. Its statement says the overlay names nothing for the category, and the read drops from its front matter. `pkit agents` lists the category as optional, and `pkit agents reconcile` proposes it as optional, never as a blocker.
 - **Empty or silent.** An agent that finds no corpus, an empty one, or nothing on a choice says so. It then works by ordinary judgement, and never invents a convention to fill the gap ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 5). A walking skeleton is the one case where the software-engineer writes to the corpus ("A foundation fills the corpus" below).
 - **Growing.** Each agent reads the corpus when it runs, so a convention added later applies with no new install. A path added to the category applies from the next `pkit sync`.
 - **Owned by the project.** The corpus lives where the project's overlay points, so uninstalling the capability removes none of it ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).

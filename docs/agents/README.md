@@ -81,7 +81,7 @@ An agent keeps nothing between sessions but what the repository holds. Without r
 Agent definitions answer the first five problems with the claims below, and [the first task](#get-a-delegated-agents-result-back-whole) answers the sixth:
 
 - **Four reviewers ship ready to dispatch, each defined to change nothing it judges, and the architect advises beside them.** ([Have a draft challenged and a diff checked](#have-a-draft-challenged-and-a-diff-checked) proves it.)
-- **A shared definition deploys with your project's paths in its front matter, and one whose required paths are unset is skipped.** (The fence below proves it.)
+- **A shared definition deploys with your project's paths in its agent's instructions, and one whose required paths are unset is skipped.** (The fence below proves it.)
 - **`pkit new agent` stamps your definition with its storyboard, each naming the other, so a role for recurring work starts from one command.** ([Write your own](#write-your-own-agent-definition-and-its-storyboard) proves it.)
 
 Each fence on this page starts from a fresh project where `pkit init` has run. Below, your project keeps its architecture in `design/`. You remove the architect's `architecture-docs` entry, `README.md`, from the overlay, and then name `design/` in its place:
@@ -154,7 +154,7 @@ A definition is written once, in `.pkit/`, and deployed into the place where the
 ```mermaid
 flowchart TD
   accTitle: How a definition reaches a session
-  accDescr: The core's definitions, each installed capability's and your own are the sources. pkit init and pkit sync run the adapter's deploy, which picks one source for each name, fills each placeholder of its front matter from your overlay, and writes the copy into .claude/agents. A definition whose required category the overlay leaves unset is skipped. A session dispatches an agent by its definition's name, and Claude Code loads the deployed copy, with the tools the definition's tool access gives the agent.
+  accDescr: The core's definitions, each installed capability's and your own are the sources. pkit init and pkit sync run the adapter's deploy, which picks one source for each name, fills each placeholder of its front matter from your overlay, and writes the copy into .claude/agents. It opens the copy's body with the paths your overlay gives, where the agent reads them. A definition whose required category the overlay leaves unset is skipped. A session dispatches an agent by its definition's name, and Claude Code loads the deployed copy, with the tools the definition's tool access gives the agent.
   core["core definitions, .pkit/agents/core/"] --> deploy
   cap["a capability's definitions, its agents/ folder"] --> deploy
   own["your definitions, .pkit/agents/project/"] --> deploy

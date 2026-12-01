@@ -237,6 +237,51 @@ def resolve_adr_records_dir(target_root: Path) -> Path:
     return _explicit_adr_records_dir(target_root, _load_overlay(target_root))
 
 
+class AdrFolderUntold(click.ClickException):
+    """Which folder the overlay names for the ADR id-space cannot be told (ADR-110 point
+    1): the tree holds no reader of overlay values, or no rule for comparing a repository
+    path, that the command can call, or the overlay does not read. `location` is what
+    could not be read, relative to the root, and `why` what its reader said."""
+
+    def __init__(self, location: str, why: str) -> None:
+        super().__init__(f"cannot tell which folder holds the ADR records: {why}")
+        self.location = location
+        self.why = why
+
+
+def adr_records_dir_or_none(target_root: Path) -> Path | None:
+    """The ADR-records directory for a part that reads records, or `None` where the
+    project has none to read: no overlay, no `adr-records`, or a folder the readers
+    refuse (`resolve_adr_records_dir`).
+
+    Raises `AdrFolderUntold` where which folder the overlay names cannot be told, so
+    that no part reads that as no folder and checks no ADR in silence (COR-075 point 9;
+    ADR-110 point 1).
+    """
+    try:
+        return resolve_adr_records_dir(target_root)
+    except agent_overlay_values.Unreachable as exc:
+        reader = (Path(".pkit") / agent_overlay_values.READER).as_posix()
+        raise AdrFolderUntold(reader, exc.message) from exc
+    except lifecycle_ownership.Unreachable as exc:
+        raise AdrFolderUntold(lifecycle_ownership.OWNERSHIP_MODULE.as_posix(), exc.message) from exc
+    except agent_overlay_values.OverlayUnread as exc:
+        raise AdrFolderUntold(OVERLAY_RELPATH, exc.message) from exc
+    except click.ClickException:
+        return None  # the overlay names no folder to read: no ADR here
+
+
+def adr_folder_untold(target_root: Path) -> AdrFolderUntold | None:
+    """Why which folder the overlay names for the ADR id-space cannot be told, or `None`
+    where it can (`adr_records_dir_or_none`), for a part that says so beside what it
+    answers."""
+    try:
+        adr_records_dir_or_none(target_root)
+    except AdrFolderUntold as untold:
+        return untold
+    return None
+
+
 def adr_folder_named(target_root: Path, overlay: Any) -> str | None:
     """The folder of the ADR id-space that *overlay*, as the reader of overlay values
     reads it (ADR-110 point 1), names at its top level, relative to the root by the one
