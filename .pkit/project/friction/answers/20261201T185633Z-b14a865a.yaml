@@ -404,7 +404,7 @@ answers:
     revalidated:
       at: 2026-12-01T18:57:14Z
       outcome: unchanged
-      unchanged-because: The CLI reference's validate section only adds that the refs and rule-sets members report an ADR folder that cannot be told. Nothing this document states is about a folder of ADR records that cannot be told, so all it states still holds.
+      unchanged-because: It holds against the three changes together. The evidence add command changed the README's own anchors (scripts/add.py, scripts/_lib/records.py, skills/evidence/add.md, DEC-004, package.yaml), and the README's "pkit evidence add" section and its list of what the capability ships describe that command as built. The CLI reference's validate section gained, first, that an overlay that does not read is an error of refs, and now that the refs and rule-sets members report an ADR folder that cannot be told; the README states nothing about either, so neither touches what it says.
   - artefact: .pkit/capabilities/living-docs/README.md
     read:
       - 20261026T012010Z-c6210192.yaml
