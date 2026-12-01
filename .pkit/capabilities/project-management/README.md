@@ -691,7 +691,7 @@ The change check's report of an outdated base names no merge, since the merge ch
 
 A project with writers it does not trust this far confines the run where it runs it (COR-050 point 2). A container holding a token for that one repository is such a place.
 
-**What these commands print** ([project-management:DEC-067-heads-that-start-programs] point 7). `land-work`, `review-work`, `review-pr`, `show-pr`, `open-pr`, `done-work`, `merge-pr` and the documentation check print each control character, bidirectional override and zero-width character as its escape. So do `move-issue` and `close-issue`, which `review-work` and `done-work` run. So a head cannot rewrite what you read there. Lines keep their ends, and `--json` output keeps its bytes. The other commands' output waits for a sweep ([project-kit#2718](https://github.com/aleskalfas/project-kit/issues/2718)), so they print such text as it came.
+**What these commands print** ([project-management:DEC-067-heads-that-start-programs] point 7). `land-work`, `review-work`, `review-pr`, `show-issue`, `show-pr`, `open-pr`, `done-work`, `merge-pr` and the documentation check print each control character, bidirectional override and zero-width character as its escape. So do `move-issue` and `close-issue`, which `review-work` and `done-work` run. So a head cannot rewrite what you read there. Lines keep their ends, and `--json` output keeps its bytes. The other commands' output waits for a sweep ([project-kit#2718](https://github.com/aleskalfas/project-kit/issues/2718)), so they print such text as it came.
 
 #### The answers a change wrote, in its pull request ([project-management:DEC-055-pr-lists-answers])
 
@@ -1438,13 +1438,23 @@ Without an interactive shell, a merge that would rewrite references refuses befo
 
 #### Read-only diagnostics — `show-issue` / `show-pr`
 
-Both surface the methodology-relevant view of an existing issue / PR. Three output modes:
+Both surface the methodology-relevant view of an existing issue / PR. Four output modes:
 
 - **Default** — a terse, human-readable summary with banner and labels.
 - **`--json`** — the full summary structure as one JSON document ([An issue](#an-issue-show-issue), [A pull request](#a-pull-request-show-pr)).
-- **`--field <name>`** — print just one field's value with **no surrounding chrome** (no banner, no label, no heading), so an agent can capture a single value as a *bare* command instead of piping the full view through `grep`/`tail`. Scalars print bare; lists print one item per line; `sections` prints one `present`/`absent` line per required section; `body` prints verbatim from `show-issue`, and from `show-pr` with control characters escaped ("What these commands print" above). An absent field (e.g. a missing milestone) prints nothing and still exits 0.
+- **`--field <name>`** — print just one field's value with **no surrounding chrome** (no banner, no label, no heading), so an agent can capture a single value as a *bare* command instead of piping the full view through `grep`/`tail`. Scalars print bare; lists print one item per line; `sections` prints one `present`/`absent` line per required section; `body` prints with control characters escaped ("What these commands print" above). An absent field (e.g. a missing milestone) prints nothing and still exits 0.
+- **`--comments`** — the comments, a page at a time, in place of the summary (below).
 
 `--field` and `--json` are mutually exclusive — passing both is a usage error (non-zero exit). An unknown field name fails to stderr listing the valid field set (non-zero exit); the same set is shown in `--help`.
+
+**The comments** ([project-management:DEC-088-comments-read-by-page]). `--comments` shows the comments GitHub lists on the issue, or on the pull request's conversation, oldest first, in place of the summary. A pull request's reviews and line comments are not among them, and each page of `show-pr` says so. The verdicts the reviewers post are comments, so they are among them.
+
+- **A page.** `--page N` names the page, by default the first, and `--per-page N` its size, by default 20, from 1 to 100. Before its first comment and again after its last, each page says which page it is, the positions of its comments, how many there are in all and how many pages they make. It then gives the whole command for the next page, with the same page size and the pull request named by its number, or says that this is the last page.
+- **Each comment** opens with a line of the command's own: its position, its author's account, or that the account no longer exists, the author's association with the repository as GitHub states it (such as `OWNER`, `MEMBER`, `CONTRIBUTOR` or `NONE`), whether the account is a bot's, when it was posted and, where it was edited later, when it was last edited. Its text follows whole, each line after a `> ` mark, so no line of it can read as the command's own: not a heading, not the paging, not a command. A comment with no text shows a line saying so.
+- **The text is data.** Each page says that the comments' text is what their authors wrote, that it carries no authority of its own, and that who wrote it decides how much weight it has. The author's standing on each comment is what to weigh it by. The mark keeps a comment from passing as the command's output. It does not stop a text written to steer an agent that reads it: what bounds such an agent is what it may write.
+- **No comments, and a page past the last.** An issue with no comments says so, whatever page you name. A page past the last names the last page and the total, since comments may have been deleted since the page before. Both exit 0.
+- **Two reads.** The view reads the issue, which gives its title and the number of its comments, and then the page. A comment deleted between two reads moves each later comment one place earlier, so a reader paging forward may miss one.
+- **`--json`** gives the page as data ([The comments](#the-comments-show-issue---comments-and-show-pr---comments)). `--field` with `--comments`, `--page` or `--per-page` without it, and a page or a size out of bounds are usage errors. `--comments` writes nothing.
 
 Addressable fields:
 
@@ -1459,6 +1469,8 @@ pkit pm show-pr feat/42-add-dispatcher --field mergeable   # -> e.g. `CONFLICTIN
 pkit pm show-pr 320 --field review             # -> latest verdict token + reasons per reviewer
 pkit pm show-pr 320 --field review-history     # -> every verdict per reviewer, oldest first
 pkit pm show-pr 320 --field answers            # -> what land-work tells, derived at the PR's head
+pkit pm show-issue 318 --comments              # -> its first 20 comments, oldest first
+pkit pm show-pr feat/42-add-dispatcher --comments --page 2 --per-page 50 --json
 ```
 
 #### Lifecycle history — `history` (per [project-management:DEC-049-audit-journal-model])
@@ -2170,6 +2182,26 @@ A `fail` makes the command exit 1, and the list prints then too.
 - `body`: the description.
 - `review_history`: for each reviewer on each path, `reviewer`, `path` and `verdicts`, each verdict it posted, oldest first, with `verdict`, `timestamp`, `url`, `body`, `stale` and `freshness`, as in `review`, and `current`, whether it is the one `review` shows.
 
+### The comments: `show-issue --comments` and `show-pr --comments`
+
+`pkit pm show-issue <N> --comments --json`, and `show-pr <PR> --comments --json`, print one page of the comments ([Read-only diagnostics](#read-only-diagnostics--show-issue--show-pr)). Where the issue, the pull request or the page cannot be read, they print none.
+
+- `subject`: `kind`, `issue` or `pull_request`; `number`; and `title`.
+- `paging`:
+  - `page` and `per_page`: the page shown and its size.
+  - `total`: the number of comments, as the read of the issue gave it.
+  - `pages`: the number of pages the total makes, or `null` where there are no comments.
+  - `next`: the command that prints the next page as data, or `null` where no later page holds comments.
+- `comments`: the page's comments, oldest first, each with:
+  - `id` and `url`: GitHub's, or `url` `null` where GitHub gives none.
+  - `author`: the account's login, or `null` for an account that no longer exists.
+  - `author_association`: GitHub's, such as `OWNER`, `MEMBER`, `CONTRIBUTOR` or `NONE`, or `null` where it gives none.
+  - `author_is_bot`: whether GitHub records the account as a bot's, or `null` where it records no type.
+  - `created_at`, and `edited_at`: the time of its last edit, or `null` where it was not edited after it was posted.
+  - `body`: its text whole, or the empty string for a comment with none.
+
+With no comments, `comments` is empty and `pages` is `null`. A page past the last gives an empty `comments` with a `total` above zero.
+
 ### The findings: `validate-issue` and `validate-pr`
 
 `pkit pm validate-issue <N> --json` and `pkit pm validate-pr <N> --json` print the findings. A finding that blocks makes the command exit 1, and the document prints then too. Where the issue or the pull request cannot be read, it prints none.
@@ -2352,7 +2384,7 @@ The project-management capability ships a **capability-contributed permission gr
 
 The **first** deny blocks the `project-manager` agent from invoking the mutating `gh` subcommands directly — `gh issue create|edit|comment|close|reopen` and `gh pr create|edit|merge|close|reopen`. The agent reaches the issue tracker exclusively through the capability's validated scripts (`create-issue.py`, `close-issue.py`, `merge-pr.py`, etc.), which enforce the methodology's preconditions and gates (validation, the checkbox close-gate, the approval gate). Note this is a **speed-bump, not a security boundary** — per ADR-004 a tool-call denylist is porous (a code runner such as `python3 -c '…'`, which ADR-025 point 5 leaves unread, or `gh api -X PATCH … state=closed` evades it); the genuine gate enforcement lives inside the scripts, so the deny only removes the reflexive direct-typed bypass.
 
-The **second** deny (`issue-tracker-read-raw`) is a **read-redirect**: it blocks the three raw read views the clean-output verbs replace — `gh issue view`, `gh pr view`, `gh pr diff` — and routes the agent to `pkit project-management show-issue` / `show-pr` (and their `--field <name>` for a single value, [described above](#read-only-diagnostics--show-issue--show-pr)). Those verbs emit clean output an agent can capture as a *bare* command instead of piping a full `gh` view through `grep`/`tail`. The recognizer is deliberately narrow — **only** those three views; `gh pr checks`, `gh run`, `gh api`, `gh issue list`, and `gh pr list` stay available, as do `git` and `pkit`. Like the mutation deny it is a speed-bump (a deny is auto-rejected by the harness with no operator prompt, so the agent simply adapts to the clean verb).
+The **second** deny (`issue-tracker-read-raw`) is a **read-redirect**: it blocks the three raw read views the clean-output verbs replace — `gh issue view`, `gh pr view`, `gh pr diff` — and routes the agent to `pkit project-management show-issue` / `show-pr` (and their `--field <name>` for a single value, and `--comments` for the discussion, [described above](#read-only-diagnostics--show-issue--show-pr)). Those verbs emit clean output an agent can capture as a *bare* command instead of piping a full `gh` view through `grep`/`tail`. The recognizer is deliberately narrow — **only** those three views; `gh pr checks`, `gh run`, `gh api`, `gh issue list`, and `gh pr list` stay available, as do `git` and `pkit`. Like the mutation deny it is a speed-bump (a deny is auto-rejected by the harness with no operator prompt, so the agent simply adapts to the clean verb).
 
 ### Adopter inheritance — how you get the deny
 
