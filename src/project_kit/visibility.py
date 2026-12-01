@@ -91,6 +91,27 @@ _BACKBONE_RUNTIME_IGNORE: tuple[str, ...] = (
     ".pkit/permissions/project/profile-realized-allows.yaml",
 )
 
+# How the clone's cleanup disposes of the core seam's runtime files in a worktree it
+# removes (ADR-009 point 7, refinement per ADR-113): each pattern above not named here
+# reads `park`. The permissions surface lets its diagnose marker and log go, since the
+# log may carry a token and the marker's time to live has ended in a worktree left long
+# enough to remove; the migration runner's folder is removed on every exit, and one a
+# killed run left behind is never reused.
+_BACKBONE_CLEANUP: dict[str, str] = {
+    ".pkit/.migration-runner/": "go",
+    ".pkit/permissions/project/diagnose.yaml": "go",
+    ".pkit/permissions/project/diagnose-log.jsonl": "go",
+}
+
+# The folders the backbone declares as rebuilt by a tool (ADR-009 point 7, refinement
+# per ADR-113): a `__pycache__` folder that holds only `.pyc` files is Python's
+# bytecode cache, unambiguous whoever wrote it.
+_BACKBONE_REBUILT: tuple[tuple[str, tuple[str, ...]], ...] = (("__pycache__", ("*.pyc",)),)
+
+#: The cleanup dispositions an entry of `runtime_ignore:` may declare; a bare glob
+#: reads the first.
+CLEANUP_DISPOSITIONS = ("park", "go", "keep")
+
 _BEGIN = "# >>> pkit footprint — managed by `pkit visibility`; do not edit >>>"
 _END = "# <<< pkit footprint <<<"
 
@@ -158,7 +179,73 @@ def _read_runtime_ignore_decl(package_yaml: Path) -> list[str]:
     raw = data.get("runtime_ignore") if isinstance(data, dict) else None
     if not isinstance(raw, list):
         return []
-    return [str(x).strip() for x in raw if str(x).strip()]
+    patterns = (_entry_pattern(x) for x in raw)
+    return [pattern for pattern in patterns if pattern]
+
+
+def _entry_pattern(entry: object) -> str:
+    """The glob of a `runtime_ignore:` entry: the entry itself, or a mapping's
+    `pattern` (ADR-009 point 7, refinement per ADR-113); "" for neither."""
+    if isinstance(entry, dict):
+        entry = entry.get("pattern")
+    return entry.strip() if isinstance(entry, str) else ""
+
+
+@dataclass(frozen=True)
+class CleanupDeclarations:
+    """What the clone's cleanup reads of a checkout's components and the backbone
+    (ADR-009 point 7, refinement per ADR-113): each runtime-ignore glob with its
+    disposition, the folders declared rebuilt by a tool with the files each may hold,
+    and why a declaration could not be read, which keeps the worktree."""
+
+    dispositions: tuple[tuple[str, str], ...]  # (repo-root-relative glob, park|go|keep)
+    rebuilt: tuple[tuple[str, tuple[str, ...]], ...]  # (folder name, file-name globs)
+    unread: str | None = None
+
+
+def cleanup_declarations(target_root: Path) -> CleanupDeclarations:
+    """The declarations of the components installed in the checkout at
+    `target_root`, read from its own files, and the backbone's own. Unlike the
+    render's tolerant reading, a manifest or a package metadata file that does not
+    read is said, never read as declaring nothing."""
+    from ruamel.yaml import YAML
+
+    journal = process_journal.read_settings(target_root)
+    dispositions = [(p, _BACKBONE_CLEANUP.get(p, "park")) for p in _BACKBONE_RUNTIME_IGNORE]
+    dispositions += [(p, "park") for p in journal.runtime_ignore_patterns()]
+    rebuilt = list(_BACKBONE_REBUILT)
+    try:
+        manifest = read_backbone_manifest(target_root)
+    except Exception as exc:  # whatever stops the reading keeps the worktree
+        return CleanupDeclarations((), (), f"the manifest does not read: {exc}")
+    for entry in manifest.components if manifest is not None else ():
+        pkg = _component_package_yaml(target_root, entry.kind, entry.name)
+        if pkg is None:
+            continue
+        try:
+            data = YAML(typ="safe").load(pkg.read_text(encoding="utf-8")) or {}
+        except Exception as exc:  # whatever stops the reading keeps the worktree
+            return CleanupDeclarations((), (), f"{entry.name}'s package metadata does not read: {exc}")
+        if not isinstance(data, dict):
+            return CleanupDeclarations((), (), f"{entry.name}'s package metadata is no mapping")
+        for item in data.get("runtime_ignore") or []:
+            pattern = _entry_pattern(item)
+            how = item.get("cleanup", "park") if isinstance(item, dict) else "park"
+            if pattern and how in CLEANUP_DISPOSITIONS:
+                dispositions.append((pattern, how))
+            elif pattern:
+                return CleanupDeclarations(
+                    (), (), f"{entry.name} declares {pattern!r} with no cleanup it knows: {how!r}"
+                )
+        for item in data.get("rebuilt") or []:
+            folder = item.get("folder") if isinstance(item, dict) else None
+            holds = item.get("holds") if isinstance(item, dict) else None
+            if not isinstance(folder, str) or not isinstance(holds, list) or not holds:
+                return CleanupDeclarations(
+                    (), (), f"{entry.name} declares a rebuilt folder it does not name fully"
+                )
+            rebuilt.append((folder, tuple(str(h) for h in holds)))
+    return CleanupDeclarations(tuple(dispositions), tuple(rebuilt))
 
 
 @dataclass(frozen=True)

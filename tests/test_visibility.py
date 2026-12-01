@@ -128,6 +128,41 @@ def test_runtime_ignore_aggregates_component_declaration(repo: Path) -> None:
     assert out[: len(vis._BACKBONE_RUNTIME_IGNORE)] == list(vis._BACKBONE_RUNTIME_IGNORE)
 
 
+def test_a_runtime_ignore_mapping_renders_its_glob_and_declares_its_cleanup(repo: Path) -> None:
+    """An entry may be a mapping of `pattern` and `cleanup` (ADR-009 point 7, refinement
+    per ADR-113): the render reads only the glob, the cleanup reads both, and a bare
+    glob reads `park`."""
+    cdir = repo / ".pkit" / "capabilities" / "demo"
+    _install_capability_with_runtime_ignore(repo, "demo", [".pkit/capabilities/demo/a.log"])
+    (cdir / "package.yaml").write_text(
+        "schema_version: 1\ncomponent:\n  kind: capability\n  name: demo\n"
+        "  version: 0.1.0\nruntime_ignore:\n  - .pkit/capabilities/demo/a.log\n"
+        "  - pattern: .pkit/capabilities/demo/b.log\n    cleanup: go\n"
+        "rebuilt:\n  - folder: node_modules\n    holds: ['*']\n",
+        encoding="utf-8",
+    )
+    out = vis.runtime_ignore(repo)
+    assert ".pkit/capabilities/demo/b.log" in out
+    declared = vis.cleanup_declarations(repo)
+    assert declared.unread is None
+    found = dict(declared.dispositions)
+    assert found[".pkit/capabilities/demo/a.log"] == "park"
+    assert found[".pkit/capabilities/demo/b.log"] == "go"
+    assert found[".pkit/.migration-runner/"] == "go"
+    assert found[".pkit/permissions/project/diagnose-log.jsonl"] == "go"
+    assert found[".pkit/permissions/project/sandbox-provenance.yaml"] == "park"
+    assert ("__pycache__", ("*.pyc",)) in declared.rebuilt
+    assert ("node_modules", ("*",)) in declared.rebuilt
+
+
+def test_cleanup_declarations_that_do_not_read_are_said(repo: Path) -> None:
+    _install_capability_with_runtime_ignore(repo, "demo", [".pkit/capabilities/demo/a.log"])
+    (repo / ".pkit" / "capabilities" / "demo" / "package.yaml").write_text(
+        "runtime_ignore: [unclosed\n", encoding="utf-8"
+    )
+    assert vis.cleanup_declarations(repo).unread is not None
+
+
 def test_runtime_ignore_is_deduped_and_order_stable(repo: Path) -> None:
     # A component echoing a backbone-seam path collapses to one entry, in order.
     _install_capability_with_runtime_ignore(

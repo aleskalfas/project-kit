@@ -510,7 +510,10 @@ def _repository_findings(
         values = raw.get(key)
         if isinstance(values, list):
             for index, value in enumerate(values):
-                _check_relative(findings, f"/{key}/{index}", value, "a repository-relative path")
+                where = f"/{key}/{index}"
+                if key == "runtime_ignore" and isinstance(value, Mapping):
+                    value, where = cast("Mapping[str, Any]", value).get("pattern"), where + "/pattern"
+                _check_relative(findings, where, value, "a repository-relative path")
 
     # The host that reaches the capabilities' rules index lies inside the project's root
     # (ADR-076 point 4).
@@ -520,7 +523,10 @@ def _repository_findings(
         if host is not None:
             _check_relative(findings, "/loaded_rules/host", host, "a repository-relative path")
 
-    for index, pattern in enumerate(_items(raw.get("runtime_ignore"))):
+    for index, entry in enumerate(_items(raw.get("runtime_ignore"))):
+        pattern = (
+            cast("Mapping[str, Any]", entry).get("pattern") if isinstance(entry, Mapping) else entry
+        )
         if isinstance(pattern, str) and journal.drops_claim(pattern):
             findings.append(
                 PackageFinding(
