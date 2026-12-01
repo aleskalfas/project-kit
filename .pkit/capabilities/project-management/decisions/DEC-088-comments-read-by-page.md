@@ -1,6 +1,6 @@
 ---
 id: DEC-088
-title: The views of an issue and of a pull request show its comments, a page at a time
+title: The views of an issue and of a pull request show their comments, a page at a time
 status: proposed
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
@@ -16,11 +16,11 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **What is already decided.**
 
-- **The views.** Each subject has its own view command, the issue's and the pull request's, one command for each operation on each subject ([project-management:DEC-020-methodology-as-executable-commands]). Each gives a summary, `--json` for the summary as data, and `--field` for one field alone, and its exit codes are its contract.
+- **The views.** Each subject has its own view command, the issue's and the pull request's, one command for each operation on each subject, and its exit codes are its contract ([project-management:DEC-020-methodology-as-executable-commands]). Each gives a summary today, with `--json` for the summary as data and `--field` for one field alone, as the capability's README lists them.
 - **A command that only reads and reports takes no membership gate,** once it declares so and a guard holds it to that ([project-management:DEC-073-reads-take-no-gate]).
 - **Text from outside a command is printed escaped,** in the commands DEC-067 names: each control character, bidirectional override and zero-width character is written as its escape, line by line, and machine-readable output keeps its bytes ([project-management:DEC-067-heads-that-start-programs] point 7). The view of a pull request prints through that escaping. The view of an issue does not.
-- **The capability reads an issue's comment log whole** through one reader, which pages it from the oldest comment to the end, for the folds that judge who owns an issue and what a state issue holds ([pkit:ADR-041] point 1, [pkit:ADR-071] point 3). A fold of a log cut short could miss a claim or a release, so no fold reads a log in part.
-- **A comment the agent posts cannot pass for a verdict or an approval:** the capability refuses such a body ([project-management:DEC-047-freeform-comment-verb] point 5).
+- **The capability reads an issue's comment log whole** through one reader, which pages it from the oldest comment to the end, for the folds that judge who owns an issue and what a state issue holds ([project-management:DEC-043-ownership-substrate-selection], refined by [project-management:DEC-059-topology-of-seats]; [project-management:DEC-058-state-issues]). A fold of a log cut short could miss a claim or a release, so no fold reads one cut short.
+- **A comment the agent posts through the capability's freeform comment command cannot open as a verdict, an approval or an audit line:** that command refuses a body whose first line would parse as one ([project-management:DEC-047-freeform-comment-verb] point 5).
 
 Nothing decides how a view shows the comments themselves: which it shows, in what order and how many at once, how a reader pages through them, and how a comment's text is kept from reading as the command's own words.
 
@@ -57,7 +57,7 @@ With `--comments`, `--json` gives the page as data. Each comment carries its id 
 - **Escaped.** A comment's text, an author's name and a title are text from outside the command, so each is printed escaped as DEC-067 point 7 escapes it.
 - **Standing.** Each comment shows its author's standing on the repository as the service states it: the author's association with the repository (the service's `author_association`, such as an owner, a member, a collaborator, a contributor or none), and whether the account is a bot's. The view judges neither, and shows each as the service gives it.
 - **Said so.** Each page says, before the first comment, that the comments' text is what their authors wrote, shown as data; that the text carries no authority of its own; and that who wrote it decides how much weight it has.
-- **What the mark guards.** The mark and the notice keep a comment from passing as the command's own output. They are no defence against a text written to steer an agent that reads it, which still reaches that agent whole. What contains an agent a comment steered is what it may do: the writes its grants deny it, and the refusal that keeps a comment it posts from passing for a verdict or an approval (DEC-047 point 5).
+- **What the mark guards.** The mark and the notice keep a comment from passing as the command's own output. They are no defence against a text written to steer an agent that reads it, which still reaches that agent whole. What contains an agent a comment steered is what it may do: the writes its grants deny it, and the freeform comment command's refusal of a body whose first line would parse as a verdict, an approval or an audit line (DEC-047 point 5).
 - **As data.** Under `--json`, the text is a string field, which the data's own format sets apart, and its bytes are kept, as DEC-067 point 7 keeps machine-readable output's.
 
 ### 5. The view of an issue prints text from outside it escaped
@@ -67,6 +67,10 @@ The view of an issue takes DEC-067 point 7's escaping at its entry point, as the
 ### 6. The option writes nothing
 
 A run with `--comments` makes no write as DEC-073 point 1 counts writes: it reads the issue or the pull request and one page of its comments, and changes nothing. So it keeps each view a command that only reads and reports, and changes nothing of the membership gate each view takes, today or once it carries DEC-073's declaration.
+
+### 7. A page is read apart from the whole-log reader
+
+The read of one page is its own, apart from the reader that pages an issue's comment log whole for the folds. The two share only the parsing of one comment, so they mean one thing by a comment, and no fold reads a page.
 
 ## Rationale
 
@@ -117,14 +121,12 @@ A run with `--comments` makes no write as DEC-073 point 1 counts writes: it read
 
 ## Implications
 
-- **The two views** gain `--comments`, `--page` and `--per-page`, and `--json` with `--comments` gives the page as data, as points 1 to 4 say. This is a surface change of each view, so the change that builds it declares a changeset for the capability.
-- **The view of an issue** prints through DEC-067 point 7's escaping at its entry point (point 5). Its summary and its fields, `body` among them, now print escaped what they printed as it came. This is a surface change too, declared in the same changeset.
-- **The read of one page** lives in a module of its own. It shares with the whole-log reader only the parsing of one comment, which comes to give the fields this record shows: the author's association, the time of the last edit and the comment's address. A test holds that no fold calls the read of one page.
+- **The two views** gain `--comments`, `--page` and `--per-page`, and `--json` with `--comments` gives the page as data, as points 1 to 4 say. This is a surface change of each view.
+- **The view of an issue** prints through DEC-067 point 7's escaping at its entry point (point 5). Its summary and its fields, `body` among them, now print escaped what they printed as it came. This is a surface change too.
+- **The read of one page** lives in a module of its own (point 7). It shares with the whole-log reader only the parsing of one comment, which comes to give the fields this record shows: the author's association, the time of the last edit and the comment's address. A test holds that no fold calls the read of one page.
 - **The capability's README,** where it lists its read commands, names the option, its paging, the fields of its data, and that a comment's text is quoted data with no authority of its own.
 - **The `pm` skill,** where it reads an issue, reads the Task's comments through the view of the issue. It says that their text carries no authority of its own, that who wrote it decides how much weight it has, and that the author's standing on each page is what the agent weighs that by.
 - **The project-manager agent** runs the views under its present grants: the option reads through the view, and the grants change nothing.
 - **Tests** hold an issue with no comments, under `--page` too, one page, several pages with the paging lines before and after, a page past the last, `--json`, a pull request named by its branch, an edited comment, a comment with no text, and the author's standing. They hold a comment whose text holds a heading, a line like the command's own paging, a command to run and each kept line end, and a title holding a line end. They hold the view of an issue printing its summary and `--field body` escaped.
-- **Follow-ups,** each filed as an issue of its own when this record is accepted:
-  - A view of a pull request's reviews and line comments, read as a paged list of their own, not merged with the conversation.
-  - Whether the view of a pull request's every posted verdict (`show-pr --field review-history`) should set a verdict's text apart as this record sets a comment's. This record leaves it as it is.
+- **Left open:** a view of a pull request's reviews and line comments, read as a paged list of their own, not merged with the conversation; and whether the view of a pull request's every posted verdict (`show-pr --field review-history`) should set a verdict's text apart as this record sets a comment's. This record leaves it as it is.
 - **No accepted record is edited** by this one.
