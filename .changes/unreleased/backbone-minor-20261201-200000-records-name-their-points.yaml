@@ -1,0 +1,24 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A decision record's front matter may name what kind of commitment its points
+  make, in four optional fields: `nothing-to-carry-out`, `deferred-builds`,
+  `overturns` and `takes-up` (COR-067 point 2, COR-076 points 2 and 6). The
+  decisions README's Schema gives their layout, and "Writing a record" has an
+  author name each point built later in `deferred-builds`, with what starts it.
+  `pkit decisions validate`, and the `decisions` member of `pkit validate`, fail
+  a name out of shape and a record that names its own point among other
+  records' points, and warn of a name for a point that is not live, a point
+  named both deferred and needing nothing, a whole record named where its points
+  have headings, a point taken up that is no deferred build, and a record whose
+  standing is unsettled. A project whose records already use one of these four
+  field names for something else sees it read as a name, and fail where its
+  shape differs. `pkit decisions check-diff` lists each name a change adds,
+  alters or removes in an accepted record, apart from its other edits, and its
+  `--json` document gives them under a new key, `names`, on the record's entry,
+  as `pkit decisions check-landing --json` does in a record's edits. It warns of
+  a deferred build named for a point a record standing at the head overturns or
+  takes up, and of a name of a later-numbered record of the naming record's own
+  id-space.

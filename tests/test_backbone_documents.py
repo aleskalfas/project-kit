@@ -154,6 +154,27 @@ def test_the_repository_base_document_holds_its_contract(
 
 _LANDING_KINDS = frozenset({"record", "rule", "rule-set-file"})
 _POINT_CHANGES = frozenset({"added", "altered", "retired", "removed"})
+_NAME_CHANGES = frozenset({"added", "altered", "removed"})
+_NAME_FIELDS = frozenset({"nothing-to-carry-out", "deferred-builds", "overturns", "takes-up"})
+
+#: A record's names changed in each way the numbering check tells, on each field.
+_NAMES = (
+    numbering.NameChange("nothing-to-carry-out", None, "altered"),
+    numbering.NameChange("deferred-builds", "2", "added"),
+    numbering.NameChange("overturns", "PRJ-009#1", "removed"),
+    numbering.NameChange("takes-up", "PRJ-008#2", "added"),
+)
+
+
+def _names_keys(prefix: str) -> dict[str, str]:
+    """A record's names as the numbering check gives them."""
+    return {
+        f"{prefix}.names": "list",
+        f"{prefix}.names[]": "object",
+        f"{prefix}.names[].field": "str",
+        f"{prefix}.names[].entry": "str|null",
+        f"{prefix}.names[].change": "str",
+    }
 
 
 def _proposal_keys(prefix: str) -> dict[str, str]:
@@ -196,6 +217,7 @@ def _edits_keys(prefix: str, *, null: bool) -> dict[str, str]:
         f"{prefix}.shared_text": "bool",
         f"{prefix}.other_text": "bool",
         f"{prefix}.list_form": "bool",
+        **_names_keys(prefix),
     }
 
 
@@ -266,6 +288,10 @@ CHECK_LANDING = Contract(
         "default_branch_proposals[].kind": _LANDING_KINDS,
         "accepted[].commits[].edits_since.points[].change": _POINT_CHANGES,
         "accepted_on_base[].edits.points[].change": _POINT_CHANGES,
+        "accepted[].commits[].edits_since.names[].change": _NAME_CHANGES,
+        "accepted_on_base[].edits.names[].change": _NAME_CHANGES,
+        "accepted[].commits[].edits_since.names[].field": _NAME_FIELDS,
+        "accepted_on_base[].edits.names[].field": _NAME_FIELDS,
     },
 )
 
@@ -297,6 +323,7 @@ def _landing(source: str) -> dict[str, Any]:
         ),
         fields=("status",),
         shared=True,
+        names=_NAMES,
     )
     rule_edits = landing.RuleEdits(fields=("status",), text=True)
     work = landing.Work("w" * 40, "a commit", ("docs/a.md",))
@@ -396,12 +423,15 @@ CHECK_DIFF = Contract(
                 "accepted_changes[].other_text": "bool",
                 "accepted_changes[].list_form": "bool",
                 "accepted_changes[].removed": "bool",
+                **_names_keys("accepted_changes[]"),
             }
         )
     },
     sets={
         "findings[].severity": frozenset({"error", "warning"}),
         "accepted_changes[].points[].change": _POINT_CHANGES,
+        "accepted_changes[].names[].change": _NAME_CHANGES,
+        "accepted_changes[].names[].field": _NAME_FIELDS,
     },
 )
 
@@ -420,6 +450,7 @@ def _numbering_report() -> dict[str, Any]:
         shared=True,
         other=True,
         list_form=True,
+        names=_NAMES,
     )
     report = numbering.Report(
         "main",

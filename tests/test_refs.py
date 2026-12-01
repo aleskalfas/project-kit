@@ -13,6 +13,14 @@ from click.testing import CliRunner
 from project_kit import refs
 from project_kit.cli import main
 from tests.adopter_repo import MakeAdopterRepo
+from tests.adr_folders import (
+    FOLDER,
+    NAMES_NONE,
+    OVERLAY,
+    UNTOLD,
+    leave_untold,
+    name_adr_folder,
+)
 from tests.agent_definitions_support import stage_picker
 from tests.backbone_manifest import register_capabilities
 
@@ -933,6 +941,72 @@ def test_resolve_record_in_a_listing_finds_only_a_file_of_the_records_folder(
     )
     assert refs.resolve_record(kit_target, "COR-005", files=files[:4]) is None
     assert refs.resolve_record(kit_target, "PRJ-005", files=files) is None
+
+
+def _adr_folder_with_a_proposed_ground(kit_target: Path) -> None:
+    """An ADR folder the overlay names, holding the accepted ADR-001 and the proposed
+    ADR-002, and an accepted PRJ-001 whose body cites ADR-002, a ground `refs rot` lists."""
+    folder = name_adr_folder(kit_target)
+    for record, status in (("ADR-001", "accepted"), ("ADR-002", "proposed")):
+        (folder / f"{record}-decided.md").write_text(
+            f"---\nid: {record}\ntitle: T\nstatus: {status}\ndate: 2026-01-01\nauthor: t\n---\n",
+            encoding="utf-8",
+        )
+    (kit_target / ".pkit" / "decisions" / "project" / "PRJ-001-rests.md").write_text(
+        "---\nid: PRJ-001\ntitle: T\nstatus: accepted\ndate: 2026-01-01\nauthor: t\n---\n\n"
+        "It rests on ADR-002.\n",
+        encoding="utf-8",
+    )
+
+
+def test_an_adr_folder_the_overlay_names_is_read(kit_target: Path) -> None:
+    _adr_folder_with_a_proposed_ground(kit_target)
+    assert refs.lookup(kit_target, "ADR-001").paths == (f"{FOLDER}/ADR-001-decided.md",)
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    (rot,) = refs.find_rot(kit_target, refs.load_artifacts(kit_target))
+    assert "cites proposed record 'ADR-002'" in rot.diagnosis
+
+
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
+    kit_target: Path, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, a lookup of an ADR, the check and
+    the rot listing each say they cannot tell, naming why, rather than reading the
+    project as having no ADR (ADR-110 point 1)."""
+    _adr_folder_with_a_proposed_ground(kit_target)
+    leave_untold(kit_target, way)
+
+    looked_up = refs.lookup(kit_target, "ADR-001")
+    assert looked_up.problem is not None
+    assert looked_up.problem.startswith(
+        "'ADR-001' cannot be looked up: cannot tell which folder holds the ADR records: "
+    )
+    said = "cannot tell which records the ADR id-space holds, so no citation of an ADR "
+    (untold,) = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    assert untold.location == location and untold.diagnosis.startswith(said)
+    errors = [f for f in refs.outcome(kit_target).errors if f.message.startswith(said)]
+    assert [f.location for f in errors] == [location]
+    assert refs.find_rot(kit_target, refs.load_artifacts(kit_target)) == [untold]
+
+    shown = CliRunner().invoke(main, ["refs", "lookup", "ADR-001"])
+    assert shown.exit_code == 1 and "cannot be looked up" in shown.output
+    rot = CliRunner().invoke(main, ["refs", "rot"])
+    assert rot.exit_code == 0, rot.output
+    assert f"  {location}\n    → {said}" in rot.output
+    assert "no rotten references found." in rot.output
+
+
+def test_an_overlay_naming_no_adr_folder_is_no_issue_to_refs(kit_target: Path) -> None:
+    """An overlay the reader reads, naming no ADR folder: the project has no ADR, which
+    is no issue, and an ADR's id matches no record."""
+    _adr_folder_with_a_proposed_ground(kit_target)
+    (kit_target / OVERLAY).write_text(NAMES_NONE, encoding="utf-8")
+
+    assert refs.lookup(kit_target, "ADR-001").problem == "no record matches 'ADR-001'"
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    assert refs.find_rot(kit_target, refs.load_artifacts(kit_target)) == []
 
 
 def test_resolve_hook_picks_project_over_core(kit_target: Path) -> None:
