@@ -95,6 +95,14 @@ never beyond `COMMAND_TIMEOUT_SECONDS`; the outermost kill is never late.
   harness it started in a session of its own, and is killed after
   `END_GRACE_SECONDS`. Anything but the runner's answer is a run with no
   answer;
+- the *slot-entry* policy (`slot_commands.run_entry`, ADR-111): the command a
+  slot's entry names, which the slot's consumer runs through `pkit
+  connections run` — under the query policy's arguments and environment, the
+  consumer's input as one document on standard input, bounded by the longer
+  of the entry's bound and the one the consumer passes. Standard error is
+  passed through, line by line and stripped as a tail is, as the command
+  writes it (`stderr_to`), and standard output is read as text, never
+  parsed (`parse`): the consumer validates it;
 - a *subscriber* policy joins when events run subscribers (COR-053 point 9
   sets its limits; point 11 asks the kinds to share one command runner).
 
@@ -122,13 +130,14 @@ import json
 import math
 import os
 import re
+import selectors
 import shutil
 import signal
 import subprocess
 import tempfile
 import time
 import unicodedata
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -173,6 +182,12 @@ END_GRACE_SECONDS = 2.0
 # frames; little enough that several failing commands stay readable together.
 DIAGNOSTIC_TAIL_LINES = 10
 DIAGNOSTIC_TAIL_BYTES = 1500
+
+# A run whose standard error passes through (`run_command`'s `stderr_to`)
+# keeps only this much of the stream's end for its tail, however long the
+# command writes; and reads its pipes this many bytes at a time.
+_KEPT_STDERR_BYTES = 64 * 1024
+_READ_BYTES = 64 * 1024
 
 # Marks a tail that lost its beginning to either bound.
 _TRUNCATED = "…"
@@ -354,11 +369,7 @@ def diagnostic_tail(text: str) -> str:
     replacement (`run_command`), so no byte the command wrote can fail here."""
     lines: list[str] = []
     for raw_line in _ESCAPE_SEQUENCE.sub("", text).splitlines():
-        line = "".join(
-            " " if char == "\t" else char
-            for char in raw_line
-            if char == "\t" or unicodedata.category(char) not in ("Cc", "Cf")
-        ).rstrip()
+        line = _printable(raw_line).rstrip()
         if line.strip():
             lines.append(line)
     truncated = len(lines) > DIAGNOSTIC_TAIL_LINES
@@ -372,6 +383,23 @@ def diagnostic_tail(text: str) -> str:
     return f"{_TRUNCATED}{tail}" if truncated else tail
 
 
+def printable_line(raw: bytes) -> str:
+    """One line a command wrote on standard error, fit to be passed to the
+    operator's terminal as it arrives: decoded with replacement, its terminal
+    escape sequences removed whole and every other control or format character
+    dropped (a tab becomes a space), as `diagnostic_tail` cleans a tail."""
+    return _printable(_ESCAPE_SEQUENCE.sub("", _decode(raw))).rstrip()
+
+
+def _printable(text: str) -> str:
+    """`text` without control or format characters, each tab a space."""
+    return "".join(
+        " " if char == "\t" else char
+        for char in text
+        if char == "\t" or unicodedata.category(char) not in ("Cc", "Cf")
+    )
+
+
 def run_command(
     script: Path,
     args: Sequence[str],
@@ -382,6 +410,9 @@ def run_command(
     bound_seconds: float | None = None,
     stdin: bytes | None = None,
     grace_seconds: float | None = None,
+    stderr_to: Callable[[str], None] | None = None,
+    parse: bool = True,
+    on_start: Callable[[float], None] | None = None,
 ) -> CommandRun:
     """Run `script` with `args` from `cwd`, in its own process group, bounded by
     `COMMAND_TIMEOUT_SECONDS`, and read its answer. `extra_env` is laid over
@@ -392,12 +423,19 @@ def run_command(
     not execute, or an argument cannot be passed, as one holding a NUL byte
     cannot — is not started, never an exception.
 
-    A policy may set three more things. `bound_seconds` is the run's own
-    bound, in place of `COMMAND_TIMEOUT_SECONDS`. `stdin` is written to the
-    command's standard input; without it the command inherits the caller's.
-    `grace_seconds` is the time the command has to end what it started once
-    asked to stop: on overrun or an interrupt, the processes the run would
-    kill are sent `SIGTERM` first, and killed once the grace has passed.
+    A policy may set more. `bound_seconds` is the run's own bound, in place of
+    `COMMAND_TIMEOUT_SECONDS`. `stdin` is written to the command's standard
+    input; without it the command inherits the caller's. `grace_seconds` is
+    the time the command has to end what it started once asked to stop: on
+    overrun or an interrupt, the processes the run would kill are sent
+    `SIGTERM` first, and killed once the grace has passed. `stderr_to` is
+    given each line the command writes on standard error, as it arrives and
+    cleaned as `printable_line` cleans it — a last line without its end once
+    the command ends or is stopped — and the run keeps the stream's end for
+    its tail, on every ending, an overrun's too. `parse=False` reads standard
+    output as text, not as a JSON document: an exit-0 run whose output is
+    UTF-8 answers, with `document` None. `on_start` is told the bound the
+    run applies, once its command has started.
 
     Inside a live run (`inherited_deadline`) the run is nested (the module
     docstring): bounded by the time remaining, in the outermost run's process
@@ -434,13 +472,25 @@ def run_command(
         return CommandRun(
             Ending.NOT_STARTED, bound, detail=str(exc), own_bound_seconds=bound_seconds
         )
+    if on_start is not None:
+        on_start(bound)
+    passing = _StderrPassing(stderr_to) if stderr_to is not None else None
     ended = False
     try:
-        raw_stdout, raw_stderr = process.communicate(input=stdin, timeout=bound)
+        if passing is None:
+            raw_stdout, raw_stderr = process.communicate(input=stdin, timeout=bound)
+        else:
+            raw_stdout = _communicate_passing(process, stdin, bound, passing)
+            raw_stderr = bytes(passing.tail)
         ended = True
     except subprocess.TimeoutExpired:
         tree.stop(process, grace_seconds)
-        return CommandRun(Ending.TIMED_OUT, bound, own_bound_seconds=bound_seconds)
+        return CommandRun(
+            Ending.TIMED_OUT,
+            bound,
+            stderr=_decode(bytes(passing.tail)) if passing is not None else "",
+            own_bound_seconds=bound_seconds,
+        )
     except BaseException:
         tree.stop(process, grace_seconds)
         raise
@@ -471,6 +521,15 @@ def run_command(
             stderr=stderr,
             own_bound_seconds=bound_seconds,
         )
+    if not parse:
+        return CommandRun(
+            Ending.ANSWERED,
+            bound,
+            returncode=0,
+            stdout=stdout,
+            stderr=stderr,
+            own_bound_seconds=bound_seconds,
+        )
     try:
         document = parse_document(stdout)
     except ValueError:
@@ -491,6 +550,90 @@ def run_command(
         stderr=stderr,
         own_bound_seconds=bound_seconds,
     )
+
+
+class _StderrPassing:
+    """Standard error as a run passes it through (`run_command`'s `stderr_to`):
+    each whole line given on as it arrives, the line still open kept until its
+    end comes or the run ends, and the stream's last `_KEPT_STDERR_BYTES` kept
+    for the run's tail."""
+
+    def __init__(self, sink: Callable[[str], None]) -> None:
+        self.sink = sink
+        self.tail = bytearray()
+        self.open_line = b""
+
+    def feed(self, data: bytes) -> None:
+        self.tail += data
+        del self.tail[:-_KEPT_STDERR_BYTES]
+        *lines, self.open_line = (self.open_line + data).split(b"\n")
+        for line in lines:
+            self.sink(printable_line(line))
+
+    def flush(self) -> None:
+        if self.open_line:
+            self.sink(printable_line(self.open_line))
+            self.open_line = b""
+
+
+def _communicate_passing(
+    process: subprocess.Popen[bytes], stdin: bytes | None, bound: float, passing: _StderrPassing
+) -> bytes:
+    """`Popen.communicate` with standard error passed through as it arrives:
+    writes `stdin`, reads both streams until the command closes them, and waits
+    for it, all within `bound` seconds. Answers what it printed on standard
+    output; raises `subprocess.TimeoutExpired` at the bound. One thread, over
+    the pipes' descriptors, so a stop at the bound closes no pipe another
+    thread reads."""
+    deadline = time.monotonic() + bound
+    stdout = bytearray()
+    unwritten = memoryview(stdin or b"")
+    with selectors.DefaultSelector() as selector:
+        for stream in (process.stdout, process.stderr):
+            if stream is not None:
+                selector.register(stream, selectors.EVENT_READ)
+        if process.stdin is not None:
+            if unwritten:
+                os.set_blocking(process.stdin.fileno(), False)
+                selector.register(process.stdin, selectors.EVENT_WRITE)
+            else:
+                process.stdin.close()
+        try:
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(process.args, bound)
+                for key, _events in selector.select(remaining):
+                    if process.stdin is not None and key.fileobj is process.stdin:
+                        unwritten = _write_some(key.fd, unwritten)
+                        if not unwritten:
+                            selector.unregister(process.stdin)
+                            process.stdin.close()
+                        continue
+                    data = os.read(key.fd, _READ_BYTES)
+                    if not data:
+                        selector.unregister(key.fileobj)
+                    elif key.fileobj is process.stdout:
+                        stdout += data
+                    else:
+                        passing.feed(data)
+        finally:
+            passing.flush()
+    process.wait(timeout=max(deadline - time.monotonic(), 0))
+    return bytes(stdout)
+
+
+def _write_some(fd: int, unwritten: memoryview) -> memoryview:
+    """What is left of `unwritten` once the non-blocking pipe `fd` took what it
+    could. A command that closed its standard input takes nothing more: what is
+    left is dropped, as `Popen.communicate` drops it."""
+    try:
+        written = os.write(fd, unwritten[:_READ_BYTES])
+    except BlockingIOError:
+        return unwritten
+    except BrokenPipeError:
+        return unwritten[:0]
+    return unwritten[written:]
 
 
 def parse_document(text: str) -> Any:
