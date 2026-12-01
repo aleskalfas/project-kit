@@ -99,6 +99,15 @@
       "type": "boolean",
       "description": "The key that turns on the checks that hold or refuse a Task by its waits (per project-management:DEC-085 point 11, contract ADR-109 point 10). `true` turns them on; `false`, or the key absent, leaves them off, and readiness is read from each Task's `## Dependencies` section as before. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, so no change turns off a check that judges it. Written by the install's question, with consent, or by a change a person authorises; an upgrade never writes it."
     },
+    "example_paths": {
+      "type": "array",
+      "description": "The paths that hold tests or examples (per project-management:DEC-085 point 9): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A line a change adds to a file one matches cites no record, so a made-up record id there holds no merge in the check of what a change rests on. It counts as the default branch holds it, read from git objects, so no change widens it to let itself pass. Absent, the install's default, or empty: no path is left out. In a Markdown file, a line inside a fenced code block and the text of a code span cite nothing wherever the file lies.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
     "audit": {
       "type": "object",
       "additionalProperties": false,

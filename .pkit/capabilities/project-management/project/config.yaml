@@ -38,6 +38,13 @@ pre_close_triage_lead_days: 3
 # (#3553).
 waits_checks: true
 
+# The paths that hold tests or examples ([project-management:DEC-085-issue-waits]
+# point 9). A line a change adds there cites no record, so a made-up record id a
+# test names holds no merge. Counted as the default branch holds it, like the key
+# above (#3650).
+example_paths:
+  - /tests/
+
 # Code-path -> doc-path mappings per [project-management:DEC-015-doc-update-obligations]
 # + [ADR-019]. Checked by `pkit project-management check-doc-mapping`.
 #   enforce: false (default) -> advisory: report would-fire mappings, exit 0.
