@@ -31,6 +31,9 @@
     "rule-sets": {
       "$ref": "#/$defs/rule-sets"
     },
+    "cleanup": {
+      "$ref": "#/$defs/cleanup"
+    },
     "project": {
       "title": "The reserved `project` block (COR-048 point 2)",
       "description": "Keys owned by the project's own decision records. Checked only for being well-formed — a mapping — and otherwise not inspected; project-supplied schemas for it are deferred until a real need appears.",
@@ -184,6 +187,39 @@
           "description": "The budget, in words, of the project's own rules kept as a plain file at `.pkit/rules/project.md` (COR-069 point 3; COR-068 point 7): `pkit validate` fails the file when it holds more. A word is a run of characters none of which has Unicode's White_Space property. Default: none — the file has no budget, and nothing is checked. Where the project keeps no plain rules file, because it has none or keeps its rules as a loaded set whose own `budget` bounds the file, the key bounds nothing, and validation warns. Written by the project, by hand or `pkit config set`, in a change a person authorises; never by install or upgrade.",
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "cleanup": {
+      "title": "The clone's cleanup (COR-077)",
+      "description": "The project's standing consents to the kinds of removal the backbone defines, and the size past which a clone's leftovers warn, in a top-level block COR-077 owns (point 3). No other record's key sits in it. The kinds' bounds are their record's (ADR-113) and the backbone's code, and no key here sets one.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standing-consents": {
+          "title": "The standing consents (COR-077 points 3 and 4)",
+          "description": "One entry for each kind of removal the person consents to, by its name, holding the person's yes (`true`) or no (`false`) and nothing else: `finished-worktrees`, `untouched-worktrees` and `old-workspace-entries` (ADR-113 point 8). Each kind's default, and the key's, is no consent. Read only as the default branch on the shared remote holds it, never from a working tree, and a fault reads as no consent. Written only by a person: by an edit in a change the person authorises, or by `pkit config set` at a terminal, which asks once and takes no `--yes` for it. No install, upgrade or migration writes it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "finished-worktrees": {
+              "description": "Remove each worktree whose work merged and nothing keeps, its uncommitted work parked in git first (ADR-113 points 2, 3 and 11). Default `false`.",
+              "type": "boolean"
+            },
+            "untouched-worktrees": {
+              "description": "Remove each worktree untouched for 14 days that nothing keeps, finished or not, its uncommitted work parked in git first (ADR-113 points 3, 10 and 11). Default `false`.",
+              "type": "boolean"
+            },
+            "old-workspace-entries": {
+              "description": "Delete each agent-workspace entry untouched for 14 days that is neither a capability's lasting state nor holds a `.pkit-keep` file (ADR-113 point 4). Default `false`.",
+              "type": "boolean"
+            }
+          }
+        },
+        "space-limit": {
+          "description": "The space a clone's linked worktrees and the main checkout's agent workspace may take before the cleanup and each new session's start warn (COR-077 point 10; ADR-113 point 12): a size, a number then one of `B`, `KB`, `MB`, `GB` and `TB`, in powers of 1000, such as `5GB` or `750MB`. It only warns, and removes nothing. Read from the working tree, as any key is; a fault reads as the default. Default `5GB`. Written by the project, by hand or `pkit config set`.",
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)? ?(B|KB|MB|GB|TB)$"
         }
       }
     },

@@ -1042,6 +1042,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
         ) from exc
     resolved = project_config.resolve_key(schema, key)
     typed = project_config.coerce_value(resolved, value)
+    refusal = project_config.standing_consent_refusal(resolved, yes=yes)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
 
     def mutate(data: CommentedMap) -> None:
         project_config.set_value(data, resolved, typed)
@@ -1177,9 +1180,17 @@ def repository() -> None:
     "default branch. A branch name resolves as the default branch does.",
 )
 @click.option(
+    "--strict",
+    is_flag=True,
+    default=False,
+    help="Read the default branch in the strict mode: never the local branch, and only "
+    "where the configuration at its tip, and the clone's record of the remote's default "
+    "branch, name the same branch (COR-054 point 5).",
+)
+@click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
-def repository_base_command(base_ref: str | None, as_json: bool) -> None:
+def repository_base_command(base_ref: str | None, strict: bool, as_json: bool) -> None:
     """The default branch and the base a comparison reads (COR-054 point 5).
 
     The default branch: declared (`repository.default-branch`, else `main`)
@@ -1194,13 +1205,19 @@ def repository_base_command(base_ref: str | None, as_json: bool) -> None:
     local branch, and a declaration read as the default, say so on standard
     error. Read-only; it runs no discovery. It is how a capability's own
     script reads which commit is settled, without resolving a branch or
-    computing a merge-base itself. Exit 0 when answered — a branch or base
-    that resolves nowhere is an answer, with its problem; 2 on a usage error.
+    computing a merge-base itself. With --strict, the default branch is read
+    as a reader that must not rest on a branch nobody reviewed reads it, as
+    the cleanup reads its standing consents: never the local branch, and only
+    where the configuration at the resolved tip declares the same branch and
+    the clone's `refs/remotes/<remote>/HEAD`, where it holds one, names it
+    too; otherwise its problem names which source named which branch. Exit 0
+    when answered — a branch or base that resolves nowhere is an answer, with
+    its problem; 2 on a usage error.
     """
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    settled = default_branch.settled(target_root, base_ref)
+    settled = default_branch.settled(target_root, base_ref, strict=strict)
     _warn_settled(settled)
     document = settled.as_json()
     if as_json:
