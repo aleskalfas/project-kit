@@ -1,8 +1,8 @@
 ---
 rule-set: OPS
 loaded: true
-budget: 2668
-version: 9.0.0
+budget: 2706
+version: 9.1.0
 rules:
   RS-OPS-001:
     status: accepted
@@ -48,10 +48,10 @@ rules:
         anchors: {record: [COR-010]}
   RS-OPS-008:
     status: accepted
-    origin: {date: 2026-11-17, by: "Aleš Kalfas", why: "A destructive operation cannot be undone, so each one waits for the person's own confirmation, given for that operation alone (since the methodology's first release). Removing what an agent made itself, where a check shows nothing is lost, undoes no one's work, and asking before each one stopped the work for a question with nothing at stake. So such a removal needs no confirmation (project-kit#3393)."}
+    origin: {date: 2026-12-02, by: "Aleš Kalfas", why: "A destructive operation cannot be undone, so each one waits for the person's own confirmation, given for that operation alone (since the methodology's first release). Removing what an agent made itself, where a check shows nothing is lost, undoes no one's work, and asking before each one stopped the work for a question with nothing at stake. So such a removal needs no confirmation (project-kit#3393). A kind of removal whose bounds are checks in code may be confirmed once, ahead, by a consent the user gives in the project's configuration, in a change held for them. A word in a session confirms only the removal it names, at the time, and never stands as such a consent (COR-077)."}
     pkit:
       friction:
-        unanchored-because: "A rule about what an agent asks before an operation that cannot be undone; no record or file carries it out."
+        anchors: {record: ["COR-077#7"]}
   RS-OPS-009:
     status: accepted
     origin: {decision: COR-008}
@@ -96,10 +96,10 @@ rules:
         anchors: {record: [COR-007]}
   RS-OPS-016:
     status: accepted
-    origin: {date: 2026-09-28, by: "Aleš Kalfas", why: "Scratch files written outside the repository asked the operator one at a time, so agents keep them in one workspace every profile grants (project-kit#1043)."}
+    origin: {date: 2026-12-02, by: "Aleš Kalfas", why: "Scratch files written outside the repository asked the operator one at a time, so agents keep them in one workspace every profile grants (project-kit#1043). What others wrote leaves only through the backbone's cleanup, for the items the user names at the time, or by a run on a standing consent the user gave in the project's configuration (COR-077)."}
     pkit:
       friction:
-        anchors: {record: [COR-028]}
+        anchors: {record: [COR-028, "COR-077#7", "COR-077#9"]}
   RS-OPS-017:
     status: accepted
     origin: {date: 2026-11-26, by: "Aleš Kalfas", why: "Several open questions at once make the person parse and re-argue them all, so an agent asks one decision at a time, each with its recommendation (project-kit#1648). A guess made alone is worth setting against what happens only while it is the person's own, so a recommendation waits until it is recorded (project-kit#3520)."}
@@ -194,7 +194,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### RS-OPS-008 — Pause and confirm before destructive operations
 
-**Pause and confirm before destructive operations,** such as `git reset --hard`, `git push --force`, `rm -rf`, deleting what others made, dropping tables or killing processes. Each needs the user's explicit confirmation for it alone, even where the task seemed to authorise it. Removing what you made yourself needs none where a check shows nothing is lost: a branch whose tip a merge into the default branch took; that branch's worktree, by an unforced `git worktree remove`, once its agent workspace holds nothing others wrote; a process you started, by its id; or your scratch file, by its path.
+**Pause and confirm before destructive operations,** such as `git reset --hard`, `git push --force`, `rm -rf`, deleting what others made, dropping tables or killing processes. Each needs the user's explicit confirmation for it alone, even where the task seemed to authorise it. Removing what you made yourself needs none where a check shows nothing is lost: a branch whose tip a merge into the default branch took; that branch's worktree, by an unforced `git worktree remove`, once its agent workspace holds nothing others wrote; a process you started, by its id; or your scratch file, by its path. An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs none, for the kinds it consents to and nothing a caller names (COR-077).
 
 ### RS-OPS-009 — Conventional commits, one logical unit each
 
@@ -226,7 +226,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### RS-OPS-016 — Intermediate files stay in the agent workspace
 
-**Keep what you write only to get the work done in the agent workspace,** `.agent-workspace/` at the repository root or, in a worktree, the worktree's own, and nowhere else outside the repository. Write there with the file tools, since a shell redirect into it is judged like any other shell write, and once done remove only what you wrote, with `pkit workspace remove`, never `rm`, since the folder is shared and capabilities keep lasting state under their own names (the permissions README, "The agent workspace"; project-kit#1043).
+**Keep what you write only to get the work done in the agent workspace,** `.agent-workspace/` at the repository root or, in a worktree, the worktree's own, and nowhere else outside the repository. Write there with the file tools, since a shell redirect into it is judged like any other shell write, and once done remove what you wrote with `pkit workspace remove`, never `rm`, and what others wrote only through `pkit workspace clean` (COR-077), since the folder is shared and capabilities keep lasting state under their own names (the permissions README, "The agent workspace"; project-kit#1043).
 
 ## Communicating with the user
 
