@@ -38,6 +38,10 @@ agent's model and effort (#1047). :func:`load_overlay_values` sets those keys
 apart, and ``pkit agents`` reports each agent's effective setting, resolved by
 :mod:`project_kit.agent_policy`.
 
+``pkit agents`` and ``pkit status`` also name each deployed copy out of date with
+the overlay, and each overlay path an agent reads that matches no file, both from
+one call, :func:`agent_findings` (COR-075 point 7, ADR-110 point 5).
+
 The deploy ignores an override for an agent no source ships, and one naming a
 category the agent's definition does not reference. :func:`unknown_overrides`
 finds each from the same resolution, and ``pkit agents`` and the reference
@@ -457,6 +461,214 @@ def undeclared_capability_categories(target_root: Path) -> list[UndeclaredCatego
     return found
 
 
+# --- copies out of date, and paths that match no file (COR-075 point 7) -------
+#
+# Two findings `pkit agents` and `pkit status` both report, from one function,
+# `agent_findings`, which reads the definitions, the overlay and the deployed
+# copies as they stand. It asks no capability's query and starts no process, so
+# `pkit status` can call it as it is. Neither finding fails a command.
+
+#: Where the Claude Code adapter deploys each agent's copy, relative to the root.
+DEPLOYED_AGENTS = Path(".claude") / "agents"
+
+#: The fields through which an agent reads paths: a category named in another
+#: field holds record ids (`reads.records`) or hook names (`needs`, `answers`).
+_PATH_READS = ("reads.paths", "reads.patterns")
+
+#: The field of a write grant. A category any agent names there is one an agent
+#: writes, whose folder may not be written yet, so no path it gives is checked.
+_WRITE_GRANT = "owns"
+
+#: The characters that make an overlay entry a glob, as the lifecycle area's
+#: ownership module reads a glob.
+_GLOB_CHARACTERS = "*?["
+
+#: Why a copy is out of date, where it records no mapping the report can hold
+#: against the overlay.
+BEFORE_STATEMENT = "deployed before the statement of its overlay values"
+UNREADABLE_RECORD = "its record of the overlay's values does not read"
+
+#: Why a path matches no file.
+NO_FILE = "no file or folder"
+DANGLING_LINK = "a link that leads to no file"
+NO_GLOB_MATCH = "a glob no file matches"
+OUTSIDE = "outside the repository"
+
+#: What a person does about each finding.
+STALE_REMEDY = "`pkit sync` writes each again"
+UNMATCHED_REMEDY = f"set each in {OVERLAY_PATH.as_posix()}, or create the file or folder it names"
+
+
+@dataclass(frozen=True)
+class StaleCopy:
+    """A deployed copy out of date with the overlay (COR-075 point 7).
+
+    ``differing`` names each category whose value the overlay now gives
+    otherwise; it is empty where the copy records no mapping that reads, and
+    ``why`` then says so.
+    """
+
+    agent: str
+    differing: tuple[str, ...] = ()
+    why: str = ""
+
+    @property
+    def reason(self) -> str:
+        """Why the copy is out of date, in the words both reports use."""
+        if self.why:
+            return self.why
+        named = ", ".join(f"<{category}>" for category in self.differing)
+        return f"the overlay now gives {named} otherwise than the copy states"
+
+
+@dataclass(frozen=True)
+class UnmatchedPath:
+    """An overlay path an agent reads that matches no file: its category, the
+    path as the overlay writes it, why it matches none, and the agents it
+    reaches, sorted by name."""
+
+    category: str
+    path: str
+    why: str
+    agents: tuple[str, ...]
+
+    @property
+    def phrase(self) -> str:
+        """The path as both reports name it."""
+        return f"{self.path} (<{self.category}>, {self.why}; read by {', '.join(self.agents)})"
+
+
+@dataclass(frozen=True)
+class AgentFindings:
+    """What `pkit agents` and `pkit status` report of the copies and the paths.
+
+    ``unread`` says why the overlay does not read, where it does not; neither
+    finding can then be told, and both lists are empty.
+    """
+
+    stale: tuple[StaleCopy, ...] = ()
+    unmatched: tuple[UnmatchedPath, ...] = ()
+    unread: str | None = None
+
+
+def agent_findings(target_root: Path) -> AgentFindings:
+    """Each deployed copy out of date with the overlay, and each overlay path an
+    agent reads that matches no file, read from the definitions, the overlay and
+    the copies as they stand.
+
+    Raises `agent_definitions.Unreachable`, `agent_overlay_values.Unreachable` and
+    `lifecycle_ownership.Unreachable` where the picker, the reader of overlay
+    values or the rule for comparing a repository path cannot be reached.
+    """
+    reader: Any = agent_overlay_values.load(target_root)
+    try:
+        overlay: Any = agent_overlay_values.read(target_root)
+    except agent_overlay_values.OverlayUnread as exc:
+        return AgentFindings(unread=exc.message)
+    agents = discover_kit_agents(target_root)
+    front_matters = {name: agent_front_matter(src) for name, (_ns, src) in agents.items()}
+    return AgentFindings(
+        stale=tuple(_stale_copies(target_root, reader, overlay, front_matters)),
+        unmatched=tuple(_unmatched_paths(target_root, reader, overlay, front_matters)),
+    )
+
+
+def _stale_copies(
+    target_root: Path, reader: Any, overlay: Any, front_matters: Mapping[str, Any]
+) -> list[StaleCopy]:
+    """Each marked copy of an agent some place ships that is out of date with the
+    overlay, by the reader of overlay values' one test of it, sorted by name. A
+    copy of a name nothing ships is `pkit status`' own finding."""
+    from project_kit import agents as agent_files
+
+    found: list[StaleCopy] = []
+    for name in sorted(front_matters):
+        head = agent_files.deploy_mark_head(target_root / DEPLOYED_AGENTS / f"{name}.md")
+        if head is None:
+            continue
+        payload = agent_files.recorded_overlay_payload(head)
+        recorded: Any = reader.recorded_mapping(payload) if payload is not None else None
+        if not reader.out_of_date(recorded, front_matters[name], overlay, name):
+            continue
+        if payload is None:
+            found.append(StaleCopy(name, why=BEFORE_STATEMENT))
+        elif recorded is None:
+            found.append(StaleCopy(name, why=UNREADABLE_RECORD))
+        else:
+            changed: Any = reader.differing(recorded, overlay, name)
+            found.append(StaleCopy(name, differing=tuple(str(c) for c in changed)))
+    return found
+
+
+def _unmatched_paths(
+    target_root: Path, reader: Any, overlay: Any, front_matters: Mapping[str, Any]
+) -> list[UnmatchedPath]:
+    """Each path the overlay gives a category an agent reads through `reads.paths`
+    or `reads.patterns`, that matches no file, with the agents it reaches. A
+    category any agent writes through `owns` is left out, sorted by category and
+    path."""
+    named = {name: reader.named_categories(fm) for name, fm in front_matters.items()}
+    written = {
+        str(n.category)
+        for categories in named.values()
+        for n in categories
+        if _WRITE_GRANT in n.fields
+    }
+    ownership = lifecycle_ownership.require_ownership(target_root)
+    reached: dict[tuple[str, str], list[str]] = {}
+    why: dict[tuple[str, str], str] = {}
+    for name in sorted(named):
+        for n in named[name]:
+            category = str(n.category)
+            if category in written or not set(_PATH_READS) & set(n.fields):
+                continue
+            for value in overlay.given(name, category).values or ():
+                key = (category, str(value))
+                if key not in why:
+                    missing = _matches_no_file(target_root, ownership, str(value))
+                    why[key] = missing or ""
+                if why[key]:
+                    reached.setdefault(key, []).append(name)
+    return [
+        UnmatchedPath(category, path, why[(category, path)], tuple(agents))
+        for (category, path), agents in sorted(reached.items())
+    ]
+
+
+def _matches_no_file(target_root: Path, ownership: Any, text: str) -> str | None:
+    """Why the overlay path *text* matches no file in the working tree, or None
+    where it matches one: a file or a folder, an empty one included, a link to
+    either, or, for a glob, any file or folder it matches. The path is read by
+    the rule for comparing a repository path, so a trailing slash goes and a
+    path outside the repository matches none."""
+    relative: Any = ownership.repository_path(target_root, text)
+    if relative is None:
+        return OUTSIDE
+    relative = str(relative)
+    try:
+        if any(char in relative for char in _GLOB_CHARACTERS):
+            # A pattern this Python's glob refuses, such as `**` within a name in
+            # some versions, matches no file either.
+            try:
+                return None if next(iter(target_root.glob(relative)), None) else NO_GLOB_MATCH
+            except ValueError:
+                return NO_GLOB_MATCH
+        path = target_root / relative
+        if path.exists():
+            return None
+        return DANGLING_LINK if path.is_symlink() else NO_FILE
+    except OSError:  # a folder the report may not read: nothing it can tell, so no finding
+        return None
+
+
+def unmatched_paths_line(unmatched: Sequence[UnmatchedPath]) -> str:
+    """What `pkit agents` and `pkit status` both say of overlay paths an agent
+    reads that match no file: each with its category, why and the agents that
+    read it, then what to do."""
+    named = "; ".join(u.phrase for u in unmatched)
+    return f"Overlay path(s) an agent reads that match no file: {named}; {UNMATCHED_REMEDY}."
+
+
 # --- a capability's defaults (COR-073, ADR-088 points 3 to 6) ----------------
 #
 # A writer of a default plans each write category against the overlay as it
@@ -767,7 +979,9 @@ def optional_reads_line(undefined: Mapping[str, Sequence[str]]) -> str:
 
 
 def render_status(target_root: Path) -> str:
-    """The `pkit agents` read-view: per-agent deploy readiness + overlay gaps.
+    """The `pkit agents` read-view: per-agent deploy readiness + overlay gaps, then
+    each copy out of date with the overlay and each path an agent reads that
+    matches no file (`agent_findings`).
 
     Where the overlay does not read, each agent's line says it cannot tell, naming
     why, and the rest of the view, which needs a value, is left out (ADR-110 point 1).
@@ -844,6 +1058,35 @@ def render_status(target_root: Path) -> str:
                 "header": "WRITTEN DEFAULTS",
                 "gloss": "still as written; `pkit agents reconcile` shows the move, "
                 "`--write` makes it",
+            }
+        )
+    # Each copy out of date with the overlay, and each path an agent reads that
+    # matches no file (COR-075 point 7): `pkit status` reports both from the same call.
+    findings = agent_findings(target_root)
+    if findings.stale:
+        tables.append(
+            {
+                "rows": [{"copy": f"⚠ {s.agent}", "why": s.reason} for s in findings.stale],
+                "columns": ["copy", "why"],
+                "header": "OUT OF DATE WITH THE OVERLAY",
+                "gloss": f"deployed copies under {DEPLOYED_AGENTS.as_posix()}/; {STALE_REMEDY}",
+            }
+        )
+    if findings.unmatched:
+        tables.append(
+            {
+                "rows": [
+                    {
+                        "path": f"⚠ {u.path}",
+                        "category": f"<{u.category}>",
+                        "why": u.why,
+                        "read by": ", ".join(u.agents),
+                    }
+                    for u in findings.unmatched
+                ],
+                "columns": ["path", "category", "why", "read by"],
+                "header": "PATHS THAT MATCH NO FILE",
+                "gloss": UNMATCHED_REMEDY,
             }
         )
     sections = [cli_render.section(**table) for table in tables]

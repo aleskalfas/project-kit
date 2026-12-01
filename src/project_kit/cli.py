@@ -317,11 +317,23 @@ def agents(ctx: click.Context) -> None:
     else the front matter's, else `inherit`. An `UNKNOWN OVERRIDES` section warns
     of each `overrides:` entry the deploy ignores, naming its key: a block for an
     agent no source ships, or a category the agent's definition does not reference.
-    Deployment itself happens via `pkit sync`; configuration is
-    `.pkit/agents/project/overlay.yaml`.
+    It names each deployed copy out of date with the overlay, and each overlay path
+    an agent reads that matches no file. Deployment itself happens via `pkit sync`;
+    configuration is `.pkit/agents/project/overlay.yaml`. No subcommand = `status`.
     """
     if ctx.invoked_subcommand is not None:
         return
+    _agents_report()
+
+
+@agents.command("status")
+def agents_status() -> None:
+    """The same report as `pkit agents` with no subcommand."""
+    _agents_report()
+
+
+def _agents_report() -> None:
+    """Print the `pkit agents` read-view for the project."""
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
