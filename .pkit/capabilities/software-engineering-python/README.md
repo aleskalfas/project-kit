@@ -18,11 +18,11 @@ This capability brings Python's checks to software-engineering's floor of checks
 
 ## What it holds
 
-The floor's check runs these tools on the Python files a change touches, pyright over the whole program, and on the code fails only on what the change made worse than its base:
+The floor's check runs these tools on the Python files a change touches, pyright over the whole program, and on the code fails only on what the change made worse than its base, save that each touched file must be formatted:
 
 - **ruff**, which lints and formats the code.
 - **pyright**, which checks types in its standard mode.
-- **A counter of its own**, which measures each file's lines, and each function's statements, complexity and parameters.
+- **A counter of its own**, which measures each `.py` file's lines, and each function's statements, complexity and parameters.
 
 Its starting numbers are the ones Python's linters ship as their defaults:
 
@@ -40,6 +40,7 @@ The project may change any number. Each loosening needs its reason.
 ## Its decisions
 
 - [software-engineering-python:DEC-001-python-floor]: the files it covers, its tools, the project's environment, its numbers and how each is counted, how it names a function, its settings, the forms of suppression and where each reason goes.
+
 ## Dependencies
 
 - **The floor's slot, at the version that ships the floor.** The capability's contribution is marked as needing it, so it installs only where the floor's slot is provided.
