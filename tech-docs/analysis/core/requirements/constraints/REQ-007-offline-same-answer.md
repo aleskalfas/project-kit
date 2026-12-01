@@ -29,6 +29,7 @@ pkit:
         - COR-052#6
         - COR-052#8
         - ADR-111#1
+        - ADR-111#3
         - ADR-057#3
         - ADR-057#4
         - COR-055#3
@@ -48,7 +49,7 @@ The fifth use is a command an entry of a [data point](../../glossary.md#term-dat
 
 Nothing holds a running command to the obligations. No layer stops its use of the network, and [ADR-057 point 4](../../../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated) leaves the rest to review, naming no [reviewer](../../glossary.md#term-reviewer--reviewer).
 
-**Imposed by:** [COR-050 point 2](../../../../../.pkit/decisions/core/COR-050-anchors-and-friction.md#2-anchors) lays the three obligations on a command that resolves an [anchor](../../glossary.md#term-anchor--anchor). [COR-052 point 6](../../../../../.pkit/decisions/core/COR-052-slots.md#6-command-fillers-and-failure) lays them on one that fills a [data point](../../glossary.md#term-data-point--data-point). [COR-052 point 8](../../../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs) lays them on a command an entry of a data point names, which the [point](../../glossary.md#term-point--point)'s [provider](../../glossary.md#term-provider--provider) runs.
+**Imposed by:** [COR-050 point 2](../../../../../.pkit/decisions/core/COR-050-anchors-and-friction.md#2-anchors) lays the three obligations on a command that resolves an [anchor](../../glossary.md#term-anchor--anchor). [COR-052 point 6](../../../../../.pkit/decisions/core/COR-052-slots.md#6-command-fillers-and-failure) lays them on one that fills a [data point](../../glossary.md#term-data-point--data-point). [COR-052 point 8](../../../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs) lays them on a command an entry of a data point names, which the data point's [provider](../../glossary.md#term-provider--provider) runs.
 
 [COR-055 point 3](../../../../../.pkit/decisions/core/COR-055-validation.md#3-a-component-joins-by-naming-a-command) runs a command that joins [validation](../../glossary.md#term-validation--validation) under the same limits, and [ADR-058 point 4](../../../../architecture/decisions/ADR-058-validator-registry.md#4-an-installed-component-registers-its-validators-in-package-metadata) asks the same declaration of it. [COR-073 point 3](../../../../../.pkit/decisions/core/COR-073-capability-grant-defaults.md#3-a-capability-may-name-a-default-which-its-own-query-answers) and [ADR-088 point 2](../../../../architecture/decisions/ADR-088-capability-default-write-paths.md#2-the-default-query-prints-one-document-of-paths) run a [capability](../../glossary.md#term-capability--capability)'s query for the default of an [overlay category](../../glossary.md#term-overlay-category--overlay-category) under the same limits.
 

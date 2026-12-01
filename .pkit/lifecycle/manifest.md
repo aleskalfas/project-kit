@@ -40,6 +40,7 @@ pkit:
         - src/project_kit/changesets.py
         - src/project_kit/connections.py
         - src/project_kit/data_points.py
+        - src/project_kit/slot_commands.py
         - src/project_kit/point_questions.py
         - src/project_kit/capability_plans.py
         - src/project_kit/status.py
@@ -49,7 +50,7 @@ pkit:
         - src/project_kit/router.py
         - .pkit/capabilities/living-docs/scripts/validate.py
         - .pkit/capabilities/living-docs/scripts/resolve-source.py
-      record: [COR-010, COR-013, COR-017, COR-019, COR-021, COR-030, COR-031, "COR-033#P7", COR-036, COR-038, COR-041, COR-049, COR-050, COR-051, COR-052, COR-053, "COR-054#2", COR-055, COR-056, COR-061, "COR-062#2", "COR-070#2", COR-073, ADR-009, ADR-050, ADR-056, ADR-057, ADR-058, ADR-059, ADR-065, ADR-066, ADR-076, ADR-088, ADR-040, "ADR-097#2", "ADR-097#3"]
+      record: [COR-010, COR-013, COR-017, COR-019, COR-021, COR-030, COR-031, "COR-033#P7", COR-036, COR-038, COR-041, COR-049, COR-050, COR-051, COR-052, COR-053, "COR-054#2", COR-055, COR-056, COR-061, "COR-062#2", "COR-070#2", COR-073, ADR-009, ADR-050, ADR-056, ADR-057, ADR-058, ADR-059, ADR-065, ADR-066, ADR-076, ADR-088, ADR-040, "ADR-097#2", "ADR-097#3", ADR-111]
 ---
 
 # Manifest schema
@@ -988,8 +989,8 @@ An entry of a `union` or `additive` data point may name a command for the point'
 
 - **The marks.** The schema of an entry carries one annotation, **`x-pkit-entry-command`**, an object with these keys:
   - `command`, `file`, `declaration` and `bound`, each the name of a field of the entry, all four given and no two alike
-  - `project-files`, `true` where the project's entries may name a file, else `false`
-  - `project-id-prefix`, optional: the prefix every id of the project's entries carries, and no capability's entry carries
+  - `project-files`: `true` where the project's entries may name a file, else `false`
+  - `project-id-prefix`: optional, the prefix every id of the project's entries carries, and no capability's entry carries
 
   The schema of an entry is the array's `items`, written there or as a `$ref` to one of the schema's `$defs`. The marks go there and nowhere else, on a `union` or `additive` point only.
 - **The fixed form.** The backbone reads the marks only where the schema of an entry also holds all of these:

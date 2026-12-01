@@ -81,6 +81,7 @@ pkit:
         - src/project_kit/friction_write.py
         - src/project_kit/friction_move.py
         - src/project_kit/connections_config.py
+        - src/project_kit/slot_commands.py
         - src/project_kit/wiring_graph.py
         - src/project_kit/process_graph.py
         - src/project_kit/report.py
@@ -102,7 +103,7 @@ pkit:
         - .pkit/migrations/backbone/2.0.0/002-move-answers-to-files.sh
         - .pkit/adapters/claude-code/deploy-agents.sh
         - .pkit/capabilities/visual-communication/scripts/look.py
-      record: [COR-004, COR-012, COR-029, COR-043, COR-047, COR-048, COR-049, COR-050, COR-051, COR-054, COR-055, COR-061, COR-062, COR-064, "COR-066#2", "COR-066#3", "COR-066#4", COR-068, COR-069, COR-070, COR-073, PRJ-001, PRJ-002, PRJ-003, PRJ-004, PRJ-015, "ADR-009#7", ADR-027, ADR-029, ADR-030, ADR-033, ADR-039, ADR-049, ADR-057, ADR-058, ADR-059, "ADR-060#1", "ADR-060#2", "ADR-060#3", "ADR-060#4", "ADR-060#5", "ADR-060#10", ADR-061, ADR-063, ADR-064, ADR-066, "ADR-068#1", "ADR-068#3", "ADR-068#6", ADR-075, ADR-076, ADR-077, "ADR-079#2", ADR-080, "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7", "ADR-081#8", ADR-083, ADR-088, ADR-090, "ADR-092#8", "COR-013#8", COR-017, COR-031, COR-041, ADR-087, "ADR-092#6", PRJ-016, "ADR-089#1", "ADR-089#3", "ADR-089#6", "ADR-089#7", "ADR-089#8", "ADR-089#9", "ADR-092#2", "ADR-092#3", "ADR-092#7", "ADR-092#9", "ADR-092#4", ADR-040, ADR-097, ADR-094, ADR-098, "ADR-100#9", ADR-103, ADR-102, ADR-052, "evidence:DEC-004"]
+      record: [COR-004, COR-012, COR-029, COR-043, COR-047, COR-048, COR-049, COR-050, COR-051, COR-054, COR-055, COR-061, COR-062, COR-064, "COR-066#2", "COR-066#3", "COR-066#4", COR-068, COR-069, COR-070, COR-073, PRJ-001, PRJ-002, PRJ-003, PRJ-004, PRJ-015, "ADR-009#7", ADR-027, ADR-029, ADR-030, ADR-033, ADR-039, ADR-049, ADR-057, ADR-058, ADR-059, "ADR-060#1", "ADR-060#2", "ADR-060#3", "ADR-060#4", "ADR-060#5", "ADR-060#10", ADR-061, ADR-063, ADR-064, ADR-066, "ADR-068#1", "ADR-068#3", "ADR-068#6", ADR-075, ADR-076, ADR-077, "ADR-079#2", ADR-080, "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7", "ADR-081#8", ADR-083, ADR-088, ADR-090, "ADR-092#8", "COR-013#8", COR-017, COR-031, COR-041, ADR-087, "ADR-092#6", PRJ-016, "ADR-089#1", "ADR-089#3", "ADR-089#6", "ADR-089#7", "ADR-089#8", "ADR-089#9", "ADR-092#2", "ADR-092#3", "ADR-092#7", "ADR-092#9", "ADR-092#4", ADR-040, ADR-097, ADR-094, ADR-098, "ADR-100#9", ADR-103, ADR-102, ADR-052, "COR-052#8", ADR-111, "evidence:DEC-004"]
       artefact:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#an-undefined-category
@@ -148,6 +149,7 @@ pkit:
         - .pkit/lifecycle/upgrade-flow.md#a-release-candidate-only-on-request
         - .pkit/lifecycle/upgrade-flow.md#per-component-upgrade
         - .pkit/lifecycle/manifest.md#a-data-points-question
+        - .pkit/lifecycle/manifest.md#a-command-a-data-points-entry-names
         - .pkit/lifecycle/manifest.md#where-a-capabilitys-manifest-lives
         - .pkit/lifecycle/manifest.md#per-component-manifest-one-per-installed-component
         - .pkit/lifecycle/README.md#the-downgrade-guard-on-capability-refresh
@@ -2311,7 +2313,7 @@ Resolves the data point `<address>` (`<publisher>::<role>:<point>`) exactly as `
 
 Runs the command that the entry `<entry>` of the data point `<address>` names, and prints how the run ended. It is **the backbone's means** by which a point's consumer, the provider that defines it, runs such a command ([COR-052](../decisions/core/COR-052-slots.md) point 8; [ADR-111](../../tech-docs/architecture/decisions/ADR-111-slot-entry-command-means.md)). A consumer's script runs in its own environment and never imports the backbone, so it reaches the means only through this command. The call names the point and the entry's id, never a command, a file or an argument for it.
 
-**Which entries name a command.** The point's companion schema marks, in the schema of an entry, the field that names a command the entry's capability registers, the field that names a file of the project's own, the field that carries the declaration and the field that declares the bound, in seconds. It marks them with one annotation, `x-pkit-entry-command`, which also says whether the project's entries may name a file. The backbone reads the marks only where the schema also requires the fields in one fixed form, so an entry the schema admits always names one command and a bound. The lifecycle reference's manifest schema, "A command a data point's entry names", gives the annotation, the form and the conditions a project's file meets.
+**Which entries name a command.** The point's companion schema marks, in the schema of an entry, the field that names a command the entry's capability registers, the field that names a file of the project's own, the field that carries the declaration and the field that declares the bound, in seconds. It marks them with one annotation, `x-pkit-entry-command`, which also says whether the project's entries may name a file. The backbone reads the marks only where the schema also requires the fields in one fixed form, so an entry the schema admits always names one command and a bound. [The lifecycle reference's manifest schema, "A command a data point's entry names"](../lifecycle/manifest.md#a-command-a-data-points-entry-names), gives the annotation, the form and the conditions a project's file meets.
 
 **What the means does.** In turn:
 
@@ -2339,7 +2341,7 @@ Runs the command that the entry `<entry>` of the data point `<address>` names, a
 - `refusal` — on `refused`, one value from a set, else null: `point-undefined`, `point-unresolved`, `no-command-fields` (the point's schema marks no command), `entry-absent`, `entry-set-aside` and `entry-refused`.
 - `exit_code` — the command's exit code where it ran and exited, else null.
 - `output` — what the command printed on standard output, whole and unparsed, as a string, only where the run `answered`. It is null on every other ending, so a consumer never reads half an answer.
-- `stderr_tail` — the end of what the command wrote on standard error, its last lines, bounded and stripped as a report of any run shows them (the lifecycle reference's manifest schema, "How a registered command is run").
+- `stderr_tail` — the end of what the command wrote on standard error, its last lines, bounded and stripped as a report of any run shows them ([the lifecycle reference's manifest schema, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run)).
 - `why` — a sentence for people saying why the run gave no answer, empty where it answered.
 
 Each set is closed for this version: a reader treats a value it does not know as could not tell, never as `answered`. The consumer dispatches on `ending`, never on `why` nor on the exit code alone, and parses `output` and validates it against the point's schema itself. An ending other than `answered`, and output the schema does not admit, are no answer, never an empty one (COR-052 point 8).

@@ -44,6 +44,7 @@ pkit:
         - "software-engineering:DEC-005#10"
         - "software-engineering:DEC-002#4"
         - COR-052#8
+        - ADR-111
         - COR-070#2
         - COR-070#3
         - COR-017

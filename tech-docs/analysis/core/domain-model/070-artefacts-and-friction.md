@@ -1033,9 +1033,9 @@ Defined in [TERM-query-command](../glossary.md#term-query-command--query-command
 
 **Why:** [Capabilities](../glossary.md#term-capability--capability) supply commands that the [backbone](../glossary.md#term-backbone--backbone)'s engines run, such as one that resolves a kind of [anchor](../glossary.md#term-anchor--anchor) ([ADR-057](../../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md)). A core record sets the contract each keeps (ADR-057).
 
-A query command is a script a [component](../glossary.md#term-component--component) registers whose [answer](../glossary.md#term-answer--answer) the backbone reads. A command that resolves a kind of anchor is one, and so are a command that fills a [data point](../glossary.md#term-data-point--data-point) and a [validator](../glossary.md#term-validator--validator). Its component declares it offline, read-only and deterministic, and the backbone bounds its time.
+A query command is a script a [component](../glossary.md#term-component--component) registers for the backbone to run and read. A command that resolves a kind of anchor is one, and so are a command that fills a [data point](../glossary.md#term-data-point--data-point) and a [validator](../glossary.md#term-validator--validator). Its component declares it offline, read-only and deterministic, and the backbone bounds its time.
 
-One kind has its answer read by a data point's [provider](../glossary.md#term-provider--provider) instead: a command an entry of the [point](../glossary.md#term-point--point) names ([COR-052 point 8](../../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It is one the entry's capability registers, or a file of the [project](../glossary.md#term-project--project)'s own. It keeps the same obligations, and its entry declares its bound.
+In one kind, a data point's [provider](../glossary.md#term-provider--provider) reads the output instead: a command an entry of that data point names ([COR-052 point 8](../../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It is one the entry's capability registers, or a file of the [project](../glossary.md#term-project--project)'s own, which no component registers. It keeps the same obligations, and its entry declares its bound.
 
 **Attributes:**
 
@@ -1049,9 +1049,9 @@ One kind has its answer read by a data point's [provider](../glossary.md#term-pr
 - Its component registers it in its [package metadata](../glossary.md#term-package-metadata--package-metadata) (ADR-057 point 3).
 - The backbone runs it within a time bound of thirty seconds, and stops the whole of what it started past that bound (ADR-057 point 3).
 - An abnormal exit, a timeout or a result the backbone cannot read gives no result, which is never read as an empty one. Each caller then does what its own [decision record](../glossary.md#term-decision-record--decision-record) decides for that case (ADR-057 point 3).
-- A data point's provider runs a command an entry names only through the backbone's means, `pkit connections run`. It asks by the point and the entry's id, never by a command ([ADR-111 point 2](../../../architecture/decisions/ADR-111-slot-entry-command-means.md#2-a-call-is-addressed-by-point-and-entry-never-by-command)).
+- A data point's provider runs a command an entry names only through the backbone's means, `pkit connections run`. It asks by the data point and the entry's id, never by a command ([ADR-111 point 2](../../../architecture/decisions/ADR-111-slot-entry-command-means.md#2-a-call-is-addressed-by-point-and-entry-never-by-command)).
 - The means runs it under the longer of the entry's bound and the one the provider passes. It stops the whole of what the command started past that bound ([ADR-111 point 4](../../../architecture/decisions/ADR-111-slot-entry-command-means.md#4-its-bound-is-the-longer-of-the-entrys-and-the-projects)).
-- The means reports how the run ended, and passes on the command's output only where it answered. The provider checks that output itself ([ADR-111 point 5](../../../architecture/decisions/ADR-111-slot-entry-command-means.md#5-the-envelope-separates-how-the-run-ended-from-what-the-command-printed)).
+- The means reports how the run ended, and passes on the command's output only where the command exited 0 within its bound and printed text. The provider checks that output itself ([ADR-111 point 5](../../../architecture/decisions/ADR-111-slot-entry-command-means.md#5-the-envelope-separates-how-the-run-ended-from-what-the-command-printed)).
 
 **States:** None.
 

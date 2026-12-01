@@ -43,7 +43,7 @@ pkit:
 - a run's own bound is thirty seconds
 - a run inside another has no more than the time its caller has left
 
-A command an entry of a [data point](../../glossary.md#term-data-point--data-point) names has the bound of its entry, or the longer one the [point](../../glossary.md#term-point--point)'s [provider](../../glossary.md#term-provider--provider) passes. The tests in `tests/test_slot_commands.py` find the run of such a command stopped at that bound, with the program it started.
+A command an entry of a [data point](../../glossary.md#term-data-point--data-point) names has the bound of its entry, or the longer one the data point's [provider](../../glossary.md#term-provider--provider) passes. The tests in `tests/test_slot_commands.py` find the run of such a command stopped at that bound, with the program it started.
 
 No test covers a program the command starts outside the command's own group, which the kill does not reach.
 

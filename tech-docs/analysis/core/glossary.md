@@ -1292,7 +1292,7 @@ TERM-query-command:
   name: query command
   noun-forms: [query commands]
   status: active
-  definition: "script a component registers whose answer the backbone reads, such as a validator, declared offline, read-only and deterministic within an enforced time bound"
+  definition: "script, registered by a component or named by a project in a data point's entry, declared offline, read-only and deterministic within an enforced time bound"
   pkit:
     friction:
       anchors:
@@ -3088,9 +3088,9 @@ Explained in [VIEW-artefacts-and-friction](domain-model/070-artefacts-and-fricti
 **Distinctions:**
 
 - **Its uses:** an [anchor](#term-anchor--anchor) kind's resolver, a [data point](#term-data-point--data-point)'s filler, a validator, and the query that gives a capability's default paths ([ADR-057 point 3](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#3-query-commands-declare-the-query-contract-the-engine-that-runs-one-enforces-the-bound-and-reads-the-answer-failing-closed)).
-- **The kind whose answer its provider reads:** a command an entry of a data point names. The [point](#term-point--point)'s [provider](#term-provider--provider) runs it through the [backbone](#term-backbone--backbone), and reads its [answer](#term-answer--answer) itself ([COR-052 point 8](../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It keeps the same obligations, under the bound its entry declares.
+- **The kind its provider reads:** a command an entry of a data point names, one the entry's capability registers or a file of the [project](#term-project--project)'s own. The data point's [provider](#term-provider--provider) runs it through the [backbone](#term-backbone--backbone), and reads its output itself ([COR-052 point 8](../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It keeps the same obligations, under the bound its entry declares.
 - **No answer:** an abnormal exit, a timeout or output that cannot be read. It is never read as empty output (ADR-057 point 3).
-- **What the declaration confines:** nothing. Its obligations are trusted, and a [project](#term-project--project) that needs a boundary confines the command where it runs it ([ADR-057 point 4](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated)).
+- **What the declaration confines:** nothing. Its obligations are trusted, and a project that needs a boundary confines the command where it runs it ([ADR-057 point 4](../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated)).
 
 ## TERM-range — range
 
