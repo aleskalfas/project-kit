@@ -35,7 +35,7 @@ The project may change any number. Each loosening needs its reason.
 ## What a project needs
 
 - **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock. The capability installs nothing, and its checks reach no network.
-- **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing. The counter takes no line: a project changes its numbers in the `[tool.software-engineering-python]` table of its `pyproject.toml`. The `software-engineer` agent adds it in the change it builds, with a `pyproject.toml` and the lock where the project has none.
+- **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing, and the `software-engineer` agent adds each missing line in the change it builds, with a `pyproject.toml` and the lock where the project has none. The counter takes no line: a project changes its numbers in the `[tool.software-engineering-python]` table of its `pyproject.toml`.
 
 ## Its decisions
 
@@ -45,5 +45,5 @@ Cite them as `[software-engineering-python:DEC-NNN-<slug>]`.
 
 ## Dependencies
 
-- **The floor's slot, at the version that ships the floor.** The capability's contribution is marked as needing it, so it installs only where software-engineering provides it.
+- **The floor's slot, at the version that ships the floor.** The capability's contribution is marked as needing it, so it installs only where the floor's slot is provided.
 - **Python** and a project environment, at `.venv` or active in the run. Where the project installs its own package in place, the type check relies on an install by path entry, as uv makes, rather than by an import hook.
