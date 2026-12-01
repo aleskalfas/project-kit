@@ -82,6 +82,7 @@ pkit:
         - src/project_kit/friction_move.py
         - src/project_kit/connections_config.py
         - src/project_kit/slot_commands.py
+        - src/project_kit/data_points.py
         - src/project_kit/wiring_graph.py
         - src/project_kit/process_graph.py
         - src/project_kit/report.py
