@@ -32,7 +32,7 @@ import pytest
 from click.testing import CliRunner
 from ruamel.yaml import YAML
 
-from project_kit import cli, release, session_guard
+from project_kit import cli, pull_request_landing, release, session_guard
 from tests import hosting_fake as fake
 from tests import sessions
 
@@ -53,6 +53,19 @@ def a_sound_release(monkeypatch: pytest.MonkeyPatch) -> None:
     `tests/test_release_landing.py` runs on real repositories, so a test here
     that judges it says so."""
     monkeypatch.setattr(release, "release_pr_problem", lambda pr, repo_root: None)
+
+
+@pytest.fixture(autouse=True)
+def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str]]:
+    """The merged heads the deletion records (ADR-113 point 2), kept here rather than
+    run as git, which the tests that list the clean-up's git commands would count."""
+    recorded: list[tuple[Path, str, str]] = []
+
+    def record(cwd: Path, branch: str, head: str) -> None:
+        recorded.append((cwd, branch, head))
+
+    monkeypatch.setattr(pull_request_landing.merged_heads, "record", record)
+    return recorded
 
 
 # --- check-rollup summarisation --------------------------------------

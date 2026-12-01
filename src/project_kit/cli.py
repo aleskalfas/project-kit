@@ -1772,7 +1772,10 @@ def pull_request_delete_branch(
     one compare-and-delete request; otherwise it is kept, and said why, or
     found gone. The cross-repository guard runs first. Exit 0 when deleted,
     kept or gone; 1 when refused, or when whether it was deleted is not
-    known (unconfirmed); 2 when SHA is not a full commit id.
+    known (unconfirmed); 2 when SHA is not a full commit id. Where the PR
+    reads merged at SHA, the clone records SHA as `refs/pkit/merged/<branch>`,
+    whatever becomes of the branch, so its cleanup can tell the branch's
+    worktree finished; a record git refuses is a warning (ADR-113 point 2).
     """
     expected = pull_request_landing.full_object_id(expect)
     if not expected:
@@ -1803,6 +1806,12 @@ def pull_request_delete_branch(
         )
     else:
         click.echo(f"PR #{number}: {deletion.describe()}")
+    if deletion.record_warning and not as_json:
+        click.echo(
+            f"warning: the merged head was not recorded in this clone ({deletion.record_warning}); "
+            "its worktree waits as one with no record (ADR-113 point 2).",
+            err=True,
+        )
     if deletion.outcome in (pull_request_landing.REFUSED, pull_request_landing.UNCONFIRMED):
         raise SystemExit(1)
 
