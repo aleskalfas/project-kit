@@ -75,7 +75,7 @@ Each finding has a *standing*: **new**, which fails the check, **held**, which t
 
 The floor's check runs the command a bundle's entry names, so the command keeps the obligations core states for a command a slot's entry names, which its bundle declares on it, and the check runs it through the backbone's means (COR-052 point 8). The floor adds:
 
-- **A time bound: the floor's check sets it, the backbone's means enforces it, and an overrun is a failing finding.** The bundle declares in its entry how long one call of its command may run. A project whose code needs longer sets a longer bound for a bundle in the floor's project file (point 8). The floor's check runs each call under that bound, and a call that overruns it is a failing finding (point 6).
+- **A time bound: the bundle declares it, the project may lengthen it through the floor's check, the backbone's means applies the longer and enforces it, and an overrun is a failing finding.** The bundle declares in its entry how long one call of its command may run. A project whose code needs longer sets a longer bound for a bundle in the floor's project file (point 8). The floor's check passes the project's bound with each call, and the means runs it under the longer of that and the entry's (COR-052 point 8). A call that overruns it is a failing finding (point 6).
 - **A tool's cache adds nothing to the obligations.** What a command, or the tooling that runs it, caches for itself is no change to the project (COR-050 point 2), so a bundle's tools may keep their caches, where the project's version control ignores them. No finding depends on what a cache holds.
 
 ### 6. No file passes in silence
