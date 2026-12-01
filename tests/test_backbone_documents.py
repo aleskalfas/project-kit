@@ -44,6 +44,7 @@ from project_kit import friction_since as fs
 from project_kit import loaded_rule_sets as lr
 from project_kit import refs as refs_mod
 from project_kit import rule_set_reading as reading
+from project_kit import slot_commands as sc
 from project_kit.cli import main
 from project_kit.config_at_commit import KeyAtCommit
 from project_kit.validators import Finding, Severity
@@ -485,6 +486,10 @@ DATA_POINT = Contract(
                 "removals[].reason": "str",
                 "removals[].removed_from": "list",
                 "removals[].removed_from[]": "str",
+                "set_aside": "list",
+                "set_aside[]": "object",
+                "set_aside[].id": "str|null",
+                "set_aside[].reason": "str",
                 "fillers": "list",
                 "fillers[]": "object",
                 "fillers[].source": "str",
@@ -562,6 +567,7 @@ def _point(outcome: dp.Outcome, value: Any) -> dp.ResolvedPoint:
         entries=(dp.Entry("one", {"any": ["payload"]}, "living-docs", ("project filler",)),),
         removals=(dp.Removal("two", "not wanted", ("living-docs",)),),
         why="why",
+        set_aside=(dp.SetAside("three", "it names no file"), dp.SetAside(None, "it has no id")),
     )
 
 
@@ -580,6 +586,101 @@ def test_the_data_point_document_holds_its_contract(make_adopter_repo: Any) -> N
             "fillers[].source": (source.value for source in dp.FillerSource),
             "fillers[].state": (state.value for state in dp.FillerState),
             "fillers[].reads[].state": ("history", "settled"),
+        },
+    )
+
+
+# --- `pkit connections run` ------------------------------------------------------------------
+
+ENTRY_RUN = Contract(
+    name="pkit connections run",
+    version=1,
+    forms={
+        "envelope": Form(
+            keys={
+                "schema_version": "int",
+                "point": "str",
+                "entry": "str",
+                "passed_bound": "float|null",
+                "read": "object|null",
+                "read.bound": "int|float",
+                "read.command": "object|null",
+                "read.command.capability": "str",
+                "read.command.reference": "str",
+                "read.file": "str|null",
+                "bound": "object|null",
+                "bound.seconds": "int|float",
+                "bound.source": "str",
+                "ending": "str",
+                "refusal": "str|null",
+                "exit_code": "int|null",
+                "output": "str|null",
+                "stderr_tail": "str",
+                "why": "str",
+            }
+        ),
+    },
+    sets={
+        "ending": frozenset(
+            {"answered", "refused", "not-started", "exited", "overran", "unreadable"}
+        ),
+        "refusal": frozenset(
+            {
+                "point-undefined",
+                "point-unresolved",
+                "no-command-fields",
+                "entry-absent",
+                "entry-set-aside",
+                "entry-refused",
+            }
+        ),
+        "bound.source": frozenset({"entry", "consumer", "caller"}),
+    },
+)
+
+
+def _entry_run(
+    ending: sc.RunEnding, runnable: sc.Runnable | None, passed: float | None, **fields: Any
+) -> sc.EntryRun:
+    return sc.EntryRun(BUNDLES_ADDRESS, "py", passed, ending, "why", runnable=runnable, **fields)
+
+
+BUNDLES_ADDRESS = "pkit::code-checks:bundles"
+
+
+def test_the_entry_run_envelope_holds_its_contract(make_adopter_repo: Any) -> None:
+    make_adopter_repo()
+    refused = invoke("connections", "run", BUNDLES_ADDRESS, "py", stdin="{}")
+    command = sc.Runnable(Path("check.py"), 300, capability="python", command="check")
+    file = sc.Runnable(Path("mine.py"), 1.5, file="checks/mine.py")
+    built = [
+        _entry_run(
+            sc.RunEnding.ANSWERED,
+            command,
+            600.0,
+            bound=600.0,
+            bound_source=sc.BoundSource.CONSUMER,
+            exit_code=0,
+            output="[]",
+        ),
+        _entry_run(
+            sc.RunEnding.EXITED,
+            file,
+            0.5,
+            bound=1.5,
+            bound_source=sc.BoundSource.ENTRY,
+            exit_code=2,
+            stderr_tail="broke",
+        ),
+        _entry_run(sc.RunEnding.REFUSED, None, None, refusal=sc.Refusal.ENTRY_SET_ASIDE),
+    ]
+    check(
+        ENTRY_RUN,
+        {"envelope": [document_of(refused), *(sc.envelope(run) for run in built)]},
+        enumerations={
+            "ending": (ending.value for ending in sc.RunEnding),
+            "refusal": (refusal.value for refusal in sc.Refusal),
+            "bound.source": (source.value for source in sc.BoundSource),
         },
     )
 
@@ -2296,6 +2397,7 @@ PINNED_HERE: Mapping[str, tuple[Contract, ...]] = {
     "decisions check-landing": (CHECK_LANDING,),
     "decisions check-diff": (CHECK_DIFF,),
     "connections resolve": (DATA_POINT,),
+    "connections run": (ENTRY_RUN,),
     "friction since": (FRICTION_SINCE,),
     "friction move-plan": (FRICTION_MOVE_PLAN,),
     "friction prune": (FRICTION_PRUNE,),

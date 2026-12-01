@@ -1,6 +1,6 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:3069329f1da567ceb011e44b85eddfe30cc4734072fc828e0c1327960280f2a7 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:23a6028337d8014b8f5ff29a397dbfae2bd5dc3f4b170fb3e22412d6e6dbdae8 -->
 
 [software-engineering exists so code that agents write follows a project's own conventions, and code is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 
@@ -63,8 +63,8 @@ What the use cases describe and the system does not do yet, each with the record
 - [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3d, decided by `software-engineering:DEC-005#7`, tracked in `#3631`
 - [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3e, decided by `software-engineering:DEC-005#7`, tracked in `#3634`
 - [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3f, decided by `software-engineering:DEC-005#10`, tracked in `#3631`
-- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3g, decided by `software-engineering:DEC-005#6`, tracked in `#3645`
-- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3h, decided by `software-engineering:DEC-005#4`, tracked in `#3645`
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3g, decided by `software-engineering:DEC-005#6`, tracked in `#3631`
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3h, decided by `software-engineering:DEC-005#4`, tracked in `#3631`
 
 ### Diagrams
 

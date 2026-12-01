@@ -2453,6 +2453,78 @@ def connections_resolve(address: str, as_json: bool) -> None:
         raise SystemExit(1)
 
 
+@connections_group.command("run")
+@click.argument("address", metavar="ADDRESS")
+@click.argument("entry_id", metavar="ENTRY")
+@click.option(
+    "--bound",
+    "passed_bound",
+    type=float,
+    default=None,
+    metavar="SECONDS",
+    help="The bound the project sets through the consumer, in seconds. The longer of it and "
+    "the entry's own applies.",
+)
+def connections_run(address: str, entry_id: str, passed_bound: float | None) -> None:
+    """Run the command entry ENTRY of the data point ADDRESS names, and print how it
+    ended (COR-052 point 8).
+
+    The backbone's means by which a slot's consumer runs the command an entry
+    names: one a capability registers, or a file of the project's own. Asked
+    by the point and the entry, never by a command, it resolves the point,
+    refuses an entry validation reports, and runs the command offline-marked,
+    with `--json` alone, no base override, the consumer's input — one JSON
+    document, read from standard input — on its standard input, and the longer
+    of the entry's bound and `--bound`, its whole process group stopped on
+    overrun. While it runs, a line naming the run, then what the command
+    writes on standard error, appear on standard error. Prints one JSON
+    envelope: how the run ended, and what the command printed, as text, only
+    where it answered; the consumer validates it. Exit 0 when the run
+    answered; 1 otherwise; 2 on a usage error, with no envelope.
+    """
+    import json
+
+    from project_kit import backbone_schemas, slot_commands
+
+    if backbone_schemas.filler_subpath(address) is None:
+        raise click.BadParameter(
+            f"{address!r} is not a point address: `<publisher>::<role>:<point>`, each part "
+            "a lowercase word.",
+            param_hint="ADDRESS",
+        )
+    if passed_bound is not None:
+        problem = slot_commands.bound_problem(passed_bound)
+        if problem is not None:
+            raise click.BadParameter(problem, param_hint="--bound")
+    if sys.stdin.isatty():
+        raise click.UsageError(
+            "the input is read from standard input: pipe one JSON document in, such as "
+            "`echo '{}' | pkit connections run ...`."
+        )
+    data = sys.stdin.buffer.read()
+    problem = slot_commands.input_problem(data)
+    if problem is not None:
+        raise click.UsageError(problem)
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+
+    def say(line: str) -> None:
+        click.echo(line, err=True)
+
+    try:
+        with _stops_on_signal():
+            run = slot_commands.run_entry(
+                target_root, address, entry_id, data, passed_bound=passed_bound, say=say
+            )
+    except _AskedToStop as stopped:
+        sys.exit(128 + stopped.signum)
+    click.echo(
+        json.dumps(slot_commands.envelope(run), indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    sys.exit(run.exit_code_of_means)
+
+
 @main.group("friction")
 def friction() -> None:
     """Anchors and friction (COR-050): the reading commands — the checks, the

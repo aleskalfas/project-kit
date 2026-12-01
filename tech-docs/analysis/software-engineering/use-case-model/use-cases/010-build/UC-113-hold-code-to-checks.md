@@ -23,10 +23,10 @@ shortfalls:
     issue: "#3631"
     record: software-engineering:DEC-005#10
   - at: "3g"
-    issue: "#3645"
+    issue: "#3631"
     record: software-engineering:DEC-005#6
   - at: "3h"
-    issue: "#3645"
+    issue: "#3631"
     record: software-engineering:DEC-005#4
 pkit:
   friction:
@@ -44,6 +44,7 @@ pkit:
         - "software-engineering:DEC-005#10"
         - "software-engineering:DEC-002#4"
         - COR-052#8
+        - ADR-111
         - COR-070#2
         - COR-070#3
         - COR-017
@@ -122,12 +123,12 @@ pkit:
 - **3g.** On the path of 3b, a language's checks give no answer: their command crashes, or runs past its time bound. A missing tool is not this case but 3c's. The code checks fail, and name the language's checks that gave no answer ([DEC-005 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)). The use case ends.
 
 > [!WARNING]
-> **Not built yet:** the backbone runs no command a language's capability names, so nothing bounds it or reads its missing answer. DEC-005 point 6 decides that no answer fails the code checks, and #3645 tracks the backbone's part.
+> **Not built yet:** no command runs a language's checks, so nothing reads their missing answer. The backbone's means would run them under their time bound. DEC-005 point 6 decides that no answer fails the code checks, and #3631 tracks it.
 
 - **3h.** On the path of 3b, the project added a check of its own: a script in its repository. The project names it among its own entries for the code checks, not in the file of its exclusions. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
 
 > [!WARNING]
-> **Not built yet:** the backbone runs no script a project's file names for the code checks. DEC-005 point 4 decides that a project may add such a check, and #3645 tracks the backbone's part.
+> **Not built yet:** the code checks run no script a project's file names. The backbone's means would run it. DEC-005 point 4 decides that a project may add such a check, and #3631 tracks it.
 
 - **4a.** The project does not run its full suite on each change before the change lands. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
 
