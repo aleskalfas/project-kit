@@ -1,7 +1,7 @@
 ---
 id: DEC-088
 title: The views of an issue and of a pull request show their comments, a page at a time
-status: proposed
+status: accepted
 date: 2026-11-29
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
