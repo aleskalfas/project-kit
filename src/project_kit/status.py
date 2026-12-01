@@ -977,6 +977,9 @@ def _data_point_lines(point: ResolvedPoint) -> list[str]:
             f"from {', '.join(removal.removed_from)}" if removal.removed_from else "matched nothing"
         )
         lines.append(f"{_LIST_INDENT}{'removed':<8} {removal.id} — {removal.reason} ({source})")
+    for aside in point.set_aside:
+        entry = aside.id if aside.id is not None else "(no id)"
+        lines.append(f"{_LIST_INDENT}{'set aside':<8} {entry} — {aside.reason}")
     for filler in point.fillers:
         how = filler.label
         if filler.query_contract is not None:
