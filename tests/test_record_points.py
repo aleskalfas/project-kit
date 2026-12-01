@@ -608,3 +608,90 @@ def test_a_list_points_words_are_those_of_the_heading_it_becomes() -> None:
     point = headed.point("1")
     assert point is not None
     assert headed.point_words(point) == words[0]
+
+
+# --- a record's names (COR-067 point 2, COR-076 point 2; ADR-112 point 2) -------------------
+
+_NAMES = (
+    "nothing-to-carry-out:\n"
+    '  "1": "It decides a principle."\n'
+    "deferred-builds:\n"
+    '  "2": "once measurements show the same reads repeating"\n'
+    "overturns:\n"
+    '  - "PRJ-004#3"\n'
+    "takes-up:\n"
+    "  - alpha:DEC-007#D2\n"
+)
+
+
+def test_a_records_names_are_read_from_its_front_matter() -> None:
+    read = rp.read_points(_record("### 1. One\n\nOne.\n\n### 2. Two\n\nTwo.\n", extra=_NAMES))
+    names = read.names
+    assert names.nothing_to_carry_out == {"1": "It decides a principle."}
+    assert names.deferred_builds == {"2": "once measurements show the same reads repeating"}
+    assert names.overturns == ("PRJ-004#3",)
+    assert names.takes_up == ("alpha:DEC-007#D2",)
+    assert names.others == (("overturns", "PRJ-004#3"), ("takes-up", "alpha:DEC-007#D2"))
+    assert names.whole is None
+    assert names.problems == ()
+    assert read.is_live("1") and not read.is_live("3")
+
+
+def test_a_record_with_no_names_names_nothing() -> None:
+    assert rp.read_points(_record("### 1. One\n\nOne.\n")).names == rp.Names()
+
+
+def test_an_id_written_as_a_number_reads_as_its_digits_and_one_sentence_names_the_whole() -> None:
+    read = rp.read_points(
+        _record("One choice.\n", extra="nothing-to-carry-out: It decides a principle.\n")
+    )
+    assert read.names.whole == "It decides a principle."
+    numbered = rp.read_points(_record("### 1. One\n", extra='deferred-builds:\n  1: "once X"\n'))
+    assert numbered.names.deferred_builds == {"1": "once X"}
+
+
+@pytest.mark.parametrize(
+    ("extra", "problem"),
+    [
+        ("deferred-builds: once X\n", ("deferred-builds", None, "is not a mapping")),
+        ("nothing-to-carry-out: [1]\n", ("nothing-to-carry-out", None, "or one sentence")),
+        ('nothing-to-carry-out: ""\n', ("nothing-to-carry-out", None, "with no sentence")),
+        ("overturns: PRJ-001#2\n", ("overturns", None, "is not a list")),
+        ('deferred-builds:\n  "six": "once X"\n', ("deferred-builds", "six", "no point id")),
+        ('deferred-builds:\n  "6": ""\n', ("deferred-builds", "6", "gives no sentence")),
+        ("takes-up: [PRJ-001]\n", ("takes-up", "PRJ-001", "a record's id alone")),
+        ("takes-up: [PRJ-001-a#2]\n", ("takes-up", "PRJ-001-a#2", "no record's point")),
+        ("takes-up: [alpha:DEC-001-slug#2]\n", ("takes-up", "alpha:DEC-001-slug#2", "no record")),
+        ("overturns: [3]\n", ("overturns", "3", "no record's point")),
+        ("overturns: [PRJ-001#2, PRJ-001#2]\n", ("overturns", "PRJ-001#2", "written twice")),
+    ],
+)
+def test_a_name_out_of_shape_is_read_as_nothing_and_named(
+    extra: str, problem: tuple[str, str | None, str]
+) -> None:
+    """Each fail of shape ADR-112 point 2 gives. A name with no start is kept, its start
+    `None`, so a missing start hides no build (ADR-112 point 4)."""
+    names = rp.read_points(_record("### 1. One\n", extra=extra)).names
+    assert [(p.field, p.entry) for p in names.problems] == [problem[:2]]
+    assert problem[2] in names.problems[0].why
+    assert names.nothing_to_carry_out == {} and names.whole is None
+    assert names.deferred_builds == ({"6": None} if problem[1] == "6" else {})
+    assert names.overturns == (("PRJ-001#2",) if "twice" in problem[2] else ())
+    assert names.takes_up == ()
+
+
+def test_a_names_entries_are_given_as_written_for_the_numbering_check() -> None:
+    extra = 'deferred-builds:\n  "2": "once X"\n  "six": 7\noverturns: [PRJ-004#3, 5]\n'
+    entries = rp.read_points(_record("### 1. One\n", extra=extra)).name_entries()
+    assert entries == {
+        "deferred-builds": {"2": "once X", "six": "7"},
+        "overturns": {"PRJ-004#3": "", "5": ""},
+    }
+    whole = rp.read_points(_record("One.\n", extra="nothing-to-carry-out: Why.\n"))
+    assert whole.name_entries() == {"nothing-to-carry-out": {None: "Why."}}
+
+
+def test_split_named_reads_another_records_point() -> None:
+    assert rp.split_named("PRJ-004#3") == ("PRJ-004", "3")
+    assert rp.split_named("alpha:DEC-007#D2") == ("alpha:DEC-007", "D2")
+    assert rp.split_named("PRJ-004") is None

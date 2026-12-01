@@ -59,6 +59,14 @@ holds it, and this module calls nothing of the friction engine.
   the numbering check finds a point under another id (COR-058 point 8).
   `id_series` splits an id into its series and its number, which count apart
   (COR-058 point 3).
+- `RecordPoints.names` gives a record's names (`Names`), the four fields of its
+  front matter that say what kind of commitment a point makes (COR-067 point 2,
+  COR-076 point 2), each read against the shape ADR-112 point 2 gives it: an
+  entry out of shape is read as nothing and named in `Names.problems`, for
+  validation to fail on. `RecordPoints.name_entries` gives every entry of those
+  fields as written, out of shape or not, which the numbering check compares to
+  list a name's edit. No other module reads a name's value from front matter
+  (ADR-057 point 2).
 
 An anchor may name one point, and what the point stands on is the
 anchors-and-friction record's (COR-050 points 2 and 5, as COR-058 point 10
@@ -91,6 +99,21 @@ from project_kit.line_breaks import universal_newlines
 #: The front-matter field that lists a record's retired ids with their successors.
 RETIRED_POINTS_KEY = "retired-points"
 
+#: The fields that name a record's own points: those that need nothing to carry them out,
+#: each with why (COR-067 point 2), and its deferred builds, each with its start (COR-076
+#: point 2). Each is keyed by the point's id (ADR-112 point 2).
+NOTHING_TO_CARRY_OUT_KEY = "nothing-to-carry-out"
+DEFERRED_BUILDS_KEY = "deferred-builds"
+
+#: The fields that name other records' points: those this record overturns whole
+#: (COR-067 point 2), and the deferred builds it takes up (COR-076 point 4). Each is a
+#: list of points, written as an anchor names one (ADR-112 point 2).
+OVERTURNS_KEY = "overturns"
+TAKES_UP_KEY = "takes-up"
+
+#: The four fields of a record's names, in the order the specification gives them.
+NAME_FIELDS = (NOTHING_TO_CARRY_OUT_KEY, DEFERRED_BUILDS_KEY, OVERTURNS_KEY, TAKES_UP_KEY)
+
 #: The title that marks a stub, so no live point takes it (COR-058 point 1).
 STUB_TITLE = "Retired"
 
@@ -116,6 +139,14 @@ _OPENS_WITH_ID = re.compile(r"^(?:\d|[A-Za-z]+\d+(?!\w))")
 
 # A point id, as `retired-points` names one: a number, or a label.
 _POINT_ID = re.compile(r"^(?:\d+|[A-Za-z]+\d+)$")
+
+# Another record's point, as a name of it is written (ADR-112 points 1 and 2): a core,
+# project or architecture record's id, or a capability's record by its capability and its
+# id without its slug; then `#` and a point id. `record` alone matches a record's id
+# written without a point.
+_NAMED_RECORD = r"(?:COR|PRJ|ADR)-\d+|[a-z][a-z0-9-]*[a-z0-9]:DEC-\d+"
+_NAMED_POINT = re.compile(rf"^(?P<record>{_NAMED_RECORD})#(?P<point>\d+|[A-Za-z]+\d+)$")
+_NAMED_RECORD_ALONE = re.compile(rf"^(?:{_NAMED_RECORD})$")
 
 # A point id's series and number. Numbers and each series of labels count apart
 # (COR-058 point 3); a number's series is the empty prefix.
@@ -280,6 +311,67 @@ class AnchoredPoint:
 
 
 @dataclass(frozen=True)
+class NameProblem:
+    """What of one name field is out of the shape ADR-112 point 2 gives it.
+
+    - `field`: the field, one of `NAME_FIELDS`.
+    - `entry`: the entry it is on, a key or a value as written, or `None` where
+      the field as a whole is out of shape.
+    - `why`: what is wrong, as a clause a finding can quote.
+    """
+
+    field: str
+    entry: str | None
+    why: str
+
+
+@dataclass(frozen=True)
+class Names:
+    """A record's names: what kind of commitment each of its points makes, and which
+    points of other records it overturns or takes up (COR-067 point 2, COR-076 points
+    2 and 4), as `read_points` reads them from its front matter (ADR-112 point 2).
+
+    - `nothing_to_carry_out`: each of its own points that needs nothing to carry it
+      out, by id, with why.
+    - `whole`: the sentence that names the record as needing nothing whole, where
+      `nothing-to-carry-out` is one sentence in place of a mapping, else `None`.
+    - `deferred_builds`: each of its deferred builds, by id, with its start. A key
+      that is a point id with no start is kept, its start `None`, so a missing
+      start hides no build (ADR-112 point 4).
+    - `overturns` and `takes_up`: other records' points, each as written, such as
+      `PRJ-001#4`, in written order.
+    - `problems`: what of the fields is out of shape. A field of the wrong type is
+      read as nothing, and an entry out of shape too, the field's other entries
+      still read.
+
+    Whether a name keys a live point, and whether it names a point of the record
+    itself, are read where the record's id and the other records are known.
+    """
+
+    nothing_to_carry_out: Mapping[str, str] = field(default_factory=dict[str, str])
+    whole: str | None = None
+    deferred_builds: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
+    overturns: tuple[str, ...] = ()
+    takes_up: tuple[str, ...] = ()
+    problems: tuple[NameProblem, ...] = ()
+
+    @property
+    def others(self) -> tuple[tuple[str, str], ...]:
+        """Each name of another record's point, as `(field, point)`, `overturns` first."""
+        return (
+            *((OVERTURNS_KEY, point) for point in self.overturns),
+            *((TAKES_UP_KEY, point) for point in self.takes_up),
+        )
+
+
+def split_named(point: str) -> tuple[str, str] | None:
+    """A name of another record's point as its record and its point id: `("PRJ-001", "4")`
+    for `PRJ-001#4`, or `None` where it is not in that form (ADR-112 point 1)."""
+    found = _NAMED_POINT.match(point)
+    return (found.group("record"), found.group("point")) if found else None
+
+
+@dataclass(frozen=True)
 class RecordPoints:
     """One record's points, as `read_points` reads them.
 
@@ -301,6 +393,7 @@ class RecordPoints:
     - `body_line`: the line of the record's file its body opens on
       (`document_parts.body_first_line`), from which a point's lines are
       counted (`span`).
+    - `names`: its names, read from its front matter (`Names`).
     """
 
     body: Body
@@ -315,11 +408,40 @@ class RecordPoints:
     list_points: tuple[ListPoint, ...] = ()
     front_matter_problem: str | None = None
     body_line: int = 1
+    names: Names = field(default_factory=Names)
 
     @property
     def in_list_form(self) -> bool:
         """Whether its points are written as a list, not yet converted to headings."""
         return bool(self.list_points)
+
+    def is_live(self, point_id: str) -> bool:
+        """Whether a live point with a heading has the id `point_id`, one or several: what
+        a name of a point needs to find (COR-067 point 2). A retired id, an id no point
+        holds and any number of a record in list form are no live point."""
+        return any(point.id == point_id for point in self.points)
+
+    def name_entries(self) -> dict[str, dict[str | None, str]]:
+        """Every entry of each name field the record writes, as written, whether in
+        shape or not, so that the numbering check lists any edit to one (ADR-112 point 3).
+
+        A mapping gives each key with its value; a list gives each value, with `""`;
+        anything else is one entry under `None`, as one sentence naming the record whole
+        is. A value that is not text is written out as JSON, so a reformatted one is no
+        change."""
+        entries: dict[str, dict[str | None, str]] = {}
+        for key in NAME_FIELDS:
+            if key not in self.front_matter:
+                continue
+            value = self.front_matter[key]
+            if isinstance(value, Mapping):
+                written = cast("Mapping[Any, Any]", value)
+                entries[key] = {str(k): _as_text(v) for k, v in written.items()}
+            elif isinstance(value, list):
+                entries[key] = {_as_text(item): "" for item in cast("list[Any]", value)}
+            else:
+                entries[key] = {None: _as_text(value)}
+        return entries
 
     def point(self, point_id: str) -> PointHeading | None:
         """The live point `point_id` names, the first when two share it, or `None`."""
@@ -469,6 +591,7 @@ def read_points(text: str) -> RecordPoints:
     body = Body.read(body_text)
     body_line = body_first_line(text, body_text)
     retired, retired_problems = _retired(front_matter.get(RETIRED_POINTS_KEY))
+    names = read_names(front_matter)
     decision = _decision(body)
     if decision is None:
         return RecordPoints(
@@ -479,6 +602,7 @@ def read_points(text: str) -> RecordPoints:
             retired_problems=retired_problems,
             front_matter_problem=problem,
             body_line=body_line,
+            names=names,
         )
     inside = _headings_inside(body, decision)
     level = next((h.level for _index, h in inside if _point_id(h.title) is not None), None)
@@ -510,6 +634,7 @@ def read_points(text: str) -> RecordPoints:
         list_points=() if headed else _list_points(body, decision),
         front_matter_problem=problem,
         body_line=body_line,
+        names=names,
     )
 
 
@@ -644,6 +769,94 @@ def _retired(value: Any) -> tuple[dict[str, tuple[str, ...]], tuple[str, ...]]:
             )
         retired[retired_id] = ids
     return retired, tuple(problems)
+
+
+def read_names(front_matter: Mapping[str, Any]) -> Names:
+    """A record's names, read from its front matter against the shape ADR-112 point 2
+    gives them (`Names`). A field the record does not write names nothing."""
+    problems: list[NameProblem] = []
+    nothing, whole = _own_names(
+        NOTHING_TO_CARRY_OUT_KEY, front_matter.get(NOTHING_TO_CARRY_OUT_KEY), problems
+    )
+    deferred, _whole = _own_names(
+        DEFERRED_BUILDS_KEY, front_matter.get(DEFERRED_BUILDS_KEY), problems
+    )
+    return Names(
+        nothing_to_carry_out={key: why for key, why in nothing.items() if why is not None},
+        whole=whole,
+        deferred_builds=deferred,
+        overturns=_other_names(OVERTURNS_KEY, front_matter.get(OVERTURNS_KEY), problems),
+        takes_up=_other_names(TAKES_UP_KEY, front_matter.get(TAKES_UP_KEY), problems),
+        problems=tuple(problems),
+    )
+
+
+def _own_names(
+    key: str, value: Any, problems: list[NameProblem]
+) -> tuple[dict[str, str | None], str | None]:
+    """The entries of a field that names the record's own points, each id with its
+    sentence, and the one sentence that names the record whole where the field allows it.
+
+    An id written as a number reads as its digits. An entry whose key is no point id is
+    read as nothing. One whose sentence is missing or empty is kept with `None`, which
+    the caller reads as it needs, and is named a problem either way."""
+    if value is None:
+        return {}, None
+    whole_allowed = key == NOTHING_TO_CARRY_OUT_KEY
+    if isinstance(value, str) and whole_allowed:
+        if value.strip():
+            return {}, value
+        problems.append(NameProblem(key, None, "names the record whole with no sentence"))
+        return {}, None
+    if not isinstance(value, Mapping):
+        shape = "a mapping of point ids to sentences" + (
+            ", or one sentence" if whole_allowed else ""
+        )
+        problems.append(NameProblem(key, None, f"is not {shape}"))
+        return {}, None
+    entries: dict[str, str | None] = {}
+    for written, sentence in cast("Mapping[Any, Any]", value).items():
+        point_id = str(written)
+        if isinstance(written, bool) or not _POINT_ID.match(point_id):
+            problems.append(NameProblem(key, point_id, "is no point id"))
+            continue
+        if not isinstance(sentence, str) or not sentence.strip():
+            problems.append(NameProblem(key, point_id, "gives no sentence"))
+            entries[point_id] = None
+            continue
+        entries[point_id] = sentence
+    return entries, None
+
+
+def _other_names(key: str, value: Any, problems: list[NameProblem]) -> tuple[str, ...]:
+    """The points of other records a field names, each in the form of `PRJ-001#4`, in
+    written order. A value in another form, a record's id alone among them, is read as
+    nothing, and so is a value written twice after its first."""
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        problems.append(NameProblem(key, None, "is not a list of points"))
+        return ()
+    named: list[str] = []
+    for item in cast("list[Any]", value):
+        written = _as_text(item)
+        if not isinstance(item, str) or not _NAMED_POINT.match(item):
+            alone = isinstance(item, str) and _NAMED_RECORD_ALONE.match(item)
+            why = "names a record's id alone, not a point" if alone else "is no record's point"
+            problems.append(NameProblem(key, written, why))
+            continue
+        if item in named:
+            problems.append(NameProblem(key, written, "is written twice"))
+            continue
+        named.append(item)
+    return tuple(named)
+
+
+def _as_text(value: Any) -> str:
+    """A value of a name field as text: a string as written, anything else as JSON."""
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
 
 
 def _is_id(item: Any) -> bool:
