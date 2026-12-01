@@ -1,7 +1,7 @@
 ---
 id: ADR-112
 title: Where marks and a record's names are written, and the two commands that read them
-status: proposed
+status: accepted
 date: 2026-12-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
