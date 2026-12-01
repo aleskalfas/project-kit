@@ -3,7 +3,6 @@ and the revision-narration warning (#862)."""
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +13,7 @@ from project_kit import decisions_validate, lifecycle_ownership
 from project_kit.cli import main
 from project_kit.validators import Finding, Severity
 from tests.adopter_repo import MakeAdopterRepo
+from tests.adr_folders import NAMES_NONE, UNTOLD, leave_untold, name_adr_folder
 from tests.shipped_rule_sets import shipped_rules, without_shipped_rule_sets
 
 
@@ -162,40 +162,8 @@ def test_readme_in_decisions_dir_is_skipped(project: Path) -> None:
 # --- ADR id-space ------------------------------------------------------
 
 
-REPO = Path(__file__).resolve().parents[1]
-
-#: The reader of overlay values, and the ownership module holding the rule the ADR
-#: folder is compared by (ADR-110 point 1), relative to a project root.
-READER = Path(".pkit/agents/overlay_values.py")
-OWNERSHIP = Path(".pkit/lifecycle/ownership.py")
-
-
-def _name_adr_folder(
-    project: Path,
-    *,
-    overlay: str = "adr-records:\n  - docs/architecture/decisions/\n",
-    modules: tuple[Path, ...] = (READER, OWNERSHIP),
-) -> Path:
-    """Write *overlay* as the agents overlay, make the folder it names, stage *modules* as
-    sync copies them, and return the folder. The tree is made the methodology's source,
-    so the ownership module reads no record as a synced copy, as a tree without it
-    reads none."""
-    path = project / ".pkit" / "agents" / "project" / "overlay.yaml"
-    path.parent.mkdir(parents=True)
-    path.write_text(overlay, encoding="utf-8")
-    for module in modules:
-        (project / module).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(REPO / module, project / module)
-    package = project / "src" / "project_kit" / "__init__.py"
-    package.parent.mkdir(parents=True)
-    package.write_text("", encoding="utf-8")
-    adr_dir = project / "docs" / "architecture" / "decisions"
-    adr_dir.mkdir(parents=True)
-    return adr_dir
-
-
 def test_adr_duplicates_detected_via_overlay(project: Path) -> None:
-    adr_dir = _name_adr_folder(project)
+    adr_dir = name_adr_folder(project)
     _write_record(adr_dir / "ADR-001-a.md", "ADR-001")
     _write_record(adr_dir / "ADR-001-b.md", "ADR-001")
 
@@ -205,28 +173,16 @@ def test_adr_duplicates_detected_via_overlay(project: Path) -> None:
     assert [i.location for i in report.issues] == ["adr :: ADR-001"]
 
 
-@pytest.mark.parametrize(
-    ("overlay", "modules", "location"),
-    [
-        pytest.param(None, (OWNERSHIP,), READER.as_posix(), id="no-reader"),
-        pytest.param(None, (READER,), OWNERSHIP.as_posix(), id="no-path-rule"),
-        pytest.param(
-            "adr-records:\n  - docs/architecture/decisions/\nadr-records:\n  - docs/other/\n",
-            (READER, OWNERSHIP),
-            ".pkit/agents/project/overlay.yaml",
-            id="overlay-does-not-read",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
 def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
-    project: Path, overlay: str | None, modules: tuple[Path, ...], location: str
+    project: Path, way: str, location: str
 ) -> None:
     """Where the tree cannot reach the reader of overlay values or the rule for comparing
     a repository path, or the overlay does not read, the check says it cannot tell which
     records the ADR id-space holds, rather than checking none in silence (ADR-110
     point 1)."""
-    written = {"overlay": overlay} if overlay is not None else {}
-    adr_dir = _name_adr_folder(project, modules=modules, **written)
+    adr_dir = name_adr_folder(project)
+    leave_untold(project, way)
     _write_record(adr_dir / "ADR-001-a.md", "ADR-001")
     _write_record(adr_dir / "ADR-001-b.md", "ADR-001")
 
@@ -242,7 +198,7 @@ def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
 def test_an_overlay_naming_no_adr_folder_is_no_issue(project: Path) -> None:
     """An overlay the reader reads, naming no ADR folder, leaves the id-space empty: the
     project has no ADR, which is no issue."""
-    _name_adr_folder(project, overlay="code-paths:\n  - src/\n")
+    name_adr_folder(project, overlay=NAMES_NONE)
     assert decisions_validate.adr_folder_untold(project) is None
     assert decisions_validate.validate_decision_ids(project).is_clean
 
@@ -501,7 +457,7 @@ def test_the_excerpt_quotes_the_line_as_written() -> None:
 def test_narration_names_the_record_and_line_in_every_id_space(project: Path) -> None:
     body = "## Decision\n\n## Amendment (2026-08-09)\n"
     _write_record(project / ".pkit" / "decisions" / "core" / "COR-001-a.md", "COR-001", body)
-    adr_dir = _name_adr_folder(project)
+    adr_dir = name_adr_folder(project)
     _write_record(adr_dir / "ADR-001-a.md", "ADR-001", body)
     cap = _make_capability(project, "alpha")
     _write_record(cap / "DEC-001-a.md", "DEC-001", body)

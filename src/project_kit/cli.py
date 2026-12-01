@@ -6766,11 +6766,13 @@ def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
     anchor matches the path, the narrowest first, with the records it rests on. A path
     under `friction.exclude` is one no path anchor stands on. A path no anchor reaches
     lists nothing, which is no sign that no record governs it. Read-only. Exit 0 when
-    answered, whatever it found; 1 outside a project or when the configuration cannot be
-    read; 2 on a usage error, such as a folder or a path outside the repository."""
+    answered, whatever it found; 1 outside a project, when the configuration cannot be
+    read, or when which folder holds the ADR records cannot be told; 2 on a usage error,
+    such as a folder or a path outside the repository."""
     import json
 
     from project_kit import friction_discovery, path_records, validators
+    from project_kit.decisions import AdrFolderUntold
 
     target_root = find_target_root()
     if target_root is None:
@@ -6782,7 +6784,13 @@ def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
     problem = friction_discovery.unreadable_configuration(target_root)
     if problem is not None:
         raise click.ClickException(f"{problem}; `pkit validate` reports it.")
-    answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    try:
+        answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    except AdrFolderUntold as untold:
+        raise click.ClickException(
+            f"{untold.message}; so which ADRs each path leads to cannot be told, and no "
+            "answer is given."
+        ) from untold
     if as_json:
         click.echo(json.dumps(answer.as_json(), indent=2, ensure_ascii=False))
         return
@@ -6812,18 +6820,23 @@ def refs_rename(old: str, new: str, dry_run: bool) -> None:
 
 @refs.command("rot")
 def refs_rot() -> None:
-    """List references to superseded records, dropped scratchpads, or missing files."""
+    """List references to superseded records, dropped scratchpads, or missing files.
+    Where which folder holds the ADR records cannot be told, it says so first, naming
+    why, since no citation of an ADR is then checked."""
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     artifacts = refs_mod.load_artifacts(target_root)
-    issues = refs_mod.find_rot(target_root, artifacts)
+    found = refs_mod.find_rot(target_root, artifacts)
+    issues = [issue for issue in found if issue.kind != refs_mod.ADR_FOLDER]
     lines = [
         cli_render.style(
             "title", "Reference rot — superseded records, dropped scratchpads, missing files"
         ),
         "",
     ]
+    for untold in (issue for issue in found if issue.kind == refs_mod.ADR_FOLDER):
+        lines += [f"  {untold.location}", f"    → {untold.diagnosis}", ""]
     if not issues:
         lines.append("  no rotten references found.")
         click.echo("\n".join(lines) + "\n", nl=False)

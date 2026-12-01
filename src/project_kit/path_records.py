@@ -29,6 +29,10 @@ and anchors of a kind a capability registers, are not followed.
 
 The project's own records come first, then those it receives by sync, as `pkit refs
 lookup --json` tells them (`decisions_validate.synced_record_test`).
+
+Where which folder the overlay names for the ADR records cannot be told, no answer is
+given, and the refusal names why (`decisions.AdrFolderUntold`; ADR-110 point 1): an
+answer would leave out each ADR an anchor names, and each ADR file, in silence.
 """
 
 from __future__ import annotations
@@ -39,7 +43,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from project_kit import cli_render, document_parts, friction_check, refs
+from project_kit import cli_render, decisions, document_parts, friction_check, refs
 from project_kit import friction_discovery as fd
 from project_kit.decisions_validate import discover_decision_records, synced_record_test
 from project_kit.record_points import id_series, split_anchor, successors_phrase
@@ -209,7 +213,11 @@ def repository_path(target_root: Path, given: str, cwd: Path) -> str:
 
 def records_for(target_root: Path, paths: Sequence[str]) -> Answer:
     """The ties of accepted records to each repository-relative path, in the order the
-    paths are given (the module's docstring says how)."""
+    paths are given (the module's docstring says how).
+
+    Raises `decisions.AdrFolderUntold` where which folder the overlay names for the ADR
+    records cannot be told, since an answer would then leave out every ADR in silence."""
+    decisions.adr_records_dir_or_none(target_root)
     discovery = fd.discover_artefacts(target_root)
     artefacts = [a for a in discovery.artefacts if not a.received]
     records = _Records(target_root)
