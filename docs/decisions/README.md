@@ -13,7 +13,7 @@ pkit:
         - .pkit/skills/core/decision-author.md
         - .pkit/agents/core/architect.md
         - .pkit/rules/core.md
-      record: [COR-001, COR-012, COR-025, "COR-049#5", COR-058, "COR-064#6", COR-065, COR-066, COR-067, COR-068]
+      record: [COR-001, COR-012, COR-025, "COR-049#5", COR-058, "COR-064#6", COR-065, COR-066, COR-067, COR-068, "COR-076#2", "COR-076#6"]
       artefact:
         - ACT-developer
         - ACT-merge-authoriser
@@ -199,6 +199,7 @@ author: Doc Examples <doc-examples@example.invalid>
 - **Your architecture records' folder:** where your project names none, the first `pkit new decision adr` derives `architecture/decisions/` under your internal documentation root, and records it ([the CLI reference, `new decision`](../../.pkit/cli/README.md#new-decision-namespace-slug---yes)).
 - **Its body:** write the title, then the context, the decision, the rationale and the implications. The title states the decision, and a short summary in plain words opens the record ([the reference, "Writing a record"](../../.pkit/decisions/README.md#writing-a-record)).
 - **Its points:** give each part of the decision a heading of its own, `### 1. Title`, whose number it keeps for good. A decision of one part has no points, so delete the stamped heading before the record first lands ([the reference, "Adding a record"](../../.pkit/decisions/README.md#adding-a-record)).
+- **A part built later:** a point may commit to build a part only once something outside your planned work happens. Name that point in the record's front matter, under `deferred-builds`, with what starts it ([the reference, "Writing a record"](../../.pkit/decisions/README.md#writing-a-record)). Say point 4 builds a cache once measurements show the same reads repeating: the field holds `"4": "once measurements show the same reads repeating"`.
 - **With your agent:** ask it to "use the decision-author skill to record that we squash-merge every pull request". The skill picks the namespace with you, stamps the record and drafts its body.
 - **How agents find it:** a record is cited, not loaded into each session. An agent reads it where a rule or a skill cites it, or where an anchor ties it to the files a change touches. Before a change, an agent runs `pkit refs records-for` on those files (core rule 22, and [the reference, "Finding the records a path leads to"](../../.pkit/decisions/README.md#finding-the-records-a-path-leads-to)).
 
@@ -208,7 +209,7 @@ Before you push, fetch the default branch:
 git fetch origin
 ```
 
-Then run `pkit decisions validate`, which checks each record's id and points ([the reference, "Checking a record's points"](../../.pkit/decisions/README.md#checking-a-records-points)). Then run `pkit decisions check-diff`, which compares your change with the default branch where your branch left it, and with what landed there since. Below, another change lands an accepted record on the default branch, under the number your branch took:
+Then run `pkit decisions validate`, which checks each record's id, points and names ([the reference, "Checking a record's points"](../../.pkit/decisions/README.md#checking-a-records-points)). Then run `pkit decisions check-diff`, which compares your change with the default branch where your branch left it, and with what landed there since. Below, another change lands an accepted record on the default branch, under the number your branch took:
 
 ```console
 $ git switch -qc squash-merge
@@ -313,7 +314,7 @@ $ pkit decisions validate
   1 warning(s) of revision narration, which do not fail the check (.pkit/decisions/README.md, "Refining an accepted record"):
     .pkit/decisions/project/PRJ-001-squash-merge.md:30
       → amendment heading "## Amendment (2026-11-02)" — a record states what is true; git history is its change log.
-  0 error(s) and 1 warning(s) on records' points (COR-058 point 7):
+  0 error(s) and 1 warning(s) on records' points and names (COR-058 point 7, COR-067 point 2, COR-076 point 6):
     warning  .pkit/decisions/project/PRJ-001-squash-merge.md#2
       → the ids skip `2`: no point holds it, and `retired-points` does not retire it. A dropped point keeps its id in `retired-points`, with a stub where it was (COR-058 points 3 and 4).
 ```
