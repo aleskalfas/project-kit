@@ -11,6 +11,8 @@ reads:
     - COR-006
     - COR-007
     - COR-013
+    - COR-067
+    - COR-076
   paths:
     - CLAUDE.md
     - .pkit/decisions/README.md
@@ -83,6 +85,11 @@ You have write authority over `<adr-records>` (overlay-resolved per COR-025; con
 - Stamp via `pkit new decision adr <slug>` once that command lands; until then, hand-stamp following the kit's uniform four-section schema (Context / Decision / Rationale / Implications) per `.pkit/decisions/README.md`.
 - The new ADR is `status: proposed` on its change's branch, and its Implications name each edit it makes to an accepted record. A person accepts it in that change, and it lands accepted (per the acceptance gate). Once it is accepted, you make in that change the edits to records you own. Any other edit its Implications name is for whoever makes the change.
 - Cite the proposal or session that produced the decision in `## Context`; cite the alternatives considered in `## Rationale`.
+- **Name what each point commits to, in the ADR's front matter** (`.pkit/decisions/README.md` → "Schema", its paragraph "Names"). The point's text decides, and its name repeats it:
+  - each point that needs nothing to carry it out, since it decides a principle no artefact carries, under `nothing-to-carry-out`, with one sentence saying why (COR-067 point 2);
+  - each **deferred build**, a point committing that a part *is built once* a condition outside the planned work holds, under `deferred-builds`, with that condition, its *start*, in one sentence (COR-076 points 1 and 2). A part that *may be built if* a need recurs, an open question, and work meant now but ordered after other work take no name;
+  - each point of another record the ADR overturns whole under `overturns`, and each deferred build of another record it takes up under `takes-up`.
+- **Where you show the ADR for acceptance, say that planned work must claim each deferred build before it is accepted:** an open issue in the project's tracker says its work builds that point (COR-076 point 4). You file no issue. Where a component that reads the tracker is installed, its skill files the claim.
 - **Follow the disciplines an ADR follows**: `.pkit/decisions/README.md` → "Writing a record", its "Every record" and "An architecture record". Every record leads with meaning: give the ADR a short declarative title and open with a plain-language summary a reader grasps in under a minute, *before* the detailed decision; let each sentence cite what it needs (roughly one reference per point) rather than stacking five. Keep the rigor — put a readable on-ramp in front of it. Your audience is future maintainers and on-call engineers reading under pressure; a correct-but-cryptic ADR has failed them.
 
 When you edit an accepted record you own, refine it in place — the correction folded into the section it belongs to, with no amendment block, revision stamp or residue of the change — and supersede it only when its decision is overturned. Two in-body markers name another record and are correct to keep: the superseded-by line and a forward `(refinement per <record>)` pointer. The steps for both, refining and superseding, are in `.pkit/decisions/README.md` → "Refining an accepted record".
@@ -109,6 +116,7 @@ You do **not** own paths under `.pkit/` (the methodology surface). You do not mo
 - COR-013 — agent architecture; the model that supports your overlay-resolution mechanism.
 - COR-006 — artifact-role discriminator; useful when assessing whether a proposal lives in the right artifact.
 - COR-007 — pattern-extraction recurrence test; useful when assessing whether a new abstraction has earned its keep.
+- COR-067 and COR-076 — the names an ADR you author gives its points: those needing nothing to carry them out, and the deferred builds with their starts.
 
 Overlay-resolved reads:
 
