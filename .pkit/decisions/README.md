@@ -21,7 +21,7 @@ pkit:
         - src/project_kit/validate.py
         - .pkit/skills/core/decision-author.md
         - .pkit/agents/core/architect.md
-      record: [COR-001, COR-002, COR-003, COR-012, COR-014, COR-019, COR-025, COR-041, COR-046, "COR-050#1", "COR-050#2", "COR-050#7", COR-051, COR-053, COR-055, COR-058, "COR-059#3", "COR-063#5", "COR-064#6", COR-065, COR-066, "COR-067#2", COR-068, "COR-076#2", "COR-076#4", "COR-076#6", "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7", "ADR-112#2", "ADR-112#3", "ADR-112#4"]
+      record: [COR-001, COR-002, COR-003, COR-012, COR-014, COR-019, COR-025, COR-041, COR-046, "COR-050#1", "COR-050#2", "COR-050#7", COR-051, COR-053, COR-055, COR-058, "COR-059#3", "COR-063#5", "COR-064#6", COR-065, COR-066, "COR-067#2", COR-068, "COR-076#1", "COR-076#2", "COR-076#3", "COR-076#4", "COR-076#6", "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7", "ADR-112#2", "ADR-112#3", "ADR-112#4"]
       artefact:
         - RS-OPS-019
         - RS-LDOC-003
@@ -516,7 +516,7 @@ pkit decisions check-diff [--base <ref>] [--head <rev>] [--json]
   - a record the change removes, or moves where no record at the head pairs with it
   - nothing for a record proposed at the branch point, or one the change adds
 - **`--head <rev>`** reads the records of that commit from git objects, instead of the working tree's. Where the ADR folder is, and which records the project receives by sync, come from the working tree either way. **`--json`** prints the findings and the list as one document, for a command that shows the list, such as a landing command.
-  - **A record's names** are under their own key, `names`, each with its `field`, its `entry` and its `change`. The entry is `null` for the one sentence that names a record whole.
+  - `accepted_changes[].names`: a record's names, each as `{field, entry, change}`. `entry` is `null` for the one sentence that names a record whole.
 - **Two changes that take one number:** the first to land keeps it. The other moves its point, or its record, to the next unused number, which the finding names.
   - **No clash:** a point the default branch holds under that id with the change's very text is the change's own work landed, such as a parent branch's. So is a record the default branch holds at the change's own path.
   - **A parent's point edited since** fails, and merging the default branch in clears it.
