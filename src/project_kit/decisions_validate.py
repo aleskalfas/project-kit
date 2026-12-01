@@ -112,14 +112,13 @@ from pathlib import Path, PurePosixPath
 import click
 
 from project_kit import (
-    agent_overlay_values,
     cli_render,
+    decisions,
     document_parts,
     lifecycle_ownership,
     record_points,
     rule_sets,
 )
-from project_kit.decisions import OVERLAY_RELPATH, resolve_adr_records_dir
 from project_kit.validators import Finding, Outcome, Severity
 
 # Frontmatter `id:` line, e.g. `id: COR-001`. Captures prefix + number so the
@@ -380,26 +379,14 @@ def adr_folder_untold(target_root: Path) -> DecisionIssue | None:
     overlay does not read. A part that reads `adr_folder`'s `None` as no folder asks
     here, so that it says it cannot tell rather than checking no ADR in silence.
     """
-    try:
-        resolve_adr_records_dir(target_root)
-    except agent_overlay_values.Unreachable as exc:
-        where = (Path(".pkit") / agent_overlay_values.READER).as_posix()
-        return _untold(where, exc)
-    except lifecycle_ownership.Unreachable as exc:
-        return _untold(lifecycle_ownership.OWNERSHIP_MODULE.as_posix(), exc)
-    except agent_overlay_values.OverlayUnread as exc:
-        return _untold(OVERLAY_RELPATH, exc)
-    except click.ClickException:
-        return None  # the overlay names no folder to scan: no ADR here
-    return None
-
-
-def _untold(location: str, exc: click.ClickException) -> DecisionIssue:
+    untold = decisions.adr_folder_untold(target_root)
+    if untold is None:
+        return None
     return DecisionIssue(
-        location=location,
+        location=untold.location,
         message=(
             "cannot tell which records the ADR id-space holds, so none of them is "
-            f"checked: {exc.message}"
+            f"checked: {untold.why}"
         ),
     )
 
@@ -1104,15 +1091,14 @@ def _filename_consistency_issues(record: DecisionRecord, target_root: Path) -> l
 def _resolve_adr_dir_best_effort(target_root: Path) -> Path | None:
     """Resolve the ADR-records directory, or None if the overlay isn't set up.
 
-    Reuses `decisions.resolve_adr_records_dir` (the same resolver
-    `pkit new decision adr` uses) but swallows its refusals: a missing or
-    unconfigured overlay simply means "no ADRs to scan here", which is a
-    legitimate state for this check (unlike for stamping a new ADR). A folder
-    that cannot be told is None here too; `adr_folder_untold` says so.
+    Reuses `decisions.adr_records_dir_or_none` (on the resolver `pkit new decision
+    adr` uses): a missing or unconfigured overlay simply means "no ADRs to scan
+    here", which is a legitimate state for this check (unlike for stamping a new
+    ADR). A folder that cannot be told is None here too; `adr_folder_untold` says so.
     """
     try:
-        return resolve_adr_records_dir(target_root)
-    except click.ClickException:
+        return decisions.adr_records_dir_or_none(target_root)
+    except decisions.AdrFolderUntold:
         return None
 
 
