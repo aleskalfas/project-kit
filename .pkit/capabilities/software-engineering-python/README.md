@@ -18,7 +18,7 @@ This capability brings Python's checks to software-engineering's floor of checks
 
 ## What it holds
 
-The floor's check runs these tools on the Python files a change touches, and fails only on what the change made worse than its base:
+The floor's check runs these tools on the Python files a change touches, pyright over the whole program, and on the code fails only on what the change made worse than its base:
 
 - **ruff**, which lints and formats the code.
 - **pyright**, which checks types in its standard mode.
@@ -40,9 +40,6 @@ The project may change any number. Each loosening needs its reason.
 ## Its decisions
 
 - [software-engineering-python:DEC-001-python-floor]: the files it covers, its tools, the project's environment, its numbers and how each is counted, how it names a function, its settings, the forms of suppression and where each reason goes.
-
-Cite them as `[software-engineering-python:DEC-NNN-<slug>]`.
-
 ## Dependencies
 
 - **The floor's slot, at the version that ships the floor.** The capability's contribution is marked as needing it, so it installs only where the floor's slot is provided.
