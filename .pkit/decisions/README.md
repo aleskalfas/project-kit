@@ -157,9 +157,9 @@ nothing-to-carry-out:  # optional — each point that needs nothing to carry it 
 deferred-builds:     # optional — each point built later, with what starts it
   "3": "once measurements show the same reads repeating"
 overturns:           # optional — each point of another record this one overturns whole
-  - "PRJ-NNN#4"
+  - "PRJ-007#4"
 takes-up:            # optional — each deferred build of another record this one takes up
-  - "PRJ-NNN#6"
+  - "PRJ-009#6"
 ---
 
 ## Context
