@@ -154,6 +154,27 @@ def test_the_repository_base_document_holds_its_contract(
 
 _LANDING_KINDS = frozenset({"record", "rule", "rule-set-file"})
 _POINT_CHANGES = frozenset({"added", "altered", "retired", "removed"})
+_NAME_CHANGES = frozenset({"added", "altered", "removed"})
+_NAME_FIELDS = frozenset({"nothing-to-carry-out", "deferred-builds", "overturns", "takes-up"})
+
+#: A record's names changed in each way the numbering check tells, on each field.
+_NAMES = (
+    numbering.NameChange("nothing-to-carry-out", None, "altered"),
+    numbering.NameChange("deferred-builds", "2", "added"),
+    numbering.NameChange("overturns", "PRJ-009#1", "removed"),
+    numbering.NameChange("takes-up", "PRJ-008#2", "added"),
+)
+
+
+def _names_keys(prefix: str) -> dict[str, str]:
+    """A record's names as the numbering check gives them."""
+    return {
+        f"{prefix}.names": "list",
+        f"{prefix}.names[]": "object",
+        f"{prefix}.names[].field": "str",
+        f"{prefix}.names[].entry": "str|null",
+        f"{prefix}.names[].change": "str",
+    }
 
 
 def _proposal_keys(prefix: str) -> dict[str, str]:
@@ -196,6 +217,7 @@ def _edits_keys(prefix: str, *, null: bool) -> dict[str, str]:
         f"{prefix}.shared_text": "bool",
         f"{prefix}.other_text": "bool",
         f"{prefix}.list_form": "bool",
+        **_names_keys(prefix),
     }
 
 
@@ -266,6 +288,10 @@ CHECK_LANDING = Contract(
         "default_branch_proposals[].kind": _LANDING_KINDS,
         "accepted[].commits[].edits_since.points[].change": _POINT_CHANGES,
         "accepted_on_base[].edits.points[].change": _POINT_CHANGES,
+        "accepted[].commits[].edits_since.names[].change": _NAME_CHANGES,
+        "accepted_on_base[].edits.names[].change": _NAME_CHANGES,
+        "accepted[].commits[].edits_since.names[].field": _NAME_FIELDS,
+        "accepted_on_base[].edits.names[].field": _NAME_FIELDS,
     },
 )
 
@@ -297,6 +323,7 @@ def _landing(source: str) -> dict[str, Any]:
         ),
         fields=("status",),
         shared=True,
+        names=_NAMES,
     )
     rule_edits = landing.RuleEdits(fields=("status",), text=True)
     work = landing.Work("w" * 40, "a commit", ("docs/a.md",))
@@ -396,12 +423,15 @@ CHECK_DIFF = Contract(
                 "accepted_changes[].other_text": "bool",
                 "accepted_changes[].list_form": "bool",
                 "accepted_changes[].removed": "bool",
+                **_names_keys("accepted_changes[]"),
             }
         )
     },
     sets={
         "findings[].severity": frozenset({"error", "warning"}),
         "accepted_changes[].points[].change": _POINT_CHANGES,
+        "accepted_changes[].names[].change": _NAME_CHANGES,
+        "accepted_changes[].names[].field": _NAME_FIELDS,
     },
 )
 
@@ -420,6 +450,7 @@ def _numbering_report() -> dict[str, Any]:
         shared=True,
         other=True,
         list_form=True,
+        names=_NAMES,
     )
     report = numbering.Report(
         "main",
@@ -1266,6 +1297,10 @@ FRICTION_ARTEFACTS = Contract(
                 "artefacts[].anchors": "object",
                 "artefacts[].anchors{}": "list",
                 "artefacts[].anchors{}[]": "str",
+                "artefacts[].marks": "object",
+                "artefacts[].marks{}": "object",
+                "artefacts[].marks{}{}": "list",
+                "artefacts[].marks{}{}[]": "str",
                 "artefacts[].unanchored_because": "str|null",
                 "artefacts[].fields": "object",
                 **{f"artefacts[].{key}": kind for key, kind in _SPAN.items()},
@@ -1338,7 +1373,16 @@ FRICTION_ARTEFACTS = Contract(
         "artefacts[].kind": frozenset({"document", "entry"}),
         "held[].skipped.reason": _HELD_SKIPS,
     },
-    data=frozenset({"types", "unplaced", "unplaced{}", "artefacts[].anchors"}),
+    data=frozenset(
+        {
+            "types",
+            "unplaced",
+            "unplaced{}",
+            "artefacts[].anchors",
+            "artefacts[].marks",
+            "artefacts[].marks{}",
+        }
+    ),
     payloads=frozenset({"files[].fields", "artefacts[].fields", "held_files[].fields"}),
 )
 
@@ -1401,6 +1445,11 @@ def _artefacts_states(repo: AdopterRepo) -> Iterator[dict[str, Any]]:
                 "version: 1.0.0\n", "version: 1.0.0\nscope: [notes/**]\n"
             ),
             "notes/broken.md": "---\ntitle: [unclosed\n---\n\n# Broken\n",
+            "notes/marked.md": (
+                "---\nid: marked\npkit:\n  friction:\n"
+                "    anchors: {path: [src/cli.py], record: ['COR-050#1']}\n"
+                "    marks: {'COR-050#1': {path: [src/cli.py]}, COR-050: {}}\n---\n\nMarked.\n"
+            ),
         }
     )
     yield fd.artefacts_document(repo.root)
@@ -1566,6 +1615,20 @@ FRICTION_CHECK = Contract(
                 "history.shallow": "bool",
                 "history.cut": "list",
                 "history.cut[]": "str",
+                "marks": "list",
+                "marks[]": "object",
+                "marks[].artefact": "str",
+                "marks[].location": "str",
+                "marks[].point": "str",
+                "marks[].change": "str",
+                "marks[].anchors": "object|null",
+                "marks[].anchors{}": "list",
+                "marks[].anchors{}[]": "str",
+                "marks[].before": "object|null",
+                "marks[].before{}": "list",
+                "marks[].before{}[]": "str",
+                "marks[].fails": "list",
+                "marks[].fails[]": "str",
             }
         ),
         "refusal": Form(
@@ -1597,7 +1660,9 @@ FRICTION_CHECK = Contract(
         "written:status": frozenset({"stands", "bump", "edited", "written-back"}),
         "written:outcome": frozenset({"updated", "unchanged", "deferred"}),
         "refused.kind": frozenset({"resolver-elsewhere"}),
+        "marks[].change": frozenset({"added", "removed", "changed", "unchanged"}),
     },
+    data=frozenset({"marks[].anchors", "marks[].before"}),
 )
 
 
@@ -1623,7 +1688,7 @@ def _written(answer: str, status: fc.AnswerStatus, **revisit: Any) -> fc.Written
 def _change_check() -> dict[str, Any]:
     """A change check holding every key: a finding of each kind, each kind of answer the
     change writes in each status, an answer moved, revalidations answered apart at the
-    base's tip, and a history cut."""
+    base's tip, a history cut, and a mark listed in each change."""
     anchor = fd.Anchor("path", "src/**")
     written = [
         _written(answer, status)
@@ -1668,6 +1733,18 @@ def _change_check() -> dict[str, Any]:
         shallow=True,
         cut=("docs/guide.md",),
         moved=(_written("updated", fc.AnswerStatus.STANDS),),
+        marks=tuple(
+            fc.ListedMark(
+                "guide",
+                "docs/guide.md",
+                "PRJ-002#3",
+                change,
+                {"path": ("src/**",)},
+                {"path": ("src/**",)},
+                ("it names the path anchor 'lib/**', which the artefact does not hold",),
+            )
+            for change in fc.MarkChange
+        ),
         apart_at_tip=(
             fc.ApartAtTip(
                 "guide",

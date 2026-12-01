@@ -86,6 +86,18 @@ record neither holds nor retires are errors. A duplicate id, a gap in the
 ids and a misspelt point heading are warnings. Of the front matter, only the
 field's shape is read, so a project's own fields pass.
 
+**A record's names are checked too** (`check_points` and `point_findings`, COR-067
+point 2, COR-076 point 6, ADR-112 points 2 and 4), over the same records. A name
+out of the shape ADR-112 point 2 gives it fails, and so does one of another
+record's point that names a point of the record itself. A name for a point the
+record, or the record it names, does not hold as a live point is a warning, and
+so are a point named both a deferred build and needing nothing, the whole record
+named as needing nothing where its points have headings, a point taken up that
+its record does not name as a deferred build, and a record of the project's own
+that is unsettled (`record_standing`). The other records a name points to are
+read whether or not they arrive as synced copies, since a name means the same
+wherever its record is kept.
+
 **A citation of a point is held to its record too** (`point_citation_findings`,
 COR-058 point 1), over the same records. A citation in a record that names a point
 its record neither holds nor retires — `DEC-035 D6` where DEC-035 numbers its points,
@@ -117,6 +129,7 @@ from project_kit import (
     document_parts,
     lifecycle_ownership,
     record_points,
+    record_standing,
     rule_sets,
 )
 from project_kit.validators import Finding, Outcome, Severity
@@ -573,26 +586,39 @@ def point_citation_findings(target_root: Path) -> tuple[DecisionIssue, ...]:
 
 
 def point_findings(target_root: Path) -> tuple[Finding, ...]:
-    """Every record's points, retired points and stubs, held to COR-058 point 7.
+    """Every record's points, retired points and stubs, held to COR-058 point 7, and its
+    names, held to COR-067 point 2 and COR-076 point 6.
 
     The records read are those `revision_narration` reads: a synced copy and a
-    superseded record are left out, as the point says. Each record's findings
-    come from `check_points`, its errors then its warnings, records in the
-    order the id pass finds them.
+    superseded record are left out, as the points say. Each record's findings
+    come from `check_points`, then from what its names find in the other records
+    (`_name_references`), its errors then its warnings, records in the order the
+    id pass finds them. Every record is read once, synced copies among them, for
+    the names to be held to and for each record's standing (`record_standing`).
     """
+    held = _HeldRecords.read(target_root)
     found: list[Finding] = []
     for rel, text in _refined_records(target_root):
-        found.extend(check_points(rel, text))
+        points = held.at(rel) or record_points.read_points(text)
+        own = held.key_of(rel)
+        checked = _check_read(rel, text, points, own)
+        checked += _name_references(rel, points, own, held)
+        found += [finding for finding in checked if finding.severity.fails]
+        found += [finding for finding in checked if not finding.severity.fails]
     return tuple(found)
 
 
-def check_points(rel: str, text: str) -> list[Finding]:
-    """One record's points, retired points and stubs (COR-058 point 7), at `rel`.
+def check_points(rel: str, text: str, *, own: str | None = None) -> list[Finding]:
+    """One record's points, retired points and stubs (COR-058 point 7), and the shape of
+    its names (COR-067 point 2, COR-076 point 6), at `rel`. `own` is the record's id as
+    a name writes it, such as `PRJ-001`, where known, so that a name of the record's own
+    point among other records' is found.
 
     The record is read once, by `record_points.read_points`, and each stub is held
     to its entry by `record_points.hold_stubs`. Every finding names the file and
     the id: `<rel>#<id>`, or `<rel>:/retired-points` for the field's shape, its
-    message naming the entry's id when it is on one entry. Errors come first:
+    message naming the entry's id when it is on one entry. A finding on a name is
+    at `<rel>:/<field>`, its message naming the entry. Errors come first:
 
     - a malformed `retired-points`: a field that cannot be read, or is not a
       mapping, is one error, and nothing that rests on the retired ids is
@@ -603,14 +629,29 @@ def check_points(rel: str, text: str) -> list[Finding]:
     - a successor the record neither holds nor retires, and a retired id named
       as its own successor
 
+    - a name field that cannot be read, since the front matter does not parse; a
+      name field of the wrong type; an entry whose key is no point id or that
+      gives no sentence; a name of another record's point in another form, one
+      written twice, and one that names a point of the record itself
+      (ADR-112 point 2)
+
     Then the warnings, which never fail: a duplicate id, a gap in the ids
     counting retired ones, and a heading in the Decision that opens with a
-    number or a label in a form a point's heading refuses. Only the field's
-    shape is read of the front matter, so a project's own fields pass. A record
-    in list form has no point heading and no stub, so it fails nothing unless it
-    writes `retired-points`.
+    number or a label in a form a point's heading refuses. Of its names: one
+    keyed by an id that is no live point of the record, a point named both a
+    deferred build and needing nothing, and the whole record named as needing
+    nothing where its points have headings. Only the fields' shape is read of
+    the front matter, so a project's own fields pass. A record in list form has
+    no point heading and no stub, so it fails nothing unless it writes
+    `retired-points` or a name out of shape.
     """
-    points = record_points.read_points(text)
+    return _check_read(rel, text, record_points.read_points(text), own)
+
+
+def _check_read(
+    rel: str, text: str, points: record_points.RecordPoints, own: str | None
+) -> list[Finding]:
+    """`check_points` of a record already read."""
     at = _LineOf(document_parts.body_first_line(text, points.body.text), points.body.text)
     unreadable = _unreadable_retired_points(rel, text, points)
     errors: list[Finding] = []
@@ -623,6 +664,9 @@ def check_points(rel: str, text: str) -> list[Finding]:
         errors += _live_points_on_retired_ids(rel, points, at)
         errors += _foreign_successors(rel, points)
         warnings += _gaps(rel, points)
+    errors += _unreadable_names(rel, text, points)
+    errors += _names_out_of_shape(rel, points, own)
+    warnings += _own_names(rel, points)
     return [*errors, *warnings]
 
 
@@ -670,6 +714,221 @@ def _unreadable_retired_points(
         f"`{record_points.RETIRED_POINTS_KEY}` cannot be read: {why}. Nothing that rests on "
         f"the retired ids is checked until it can (COR-058 point 4).",
     )
+
+
+# --- a record's names (COR-067 point 2, COR-076 point 6, ADR-112 point 2) -------------
+
+_NAMES_RULE = "COR-067 point 2, COR-076 point 6 and ADR-112 point 2"
+
+
+def _name_key_line(key: str) -> re.Pattern[str]:
+    """A name field written as a key of the front matter, quoted or not."""
+    return re.compile(rf"""^["']?{re.escape(key)}["']?[ \t]*:""", re.MULTILINE)
+
+
+_NAME_KEY_LINES = {key: _name_key_line(key) for key in record_points.NAME_FIELDS}
+
+
+def _unreadable_names(rel: str, text: str, points: record_points.RecordPoints) -> Iterator[Finding]:
+    """One error for each name field the record writes when its front matter does not
+    parse, so a name nothing can read still fails."""
+    if points.front_matter_problem is None:
+        return
+    front_matter, _body = document_parts.split_front_matter(text)
+    if front_matter is None:
+        return
+    for key, line in _NAME_KEY_LINES.items():
+        if line.search(front_matter):
+            yield Finding(
+                f"{rel}:/{key}",
+                f"`{key}` cannot be read: the front matter does not parse "
+                f"({points.front_matter_problem}). It names nothing until it can "
+                f"({_NAMES_RULE}).",
+            )
+
+
+def _names_out_of_shape(
+    rel: str, points: record_points.RecordPoints, own: str | None
+) -> Iterator[Finding]:
+    """Each name out of shape, as `record_points.read_names` finds it, and each name of
+    another record's point that names a point of the record itself."""
+    for problem in points.names.problems:
+        entry = "" if problem.entry is None else f"`{problem.entry}` in "
+        yield Finding(
+            f"{rel}:/{problem.field}",
+            f"{entry}`{problem.field}` {problem.why}, so it names nothing. "
+            f"{_NAME_SHAPES[problem.field]} ({_NAMES_RULE}).",
+        )
+    if own is None:
+        return
+    for key, point in points.names.others:
+        named = record_points.split_named(point)
+        if named is not None and named[0] == own:
+            yield Finding(
+                f"{rel}:/{key}",
+                f"`{point}` in `{key}` names a point of the record itself. `{key}` names "
+                f"other records' points; a record's own point is named by "
+                f"`{record_points.NOTHING_TO_CARRY_OUT_KEY}` or "
+                f"`{record_points.DEFERRED_BUILDS_KEY}` ({_NAMES_RULE}).",
+            )
+
+
+_OWN_SHAPE = 'maps each of the record\'s point ids to one sentence, such as `"6": "…"`'
+_OTHER_SHAPE = "lists other records' points, one to an entry, such as `PRJ-001#4`"
+_NAME_SHAPES = {
+    record_points.NOTHING_TO_CARRY_OUT_KEY: (
+        f"The field {_OWN_SHAPE}, or is one sentence for a record with no point headings"
+    ),
+    record_points.DEFERRED_BUILDS_KEY: f"The field {_OWN_SHAPE}, the build's start",
+    record_points.OVERTURNS_KEY: f"The field {_OTHER_SHAPE}",
+    record_points.TAKES_UP_KEY: f"The field {_OTHER_SHAPE}",
+}
+
+
+def _own_names(rel: str, points: record_points.RecordPoints) -> Iterator[Finding]:
+    """A name of the record's own point that keys no live point, a point named both a
+    deferred build and needing nothing, and the whole record named as needing nothing
+    where its points have headings."""
+    names = points.names
+    for key, ids in (
+        (record_points.NOTHING_TO_CARRY_OUT_KEY, names.nothing_to_carry_out),
+        (record_points.DEFERRED_BUILDS_KEY, names.deferred_builds),
+    ):
+        for point_id in ids:
+            if points.is_live(point_id):
+                continue
+            yield Finding(
+                f"{rel}:/{key}",
+                f"`{point_id}` in `{key}` {_not_live(points, point_id)}. A name keys a live "
+                f"point ({_NAMES_RULE}).",
+                severity=Severity.WARNING,
+            )
+    for point_id in names.deferred_builds:
+        if point_id in names.nothing_to_carry_out:
+            yield Finding(
+                f"{rel}:/{record_points.DEFERRED_BUILDS_KEY}",
+                f"point `{point_id}` is named both a deferred build and needing nothing to "
+                f"carry it out, and a point cannot be both. Bring the names to the point's "
+                f"text (COR-076 point 6).",
+                severity=Severity.WARNING,
+            )
+    if names.whole is not None and points.level is not None:
+        yield Finding(
+            f"{rel}:/{record_points.NOTHING_TO_CARRY_OUT_KEY}",
+            f"`{record_points.NOTHING_TO_CARRY_OUT_KEY}` names the whole record, whose points "
+            f"have headings. It counts for each of its points until it is moved to them, "
+            f"each by its id (COR-067 point 2).",
+            severity=Severity.WARNING,
+        )
+
+
+def _not_live(points: record_points.RecordPoints, point_id: str, record: str = "the record") -> str:
+    """Why `record` holds no live point with the id, as a clause."""
+    if points.in_list_form:
+        return f"keys no point an id names for good, since the points of {record} are a list"
+    if point_id in points.retired:
+        return f"keys an id {record} retires"
+    return f"keys no point of {record}"
+
+
+@dataclass(frozen=True)
+class _HeldRecords:
+    """Every record on disk, synced copies among them, each read once: by its key as a
+    name writes it, and by its path, with each record's standing (`record_standing`)."""
+
+    by_key: Mapping[str, record_points.RecordPoints]
+    by_rel: Mapping[str, tuple[str, record_points.RecordPoints]]
+    standing: record_standing.Standing
+
+    @classmethod
+    def read(cls, target_root: Path) -> _HeldRecords:
+        by_key: dict[str, record_points.RecordPoints] = {}
+        by_rel: dict[str, tuple[str, record_points.RecordPoints]] = {}
+        held: list[record_standing.Held] = []
+        for record in discover_decision_records(target_root):
+            if record.record_id is None:
+                continue
+            try:
+                raw = record.path.read_bytes()
+            except OSError:
+                continue
+            points = record_points.read_points_bytes(raw)
+            if points is None:
+                continue
+            key = record_standing.record_key(record.id_space, record.record_id)
+            by_rel[_rel(record.path, target_root)] = (key, points)
+            by_key.setdefault(key, points)
+            held.append(record_standing.Held(key, points))
+        return cls(by_key, by_rel, record_standing.standing(held))
+
+    def at(self, rel: str) -> record_points.RecordPoints | None:
+        found = self.by_rel.get(rel)
+        return None if found is None else found[1]
+
+    def key_of(self, rel: str) -> str | None:
+        found = self.by_rel.get(rel)
+        return None if found is None else found[0]
+
+
+def _name_references(
+    rel: str, points: record_points.RecordPoints, own: str | None, held: _HeldRecords
+) -> list[Finding]:
+    """What a record's names of other records' points find there, and whether the record
+    is unsettled, as warnings: a point named that no record here holds as a live point,
+    a point taken up that its record does not name as a deferred build, and a record
+    whose standing its names leave unsettled (ADR-112 point 4)."""
+    found: list[Finding] = []
+    for key, point in points.names.others:
+        named = record_points.split_named(point)
+        if named is None or named[0] == own:
+            continue  # out of shape, or the record's own point: an error already
+        record, point_id = named
+        target = held.by_key.get(record)
+        if target is None:
+            why = f"keys a point of `{record}`, and no record `{record}` is here"
+        elif not target.is_live(point_id):
+            why = _not_live(target, point_id, f"`{record}`")
+        else:
+            why = None
+        if why is not None:
+            found.append(
+                Finding(
+                    f"{rel}:/{key}",
+                    f"`{point}` in `{key}` {why}. A name keys a live point (COR-067 point 2, "
+                    f"COR-076 point 6).",
+                    severity=Severity.WARNING,
+                )
+            )
+        if (
+            key == record_points.TAKES_UP_KEY
+            and target is not None
+            and point_id not in target.names.deferred_builds
+        ):
+            found.append(
+                Finding(
+                    f"{rel}:/{key}",
+                    f"`{point}` in `{key}` names a point `{record}` does not name as a "
+                    f"deferred build in its `{record_points.DEFERRED_BUILDS_KEY}`. Only a "
+                    f"deferred build is taken up (COR-076 point 6).",
+                    severity=Severity.WARNING,
+                )
+            )
+    if own is not None and held.standing.of.get(own) is record_standing.Stand.UNSETTLED:
+        status = points.front_matter.get("status")
+        if status in record_standing.STATUSES:
+            turns_on = held.standing.turns_on(own)
+            on = f", which turns on {_and(f'`{k}`' for k in turns_on)}" if turns_on else ""
+            found.append(
+                Finding(
+                    rel,
+                    f"{own} is unsettled: whether it stands is settled only by assuming it"
+                    f"{on}. Each record that overturns, takes up or replaces another is "
+                    f"accepted after it, so the names of one of them break that rule "
+                    f"(ADR-112 point 4).",
+                    severity=Severity.WARNING,
+                )
+            )
+    return found
 
 
 def _malformed_entries(rel: str, points: record_points.RecordPoints) -> Iterator[Finding]:
@@ -885,8 +1144,8 @@ def _and(items: Iterable[str]) -> str:
 def outcome(target_root: Path) -> Outcome:
     """The `decisions` member of `pkit validate`: every record's front matter
     (`validate.decision_frontmatter_issues`), the id spaces (`validate_decision_ids`) and
-    the errors on records' points (`point_findings`), then revision narration
-    (`revision_narration`), the warnings on records' points and the citations of a
+    the errors on records' points and names (`point_findings`), then revision narration
+    (`revision_narration`), the warnings on records' points and names and the citations of a
     point a record does not hold (`point_citation_findings`). Each leaves a synced copy
     of a record out (`synced_record_test`), so the member reports nothing on one."""
     from project_kit.validate import decision_frontmatter_issues
@@ -980,8 +1239,9 @@ def print_point_citations(citations: tuple[DecisionIssue, ...]) -> None:
 
 
 def print_points(findings: tuple[Finding, ...]) -> None:
-    """Render the findings on records' points, after the narration; nothing when there
-    are none. Errors fail the command, and warnings do not (COR-058 point 7)."""
+    """Render the findings on records' points and names, after the narration; nothing
+    when there are none. Errors fail the command, and warnings do not (COR-058 point 7,
+    COR-076 point 6)."""
     if not findings:
         return
     errors = sum(1 for finding in findings if finding.severity.fails)
@@ -990,7 +1250,7 @@ def print_points(findings: tuple[Finding, ...]) -> None:
         + cli_render.style(
             "strong",
             f"{errors} error(s) and {len(findings) - errors} warning(s) on records' points "
-            "(COR-058 point 7):",
+            "and names (COR-058 point 7, COR-067 point 2, COR-076 point 6):",
         )
     )
     for finding in findings:

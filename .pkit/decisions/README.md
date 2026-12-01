@@ -15,12 +15,13 @@ pkit:
         - src/project_kit/document_parts.py
         - src/project_kit/path_records.py
         - src/project_kit/record_points.py
+        - src/project_kit/record_standing.py
         - src/project_kit/refs.py
         - src/project_kit/rule_sets.py
         - src/project_kit/validate.py
         - .pkit/skills/core/decision-author.md
         - .pkit/agents/core/architect.md
-      record: [COR-001, COR-002, COR-003, COR-012, COR-014, COR-019, COR-025, COR-041, COR-046, "COR-050#1", "COR-050#2", "COR-050#7", COR-051, COR-053, COR-055, COR-058, "COR-059#3", "COR-063#5", "COR-064#6", COR-065, COR-066, COR-068, "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7"]
+      record: [COR-001, COR-002, COR-003, COR-012, COR-014, COR-019, COR-025, COR-041, COR-046, "COR-050#1", "COR-050#2", "COR-050#7", COR-051, COR-053, COR-055, COR-058, "COR-059#3", "COR-063#5", "COR-064#6", COR-065, COR-066, "COR-067#2", COR-068, "COR-076#1", "COR-076#2", "COR-076#3", "COR-076#4", "COR-076#6", "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7", "ADR-112#2", "ADR-112#3", "ADR-112#4"]
       artefact:
         - RS-OPS-019
         - RS-LDOC-003
@@ -151,6 +152,14 @@ author: Name <email>  # primary author (git-style)
 supersedes: PRJ-NNN  # optional — a record this one replaces whole, in its namespace
 retired-points:      # optional — each retired point's id, with the points that took its text
   "2": ["3"]
+nothing-to-carry-out:  # optional — each point that needs nothing to carry it out, with why
+  "1": "It decides a principle no artefact carries."
+deferred-builds:     # optional — each point built later, with what starts it
+  "3": "once measurements show the same reads repeating"
+overturns:           # optional — each point of another record this one overturns whole
+  - "PRJ-007#4"
+takes-up:            # optional — each deferred build of another record this one takes up
+  - "PRJ-009#6"
 ---
 
 ## Context
@@ -204,6 +213,18 @@ The four headings are the contract. A larger record may add sub-sections of its 
   - "Its content is in no other point."
 
 A record whose points are still a numbered list, or paragraphs that open with a bold number or label, is in *list form*. It keeps working. A point inserted into a numbered list moves the numbers after it (COR-058 point 9).
+
+**Names.** Four optional fields name what kind of commitment a point makes ([COR-067](core/COR-067-decision-debt.md) point 2, [COR-076](core/COR-076-deferred-builds-named.md) point 2). The point's text decides, and its name repeats it for a check that reads a field. A person accepts each name with its record, or in the change that adds it to an accepted record. The example's names only show the form.
+
+- **`nothing-to-carry-out`:** each point that needs nothing to carry it out, since it decides a principle no artefact carries. It is keyed by the point's id, with one sentence saying why.
+  - **A record with no point headings** writes one sentence in place of the mapping, naming the record whole.
+- **`deferred-builds`:** each point that commits to build a part once a condition outside the planned work holds. It is keyed by the point's id, with that condition in one sentence, the build's *start*.
+- **`overturns`:** each point with a heading, of another record, that this record overturns whole. A record replaced whole is named by `supersedes`, never here.
+- **`takes-up`:** each deferred build of another record that this record takes up, deciding how the part is built.
+- **The form:** a point id is quoted, as in `retired-points`. A point of another record is written as an anchor names it: `PRJ-NNN#4`, or `<capability>:DEC-NNN#2` without its slug ("Citing" below).
+- **The order:** one entry to a line, the ids in their order, and another record's points by record, then by id.
+- **What a name holds:** its point and one sentence, never an issue, a date or how far the work has got.
+- **A name stays** once the part is built, or once another record overturns its point or takes it up. A later record names what it overturns or takes up in its own front matter.
 
 ## Statuses
 
@@ -272,6 +293,11 @@ Every record follows the four disciplines below, and states the present with no 
   - **Before drafting,** tag each piece of content as a rule or as state. Give state one cross-reference, not a list, and count an item between the two as state unless its reason is contested.
 - **Name the role, not its current holder.** Where a record means whatever plays a part, such as what owns a boundary, it names the part, not the component that plays it today. Where the name is itself what the record decides, or belongs to something outside the project, the record names it plainly. Either way it describes the part sharply enough that only one thing could play it ([COR-046](core/COR-046-records-name-roles.md)).
 - **Defined terms.** A record uses only terms that the project's accepted records or the methodology's define, generic English, and the tools it names. A term it needs that no record defines, it defines where it first uses it, or it waits for the record that decides the term. A core record holds the stricter form below, the axiom discipline.
+- **Name each deferred build with its start.** A point may commit that a part *is built once* a condition outside the planned work holds, such as evidence still to come. Before the record is shown for acceptance, its author names each such point in `deferred-builds`, with that condition ("Schema" above, COR-076 points 2 and 6).
+  - **A point of its own:** its text states what is built, what starts it and why the building waits. A point that decides a part built now and one built later is two points.
+  - **What takes no name:** a part that *may be built if* a need recurs, an open question and a scope left out commit to nothing. Nor does work meant now and ordered after other work, which is planning.
+  - **Each name has its point:** the name's start is the one its point's text gives, and a point that commits to nothing has no name.
+  - **An open issue claims each** from before the record is accepted until the part is built. The record names no issue (COR-076 point 4).
 
 ### An architecture record (ADR)
 
@@ -422,7 +448,33 @@ A record's points keep their ids for good ([COR-058](core/COR-058-record-points.
   - a heading in the Decision that opens with a number or a label in another form, such as `### 16 - Title` or `### 5.1 Title`
 - **Each finding names the file and the id,** as `<file>#<id>`. A finding on the shape of `retired-points` is at `<file>:/retired-points`, and its message names the entry's id when the finding is on one entry.
 - **Only the field's shape is read** of the front matter, so a project's own fields pass.
-- **A record in list form fails nothing,** unless it writes `retired-points`. Its points are a numbered list, or paragraphs that open with a bold number or label, not yet converted to headings. Its numbers move when a point is inserted, so no duplicate or gap in them is read (COR-058 point 9).
+- **A record in list form fails nothing,** unless it writes `retired-points` or a name out of shape. Its points are a numbered list, or paragraphs that open with a bold number or label, not yet converted to headings. Its numbers move when a point is inserted, so no duplicate or gap in them is read (COR-058 point 9).
+
+They check each record's names too ("Schema" above, COR-067 point 2 and COR-076 point 6). A name of another record's point is held to that record, even a synced copy. A name means the same wherever its record is kept.
+
+- **They fail on:**
+  - a name field that cannot be read, or that is not a mapping or a list as "Schema" gives it
+  - an entry whose key is no point id, or that gives no sentence
+  - a point of another record in another form, such as a record's id alone, or written twice
+  - a point of the record itself in `overturns` or `takes-up`
+- **They warn of, and never fail on:**
+  - a name for a point that is not live, such as a retired id, or any id of a record in list form
+  - a point of another record that no record here holds as a live point
+  - a point named both a deferred build and needing nothing to carry it out
+  - the whole record named as needing nothing, where its points have headings
+  - a point taken up that its record does not name as a deferred build
+  - a record whose standing is unsettled, naming the records it turns on ("Whether a record stands" below)
+- **Each finding on a name** is at `<file>:/<field>`, and its message names the entry.
+- **No prose is read** for a commitment, and no issue tracker. Whether a point's text commits to build later is for its author and reviewer to judge.
+
+### Whether a record stands
+
+A record's names end what another record decides only while the naming record **stands**. It stands where no record that stands overturns it whole, and it is accepted, or superseded with no record that stands replacing it.
+
+- **Overturned whole:** each live point with a heading is named in `overturns` by a record that stands. Several records may do so together.
+- **Replaced:** a record that stands replaces it, directly or through records that replace one another. A record replaces another by its `supersedes`, or by the other's `superseded_by`.
+- **Unsettled:** the rules settle some records only by assuming their own standing, such as two records that overturn each other whole. Such a record is unsettled, and its names end nothing.
+- **Rare where records keep the rule:** a record names only what was accepted before it, so two records that keep that rule never name each other so.
 
 ## Checking a change's numbering
 
@@ -451,16 +503,20 @@ pkit decisions check-diff [--base <ref>] [--head <rev>] [--json]
   - a point's title found under another id, with its text changed: likely a renumbering with an edit
   - in a record the change converts, a point whose id differs from the bold number or label that opened it
   - a point added to a record in list form, or a new record in list form. The list may stay under the refining rule above, or the record may be converted to point headings by hand first, so every number stays.
-- **Each finding names the record and the id,** as `<file>#<id>`, or `<file>` for a record id. The command exits 1 on an error and 0 on warnings alone.
+  - a deferred build the change names for a point that a record standing at the head overturns whole or takes up. The point owes nothing to build then (COR-076 point 6). Every record the head holds is read for this, synced copies among them.
+  - a point the change names in `overturns` or `takes-up` whose record is of the naming record's own id-space and numbered after it. Numbers follow the order records are written in, so the naming record may not be the later one, for a person to judge.
+- **Each finding names the record and the id,** as `<file>#<id>`, or `<file>` for a record id. A finding on a name is at `<file>:/<field>`. The command exits 1 on an error and 0 on warnings alone.
 - **It lists, and fails nothing on,** each record accepted at the branch point that the change alters or removes. The list is for whoever judges the edits ("Refining an accepted record" above):
   - each point the head adds, alters or retires, with its title, and each it removes, which also fails. A point is compared without its id, its whitespace folded, so a reflowed point is no change.
   - each of its title, status and supersession fields that changed
   - a change to the text its points stand on: its preamble, its Summary and the Decision's text outside the points. A record with no points is read this way, its Decision being that text.
   - a change to its other text, such as its Context, Rationale or Implications
-  - a record in list form at the branch point or at the head, as a whole, since its points are not told apart
+  - each name the change adds, alters or removes, by field and entry, apart from the record's other edits. A person accepts a name, and a delegate never does alone (COR-067 point 2, COR-076 point 3).
+  - a record in list form at the branch point or at the head, as a whole, since its points are not told apart. Its names are still listed one by one.
   - a record the change removes, or moves where no record at the head pairs with it
   - nothing for a record proposed at the branch point, or one the change adds
 - **`--head <rev>`** reads the records of that commit from git objects, instead of the working tree's. Where the ADR folder is, and which records the project receives by sync, come from the working tree either way. **`--json`** prints the findings and the list as one document, for a command that shows the list, such as a landing command.
+  - `accepted_changes[].names`: a record's names, each as `{field, entry, change}`. `entry` is `null` for the one sentence that names a record whole.
 - **Two changes that take one number:** the first to land keeps it. The other moves its point, or its record, to the next unused number, which the finding names.
   - **No clash:** a point the default branch holds under that id with the change's very text is the change's own work landed, such as a parent branch's. So is a record the default branch holds at the change's own path.
   - **A parent's point edited since** fails, and merging the default branch in clears it.

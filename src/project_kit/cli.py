@@ -7751,6 +7751,15 @@ def decisions_validate() -> None:
     own successor. Warns, without failing, of
     a duplicate id, a gap in the ids and a misspelt point heading.
 
+    Then checks each record's names in its front matter (COR-067 point 2, COR-076
+    point 6): `nothing-to-carry-out`, `deferred-builds`, `overturns` and
+    `takes-up`. Exits non-zero on a name out of shape or one that cannot be read,
+    and on a record naming its own point among other records' points. Warns,
+    without failing, of a name for a point that is not live, a point named both a
+    deferred build and needing nothing, the whole record named as needing nothing
+    where its points have headings, a point taken up that its record does not
+    name as a deferred build, and a record that is unsettled (ADR-112 point 4).
+
     Then warns, without failing, of each citation in those records that names a
     point its record neither holds nor retires, written as `#N`, `point N` or a
     label, such as `DEC-035 D6` where DEC-035 numbers its points.
@@ -7770,7 +7779,7 @@ def decisions_validate() -> None:
     if not report.is_clean or point_errors:
         failed = [
             *([f"{len(report.issues)} decision-id issue(s)"] if not report.is_clean else []),
-            *([f"{point_errors} error(s) on records' points"] if point_errors else []),
+            *([f"{point_errors} error(s) on records' points and names"] if point_errors else []),
         ]
         raise click.ClickException(" and ".join(failed) + " found.")
 
@@ -7814,12 +7823,17 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
     branch left it. Warns, without failing, of a point's title found under
     another id with its text changed, a converted point whose id differs from
     its bold number or label, and a point added to a record in list form or a
-    new record in list form.
+    new record in list form. Warns too of a deferred build the change names for
+    a point that a record standing at the head overturns whole or takes up
+    (COR-076 point 6), and of a point the change names in `overturns` or
+    `takes-up` of a record of the naming record's own id-space numbered after it
+    (ADR-112 point 4).
 
     Lists, and fails nothing on, each record accepted at the branch point that
     the change alters or removes: each point the head adds, alters or retires,
-    each of its title, status and supersession fields that changed, and whether
-    the text its points stand on, or its other text, changed. Whether an edit
+    each of its title, status and supersession fields that changed, whether
+    the text its points stand on, or its other text, changed, and apart from
+    those each of its names the change adds, alters or removes. Whether an edit
     changes what the record decides is for whoever accepts it to judge (the
     decisions README, "Refining an accepted record"). --json prints the
     findings and that list as one document, and exits as the human view does.
@@ -7846,7 +7860,14 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
         return
     found = _settled_base(target_root, base_ref, head_rev=commit or "HEAD")
     assert found.fork is not None and found.tip is not None  # `_settled_base` refuses without
-    report = check_mod.check(target_root, head, base=found.ref, fork=found.fork, tip=found.tip)
+    report = check_mod.check(
+        target_root,
+        head,
+        base=found.ref,
+        fork=found.fork,
+        tip=found.tip,
+        held=check_mod.held_records(target_root, commit),
+    )
     if as_json:
         click.echo(json.dumps(check_mod.as_json(report, commit), indent=2, ensure_ascii=False))
     else:
