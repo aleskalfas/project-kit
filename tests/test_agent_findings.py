@@ -191,6 +191,8 @@ def _layout(root: Path) -> None:
         pytest.param("/etc/hosts", ao.OUTSIDE, id="outside-absolute"),
         pytest.param("to-style.md", None, id="a-link-to-a-file"),
         pytest.param("to-nothing.md", ao.DANGLING_LINK, id="a-link-to-nothing"),
+        pytest.param("to-sty*.md", None, id="a-glob-matching-a-link-to-a-file"),
+        pytest.param("to-noth*.md", ao.NO_GLOB_MATCH, id="a-glob-matching-only-a-link-to-nothing"),
     ],
 )
 def test_what_matches_no_file(root: Path, path: str, why: str | None) -> None:

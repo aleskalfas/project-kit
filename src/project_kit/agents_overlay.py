@@ -638,9 +638,10 @@ def _unmatched_paths(
 def _matches_no_file(target_root: Path, ownership: Any, text: str) -> str | None:
     """Why the overlay path *text* matches no file in the working tree, or None
     where it matches one: a file or a folder, an empty one included, a link to
-    either, or, for a glob, any file or folder it matches. The path is read by
-    the rule for comparing a repository path, so a trailing slash goes and a
-    path outside the repository matches none."""
+    either, or, for a glob, any file or folder it matches, a link among them
+    only where what it leads to is there. The path is read by the rule for
+    comparing a repository path, so a trailing slash goes and a path outside
+    the repository matches none."""
     relative: Any = ownership.repository_path(target_root, text)
     if relative is None:
         return OUTSIDE
@@ -648,9 +649,11 @@ def _matches_no_file(target_root: Path, ownership: Any, text: str) -> str | None
     try:
         if any(char in relative for char in _GLOB_CHARACTERS):
             # A pattern this Python's glob refuses, such as `**` within a name in
-            # some versions, matches no file either.
+            # some versions, matches no file either. `glob` yields a link that
+            # leads to nothing, which matches no file, so each match must exist.
             try:
-                return None if next(iter(target_root.glob(relative)), None) else NO_GLOB_MATCH
+                matched = any(match.exists() for match in target_root.glob(relative))
+                return None if matched else NO_GLOB_MATCH
             except ValueError:
                 return NO_GLOB_MATCH
         path = target_root / relative
