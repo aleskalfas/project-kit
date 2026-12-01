@@ -922,12 +922,14 @@ class _Point:
             else:
                 whole.append((_pointer(path), message))
         if not whole:
-            # An entry the schema refused is set aside whatever its id; ids that
-            # repeat across the rest are the file's, as on any other point.
+            # An entry the schema refused is set aside without an id as with one;
+            # an id that repeats is the file's, whichever entry the schema refused,
+            # as on any other point.
+            entries = cast("list[Any]", value)
             whole = [
                 (pointer, message)
                 for pointer, message in _entry_problems(value)
-                if pointer.removeprefix("/") not in {str(i) for i in refused}
+                if not _set_aside_without_id(pointer, entries, refused)
             ]
         if whole:
             return whole, []
@@ -1473,6 +1475,14 @@ def _entry_problems(value: Any) -> list[tuple[str, str]]:
         else:
             seen.add(entry_id)
     return problems
+
+
+def _set_aside_without_id(pointer: str, entries: list[Any], refused: Mapping[int, Any]) -> bool:
+    """Whether a problem `_entry_problems` found at `pointer` is only that an entry
+    the schema refused has no id, which setting the entry aside answers: an id
+    that appears twice is never such a problem, whichever entry carries it."""
+    index = pointer.removeprefix("/")
+    return index.isdigit() and int(index) in refused and _entry_id(entries[int(index)]) is None
 
 
 def _entry_id(entry: Any) -> str | None:

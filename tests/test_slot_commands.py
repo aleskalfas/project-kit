@@ -715,6 +715,24 @@ def test_a_broken_projects_entry_is_set_aside_alone(
     assert reason in envelope["why"]
 
 
+@pytest.mark.parametrize("combination", ["union", "additive"])
+@pytest.mark.parametrize("good_first", [True, False], ids=["good-first", "refused-first"])
+def test_an_id_twice_fails_the_projects_file_whichever_entry_the_schema_refused(
+    repo: AdopterRepo, combination: str, good_first: bool
+) -> None:
+    _definer(repo, schema=_schema(_entry_schema(PROJECT_PREFIXED)), combination=combination)
+    _bundle(repo, [PY])
+    _project_file(repo, "checks/good.py", "import sys\nsys.stdin.read()\nprint('[]')\n")
+    good = _mine(id="project.good", file="checks/good.py")
+    refused = _mine(id="project.good", file="checks/good.py", bound=-1)
+    _filler(repo, [good, refused] if good_first else [refused, good])
+    resolution = dp.resolve_data_points(repo.root)
+    point = resolution.point(BUNDLES)
+    assert point is not None and point.outcome is dp.Outcome.INERT_FAIL
+    assert point.set_aside == ()
+    assert any("entry id 'project.good' appears twice" in f.message for f in resolution.findings)
+
+
 def test_a_projects_file_where_the_point_admits_none_is_set_aside(repo: AdopterRepo) -> None:
     no_files = {**MARKS, "project-files": False}
     _definer(repo, schema=_schema(_entry_schema(no_files)))
