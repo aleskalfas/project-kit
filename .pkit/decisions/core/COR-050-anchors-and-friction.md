@@ -46,6 +46,11 @@ An artefact is either a document with front matter, or one keyed entry in a coll
 
 Everything this record owns in an artefact sits in **one functionality block, named `friction`**, inside the methodology's front-matter container (refinement per COR-053, point 10). For a document the container is in its front matter; for a collection entry it is inside the entry, so each entry carries its own block. The artefact's own fields — its id, status, whatever defines it — stay outside the container and belong to the component that defines the artefact. The functionality's key is the same word as its command group, so a reader sees one name in the file, in the command and in the configuration (the one-name-per-functionality rule of COR-053). The keys this record names are decided here because people write them; layout and casing beyond them belong to the schema the backbone ships. An artefact with nothing to anchor to may carry, instead of anchors, `unanchored-because: <reason>` in its block — written on a decision made before it is written, a person's or that of a delegate a person named (point 3, refinement per COR-064) — saying why it has none, such as a person's part in the work that no code carries out.
 
+An artefact may also declare, in its block, the points of records it carries out (refinement per COR-067). These are its **marks**, under the key `marks`, beside its anchors and not among them. What a mark is, when it marks its point, and in which cases validation fails one are decided in [COR-067](COR-067-decision-debt.md) point 1. An artefact **counts for marks** at a state where a place holds it there and no excluded path (point 7) covers it. For a pull request, the change check lists these marks for the reviewer of marks that COR-067 point 1 asks for, and fails nothing on them:
+- each mark the pull request adds, removes or changes on an artefact that counts for marks at both its base and its head. A mark is changed where it names a different set of anchors under the same point. A change to what those anchors stand on changes no mark.
+- each mark of an artefact that counts for marks at the head and not at the base, as added, and of one that counts at the base and not at the head, as removed. So an artefact brings all its marks where the pull request adds it, moves it into a place or out from under an excluded path, declares or widens a place over it, or narrows the excluded paths over it. An artefact the pull request moves while it counts at both states is the same artefact, as for an anchor on a shared id (point 12), so only the marks it changes are listed.
+- the marks of each artefact that counts for marks at the head and owes an answer in the pull request, or whose content the pull request changes.
+
 #### 2. Anchors
 
 An artefact lists its anchors in its block, grouped by kind. The backbone resolves three kinds:
@@ -229,12 +234,14 @@ The checks are read-only.
   - kept deferrals and their age
   - the answers the change wrote, each with its words (point 3)
   - the targets the change revisited by changing them (point 16)
+  - the marks point 1 lists for a change
   - the whole-repository check's findings, since that check does not fail other work on friction that was already there
 - **Validation owns:**
   - a malformed block
   - an `unanchored-because` beside anchors
   - a friction block in a held document
   - a dangling deferral
+  - a mark in a case COR-067 point 1 fails (point 1)
   - a revisit entry that names no target of a declared link, or repeats one (point 16)
   - a link's field that is no list of anchor values (point 16)
   - a value no anchor of its source has, in a field that lists a link's targets (point 16)
@@ -484,7 +491,7 @@ For a path anchor, a place decides how a file is read, not the file's shape. A p
 
 ## Implications
 
-- **The backbone ships the friction checks** — the change check and the whole-repository check, each runnable locally — reading the blocks in the declared places. Its output includes a machine-readable form, so that other components can consume friction, uncovered surface and the artefacts' answers. For a change, that form lists every answer the change wrote, each with its words, and each target the change revisited by changing it (point 16): the list the reviewer of point 3 works from.
+- **The backbone ships the friction checks** — the change check and the whole-repository check, each runnable locally — reading the blocks in the declared places. Its output includes a machine-readable form, so that other components can consume friction, uncovered surface and the artefacts' answers. For a change, that form lists every answer the change wrote, each with its words, and each target the change revisited by changing it (point 16): the list the reviewer of point 3 works from. For a change, it also lists the marks of point 1, the list COR-067's reviewer of marks works from.
 - **The backbone ships the schema** for the block, for single documents and collection entries. It is a surface change adopters can see, and existing documents are unaffected.
 - **The backbone ships the writing commands** for revalidating, deferring, revisiting and recording the status, and the after-merge status job a project may wire in.
 - **Components that keep anchored artefacts** declare their places and surface, and any folders of held documents, in their own package metadata. They register their own anchor kinds and resolvers, and define how their artefacts are revalidated — including how their own revalidation vocabulary maps onto the two outcomes here. They may also decide what to do when a revalidation finds that the description was right and the change was wrong. A work-tracking component may render the artefacts' answers into its pull-request format, reading the machine-readable output for that; one through which a change is reviewed and its merge authorised may show point 3's list there, with the sentence on what changed in each updated artefact. A rendering answers nothing: an artefact's answer is on the artefact, and no check of this record reads the rendering.
