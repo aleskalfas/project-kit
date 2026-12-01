@@ -1,7 +1,7 @@
 ---
 id: ADR-111
 title: A slot's consumer runs an entry's command through `pkit connections run`
-status: proposed
+status: accepted
 date: 2026-12-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
