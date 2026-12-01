@@ -23,7 +23,9 @@ draft's or a replaced record's.
 
 Only accepted records are listed (the acceptance gate in `.pkit/decisions/README.md`).
 A superseded record an anchor names stands for each accepted record that replaces it,
-named in the successor's `supersedes` or the record's own `superseded_by`. A record
+named in the successor's `supersedes` or the record's own `superseded_by`, as the one
+reading of the records that replace a record directly gives them
+(`record_standing.direct_replacers`, ADR-112 point 3). A record
 anchor that names no record is the checks' and validation's to report. Artefact anchors,
 and anchors of a kind a capability registers, are not followed.
 
@@ -37,9 +39,9 @@ import os
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
-from project_kit import cli_render, document_parts, friction_check, refs
+from project_kit import cli_render, document_parts, friction_check, record_standing, refs
 from project_kit import friction_discovery as fd
 from project_kit.decisions_validate import discover_decision_records, synced_record_test
 from project_kit.record_points import id_series, split_anchor, successors_phrase
@@ -314,7 +316,6 @@ class _Found:
     path: str
     title: str | None
     status: Any
-    superseded_by: tuple[str, ...] = ()
 
 
 class _Records:
@@ -325,7 +326,7 @@ class _Records:
         self.root = target_root
         self._by_value: dict[str, _Found | None] = {}
         self._by_path: dict[str, _Found | None] = {}
-        self._successors: dict[str, list[str]] | None = None
+        self._successors: dict[str, tuple[str, ...]] | None = None
         self._received = synced_record_test(target_root)
 
     def named(self, value: str) -> _Found | None:
@@ -371,22 +372,18 @@ class _Records:
         return Record(found.id, found.title, found.path, self._received(found.path))
 
     def successors(self, found: _Found) -> list[str]:
-        """The ids of the records that replace `found`: those its `superseded_by` names,
-        then those whose `supersedes` names it, read once from every record."""
+        """The ids of the records that replace `found` directly: those its `superseded_by`
+        names, then those whose `supersedes` names it, read once from every record by the
+        one reading of them (`record_standing.direct_replacers`)."""
         if self._successors is None:
-            self._successors = {}
+            replacing: list[record_standing.Replacing] = []
             for each in discover_decision_records(self.root):
                 rel = _relative(self.root, each.path)
                 read = None if rel is None else self.at(rel)
-                if read is None:
-                    continue
-                for replaced in self._supersedes(read):
-                    self._successors.setdefault(replaced, []).append(read.id)
-        return list(dict.fromkeys([*found.superseded_by, *self._successors.get(found.id, [])]))
-
-    def _supersedes(self, found: _Found) -> list[str]:
-        text = self._front(found.path).get("supersedes")
-        return [_in_space(found.id, value) for value in _texts(text)]
+                if rel is not None and read is not None:
+                    replacing.append(record_standing.Replacing.of(read.id, self._front(rel)))
+            self._successors = record_standing.direct_replacers(replacing)
+        return list(self._successors.get(found.id, ()))
 
     def _front(self, rel: str) -> dict[str, Any]:
         try:
@@ -406,28 +403,7 @@ class _Records:
             path=rel,
             title=title if isinstance(title, str) else None,
             status=front.get("status"),
-            superseded_by=tuple(
-                _in_space(record_id, v) for v in _texts(front.get("superseded_by"))
-            ),
         )
-
-
-def _texts(value: Any) -> list[str]:
-    """A field that names one record, or a list of them, as its texts."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, list):
-        return [item for item in cast(list[Any], value) if isinstance(item, str)]
-    return []
-
-
-def _in_space(record_id: str, named: str) -> str:
-    """A record id a record's own field names, read as an anchor names it: a capability's
-    bare `DEC-NNN` within that capability, without its slug."""
-    capability, colon, _bare = record_id.rpartition(":")
-    if colon and named.startswith("DEC-") and ":" not in named:
-        return f"{capability}:{'-'.join(named.split('-')[:2])}"
-    return named
 
 
 def _records_for(

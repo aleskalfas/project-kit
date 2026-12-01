@@ -905,6 +905,194 @@ def test_the_member_reads_points_and_holds_stubs_through_record_points(
     assert calls == ["read_points", "hold_stubs"]
 
 
+# --- a record's names (COR-067 point 2, COR-076 point 6; ADR-112 points 2 and 4) --------
+#
+# The four name fields fail where they are out of shape, and where a name of another
+# record's point names the record itself. A name for a point that is not live, a point
+# named both a deferred build and needing nothing, the whole record named where its
+# points have headings, a point taken up that its record does not name as a deferred
+# build, and an unsettled record warn.
+
+
+def _names_found(text: str, own: str | None = "PRJ-900") -> list[tuple[str, Severity, str]]:
+    return [
+        (f.location, f.severity, f.message)
+        for f in decisions_validate.check_points(_REL, text, own=own)
+    ]
+
+
+def test_names_in_shape_for_live_points_pass() -> None:
+    extra = (
+        'nothing-to-carry-out:\n  "1": "It decides a principle."\n'
+        'deferred-builds:\n  "2": "once measurements show the same reads repeating"\n'
+        "overturns:\n  - PRJ-001#3\ntakes-up:\n  - alpha:DEC-001#D2\n"
+    )
+    assert (
+        decisions_validate.check_points(_REL, _points_record(_numbered("1", "2"), extra=extra))
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("extra", "field", "says"),
+    [
+        ("deferred-builds: once X\n", "deferred-builds", "`deferred-builds` is not a mapping"),
+        ('deferred-builds:\n  "2": ""\n', "deferred-builds", "`2` in `deferred-builds` gives no"),
+        ('nothing-to-carry-out:\n  "x": "Why."\n', "nothing-to-carry-out", "is no point id"),
+        ("overturns: [PRJ-001]\n", "overturns", "names a record's id alone"),
+        ("takes-up: [PRJ-001#2, PRJ-001#2]\n", "takes-up", "is written twice"),
+        ("takes-up: [PRJ-900#2]\n", "takes-up", "names a point of the record itself"),
+    ],
+)
+def test_a_name_out_of_shape_fails(extra: str, field: str, says: str) -> None:
+    found = _names_found(_points_record(_numbered("1", "2"), extra=extra))
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{_REL}:/{field}", Severity.ERROR)
+    ]
+    assert says in found[0][2]
+    assert "ADR-112 point 2" in found[0][2]
+
+
+def test_a_name_of_the_records_own_point_among_others_is_found_only_where_its_id_is_known() -> None:
+    text = _points_record(_numbered("1", "2"), extra="takes-up: [PRJ-900#2]\n")
+    assert decisions_validate.check_points(_REL, text) == []
+
+
+def test_a_name_field_in_front_matter_that_does_not_parse_fails() -> None:
+    extra = 'deferred-builds:\n  "2": "once X"\n  "2": "twice"\n'
+    found = _names_found(_points_record(_numbered("1", "2"), extra=extra))
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{_REL}:/deferred-builds", Severity.ERROR)
+    ]
+    assert "the front matter does not parse" in found[0][2]
+
+
+@pytest.mark.parametrize(
+    ("decision", "extra", "says"),
+    [
+        (_numbered("1", "2"), 'deferred-builds:\n  "3": "once X"\n', "keys no point of the record"),
+        (
+            _numbered("1", "2", "3", "4") + _POINTS_WITH_STUB,
+            _RETIRED_SIX + 'nothing-to-carry-out:\n  "6": "Why."\n',
+            "keys an id the record retires",
+        ),
+        (
+            "1. **First.** One.\n2. **Second.** Two.\n",
+            'deferred-builds:\n  "1": "once X"\n',
+            "the points of the record are a list",
+        ),
+        (
+            _numbered("1", "2"),
+            'nothing-to-carry-out:\n  "1": "Why."\ndeferred-builds:\n  "1": "once X"\n',
+            "named both a deferred build and needing nothing",
+        ),
+        (_numbered("1", "2"), "nothing-to-carry-out: Why.\n", "names the whole record"),
+    ],
+)
+def test_a_name_that_does_not_hold_against_the_records_points_warns(
+    decision: str, extra: str, says: str
+) -> None:
+    found = _names_found(_points_record(decision, extra=extra))
+    assert [severity for _, severity, _ in found] == [Severity.WARNING]
+    assert says in found[0][2]
+
+
+def test_one_sentence_names_a_record_with_no_point_headings_whole() -> None:
+    text = _points_record("One choice, no parts.\n", extra="nothing-to-carry-out: Why.\n")
+    assert decisions_validate.check_points(_REL, text) == []
+
+
+def _named_records(project: Path, *records: tuple[str, str, str]) -> None:
+    """Write each `(id, front-matter lines, decision)` as a project record."""
+    for record_id, extra, decision in records:
+        body = f"## Decision\n\nWhat.\n\n{decision}"
+        path = project / ".pkit" / "decisions" / "project" / f"{record_id}-a.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            f"---\nid: {record_id}\ntitle: x\nstatus: accepted\ndate: 2026-12-01\n"
+            f"author: t\n{extra}---\n\n{body}",
+            encoding="utf-8",
+        )
+
+
+def _name_findings(project: Path) -> list[tuple[str, Severity, str]]:
+    return [(f.location, f.severity, f.message) for f in decisions_validate.point_findings(project)]
+
+
+def test_names_of_other_records_points_are_held_to_those_records(project: Path) -> None:
+    deferred = 'deferred-builds:\n  "2": "once X"\n'
+    names = (
+        "overturns:\n  - PRJ-001#1\n  - PRJ-001#9\n  - PRJ-404#1\n"
+        "takes-up:\n  - PRJ-001#2\n  - PRJ-001#1\n"
+    )
+    _named_records(
+        project,
+        ("PRJ-001", deferred, _numbered("1", "2", "3")),
+        ("PRJ-002", names, _numbered("1")),
+    )
+    found = _name_findings(project)
+    rel = ".pkit/decisions/project/PRJ-002-a.md"
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{rel}:/overturns", Severity.WARNING),
+        (f"{rel}:/overturns", Severity.WARNING),
+        (f"{rel}:/takes-up", Severity.WARNING),
+    ]
+    assert "`PRJ-001#9` in `overturns` keys no point of `PRJ-001`" in found[0][2]
+    assert "`PRJ-404#1` in `overturns` keys a point of `PRJ-404`, and no record" in found[1][2]
+    assert (
+        "`PRJ-001#1` in `takes-up` names a point `PRJ-001` does not name as a deferred"
+        in (found[2][2])
+    )
+
+
+def test_a_name_reaches_a_record_received_by_sync(make_adopter_repo: MakeAdopterRepo) -> None:
+    """A name means the same wherever its record is kept, so a record the project receives
+    is read for what a name of its point finds, and never checked itself."""
+    repo = make_adopter_repo(capabilities=("living-docs",))
+    capability = repo.root / ".pkit" / "capabilities" / "living-docs" / "decisions"
+    _write_record(capability / "DEC-900-a.md", "DEC-900", "## Decision\n\n" + _numbered("1"))
+    _named_records(
+        repo.root, ("PRJ-900", "overturns:\n  - living-docs:DEC-900#1\n", _numbered("1"))
+    )
+    assert _name_findings(repo.root) == []
+    _named_records(
+        repo.root, ("PRJ-900", "overturns:\n  - living-docs:DEC-900#2\n", _numbered("1"))
+    )
+    assert [location for location, _, _ in _name_findings(repo.root)] == [
+        ".pkit/decisions/project/PRJ-900-a.md:/overturns"
+    ]
+
+
+def test_an_unsettled_record_warns_naming_what_its_standing_turns_on(project: Path) -> None:
+    _named_records(
+        project,
+        ("PRJ-001", "overturns:\n  - PRJ-002#1\n", _numbered("1")),
+        ("PRJ-002", "overturns:\n  - PRJ-001#1\n", _numbered("1")),
+    )
+    found = _name_findings(project)
+    assert [(location, severity) for location, severity, _ in found] == [
+        (".pkit/decisions/project/PRJ-001-a.md", Severity.WARNING),
+        (".pkit/decisions/project/PRJ-002-a.md", Severity.WARNING),
+    ]
+    assert "PRJ-001 is unsettled" in found[0][2]
+    assert "which turns on `PRJ-002`" in found[0][2]
+    assert "ADR-112 point 4" in found[0][2]
+
+
+def test_the_cli_fails_on_a_name_out_of_shape(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    _named_records(project, ("PRJ-001", "deferred-builds: once X\n", _numbered("1")))
+    monkeypatch.chdir(project)
+    result = CliRunner().invoke(main, ["decisions", "validate"])
+    assert result.exit_code != 0
+    assert "1 error(s) and 0 warning(s) on records' points and names" in result.output
+    assert ".pkit/decisions/project/PRJ-001-a.md:/deferred-builds" in result.output
+
+
 # --- the walk, the member and the command ----------------------------------------
 
 _STUB_NOT_RETIRED = "## Decision\n\n" + _numbered("1", "2", "3", "4") + _POINTS_WITH_STUB
@@ -971,7 +1159,7 @@ def test_cli_fails_on_a_point_error(project: Path, monkeypatch: pytest.MonkeyPat
     assert result.exit_code != 0
     assert "1 error(s) and 0 warning(s) on records' points" in result.output
     assert ".pkit/decisions/core/COR-001-a.md#6" in result.output
-    assert "1 error(s) on records' points found." in result.output
+    assert "1 error(s) on records' points and names found." in result.output
 
 
 def test_cli_warns_of_a_point_and_exits_zero(
