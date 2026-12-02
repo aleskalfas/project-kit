@@ -1,0 +1,13 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit friction marks <point>... [--at <rev>] [--json]` answers, for each
+  point given, which artefacts mark it at the working tree or at a commit:
+  `marked`, `not-marked`, or `cannot-tell` where a file a place matches could
+  not be read (COR-076 point 5, ADR-112 point 5). A mark of the point's
+  record whole is given apart and never makes the point marked, and a mark
+  keyed by the point that does not count is given apart with why. A
+  component asking whether a deferred build is built reads this document
+  rather than the artefacts.

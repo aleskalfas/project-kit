@@ -21,6 +21,7 @@ pkit:
         - UC-112
         - REQ-060
         - RS-SWE-001
+        - .pkit/agents/README.md#deploy-mechanics
         - .pkit/capabilities/software-engineering/README.md#installing-it
         - .pkit/capabilities/software-engineering/README.md#the-producer-software-engineer
         - .pkit/capabilities/software-engineering/README.md#the-conventions-corpus
@@ -91,18 +92,18 @@ Optional: 1 categor(ies) undefined   (agents deploy without them)
 $ printf 'project-conventions:\n  - docs/conventions.md\n' >> .pkit/agents/project/overlay.yaml
 $ pkit sync | tail -n 1
 Sync complete.
-$ grep -A1 "^  patterns:" .claude/agents/code-reviewer.md .claude/agents/docs-reviewer.md .claude/agents/security-reviewer.md .claude/agents/software-engineer.md
-.claude/agents/code-reviewer.md:  patterns:
-.claude/agents/code-reviewer.md-    - docs/conventions.md
+$ grep -A1 '^  "project-conventions"' .claude/agents/code-reviewer.md .claude/agents/docs-reviewer.md .claude/agents/security-reviewer.md .claude/agents/software-engineer.md
+.claude/agents/code-reviewer.md:  "project-conventions": [
+.claude/agents/code-reviewer.md-    "docs/conventions.md"
 --
-.claude/agents/docs-reviewer.md:  patterns:
-.claude/agents/docs-reviewer.md-    - docs/conventions.md
+.claude/agents/docs-reviewer.md:  "project-conventions": [
+.claude/agents/docs-reviewer.md-    "docs/conventions.md"
 --
-.claude/agents/security-reviewer.md:  patterns:
-.claude/agents/security-reviewer.md-    - docs/conventions.md
+.claude/agents/security-reviewer.md:  "project-conventions": [
+.claude/agents/security-reviewer.md-    "docs/conventions.md"
 --
-.claude/agents/software-engineer.md:  patterns:
-.claude/agents/software-engineer.md-    - docs/conventions.md
+.claude/agents/software-engineer.md:  "project-conventions": [
+.claude/agents/software-engineer.md-    "docs/conventions.md"
 $ grep -B1 reviewer: .pkit/capabilities/software-engineering/review-contributions.yaml | grep -v "#"
   - floor: touches-code
     reviewer: code-reviewer
@@ -141,7 +142,7 @@ Answers written in this change — these documents rely on something this change
 
 What the output proves, claim by claim:
 
-- **Deployed to read your conventions.** Before the project names any conventions, `pkit agents` lists each of the four agents as deployable, and their conventions as optional. Once the overlay names `docs/conventions.md`, `pkit sync` writes that path into each agent's definition, as a file it reads.
+- **Deployed to read your conventions.** Before the project names any conventions, `pkit agents` lists each of the four agents as deployable, and their conventions as optional. Once the overlay names `docs/conventions.md`, `pkit sync` opens each agent's instructions with that path, where the agent reads it ([the agents reference, "Deploy mechanics"](../../../.pkit/agents/README.md#deploy-mechanics)).
 - **Required on each pull request that changes code.** The capability's declaration requires `code-reviewer`, `security-reviewer` and `docs-reviewer` on the floor `touches-code`, which reads the diff alone. It also requires `docs-reviewer` for each issue `type`.
 - **Left to you, and flagged.** The software-engineer's definition gives each answer the change was not asked for to the person it works for. The change check flags the branch's answer on `docs/start.md`, since the branch never touched `app.py`. It flags the reason `docs/notes.md` gives too.
 - **A block, for an answer that does not hold.** The `docs-reviewer`'s definition holds that line, for each answer and revisit its section on answers names.

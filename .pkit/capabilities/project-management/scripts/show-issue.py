@@ -12,6 +12,11 @@ methodology-relevant view: title, type (inferred from prefix),
 classification labels, assignees, state, parent-ref (first body line),
 required-section presence summary, milestone.
 
+`--comments` shows the issue's comments in place of the summary, oldest first, a
+page at a time (`--page`, `--per-page`), each comment's text quoted as data, with
+`--json` for the page as data (DEC-088; `_lib/comment_page`). Everything the view
+prints from outside it is escaped (DEC-067 point 7, DEC-088 point 5).
+
 Membership gate per DEC-021.
 
 Self-contained via PEP 723; runs via
@@ -23,7 +28,7 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  shown
   1  membership refusal
-  2  usage error (issue not found; gh failure)
+  2  usage error (issue not found; gh failure; --comments on a pull request)
 """
 
 from __future__ import annotations
@@ -39,10 +44,11 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import axis_labels, bootstrap_gate, provenance
+from _lib import axis_labels, bootstrap_gate, comment_page, provenance
 from _lib import lifecycle_inference as infer
 from _lib.criteria import DOC_IMPACT_HEADINGS, FALLBACK_HEADINGS, checkbox_headings
-from _lib.gh import gh_get_issue, load_adopter_config
+from _lib.escaped_output import escaping
+from _lib.gh import gh_get_issue, gh_run, load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
     check_membership,
@@ -52,12 +58,14 @@ from _lib.membership import (
 from _lib.structural_type import infer_structural_type
 
 
+@escaping
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Show the methodology-relevant view of a GitHub issue: type, "
             "classification, assignees, state, parent-ref, milestone, "
-            "and required-section presence summary."
+            "and required-section presence summary; or, under --comments, "
+            "its comments a page at a time."
         ),
     )
     parser.add_argument(
@@ -91,6 +99,7 @@ def main() -> int:
             "Valid fields: " + ", ".join(ISSUE_FIELD_NAMES) + "."
         ),
     )
+    comment_page.add_options(parser)
     args = parser.parse_args()
 
     if args.field is not None and args.field not in ISSUE_FIELD_NAMES:
@@ -98,6 +107,10 @@ def main() -> int:
             f"error: unknown field '{args.field}'.\nvalid fields: {', '.join(ISSUE_FIELD_NAMES)}",
             file=sys.stderr,
         )
+        return 2
+    problem = comment_page.usage_problem(args.comments, args.page, args.per_page, args.field)
+    if problem is not None:
+        print(f"error: {problem}", file=sys.stderr)
         return 2
 
     capability_root = resolve_capability_root(args.capability_root)
@@ -121,6 +134,16 @@ def main() -> int:
     if not membership.allowed:
         print(membership.refusal_message, file=sys.stderr)
         return 1
+
+    if args.comments:
+        return comment_page.show(
+            comment_page.ISSUE,
+            args.issue_number,
+            args.page,
+            args.per_page,
+            args.json,
+            lambda argv: gh_run(argv, config, check=False),
+        )
 
     issue_types = _read_yaml(capability_root / "schemas" / "issue-types.yaml", yaml_loader)
     # Kind-driven prefixes ([Bug]/[Docs]/...) resolve to `task` via classification.yaml.

@@ -1,0 +1,20 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  An artefact's friction block may hold `marks` beside its anchors: each point
+  of a record it carries out, keyed by the point, with those of its anchors
+  that carry it out (COR-050 point 1, COR-067 point 1, ADR-112 point 1). The
+  container schema admits the field, `pkit friction artefacts --json` gives
+  each artefact's `marks`, and validation's `friction` member fails a mark
+  that names an anchor its artefact does not hold or one on a record, a mark
+  of a point its artefact does not anchor, and a mark on a record
+  (`failing-mark`), and warns of a mark of a point that is not live and of a
+  record's whole (`mark-not-live`, `whole-record-mark`). `pkit friction check`
+  lists the marks a change adds, removes or changes, and those of each
+  artefact it asks or edits, for the reviewer of marks, under "Marks in this
+  change" and in a `marks` key of its document, failing nothing. A change to
+  a record's names alone, its `nothing-to-carry-out`, `deferred-builds`,
+  `overturns` and `takes-up`, no longer asks anything of an anchor on the
+  record.

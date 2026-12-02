@@ -1,0 +1,16 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The floor of checks is decided (DEC-005): every change to a project's code
+  meets a formatter, a linter, a type checker where the language has one, and
+  limits on file and function size, which a capability for each language
+  brings, and one check fails a change only on what it added against its
+  base. The rule `RS-SWE-001` now has a builder run that check where a
+  language's capability fills the floor, and add in its change any tool or
+  setting the check finds missing; it asks nothing where none is installed.
+  DEC-001 and DEC-002 say that what a tool holds lives in the tools'
+  settings and that no reviewer repeats a finding the check reports. The
+  check itself and the first language's capability land with their own
+  changesets.

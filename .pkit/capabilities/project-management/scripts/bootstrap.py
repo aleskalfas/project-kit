@@ -37,6 +37,19 @@ confirmation, or a run with any failed creation — an incomplete bootstrap
 leaves the project gated, which is the honest answer. See
 `_lib/bootstrap_gate.py` for the gate contract and the stamp's shape.
 
+The install's question of the checks of waits
+(project-management DEC-085 point 11, `_lib/waits_question`): a new project
+starts with them on. The install's bootstrap, the run that finds no stamp,
+asks the person at a terminal whether to turn them on, where
+`project/config.yaml` holds no `waits_checks` key, and records the answer
+there once the plan has run clean. The question shows how many open issues
+the tracker holds; its default answer is on only where the read was whole and
+found none, and otherwise it points to `convert-waits` first. With nobody to
+ask, only `--waits-checks` turns them on, and nothing is written without it;
+`--no-waits-checks` records them off. Either flag counts on any run where the
+key is absent. A later run, as after an upgrade, asks nothing, and nothing is
+ever written over a key the project holds.
+
 Contract per the capability's DEC-017-prerequisites-bootstrap-migrate-
 discipline. Programmatic, not AI-mediated.
 
@@ -45,7 +58,8 @@ Self-contained via PEP 723 inline metadata: run via
 
 Exit codes:
   0  success (including "everything already exists")
-  1  one or more creation operations failed
+  1  one or more creation operations failed, or the answer on the checks of
+     waits could not be written to the config
   2  usage error (capability not found; config unparseable; no GitHub
      repository resolves; no PM authorisation for --with-starter-epic)
 """
@@ -71,8 +85,11 @@ from _lib import (
     axis_labels,
     board_fields,
     bootstrap_gate,
+    consent,
     issue_list,
     session_guard,
+    waits_key,
+    waits_question,
 )
 from _lib.gh import gh_run
 from _lib.label_contributions import (
@@ -155,6 +172,19 @@ def main() -> int:
             "Defaults off so accidental cwd-mismatched runs are caught."
         ),
     )
+    parser.add_argument(
+        waits_question.FLAG,
+        dest="waits_checks",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Turn the checks of waits on (or, with --no-waits-checks, record them "
+            "off) without being asked: written as `waits_checks` in "
+            "project/config.yaml where it holds no key (project-management DEC-085 "
+            "point 11). The flag is the consent. Without it, the install's bootstrap "
+            "asks at a terminal, and with nobody to ask writes nothing."
+        ),
+    )
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -172,6 +202,9 @@ def main() -> int:
     if config is None:
         print(f"error: {config_err}", file=sys.stderr)
         return 2
+    # The install's bootstrap is the run that finds no stamp: it alone asks whether
+    # to turn the checks of waits on (DEC-085 point 11).
+    installing = not bootstrap_gate.stamp_path(capability_root).is_file()
 
     # gh: block validation + host-pinned auth check (per DEC-023).
     gh_err = _check_gh_block_and_auth(config)
@@ -205,14 +238,24 @@ def main() -> int:
     _print_plan(plan)
 
     # ---- confirm before mutating ----
+    def waits_checks(*, dry_run: bool = False) -> int:
+        return _waits_checks(
+            capability_root,
+            config,
+            repo,
+            flag=args.waits_checks,
+            installing=installing,
+            dry_run=dry_run,
+        )
+
     if not plan.has_creates():
         print("Nothing to create — repo already in the methodology's expected initial state.")
         _stamp_bootstrap_completed(capability_root)
-        return 0
+        return waits_checks(dry_run=args.dry_run)
 
     if args.dry_run:
         print("(dry-run: skipping confirmation and execution; no GitHub mutations.)")
-        return 0
+        return waits_checks(dry_run=True)
 
     if not args.yes and not _confirm_apply(repo):
         print("Aborted by user. No GitHub mutations were performed.")
@@ -232,6 +275,69 @@ def main() -> int:
         )
         return 1
     _stamp_bootstrap_completed(capability_root)
+    return waits_checks()
+
+
+def _waits_checks(
+    capability_root: Path,
+    config: dict[str, Any],
+    repo: str,
+    *,
+    flag: bool | None,
+    installing: bool,
+    dry_run: bool,
+) -> int:
+    """The install's question of the key that turns the checks of waits on
+    (project-management DEC-085 point 11, `_lib/waits_question`).
+
+    Where the project's configuration holds no key: `flag`, the person's answer by
+    --waits-checks or --no-waits-checks, is written; else, on the install's bootstrap
+    (`installing`), the person at a terminal is asked, shown what the read of the
+    tracker found, and their answer written; with nobody there, nothing is. A
+    project that holds the key is asked nothing. A dry run asks and writes nothing,
+    and says what it would. Returns 1 where the key could not be written, else 0.
+    """
+    if waits_question.holds_key(config):
+        if flag is not None:
+            print(
+                f"`{waits_key.KEY}` is already set in {ADOPTER_CONFIG_PATH}; "
+                f"{waits_question.FLAG if flag else waits_question.NO_FLAG} writes nothing "
+                "over it. Change it there, in a change you authorise."
+            )
+        return 0
+    if flag is None and not installing:
+        return 0
+    read = waits_question.read_tracker(config) if flag is None else None
+    if dry_run:
+        if flag is not None:
+            print(f"(dry-run: would write `{waits_key.KEY}: {str(flag).lower()}`.)")
+        elif read is not None:
+            default = "on" if read.empty else "off"
+            print(
+                "(dry-run: would ask whether to turn the checks of waits on, its default "
+                f"answer {default}. {read.found(repo)})"
+            )
+        return 0
+    got = waits_question.answer(
+        read,
+        repo,
+        flag=flag,
+        asking=installing,
+        at_terminal=consent.at_a_terminal(),
+    )
+    if got.said:
+        print(got.said)
+    if got.value is None:
+        return 0
+    try:
+        waits_question.write(capability_root / ADOPTER_CONFIG_PATH, got.value)
+    except waits_question.Refused as exc:
+        print(f"  ! The checks of waits were not recorded: {exc}.", file=sys.stderr)
+        return 1
+    print(
+        f"Wrote `{waits_key.KEY}: {str(got.value).lower()}` to {ADOPTER_CONFIG_PATH}. It "
+        "counts once that file merges into the default branch."
+    )
     return 0
 
 

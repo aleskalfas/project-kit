@@ -92,7 +92,9 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     )
 
 
-def _check(repo: Repo, head: str, *, prs=(), received=None, closes=(10,), base="main"):
+def _check(
+    repo: Repo, head: str, *, prs=(), received=None, closes=(10,), base="main", examples=None
+):
     reader = waits.Reader({}, selection=axis_labels.WaitsSelection(), issue_types=ISSUE_TYPES)
     change = change_waits.Change(
         pr=99,
@@ -110,6 +112,7 @@ def _check(repo: Repo, head: str, *, prs=(), received=None, closes=(10,), base="
         git=change_waits.git_in(repo.root),
         open_prs=lambda: list(prs),
         received=received or (lambda ids: {}),
+        examples=examples,
     )
 
 
@@ -245,6 +248,115 @@ def test_into_an_integration_branch_the_default_branchs_records_are_not_asked(re
     head = repo.commit("src/a.py", "# per ADR-901\n")
     found = _check(repo, head, base="integration/big")
     assert found.refusals == ()
+
+
+# ---- a line that only shows an example -----------------------------------------------
+
+CITED = "ADR-109"
+UNHELD = f"the change cites {CITED}, a record of the project's own that the default branch"
+CONFIG = ".pkit/capabilities/project-management/project/config.yaml"
+
+
+def _examples(repo: Repo):
+    return change_waits.examples_of(repo.root / ".pkit" / "capabilities" / "project-management")
+
+
+def _cites(found) -> bool:
+    return any(UNHELD in refusal for refusal in found.refusals)
+
+
+def test_a_line_in_an_example_path_cites_nothing(repo, world) -> None:
+    repo.commit(CONFIG, "example_paths:\n  - /tests/\n")
+    repo.branch("feat/10-mine")
+    head = repo.commit("tests/test_a.py", f"STATUS_OF = '{CITED}'\n")
+    assert _check(repo, head, examples=_examples(repo)) == change_waits.Found()
+
+
+def test_a_line_outside_the_example_paths_still_cites(repo, world) -> None:
+    repo.commit(CONFIG, "example_paths:\n  - /tests/\n")
+    repo.branch("feat/10-mine")
+    head = repo.commit("src/tests.py", f"# per {CITED}\n")
+    assert _cites(_check(repo, head, examples=_examples(repo)))
+
+
+def test_example_paths_count_as_the_default_branch_holds_them(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    repo.commit(CONFIG, "example_paths:\n  - /tests/\n")
+    head = repo.commit("tests/test_a.py", f"STATUS_OF = '{CITED}'\n")
+    assert _cites(_check(repo, head, examples=_examples(repo)))
+
+
+def test_example_paths_that_cannot_be_read_leave_out_no_file(repo, world) -> None:
+    repo.commit(CONFIG, "example_paths: /tests/\n")
+    repo.branch("feat/10-mine")
+    head = repo.commit("tests/test_a.py", f"STATUS_OF = '{CITED}'\n")
+    found = _check(repo, head, examples=_examples(repo))
+    assert _cites(found)
+    assert found.warnings[0] == (
+        "the paths that hold tests or examples could not be read, so the lines of every file "
+        "are read for the records they cite: `example_paths` must be a list of path patterns, "
+        "got '/tests/'"
+    )
+
+
+@pytest.mark.parametrize(
+    ("config", "paths"),
+    [
+        pytest.param({}, (), id="absent"),
+        pytest.param({"example_paths": None}, (), id="no-value"),
+        pytest.param(
+            {"example_paths": [" /tests/ ", "docs/**/*.py"]},
+            ("/tests/", "docs/**/*.py"),
+            id="listed",
+        ),
+        pytest.param({"example_paths": ["/tests/", ""]}, None, id="an-empty-pattern"),
+        pytest.param({"example_paths": "/tests/"}, None, id="no-list"),
+    ],
+)
+def test_the_example_paths_are_a_list_of_path_patterns(config, paths) -> None:
+    read = change_waits.examples_in(config)
+    if paths is None:
+        assert isinstance(read, str) and "must be a list of path patterns" in read
+    else:
+        assert read == paths
+
+
+def test_a_markdown_line_inside_a_fenced_code_block_cites_nothing(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    head = repo.commit("docs/a.md", f"# A page\n\n```text\n{CITED}\n```\n")
+    assert _check(repo, head) == change_waits.Found()
+
+
+def test_a_markdown_line_added_inside_a_fence_opened_above_it_cites_nothing(repo, world) -> None:
+    repo.commit("docs/a.md", "# A page\n\n~~~~\nbefore\n~~~~\n\nAfter.\n")
+    repo.branch("feat/10-mine")
+    head = repo.commit("docs/a.md", f"# A page\n\n~~~~\nbefore\n{CITED}\n~~~~\n\nAfter.\n")
+    assert _check(repo, head) == change_waits.Found()
+
+
+def test_the_text_of_a_code_span_cites_nothing(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    head = repo.commit("docs/a.md", f"Say a test names `{CITED}` or ``a `{CITED}` here``.\n")
+    assert _check(repo, head) == change_waits.Found()
+
+
+def test_markdown_prose_still_cites(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    head = repo.commit("docs/a.md", f"```\nan example\n```\n\nThis rests on {CITED}, not `x`.\n")
+    assert _cites(_check(repo, head))
+
+
+def test_a_fence_in_a_file_that_is_not_markdown_is_read_as_before(repo, world) -> None:
+    repo.commit("src/a.py", '"""\n```\n"""\n')
+    repo.branch("feat/10-mine")
+    head = repo.commit("src/a.py", f'"""\n```\n"""\n# per {CITED}\n')
+    assert _cites(_check(repo, head))
+
+
+def test_an_added_line_that_looks_like_a_diffs_header_is_read_as_a_line(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    head = repo.commit("docs/a.md", f"++ b/elsewhere.py\nSay `{CITED}`.\n")
+    assert _check(repo, head) == change_waits.Found()
 
 
 # ---- commits of another Task's branch ------------------------------------------------

@@ -108,8 +108,9 @@ DEC-012).
 - a primitive, `box`, `ellipse`, `text`, `line`, `image` or `sign`, whose own mapping
   holds its properties under SVG's names: `fill`, `stroke`, `stroke-width`, `rx`,
   `text-anchor`;
-  a text's `content` (a field), or `fact` (a fact of its export, one of `FACTS`, which
-  takes no switch), and `style` (a typography role); an image's source, exactly one of
+  a text's `content` (a field), or `fact` (one of `FACT_WORDS`: a fact of its export, one
+  of `FACTS`, or `page`, the number of the page it lies on; it takes no switch), and
+  `style` (a typography role); an image's source, exactly one of
   `produced` (a field naming a produced output), `content` (a field whose text is the bare
   name of a picture file of the piece), `file` (the bare name of a picture file of the
   component's own library version, or of the piece for a local component) and `role` (a
@@ -423,6 +424,15 @@ _MEASURED: Mapping[str, tuple[str, ...]] = {
 #: `WORDS`, since a fact takes no switch.
 FACTS = ("version", "date", "language", "state")
 
+#: The fact by which a text part shows the number of the page it lies on: the page's place
+#: among the pages the scene lists, from 1, its first page included (DEC-006 point 7). The
+#: engine fills it from the order of the pages in the files, so it takes no stand-in, and
+#: the check, a preview and an export show the same text.
+PAGE = "page"
+
+#: Every word a text part's `fact` takes.
+FACT_WORDS = (*FACTS, PAGE)
+
 #: The text a scene takes for each fact no file holds (DEC-016 point 5). One form serves
 #: every language: a number as an exported file's name writes it, and a date as
 #: `YYYY-MM-DD`. Each digit is one that sets wide, so a usual real value fits.
@@ -608,7 +618,7 @@ ORDER_NO_ENDS = "order-no-ends"
 #: The start of the source of a value the content gave.
 CONTENT = "content:"
 
-#: The start of the source of a text that shows a fact of its export.
+#: The start of the source of a text that shows a fact: of its export, or its page's number.
 FACT = "fact:"
 
 #: A size this much less than the size asked for is not short of it: half the scene's
@@ -1989,8 +1999,8 @@ class Component:
             elif key == "style":
                 self._switched(at, value, self._role, runs=runs)
             elif key == "fact":
-                if value not in FACTS:
-                    self._shape(at, f"`fact` takes {', '.join(FACTS)}, and no `{value}`")
+                if value not in FACT_WORDS:
+                    self._shape(at, f"`fact` takes {', '.join(FACT_WORDS)}, and no `{value}`")
             elif key == "file":
                 continue  # a picture file's bare name, judged where it is drawn
             elif key == "role":
@@ -3386,6 +3396,8 @@ class Context:
         self.sizes = sizes if sizes is not None else Sizes()
         self.choice = choice if choice is not None else Choice()
         self.misfits: dict[str, str] = {}
+        # How many pages are placed so far, which numbers the next (`next_page`).
+        self.placed_pages = 0
         self.faces = Faces(env.font_file)
         self.findings: list[Finding] = []
         self.stack: list[tuple[Instance, tuple[str, ...]]] = []
@@ -3410,6 +3422,14 @@ class Context:
     def fact(self, word: str) -> str:
         """The text of the fact `word`, one of `FACTS`."""
         return self.language if word == "language" else getattr(self.facts, word)
+
+    def next_page(self) -> int:
+        """The number of a page placed now: one more than the pages placed before it. An
+        instance is placed before what lies below it, its parts in their order, and a top's
+        pages after its parts, in the order the scene lists its pages, so each page's
+        number is its place in that list, from 1 (`PAGE`)."""
+        self.placed_pages += 1
+        return self.placed_pages
 
     def size_branch(self, switch: Mapping[str, Any]) -> str | None:
         """The branch a switch by a size takes in this scene (DEC-021 point 3): the mode the
@@ -3999,6 +4019,8 @@ class Instance:
         self.is_page = through_pages or (alone and not inside)
         if self.is_page and inside:
             self._note("page-in-page", f"{trace}: {component.use} is a page inside a page")
+        # Its place among the scene's pages, from 1, where it is a page.
+        self.page_number = ctx.next_page() if self.is_page else None
         # What `:as` reads for it, from where it lies in its piece: `part` inside a page,
         # else `page`, the default (DEC-034 point 7).
         self.placed_as = PLACED_AS[1] if inside else PLACED_AS[0]
@@ -4332,17 +4354,21 @@ class Instance:
         node.text = "".join(run.text for run in node.runs)
 
     def _build_fact(self, node: Node, trace: str) -> None:
-        """The text of a fact of the export, as what fills it gives it: one run, in the role
-        `style` names, which takes no run styles (DEC-006 point 7). A word no fact takes is
-        recorded when the component was read."""
+        """The text of a fact, as what fills it gives it: one run, in the role `style`
+        names, which takes no run styles (DEC-006 point 7). A fact of the export takes its
+        text from the context, and `page` the number of the page this instance lies on. A
+        text that lies on no page, as a part of a top whose slot holds its pages, shows no
+        page's number, and is not drawn. A word no fact takes is recorded when the
+        component was read."""
         word = node.part.props["fact"]
-        if word not in FACTS:
+        page = self.page() if word == PAGE else None
+        if word not in FACT_WORDS or (word == PAGE and page is None):
             node.present = False
             return
         style = self._style_of(node, None, {}, trace)
         if style is None:
             return
-        node.text = self.ctx.fact(word)
+        node.text = str(page.page_number) if page is not None else self.ctx.fact(word)
         node.runs.append(
             TextRun(
                 node.text,

@@ -552,6 +552,9 @@ _READ_ONLY_EXEMPT = frozenset(
         # The check of the project's waits (DEC-085 point 4): reads the graph of
         # every issue's waits, writes nothing.
         "check-waits.py",
+        # The ladder of the work (#1548): reads the issues, their waits and the
+        # open pull requests, writes nothing.
+        "show-ladder.py",
         # The doc-check point's filler (DEC-053): a query the backbone runs —
         # prints the mapping's obligations, writes nothing.
         "fill-doc-check.py",

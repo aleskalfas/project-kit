@@ -33,6 +33,9 @@ queries:
   command cannot reach are errors.
 - Backbone manifest: one that does not parse is one error at its path, and the
   run goes on without what it registers (`_unparsed_manifest`).
+- The ADR folder: where which folder the overlay names for the ADR id-space cannot
+  be told, the check, the rot listing and a lookup of an ADR each say so, naming why,
+  and none reads it as no folder (`adr_folder_untold`; ADR-110 point 1).
 - Read-only lookups: show outgoing refs, reverse lookup, record-ID
   resolution, hook resolution by precedence.
 
@@ -87,6 +90,7 @@ from project_kit import (
     agent_tool_access,
     agents_overlay,
     connections,
+    decisions,
     harness_support,
     lifecycle_ownership,
     record_points,
@@ -279,6 +283,11 @@ UNPARSED_MANIFEST = "unparsed-manifest"
 # and an error (`_overlay_reading`).
 OVERLAY_VALUES = "overlay-values"
 
+# A tree where which folder the overlay names for the ADR id-space cannot be told
+# (ADR-110 point 1): no ADR is found, so no citation of one is checked, and an error
+# rather than a pass (`adr_folder_untold`).
+ADR_FOLDER = "adr-folder"
+
 #: The backbone manifest, from the root, where a finding about it is reported.
 MANIFEST = (Path(".pkit") / "manifest.yaml").as_posix()
 
@@ -414,6 +423,9 @@ def check_corpus(
     the checks that read what it registers go without it: each agent's tool access is
     read with no adapter's declaration, and the citations of rules and addresses, the
     citations of operational rules and the overlay's categories are not checked.
+    Where which folder the overlay names for the ADR id-space cannot be told, that is
+    one finding at what could not be read (`adr_folder_untold`), since no citation of
+    an ADR is then checked.
     """
     unparsed = _unparsed_manifest(target_root)
     manifest_parses = not unparsed
@@ -422,6 +434,9 @@ def check_corpus(
     placeholder, overlay, overlay_issues = _overlay_reading(artifacts, target_root)
     issues: list[Issue] = _kind(unparsed, UNPARSED_MANIFEST)
     issues.extend(_kind(overlay_issues, OVERLAY_VALUES))
+    untold = adr_folder_untold(target_root)
+    if untold is not None:
+        issues.append(untold)
     if placeholder is not None:
         issues.extend(_kind(_validate_bidirectional(artifacts, target_root, placeholder), DRIFT))
     issues.extend(_kind(unreachable, AGENT_DEFINITION))
@@ -536,8 +551,9 @@ def outcome(target_root: Path) -> Outcome:
     entry that is neither a placeholder nor a path, a name whose winning place
     holds both layouts, a definition whose front matter gives another name than
     its file's, a name the picker cannot tell, a picker the command cannot reach, a
-    backbone manifest that does not parse — is an **error**. A citation of a point
-    its record does not hold is a **warning** too, read from prose as drift is, and
+    backbone manifest that does not parse, a folder of the ADR records that cannot be
+    told — is an **error**. A citation of a point its record does not hold is a
+    **warning** too, read from prose as drift is, and
     so are an override the deploy ignores, a key outside an agent definition's
     fields, a collision between capabilities no choice settles and a choice that
     decides nothing, since the agent deploys regardless. `pkit refs validate`,
@@ -775,19 +791,35 @@ def _capability_decision(
 
 
 def _adr_records_dir_or_none(target_root: Path) -> Path | None:
-    """Soft variant of `decisions.resolve_adr_records_dir` for read-only uses.
+    """The ADR-records directory, or None where the project has none to read, for
+    `resolve_record` and the status-indexer, so reference validation doesn't
+    hard-fail on adopters who haven't opted into ADRs yet.
 
-    Returns None instead of raising when the overlay is missing/misconfigured
-    or the directory doesn't exist. Used by `resolve_record` and the status-
-    indexer so reference validation doesn't hard-fail on adopters who haven't
-    opted into ADRs yet.
+    A folder that cannot be told is None here too, and never read as no folder: each
+    part that answers from it says so, naming why (`adr_folder_untold`; ADR-110
+    point 1).
     """
-    from project_kit.decisions import resolve_adr_records_dir
-
     try:
-        return resolve_adr_records_dir(target_root)
-    except Exception:  # soft resolve; any failure means "not configured"
+        return decisions.adr_records_dir_or_none(target_root)
+    except decisions.AdrFolderUntold:
         return None
+
+
+def adr_folder_untold(target_root: Path) -> Issue | None:
+    """Why which records the ADR id-space holds cannot be told, as an error at what
+    could not be read, or `None` where it can (ADR-110 point 1): no ADR is then found,
+    so none is checked."""
+    untold = decisions.adr_folder_untold(target_root)
+    if untold is None:
+        return None
+    return Issue(
+        location=untold.location,
+        diagnosis=(
+            "cannot tell which records the ADR id-space holds, so no citation of an ADR "
+            f"is checked: {untold.why}"
+        ),
+        kind=ADR_FOLDER,
+    )
 
 
 #: Each provider tier's rank in the precedence a hook binds by, the highest first
@@ -1055,6 +1087,11 @@ def lookup_citations(target_root: Path, citations: Collection[str]) -> list[Look
             continue
         record, point = record_points.split_anchor(citation)
         path = resolve_record(target_root, record)
+        adr = path is None and record.startswith("ADR-") and RECORD_RE.match(record)
+        untold = decisions.adr_folder_untold(target_root) if adr else None
+        if untold is not None:
+            found.append(Lookup(citation, problem=f"{record!r} cannot be looked up: {untold}"))
+            continue
         if path is None:
             found.append(Lookup(citation, problem=f"no record matches {record!r}"))
             continue
@@ -1358,9 +1395,13 @@ def find_rot(target_root: Path, artifacts: list[Artifact]) -> list[Issue]:
       is still `proposed` (`find_proposed_grounds`), against the acceptance
       gate of `.pkit/decisions/README.md`.
 
-    External URLs and template placeholders are not checked here.
+    External URLs and template placeholders are not checked here. Where which folder
+    the overlay names for the ADR id-space cannot be told, the first issue says so,
+    of kind `ADR_FOLDER` (`adr_folder_untold`): no ADR's status is then read, so a
+    citation of a superseded or proposed ADR is not found.
     """
-    issues: list[Issue] = []
+    untold = adr_folder_untold(target_root)
+    issues: list[Issue] = [untold] if untold is not None else []
     record_status_index = _index_decision_statuses(target_root)
     dropped_slugs = _index_dropped_scratchpad_slugs(target_root)
 

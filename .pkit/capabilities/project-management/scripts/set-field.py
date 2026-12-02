@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — set-field (verb-subject per DEC-020).
@@ -49,6 +50,15 @@ seam (`_lib.containment.move_sub_issue`; never a raw `gh` call here):
   * A parent-ref that names a milestone is not a sub-issue relationship, and
     `textual` containment writes no native links at all; in both cases only
     the first line changes.
+  * An issue whose body names an integration branch is not moved out from
+    under the branch's owner while the branch has not merged and its owner has
+    not closed as not planned ([project-management:DEC-085-issue-waits] point
+    8): once the project turns the checks of waits on, a `--parent` that is
+    neither the owner nor under it, or that writes a milestone line in place of
+    a line that named an issue, is refused before anything is written; where
+    the key could not be read, it is warned of and goes on. The owner itself
+    moves freely. A Task leaves its integration branch only by being closed as
+    not planned and filed anew outside it.
 
 It does NOT reinvent classification rules — kind/priority/workstream resolve
 through the SAME seam create-issue uses (`axis_labels.resolve_write`, honouring
@@ -135,7 +145,8 @@ Exit codes:
   0  applied (or no-op idempotent success; or dry-run reported)
   1  refusal — membership; up-front validation (nothing mutated), including a
      `--parent` whose issue's native parent could not be read, or whose body's
-     first line attempts a DEC-013 integration marker but is malformed; or a
+     first line attempts a DEC-013 integration marker but is malformed, or that
+     takes the issue out from under an unmerged integration branch's owner; or a
      requested axis could not be set on its substrate: the board answered with
      no card, no such field, no such option or an unsupported field type, or the
      board and substrate-map disagree about who owns the axis (#709 / #724).
@@ -183,6 +194,9 @@ from _lib import (
     provenance,
     session_guard,
     substrate_writes,
+    wait_gates,
+    wait_writes,
+    waits_key,
     workstreams,
 )
 from _lib import lifecycle_inference as infer
@@ -399,6 +413,18 @@ def main() -> int:
                 "like a DEC-013 integration marker but does not match the required "
                 "form `Integration: integration/<slug>`; correct it, or move it off "
                 "the first line, then re-run"
+            )
+        elif not errors and parent_ref_line is not None:
+            # A move that takes the issue out from under the owner of an
+            # integration branch not merged (DEC-085 point 8).
+            errors += _leave_refusals(
+                args.issue_number,
+                body,
+                wait_gates.parent_move(body, body_parent_ref.named_issue(parent_ref_line)),
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                substrate_map=substrate_map,
             )
 
     # The native link follows the first line (DEC-005, #1040). Where the issue
@@ -1280,6 +1306,56 @@ def _rejoin(lines: list[str], body: str) -> str:
     """Join edited body `lines` back into a body, keeping `body`'s final newline."""
     joined = "\n".join(lines)
     return joined + "\n" if body.endswith("\n") else joined
+
+
+def _leave_refusals(
+    issue_number: int,
+    body: str,
+    new_parent: int | wait_gates.NoIssue | None,
+    *,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+) -> list[str]:
+    """Why moving the issue under ``new_parent``, as `wait_gates.parent_move` gives
+    it, takes it out from under the owner of an integration branch its body names
+    that has not merged (DEC-085 point 8), each a refusal once the project turns the
+    checks on: a parent outside the owner, or no issue, as a milestone line puts it
+    under. Where the key could not be read, each is printed as a warning and the move
+    goes on, as an edit does with the key off (ADR-109 point 10). With the key off,
+    or a parent that stays, nothing is read."""
+    if new_parent is None or infer.integration_slug(body) is None:
+        return []
+    key = waits_key.read(capability_root)
+    if key.state == waits_key.OFF:
+        return []
+    reader = wait_gates.reader(capability_root, config)
+    writer = wait_writes.Writer(
+        config,
+        reader=reader,
+        selection=substrate_map.waits
+        if substrate_map is not None
+        else axis_labels.WaitsSelection(),
+        key_on=key.on,
+        issue_types=issue_types,
+        capability_root=capability_root,
+    )
+    reasons = wait_gates.leave_refusals(
+        reader,
+        number=issue_number,
+        before=body,
+        after=body,
+        new_parent=new_parent,
+        ancestors=writer.ancestors,
+    )
+    if key.on:
+        return [f"cannot set --parent: {reason}" for reason in reasons]
+    if reasons:
+        print(f"  [warn] {key.said}")
+        for reason in reasons:
+            print(f"  [warn] parent: {reason}; the checks, once on, refuse it")
+    return []
 
 
 def _links_natively(parent_ref_line: str, capability_root: Path) -> bool:
