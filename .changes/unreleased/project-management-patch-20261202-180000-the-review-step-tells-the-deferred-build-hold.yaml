@@ -8,4 +8,7 @@ body: >
   and an accepted record the change alters. Its usage line and the step that
   runs the `ready:` line's command name the `--close-unmarked <point>`
   go-ahead, which the agent passes only as the line's command carries it, on
-  the user's word (#3722).
+  the user's word. The skill and the capability README now give the hold and
+  the go-ahead wherever they give the usage or the behaviour of `land-work`,
+  `done-work`, `merge-pr` and a completed close through `close-issue`, and the
+  skill no longer says a merge through `done-work` is not held (#3722).
