@@ -299,7 +299,7 @@ The project-manager walks the methodology end-to-end: picks a title matching the
 
 #### Issue body — parent-ref first line
 
-Every non-EPIC body opens with a parent-ref on the first line. The ref form depends on the parent type:
+Every non-EPIC body other than a watch issue's opens with a parent-ref on the first line. The ref form depends on the parent type:
 
 - **Issue parent** (EPIC, Feature, Umbrella): plain `<Label>: #<N>` — e.g. `EPIC: #42`. GitHub auto-links `#42` correctly to that issue.
 - **Milestone parent**: `Milestone: [#<N>](../milestone/<N>)` — e.g. `Milestone: [#6](../milestone/6)`. The explicit markdown link is required because GitHub auto-links bare `#N` to an *issue*, not a milestone. `create-issue --milestone <N>` emits this form automatically.
