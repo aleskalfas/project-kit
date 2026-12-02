@@ -1,8 +1,8 @@
 ---
 rule-set: SWE
 loaded: true
-budget: 241
-version: 2.0.0
+budget: 286
+version: 3.0.0
 rules:
   RS-SWE-001:
     status: accepted
@@ -10,6 +10,12 @@ rules:
     pkit:
       friction:
         anchors: {record: ["software-engineering:DEC-005#9"]}
+  RS-SWE-002:
+    status: accepted
+    origin: {decision: "software-engineering:DEC-006"}
+    pkit:
+      friction:
+        anchors: {record: ["software-engineering:DEC-006#5", "software-engineering:DEC-006#6"]}
 ---
 
 ## Operational rules of the software-engineering capability
@@ -19,3 +25,7 @@ rules:
 ### RS-SWE-001 — While building, run the tests of what you changed
 
 **While you build a change, run the tests of what it changes and the checks the project names as its fast checks.** Where the project runs its full suite in a gate on each change before it lands, you need not run it yourself. Where it runs it nowhere, run it once before you hand the change over, or say that you could not ([project-kit#2269](https://github.com/aleskalfas/project-kit/issues/2269)). Where a language's capability fills the floor of checks, also run its check, and add in your change any tool or setting it finds missing ([software-engineering:DEC-005-floor-of-checks] point 9).
+
+### RS-SWE-002 — Test a change of behaviour, or say why not
+
+**When you change the behaviour of the project's code, ship a test of its real path that fails without your change, or say in the change why it has none, as [software-engineering:DEC-006-development-process] decides.**

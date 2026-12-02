@@ -1,8 +1,8 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:28f2fe4af67315c4524721b29523775907de2c9a998ce849ad8ae797a73ada37 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:49b0241606afd7b319e10772fb6ffd1e48a6dbc25b4af5ce5d256671a7566adc -->
 
-[software-engineering exists so code that agents write follows a project's own conventions, and code is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
+[software-engineering exists so code that agents write follows a project's own conventions, grows in pieces each landed working and tested, and is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 
 This analysis describes what software-engineering does: who uses it, what they do with it, and what it must meet. It builds on the analyses of core and project-management.
 
