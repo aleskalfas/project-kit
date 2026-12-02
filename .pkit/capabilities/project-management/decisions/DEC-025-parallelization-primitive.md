@@ -4,6 +4,9 @@ title: Parallelization primitive — lanes for code surface and dependencies for
 status: accepted
 date: 2026-05-27
 author: Ales Kalfas
+deferred-builds:
+  "7": "once lived parallel work answers the open questions on lanes, how often two Tasks still collide on code among them"
+  "8": "once lived evidence shows where dependencies read from prose break, and answers the open questions on the typed line"
 ---
 
 **In plain terms:** two issues cannot be worked on at once for one of two reasons. They touch the same code, or one needs the other's outcome. This record keeps the two conflicts apart, gives each a mechanism of its own, and never makes a workstream carry either. Which work is ready in sequence is read from what each issue waits on, through the shared pool of [project-management:DEC-059-topology-of-seats] point 7 in a project with a topology, or through each seat's pools where the topology declares pools of workers ([project-management:DEC-061-pools-of-workers]). An issue records each wait as the tracker's own blocked-by link, or as a typed line where the project selects it, and one reader reads both. Until a project turns on the checks of DEC-085, readiness is read from each issue's `## Dependencies` section instead (refinement per [project-management:DEC-085-issue-waits]). Lanes, each a lock on one area of the code, are named here, and are built once lived evidence answers the open questions below.
@@ -43,7 +46,7 @@ These need lived experience to settle. This record fixes the split and the terms
 
 **Parallel work meets two conflicts, of code surface and of sequence, and each has a mechanism of its own: lanes for code surface, and an issue's dependencies for sequence. Workstreams carry neither. Readiness in sequence is reckoned once, through the shared pool of [project-management:DEC-059-topology-of-seats] point 7 in a project with a topology, or through each seat's pools where the topology declares pools of workers ([project-management:DEC-061-pools-of-workers]). What an issue waits on is recorded and read as [project-management:DEC-085-issue-waits] decides. Lanes are named here, and are built once lived evidence answers the open questions below ([COR-007]). The shape this record gives them is the starting design, which the record that builds them settles.**
 
-### Design at a glance
+**Design at a glance:**
 
 | Component | Substrate | Built |
 |---|---|---|
@@ -52,19 +55,19 @@ These need lived experience to settle. This record fixes the split and the terms
 | Lane catalog | `project/lanes.yaml` — adopter-declared lane definitions | Named, not built |
 | Readiness in sequence | The shared pool of DEC-059 point 7, in a project with a topology, or each seat's pools where the topology declares them (DEC-061) | Decided there |
 
-### Lanes — additive to DEC-018, not a re-cut
+### 1. Lanes — additive to DEC-018, not a re-cut
 
 The `workstream:<slug>` taxonomy from [project-management:DEC-018-workstream-taxonomy-and-lifecycle] stays exactly as written — long-lived domain areas; portfolio-scale; categorisation. **Lanes are a separate primitive** with a separate substrate (`lane:<slug>` label series) and separate semantic (ephemeral; code-area scope; operational lock, not categorisation).
 
 The etymological re-cut (renaming workstreams to lanes) was rejected at the scratchpad stage because shared-board topologies (several repositories feeding one organisation-level planning board) carry the workstream field at the board level; renaming would require multi-team, multi-repo, multi-environment coordination for what is fundamentally a linguistic cleanup. The substrate vetoes the rename. See the scratchpad for the full analysis.
 
-### `lane:<slug>` label series
+### 2. `lane:<slug>` label series
 
 A label series, parallel to but distinct from `workstream:<slug>`. Each label names an ephemeral lock domain (file area, deployment target, fixture set — adopter's call). **At most one in-flight issue per lane** is the lock rule. What counts as in flight is open question 1.
 
 Until lanes are built, readiness reckons nothing from the code a Task touches. The planner orders Tasks that share a file through their dependencies, and the merge settles any other overlap (refinement per [project-management:DEC-066-fold-tasks-that-share-a-file]). Whether and how a lane's lock holds a ready Task back is for the record that builds lanes, which then refines DEC-059 point 7.
 
-### `project/lanes.yaml` — lane catalog
+### 3. `project/lanes.yaml` — lane catalog
 
 The starting design: an adopter declares lane definitions in a separate file, paralleling `project/workstreams.yaml`:
 
@@ -82,15 +85,15 @@ lanes:
 
 The lane attribute model starts **lighter** than the workstream's 5-attribute shape: slug + description only. Lanes are ephemeral by intent; the workstream attribute model (`status`, `deprecated_reason`) doesn't earn its keep for short-lived lock domains. Open question 5 settles it.
 
-### Waits — the tracker's links, or a typed line (refinement per [project-management:DEC-085-issue-waits])
+### 4. Waits — the tracker's links, or a typed line (refinement per [project-management:DEC-085-issue-waits])
 
 What an issue waits on is recorded in one of two forms: the tracker's own blocked-by links, by default, or a typed `Blocked by: #N` line in the issue's `## Dependencies` section, where the project selects it. One reader reads both forms for every command that reckons readiness, the shared pool among them ([DEC-059] point 7, [DEC-060]). A Task waits on what its Feature, Umbrella or EPIC waits on too, which holds back its start but not its merge. The rest of the section is prose that explains, and no command reads it as a wait. Until a project turns on DEC-085's checks, readiness is reckoned from the section instead, each open issue it names holding a Task back. A Task declares its waits, or that it waits for nothing, with the line `Blocked by: nothing` in that section. DEC-085 decides too what a wait may name, how a project turns on the checks that refuse or hold a Task, and how a project's existing sections are converted.
 
-### Readiness is reckoned once
+### 5. Readiness is reckoned once
 
 In a project with a topology, which Tasks are ready in sequence is the shared pool's answer ([DEC-059] point 7), and the capability reckons readiness only through the pool. Where the topology declares pools of workers, that answer routes through each seat's pools ([project-management:DEC-061-pools-of-workers]). In a project with no topology, whoever hands out the work reads each issue's dependencies the same way, as the manual discipline does. Readiness on code surface waits for lanes.
 
-### Lane lifecycle — leaner than DEC-018
+### 6. Lane lifecycle — leaner than DEC-018
 
 Workstreams ship eight lifecycle scripts (add / rename / merge / split / edit / remove / show / list). The starting design gives lanes a leaner set:
 
@@ -102,6 +105,14 @@ Workstreams ship eight lifecycle scripts (add / rename / merge / split / edit / 
 | `show-lane` | Read-only view of one lane entry |
 
 `rename-lane`, `merge-lane`, `split-lane`, `edit-lane` start deferred — lanes are ephemeral by intent; the rename/merge/split operations on a workstream taxonomy don't translate. Open question 9 settles it, and recurrence (COR-007) promotes the deferred verbs if needed.
+
+### 7. Lanes are built once lived parallel work answers their open questions
+
+Lanes, with their label series, their catalog and their lifecycle (points 1, 2, 3 and 6), are built once lived parallel work answers the open questions below on lanes, how often two Tasks still collide on code among them. A record of their own builds them, and settles the starting design this record gives them. The building waits because those questions are evidence-shaped, and cannot be settled from first principles alone ([COR-007]). Until then, adopters keep the manual discipline, and its field notes are the evidence the build reads.
+
+### 8. The typed `Blocked by:` line is built once lived evidence answers its open questions
+
+The typed `Blocked by:` line, a form of each dependency that a command reads without guessing, is built once lived evidence shows where dependencies read from prose break, and answers the open questions on the line (questions 4 and 10). A record of its own builds it, and settles the starting design. The building waits for the reason lanes wait: those questions are evidence-shaped ([COR-007]). Waits had their evidence first, as open question 10 says, and [project-management:DEC-085-issue-waits] is the record that builds them, deciding what point 4 gives (refinement per DEC-085).
 
 ## Open questions — evidence sought
 
