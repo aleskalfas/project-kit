@@ -16,7 +16,6 @@ body: >
   warns where no configuration extends a bundle's settings. A project may add a
   check of its own to the slot, with an id that starts with `project.`. The
   code-review panel no longer repeats a finding the check reports, and the
-  software-engineer runs it while it builds. Until the comparison with the base
-  ships (#3634), the check fails on every finding in a touched file. It runs
+  software-engineer runs it while it builds. It runs
   bundles through `pkit connections run`, which the backbone this release ships
   brings, so the capability needs that backbone.

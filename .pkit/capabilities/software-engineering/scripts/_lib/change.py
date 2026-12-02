@@ -6,13 +6,16 @@
   Where it cannot be read, the check says so and runs nothing (`BaseUnreadable`).
 - **The head** is the working tree, or a commit (`Head`). What the working tree is
   compared with is where HEAD left the base. A commit is compared with where it left the
-  base's tip, as git's `<tip>...<head>` reads it, so this module computes no merge-base.
+  base's tip, as git's `<tip>...<head>` reads it, and `base_commit` names that commit.
 - **What a change touches** is the files changed between that point and the head,
   renamed and deleted files among them, and in the working tree the files git does not
   track yet and does not ignore (`touched`).
 - **A head that is a commit is copied** into the part of the agent workspace kept under
   the capability's name, as the base is, and the copy is removed when the run ends. Each
   run first removes the copies a run that no longer runs left there (`Workspace`).
+- **The base's copy takes the head's environment** (`overlay`): the head's files of the
+  bundles' environment in place of the base's, so both sides are measured under one
+  environment (DEC-005 point 7).
 """
 
 from __future__ import annotations
@@ -193,6 +196,52 @@ def files_at_head(root: Path, head: Head) -> list[str]:
         return sorted(path for path in names if (root / path).is_file())
     listed = git(root, "ls-tree", "-r", "-z", "--name-only", head.commit)
     return sorted(path for path in listed.split("\0") if path)
+
+
+def base_commit(root: Path, base: Base, head: Head) -> str:
+    """The commit the head is compared with: where the working tree left the base, or where
+    a commit left the base's tip."""
+    if head.commit is None:
+        if base.fork is None:
+            raise BaseUnreadable(f"HEAD shares no history with the base {base.ref}")
+        return base.fork
+    try:
+        return git(root, "merge-base", base.tip, head.commit).strip()
+    except BaseUnreadable as exc:
+        raise BaseUnreadable(
+            f"the commit {head.commit[:12]} shares no history with the base {base.ref}"
+        ) from exc
+
+
+def show(root: Path, commit: str, path: str) -> str | None:
+    """The text of `path` at `commit`, or None where the commit has no such file."""
+    proc = subprocess.run(
+        ["git", "show", f"{commit}:{path}"], cwd=root, capture_output=True, check=False
+    )
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.decode("utf-8", errors="replace")
+
+
+def read_lines(tree: Path, path: str) -> list[str]:
+    """The lines of the file `path` in `tree`; none where it cannot be read as text."""
+    try:
+        return (tree / path).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def overlay(base_tree: Path, head_tree: Path, head_files: list[str], base_files: list[str]) -> None:
+    """Put the head's files `head_files` in the base's copy at their paths, and remove from
+    it each of `base_files` the head does not have."""
+    present = set(head_files)
+    for path in head_files:
+        target = base_tree / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(head_tree / path, target)
+    for path in base_files:
+        if path not in present:
+            (base_tree / path).unlink(missing_ok=True)
 
 
 def checkouts(root: Path) -> list[str]:

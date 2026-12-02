@@ -245,9 +245,13 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 ### What runs today
 
-- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, through the backbone's means (COR-052 point 8), and fails on a bundle's finding. `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
-- **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name (DEC-005 points 3 and 8).
-- **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head or slot it cannot read (DEC-005 points 2, 6 and 7).
+- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
+- **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
+- **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
+- **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
+- **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
+- **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
+- **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head, slot or floor's project file it cannot read. An exclusion, exception or loosening with no reason fails where the change made it so (DEC-005 points 2, 6, 7 and 8).
 - **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
 - **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
 - **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
@@ -260,25 +264,77 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 - **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
 - **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
-- **What a bundle is given:** one document on its standard input, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers.
-  - `side`: `head`.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. The head's files of each bundle's environment take the place of its own.
+- **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
+  - `side`: `head` or `base`.
   - `tree`: the absolute path of the tree under check.
   - `checkouts`: the repository's checkouts.
-  - `files`: the files to check, relative to the tree.
+  - `files`: the files to check, relative to the tree. At the base, the files the head's files were, and the touched files the change removed or changed.
   - `environment`: the environment the run has active, or `null`.
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
-- **Its findings,** each with a `standing`: `new` fails the check, `reported` never does. A bundle's own findings are `new`. The check's own rules are `uncovered`, `out-of-reach`, `removed` and `shared-tool`, reported, and `missing-tool`, `settings`, `no-answer`, `refused` and `unreadable`, which fail.
+- **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
+  - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
+  - failing: `missing-tool`, `settings`, `no-answer`, `refused`, `unreadable` and `no-reason`.
+  A finding on a limit takes its measure as its rule, and adds `measure`, `limit`, `value` and `item`.
 - **`--json`:** one document, with these keys.
   - `schema_version`: `1`.
   - `passed`: whether no finding fails the check.
   - `base`: the base, `base.ref`, its tip, `base.tip`, and `base.fork`, the commit where the working tree left it, or `null` where `--head` names a commit.
   - `head`: `head.commit`, the commit `--head` names, and `head.named`, the name it was given, both `null` for the working tree.
-  - `bundles`: each installed bundle, with `bundles[].id`, `bundles[].origin`, `bundles[].files`, `bundles[].ran` and `bundles[].environment`.
-  - `findings`: each finding, with `findings[].bundle`, `findings[].tool`, `findings[].rule`, `findings[].file`, `findings[].line`, `findings[].message` and `findings[].standing`.
+  - `bundles`: each installed bundle, with `bundles[].id`, `bundles[].origin`, `bundles[].files`, `bundles[].base_files`, `bundles[].ran` and `bundles[].environment`.
+  - `findings`: each finding, with `findings[].bundle`, `findings[].tool`, `findings[].rule`, `findings[].file`, `findings[].line`, `findings[].message` and `findings[].standing`. A finding on a limit also has `findings[].measure`, `findings[].limit`, `findings[].value` and `findings[].item`.
   - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
 - **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
 
-`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. A warning never fails validation.
+`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
+
+`pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
+
+- **`--json`:** `{"floor": <the file's content>}`, or `{"problem": <why it cannot be read>}` where the text is not YAML or holds a value JSON does not, such as an unquoted date. Without it, one line.
+- **What it needs:** `uv` on `PATH`. The command and the validator each run in an environment of their own, which uv makes from the packages their scripts declare. `pkit capabilities install` and `pkit sync` prepare it, as they prepare every query command's, so a run needs no network. Without `uv`, the floor's check cannot read a floor's project file, and fails where the head has one.
+- **Exit codes:** `0` when it answered, `2` on a usage error.
+
+### The comparison with the base
+
+The check measures the head and the base, and judges only the difference (DEC-005 point 7).
+
+- **Each line's origin.** Each head file is compared with the base's file it was: the one git names as its rename's source, else the one at its path. The head lines left over are compared with the lines the change removed from the base's other touched files. A run of two lines or more, one of them not blank, in the same order on both sides, is taken as moved there.
+- **What the origins set aside, and what they refuse.** Indentation and trailing space are set aside, so a block moved into or out of a class keeps its origins. A base line is the origin of one head line at most, so a copy finds none. A file with no origin of its own takes the base file that more than half its lines came from. Such a file was moved in the working tree without `git mv`.
+- **Findings.** Each head finding counts under the base file of its line's origin, else of its file's origin, else under its own file. A finding's key is its bundle, tool, rule and that file. Where a key counts more findings at the head than at the base, the extra ones are new, those on added lines first. A finding of the rule a tool's entry names as its `format-rule` is new whatever the base held: a touched file is formatted.
+- **Sizes.** Each item at the head over its limit is matched to the base's item of the same measure, file at its origin and name. Where there is none, it is matched to the base item of that measure that held more than half its lines. The items matched to one base item are new where together they exceed their limit by more than that item exceeded its own. An item that matches nothing is new.
+- **A file the base does not hold** had no finding there, whatever a bundle's command printed for it.
+- **A finding on a file of a bundle's environment** is compared with the base as it was, where the change touches that environment. One such finding is a key of the project's settings that names nothing. The base's copy holds the head's files of the environment, so the base's run on that copy would find there what the head's run does. The check reads the base's findings on them from the run on the base's own settings, which reads its loosenings ("A missing reason", below).
+
+### The floor's project file
+
+The project keeps the floor's reasons in `.pkit/capabilities/software-engineering/project/floor.yaml`, in the capability's project tier, which sync never touches. It is YAML, and its shape is the companion schema `schemas/floor.schema.json`. The check reads it through `pkit software-engineering read-floor` ([`pkit software-engineering check`](#pkit-software-engineering-check), above). No file is a floor with nothing in it.
+
+```yaml
+schema_version: 1
+exclusions:
+  - bundle: python
+    paths: ["src/generated/**"]
+    reason: generated from the grammar
+  - bundle: python
+    tool: ruff
+    paths: ["vendor/**"]
+    reason: vendored as released
+loosenings:
+  - bundle: python
+    tool: counter
+    setting: file-lines
+    reason: the parser tables
+bounds:
+  - bundle: python
+    seconds: 900
+    reason: the type check of the whole program
+```
+
+- **An exclusion** leaves its paths out of a bundle, or out of one tool of it. A touched file it leaves out of the bundle is reported as excluded, never as checked.
+- **A loosening's reason** names the bundle, the tool and the setting. The setting is a rule of the bundle's the project turned off, or a number it set higher than the bundle's. The project makes the loosening in the tool's own configuration, and gives its reason here.
+- **A bound** lengthens one call of a bundle's command. The backbone's means applies the longer of it and the bundle's own.
+- **A missing reason.** An exclusion, exception or loosening with no reason fails where the base gave it one, or did not have it. One the base already had with no reason is reported on every run. What the base had, the check reads from the base's own settings and floor's project file.
+- **The base's settings, file by file.** A tool may turn a rule off for some files alone. So the run on the base as it was reads each base file that a loosening with no reason reaches at the head.
 
 ### The floor at the landing
 
@@ -289,16 +345,10 @@ project-management's landing command, `land-work`, warns at the merge with the f
 - **Where it runs.** In the tree `land-work` runs in, with the bundles and the tools installed there, never a checkout of the head. A bundle a change adds or edits runs only from a tree that holds it.
 - **A longer bound.** The entry's bound holds the check and each bundle's runs inside it. A project that installs more languages, or lengthens a bundle's bound, lengthens the entry's under `landing_checks.bounds.software-engineering.floor` in project-management's project configuration.
 - **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
-- **Until the comparison with the base is built,** every finding on a touched file is `new`, so the warning shows each ("Not built yet" below).
+- **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
 
 ### Not built yet
 
-> [!WARNING]
-> **Until the comparison with the base is built, the check fails on every finding in a touched file.** That includes the findings the file held before the change. A later version builds the comparison.
-
-- **The comparison with the base.** Each line of the change is traced to its origin at the base. So a moved or renamed file keeps its findings and sizes, and only what the change added fails (DEC-005 point 7).
-- **The limits on size and complexity**, and the count that measures them (DEC-005 point 1).
-- **The floor's project file,** in software-engineering's project tier. It will hold each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle. The check will report each with its reason on every run (DEC-005 points 8 and 10).
 - **The type checker** of each language whose bundle names one.
 
 ## Its operational rules

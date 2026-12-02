@@ -1,4 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "ruamel.yaml>=0.18",
+# ]
+# ///
 """software-engineering capability — check-settings: the validator that asks for attention
 where the project's configuration does not extend a bundle's settings
 ([software-engineering:DEC-005-floor-of-checks] point 9).
@@ -11,14 +17,18 @@ warning naming the line to add and where it goes. A warning asks for attention a
 fails `pkit validate`, so a project that has just installed a bundle validates (COR-055
 points 4 and 5).
 
+It also gives a warning for each entry of the floor's project file that gives no reason,
+and one where the file cannot be read (`_lib.floor_file`). It reads the file's YAML itself
+(`_lib.floor_yaml`), since it reads no environment of the person's and so may run in its
+own.
+
 It reads only the text, in the working tree. The settings in force are the floor's check's
 alone (DEC-005 point 10), so it never runs a bundle's command, and a configuration that
-names the file yet loosens it is the check's to report. The floor's project file, whose
-entries it will also read for their reasons, comes with project-kit#3634.
+names the file yet loosens it is the check's to report.
 
-A query: read-only, offline, standard library only. Run as the `software-engineering:
-settings` member of `pkit validate` with `--json`, which prints the findings document;
-without it, one line per finding for people.
+A query: read-only, offline. Its environment is uv's, which `pkit sync` prepares. Run as
+the `software-engineering:settings` member of `pkit validate` with `--json`, which prints
+the findings document; without it, one line per finding for people.
 
 Exit codes:
   0  answered
@@ -39,7 +49,7 @@ _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 
 from _lib import bundles as bundles_mod
-from _lib import reach
+from _lib import floor_file, floor_yaml, reach
 
 
 def main() -> int:
@@ -61,6 +71,7 @@ def main() -> int:
     floor = reach.Reach(root)
     own = [path for path in tracked_files(root) if not floor.out_of_reach(path)]
     findings, checked = settings_findings(point.bundles, own, root)
+    findings.extend(reason_findings(root))
     summary = [
         f"{bundles_mod.POINT}: {len(point.bundles)} bundle(s), {checked} tool(s) that take a "
         f"line, {len(findings)} without it"
@@ -119,6 +130,41 @@ def settings_findings(
                 }
             )
     return findings, checked
+
+
+def reason_findings(root: Path) -> list[dict[str, Any]]:
+    """A warning for each entry of the floor's project file that gives no reason, and one
+    where the file cannot be read (DEC-005 point 9)."""
+    path = root / floor_file.PATH
+    if path.is_file():
+        floor = floor_file.from_answer(floor_yaml.answer(_text(path)))
+    else:
+        floor = floor_file.Floor()
+    if floor.problem is not None:
+        return [_warning(f"{floor.problem}, so the floor's check fails")]
+    entries = [
+        *(
+            f"the exclusion of {', '.join(e.paths)} from the bundle {e.bundle!r}"
+            for e in floor.exclusions
+            if e.reason is None
+        ),
+        *(
+            f"the loosening of {e.setting} for {e.tool} in the bundle {e.bundle!r}"
+            for e in floor.loosenings
+            if e.reason is None
+        ),
+    ]
+    return [
+        _warning(
+            f"{entry} gives no reason; the floor's check fails on it where the change made it "
+            f"so (software-engineering DEC-005 point 8)"
+        )
+        for entry in entries
+    ]
+
+
+def _warning(message: str) -> dict[str, Any]:
+    return {"severity": "warning", "location": floor_file.PATH, "message": message}
 
 
 def _text(path: Path) -> str:

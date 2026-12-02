@@ -1,0 +1,18 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+body: >
+  The Python bundle measures sizes and complexity (DEC-001 point 4, #3634): a
+  counter of its own, run on the project's interpreter, measures each file's
+  lines and each function's statements, complexity and parameters, as ruff's
+  PLR0915, C901 and PLR0913 count them, at 1,000, 50, 10 and five, from the new
+  `settings/limits.toml`. A project sets its own numbers in the
+  `[tool.software-engineering-python]` table of its `pyproject.toml`. A test
+  function's and a fixture's parameters are not counted, and a stub is not
+  measured. The bundle reports each form of suppression its files hold, `#
+  noqa`, `# ruff: noqa`, `# fmt: skip`, `# fmt: off` and the counter's own `#
+  floor: allow[...]`, with its reason, and a finding for one without. It reads
+  ruff's `per-file-ignores` into the settings in force, says whether a
+  configuration extends the bundle's settings, and names files to ruff with
+  `--no-force-exclude`, so ruff's own exclusions no longer hide a file.

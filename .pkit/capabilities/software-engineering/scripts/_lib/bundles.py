@@ -72,6 +72,15 @@ class Bundle:
     def tool(self, name: str) -> Mapping[str, Any] | None:
         return next((t for t in self.tools if t.get("name") == name), None)
 
+    @property
+    def whole_file_rules(self) -> set[tuple[str, str]]:
+        """The (tool, rule) of each of its tools' formatter findings, judged whole."""
+        return {
+            (str(t.get("name")), str(t["format-rule"]))
+            for t in self.tools
+            if isinstance(t.get("format-rule"), str)
+        }
+
 
 @dataclass(frozen=True)
 class Point:
@@ -184,6 +193,9 @@ class Answer:
     settings: list[Mapping[str, Any]] = field(default_factory=list)
     bundle_settings: list[Mapping[str, Any]] = field(default_factory=list)
     environment: str | None = None
+    measures: list[Mapping[str, Any]] = field(default_factory=list)
+    numbers: list[Mapping[str, Any]] = field(default_factory=list)
+    exceptions: list[Mapping[str, Any]] = field(default_factory=list)
 
 
 def read_answer(envelope: Mapping[str, Any], *, project: bool) -> Answer | str:
@@ -209,6 +221,9 @@ def read_answer(envelope: Mapping[str, Any], *, project: bool) -> Answer | str:
             "settings",
             "bundle_settings",
             "environment",
+            "measures",
+            "numbers",
+            "exceptions",
         }
     )
     extra = sorted(set(document) - allowed)
@@ -235,7 +250,48 @@ def read_answer(envelope: Mapping[str, Any], *, project: bool) -> Answer | str:
     environment = document.get("environment")
     if environment is not None and not isinstance(environment, str):
         return "its `environment` is neither a path nor null"
-    return Answer(list(findings), list(missing), list(settings), list(bundle_settings), environment)
+    measures = document.get("measures", [])
+    if not _list_of(measures, ("tool", "measure", "file")) or not all(
+        _measured(m) for m in measures
+    ):
+        return (
+            "its `measures` is not a list of {tool, measure, file, item, value, limit, start, end}"
+        )
+    numbers = document.get("numbers", [])
+    if not _list_of(numbers, ("tool", "measure")) or not all(
+        _number(n.get("value")) and _number(n.get("bundle")) for n in numbers
+    ):
+        return "its `numbers` is not a list of {tool, measure, value, bundle}"
+    exceptions = document.get("exceptions", [])
+    if not _list_of(exceptions, ("tool", "file", "kind", "form")) or not all(
+        _texts(e.get("names")) for e in exceptions
+    ):
+        return "its `exceptions` is not a list of {tool, file, line, kind, form, names, reason}"
+    return Answer(
+        list(findings),
+        list(missing),
+        list(settings),
+        list(bundle_settings),
+        environment,
+        list(measures),
+        list(numbers),
+        list(exceptions),
+    )
+
+
+def _number(value: Any) -> bool:
+    return type(value) in (int, float)
+
+
+def _measured(entry: Mapping[str, Any]) -> bool:
+    item = entry.get("item")
+    return (
+        (item is None or isinstance(item, str))
+        and _number(entry.get("value"))
+        and _number(entry.get("limit"))
+        and type(entry.get("start")) is int
+        and type(entry.get("end")) is int
+    )
 
 
 def _finding_problem(finding: Any) -> str | None:
