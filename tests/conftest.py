@@ -411,3 +411,29 @@ def pkit_on_path(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
     pkit.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
     return bin_dir
+
+
+@pytest.fixture
+def uv_on_path(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A `uv` first on PATH that runs a script's `uv run --script` shebang under this
+    interpreter, whose packages stand for those the script declares, so a capability's
+    command started through its shebang reaches neither uv nor the network. As uv does, it
+    names an environment of its own as the active one (`VIRTUAL_ENV`), so a test can tell a
+    script started through it from one that keeps the caller's. Returns that environment's
+    path, which does not exist. It refuses any other use of uv."""
+    bin_dir = tmp_path_factory.mktemp("uv-bin")
+    environment = bin_dir / "script-environment"
+    uv = bin_dir / "uv"
+    uv.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" != run ] || [ "$2" != --script ]; then\n'
+        "  echo \"this uv runs only 'uv run --script': $*\" >&2\n"
+        "  exit 2\n"
+        "fi\n"
+        "shift 2\n"
+        f'VIRTUAL_ENV="{environment}" exec "{sys.executable}" "$@"\n',
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    return environment

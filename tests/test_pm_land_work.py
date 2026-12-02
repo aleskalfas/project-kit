@@ -181,6 +181,8 @@ class _FakeGitHub:
     #: The PR's description, and each one written to it.
     body: str = _PR_BODY
     bodies: list[str] = field(default_factory=list)
+    #: The issue's body.
+    issue_body: str = "## Acceptance criteria\n\n- [x] landed\n"
     #: The branch the PR merges into.
     base_branch: str = "main"
     #: The checks the base branch requires, by name, which its rulesets state
@@ -243,7 +245,7 @@ class _FakeGitHub:
                 "number": ISSUE,
                 "title": "[Task] Land it",
                 "labels": [{"name": name} for name in self.labels],
-                "body": "## Acceptance criteria\n\n- [x] landed\n",
+                "body": self.issue_body,
                 "state": "CLOSED" if self.state == "MERGED" else "OPEN",
                 "closedAt": None,
                 "milestone": None,
@@ -4181,6 +4183,81 @@ def test_an_accepted_record_the_change_alters_is_shown_as_a_finding_to_judge(wor
     assert run.github.merges == []
 
 
+# ---- the hold on a claimed deferred build (DEC-087 point 5) --------------------------
+
+_POINT = "PRJ-012#4"
+_BUILD_LINE = f"  [deferred build not shown built] {_POINT}, claimed by #{ISSUE}"
+
+
+def _claiming(run: _Run, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The issue claims `_POINT`, which no artefact marks: what the hold finds is
+    stood in, and each call recorded (the hold itself: `test_pm_claim_closes.py`)."""
+    run.github.issue_body += f"\n## Deferred builds\n\nBuilds: {_POINT}\n"
+    closes = run.land.claim_closes
+    asked: list[dict[str, Any]] = []
+
+    def find(closing: Any, **kwargs: Any) -> Any:
+        asked.append({"closing": [c.number for c in closing], **kwargs})
+        return closes.Hold((closes.Held(_POINT, ISSUE, "once the reads repeat"),))
+
+    monkeypatch.setattr(closes, "find", find)
+    return asked
+
+
+def test_a_deferred_build_no_mark_shows_is_a_finding_to_judge_and_the_ready_line_goes_ahead(
+    world, capsys, monkeypatch
+) -> None:
+    run = world()
+    head = run.github.head
+    asked = _claiming(run, monkeypatch)
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    lines = out.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith(_BUILD_LINE))
+    assert lines[at + 1] == f"{_FINDINGS}: 1, above"
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, 1 finding to judge "
+        f"above; {_merge_line(run)} --close-unmarked {_POINT}"
+    )
+    assert asked and asked[0]["closing"] == [ISSUE] and asked[0]["head"] == head
+    assert run.github.merges == []
+
+
+def test_a_yes_without_the_go_ahead_stops_ready_and_merges_nothing(
+    world, capsys, monkeypatch
+) -> None:
+    """The `--yes` was given before the hold was shown (DEC-087 point 5)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    last = out.splitlines()[-1]
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert last.endswith(f"--close-unmarked {_POINT}")
+    assert run.github.merges == []
+
+
+def test_the_go_ahead_merges(world, capsys, monkeypatch) -> None:
+    run = world()
+    _claiming(run, monkeypatch)
+    rc, out, _err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_MERGED
+    assert run.github.merges
+    assert _BUILD_LINE in out
+
+
+def test_a_change_whose_issue_claims_nothing_asks_nothing(world, capsys, monkeypatch) -> None:
+    run = world()
+    closes = run.land.claim_closes
+
+    def find(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("an issue that claims nothing asks the backbone nothing")
+
+    monkeypatch.setattr(closes, "find", find)
+    rc, _out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_MERGED
+
+
 def test_each_edit_to_an_accepted_record_s_names_is_shown_apart_and_counted(world, capsys) -> None:
     """A name the change adds or removes is a line of its own after the record's other
     edits, each counted among the findings to judge, and a record whose only edits are
@@ -5665,6 +5742,38 @@ def test_a_covered_later_head_merges_only_with_the_warnings_digest(world, capsys
     assert "names no warning" in out.splitlines()[-1]
     rc, out, err = run.run(
         "--yes", "--expect-head", authorised, "--expect-warning", digest, capsys=capsys
+    )
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+
+
+def test_a_deferred_build_and_a_warning_each_hold_and_the_ready_line_goes_ahead_on_both(
+    world, capsys, monkeypatch
+) -> None:
+    """Each hold is named, and the command the `ready:` line names carries both the
+    go-ahead on the build (DEC-087 point 5) and the warning's digest (DEC-089 point 7)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    _floor(run, _NEW)
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    last = out.splitlines()[-1]
+    digest = _digest(out)
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert "held for the warning of the checks at the landing (above)" in last
+    assert last.endswith(
+        f"--expect-head {head} --close-unmarked {_POINT} --expect-warning {digest}"
+    )
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert "held for the warning" in out.splitlines()[-1]
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised(
+        "--close-unmarked", _POINT, "--expect-warning", digest, capsys=capsys
     )
     assert rc == 0, out + err
     assert [merge[-1] for merge in run.github.merges] == [head]

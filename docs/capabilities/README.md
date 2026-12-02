@@ -9,6 +9,7 @@ pkit:
         - docs/capabilities/living-docs/README.md#
         - docs/capabilities/software-engineering/README.md#
         - .pkit/capabilities/software-engineering-python/README.md#
+        - .pkit/capabilities/software-engineering-python/README.md#what-it-holds
 ---
 
 # Capabilities
@@ -17,4 +18,4 @@ The guides to project-kit's capabilities, the disciplines a project installs onl
 
 - [living-docs](living-docs/README.md) — keeps your documentation true for its readers, even when agents write most of it.
 - [software-engineering](software-engineering/README.md) — has agents write your code to your own conventions, and reviews each pull request's code and documentation before it merges.
-- [software-engineering-python](../../.pkit/capabilities/software-engineering-python/README.md) — runs Python's checks, ruff's lint and format, on each change software-engineering's floor of checks sees.
+- [software-engineering-python](../../.pkit/capabilities/software-engineering-python/README.md) — runs Python's checks on each change software-engineering's floor of checks sees: ruff's lint and format, and limits on size and complexity.

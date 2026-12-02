@@ -11,7 +11,7 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/docs-reviewer.md
         - .pkit/capabilities/software-engineering/review-contributions.yaml
         - .pkit/capabilities/software-engineering/package.yaml
-      record: ["software-engineering:DEC-001", "software-engineering:DEC-002", "software-engineering:DEC-003", "software-engineering:DEC-004", "software-engineering:DEC-005", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", COR-024, COR-050, COR-064, COR-070, ADR-052]
+      record: ["software-engineering:DEC-001", "software-engineering:DEC-002", "software-engineering:DEC-003", "software-engineering:DEC-004", "software-engineering:DEC-005", "software-engineering-python:DEC-001", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", COR-024, COR-050, COR-064, COR-070, ADR-052]
       artefact:
         - ACT-developer
         - ACT-merge-authoriser
@@ -255,14 +255,17 @@ A walking skeleton is the one thin slice a foundation builds end to end, before 
 
 ### The floor of checks
 
-The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter and a linter, and later limits on size and a type checker. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`, which runs ruff ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
+The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter and limits on the size and complexity of files and functions, and later a type checker. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`, which runs ruff and a counter of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
 
-- **The software-engineer runs it on each change it builds,** as `pkit software-engineering check`. It runs each language's tools on the files the change touches, and fails on what they report. Say you add `src/report.py` with an import it never uses: the check names the file, the line and ruff's rule `F401`, and fails. A file no installed language covers, such as a `README.md`, is listed and never fails it.
+- **The software-engineer runs it on each change it builds,** as `pkit software-engineering check`. It runs each language's tools on the files the change touches, at the change and at your default branch. It fails only on what the change added. Say you add `src/report.py` with an import it never uses: the check names the file, the line and ruff's rule `F401`, and fails.
+- **What it lists and never fails on.** An unused import the file already had before your change is listed as held. A file no installed language covers, such as a `README.md`, is listed too.
+- **Sizes may not grow past their limit.** Say `src/app.py` already has 1,400 lines, over Python's limit of 1,000. A change that adds a line to it fails. A change that splits it in two passes, while the two parts together are over the limit by no more than the file was. Code moved or renamed keeps its findings and sizes, and code copied does not.
+- **Every exception needs its reason,** written beside it, such as `# noqa: F401  # the plugin loader imports it`. Each path you leave out and each number you raise has its reason in the floor's project file ([the reference, "The floor's project file"](../../../.pkit/capabilities/software-engineering/README.md#the-floors-project-file)). The check lists each with its reason on every run, and fails on one without a reason that your change added.
 - **A missing tool fails it,** and the check says how to install it, such as `uv add --dev ruff`. The tools come from your project's own environment, and the capability installs nothing.
 - **One line in each tool's configuration.** Each language's capability ships its tools' settings. Until your configuration extends them, the check fails and prints the line to add, such as `extend = "…"` in `pyproject.toml`'s `[tool.ruff]` table. The software-engineer adds it in the change it builds, where you review it, and `pkit validate` warns while it is missing.
 - **The reviewers leave its findings to it.** No reviewer of the panel repeats a finding the check reports.
 - **It warns at the merge.** project-management's `land-work` runs it on the pull request it lands, and shows what fails as a warning above its `ready:` line. To merge past it, you run the command that line names, with the warning's code ([project-management's README, "Landing a pull request in one command"](../../../.pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)). The warning never refuses a merge, so only a check your CI requires holds one ([the reference, "The floor at the landing"](../../../.pkit/capabilities/software-engineering/README.md#the-floor-at-the-landing)).
-- **Not built yet:** the comparison with the default branch. Until it is, the check fails on every finding in a file your change touches, old ones included ([the reference, "The floor of checks"](../../../.pkit/capabilities/software-engineering/README.md#the-floor-of-checks)).
+- **Not built yet:** the type checker ([the reference, "The floor of checks"](../../../.pkit/capabilities/software-engineering/README.md#the-floor-of-checks)).
 
 ## Decide the answers your change was not asked for
 

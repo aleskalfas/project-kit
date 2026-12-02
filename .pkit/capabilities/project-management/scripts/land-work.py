@@ -144,7 +144,17 @@ there instead, and changes nothing else.
           head, so a `--yes` for it covers them. At a later head an earlier
           head's authorisation covers, a list other than the one at the head
           authorised, or one that cannot be read there, stops a `--yes` run
-          at `ready:`. A list that cannot be read stops the run.
+          at `ready:`. A list that cannot be read stops the run. Then a line
+          each, `[deferred build not shown built]`: each deferred build an
+          open issue the merge closes claims that no artefact marks at the
+          pinned head or at the default branch's tip, with its start and the
+          other open issues that claim it, counted among the findings to judge
+          (`_lib.claim_closes`, DEC-087 point 5). The close is held for the
+          person: a `--yes` run stops at `ready:` unless `--close-unmarked`
+          names each point, the go-ahead the `ready:` line's command carries,
+          and at a terminal done-work's question names them. A description
+          that cannot be read stops the run, since which issues close is then
+          unknown.
   answers The answers the change wrote, and the friction settings it alters,
           derived from the change check at the pinned head against the PR's
           base (`_lib.friction_answers`, DEC-065 point 2). Its line begins
@@ -293,6 +303,7 @@ from _lib import (
     accepted_records,
     answers_told,
     bootstrap_gate,
+    claim_closes,
     drift_queue,
     fixers,
     friction_answers,
@@ -345,6 +356,7 @@ from _lib.membership import (
     resolve_invoker_identity,
 )
 from _lib.pr_review import REVIEW_VIEW_FIELDS, remote_baseline
+from _lib.pr_validation import extract_closing_issues
 from _lib.review_contributions import FLOOR_TOUCHES_RULED_ARTEFACT
 from _lib.review_mode import resolve_mode
 from _lib.review_opt_outs import read_opt_outs
@@ -650,12 +662,16 @@ class _FindingsEnd:
     #: head, as the `ready:` line says it, or "": the list differs from the one at the
     #: head authorised, or that one could not be read.
     records_moved: str = ""
+    #: Each deferred build an issue the merge closes claims that no artefact marks,
+    #: which the close is held for until the person goes ahead (DEC-087 point 5).
+    builds: claim_closes.Hold = field(default_factory=claim_closes.Hold)
 
     def phrase(self) -> str:
-        """What the `ready:` line asks the person to judge — the `[person]` findings
-        and the accepted records the change alters — with why a `--yes` does not
-        cover it: `, 1 finding to judge above (…)`, or ""."""
-        shown = self.count + self.records
+        """What the `ready:` line asks the person to judge — the `[person]` findings,
+        the accepted records the change alters and the deferred builds the closes are
+        held for — with why a `--yes` does not cover it: `, 1 finding to judge above
+        (…)`, or ""."""
+        shown = self.count + self.records + len(self.builds.held)
         if not shown:
             return ""
         noun = "finding" if shown == 1 else "findings"
@@ -779,6 +795,7 @@ def _parser() -> argparse.ArgumentParser:
             "merge of the base counting as none. The `ready:` line names it."
         ),
     )
+    claim_closes.add_argument(parser)
     parser.add_argument(
         "--expect-warning",
         type=_digest,
@@ -881,18 +898,35 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     # with the base as it stands now (DEC-055 point 6).
     _merge_check(args, head, answers, review, config, capability_root)
     if args.dry_run:
-        return _merge(args, head, config, reading, answers)
+        return _merge(args, head, config, reading, answers, builds=to_judge.builds)
     holds = (
         _uncovered(head, to_judge, answers)
         + _unlisted_hold(head, answers)
         + _unsaid_hold(head, answers)
+        + _unmarked_hold(args, to_judge)
         + _warning_hold(args, landing)
     )
     if args.yes and (to_judge.held is not None or holds or answers.switch.held):
         return _ready(args, head, review, config, answers, to_judge, reading, holds, landing)
     if not args.yes and not _interactive():
         return _ready(args, head, review, config, answers, to_judge, reading, landing=landing)
-    return _merge(args, head, config, reading, answers, landing)
+    return _merge(args, head, config, reading, answers, landing, builds=to_judge.builds)
+
+
+def _unmarked_hold(args: argparse.Namespace, to_judge: _FindingsEnd) -> str:
+    """Why a run authorised up front holds on a deferred build, as the `ready:` line
+    says it, or "": an issue the merge closes claims a point no artefact marks, and
+    `--close-unmarked` does not name it. The `--yes` was given before the hold was
+    shown, so the run stops ready, and the command the line names goes ahead on each
+    point (DEC-087 point 5)."""
+    unmarked = to_judge.builds.uncovered(args.close_unmarked)
+    if not unmarked.held:
+        return ""
+    points = ", ".join(unmarked.points)
+    return (
+        f"; held for {points}, which nothing shows built (above): on the person's "
+        "go-ahead, the command below closes it"
+    )
 
 
 def _warning_hold(args: argparse.Namespace, landing: landing_checks.Landing) -> str:
@@ -2417,15 +2451,50 @@ def _findings(
         _print_findings(one)
     altered = _accepted_records(head)
     moved = _records_moved(head, altered)
-    if not judged and not altered:
+    builds = _builds(head, config, capability_root)
+    if not judged and not altered and not builds.held:
         return _FindingsEnd(records_moved=moved)
     listed = accepted_records.lines(altered)
-    for line in listed:
+    for line in [*listed, *builds.lines()]:
         print(f"  {line}")
     count = _findings_in(judged)
     held = _held(args, head, judged, found) if judged else None
-    _say(_findings_line(count + len(listed), judged))
-    return _FindingsEnd(count, held, records=len(listed), records_moved=moved)
+    _say(_findings_line(count + len(listed) + len(builds.held), judged))
+    return _FindingsEnd(count, held, records=len(listed), records_moved=moved, builds=builds)
+
+
+def _builds(head: _Head, config: dict[str, Any], capability_root: Path) -> claim_closes.Hold:
+    """Each deferred build an open issue the merge closes claims that no artefact
+    marks, at the pinned head or at the default branch's tip (DEC-087 point 5,
+    `_lib.claim_closes`). The issues are the one land-work runs for and each the
+    PR's description closes, as done-work reads them. Stops the run when the
+    description cannot be read, since which issues close is then unknown. An issue
+    whose body cannot be read asks nothing here: done-work's checkbox gate refuses
+    it."""
+    data = _view(head.pr_number, ("body",), config)
+    if isinstance(data, str):
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"{FINDINGS}: PR #{head.pr_number}'s description could not be read, so the "
+            f"deferred builds the issues it closes claim cannot be shown: {data}. Nothing "
+            f"was merged; run `land-work {head.issue}` again",
+        )
+    numbers = dict.fromkeys([head.issue, *extract_closing_issues(str(data.get("body") or ""))])
+    closing: list[claim_closes.Closing] = []
+    for number in numbers:
+        issue = gh_get_issue(number, config, fields="body,state")
+        if issue is None or str(issue.get("state") or "").lower() == "closed":
+            continue
+        closing.append(claim_closes.Closing(number, str(issue.get("body") or "")))
+    if not claim_closes.claims(closing):
+        return claim_closes.Hold()
+    return claim_closes.find(
+        closing,
+        root=sync_switch.repo_root(capability_root),
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=head.oid,
+        source=head.source,
+    )
 
 
 def _findings_at_review_stop(head: _Head, config: dict[str, Any], capability_root: Path) -> None:
@@ -2686,7 +2755,9 @@ def _ready(
     landing = landing or landing_checks.Landing("")
     argv = [str(head.issue), *_passed_through(args, review=False), "--dry-run"]
     try:
-        end = done_work.run(argv, pinned_head=head.oid, branch_reading=reading)
+        end = done_work.run(
+            argv, pinned_head=head.oid, branch_reading=reading, builds=to_judge.builds
+        )
     except (Exception, SystemExit) as exc:
         failure = _described(exc)
         raise _Stop(*_done_work_failed(failure, head.issue, head, config, merging=False)) from exc
@@ -2698,8 +2769,11 @@ def _ready(
         print(f"  {line}")
     for line in landing.warning:
         print(line)
+    go_ahead = "".join(f" {word}" for word in to_judge.builds.flags())
     warning = f" --expect-warning {landing.digest}" if landing.digest else ""
-    merge = f"with: pkit pm land-work {head.issue} --yes --expect-head {head.oid}{warning}"
+    merge = (
+        f"with: pkit pm land-work {head.issue} --yes --expect-head {head.oid}{go_ahead}{warning}"
+    )
     if answers.switch.held:
         # No authorisation given up front covers it (DEC-072 point 3).
         print(f"  {answers.switch.said()}")
@@ -2722,19 +2796,25 @@ def _merge(
     reading: issue_branch.Reading,
     answers: _AnswersEnd | None = None,
     landing: landing_checks.Landing | None = None,
+    *,
+    builds: claim_closes.Hold | None = None,
 ) -> int:
     """Hand over to done-work — to land the pinned head, or, with no open PR,
     only to complete a PR that has merged — and say in one line how it ended.
     What the person who authorises the merge is told (`answers.told`) is printed
     first, before done-work asks or merges (DEC-065 point 4), and the warning of the
-    checks at the landing after it, so a prompt asks after the warning (DEC-089 point 7)."""
+    checks at the landing after it, so a prompt asks after the warning (DEC-089 point 7).
+    `builds` is what the findings step found of the deferred builds the closes are held
+    for, handed on so done-work neither asks again nor shows them twice."""
     for line in answers.told if answers is not None else ():
         print(f"  {line}")
     for line in landing.warning if landing is not None else ():
         print(line)
     argv = [str(args.issue_number), *_passed_through(args, review=False)]
     switch = answers.switch if answers is not None else None
-    end = _run_done_work(argv, head, config, reading, merging=not args.dry_run, switch=switch)
+    end = _run_done_work(
+        argv, head, config, reading, merging=not args.dry_run, switch=switch, builds=builds
+    )
     if end.kind == done_work.PLANNED:
         _end("merge: (dry-run) done-work's plan is above")
         return EXIT_MERGED
@@ -2753,14 +2833,18 @@ def _run_done_work(
     *,
     merging: bool,
     switch: sync_switch.Hold | None = None,
+    builds: claim_closes.Hold | None = None,
 ) -> Any:
     """How done-work's run ended (`done_work.DoneWorkRun`), handed the issue's
-    branch as this run read it, and what this run found of the sync's switch.
+    branch as this run read it, what this run found of the sync's switch, and the
+    deferred builds the closes are held for.
     When it raised, the run stops, with what GitHub reports of the PR."""
     try:
         if head is None:
             return done_work.run(argv, merged_only=True, branch_reading=reading)
-        return done_work.run(argv, pinned_head=head.oid, branch_reading=reading, switch=switch)
+        return done_work.run(
+            argv, pinned_head=head.oid, branch_reading=reading, switch=switch, builds=builds
+        )
     except (Exception, SystemExit) as exc:
         issue = int(argv[0])
         failed = _done_work_failed(_described(exc), issue, head, config, merging=merging)
@@ -2951,7 +3035,8 @@ def _as_commit(pr_number: int, config: dict[str, Any]) -> str:
 
 def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
     """The flags a composed verb is handed: review-pr takes the dry run and
-    the root; done-work also takes `--yes` and the wait for a queue."""
+    the root; done-work also takes `--yes`, the go-ahead on each deferred build
+    and the wait for a queue."""
     argv: list[str] = []
     if args.dry_run:
         argv.append("--dry-run")
@@ -2963,6 +3048,8 @@ def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
         return argv
     if args.yes:
         argv.append("--yes")
+    for point in args.close_unmarked:
+        argv += [claim_closes.GO_AHEAD, point]
     if args.no_wait:
         argv.append("--no-wait")
     elif args.wait_minutes is not None:

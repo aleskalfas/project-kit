@@ -42,7 +42,7 @@ from ruamel.yaml import YAML
 from project_kit import default_branch as db
 from project_kit import slot_commands as sc
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
-from tests.document_contracts import Contract, Form, check
+from tests.document_contracts import ANY, Contract, Form, check
 from tests.in_process import load, route_pkit, run_main
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -52,6 +52,7 @@ SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
 POINT = "pkit::code-checks:bundles"
 FILLER = "docs/pkit/fillers/pkit/code-checks/bundles.yaml"
 RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
+LIMITS = ".pkit/capabilities/software-engineering-python/settings/limits.toml"
 EXTENDS = f'[tool.ruff]\nextend = "{RUFF_SETTINGS}"\n'
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
@@ -131,11 +132,20 @@ def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     bundle = _python_bundle()
     assert bundle["command"] == "check"
     assert bundle["bound"] == 300
-    (ruff,) = bundle["tools"]
-    assert (ruff["name"], ruff["reads"]) == ("ruff", "file")
+    ruff, counter = bundle["tools"]
+    assert (ruff["name"], ruff["reads"], ruff["format-rule"]) == ("ruff", "file", "format")
     assert ruff["line"]["settings"] == RUFF_SETTINGS
     assert (REPO_ROOT / RUFF_SETTINGS).is_file()
-    assert bundle["settings"] == [RUFF_SETTINGS]
+    # The counter takes no line: the command reads its numbers (DEC-001 point 9).
+    assert (counter["name"], counter["reads"], counter["line"]) == ("counter", "file", None)
+    assert {m["name"]: m["counts"] for m in bundle["measures"]} == {
+        "file-lines": "file-lines",
+        "function-statements": "function-lines",
+        "complexity": "complexity",
+        "parameters": "parameters",
+    }
+    assert bundle["settings"] == [RUFF_SETTINGS, LIMITS]
+    assert (REPO_ROOT / LIMITS).is_file()
 
 
 def test_the_python_bundle_is_an_entry_the_schema_admits() -> None:
@@ -284,12 +294,14 @@ def test_a_base_that_cannot_be_read_fails_the_check(make_adopter_repo: MakeAdopt
 
 @pytest.fixture
 def ruff_environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """An environment whose `bin/ruff` is the ruff beside this interpreter."""
+    """An environment whose `bin/ruff` is the ruff beside this interpreter, and whose
+    `bin/python`, which runs the counter, is this interpreter."""
     ruff = Path(sys.executable).parent / "ruff"
     assert ruff.is_file(), "ruff is a development package of project-kit"
     environment = tmp_path_factory.mktemp("environment")
     (environment / "bin").mkdir()
     (environment / "bin" / "ruff").symlink_to(ruff)
+    (environment / "bin" / "python").symlink_to(sys.executable)
     return environment
 
 
@@ -377,13 +389,13 @@ def test_a_missing_tool_fails_and_says_how_to_install_it(
     python_project.write({"src/ok.py": "x = 1\n"})
     code, document, _ = _check(python_project, empty)
     assert code == 1
-    (finding,) = document["findings"]
-    assert (finding["tool"], finding["rule"], finding["standing"]) == (
-        "ruff",
-        "missing-tool",
-        "new",
-    )
-    assert "uv add --dev ruff" in finding["message"]
+    ruff, counter = document["findings"]
+    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter)] == [
+        ("ruff", "missing-tool", "new"),
+        ("counter", "missing-tool", "new"),
+    ]
+    assert "uv add --dev ruff" in ruff["message"]
+    assert "project's own interpreter" in counter["message"]
 
 
 @pytest.mark.process(PROCESS)
@@ -487,7 +499,7 @@ def _validate(repo: AdopterRepo) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.process("the validator reads the point through `pkit`, run by `pkit validate`")
-@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.usefixtures("pkit_on_path", "uv_on_path")
 def test_the_validator_warns_where_no_configuration_extends_and_never_fails(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
@@ -525,6 +537,8 @@ SOFTWARE_ENGINEERING_CHECK = Contract(
                 "bundles[].origin": "str",
                 "bundles[].files": "list",
                 "bundles[].files[]": "str",
+                "bundles[].base_files": "list",
+                "bundles[].base_files[]": "str",
                 "bundles[].ran": "bool",
                 "bundles[].environment": "str|null",
                 "findings": "list",
@@ -536,6 +550,10 @@ SOFTWARE_ENGINEERING_CHECK = Contract(
                 "findings[].line": "int|null",
                 "findings[].message": "str",
                 "findings[].standing": "str",
+                "findings[].measure": "str",
+                "findings[].limit": "int|float",
+                "findings[].value": "int|float",
+                "findings[].item": "str",
                 "lines": "list",
                 "lines[]": "object",
                 "lines[].bundle": "str",
@@ -555,16 +573,21 @@ def test_the_checks_document_holds_its_contract(
     make_adopter_repo: MakeAdopterRepo, ruff_environment: Path
 ) -> None:
     """A run with a bundle's finding, a file no bundle covers and settings that fall short,
-    and a run whose base cannot be read."""
+    a run with an item over its limit, and a run whose base cannot be read."""
     repo = make_adopter_repo(capabilities=CAPABILITIES)
     _committed(repo, {"pyproject.toml": "[tool.ruff.lint]\nselect = ['F']\n"})
     repo.write({"src/bad.py": "import os\n", "notes.md": "x\n"})
     _, ran, _ = _check(repo, ruff_environment)
     _, unread, _ = _check(repo, ruff_environment, "--base", "refs/heads/nowhere")
+    limited = EXTENDS + "\n[tool.software-engineering-python]\nfile-lines = 1\n"
+    repo.commit("limited", {"pyproject.toml": limited, "src/bad.py": "x = 1\n"})
+    repo.write({"src/bad.py": "x = 1\ny = 2\n"})
+    _, sized, _ = _check(repo, ruff_environment)
+    assert any(f.get("measure") == "file-lines" for f in sized["findings"]), sized
     (report,) = load("software-engineering", "report")
     check(
         SOFTWARE_ENGINEERING_CHECK,
-        {"answer": [ran, unread]},
+        {"answer": [ran, unread, sized]},
         enumerations={"findings[].standing": (report.NEW, report.HELD, report.REPORTED)},
     )
 
@@ -735,7 +758,48 @@ def test_the_landing_checks_answer_holds_its_contract(
     )
 
 
+# --- `pkit software-engineering read-floor` (ADR-097 point 7) --------------------------------
+
+#: The floor's project file answered as JSON. It carries no `schema_version` of its own:
+#: the file's content under `floor` is a payload that keeps the file's own contract, its
+#: companion schema and the version it carries (ADR-097 point 2, "A payload keeps its
+#: owner's contract").
+READ_FLOOR = Contract(
+    name="pkit software-engineering read-floor --json",
+    forms={
+        "floor": Form(keys={"floor": ANY}),
+        "problem": Form(keys={"problem": "str"}),
+    },
+    payloads=frozenset({"floor"}),
+)
+
+
+def _read_floor_in_process(text: bytes) -> subprocess.CompletedProcess[str]:
+    (script,) = load("software-engineering", "read-floor.py")
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(text), encoding="utf-8"))
+        return run_main(script, "--json")
+
+
+def test_the_read_floors_answer_holds_its_contract() -> None:
+    """A file that reads, an empty one, and one that cannot be read: not YAML, a value JSON
+    does not hold, and text that is not UTF-8."""
+    read = [
+        b"schema_version: 1\nbounds:\n  - {bundle: python, seconds: 900, reason: slow}\n",
+        b"",
+    ]
+    unread = [b"exclusions: [\n", b"schema_version: 1\nreason: 2026-12-02\n", b"\xff\xfe"]
+    printed: dict[str, list[Any]] = {}
+    for form, texts in (("floor", read), ("problem", unread)):
+        for text in texts:
+            result = _read_floor_in_process(text)
+            assert result.returncode == 0, result.stdout + result.stderr
+            printed.setdefault(form, []).append(json.loads(result.stdout))
+    check(READ_FLOOR, printed)
+
+
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     "software-engineering check": (SOFTWARE_ENGINEERING_CHECK,),
     "software-engineering landing-check": (LANDING_CHECK,),
+    "software-engineering read-floor": (READ_FLOOR,),
 }

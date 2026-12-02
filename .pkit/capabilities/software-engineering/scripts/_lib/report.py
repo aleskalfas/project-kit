@@ -19,11 +19,23 @@ The check's own findings name no tool, and take these rules:
   names the line that extends them.
 - `no-answer`: a bundle whose command gave no answer, which fails.
 - `refused`: a project's bundle the backbone's means would refuse, which fails.
-- `unreadable`: the base, the head or the point that could not be read, which fails.
+- `unreadable`: the base, the head, the point or the floor's project file that could not be
+  read, which fails.
+- `exclusion`: an exclusion of the floor's project file, with its reason, reported; and
+  `excluded`, a touched file it leaves out, reported, never as checked.
+- `exception` and `loosening`: a form of suppression a checked file holds, or a setting of a
+  tool's configuration looser than the bundle's, with its reason, reported.
+- `no-reason`: an exclusion or a loosening of the tools' configuration with no reason, where
+  the base gave it one or did not have it, which fails (DEC-005 point 8).
+- `bound`: a longer time bound the project set for a bundle, reported.
+
+A bundle's own findings are `new` or `held`, as the comparison with the base judges them
+(`_lib.compare`), and so are its items over their limits, whose rule is their measure.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -45,6 +57,12 @@ SETTINGS = "settings"
 NO_ANSWER = "no-answer"
 REFUSED = "refused"
 UNREADABLE = "unreadable"
+EXCLUSION = "exclusion"
+EXCLUDED = "excluded"
+EXCEPTION = "exception"
+LOOSENING = "loosening"
+NO_REASON = "no-reason"
+BOUND = "bound"
 
 _LIMIT_KEYS = ("measure", "limit", "value", "item")
 
@@ -94,6 +112,11 @@ def from_bundle(bundle: str, finding: Mapping[str, Any], standing: str = NEW) ->
     )
 
 
+def restand(finding: Finding, standing: str) -> Finding:
+    """The finding with another standing."""
+    return dataclasses.replace(finding, standing=standing)
+
+
 @dataclass(frozen=True)
 class Line:
     """The line a tool's configuration takes to extend a bundle's settings (DEC-005
@@ -117,12 +140,14 @@ class BundleRun:
     files: list[str]
     ran: bool = False
     environment: str | None = None
+    base_files: list[str] = field(default_factory=list)
 
     def as_document(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "origin": self.origin,
             "files": list(self.files),
+            "base_files": list(self.base_files),
             "ran": self.ran,
             "environment": self.environment,
         }
@@ -167,9 +192,19 @@ class Report:
             )
         for run in self.bundles:
             where = f", from {run.environment}" if run.environment else ""
-            state = f"{len(run.files)} file(s){where}" if run.ran else "no touched file it covers"
+            state = (
+                f"{len(run.files)} file(s), against {len(run.base_files)} at the base{where}"
+                if run.ran
+                else "no touched file it covers"
+            )
             out.append(f"  {run.id} ({run.origin}): {state}")
-            out.extend(_finding_line(f) for f in self.findings if f.bundle == run.id)
+            mine = [f for f in self.findings if f.bundle == run.id]
+            out.extend(_finding_line(f) for f in mine if f.standing != HELD)
+            held = sum(1 for f in mine if f.standing == HELD)
+            if held:
+                out.append(
+                    f"    held     {held} finding(s) the base already had (--json lists them)"
+                )
         ran = {b.id for b in self.bundles}
         other = [f for f in self.findings if f.bundle not in ran and f.rule != UNCOVERED]
         if other:
