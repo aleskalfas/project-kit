@@ -8,6 +8,11 @@ pkit:
         - .pkit/capabilities/software-engineering-python/decisions/**
         - .pkit/capabilities/software-engineering-python/scripts/**
         - .pkit/capabilities/software-engineering-python/settings/**
+        - .pkit/capabilities/software-engineering-python/package.yaml
+        - .pkit/capabilities/software-engineering/scripts/check.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/**
+        - tests/test_software_engineering_floor.py
+        - pyproject.toml
       record: ["software-engineering-python:DEC-001", "software-engineering:DEC-005"]
 ---
 
@@ -45,7 +50,7 @@ The project may change any number. Each loosening needs its reason.
 
 ## The versions it is written for
 
-- **ruff:** its settings are written for ruff 0.15.12, and the bundle's tests run it. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it.
+- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it.
 - **pyright:** written for pyright 1.1.409, once project-kit#3636 builds it.
 - **Python:** the bundle's command runs on Python 3.9 or newer, with the standard library alone, and so will its counter. The tools run from the project's environment, whatever Python it holds.
 

@@ -25,6 +25,8 @@ pkit:
       path:
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
         - .pkit/capabilities/software-engineering/agents/software-engineer.md
+        - .pkit/capabilities/software-engineering/scripts/check.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/**
       record:
         - "software-engineering:DEC-005"
         - "software-engineering:DEC-005#2"

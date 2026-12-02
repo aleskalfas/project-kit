@@ -72,6 +72,10 @@ TERM-code-checks:
           - software-engineering:DEC-005#2
           - software-engineering:DEC-005#3
           - software-engineering:DEC-005#6
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-code-review-panel:
   name: code-review panel
   status: active
@@ -134,6 +138,8 @@ TERM-exclusion:
       anchors:
         record:
           - software-engineering:DEC-005#8
+          - COR-001
+          - COR-010
 TERM-hand-off:
   name: hand-off
   status: active
@@ -162,6 +168,9 @@ TERM-languages-checks:
         record:
           - software-engineering:DEC-005#4
           - software-engineering:DEC-005#9
+          - COR-017
+          - COR-026
+          - COR-031
 TERM-loosening:
   name: loosening
   status: active
@@ -172,6 +181,8 @@ TERM-loosening:
         record:
           - software-engineering:DEC-005#8
           - software-engineering:DEC-005#10
+          - COR-001
+          - COR-010
 TERM-walking-skeleton:
   name: walking skeleton
   status: active
