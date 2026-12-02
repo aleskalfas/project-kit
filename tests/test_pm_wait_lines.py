@@ -3,7 +3,8 @@
 It writes and removes the `## Dependencies` section's typed lines, the declaration
 and its own lines of prose, in one rewrite. It reads each line through the section
 reader, rewrites only the lines it writes, and leaves the rest of the body, its
-provenance footer among it, as it read it.
+provenance footer among it, as it read it. It writes each line plain, and reads one
+that opens with a list marker the same.
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ def test_the_rest_of_the_body_and_its_footer_are_left_as_they_were() -> None:
     assert (
         body
         == BODY.replace(
-            "- #12, given for context\n", "- #12, given for context\n- Blocked by: #20\n"
+            "- #12, given for context\n", "- #12, given for context\n\nBlocked by: #20\n"
         )
         + FOOTER
     )
@@ -90,10 +91,10 @@ def test_lines_in_a_comment_or_a_fence_are_never_rewritten() -> None:
 def test_a_body_with_no_section_gains_one_at_its_end_before_the_footer() -> None:
     body = "Feature: #5\n\n## What\n\nx\n"
     assert wait_lines.write(body, _change(declare=True)) == (
-        "Feature: #5\n\n## What\n\nx\n\n## Dependencies\n\n- Blocked by: nothing\n"
+        "Feature: #5\n\n## What\n\nx\n\n## Dependencies\n\nBlocked by: nothing\n"
     )
     footed = wait_lines.write("Feature: #5\n\n## What\n\nx" + FOOTER, _change(add_typed=(20,)))
-    assert footed.endswith("## Dependencies\n\n- Blocked by: #20" + FOOTER)
+    assert footed.endswith("## Dependencies\n\nBlocked by: #20" + FOOTER)
 
 
 @pytest.mark.parametrize(
@@ -122,15 +123,37 @@ def test_a_body_whose_lines_end_in_crlf_keeps_the_line_written_before_its_footer
 def test_an_empty_section_takes_the_lines_apart_from_the_next_heading() -> None:
     body = "Feature: #5\n\n## Dependencies\n## What\n"
     assert wait_lines.write(body, _change(add_typed=(4,))) == (
-        "Feature: #5\n\n## Dependencies\n\n- Blocked by: #4\n\n## What\n"
+        "Feature: #5\n\n## Dependencies\n\nBlocked by: #4\n\n## What\n"
     )
 
 
 def test_the_words_given_for_a_message_are_the_lines_the_writer_writes() -> None:
-    assert wait_lines.typed_line(20) == f"- {wait_lines.typed_text('#20')}"
-    assert wait_lines.declaration_line() == f"- {wait_lines.declaration_text()}"
+    assert wait_lines.typed_line(20) == wait_lines.typed_text("#20") == "Blocked by: #20"
+    assert wait_lines.declaration_line() == wait_lines.declaration_text() == "Blocked by: nothing"
     assert isinstance(
         body_sections.kind_of(wait_lines.typed_line(20), label=wait_lines.LABEL),
         body_sections.TypedLine,
     )
     assert body_sections.kind_of(wait_lines.prose_line(20), label=wait_lines.LABEL) is None
+
+
+def test_a_plain_line_follows_a_plain_line_directly() -> None:
+    body = "Feature: #5\n\n## Dependencies\n\nBlocked by: #4\n"
+    assert wait_lines.write(body, _change(add_typed=(20,))) == (
+        "Feature: #5\n\n## Dependencies\n\nBlocked by: #4\nBlocked by: #20\n"
+    )
+
+
+@pytest.mark.parametrize("marker", ["", "- ", "* ", "1. "], ids=["plain", "-", "*", "1."])
+def test_a_line_typed_with_or_without_a_list_marker_is_read_kept_and_removed_alike(
+    marker: str,
+) -> None:
+    body = (
+        f"Feature: #5\n\n## Dependencies\n\n{marker}Blocked by: #20\n{marker}Blocked by: nothing\n"
+    )
+    assert [line.issue for line in _section(body).typed] == [20]
+    assert len(_section(body).declarations) == 1
+    # Each is there already, so nothing is written again.
+    assert wait_lines.write(body, _change(add_typed=(20,), declare=True)) is body
+    removed = wait_lines.write(body, _change(remove_typed=(20,), undeclare=True))
+    assert _section(removed).typed == () and _section(removed).declarations == ()

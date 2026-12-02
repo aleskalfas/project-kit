@@ -3,7 +3,8 @@
 # Per-issue-type required sections (with `## <Name>` headings, checkbox
 # flags, severities); the universal body rules every body must satisfy
 # regardless of type; the optional `Integration:` pre-line shape; the
-# checkbox semantics (validated at tick, hard-stop at close, sticky
+# typed lines a command reads in a body, and the one form each is written
+# in; the checkbox semantics (validated at tick, hard-stop at close, sticky
 # ticks, two ticked-states); and the sub-task promotion procedure.
 #
 # Consumed by create-issue (generates the right scaffold at filing, and
@@ -196,6 +197,73 @@ integration_marker:
   # marker is then a hard reject until the branch merges or its owner closes as
   # not planned (project-management DEC-085 point 8).
   removal_authorisation_severity: "[validation-severity:bypassable-with-audit]"
+
+# Every typed line a command reads in an issue's body, in one place: each line's
+# shape, where it sits, the record that defines it and the module that reads it.
+# The `Integration:` marker above keeps its own block.
+typed_lines:
+  written_form: |
+    Each typed line is written plain: no list marker, one item a line, as in
+    `Builds: PRJ-NNN#4`. The templates, the pm skill's examples and every
+    command that writes such a line write it so. A line in a section that
+    opens with a list marker, bulleted or numbered, as a line typed by hand
+    may, is read the same as one written plain. The parent line, the body's
+    first line, is read only as written plain.
+  lines:
+    parent:
+      shapes:
+        - "<Label>: #<N>"
+        - "Milestone: [#<N>](../milestone/<N>)"
+      section: first-line
+      records:
+        - project-management:DEC-005
+      reader: scripts/_lib/body_parent_ref.py
+      list_marker_read: false
+      meaning: |
+        The issue's parent: the body's first line, below the `Integration:`
+        marker where one stands. `<Label>` is the parent's type, as
+        issue-types.yaml's `parent_ref_form` gives the forms each type
+        allows. A watch issue has none.
+    blocked-by:
+      shapes:
+        - "Blocked by: #<N>"
+        - "Blocked by: nothing"
+      section: "## Dependencies"
+      records:
+        - project-management:DEC-085#1
+        - project-management:DEC-085#6
+      reader: scripts/_lib/waits.py
+      list_marker_read: true
+      meaning: |
+        A wait on issue `<N>`, recorded as a line where the project selects
+        `waits: textual`; or the declaration that a Task waits for nothing,
+        written whatever form the project selects. Words after the number,
+        or after `nothing`, explain, and name no wait.
+    builds:
+      shapes:
+        - "Builds: <point>"
+      section: "## Deferred builds"
+      records:
+        - project-management:DEC-087#1
+      reader: scripts/_lib/build_claims.py
+      list_marker_read: true
+      meaning: |
+        A claim on a deferred build. `<point>` is the record's point as an
+        anchor names it, such as `PRJ-NNN#4`, or `<capability>:DEC-NNN#2` for
+        a capability's record. Words after the point explain, and claim
+        nothing.
+    watches:
+      shapes:
+        - "Watches: <start>"
+      section: "## Deferred builds"
+      records:
+        - project-management:DEC-087#1
+        - project-management:DEC-087#2
+      reader: scripts/_lib/build_claims.py
+      list_marker_read: true
+      meaning: |
+        A watch issue's start, word for word from the record's name. A body
+        that holds it holds no `Builds:` line.
 
 # Methodology-managed version-provenance footer (per DEC-041 / ADR-037).
 # A sentinel-delimited region the capability's scripts maintain at the
