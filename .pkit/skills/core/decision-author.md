@@ -27,7 +27,7 @@ reads:
 This skill walks through adding a new decision record. A project writes two kinds of record of its own, in the same shape:
 
 - **PRJ** records, under `.pkit/decisions/project/`, say how the project works: its workflow, tooling and conventions.
-- **ADR** records, at the overlay-resolved `<adr-records>` path, `docs/architecture/decisions/` by default ([COR-025](../../decisions/core/COR-025-adr-decision-space.md)), say what the project built and why: its boundaries, technologies and integration patterns.
+- **ADR** records, in the folder the `adr-records` key of `.pkit/agents/project/overlay.yaml` names, `docs/architecture/decisions/` by default ([COR-025](../../decisions/core/COR-025-adr-decision-space.md)), say what the project built and why: its boundaries, technologies and integration patterns.
 
 Two more kinds share the shape and this procedure:
 
