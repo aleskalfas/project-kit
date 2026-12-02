@@ -26,6 +26,7 @@ beside this interpreter, named to the check as the active environment.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -593,6 +594,171 @@ def test_the_checks_document_holds_its_contract(
 
 #: The contracts of each software-engineering command that prints a document for a
 #: program, by the command's words.
+
+
+# --- the floor at project-management's landing (DEC-005 point 2; pm DEC-089) ------------------
+
+LANDING_POINT = "pkit::work-tracking:landing-checks"
+PM = REPO_ROOT / ".pkit" / "capabilities" / "project-management"
+
+
+def _landing_schema() -> dict[str, Any]:
+    return json.loads((PM / "schemas" / "landing-checks.schema.json").read_text(encoding="utf-8"))
+
+
+def _landing_answer_errors(answer: Any) -> list[Any]:
+    schema = _landing_schema()
+    validator = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/answer"})
+    return list(validator.iter_errors(answer))
+
+
+def test_software_engineering_fills_the_landing_point_with_the_floors_check() -> None:
+    package = _package(SE)
+    (contribution,) = package["connections"]["extensions"]["contributes"]
+    assert (contribution["point"], contribution["schema_version"]) == (LANDING_POINT, 1)
+    (entry,) = contribution["value"]
+    assert (entry["id"], entry["command"]) == ("software-engineering.floor", "landing-check")
+    assert entry["bound"] > 2 * _python_bundle()["bound"]
+    assert list(Draft202012Validator(_landing_schema()).iter_errors([entry])) == []
+    command = package["commands"]["landing-check"]
+    assert (command["script"], command["query-contract"]) == ("scripts/landing-check.py", True)
+    # software-engineering requires project-management, which defines the point.
+    assert [c["name"] for c in package["requires_capabilities"]] == ["project-management"]
+
+
+def _landing_in_process(repo: AdopterRepo, data: str) -> subprocess.CompletedProcess[str]:
+    script, backbone = load(repo.root / SE_REL / "scripts", "landing-check.py", "backbone")
+    with pytest.MonkeyPatch.context() as patched:
+        route_pkit(patched, backbone)
+        patched.setattr(sys, "stdin", io.StringIO(data))
+        return run_main(script, "--json", cwd=repo.root, env={"PKIT_OFFLINE": None})
+
+
+def test_the_landing_check_answers_in_the_points_form_on_two_commits(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """With no bundle installed, the floor reports each file the head touches against the
+    base's tip as covered by none, and the command answers with exit 0."""
+    repo = make_adopter_repo(capabilities=CAPABILITIES[:2])
+    _committed(repo, {"README.md": "# R\n"})
+    base = repo.head()
+    head = repo.commit("head", {"src/a.py": "import os\n", "README.md": "# R2\n"})
+    repo.git("reset", "--hard", base)
+    result = _landing_in_process(repo, json.dumps({"base": base, "head": head}))
+    assert result.returncode == 0, result.stdout + result.stderr
+    answer = json.loads(result.stdout)
+    assert _landing_answer_errors(answer) == []
+    assert [(f["part"], f["file"], f["rule"], f["standing"]) for f in answer["findings"]] == [
+        (None, "README.md", "uncovered", "reported"),
+        (None, "src/a.py", "uncovered", "reported"),
+    ]
+
+
+def test_a_base_the_landing_check_cannot_read_is_a_failing_finding_and_still_an_answer(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    repo = make_adopter_repo(capabilities=CAPABILITIES[:2])
+    _committed(repo, {"README.md": "# R\n"})
+    head = repo.head()
+    result = _landing_in_process(repo, json.dumps({"base": "f" * 40, "head": head}))
+    assert result.returncode == 0, result.stdout + result.stderr
+    answer = json.loads(result.stdout)
+    assert _landing_answer_errors(answer) == []
+    (finding,) = answer["findings"]
+    assert (finding["rule"], finding["standing"], finding["file"]) == ("unreadable", "new", None)
+
+
+@pytest.mark.parametrize(
+    "data",
+    ["", "[]", json.dumps({"base": "abc", "head": "a" * 40}), json.dumps({"head": "a" * 40})],
+)
+def test_input_the_landing_check_cannot_read_is_no_answer(
+    make_adopter_repo: MakeAdopterRepo, data: str
+) -> None:
+    repo = make_adopter_repo(capabilities=CAPABILITIES[:2])
+    result = _landing_in_process(repo, data)
+    assert result.returncode == 2
+    assert result.stdout == ""
+
+
+@pytest.mark.process(
+    "the landing entry runs through `pkit connections run`, which starts its command, which "
+    "runs each bundle through the means again: a nesting the in-process start does not model"
+)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_the_floors_landing_entry_runs_through_the_means_and_finds_what_the_head_added(
+    python_project: AdopterRepo, ruff_environment: Path
+) -> None:
+    base = python_project.head()
+    head = python_project.commit("head", {"src/bad.py": "import os\n"})
+    python_project.git("reset", "--hard", base)
+    env = {**os.environ, "VIRTUAL_ENV": str(ruff_environment)}
+    env.pop("PKIT_OFFLINE", None)
+    proc = subprocess.run(
+        ["pkit", "connections", "run", LANDING_POINT, "software-engineering.floor"],
+        cwd=python_project.root,
+        input=json.dumps({"base": base, "head": head}),
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    envelope = json.loads(proc.stdout)
+    assert envelope["ending"] == "answered", (envelope, proc.stderr)
+    answer = json.loads(envelope["output"])
+    assert _landing_answer_errors(answer) == []
+    assert [
+        (f["part"], f["tool"], f["rule"], f["file"], f["line"], f["standing"])
+        for f in answer["findings"]
+    ] == [("python", "ruff", "F401", "src/bad.py", 1, "new")]
+    runs = python_project.root / ".agent-workspace" / "software-engineering" / "check-runs"
+    assert not runs.exists() or list(runs.iterdir()) == []
+
+
+# --- `pkit software-engineering landing-check` (ADR-097 point 7) -----------------------------
+
+#: The answer of project-management's point for checks at the landing, as the floor's
+#: entry prints it. It carries no `schema_version`: the point's version covers it.
+LANDING_CHECK = Contract(
+    name="pkit software-engineering landing-check",
+    forms={
+        "answer": Form(
+            keys={
+                "findings": "list",
+                "findings[]": "object",
+                "findings[].part": "str|null",
+                "findings[].tool": "str|null",
+                "findings[].rule": "str",
+                "findings[].file": "str|null",
+                "findings[].line": "int|null",
+                "findings[].message": "str",
+                "findings[].standing": "str",
+            }
+        )
+    },
+    sets={"findings[].standing": frozenset({"new", "held", "reported"})},
+)
+
+
+def test_the_landing_checks_answer_holds_its_contract(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """An answer reporting the touched files, and one on a base it cannot read."""
+    repo = make_adopter_repo(capabilities=CAPABILITIES[:2])
+    _committed(repo, {"README.md": "# R\n"})
+    base = repo.head()
+    head = repo.commit("head", {"src/a.py": "import os\n"})
+    reported = _landing_in_process(repo, json.dumps({"base": base, "head": head}))
+    unread = _landing_in_process(repo, json.dumps({"base": "f" * 40, "head": head}))
+    (report,) = load("software-engineering", "report")
+    check(
+        LANDING_CHECK,
+        {"answer": [json.loads(reported.stdout), json.loads(unread.stdout)]},
+        enumerations={"findings[].standing": (report.NEW, report.HELD, report.REPORTED)},
+    )
+
+
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     "software-engineering check": (SOFTWARE_ENGINEERING_CHECK,),
+    "software-engineering landing-check": (LANDING_CHECK,),
 }

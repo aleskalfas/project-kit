@@ -57,6 +57,8 @@ pkit:
         - .pkit/capabilities/project-management/schemas/review-contributions.yaml
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
         - .pkit/capabilities/project-management/scripts/_lib/change_waits.py
+        - .pkit/capabilities/project-management/scripts/_lib/landing_checks.py
+        - .pkit/capabilities/project-management/schemas/landing-checks.schema.json
         - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/change_claims.py
       record:
@@ -122,6 +124,11 @@ pkit:
         - ADR-066#10
         - project-management:DEC-085#8
         - project-management:DEC-085#9
+        - project-management:DEC-089#3
+        - project-management:DEC-089#4
+        - project-management:DEC-089#5
+        - project-management:DEC-089#7
+        - project-management:DEC-089#8
         - project-management:DEC-087#4
         - COR-076#4
         - COR-076#5
@@ -168,7 +175,7 @@ pkit:
 > [!WARNING]
 > **Not built yet:** `land-work` does not show what the change makes accepted. COR-066 point 3 decides that the merge authoriser is shown it, and #2666 tracks it.
 
-9. The system derives the answers the change wrote from the [change check](../../../../core/glossary.md#term-change-check--change-check) at the head ([DEC-065 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)). It runs the change check on the head merged with the base as it stands, and the check passes ([DEC-055 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#6-the-merge-as-it-would-land)). It then prints what the merge authoriser is told ([DEC-065 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#4-what-the-landing-command-prints)):
+9. The system derives the answers the change wrote from the [change check](../../../../core/glossary.md#term-change-check--change-check) at the head ([DEC-065 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)). It then runs the [checks at the landing](../../../glossary.md#term-check-at-the-landing--check-at-the-landing), on the base's tip and the head, and none finds anything the change added ([DEC-089 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#3-how-the-landing-command-runs-it)). It runs the change check on the head merged with the base as it stands, and the check passes ([DEC-055 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#6-the-merge-as-it-would-land)). It then prints what the merge authoriser is told ([DEC-065 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#4-what-the-landing-command-prints)):
    - what changed in each updated document
    - what is left out of date
    - each [answer](../../../../core/glossary.md#term-answer--answer) not asked for, and each reason for having no anchors
@@ -182,7 +189,7 @@ pkit:
 
 10. With no [authorisation](../../../glossary.md#term-authorisation--authorisation) yet, the system stops ready and exits `8`. It names the command that merges: `pkit pm land-work <N> --yes --expect-head <sha>`.
 11. The merge authoriser reads the findings and what the system printed, and authorises the merge of the pull request at that head (DEC-055 point 3).
-12. The developer runs `pkit pm land-work <N> --yes --expect-head <sha>`, and the system runs steps 2 to 9 again at that head.
+12. The developer runs the command step 10 names, `pkit pm land-work <N> --yes --expect-head <sha>`, and the system runs steps 2 to 9 again at that head.
 13. The system holds the pull request to the [merge gate](../../../glossary.md#term-merge-gate--merge-gate). Each required reviewer's latest verdict must be a standing approval, and each [checkbox](../../../glossary.md#term-checkbox--checkbox) of each [issue](../../../glossary.md#term-issue--issue) the pull request closes must be ticked. The pull request's checks must have passed ([DEC-007](../../../../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md), DEC-028 and `done-work.py`). The system then runs `pkit decisions check-landing`, and refuses the merge while that command fails ([COR-066 point 2](../../../../../../.pkit/decisions/core/COR-066-accepted-before-landing.md#2-a-check-of-its-own-refuses-to-land-a-proposal)).
 
 > [!WARNING]
@@ -231,7 +238,14 @@ pkit:
 - **9d.** A sentence in the description reads as a closing reference. The system refuses it, merges nothing and exits `1` ([DEC-065 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#5-what-goes-with-the-list-and-what-stays)).
 - **9e.** The merge with the base needs a program its head did not. Nobody named the head, and the system cannot show the two things 3a names. So the system asks or stops as in 3a and 3b ([DEC-067 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-067-heads-that-start-programs.md#3-what-a-head-from-elsewhere-gets)).
 - **9f.** A [rule](../../../../core/glossary.md#term-rule--rule) the base accepted after the head left it binds on what the change alters. So the merge with the base requires a reviewer the head does not. The system names each such reviewer and the merge of the base, merges nothing and exits `1` ([DEC-064 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-064-base-merge-named.md#8-when-the-reviewers-the-merge-requires-are-read)). The developer merges the base into the branch and pushes, and the path rejoins at step 1.
-- **12a.** The head is not the one the [authorisation](../../../glossary.md#term-authorisation--authorisation) named. The system stops before it checks anything, unless each edit since that head lies in answer files the change adds. Then the authorisation covers the later head ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
+- **9g.** A [check at the landing](../../../glossary.md#term-check-at-the-landing--check-at-the-landing) finds something the change added, ends with no result the system can read, or its [data point](../../../../core/glossary.md#term-data-point--data-point) does not resolve. The system prints a warning with what the merge authoriser is told ([DEC-089 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#4-what-the-warning-shows)):
+  - the tree the checks ran from
+  - each failing finding, whole
+  - a sentence saying the warning only slows this merge, and the project's own gate is what holds one
+
+  At step 10 the command that merges also names the warning's digest, `--expect-warning <digest>`. A run authorised up front stops ready where its [authorisation](../../../glossary.md#term-authorisation--authorisation) does not name that digest, and the warning never refuses the merge ([DEC-089 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#7-how-it-slows-the-merge)).
+- **9h.** The head is from elsewhere, as in 3a, and the project has a check at the landing. The system asks at the start, whether or not the change check needs a program, so one word covers both. Where nobody names the head, the system runs no check at the landing. It warns of each as not run, as in 9g ([DEC-089 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#3-how-the-landing-command-runs-it)).
+- **12a.** The head is not the one the authorisation named. The system stops before it checks anything, unless each edit since that head lies in answer files the change adds. Then the authorisation covers the later head ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
 - **12b.** An updated document has no sentence, or a later head leaves out of date what the authorised head did not. The system stops ready, and merges nothing ([DEC-065 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#4-what-the-landing-command-prints)).
 - **12c.** The change turns on the project's setting `sync_board.adds_with_no_terminal`, or the system cannot read whether it does. A run authorised up front stops ready, says what turning the setting on means, and merges nothing. The merge authoriser authorises the merge at a terminal, answering the question the system asks there ([project-management DEC-072 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-072-sync-gives-missing-cards.md#3-where-the-board-holds-the-state-it-adds-cards-only-in-a-run-at-a-terminal-or-with-the-projects-switch-on-and-reads-each-back)).
 - **13a.** A required reviewer's latest verdict is missing or stale. The system refuses the merge, and lists each reviewer it still needs. It names `pkit pm review-pr <N>`, with the [Task](../../../glossary.md#term-task--task)'s number, to run them again ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).

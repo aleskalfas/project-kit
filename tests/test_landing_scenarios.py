@@ -2690,6 +2690,10 @@ def land(
         # sync's switch off (DEC-072 point 3).
         monkeypatch.setattr(lw.fixers, "change_between", lambda *args: ())
         monkeypatch.setattr(lw, "_switch_hold", lambda *args: lw.sync_switch.NOT_HELD)
+        # Nothing fills the point for checks at the landing, so the step runs none
+        # (project-management DEC-089).
+        nothing = lw.landing_checks.Point(resolved=True)
+        monkeypatch.setattr(lw.landing_checks, "read_point", lambda *args, **kwargs: nothing)
         monkeypatch.setattr(lw, "_sleep", clock.sleep)
         monkeypatch.setattr(lw, "_monotonic", clock)
 

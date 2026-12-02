@@ -25,6 +25,10 @@ commands:
     script: scripts/read-floor.py
     help: "Read the floor's project file (DEC-005 point 8) from its text on standard input, and answer it as JSON: {\"floor\": <its content>}, or {\"problem\": <why it cannot be read>} where the text is not YAML or holds a value JSON does not hold. The floor's check, which runs under the bare python3 to keep the active environment, reads the file through it. --json prints that answer; without it, one line. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
     query-contract: true
+  landing-check:
+    script: scripts/landing-check.py
+    help: "The floor's check at project-management's landing (DEC-005 point 2; project-management DEC-089 point 2): the command this capability's entry of pkit::work-tracking:landing-checks names, which the backbone's means runs from the root of the tree the landing command runs in. Reads {\"base\", \"head\"}, two full commit ids, on standard input; runs the floor's check on the head as a commit against the base's tip, with the bundles and tools installed in that tree; prints {\"findings\": [...]}, the floor's findings in the point's form, each bundle as the finding's part. Exits 0 whenever it ran the check, whatever it found; 2 on input it cannot read. Writes only its own folder in the agent workspace, as the floor's check does, and removes it when it ends."
+    query-contract: true
 
 # The `software-engineering:settings` member of `pkit validate` (COR-055 point 3):
 # where the project's configuration does not extend a bundle's settings
@@ -60,3 +64,23 @@ connections:
           the point unresolved, and the check fails.
         combination: additive
         inert: fail
+  extensions:
+    contributes:
+      # The floor's warning at the merge: project-management's landing command runs
+      # this entry's command on the change it lands, and shows what it finds as a
+      # warning that only slows the merge (DEC-005 point 2; project-management
+      # DEC-089). This capability requires project-management, so the point is there.
+      - point: pkit::work-tracking:landing-checks
+        schema_version: 1
+        description: The floor of checks, run on the change project-management's landing command lands.
+        value:
+          - id: software-engineering.floor
+            name: the floor of checks
+            description: Every bundle of the floor of checks, on the files the change touches against the base's tip.
+            command: landing-check
+            # One call runs each bundle's command inside it, at each side it measures:
+            # room for two calls of a bundle under a five-minute bound, and the check
+            # around them. A project that installs more languages, or lengthens a
+            # bundle's bound, lengthens this one through project-management's
+            # `landing_checks.bounds`.
+            bound: 900

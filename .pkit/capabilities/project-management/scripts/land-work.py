@@ -4,6 +4,7 @@
 # dependencies = [
 #   "ruamel.yaml>=0.18",
 #   "pathspec>=0.12",
+#   "jsonschema>=4.20",
 # ]
 # ///
 """Project-management capability — land-work (#1203).
@@ -28,8 +29,8 @@ tell what changed and what is left out of date, as information. It prints each
 `[person]` finding whole, and a `--yes` run merges only on verdicts carrying
 them that it found when it started, standing for the head it merges.
 
-    land-work <N> [--yes --expect-head SHA] [--wait-minutes M | --no-wait]
-                  [--dry-run]
+    land-work <N> [--yes --expect-head SHA [--expect-warning DIGEST]]
+                  [--wait-minutes M | --no-wait] [--dry-run]
 
 `--yes` is the authorisation to merge, and it is for a named head
 ([project-management:DEC-055-pr-lists-answers] point 3): `--yes` without
@@ -69,8 +70,12 @@ there instead, and changes nothing else.
           check runs here, from git objects, before the run waits for checks or
           starts a reviewer. Where it needs a resolver, the person at a terminal
           can name the head for this run. Off a terminal, under `--yes` or in a
-          dry run, the run stops (exit 9), and no flag goes on.
-  ci      The PR's checks on the pinned head, read with the head they belong
+          dry run, the run stops (exit 9), and no flag goes on. Where the point
+          of the checks at the landing holds a check, the person at a terminal is
+          asked there too, whether or not the change check needs a resolver, so one
+          word covers both; with nobody to ask, the run goes on and runs no such
+          check (DEC-089 point 3).
+  ci    The PR's checks on the pinned head, read with the head they belong
           to and judged by the CI gate `done-work` applies, waited for up to
           `--wait-minutes` (default 30; `--no-wait` reads once). No check
           reported yet is never green. A failed check, and a PR that conflicts
@@ -185,6 +190,25 @@ there instead, and changes nothing else.
           change check did not ask for does. So does a document or a target left
           out of date that the head authorised did not leave, or an answer the
           run cannot read at that head.
+  landing checks
+          The checks a capability or the project asks the landing to run, the
+          entries of `pkit::work-tracking:landing-checks`
+          ([project-management:DEC-089-landing-checks-slot], `_lib.landing_checks`).
+          Each runs through the backbone's means, `pkit connections run`, from the
+          tree this command runs in, with the base's tip the answers step read and
+          the pinned head as its input, under the longer of its entry's bound and
+          `landing_checks.bounds.<id>` in this capability's project configuration.
+          What a check finds that the change added, a check that gives no answer
+          and a point that does not resolve are a warning, kept for the lines above
+          the `ready:` line, the prompt or the merge: the tree the checks were read
+          from, every failing finding whole, the held and reported ones counted,
+          and the sentence that says the warning only slows this merge and the
+          project's own gate holds one. Its digest names it: a run authorised up
+          front merges past it only where `--expect-warning` names that digest, and
+          otherwise stops at `ready:`, whose command names it. It refuses nothing.
+          With no check the step says so in one line; a dry run names each check and
+          runs none; a head from elsewhere nobody named runs none, each warned of as
+          not run. It reads no branch protection. Its line begins `landing checks:`.
   merge check
           The change check on the merge as it would land: the PR's base
           fetched, the merge of the pinned head with its tip built as a commit
@@ -274,6 +298,7 @@ from _lib import (
     friction_answers,
     head_programs,
     issue_branch,
+    landing_checks,
     merge_queue,
     pr_head,
     pr_merge,
@@ -755,6 +780,19 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--expect-warning",
+        type=_digest,
+        default=None,
+        metavar="DIGEST",
+        help=(
+            "The digest of the warning of the checks at the landing that the authorisation "
+            "was given after (DEC-089 point 7). A --yes run merges past such a warning only "
+            "where its digest is this one, and otherwise stops ready (exit 8), naming the "
+            "digest. A run whose checks at the landing all pass needs none. The `ready:` "
+            "line names it."
+        ),
+    )
+    parser.add_argument(
         "--capability-root",
         type=Path,
         default=None,
@@ -772,6 +810,16 @@ def _commit(value: str) -> str:
     return commit
 
 
+def _digest(value: str) -> str:
+    """`--expect-warning`: a warning's digest, as the `ready:` line names it."""
+    digest = value.strip().lower()
+    if not re.fullmatch(f"[0-9a-f]{{{landing_checks.DIGEST_LENGTH}}}", digest):
+        raise argparse.ArgumentTypeError(
+            f"{value!r} is not a warning's digest ({landing_checks.DIGEST_LENGTH} hex digits)"
+        )
+    return digest
+
+
 def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Path) -> int:
     # The issue's branch, read once for the run and handed to the verbs it
     # composes (#1608).
@@ -779,9 +827,12 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     head = _pin_head(args, config, reading)
     if head is None:
         return _merge(args, None, config, reading)
+    # The checks at the landing, read once a run: at the start for a head from elsewhere,
+    # where the person is asked about them, else at their step (DEC-089 point 3).
+    point = functools.cache(landing_checks.read_point)
     # Before any wait, review or temporary checkout: a head from elsewhere that needs
     # a person stops here, with nothing spent on it (DEC-067 point 3).
-    head = _take_test(args, head, config, capability_root)
+    head = _take_test(args, head, config, capability_root, point)
     # What a run authorised up front found when it started: the hold on the
     # `[person]` findings is what it found then (DEC-055 point 3).
     found = _found_at_start(head, config) if args.yes and not args.dry_run else None
@@ -818,6 +869,8 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     # here has written nothing.
     to_judge = _findings(args, head, config, capability_root, found)
     answers = _answers(args, head, config, capability_root)
+    # After the review, before the check of the merge, which stays last (DEC-089 point 3).
+    landing = _landing_checks(args, head, answers, config, point())
     if args.dry_run and (ci != _CI_PASSED or not review.clear):
         _end(
             f"merge: (dry-run) would hand PR #{head.pr_number} at {short_sha(head.oid)} to "
@@ -833,12 +886,31 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
         _uncovered(head, to_judge, answers)
         + _unlisted_hold(head, answers)
         + _unsaid_hold(head, answers)
+        + _warning_hold(args, landing)
     )
     if args.yes and (to_judge.held is not None or holds or answers.switch.held):
-        return _ready(args, head, review, config, answers, to_judge, reading, holds)
+        return _ready(args, head, review, config, answers, to_judge, reading, holds, landing)
     if not args.yes and not _interactive():
-        return _ready(args, head, review, config, answers, to_judge, reading)
-    return _merge(args, head, config, reading, answers)
+        return _ready(args, head, review, config, answers, to_judge, reading, landing=landing)
+    return _merge(args, head, config, reading, answers, landing)
+
+
+def _warning_hold(args: argparse.Namespace, landing: landing_checks.Landing) -> str:
+    """Why a run authorised up front holds on the warning of the checks at the landing,
+    as the `ready:` line says it, or "": the authorisation was given before the run found
+    the warning, so it covers one only where it names its digest (DEC-089 point 7). At a
+    later head an authorisation covers, the same holds."""
+    if not landing.digest or args.expect_warning == landing.digest:
+        return ""
+    named = (
+        f"names the warning {args.expect_warning}, not this one"
+        if args.expect_warning
+        else "names no warning"
+    )
+    return (
+        f"; held for the warning of the checks at the landing (above), since the "
+        f"authorisation {named}"
+    )
 
 
 def _unlisted_hold(head: _Head, answers: _AnswersEnd) -> str:
@@ -980,12 +1052,19 @@ def _pin_head(
 
 
 def _take_test(
-    args: argparse.Namespace, head: _Head, config: dict[str, Any], capability_root: Path
+    args: argparse.Namespace,
+    head: _Head,
+    config: dict[str, Any],
+    capability_root: Path,
+    point: Callable[[], landing_checks.Point],
 ) -> _Head:
     """The pinned head with what the test of DEC-067 found of it. A head that passes
     runs as it always has, and nothing is said of it. For a head from elsewhere the
     change check runs now, from git objects, before the run waits for checks or starts
-    a reviewer: where it needs a resolver, a person names the head or the run stops."""
+    a reviewer: where it needs a resolver, a person names the head or the run stops.
+    Where the point of the checks at the landing holds one, the person at a terminal is
+    asked here too, whether or not the change check needs a resolver, so one word covers
+    both; with nobody to ask, the run goes on and runs none of them (DEC-089 point 3)."""
     standing = head_programs.take_test(
         head.oid,
         head.placed,
@@ -1005,9 +1084,40 @@ def _take_test(
     found = friction_answers.checked(
         head.oid, head.base_branch, source=head.source, from_checkout=False
     )
+    held = point().holds_a_check
     if found.needs_checkout:
-        return _named_or_stopped(args, head, config, capability_root, step="head")
+        return _named_or_stopped(args, head, config, capability_root, step="head", landing=held)
+    if held and _may_ask(args):
+        named = _ask(head, config, capability_root, change_check=False, landing=True)
+        return replace(head, standing=named)
     return head
+
+
+def _may_ask(args: argparse.Namespace) -> bool:
+    """Whether this run may ask the person to name a head: at a terminal, and only on a
+    run nobody authorised up front, since no flag gives that word (DEC-067 point 4)."""
+    return _interactive() and not args.yes and not args.dry_run
+
+
+def _ask(
+    head: _Head,
+    config: dict[str, Any],
+    capability_root: Path,
+    *,
+    change_check: bool,
+    landing: bool,
+) -> head_programs.Standing:
+    """The person's word on a head from elsewhere, for this run of land-work."""
+    return head_programs.ask(
+        head.standing,
+        command="land-work",
+        number=head.pr_number,
+        source_repository=head.repository,
+        capability_root=capability_root,
+        config=config,
+        change_check=change_check,
+        landing_checks=landing,
+    )
 
 
 def _named_or_stopped(
@@ -1017,19 +1127,14 @@ def _named_or_stopped(
     capability_root: Path,
     *,
     step: str,
+    landing: bool = False,
 ) -> _Head:
     """A head from elsewhere whose check needs a resolver, named by the person at this
     terminal, or the stop: no flag gives that word, so a dry run and a run authorised
-    up front stop here, even at a terminal (DEC-067 points 3 and 4)."""
-    if _interactive() and not args.yes and not args.dry_run:
-        named = head_programs.ask(
-            head.standing,
-            command="land-work",
-            number=head.pr_number,
-            source_repository=head.repository,
-            capability_root=capability_root,
-            config=config,
-        )
+    up front stop here, even at a terminal (DEC-067 points 3 and 4). `landing` says the
+    word covers the checks at the landing too (DEC-089 point 3)."""
+    if _may_ask(args):
+        named = _ask(head, config, capability_root, change_check=True, landing=landing)
         if named.may_start:
             return replace(head, standing=named)
     raise _person_stop(head, step)
@@ -1989,6 +2094,66 @@ def _write_body(head: _Head, body: str, config: dict[str, Any]) -> str:
 # ---- the merge as it would land ----------------------------------------------
 
 
+def _landing_checks(
+    args: argparse.Namespace,
+    head: _Head,
+    answers: _AnswersEnd,
+    config: dict[str, Any],
+    point: landing_checks.Point,
+) -> landing_checks.Landing:
+    """The checks at the landing, each run through the backbone's means from the tree
+    this command runs in, on the base's tip the answers step read and the pinned head,
+    said in one line ([project-management:DEC-089-landing-checks-slot] points 2 to 8).
+    What fails, and each check with no answer, is a warning kept for the lines above the
+    `ready:` line, the prompt or the merge, with its digest; it stops nothing here. With
+    no check the step says so in one line, and a dry run names each check and runs none.
+    A head from elsewhere nobody named runs none: each shows as not run. Nothing here
+    reads the host's branch protection (point 6)."""
+    if point.resolved and not point.checks and not point.set_aside:
+        landing = landing_checks.no_check(point)
+    elif args.dry_run:
+        landing = landing_checks.would_run(point)
+    else:
+        landing = _run_landing_checks(head, answers, config, point)
+    _say(landing.line)
+    return landing
+
+
+def _run_landing_checks(
+    head: _Head, answers: _AnswersEnd, config: dict[str, Any], point: landing_checks.Point
+) -> landing_checks.Landing:
+    """Each check's result, and the warning they give."""
+    tip = str(_mapping((answers.checked or {}).get("base")).get("tip") or "")
+    longer = landing_checks.bounds(config)
+    if not head.standing.may_start:
+        why = (
+            f"PR #{head.pr_number}'s head is from elsewhere ({head.standing.elsewhere}), and "
+            "nobody named it at a terminal, so no check at the landing ran"
+        )
+
+        def run_one(check: landing_checks.Check) -> landing_checks.Result:
+            return landing_checks.not_run(check, why)
+
+    elif not tip:
+
+        def run_one(check: landing_checks.Check) -> landing_checks.Result:
+            return landing_checks.not_run(check, "the base's tip the run read is not known")
+
+    else:
+
+        def run_one(check: landing_checks.Check) -> landing_checks.Result:
+            sys.stdout.flush()
+            return landing_checks.run_check(check, tip, head.oid, bound=longer.get(check.id))
+
+    results = landing_checks.results_of(point, run_one) if point.resolved else []
+    tree = landing_checks.read_tree(point, _git)
+    return landing_checks.warned(results, point, tree, head=head.oid)
+
+
+def _mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
 def _merge_check(
     args: argparse.Namespace,
     head: _Head,
@@ -2502,6 +2667,7 @@ def _ready(
     to_judge: _FindingsEnd,
     reading: issue_branch.Reading,
     uncovered: str = "",
+    landing: landing_checks.Landing | None = None,
 ) -> int:
     """No authorisation to merge — none given, a `--yes` the findings to judge above
     hold, or one for an earlier head that does not cover this one after all
@@ -2515,7 +2681,9 @@ def _ready(
     a link are left out of date, with each revisit entry's words, each answer the
     change check did not ask for, the friction settings changed, each revalidation
     the merge would leave answered apart, and each grant and refusal the change
-    adds to the fixers' grant list or removes."""
+    adds to the fixers' grant list or removes. Below them, the warning of the checks at
+    the landing, whose digest the command that merges names (DEC-089 points 4 and 7)."""
+    landing = landing or landing_checks.Landing("")
     argv = [str(head.issue), *_passed_through(args, review=False), "--dry-run"]
     try:
         end = done_work.run(argv, pinned_head=head.oid, branch_reading=reading)
@@ -2528,7 +2696,10 @@ def _ready(
         return code
     for line in answers.told:
         print(f"  {line}")
-    merge = f"with: pkit pm land-work {head.issue} --yes --expect-head {head.oid}"
+    for line in landing.warning:
+        print(line)
+    warning = f" --expect-warning {landing.digest}" if landing.digest else ""
+    merge = f"with: pkit pm land-work {head.issue} --yes --expect-head {head.oid}{warning}"
     if answers.switch.held:
         # No authorisation given up front covers it (DEC-072 point 3).
         print(f"  {answers.switch.said()}")
@@ -2539,7 +2710,7 @@ def _ready(
         merge = f"at a terminal, authorising it yourself, with: pkit pm land-work {head.issue}"
     _end(
         f"ready: {short_sha(head.oid)} — CI passed, {review.approval}{answers.phrase()}"
-        f"{to_judge.phrase()}{uncovered}; merge {merge}"
+        f"{to_judge.phrase()}{landing.phrase()}{uncovered}; merge {merge}"
     )
     return EXIT_READY
 
@@ -2550,13 +2721,17 @@ def _merge(
     config: dict[str, Any],
     reading: issue_branch.Reading,
     answers: _AnswersEnd | None = None,
+    landing: landing_checks.Landing | None = None,
 ) -> int:
     """Hand over to done-work — to land the pinned head, or, with no open PR,
     only to complete a PR that has merged — and say in one line how it ended.
     What the person who authorises the merge is told (`answers.told`) is printed
-    first, before done-work asks or merges (DEC-065 point 4)."""
+    first, before done-work asks or merges (DEC-065 point 4), and the warning of the
+    checks at the landing after it, so a prompt asks after the warning (DEC-089 point 7)."""
     for line in answers.told if answers is not None else ():
         print(f"  {line}")
+    for line in landing.warning if landing is not None else ():
+        print(line)
     argv = [str(args.issue_number), *_passed_through(args, review=False)]
     switch = answers.switch if answers is not None else None
     end = _run_done_work(argv, head, config, reading, merging=not args.dry_run, switch=switch)
