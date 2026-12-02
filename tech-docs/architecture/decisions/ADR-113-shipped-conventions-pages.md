@@ -1,106 +1,87 @@
 ---
 id: ADR-113
-title: Shipped pages of good practice are composed into the conventions category, beneath the project's own
+title: The builder and the reviewers read the shipped pages of good practice from a data point software-engineering defines
 status: proposed
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
-takes-up:
+overturns:
   - "ADR-013#4"
 ---
 
-**In plain terms:** software-engineering ships a page of good practice, and a capability for a language may ship one for its language ([software-engineering:DEC-007-page-of-good-practice]). This record decides how the pages reach the builder and the reviewers with nobody naming them. Each capability declares its page in a slot that software-engineering defines. Whenever the installed capabilities may have changed, the backbone writes the pages the slot resolves to into a file of its own. The deploy then tells each agent that reads the conventions category those pages first, the general page before each language's, and the project's own entries after them. Where two speak to one choice, the later one holds. A project drops a shipped page with a removal override and its reason, and its text never reaches an agent. Uninstalling a capability writes the file again without its page, so nothing of it stays. Nothing is ever written into the project's overlay. This rests on a core record, proposed first, that lets a slot add values to a category agents read.
+**In plain terms:** software-engineering ships a page of good practice, and a capability for a language may ship one for its language ([software-engineering:DEC-007-page-of-good-practice]). This record decides how the pages reach the software-engineer and the code-review panel with nobody naming them. software-engineering defines a data point that lists the pages: its own page is the point's default, and each language's capability adds its page to it. When one of those agents runs, it asks the backbone what the point lists, through the command that already reads one point, and reads each listed page before the project's own conventions, which win wherever they speak. A project drops a page by writing the page's id and a reason into its file for the point, and from then on no answer lists it. Uninstalling a capability takes its page out of the point, so nothing of it stays. No core record changes, and the backbone keeps no file for it.
 
 ## Context
 
-DEC-007, proposed beside this record, has the pages reach the agents through `<project-conventions>`, beneath the project's own entries, and leaves the mechanism to an architecture record. [ADR-013](ADR-013-conventions-discovery-seam.md) shaped that category so that a second source of conventions changes only what it resolves to (point 3), and deferred the union of sources until a second source appeared (point 4). The shipped pages are that source.
+DEC-007, proposed beside this record, leaves to an architecture record how the pages reach the agents. The person deciding it set four requirements: no manual step; the pages reach the builder and the reviewers wherever the capabilities that ship them are installed; a project drops a page with a reason, and its text then never reaches an agent; uninstalling leaves nothing.
 
-The person deciding DEC-007 refused an interim in which a project names a shipped page in its overlay by hand. The pages reach the agents wherever the capabilities that ship them are installed, and only there.
-
-Two accepted rules close the obvious routes. The statement that tells a running agent its values is made from its definition and the overlay alone ([COR-075](../../../.pkit/decisions/core/COR-075-agent-told-overlay.md) point 2), so a value from anywhere else needs a core change. And the overlay is the project's file: a capability writes a default into it only on a line the project has not set, and never a path into the capability's own folder ([ADR-088](ADR-088-capability-default-write-paths.md) points 3 and 4).
+[ADR-013](ADR-013-conventions-discovery-seam.md) shaped `<project-conventions>` so that a second source of conventions would change only what the category resolves to (point 3), and deferred that union until a second source appeared (point 4). Two accepted records have since closed that road. The value an agent is told for a category is made from its definition and the overlay alone ([COR-075](../../../.pkit/decisions/core/COR-075-agent-told-overlay.md) point 2). And a capability writes a default into the overlay only on a line the project has not set, and never a path into the capability's own folder ([ADR-088](ADR-088-capability-default-write-paths.md) points 3 and 4). So the pages ride in the category only through a core change.
 
 ## Decision
 
-**Each capability declares its page of good practice in a slot software-engineering defines, which composes `<project-conventions>`. The backbone writes what the slot resolves to into a file of its own, and the deploy tells each agent that reads the category those pages first, software-engineering's before each language's, then what the overlay gives, the later holding where two speak to one choice. A project drops a page by a removal override with its reason, uninstall leaves nothing, and nothing is written into the overlay.**
+**software-engineering defines a data point that lists the pages of good practice: its own page as the default, always included, and each language's capability adding its page, additive, and unresolved whole where a filler cannot answer. The software-engineer and the code-review panel read what the point resolves to through the backbone's command for reading one point, then each page it lists, software-engineering's beneath each language's, and then the project's conventions, which win where they speak. A project drops a page by a removal override with its reason, uninstall leaves nothing, no core record changes, and the backbone keeps no file for the point.**
 
-### 1. A slot declares the pages
+### 1. The point lists the pages
 
-- **The point** is `pkit::good-practice:pages`, a data point under a role software-engineering provides ([COR-052](../../../.pkit/decisions/core/COR-052-slots.md)). Its declaration names the one category it *composes*, `project-conventions`, in a key `composes`.
-- **An entry** is one capability's page: its id is the capability's name, and its `page` is the page's path inside that capability's folder. software-engineering's own page is the point's default, always included.
-- **Additive, and inert `fallback`.** A page leaves only through a removal override with its reason. A filler that cannot answer, such as one targeting an older version of the point, drops out with a warning naming it, and the other pages still reach the agents.
-- **Data only.** Every filler gives its entries as a value, never through a command, so what the point resolves to depends on the tree's files alone.
-- **The project's file for the point holds removal overrides only.** Its companion schema admits no project entry: the project's own pages reach the category through its overlay.
+- **The point** is `pkit::good-practice:pages`, a data point under a role software-engineering provides ([COR-052](../../../.pkit/decisions/core/COR-052-slots.md)). Its companion schema gives each entry an `id`, the name of the capability that ships the page, and a `page`, the page's path in the repository.
+- **software-engineering's page is the default,** taking part always. A language's capability adds its page as a contribution. Each gives its entry as a value, never through a command, so what the point lists depends on the tree's files alone.
+- **Additive.** A page leaves only through the project's removal override with its reason (COR-052 point 3).
+- **Inert policy `fail`.** The reviewers block on a rule a page declares ([software-engineering:DEC-002-code-review-panel] point 3), so the point has an enforcing use, and COR-052 point 6 has such a point fail closed. A filler that cannot answer leaves the whole point unresolved, and validation fails on it, naming the filler. That holds for a language's capability targeting an older version of the point, and for a project file for the point that does not validate, whose removals would otherwise be lost.
+- **The project's file for the point** holds its removal overrides. Its own conventions belong in its overlay's category. A page it lists in the point is read as a shipped page is.
 
-The pages do not ride in the floor's slot ([software-engineering:DEC-005-floor-of-checks] point 4). There a page could leave only with its bundle's checks, and a broken page would fail the floor, whose inert policy is `fail`.
+The pages do not ride in the floor's slot ([software-engineering:DEC-005-floor-of-checks] point 4), where a page could leave only with its bundle's checks.
 
-### 2. The backbone writes the composition
+### 2. Each agent reads the point when it runs
 
-- **The composition** is a file the backbone owns, `.pkit/agents/composed.json`. It maps each composed category to the list of its composed values: each page's path in the repository, software-engineering's first, then the others in the order of their ids.
-- **Derivable state,** as the capabilities' rules index is ([ADR-076](ADR-076-capability-rules-index.md)). First install, sync and each transition write it, and so do a capability's install, register, upgrade and uninstall, each before it deploys. It is committed with the rest of `.pkit/`.
-- **Out of date is an error.** Where the file differs from what the slot resolves to now, validation reports an error naming `pkit sync`. So a removal override added without a sync is caught before a page it drops reaches an agent.
-- **Where the point does not resolve,** such as over a project file that does not validate, the writer leaves the file as it is and says why. An absent file composes nothing.
+- **The command** is the backbone's for reading one point, `pkit connections resolve pkit::good-practice:pages --json`. Its document says how the resolution ended, in `outcome`, and lists each entry (the lifecycle reference's manifest schema, "How a data point resolves"). The four definitions name it in their procedure, before they read `<project-conventions>`. A command written in a definition's text reaches the agent as written (COR-075, "Why only placeholders get a statement").
+- **Resolved:** where the outcome is `resolved`, the agent reads each listed page. Under `fail`, that outcome means every filler answered.
+- **Anything else is unresolved:** another outcome, a command that cannot run, or a listed page the agent cannot read. The software-engineer then reports it, with the fix validation names, and changes nothing. A reviewer withholds approval, naming it, as it does for a diff it cannot read. Neither reads a page the answer does not list.
+- **One answer for the builder and the reviewers.** Each reads the point in the tree it works in. A run in a clone at a pinned commit reads that commit's point, so a reviewer judges by the pages the reviewed tree lists.
 
-### 3. The agent is told the composed values first, then the overlay's
+### 3. The order is the precedence
 
-- **The value** an agent is given for a composed category is its composed values, then what the overlay gives that agent: its override where it has one, else the top-level value. It is `null` only where neither gives anything, and `[]` only where the overlay gives `[]` and nothing is composed.
-- **One reader.** The overlay's reader ([ADR-110](ADR-110-overlay-statement-deploy.md) point 1) reads the composition from the same tree, by the same rules, and computes the stated mapping from both. A composition that does not read is answered as an overlay that does not read.
-- **Reads only.** Composed values reach an agent only where its definition names the category in `reads.patterns` alone, as an optional read ([ADR-052](ADR-052-optional-read-category-empty-tolerance.md)). Validation refuses a slot that composes a category any definition names in another field.
-- **The rest follows from the mapping.** The mark records the mapping as stated, composed values included. A kept copy and a copy out of date are judged against what the overlay and the composition give now. A run at a pinned commit reads both at that commit, so the runner states what the deploy states.
+The agent reads software-engineering's page, then each language's page, then what `<project-conventions>` gives. Where two speak to one choice, the later one holds: a language's page refines the general page, and the project's conventions win wherever they speak. Two languages' pages do not speak to one choice, since each holds only what its language adds, for that language's files (DEC-007 point 5). Where a project finds that two do, its conventions settle it. The four definitions say so.
 
-For example, a project that installed software-engineering and its Python capability, and whose overlay names `docs/conventions.md`, tells its builder and its reviewers three pages, in this order: software-engineering's, Python's, then `docs/conventions.md`.
+### 4. A project drops a page with a reason
 
-### 4. The order is the precedence
+- **A removal override** in the project's file for the point names the page's id and the reason. From the next run on, no answer lists the page, so no agent reads its text, and nothing must be written again first. The status report shows the removal with its reason.
+- **Any page,** software-engineering's included: a removal drops its id from the default as from a contribution.
+- **For the whole project.** The point holds one value for the project (COR-052 point 6), so no override drops a page for one agent alone.
+- **Later pages still arrive.** A removal drops its own id only, so a language's capability installed later reaches the agents, whatever the project removed before.
+- **A removal that matches no page,** such as one for a capability not installed, is reported as information and stays the project's: the page stays dropped if the capability comes back.
+- **To replace a page,** the project removes it and writes what it wants in its own conventions.
 
-Where two listed pages speak to one choice, the later one holds. So a language's page refines the general page, and the project's own lines win wherever they speak. The definitions of the agents that read the category say so. The builder and the reviewers read one list from one tree, so a reviewer judges by the text the builder followed.
+### 5. Uninstall leaves nothing
 
-### 5. A project drops a page with a reason
-
-- **A removal override** in the project's file for the point names the page's id and the reason. The composition leaves the page out, so no statement lists it and no agent reads its text. The status report shows the removal with its reason.
-- **For the whole project.** An agent's override in the overlay replaces the overlay's value, never the composed values.
-- **To replace a page,** the project removes it with its reason and names its own page in the overlay.
-
-### 6. Uninstall leaves nothing
-
-Uninstalling a capability takes its entry out of the slot, then writes the composition again and deploys, so no file and no deployed copy names its page. The uninstall's scan for references to the capability's files does not read the composition. A removal override the project wrote names the page's id, never its path, and stays the project's.
+An uninstalled capability's contribution leaves with its package, so the point lists its page nowhere. No file of the project's names the page's path, since a removal override names only its id.
 
 ## Rationale
 
-**Why compose, rather than write the pages into the overlay.** The pages are the capabilities' files, so they should come and go with the capabilities, and composition keeps them out of every file the project owns. Written into the overlay, they fail where they matter most: a project with conventions of its own has set the category's line, and a writer leaves such a line alone (ADR-088 point 4). Reaching those projects would make the project and the writers share one value, which no file allows ([COR-001](../../../.pkit/decisions/core/COR-001-content-mechanisms.md)). The line would also name a path into the capability's folder, which uninstall removes while the line stays, and a dropped page would come back at the next write unless a second mark, beside the slot's removal overrides, recorded the refusal. That route keeps COR-075 as it is, but needs core changes of its own, to how a capability's defaults are written and how uninstall treats them.
+**Why the agents read the point, rather than being told it.** To be told the pages at deploy, through the category, the statement would have to take values from outside the overlay. That is a core change to COR-075 point 2, and about a dozen edits to the records that build on it: the one reader, the kept copy, the runner, the optional read and the derivable state. It would be a mechanism for every category, built for one ([COR-007](../../../.pkit/decisions/core/COR-007-pattern-extraction.md)). Reading the point costs one step in four definitions, all of the capability that defines the point, and the command exists. The living-docs agent reads its own points the same way. This is not the search COR-075 removed: there an agent resolved the overlay by its own lights, while here the backbone resolves the point and the agent reads its answer.
 
-**Why a file the backbone writes.** The deploy's resolver and the runner work where the backbone's code cannot be loaded, and a run reads the definition and the overlay at a pinned commit or at the default branch's head (ADR-110). A file in the tree is there at every commit they read. So the deploy, the runner and the reports compute one mapping with one reader, and the backbone's own resolution reads the slot, once.
+**Why not a file the backbone writes from the point,** which the definitions would name by its path. Such a file must have an owner, stay out of sync's copies and out of the bundle, be written again at every operation that changes the installed capabilities or the project's file, be checked for being out of date, and be merged where two branches change it. Between a removal override and the next write, the dropped page would still reach the agents, against the requirement. And the backbone could write it only by naming software-engineering's point, or through a new kind of slot declaration in core. A point read when the agent runs is never out of date.
 
-**Why a slot.** It brings what was asked: a page reaches every project that installs its capability, leaves with it, and leaves before then only by a removal override with its reason (COR-052 point 3). The status report shows each removal. Additive, since a page that leaves in silence defeats its point. `fallback`, since the pages guide judgement and nothing refuses on the slot's value. A language capability behind the point's version should not keep every agent that reads the category from deploying.
+**What reading at run time costs.** An agent that skips the step reads no shipped page. That is the same reliance as on its reading `<project-conventions>`, and the step sits in each definition's procedure beside that read. A run that cannot start the command reads the point as unresolved, so the cost shows rather than passing in silence.
 
-**Why the order carries the precedence.** The statement gives a category a list, and its form stays as it is. An order says what a field on each entry would say, and every agent reads it alike.
+**Why a data point.** It gives what was asked: a page reaches every project that installs its capability, leaves with it, and leaves before then only by a removal override with its reason, which the status report shows (COR-052 points 3 and 7). Additive, since a page that left in silence would defeat it. A contribution names no dependency, so a language's capability works with or without software-engineering, and the backbone acts on no category for it.
 
-**Why reads only.** A composed value is given by install, with no answer from the project. A page to read costs the project nothing, while a grant to write is the project's to give ([COR-073](../../../.pkit/decisions/core/COR-073-capability-grant-defaults.md)).
+**Why `fail`.** A reviewer that blocks on a page's line is an enforcing use (COR-052 point 6). Under `fallback` it would pass a change judged against fewer pages than the builder was meant to follow, and a project file that did not validate would let its dropped pages back in. An unresolved point fails validation too, so the project learns of it before a review.
+
+**Why the order carries the precedence.** The project's choices are its own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]), and a language's page says what the general page means in its language.
 
 ### Alternatives considered
 
-- **The shipped paths written into the overlay with a mark** (ADR-088). Rejected, for the reasons above.
+- **The point composed into `<project-conventions>`, by a core record letting a slot add values to a category agents read.** Rejected (Rationale).
+- **A file the backbone writes from the point, named by its path in the definitions.** Rejected (Rationale).
+- **software-engineering's page named by its path in the definitions, with only the languages' pages read from a point.** Rejected: the general page could not be dropped with a reason.
+- **The shipped paths written into the overlay with a mark** (ADR-088). Rejected: a project with conventions of its own has set the category's line, which a writer leaves alone (point 4), and the line would name a path in the capability's folder, which uninstall removes while the line stays.
 - **The page named in the floor bundle's entry.** Rejected (point 1).
-- **The backbone resolves the slot at each deploy, and passes the values in.** Rejected: a run reads its definition at a pinned commit or the default branch's head, so the backbone would resolve the slot at that tree, and the runner's contract would carry the values.
-- **The resolver resolves the slot itself.** Rejected: a second reading of slots beside the backbone's, the kind of copy ADR-110 removed for the overlay.
-- **The agent asks a command for the pages when it runs.** Rejected: the search COR-075 removed.
-- **A category of its own for the shipped pages.** Rejected: every reading agent's declaration would change, where ADR-013 shaped `<project-conventions>` so that a new source changes only what it resolves to.
-- **Inert policy `fail`.** Not taken (Rationale).
+- **Inert policy `fallback`.** Rejected (Rationale).
 
 ## Implications
 
-- **A core record comes first.** This record changes what COR-075 point 2 decides: the mapping becomes a function of the definition, the overlay and a file of composed values core keeps in the tree. That change is proposed as a core record, "A slot may compose a category agents read" (COR-077), whose Implications edit COR-075 points 1, 2, 6, 7 and 9, COR-013 point 5 and COR-052 point 1. It is accepted before this record, and nothing is built on either until both are.
-- **Edits to accepted records,** made in this change once this record is accepted, which accepts them (COR-066 point 5). Each takes a pointer to this record:
-  - **ADR-013 point 2** says the project's corpus stays capability-independent, and that the pages installed capabilities ship are composed beneath it from a file the backbone writes, never from the overlay.
-  - **ADR-013 point 3** says the category resolves to the composed pages, then the adopter's locations.
-  - **ADR-013 point 4** says the aggregation is the slot that composes the category, with no `depends_on` between capabilities.
-  - **ADR-013 point 5** says the project's corpus is the project's prose, and what the composed pages say is DEC-007's.
-  - **ADR-013's Implications** say the reviewers read the same composed list as the producer, and that the aggregation is built.
-  - **ADR-110 point 1** says what an agent is given for a composed category, and that the module reads the composition from the same tree by the same rules.
-  - **ADR-110 point 2** words the statement for values that come from installed capabilities as well as the overlay.
-  - **ADR-110 points 5 and 6** judge a kept copy and a copy out of date against the overlay and the composition, and have a confined run read both at its commit. Point 4 needs no edit, since the mark records the mapping as stated.
-  - **ADR-087 point 4** keeps a copy only where its recorded mapping is what the overlay and the composition give now.
-  - **ADR-066 point 3** says the values the overlay and the composition give reach the run in its statement.
-  - **ADR-052 point 3** says composed values resolve whether or not the overlay defines the category, and only an undefined category with nothing composed is dropped.
-  - **ADR-065 point 11** lists the composition among the derivable state, with its writers.
-- **DEC-007 is revised by its author** to cite this record: its point 5 declares a language's page in this slot, not in the floor bundle's entry, and its point 6 replaces a shipped page by a removal override with its reason. Its drafted edit to DEC-005 point 4 is then not made.
-- **The build** is the Task for the union under project-kit#3628. Its body names the code, the four agents' definitions, which state point 4's reading, the documents and the tests.
-- **Changesets.** The backbone declares a `minor` change. The `claude-code` adapter declares a `minor`, with a `requires_backbone` of this release. software-engineering declares a `minor` for the slot and its page, with the same floor. The Python capability declares its entry.
-- **No migration.** No file a project owns changes. The composition is new derivable state, which the next sync writes before it deploys every copy again.
+- **ADR-013 is overturned in part.** Its point 3 said a second source would change only what the category resolves to, and its point 4 deferred the union so that it would land without changing the consumer. Here the shipped pages reach the consumers through a point they read beside the category. So ADR-013's top line reads *Partially superseded by ADR-113*, and its points stay as they stood. Its point 4 is named overturned whole. What stands is that the project's conventions are found through the category, owned by the project and by no capability (points 1, 2 and 5).
+- **No other accepted record changes.** COR-075, COR-013, COR-052 and the records that build them stay as they are: nothing is told through the statement, and no file is kept.
+- **DEC-007 is revised by its author** to rest on this record. The pages reach the agents through this point, read beside the category, not through the category, so its point 6 and its edits to DEC-001 point 3 and DEC-002 point 4 say so, and its item on the agents README is dropped. A language's page is declared in this point, not in the floor bundle's entry, so its drafted edit to DEC-005 point 4 is not made. A project replaces a shipped page by a removal override with its reason.
+- **The build** is the Task for the union under project-kit#3628: the role, the point, its companion schema and its default in software-engineering's package; the step and the order in the four definitions; the Python capability's contribution; the README; and tests that a removal override keeps a page out of the answer, and that an inert contribution or a project file that does not validate leaves the point unresolved.
+- **Changesets.** software-engineering declares a `minor` change, and the Python capability a `minor` for its contribution. A contribution to a point no installed capability provides is silent, so the Python capability needs no floor on software-engineering. The backbone and the adapter change nothing.
+- **No migration.** No file a project owns changes, and nothing is renamed or removed.
