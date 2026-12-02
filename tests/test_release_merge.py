@@ -2266,12 +2266,12 @@ def test_the_landing_ends_with_the_clone_cleanup_and_a_dry_run_runs_none(
         failing_checks=(),
     )
     clearance = cast(session_guard.Clearance, object())
-    report = release._after_the_merge(  # pyright: ignore[reportPrivateUsage]
+    report = release._after_the_merge(  # pyright: ignore[reportPrivateUsage] -- the step under test
         pr, tmp_path, "merged", merged_head="a" * 40, clearance=clearance
     )
     assert clone_cleanups == [tmp_path]
     assert "cleanup: removed nothing — a test" in report.text
-    release._after_the_merge(  # pyright: ignore[reportPrivateUsage]
+    release._after_the_merge(  # pyright: ignore[reportPrivateUsage] -- the step under test
         pr, tmp_path, "merged", merged_head="a" * 40, clearance=clearance, dry_run=True
     )
     assert clone_cleanups == [tmp_path]
