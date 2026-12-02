@@ -5747,6 +5747,38 @@ def test_a_covered_later_head_merges_only_with_the_warnings_digest(world, capsys
     assert [merge[-1] for merge in run.github.merges] == [head]
 
 
+def test_a_deferred_build_and_a_warning_each_hold_and_the_ready_line_goes_ahead_on_both(
+    world, capsys, monkeypatch
+) -> None:
+    """Each hold is named, and the command the `ready:` line names carries both the
+    go-ahead on the build (DEC-087 point 5) and the warning's digest (DEC-089 point 7)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    _floor(run, _NEW)
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    last = out.splitlines()[-1]
+    digest = _digest(out)
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert "held for the warning of the checks at the landing (above)" in last
+    assert last.endswith(
+        f"--expect-head {head} --close-unmarked {_POINT} --expect-warning {digest}"
+    )
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert "held for the warning" in out.splitlines()[-1]
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised(
+        "--close-unmarked", _POINT, "--expect-warning", digest, capsys=capsys
+    )
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+
+
 def _from_elsewhere(run: _Run, monkeypatch: pytest.MonkeyPatch) -> None:
     """The pinned head holds a sandboxed build's commits, so it is from elsewhere, and no
     anchor needs a resolver (DEC-067 point 1)."""
