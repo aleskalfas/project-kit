@@ -469,6 +469,7 @@ They check each record's names too ("Schema" above, COR-067 point 2 and COR-076 
   - the whole record named as needing nothing, where its points have headings
   - a point taken up that its record does not name as a deferred build
   - a record whose standing is unsettled, naming the records it turns on ("Whether a record stands" below)
+  - a point both marked and named as needing nothing, or as overturned by a record that stands, naming each artefact that marks it. A mark of the record whole counts for each of its points, as a name of the record whole does (COR-067 point 2)
 - **Each finding on a name** is at `<file>:/<field>`, and its message names the entry.
 - **No prose is read** for a commitment, and no issue tracker. Whether a point's text commits to build later is for its author and reviewer to judge.
 

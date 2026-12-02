@@ -940,6 +940,29 @@ def test_missing_parent_ref_first_line_is_hard_reject(
     assert "body.parent-ref" in _labels(findings)
 
 
+def test_a_watch_issue_needs_no_parent_ref_first_line(
+    vi, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    """A watch issue, whose `## Deferred builds` section states a build's start,
+    sits under no parent (DEC-087 point 2), so none is required of it."""
+    issue = _make_issue(
+        title="[Task] Install the Claude Code CLI inside the sandbox",
+        body=(
+            "## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone.\n\n"
+            "## Deferred builds\n\nWatches: once the reads repeat\n"
+        ),
+        labels=["type:feature", "priority:Medium", "workstream:cli"],
+    )
+    findings = vi._validate_issue(
+        issue=issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+    assert "body.parent-ref" not in _labels(findings)
+
+
 def test_parent_ref_found_beneath_dec013_integration_marker(
     vi, issue_types, titles, body_format, label_fallback_config
 ) -> None:

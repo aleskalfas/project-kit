@@ -79,6 +79,7 @@ from _lib import (
     body_parent_ref,
     body_rules,
     bootstrap_gate,
+    build_claims,
     classification_rules,
     decision_ids,
     missing_card,
@@ -743,7 +744,12 @@ def _validate_issue(
         # Parent-ref first line.
         type_entry = (issue_types.get("types") or {}).get(structural_type)
         if isinstance(type_entry, dict):
-            parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+            # A watch issue sits under no parent (DEC-087 point 2), so none is
+            # required of it: `_lib/claim_filing` refuses one given.
+            parent_ref_optional = (
+                bool(type_entry.get("parent_ref_optional", False))
+                or build_claims.read(body).is_watch
+            )
             parent_ref_form = str(type_entry.get("parent_ref_form", ""))
             # Skip when the marker is malformed — the marker finding above already
             # names the real problem; a parent-ref finding here would be misleading.
