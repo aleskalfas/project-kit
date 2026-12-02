@@ -4162,6 +4162,64 @@ def test_an_accepted_record_the_change_alters_is_shown_as_a_finding_to_judge(wor
     assert run.github.merges == []
 
 
+def test_each_edit_to_an_accepted_record_s_names_is_shown_apart_and_counted(world, capsys) -> None:
+    """A name the change adds or removes is a line of its own after the record's other
+    edits, each counted among the findings to judge, and a record whose only edits are
+    names has no other line (COR-067 point 2, COR-076 point 3)."""
+    run = world()
+    head = run.github.head
+    records = run.land.accepted_records
+    named = records.Altered(
+        _ACCEPTED,
+        "PRJ-001",
+        (records.Point("1", "altered", "Scope"), records.Point("4", "added", "Who")),
+        names=(records.Name("deferred-builds", "4", "added"),),
+    )
+    only_named = records.Altered(
+        "docs/adr/ADR-002-b.md",
+        "ADR-002",
+        names=(records.Name("overturns", "PRJ-007#2", "removed"),),
+    )
+    run.altered = [named, only_named]
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    ask = "A person accepts each edit to an accepted record's names; the delegate never does alone."
+    lines = out.splitlines()
+    at = lines.index(_ALTERED_LINE)
+    assert lines[at : at + 4] == [
+        _ALTERED_LINE,
+        f"  [accepted record's name] PRJ-001, `{_ACCEPTED}`: its deferred-builds entry 4 added. "
+        f"{ask}",
+        "  [accepted record's name] ADR-002, `docs/adr/ADR-002-b.md`: its overturns entry "
+        f"PRJ-007#2 removed. {ask}",
+        f"{_FINDINGS}: 3, above",
+    ]
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, 3 findings to judge "
+        f"above; {_merge_line(run)}"
+    )
+    assert run.github.merges == []
+
+
+def test_a_covered_later_head_whose_records_differ_only_in_a_name_stops_ready(
+    world, capsys
+) -> None:
+    """A name the head authorised did not hold is one nobody was shown there."""
+    run = world()
+    authorised = run.github.head
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    run.cover = True
+    records = run.land.accepted_records
+    named = replace(_altered(run), names=(records.Name("deferred-builds", "4", "added"),))
+    run.altered = [named]
+    run.altered_at[authorised] = [_altered(run)]
+    rc, out, _err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert "a change to accepted records other than the one at" in out.splitlines()[-1]
+    assert run.github.merges == []
+
+
 def test_a_change_that_alters_no_accepted_record_prints_no_finding(world, capsys) -> None:
     run = world()
     rc, out, err = run.authorised(capsys=capsys)

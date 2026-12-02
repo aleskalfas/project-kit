@@ -132,7 +132,10 @@ there instead, and changes nothing else.
           that the change alters, with each point it adds, alters or retires,
           as the backbone lists them at the pinned head
           (`_lib.accepted_records`, `pkit decisions check-diff --json`,
-          #2161), counted among the findings to judge. They stand for the
+          #2161), counted among the findings to judge. Each name the change
+          adds, alters or removes in such a record is a line of its own,
+          `[accepted record's name]`, since a person accepts it and the
+          delegate never does alone (COR-067 point 2, COR-076 point 3). They stand for the
           head, so a `--yes` for it covers them. At a later head an earlier
           head's authorisation covers, a list other than the one at the head
           authorised, or one that cannot be read there, stops a `--yes` run
@@ -615,7 +618,8 @@ class _FindingsEnd:
     #: Why this run's `--yes` does not cover them, or None when it does — or
     #: when there is no `--yes`, or nothing for it to cover (DEC-055 point 3).
     held: str | None = None
-    #: How many accepted decision records the change alters it printed (#2161).
+    #: How many lines on the accepted decision records the change alters it printed: one
+    #: for a record's edits beside its names, and one for each edit to its names (#2161).
     records: int = 0
     #: Why an earlier head's authorisation does not cover those records at the pinned
     #: head, as the `ready:` line says it, or "": the list differs from the one at the
@@ -2222,7 +2226,8 @@ def _findings(
     as the merge gate selects it, and say whether this run's `--yes` covers
     them (DEC-055 point 3). A verdict that no longer stands for the pinned
     head, by the gate's freshness rule, is printed marked stale. Then print
-    each accepted decision record the change alters, a line each (#2161).
+    each accepted decision record the change alters, a line each, and each
+    edit to such a record's names, a line of its own (#2161).
 
     `found` is what the run found at its start, None when it read nothing or
     holds nothing. A run with neither prints nothing, and goes on as it would
@@ -2249,12 +2254,13 @@ def _findings(
     moved = _records_moved(head, altered)
     if not judged and not altered:
         return _FindingsEnd(records_moved=moved)
-    for line in accepted_records.lines(altered):
+    listed = accepted_records.lines(altered)
+    for line in listed:
         print(f"  {line}")
     count = _findings_in(judged)
     held = _held(args, head, judged, found) if judged else None
-    _say(_findings_line(count + len(altered), judged))
-    return _FindingsEnd(count, held, records=len(altered), records_moved=moved)
+    _say(_findings_line(count + len(listed), judged))
+    return _FindingsEnd(count, held, records=len(listed), records_moved=moved)
 
 
 def _findings_at_review_stop(head: _Head, config: dict[str, Any], capability_root: Path) -> None:
