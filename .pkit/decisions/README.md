@@ -154,7 +154,7 @@ retired-points:      # optional — each retired point's id, with the points tha
   "2": ["3"]
 nothing-to-carry-out:  # optional — each point that needs nothing to carry it out, with why
   "1": "It decides a principle no artefact carries."
-deferred-builds:     # optional — each point built later, with what starts it
+deferred-builds:     # optional — each deferred build, with what starts it
   "3": "once measurements show the same reads repeating"
 overturns:           # optional — each point of another record this one overturns whole
   - "PRJ-007#4"
