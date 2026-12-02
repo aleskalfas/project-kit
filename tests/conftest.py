@@ -121,6 +121,23 @@ def outside_any_waits_checks(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "gate_key", lambda *_a, _off=off, **_k: _off)
 
 
+@pytest.fixture(autouse=True)
+def no_claims_to_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project whose changes make no deferred build owed. The
+    gate of project-management that checks a change's claims (`_lib/change_claims`)
+    needs no key, and asks the backbone and the tracker of each change into the
+    default branch, which no test may reach. Each copy of the module loaded passes
+    every change; a test that needs the gate keeps it before the suite answers, or
+    stands in for it in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "change_claims.py")):
+            continue
+        passed = module.wait_gates.Gate()
+        monkeypatch.setattr(module, "gate", lambda *_a, _passed=passed, **_k: _passed)
+
+
 @pytest.fixture(scope="session")
 def unguarded_modules() -> frozenset[str]:
     """The test modules the process guard does not hold yet (`in_process.BASELINE`)."""

@@ -38,6 +38,14 @@ merge:
     of the project's own that branch does not hold, unless it carries the record
     accepted (`_lib/change_waits`); and where the key cannot be read. No bypass
     clears it.
+  * The claims gate ([project-management:DEC-087-deferred-builds-claimed] point
+    4), with no key: where the PR merges into the default branch, a hard reject
+    while its head owes a deferred build of the project's own that its base does
+    not, no artefact marks it at the head, and no open issue the PR does not close
+    claims it with a `Builds:` line; an issue the PR closes counts for a name the
+    PR adds to a record the base holds accepted. Refused too where the backbone
+    gives no answer of a state or the open issues cannot be read in full
+    (`_lib/change_claims`). No bypass clears it.
   * CI-status gate (#498): the PR's `statusCheckRollup` must be green.
     A failing or still-pending check refuses the merge, naming the
     offending checks, unless `--bypass-ci "<reason>"` is supplied — a
@@ -161,7 +169,15 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, merge_queue, pr_merge, session_guard, sync_switch, wait_gates
+from _lib import (
+    bootstrap_gate,
+    change_claims,
+    merge_queue,
+    pr_merge,
+    session_guard,
+    sync_switch,
+    wait_gates,
+)
 from _lib.audit import bypass_audit_key, render_ci_bypass_audit_body
 
 # DEC-007's checkbox close-gate — the ONE implementation (`_lib.checkbox_gate`),
@@ -405,6 +421,12 @@ def main() -> int:
     waits_stop = _waits_gate(args.pr_number, pr, closing_issues, capability_root, config)
     if waits_stop is not None:
         return waits_stop
+    # The claims gate (DEC-087 point 4), with no key: refused, as a hard reject, where
+    # a merge into the default branch makes a deferred build owed that no open issue
+    # it does not close claims.
+    claims_stop = _claims_gate(args.pr_number, pr, closing_issues, capability_root, config)
+    if claims_stop is not None:
+        return claims_stop
 
     # CI-status gate (#498). A reviewer's APPROVED verdict is not evidence CI
     # passed — refuse to land a PR whose checks are red or still running. A
@@ -1006,6 +1028,38 @@ def _waits_gate(
             wait_gates.refusal_lines(
                 f"\n[refused] waits gate: PR #{pr_number} does not merge while what it "
                 "rests on has not landed (DEC-085 points 8 and 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _claims_gate(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> int | None:
+    """The claims gate on the merge (DEC-087 point 4): the exit code of its refusal,
+    said on standard error, or None where it passes."""
+    gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"\n[refused] claims gate: PR #{pr_number} does not merge while it makes a "
+                "deferred build owed that no open issue claims (DEC-087 point 4):",
                 gate.refusals,
             ),
             file=sys.stderr,
