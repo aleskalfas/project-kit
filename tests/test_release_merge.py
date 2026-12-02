@@ -23,16 +23,17 @@ import inspect
 import json
 import re
 import subprocess
+import types
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import click
 import pytest
 from click.testing import CliRunner
 from ruamel.yaml import YAML
 
-from project_kit import cli, pull_request_landing, release, session_guard
+from project_kit import cli, pull_request_landing, release, session_guard, workspace_cleanup
 from tests import hosting_fake as fake
 from tests import sessions
 
@@ -66,6 +67,20 @@ def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str
 
     monkeypatch.setattr(pull_request_landing.merged_heads, "record", record)
     return recorded
+
+
+@pytest.fixture(autouse=True)
+def clone_cleanups(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """The clone's cleanup at the landing's end (ADR-113 point 9), kept here rather than
+    run on whatever clone a test lands in; each call's root is listed."""
+    ran: list[Path] = []
+
+    def run_for_lander(start: Path) -> list[str]:
+        ran.append(start)
+        return ["cleanup: removed nothing — a test"]
+
+    monkeypatch.setattr(workspace_cleanup, "run_for_lander", run_for_lander)
+    return ran
 
 
 # --- check-rollup summarisation --------------------------------------
@@ -1340,7 +1355,7 @@ def test_merge_deletes_the_remote_head_at_the_merged_head_then_cleans_up_locally
         ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
         ["git", "status", "--porcelain"],
         ["git", "checkout", "develop"],  # the PR's own base, not a hardcoded main
-        ["git", "pull", "--ff-only"],
+        ["git", "pull", "--ff-only", "--prune"],
         ["git", "rev-parse", "--verify", "--quiet", "refs/heads/release/v1.141.0"],
         ["git", "rev-list", "--count", f"{HEAD}..{HEAD}"],  # nothing past the merged head
         ["git", "branch", "-D", "release/v1.141.0"],
@@ -1362,7 +1377,7 @@ def test_merge_when_base_checkout_fails_completes_with_a_warning(
     message = _merge_green(monkeypatch)
     assert "Merged release PR #42" in message
     assert "deleted remote branch" in message
-    assert ["git", "pull", "--ff-only"] not in seen
+    assert ["git", "pull", "--ff-only", "--prune"] not in seen
     assert not any(argv[:2] in (["git", "branch"], ["git", "rev-list"]) for argv in seen)
     assert (
         f"[warn] git checkout main failed: {err_text}. This clone stays on release/v1.141.0, "
@@ -1666,7 +1681,7 @@ def test_a_clean_clone_on_the_base_is_fast_forwarded_and_stays_on_it(
     assert seen == [
         ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
         ["git", "status", "--porcelain"],
-        ["git", "pull", "--ff-only"],
+        ["git", "pull", "--ff-only", "--prune"],
         ["git", "rev-parse", "--verify", "--quiet", "refs/heads/release/v1.141.0"],
     ]
     assert (
@@ -1713,7 +1728,7 @@ def test_a_clean_clone_on_the_branch_that_merged_switches_and_pulls(
     nothing uncommitted. It says nothing of leaving the clone."""
     seen = _fake_run(monkeypatch)
     message = _merge_green(monkeypatch)
-    assert seen[2:4] == [["git", "checkout", "main"], ["git", "pull", "--ff-only"]]
+    assert seen[2:4] == [["git", "checkout", "main"], ["git", "pull", "--ff-only", "--prune"]]
     assert ["git", "branch", "-D", "release/v1.141.0"] in seen
     assert "  updated local 'main'.\n" in message
     assert "this clone" not in message
@@ -2226,3 +2241,37 @@ def test_a_release_pr_is_not_enqueued_behind_another_pull_request(
         "head, and never amend the release commit."
     )
     assert host.merges() == [] and seen == []
+
+
+def test_the_landing_ends_with_the_clone_cleanup_and_a_dry_run_runs_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clone_cleanups: list[Path]
+) -> None:
+    """ADR-113 point 9: `release merge` runs the clone's cleanup after its local clean-up,
+    in its own process, and prints its line; its dry run runs none."""
+    monkeypatch.setattr(release, "_git_cleanup_local", lambda *a, **k: [])
+    monkeypatch.setattr(release, "_deletion_note", lambda *a, **k: "")
+    deleted = types.SimpleNamespace(outcome="deleted")
+    monkeypatch.setattr(release.pull_request_landing, "delete_branch", lambda *a, **k: deleted)
+    pr = release.ReleasePrState(
+        number=7,
+        title="release",
+        state="MERGED",
+        head_ref="release/next",
+        head_oid="a" * 40,
+        base_ref="main",
+        cross_repository=False,
+        url="https://example.invalid/pull/7",
+        mergeable="MERGEABLE",
+        checks_passing=True,
+        failing_checks=(),
+    )
+    clearance = cast(session_guard.Clearance, object())
+    report = release._after_the_merge(  # pyright: ignore[reportPrivateUsage]
+        pr, tmp_path, "merged", merged_head="a" * 40, clearance=clearance
+    )
+    assert clone_cleanups == [tmp_path]
+    assert "cleanup: removed nothing — a test" in report.text
+    release._after_the_merge(  # pyright: ignore[reportPrivateUsage]
+        pr, tmp_path, "merged", merged_head="a" * 40, clearance=clearance, dry_run=True
+    )
+    assert clone_cleanups == [tmp_path]

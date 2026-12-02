@@ -4284,6 +4284,7 @@ def _after_the_merge(
             merged_head=merged_head,
             remote=deletion.outcome,
         ),
+        *_clone_cleanup(repo_root),
     ]
     return ReleaseMergeReport(
         "\n".join(
@@ -4295,6 +4296,15 @@ def _after_the_merge(
             ]
         )
     )
+
+
+def _clone_cleanup(repo_root: Path) -> list[str]:
+    """The clone's cleanup at the landing's end, in this process (ADR-113 point 9): its
+    words where it showed them, its line, and its warning where the clone passes its size
+    limit. It waits for the run up to 5 minutes and never fails the landing."""
+    from project_kit import workspace_cleanup
+
+    return workspace_cleanup.run_for_lander(repo_root)
 
 
 def _deletion_note(
@@ -4454,7 +4464,7 @@ def _git_cleanup_local(
     if current != branch:
         # On the base with a clean working tree: fast-forwarded, never
         # switched, and the merged branch's local copy kept.
-        result = _git("pull", "--ff-only")
+        result = _git("pull", "--ff-only", "--prune")
         if result.returncode != 0:
             _warn(
                 f"git pull failed: {result.stderr.strip()}. This clone stays on {base_branch} "
@@ -4473,7 +4483,7 @@ def _git_cleanup_local(
         )
         return []
     notes: list[str] = []
-    result = _git("pull", "--ff-only")
+    result = _git("pull", "--ff-only", "--prune")
     if result.returncode != 0:
         _warn(f"git pull failed: {result.stderr.strip()}")
     else:
