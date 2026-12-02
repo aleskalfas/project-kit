@@ -32,13 +32,16 @@ the line directly above:
 
 - exceptions: ruff's `# noqa: <rules>`, and the counter's `# floor: allow[<measures>]` on a
   function's `def` line, or on a line of its own before a file's first statement;
-- loosenings: ruff's `# ruff: noqa: <rules>`, the formatter's `# fmt: skip`, and its
-  `# fmt: off` and `# yapf: disable`, read alone on their line.
+- loosenings: ruff's `# ruff: noqa: <rules>`, and `# flake8: noqa: <rules>`, which ruff
+  reads as it, the formatter's `# fmt: skip`, and its `# fmt: off` and `# yapf: disable`,
+  read alone on their line.
 
-Each is reported. One with no reason is a finding of the rule `reason-missing`, and a
-`# floor: allow[...]` that names no measure one of `exception-names-nothing`. A `noqa` that
-names no rule is ruff's own finding, PGH004, so it is reported with no finding here. An
-item a `# floor: allow[...]` excepts from a measure is not measured under it.
+A `noqa` is read as ruff reads it: in any case, and with any text after its rules, of which
+only the text after a second `#` is its reason. Each form is reported. One with no reason
+is a finding of the rule `reason-missing`, and a `# floor: allow[...]` that names no
+measure one of `exception-names-nothing`. A `noqa` that names no rule is ruff's own
+finding, PGH004, so it is reported with no finding here. An item a `# floor: allow[...]`
+excepts from a measure is not measured under it.
 
 Standard library only, on every Python from 3.9.
 """
@@ -79,12 +82,13 @@ DEFAULT_TEST_FUNCTIONS = ("test",)
 
 _REASON = r"(?:\s*#\s*(?P<reason>\S.*?))?\s*$"
 _FLOOR_ALLOW = re.compile(r"#\s*floor:\s*allow\[(?P<names>[^\]]*)\]" + _REASON)
-_RUFF_NOQA = re.compile(
-    r"#\s*ruff\s*:\s*noqa\b(?:\s*:\s*(?P<names>[A-Z]+[0-9]+(?:[\s,]+[A-Z]+[0-9]+)*))?" + _REASON
-)
-_NOQA = re.compile(
-    r"#\s*noqa\b(?:\s*:\s*(?P<names>[A-Z]+[0-9]+(?:[\s,]+[A-Z]+[0-9]+)*))?" + _REASON
-)
+# ruff obeys a `noqa` in any case, with any text after its rules; only text after a second
+# `#` is its reason. The rules' codes stay upper case, as ruff reads none other.
+_NOQA_RULES = r"(?i:noqa)\b(?:\s*:\s*(?P<names>[A-Z]+[0-9]+(?:[\s,]+[A-Z]+[0-9]+)*))?(?P<rest>.*)$"
+_RUFF_NOQA = re.compile(r"#\s*(?P<tool>ruff|flake8)\s*:\s*" + _NOQA_RULES)
+_NOQA = re.compile(r"#\s*" + _NOQA_RULES)
+#: The forms whose blanket use, naming no rule, is ruff's own finding, PGH004.
+_BLANKET = ("noqa", "ruff: noqa", "flake8: noqa")
 _FMT_SKIP = re.compile(r"#\s*fmt:\s*skip\b" + _REASON)
 _ALONE = re.compile(r"#\s*(?:fmt:\s*off|yapf:\s*disable)\s*$")
 
@@ -349,6 +353,12 @@ def _names(text: str | None) -> list[str]:
     return [n for n in re.split(r"[\s,]+", text or "") if n]
 
 
+def _after_hash(rest: str) -> str | None:
+    """The reason in what follows a `noqa`'s rules: the text after a second `#`, or none."""
+    _, hashed, reason = rest.partition("#")
+    return (reason.strip() or None) if hashed else None
+
+
 class _Forms:
     def __init__(self, path: str) -> None:
         self.path = path
@@ -369,7 +379,7 @@ class _Forms:
                 "reason": reason,
             }
         )
-        if reason is None and (names or form not in ("noqa", "ruff: noqa")):
+        if reason is None and (names or form not in _BLANKET):
             self.findings.append(
                 _finding(
                     tool,
@@ -420,12 +430,13 @@ def read_forms(
         file_wide = _RUFF_NOQA.search(text)
         if file_wide:
             names = _names(file_wide.group("names"))
-            forms.add(RUFF, LOOSENING, "ruff: noqa", row, names, file_wide.group("reason"))
+            form = f"{file_wide.group('tool')}: noqa"
+            forms.add(RUFF, LOOSENING, form, row, names, _after_hash(file_wide.group("rest")))
         else:
             noqa = _NOQA.search(text)
             if noqa:
                 names = _names(noqa.group("names"))
-                forms.add(RUFF, EXCEPTION, "noqa", row, names, noqa.group("reason"))
+                forms.add(RUFF, EXCEPTION, "noqa", row, names, _after_hash(noqa.group("rest")))
         skip = _FMT_SKIP.search(text)
         if skip:
             forms.add(RUFF, LOOSENING, "fmt: skip", row, [], skip.group("reason"))

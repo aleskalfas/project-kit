@@ -370,6 +370,33 @@ def test_the_forms_of_suppression_are_read_with_their_reasons() -> None:
     assert ("wide", "complexity") in measured
 
 
+def test_a_noqa_is_read_as_ruff_reads_it_and_its_reason_only_after_a_second_hash() -> None:
+    """DEC-001 point 7: ruff obeys a `noqa` in any case and with text after its rules, so
+    each such one is reported, and text not after a second `#` is no reason."""
+    source = textwrap.dedent(
+        """\
+        # flake8: noqa: E501 kept for re-export
+        import os  # noqa: F401 kept for re-export
+        import sys  # NOQA: F401
+        import json  # NoQa:F401,E501 kept  # the plugin loader imports it
+        import re  # noqa: F401  #
+        """
+    )
+    counted = _counter().count_file("m.py", source, [], [])
+    forms = [
+        (f["kind"], f["form"], f["line"], f["names"], f["reason"]) for f in counted["exceptions"]
+    ]
+    assert forms == [
+        ("loosening", "flake8: noqa", 1, ["E501"], None),
+        ("exception", "noqa", 2, ["F401"], None),
+        ("exception", "noqa", 3, ["F401"], None),
+        ("exception", "noqa", 4, ["F401", "E501"], "the plugin loader imports it"),
+        ("exception", "noqa", 5, ["F401"], None),
+    ]
+    findings = [(f["tool"], f["rule"], f["line"]) for f in counted["findings"]]
+    assert findings == [("ruff", "reason-missing", line) for line in (1, 2, 3, 5)]
+
+
 def test_the_command_reads_the_projects_numbers_and_pytests_settings(tmp_path: Path) -> None:
     """DEC-001 point 9: the project's own numbers over the bundle's, a key that names no
     measure a finding; and pytest's settings from the first file that holds its table."""

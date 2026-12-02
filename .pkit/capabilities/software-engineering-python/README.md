@@ -61,7 +61,7 @@ Each form names its rules and gives its reason after it, on its line. The floor'
 - **A loosening for a whole file:** ruff's `# ruff: noqa: E501  # generated tables`.
 - **A loosening for the formatter:** `# fmt: skip  # <reason>` after a statement. `# fmt: off` and `# yapf: disable` stand alone on their line, so their reason is a comment on the line directly above.
 
-A `# noqa` or `# ruff: noqa` that names no rule is ruff's PGH004.
+The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, and with any text after its rules, and `# flake8: noqa` as `# ruff: noqa`. Only the text after a second `#` is a reason, so `# noqa: F401 kept for re-export` gives none. A `# noqa`, `# ruff: noqa` or `# flake8: noqa` that names no rule is ruff's PGH004.
 
 ## What a project needs
 
