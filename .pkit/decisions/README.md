@@ -69,7 +69,7 @@ A record's folder and prefix say who owns it, and each namespace numbers its rec
 
 ### Two further id-spaces
 
-Records also sit in two further places, each its own id-space, numbered apart:
+An *id-space* is a set of records numbered together, apart from every other. Each namespace above is one. Records also sit in two further places, each its own id-space:
 
 | Location | Prefix | Owner | Decided by |
 |---|---|---|---|
@@ -149,7 +149,7 @@ title: Short imperative title
 status: proposed | accepted | superseded
 date: YYYY-MM-DD
 author: Name <email>  # primary author (git-style)
-supersedes: PRJ-NNN  # optional — a record this one replaces whole, in its namespace
+supersedes: PRJ-NNN  # optional — a record this one replaces whole, in its id-space
 retired-points:      # optional — each retired point's id, with the points that took its text
   "2": ["3"]
 nothing-to-carry-out:  # optional — each point that needs nothing to carry it out, with why
@@ -194,7 +194,7 @@ The four headings are the contract. A larger record may add sub-sections of its 
 
 **`author`** is the person responsible for the record, as `Name <email>`, matching the identity they commit with. Git history holds the rest, such as each commit's author and its `Co-Authored-By` trailers.
 
-**`supersedes`** names a record this one replaces whole, in the same namespace. The lookup from a path to its records reads the field so ("Finding the records a path leads to" below). In place of a superseded record an anchor names, the lookup lists each accepted record that replaces the superseded one:
+**`supersedes`** names a record this one replaces whole, in the same id-space. The lookup from a path to its records reads the field so ("Finding the records a path leads to" below). In place of a superseded record an anchor names, the lookup lists each accepted record that replaces the superseded one:
 
 - a record whose `supersedes` names the superseded record
 - a record that the superseded record's own `superseded_by` names
@@ -235,7 +235,7 @@ A record has one of three statuses, and moves only forward through them: `propos
 - **`superseded`:** replaced whole by a later record, whose `supersedes` names it. The superseded record adds a *Superseded by …* line at the top of its body, and is kept, never deleted ("Refining an accepted record" below).
 - **No `rejected` status.** A refused proposal never lands, since its change is closed. A refused proposal whose reasoning is worth keeping becomes a scratchpad note, dropped with the reason it was refused ([COR-012](core/COR-012-scratchpad-notes.md)).
 - **A proposed record already on the default branch** stays until a person accepts it or it is deleted (COR-066 point 4).
-- **Within one namespace:** a record supersedes only a record of its own namespace.
+- **Within one id-space:** a record supersedes only a record of its own id-space.
 
 ## The acceptance gate
 
@@ -263,7 +263,7 @@ Work depends only on accepted records: code, content, tooling, and records that 
 
 ## Adding a record
 
-A project adds its own records in its own namespaces: `project/`, its architecture records' folder, and the `decisions/` of a capability it authors. A choice that later work will build on starts with its record, accepted before work rests on it ([COR-065](core/COR-065-records-and-projection.md) point 3).
+A project adds its own records in its own id-spaces: `project/`, its architecture records' folder, and the `decisions/` of a capability it authors. A choice that later work will build on starts with its record, accepted before work rests on it ([COR-065](core/COR-065-records-and-projection.md) point 3).
 
 Stamp the record with the authoring command, which the `decision-author` skill pairs with. The CLI reference's `new decision` gives the command's output, its numbering and its refusals:
 
@@ -271,7 +271,7 @@ Stamp the record with the authoring command, which the `decision-author` skill p
 pkit new decision <namespace> <slug>
 ```
 
-- **The namespace** is `project` for a PRJ record, or `adr` for an ADR. For a DEC, it is the name of a capability the project authors ("Two further id-spaces" above).
+- **`<namespace>`** is `project` for a PRJ record, or `adr` for an ADR. For a DEC, it is the name of a capability the project authors ("Two further id-spaces" above).
 - **The body:** fill in the sections ("Writing a record" below). A person accepts the record in its change before it lands ("The acceptance gate" above).
 - **The index** of `project/` is its file listing, since each file name carries its slug. A project with many records may add a `README.md` inside `project/` as an index.
 - **Core records** are refreshed on every sync, so a project never edits one. To change the methodology itself, with a new core record, a refinement or a supersession, propose it where the methodology is kept.
@@ -281,10 +281,11 @@ The stamped heading puts the record's points in the heading form from the start 
 - **Its level is the points' level.** To gather points under group headings, move it one level down, below the first group heading.
 - **A numbered list written beside it** is a list, never points.
 - **A decision with no parts** has no points. Delete the heading before the record first lands. A point dropped after that is retired, with a stub ("Refining an accepted record" below).
+- **A deferred build keeps its heading,** even as the decision's one part. Its name keys the point's id ("Writing a record" below, COR-076 point 2).
 
 ## Writing a record
 
-Every record follows the four disciplines below, and states the present with no log of its revisions ("Refining an accepted record" below). An architecture record adds one more discipline, and a core record adds two more.
+Every record follows the five disciplines below, and states the present with no log of its revisions ("Refining an accepted record" below). An architecture record adds one more discipline, and a core record adds two more.
 
 ### Every record
 
@@ -295,9 +296,13 @@ Every record follows the four disciplines below, and states the present with no 
 - **Defined terms.** A record uses only terms that the project's accepted records or the methodology's define, generic English, and the tools it names. A term it needs that no record defines, it defines where it first uses it, or it waits for the record that decides the term. A core record holds the stricter form below, the axiom discipline.
 - **Name each deferred build with its start.** A point may commit that a part *is built once* a condition outside the planned work holds, such as evidence still to come. Before the record is shown for acceptance, its author names each such point in `deferred-builds`, with that condition ("Schema" above, COR-076 points 2 and 6).
   - **A point of its own:** its text states what is built, what starts it and why the building waits. A point that decides a part built now and one built later is two points.
-  - **What takes no name:** a part that *may be built if* a need recurs, an open question and a scope left out commit to nothing. Nor does work meant now and ordered after other work, which is planning.
+  - **What takes no name.** None of these commits to build later (COR-076 point 1):
+    - a part that *may be built if* a need recurs
+    - an open question
+    - a scope left out
+    - work meant now and ordered after other work, which is planning
   - **Each name has its point:** the name's start is the one its point's text gives, and a point that commits to nothing has no name.
-  - **An open issue claims each** from before the record is accepted until the part is built. The record names no issue (COR-076 point 4).
+  - **An open issue claims each** from before the record is accepted. The claim lasts until the part is built, or another record takes it up, overturns it whole or replaces its record. The record names no issue (COR-076 point 4).
 
 ### An architecture record (ADR)
 
