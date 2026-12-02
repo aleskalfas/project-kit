@@ -10,7 +10,7 @@ deferred-builds:
   "9": "once the trial projects have built with software-engineering's shipped page of good practice"
 ---
 
-**In plain terms:** software-engineering ships one short page of good practice, and a capability for a language may ship a page for its language. The software-engineer builds to them, and the code-review panel judges by them, wherever the project's own conventions say nothing. They reach the agents by themselves wherever their capabilities are installed, and the project's own lines win wherever they speak. Each line says whether a reviewer blocks on it. A line goes onto a shipped page only where evidence shows builders get it wrong without it, or as a trial that a named run judges. A comment gives only what the code cannot show, and explanations of how the code works are generated from the code as it stands, never stored beside it.
+**In plain terms:** software-engineering ships one short page of good practice, and a capability for a language may ship one for its language. The software-engineer builds to them and the reviewers judge by them wherever the project's own conventions say nothing. They reach the agents by themselves, and the project's own lines win. Each line says whether a reviewer blocks on it, and enters only on evidence, or as a trial a named run judges. A comment gives only what the code cannot show, and explanations of how code works are generated, never stored.
 
 ## Context
 
@@ -81,7 +81,7 @@ project-kit's own conventions page is rewritten to point 8 once the trial projec
 
 **Why each line is marked.** A reviewer blocks only on an objective failure (DEC-002 point 3). Left to each reviewer, the line between blocking and advisory would be drawn differently on each run.
 
-**Why a shipped default, and one home.** Without one, ordinary judgement produced project-kit#2658's faults, which hold in any project, so the capability that writes code ships the page against them once. Kept outside the agents' definitions, the pages leave the definitions free of coding opinion (DEC-001 point 3). Opinions held both on the page and in a reviewer's body drift apart, and a project that dropped the page would still be judged by the body's copy.
+**Why a shipped default, and one home.** Ordinary judgement produced project-kit#2658's faults, which hold in any project, so the capability that writes code ships the page against them once, outside the agents' definitions (DEC-001 point 3). Opinions kept both on the page and in a reviewer's body drift apart, and a project that dropped the page would still be judged by the body's copy.
 
 **Why strict comments, and explanations generated.** An agent reads the code itself, so a comment that restates it tells nothing and turns false when the code changes without it. The comments allowed carry what the code cannot: a reason, a licence, a mark of generation, a source. Code commented out and an unlinked TODO are history and plans, which the commits and the tracker hold. An explanation generated from the current code cannot go stale, for the reason DEC-006 stores no run.
 
@@ -99,7 +99,7 @@ project-kit's own conventions page is rewritten to point 8 once the trial projec
 ## Implications
 
 - **Edits to accepted records,** made in this change once this record is accepted, which accepts them (COR-066 point 5). Each holds before the pages reach the agents and after: until then the category gives no shipped page, and the agent works by ordinary judgement.
-  - **DEC-001:** point 3 says the capability's own coding opinions live only in its pages of good practice, never in the body. Point 5 says the agent builds to the pages of good practice the conventions category gives it, and by ordinary judgement on a choice none settles. "Why conventions-thin" says a build without the pages is made by dropping them (point 6). Its deferred conventions content points here.
+  - **DEC-001:** point 3 keeps the capability's own coding opinions in its pages, never in the body. Point 5 has the agent build "to the pages of good practice the conventions category gives it, and by ordinary judgement on a choice none settles". "Why conventions-thin" and its deferred content point here.
   - **DEC-002 point 4:** the pages are the one home of universal opinions on how code is written; each reviewer keeps its remit's universal failure modes, and the `code-reviewer`'s quality lens points to the pages.
   - **DEC-003:** its first aim and its bullets on the producer and the reviewers name the pages where the project's conventions are silent.
   - **DEC-004 point 2:** "In an empty corpus" becomes "Where the project's own conventions give entries no form yet", since the corpus then holds shipped pages.
