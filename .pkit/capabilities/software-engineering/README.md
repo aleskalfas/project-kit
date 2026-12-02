@@ -35,7 +35,6 @@ pkit:
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#rule-sets-generate
         - .pkit/cli/README.md#validate
-        - .pkit/cli/README.md#software-engineering-check
 ---
 
 # software-engineering capability
@@ -246,13 +245,27 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 ### What runs today
 
-- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files it covers, through the backbone's means (COR-052 point 8), and fails on a finding a bundle reports. `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([the CLI reference, "`software-engineering check`"](../../cli/README.md#software-engineering-check)).
+- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files it covers, through the backbone's means (COR-052 point 8), and fails on a finding a bundle reports. `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name (DEC-005 points 3 and 8).
 - **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head or slot it cannot read (DEC-005 points 2, 6 and 7).
 - **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
 - **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
 - **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
 - **The panel and the floor.** No reviewer of the panel repeats a finding the floor's check reports. The panel judges the exceptions, exclusions and loosenings a change makes, and design the floor does not hold ([software-engineering:DEC-002-code-review-panel] point 4).
+
+### `pkit software-engineering check`
+
+`pkit software-engineering check [--base <ref>] [--head <commit>] [--json]` runs the floor of checks on a change ([software-engineering:DEC-005-floor-of-checks]). It reads the slot `pkit::code-checks:bundles` through `pkit connections resolve`. It finds the files the change touches against its base through `pkit repository base`. It runs each installed bundle on the files it covers through `pkit connections run`, under the bundle's time bound.
+
+- **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
+- **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
+- **What a bundle is given:** one document on its standard input. It holds `side` (`head`), `tree`, the absolute path of the tree under check, and `checkouts`, the repository's checkouts. It holds `files`, the files to check relative to the tree, and `environment`, the environment the run has active, or `null`. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file it covers.
+- **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
+- **Its findings,** each with a `standing`: `new` fails the check, `reported` never does. A bundle's own findings are `new`. The check's own rules are `uncovered`, `out-of-reach`, `removed` and `shared-tool`, reported, and `missing-tool`, `settings`, `no-answer`, `refused` and `unreadable`, which fail.
+- **`--json`:** one document, `schema_version` 1, with `passed`, `base` (`ref`, `tip`, `fork`) and `head` (`commit`, `named`). It holds `bundles` (`id`, `origin`, `files`, `ran`, `environment`) and `findings` (`bundle`, `tool`, `rule`, `file`, `line`, `message`, `standing`). It holds `lines`, each line a configuration takes to extend a bundle's settings (`bundle`, `tool`, `text`, `place`).
+- **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
+
+`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. A warning never fails validation.
 
 ### Not built yet
 
