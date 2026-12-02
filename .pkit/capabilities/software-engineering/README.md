@@ -35,7 +35,7 @@ pkit:
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#rule-sets-generate
         - .pkit/cli/README.md#validate
-        - .pkit/capabilities/software-engineering-python/README.md
+        - .pkit/cli/README.md#software-engineering-check
 ---
 
 # software-engineering capability
@@ -242,11 +242,11 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 
 ## The floor of checks
 
-The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md), which a project installs beside this one.
+The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
 
 ### What runs today
 
-- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files it covers, through the backbone's means (COR-052 point 8), and fails on a finding a bundle reports. `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document (the CLI reference, "`software-engineering check`").
+- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files it covers, through the backbone's means (COR-052 point 8), and fails on a finding a bundle reports. `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([the CLI reference, "`software-engineering check`"](../../cli/README.md#software-engineering-check)).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name (DEC-005 points 3 and 8).
 - **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head or slot it cannot read (DEC-005 points 2, 6 and 7).
 - **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.

@@ -1,6 +1,6 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:9a76972abae31b998621183576680fff22ed960fe6000390abab60587492a6a4 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:8be89601addabecfead00ace384bd1b4ab8fe6bb3e1a56118f8c34153e9f37ab -->
 
 [software-engineering exists so code that agents write follows a project's own conventions, and code is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 
@@ -18,7 +18,7 @@ Build each change with an AI agent that writes its code to the project's own con
 
 - [UC-001 — Build my change under my project's conventions](../use-case-model/use-cases/010-build/UC-001-build-under-conventions.md)
 - [UC-081 — Decide each answer my change was not asked for](../use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md)
-- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md) ([not built yet](#not-built-yet): variant 3b, variant 3d, variant 3e, variant 3f)
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md) ([not built yet](#not-built-yet): variant 3b, variant 3d, variant 3e, variant 3f, variant 3h)
 
 **Its journeys:** none.
 
@@ -62,6 +62,7 @@ What the use cases describe and the system does not do yet, each with the record
 - [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3d, decided by `software-engineering:DEC-005#7`, tracked in `#3634`
 - [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3e, decided by `software-engineering:DEC-005#7`, tracked in `#3634`
 - [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3f, decided by `software-engineering:DEC-005#10`, tracked in `#3634`
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3h, decided by `software-engineering:DEC-005#7`, tracked in `#3634`
 
 ### Diagrams
 

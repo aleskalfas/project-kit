@@ -14,6 +14,8 @@ pkit:
         - tests/test_software_engineering_floor.py
         - pyproject.toml
       record: ["software-engineering-python:DEC-001", "software-engineering:DEC-005"]
+      artefact:
+        - .pkit/capabilities/software-engineering/README.md#not-built-yet
 ---
 
 # software-engineering-python capability
@@ -21,7 +23,7 @@ pkit:
 This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes Python and has software-engineering installed installs it.
 
 > [!WARNING]
-> **Partly built.** ruff runs today, its lint and its format. project-kit#3634 builds the comparison with the base and the counter of sizes and complexity, and project-kit#3636 the type checker, pyright. Until the comparison is built, the floor's check fails on every finding in a Python file a change touches, not only on what the change made worse.
+> **Partly built.** ruff runs today, its lint and its format. project-kit#3634 builds the comparison with the base and the counter of sizes and complexity, and project-kit#3636 the type checker, pyright. Until the comparison is built, the floor's check fails on every finding in a Python file a change touches, not only on what the change made worse ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)).
 
 ## What it holds
 

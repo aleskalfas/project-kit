@@ -19,6 +19,9 @@ shortfalls:
   - at: "3f"
     issue: "#3634"
     record: software-engineering:DEC-005#10
+  - at: "3h"
+    issue: "#3634"
+    record: software-engineering:DEC-005#7
 pkit:
   friction:
     anchors:
@@ -111,6 +114,10 @@ pkit:
 
 - **3g.** On the path of 3b, a language's checks give no answer: their command crashes, or runs past its time bound. A missing tool is not this case but 3c's. The code checks fail, and name the language's checks that gave no answer ([DEC-005 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)). The use case ends.
 - **3h.** On the path of 3b, the project added a check of its own: a script in its repository. The project names it among its own entries for the code checks, not in the file of its exclusions. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
+
+> [!WARNING]
+> **Not built yet:** the code checks run a project's own check at the change alone, and do not judge its findings against the base. [DEC-005 point 7](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#7-what-is-new-is-measured-against-the-changes-base) decides that what is new is judged against the base, and #3634 tracks it.
+
 - **4a.** The project does not run its full suite on each change before the change lands. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
 
 **Postconditions:** The tests of what the change changes, and the project's fast checks, ran on the change while it was built. Where the project installed a capability for a language it writes, the code checks passed on the change. One of these holds of the full suite:

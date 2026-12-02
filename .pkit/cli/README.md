@@ -439,7 +439,7 @@ For `pkit visual look`, read [the visual-communication README](../capabilities/v
 
 ### `software-engineering check`
 
-`pkit software-engineering check [--base <ref>] [--head <commit>] [--json]` runs software-engineering's floor of checks on a change ([software-engineering:DEC-005-floor-of-checks]; the software-engineering README, "The floor of checks"). It reads the slot `pkit::code-checks:bundles` through `pkit connections resolve`, finds the files the change touches against its base through `pkit repository base`, and runs each installed bundle on the ones it covers through `pkit connections run`, under the bundle's time bound.
+`pkit software-engineering check [--base <ref>] [--head <commit>] [--json]` runs software-engineering's floor of checks on a change ([software-engineering:DEC-005-floor-of-checks]; [the software-engineering README, "The floor of checks"](../capabilities/software-engineering/README.md#the-floor-of-checks) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the slot `pkit::code-checks:bundles` through `pkit connections resolve`, finds the files the change touches against its base through `pkit repository base`, and runs each installed bundle on the ones it covers through `pkit connections run`, under the bundle's time bound.
 
 - **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included; a commit `--head` names, with the commit where it left the base's tip.
 - **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
