@@ -12,9 +12,11 @@ from click.testing import CliRunner
 from project_kit import decisions_validate, lifecycle_ownership
 from project_kit.cli import main
 from project_kit.validators import Finding, Severity
-from tests.adopter_repo import MakeAdopterRepo
+from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.adr_folders import NAMES_NONE, UNTOLD, leave_untold, name_adr_folder
+from tests.friction_documents import CONFIG, friction_config
 from tests.shipped_rule_sets import shipped_rules, without_shipped_rule_sets
+from tests.test_friction_marks import marked
 
 
 def _write_record(
@@ -1033,6 +1035,109 @@ def test_an_unsettled_record_warns_naming_what_its_standing_turns_on(project: Pa
     assert "PRJ-001 is unsettled" in found[0][2]
     assert "which turns on `PRJ-002`" in found[0][2]
     assert "ADR-112 point 4" in found[0][2]
+
+
+# --- a point both marked and named (COR-067 point 2) ------------------------------
+#
+# A point named as needing nothing, or overturned whole by a record that stands, owes
+# no mark, so a mark of it is warned of at the name, with each artefact that marks
+# it. Marks are judged by the one judgement of a mark: one that fails counts for
+# nothing, and one of the record whole counts for each of its points.
+
+_GUIDE = "docs/guide.md"
+_OTHER = "docs/other.md"
+_MARKED = ".pkit/decisions/project/PRJ-900-a.md"
+
+
+@pytest.fixture
+def marking(make_adopter_repo: MakeAdopterRepo) -> AdopterRepo:
+    """A project whose `docs` place holds artefacts."""
+    repo = make_adopter_repo()
+    repo.write({CONFIG: friction_config()})
+    return repo
+
+
+def _record_900(repo: AdopterRepo, names: str = "") -> None:
+    """`PRJ-900`, with the points 1 to 3, and `names` in its front matter."""
+    _named_records(repo.root, ("PRJ-900", names, _numbered("1", "2", "3")))
+
+
+def _marked_and_named(repo: AdopterRepo) -> list[tuple[str, Severity, str]]:
+    return [
+        (f.location, f.severity, f.message)
+        for f in decisions_validate.point_findings(repo.root)
+        if "marked as carried out" in f.message
+    ]
+
+
+def test_a_point_marked_and_named_as_needing_nothing_warns_with_each_artefact(
+    marking: AdopterRepo,
+) -> None:
+    _record_900(marking, 'nothing-to-carry-out:\n  "2": "A principle."\n')
+    marking.write(
+        {
+            _GUIDE: marked("guide", {"record": ["PRJ-900#2"]}, {"PRJ-900#2": {}}),
+            _OTHER: marked(_OTHER, {"record": ["PRJ-900"]}, {"PRJ-900": {}}),
+        }
+    )
+    found = _marked_and_named(marking)
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{_MARKED}:/nothing-to-carry-out", Severity.WARNING)
+    ]
+    message = found[0][2]
+    assert "point `2` of `PRJ-900` is named as needing nothing to carry it out" in message
+    assert f"`guide` in `{_GUIDE}`" in message
+    assert f"`{_OTHER}` (its mark of `PRJ-900`)" in message
+    assert "COR-067 point 2" in message
+
+
+def test_a_mark_of_another_point_or_one_that_fails_does_not_warn(marking: AdopterRepo) -> None:
+    _record_900(marking, 'nothing-to-carry-out:\n  "2": "A principle."\n')
+    marking.write(
+        {
+            _GUIDE: marked("guide", {"record": ["PRJ-900#3"]}, {"PRJ-900#3": {}}),
+            # anchors neither point 2 nor its record whole, so it fails and marks nothing
+            _OTHER: marked(_OTHER, {"record": ["PRJ-900#3"]}, {"PRJ-900#2": {}}),
+        }
+    )
+    assert _marked_and_named(marking) == []
+
+
+def test_a_record_named_whole_as_needing_nothing_warns_of_a_mark_of_any_point(
+    marking: AdopterRepo,
+) -> None:
+    _record_900(marking, "nothing-to-carry-out: None of it needs carrying out.\n")
+    marking.write({_GUIDE: marked("guide", {"record": ["PRJ-900#3"]}, {"PRJ-900#3": {}})})
+    found = _marked_and_named(marking)
+    assert [location for location, _, _ in found] == [f"{_MARKED}:/nothing-to-carry-out"]
+    assert "`nothing-to-carry-out` names the whole of `PRJ-900`" in found[0][2]
+    assert f"`guide` in `{_GUIDE}` (its mark of `PRJ-900#3`)" in found[0][2]
+
+
+@pytest.mark.parametrize(("status", "warns"), [("accepted", True), ("proposed", False)])
+def test_a_point_marked_and_overturned_by_a_record_that_stands_warns_naming_it(
+    marking: AdopterRepo, status: str, warns: bool
+) -> None:
+    """A name of a point overturned ends it only while its record stands, and a proposed
+    record does not stand (ADR-112 point 4)."""
+    _record_900(marking)
+    _named_records(marking.root, ("PRJ-901", "overturns:\n  - PRJ-900#2\n", _numbered("1")))
+    overturning = marking.root / ".pkit" / "decisions" / "project" / "PRJ-901-a.md"
+    overturning.write_text(
+        overturning.read_text(encoding="utf-8").replace("status: accepted", f"status: {status}"),
+        encoding="utf-8",
+    )
+    marking.write({_GUIDE: marked("guide", {"record": ["PRJ-900#2"]}, {"PRJ-900#2": {}})})
+    found = _marked_and_named(marking)
+    if not warns:
+        assert found == []
+        return
+    assert [(location, severity) for location, severity, _ in found] == [
+        (".pkit/decisions/project/PRJ-901-a.md:/overturns", Severity.WARNING)
+    ]
+    assert "`PRJ-900#2` in `overturns` names a point `PRJ-901` overturns whole" in found[0][2]
+    assert "while `PRJ-901` stands" in found[0][2]
+    assert f"`guide` in `{_GUIDE}`" in found[0][2]
 
 
 def test_the_cli_fails_on_a_name_out_of_shape(
