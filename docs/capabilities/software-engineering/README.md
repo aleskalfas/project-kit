@@ -220,6 +220,7 @@ $ pkit capabilities install software-engineering | grep -e Installed -e binds -e
   Installed capability 'software-engineering' v<any> at .pkit/capabilities/software-engineering/
   Loaded rules — what this step newly binds (COR-070 point 3):
       binds    RS-SWE-001  While building, run the tests of what you changed
+      binds    RS-SWE-002  Test a change of behaviour, or say why not
   created    .claude/agents/code-reviewer.md
   created    .claude/agents/docs-reviewer.md
   created    .claude/agents/security-reviewer.md
