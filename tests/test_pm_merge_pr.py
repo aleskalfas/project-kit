@@ -404,6 +404,9 @@ def _wire_merge_seams(
     # The hold on a change that turns on the sync's switch reads the host; this
     # wiring's change turns nothing on (its hold: `tests/test_pm_sync_switch.py`).
     monkeypatch.setattr(mp, "_switch_hold", lambda *a, **kw: mp.sync_switch.NOT_HELD)
+    # The hold on a deferred build reads each closing issue; this wiring's issues
+    # claim none (the hold: `tests/test_pm_claim_closes.py`).
+    monkeypatch.setattr(mp, "_builds_held", lambda *a, **kw: mp.claim_closes.Hold())
     # This file targets merge-pr's CI / checkbox gates, not the #747 prerequisite gate (covered in
     # test_pm_bootstrap_gate*.py); the fake capability root above has no tree
     # to stamp, so neutralise the gate here.
