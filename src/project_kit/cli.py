@@ -3155,6 +3155,70 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
         click.echo(friction_discovery.render_artefacts_human(document), nl=False)
 
 
+@friction.command("marks")
+@click.argument("points", metavar="POINT...", nargs=-1, required=True)
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the state of commit REV — its configuration, its places and its files — "
+    "from git objects instead of the working tree. Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_marks_command(points: tuple[str, ...], at: str | None, as_json: bool) -> None:
+    """Which artefacts mark each POINT, or that it cannot tell (COR-076 point 5, ADR-112
+    point 5).
+
+    POINT is a point of a record, such as `PRJ-002#3` or `<capability>:DEC-001#2`
+    without the record's slug, or a record's id alone for a record tracked whole. For
+    each, in the order given, the verdict: `marked` where a mark counts — keyed by
+    the point, on an artefact a place walks under no excluded path, whose file is no
+    decision record, which the one judgement of a mark does not fail; else
+    `cannot-tell` where some file a place matches could not be read; else
+    `not-marked`. A mark of the point's record whole is listed apart and never makes
+    the point marked, and a mark keyed by the point that does not count is listed
+    apart with why. Reads no friction state, answer file or history, so a stale mark
+    still marks. Read-only. Exit 0 when answered, a point that cannot be told among
+    them; 1 when the configuration cannot be read or REV names no commit, with
+    nothing on standard output; 2 on a usage error, such as a POINT in no such form.
+    """
+    from project_kit import friction_discovery, friction_marks_lookup, validators
+    from project_kit.record_points import is_point_key
+
+    for point in points:
+        if not is_point_key(point):
+            raise click.BadParameter(
+                f"{point!r} names no point: write a record's id, `#` and the point's id, "
+                f"such as `PRJ-002#3`, a capability's record without its slug, such as "
+                f"`living-docs:DEC-001#2`, or a record's id alone.",
+                param_hint="POINT",
+            )
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        found = validators.as_one_run(lambda: friction_marks_lookup.read(target_root, points, tree))
+    if as_json:
+        document = friction_marks_lookup.as_json(found)
+        click.echo(friction_marks_lookup.render_json(document), nl=False)
+    else:
+        click.echo(friction_marks_lookup.render_human(found), nl=False)
+
+
 @friction.command("since")
 @click.argument("since_rev", metavar="REV")
 @click.option(
@@ -7862,6 +7926,52 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
         check_mod.print_report(report)
     if report.errors:
         raise click.ClickException(f"{report.errors} error(s) in the change's numbering found.")
+
+
+@decisions.command("deferred-builds")
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the records of commit REV from git objects instead of the working tree. "
+    "Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def decisions_deferred_builds(at: str | None, as_json: bool) -> None:
+    """List the deferred builds of the project's own records, and whether each is owed
+    (COR-076 point 4, ADR-112 point 4).
+
+    Each name in `deferred-builds` of a record the project authors, at the working
+    tree or, with --at, commit REV: its record, point and start, the record's status,
+    and whether the build is owed there. A build is owed where its record is not
+    proposed and no record that stands ends it, by replacing its record, overturning
+    it or its record, or taking it up; where it is not, the records that end it are
+    given. Every record counts for what ends a build, those received by sync too, and
+    a name ends one only while its record stands. The tracking key, marks and any
+    issue tracker are not read. A record file that does not read, gives no id, or
+    has a field standing reads out of shape is named, and the answer is then not
+    whole. Read-only. Exit 0 when answered, whole or not; 1 when which folder holds
+    the ADR records cannot be told or REV names no commit, with nothing on standard
+    output; 2 on a usage error.
+    """
+    from project_kit import deferred_builds
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit: str | None = None
+    if at is not None:
+        commit = default_branch.commit_of(target_root, at)
+        if commit is None:
+            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+    found = deferred_builds.read(target_root, commit)
+    if as_json:
+        click.echo(deferred_builds.render_json(deferred_builds.as_json(found)), nl=False)
+    else:
+        click.echo(deferred_builds.render_human(found), nl=False)
 
 
 @decisions.command("check-landing")
