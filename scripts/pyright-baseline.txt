@@ -169,6 +169,6 @@ src/project_kit/upgrade.py reportUnknownVariableType 3
 src/project_kit/validators.py reportUnknownArgumentType 3
 src/project_kit/validators.py reportUnknownMemberType 8
 src/project_kit/validators.py reportUnknownVariableType 11
-src/project_kit/visibility.py reportUnknownArgumentType 4
+src/project_kit/visibility.py reportUnknownArgumentType 2
 src/project_kit/visibility.py reportUnknownMemberType 9
-src/project_kit/visibility.py reportUnknownVariableType 9
+src/project_kit/visibility.py reportUnknownVariableType 7

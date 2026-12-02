@@ -560,6 +560,30 @@ def resolve_key(schema: Mapping[str, Any], dotted: str) -> ResolvedKey:
     return ResolvedKey(segments=segments, leaf=node)
 
 
+#: The key of the standing consents (COR-077 point 3), which only a person writes:
+#: never on a confirmation flag, and never with nobody at a terminal (point 4).
+STANDING_CONSENTS = ("cleanup", "standing-consents")
+
+
+def standing_consent_refusal(key: ResolvedKey, *, yes: bool) -> str | None:
+    """Why the configuration command refuses to write `key`, or None where it may ask.
+
+    A standing consent is given only by a person: the command takes no `--yes` for it,
+    and asks only at a terminal, so nothing writes it with nobody to ask (COR-077 point
+    4; ADR-113 point 8). The edit, in a change the person authorises, is the other way."""
+    if key.segments[: len(STANDING_CONSENTS)] != STANDING_CONSENTS:
+        return None
+    if not yes and stdin_is_tty():
+        return None
+    why = "with --yes" if yes else "without a terminal"
+    return (
+        f"refusing to write {key.dotted} {why}: a standing consent is given only by a person, "
+        f"at a terminal, where this command asks once, or by an edit of "
+        f"{PROJECT_CONFIG_RELPATH.as_posix()} in a change the person authorises (COR-077 "
+        "point 4). Nothing was written."
+    )
+
+
 def coerce_value(key: ResolvedKey, raw: str) -> Any:
     """Turn the command-line text into the leaf's declared type; the schema
     validation in `write_config` then judges enum, pattern and length."""

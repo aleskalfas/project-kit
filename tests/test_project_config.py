@@ -303,6 +303,54 @@ def test_config_set_asks_once_on_a_terminal(
     assert pc.read_config(repo.root)["docs"]["internal"] == "tech-docs"
 
 
+CONSENT_KEY = "cleanup.standing-consents.finished-worktrees"
+
+
+def test_config_set_refuses_a_standing_consent_with_yes(
+    make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A standing consent is a person's alone: no flag gives it (COR-077 point 4)."""
+    repo = make_adopter_repo()
+    monkeypatch.setattr(pc, "stdin_is_tty", lambda: True)
+    result = _run(CONSENT_KEY, "true", "--yes")
+    assert result.exit_code != 0
+    assert "with --yes" in result.output and "COR-077 point 4" in result.output
+    assert not _config_path(repo).exists()
+
+
+def test_config_set_refuses_a_standing_consent_off_a_terminal(
+    make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_adopter_repo()
+    monkeypatch.setattr(pc, "stdin_is_tty", lambda: False)
+    result = _run(CONSENT_KEY, "true")
+    assert result.exit_code != 0
+    assert "without a terminal" in result.output
+    assert not _config_path(repo).exists()
+
+
+def test_config_set_asks_once_for_a_standing_consent_at_a_terminal(
+    make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_adopter_repo()
+    monkeypatch.setattr(pc, "stdin_is_tty", lambda: True)
+    result = _run(CONSENT_KEY, "true", input="y\n")
+    assert result.exit_code == 0, result.output
+    assert result.output.count("?") == 1
+    assert pc.read_config(repo.root) == {
+        "cleanup": {"standing-consents": {"finished-worktrees": True}}
+    }
+
+
+def test_config_set_sets_the_space_limit_like_any_key(make_adopter_repo: MakeAdopterRepo) -> None:
+    repo = make_adopter_repo()
+    result = _run("cleanup.space-limit", "8GB", "--yes")
+    assert result.exit_code == 0, result.output
+    assert pc.read_config(repo.root) == {"cleanup": {"space-limit": "8GB"}}
+    refused = _run("cleanup.space-limit", "lots", "--yes")
+    assert refused.exit_code != 0
+
+
 def _ask(**kwargs) -> Result:
     """Run `confirm_at_terminal` under a command, so its answer comes from the runner's stdin."""
 

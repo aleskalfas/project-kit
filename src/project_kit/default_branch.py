@@ -338,6 +338,93 @@ def _default_branch(
     )
 
 
+def resolve_strict(target_root: Path) -> DefaultBranch:
+    """The default branch in the stricter mode (point 5, refinement per COR-077), for
+    a reader that must not rest on a branch nobody reviewed, such as the cleanup's
+    reading of the standing consents (ADR-113 point 8).
+
+    It resolves as `resolve` does, a standing value's reading, but never answers with
+    the local branch: where only that names a commit, the answer carries none and says
+    why. It answers only where the configuration at the resolved tip declares the same
+    branch, an absent declaration declaring `main`, and where the clone holds the
+    remote's own record of its default branch (`refs/remotes/<remote>/HEAD`), that
+    record names it too. Otherwise the problem names which source named which branch,
+    and, for the remote's record, the command that reads it again."""
+    branch = resolve(target_root, standing=True)
+    if branch.commit is None or branch.ref is None:
+        return branch
+    if branch.resolved == RESOLVED_LOCAL:
+        return _strictly_refused(
+            branch,
+            f"the default branch {branch.name!r} resolves only to the local branch, which "
+            "carries what nobody reviewed: the strict reading reads only the shared remote's "
+            "branch",
+        )
+    at_tip = declared_at(target_root, branch.commit)
+    if at_tip != branch.name:
+        return _strictly_refused(
+            branch,
+            f"the working tree's configuration names {branch.name!r} as the default branch, "
+            f"but the configuration at {branch.ref} ({branch.commit[:_SHORT]}) names "
+            f"{at_tip!r}",
+        )
+    remote = _remote_of(target_root, branch.ref, branch.name)
+    recorded = remote_head(target_root, remote) if remote is not None else None
+    if recorded is not None and recorded != branch.name:
+        return _strictly_refused(
+            branch,
+            f"the configuration names {branch.name!r} as the default branch, but this clone's "
+            f"record of the remote's default branch, refs/remotes/{remote}/HEAD, names "
+            f"{recorded!r}; that record may be stale from before the remote's default branch "
+            f"was renamed — `git remote set-head {remote} --auto` reads it again",
+        )
+    return branch
+
+
+def _strictly_refused(branch: DefaultBranch, problem: str) -> DefaultBranch:
+    """`branch` with no commit, refused by the strict reading for `problem`."""
+    return DefaultBranch(branch.name, branch.source, None, None, None, problem, branch.warning)
+
+
+def declared_at(target_root: Path, commit: str) -> str:
+    """The default branch the configuration at `commit` declares: its
+    `repository.default-branch`, or `main` where it declares none or a value that is no
+    branch name, as a reading reads it (COR-048 point 4)."""
+    from project_kit.config_at_commit import key_at
+    from project_kit.friction_git import CommitTree
+
+    with CommitTree(target_root, commit) as tree:
+        found = key_at(
+            target_root,
+            tree,
+            DOTTED_KEY,
+            default=DEFAULT_NAME,
+            accepts=is_branch_name,
+            expected="a branch name",
+        )
+    return str(found.value)
+
+
+def remote_head(target_root: Path, remote: str) -> str | None:
+    """The branch the clone's record of `remote`'s default branch names
+    (`refs/remotes/<remote>/HEAD`), or None where the clone holds no such record."""
+    completed = _git(target_root, "symbolic-ref", "--quiet", f"refs/remotes/{remote}/HEAD")
+    if completed is None or completed.returncode != 0:
+        return None
+    full = completed.stdout.strip()
+    prefix = f"refs/remotes/{remote}/"
+    return full.removeprefix(prefix) if full.startswith(prefix) else None
+
+
+def _remote_of(target_root: Path, ref: str, name: str) -> str | None:
+    """The remote of the remote-tracking reference `ref` (short, `<remote>/<branch>`),
+    which resolves the branch `name`."""
+    if ref.endswith(f"/{name}"):
+        return ref.removesuffix(f"/{name}")
+    branch = _without_remote(target_root, ref)
+    return ref.removesuffix(f"/{branch}") if branch else None
+
+
 def resolve_branch(target_root: Path, name: str, *, subject: str | None = None) -> Resolved:
     """The branch `name` resolved (point 2): the remote-tracking reference of its
     upstream, else `origin/<name>`, when it names a commit; else, only when there is
@@ -578,7 +665,9 @@ def _local(what: str, name: str) -> str:
 SCHEMA_VERSION = 1
 
 
-def settled(target_root: Path, explicit: str | None = None, *, head_rev: str = "HEAD") -> Settled:
+def settled(
+    target_root: Path, explicit: str | None = None, *, head_rev: str = "HEAD", strict: bool = False
+) -> Settled:
     """The reading (point 5): the default branch, resolved once, and the base a
     comparison reads — `explicit`, else `$PKIT_CHECK_BASE`, else that same
     resolution of the default branch — and HEAD. A reader that compares another
@@ -588,7 +677,13 @@ def settled(target_root: Path, explicit: str | None = None, *, head_rev: str = "
     The default branch is read as a standing value reads it: a data point's filler
     reads it here, and no base reaches a filler (COR-054 point 3), so its problem
     names the fetch and the declaration. As the base it keeps a comparison's fixes,
-    which name a base too."""
+    which name a base too.
+
+    `strict` reads the default branch in the stricter mode (`resolve_strict`), and
+    takes the base from that reading where no base is named."""
+    if strict:
+        branch = resolve_strict(target_root)
+        return Settled(branch, _base(target_root, explicit, branch, head_rev), head(target_root))
     declaration = declared(target_root)
     refs = _branch_refs(target_root, declaration[0])
     branch = _default_branch(target_root, declaration, refs, standing=True)

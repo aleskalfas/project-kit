@@ -98,12 +98,12 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
-from project_kit import command_runner, session_guard
+from project_kit import command_runner, merged_heads, session_guard
 
 #: The version of the documents `pkit pull-request --json` writes; a reader
 #: refuses one it does not know.
@@ -1179,6 +1179,13 @@ class BranchDeletion:
     #: The PR's head, as the reading found it: the head it merged at, once it
     #: has; empty when the PR was not read.
     merged_head: str = ""
+    #: Whether the merged head was recorded in the clone (`merged_heads`), so its
+    #: cleanup can tell the branch's worktree finished (ADR-113 point 2): only
+    #: where the reading found the PR merged at the head named; False otherwise.
+    #: Neither it nor the warning is part of the outcome, so neither compares.
+    recorded: bool = field(default=False, compare=False)
+    #: Why git refused the record, where it did: a warning, never the outcome.
+    record_warning: str = field(default="", compare=False)
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -1188,6 +1195,8 @@ class BranchDeletion:
             "reason_kind": self.reason_kind or None,
             "reason": self.reason or None,
             "merged_head": self.merged_head or None,
+            "recorded": self.recorded,
+            "record_warning": self.record_warning or None,
         }
 
     def describe(self) -> str:
@@ -1296,6 +1305,18 @@ def delete_branch(
     refused = _refusal(pr_number, head, expect)
     if refused is not None:
         return refused
+    # Read merged at the head named: the clone records it, whatever becomes of the
+    # branch, so its cleanup can tell the branch's worktree finished (ADR-113 point 2).
+    warning = merged_heads.record(cwd, head.name, head.head_oid)
+    return replace(
+        _deleted_at(pr_number, head, expect, run),
+        recorded=warning is None,
+        record_warning=warning or "",
+    )
+
+
+def _deleted_at(pr_number: int, head: _HeadBranch, expect: str, run: GhRunner) -> BranchDeletion:
+    """The deletion of a PR read merged at `expect`: what became of its branch."""
     standing = _standing(pr_number, head, expect)
     if standing is not None:
         return standing
