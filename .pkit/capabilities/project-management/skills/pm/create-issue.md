@@ -87,7 +87,7 @@ A record may leave a point to build later, once something outside the planned wo
      ## Deferred builds
 
      Builds: PRJ-NNN#4
-     - Builds: billing:DEC-004#2, the cache's read path
+     - Builds: <capability>:DEC-NNN#2, the cache's read path
      ```
 
    - **Never the record's own issue.** The issue whose change proposes the record closes when that change lands, so it claims nothing. The one exception is a name added to a record already accepted for a part already built: the issue whose change adds the name may claim the point itself (COR-076 point 4).
