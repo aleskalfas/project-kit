@@ -131,7 +131,7 @@ A new project or component, or work whose pieces would share a choice nothing se
 
 - **The trip planner's ladder on the process substrate, with a stored, fingerprinted run receipt.** Rejected, as "Why the agent's definition" and "no run stored" say.
 - **Test-first as a strict order, shown by the commits.** Rejected: nothing can check it.
-- **Steps as phases of the project.** Rejected, as "Why small pieces" says.
+- **Steps as phases of the project.** Rejected, as "Why pieces that land working, sized for one review" says.
 - **A reviewer of its own for the tests.** Not taken, as "Why the `code-reviewer`" says.
 - **The test's layer, its stand-ins and a rule for each kind of change decided here.** Not taken: that is test design, left to the corpus, the page of good practice and a later testing discipline.
 - **A missing test blocks, whatever the reason.** Not taken: a tidying has no behaviour to test.
