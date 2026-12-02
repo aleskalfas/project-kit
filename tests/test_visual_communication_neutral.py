@@ -499,8 +499,8 @@ def comparison_location(root: Path, only: str | None = None) -> Path:
     piece `only` alone where it names one, and beside the versions being built the
     releases the comparison of the foundations draws on: the foundations' release 1.0.0,
     the starter's newest release and the neutral brand's `RELEASED_BRAND`. The deck of the
-    foundations being built places its parts where their release places them
-    (`starter.DECK_PLACES`)."""
+    foundations being built places its parts where their release places them, and draws no
+    slide's number (`starter.DECK_PLACES`, `starter.DECK_NUMBER`)."""
     reference_location(root)
     if only is not None:
         for folder in (root / "visual" / "pieces").iterdir():
@@ -537,8 +537,9 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     """The neutral brand being built gives the sizes of the axis `device`, which the
     foundations being built add to their release 1.0.0, and a piece that names none is
     drawn at the default, `desktop` (DEC-021 points 2 and 9). Their deck places its lead
-    and its visual otherwise, and stands a page's ends by a margin of its own, which the
-    comparison takes back (`starter.DECK_PLACES`), and
+    and its visual otherwise, stands a page's ends by a margin of its own, and numbers its
+    slides, which the comparison takes back (`starter.DECK_PLACES`, `starter.DECK_NUMBER`),
+    and
     the brand being built may look otherwise than its release, which the comparison takes
     back too (`with_the_releases_look`). So each reference piece of a component the
     starter's release holds, drawn with that release, draws under it on them as under the
