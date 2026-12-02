@@ -217,7 +217,7 @@
           }
         },
         "space-limit": {
-          "description": "The space a clone's linked worktrees and the main checkout's agent workspace may take before the cleanup and each new session's start warn (COR-077 point 10; ADR-113 point 12): a size, a number then one of `B`, `KB`, `MB`, `GB` and `TB`, in powers of 1000, such as `5GB` or `750MB`. It only warns, and removes nothing. Read from the working tree, as any key is; a fault reads as the default. Default `5GB`. Written by the project, by hand or `pkit config set`.",
+          "description": "The space a clone's linked worktrees and the main checkout's agent workspace may take before the cleanup warns (COR-077 point 10; ADR-113 point 12): a size, a number then one of `B`, `KB`, `MB`, `GB` and `TB`, in powers of 1000, such as `5GB` or `750MB`. It only warns, and removes nothing. Read from the working tree, as any key is; a fault reads as the default. Default `5GB`. Written by the project, by hand or `pkit config set`.",
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)? ?(B|KB|MB|GB|TB)$"
         }
