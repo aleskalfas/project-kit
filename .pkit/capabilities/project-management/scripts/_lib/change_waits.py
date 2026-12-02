@@ -21,12 +21,13 @@ change rests on an issue's work where it:
 
   A line that only shows an example cites nothing: a line of a file whose path one
   of the project's example paths matches, and, in a Markdown file, a line inside a
-  fenced code block or the text of a code span. The example paths are the
-  gitignore-style patterns :data:`EXAMPLES_KEY` lists in the capability's project
-  configuration, read as the default branch holds it, so no change widens them to
-  let itself pass. A Markdown file is read whole at the change's head, so a line
-  the change adds inside a fence opened above it is known to be in one. Example
-  paths that cannot be read leave out no file, and are warned of.
+  fenced code block, one nested in a list item as CommonMark nests it among them,
+  or the text of a code span. The example paths are the gitignore-style patterns
+  :data:`EXAMPLES_KEY` lists in the capability's project configuration, read as the
+  default branch holds it, so no change widens them to let itself pass. A Markdown
+  file is read whole at the change's head, so a line the change adds inside a fence
+  opened above it is known to be in one. Example paths that cannot be read leave out
+  no file, and are warned of.
 - **holds** commits of that issue's branch, ``<type>/<N>-<slug>``, the issue being a
   Task, which the default branch does not hold: a branch of this clone, or a remote's
   branch it knows, whose tip the default branch does not hold, and with which the
@@ -287,12 +288,13 @@ def _citing(
 
 
 def _prose(text: str) -> dict[int, str]:
-    """Each line of the Markdown ``text`` outside its fenced code blocks, by its number
-    from 1, the text of its code spans left out."""
+    """Each line of the Markdown ``text`` outside its fenced code blocks, a block
+    nested in a list item among them, by its number from 1, the text of its code
+    spans left out."""
     lines = "\n".join(line.translate(_OTHER_BREAKS) for line in text.split("\n"))
     return {
         index + 1: _CODE_SPAN.sub(" ", line)
-        for index, line in body_rules.numbered_lines_outside_fences(lines)
+        for index, line in body_rules.numbered_lines_outside_fences(lines, in_list_items=True)
     }
 
 
