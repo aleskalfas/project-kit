@@ -38,6 +38,7 @@ import pytest
 from jsonschema import Draft202012Validator
 from ruamel.yaml import YAML
 
+from project_kit import default_branch as db
 from project_kit import slot_commands as sc
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.document_contracts import Contract, Form, check
@@ -59,6 +60,14 @@ PROCESS = (
 )
 
 _yaml = YAML(typ="safe")
+
+
+@pytest.fixture(autouse=True)
+def no_check_base_or_head(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A base or head a pipeline names, as CI names its own, must not decide what these
+    repositories answer: the check would compare against a commit they lack."""
+    monkeypatch.delenv(db.CHECK_BASE_ENV, raising=False)
+    monkeypatch.delenv(db.CHECK_HEAD_ENV, raising=False)
 
 
 def _package(capability: Path) -> dict[str, Any]:
