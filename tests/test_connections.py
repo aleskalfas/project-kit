@@ -1283,7 +1283,9 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
     # its actors to the readers point (#1001) and its settled use cases to the
     # use-case point (#889); software-engineering provides `pkit::code-checks` and
     # defines the floor's slot, which software-engineering-python fills with its
-    # bundle, a static value (#3631).
+    # bundle, a static value (#3631). project-management defines the point for checks at
+    # the landing, which software-engineering fills with the floor's entry, a static value
+    # whose entry names a command (#3635).
     assert [(r.role, r.active) for r in wiring.roles] == [
         ("pkit::analysis", "software-analysis"),
         ("pkit::code-checks", "software-engineering"),
@@ -1297,6 +1299,7 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
         "pkit::documentation:reading-evidence",
         "pkit::work-tracking:doc-check",
         "pkit::work-tracking:fixers",
+        "pkit::work-tracking:landing-checks",
         "pkit::work-tracking:use-cases",
     ]
     # A static value, such as the fixers of living-docs (#1746) and software-analysis
@@ -1311,6 +1314,7 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
         ("software-analysis", None, cx.BindingStatus.BOUND),
         ("software-analysis", "fill-readers", cx.BindingStatus.BOUND),
         ("software-analysis", "fill-use-cases", cx.BindingStatus.BOUND),
+        ("software-engineering", None, cx.BindingStatus.BOUND),
         ("software-engineering-python", None, cx.BindingStatus.BOUND),
     ]
 
