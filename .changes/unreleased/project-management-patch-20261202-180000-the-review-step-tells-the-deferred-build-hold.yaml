@@ -1,0 +1,11 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The pm skill's review step counts a deferred build that a merge's close is
+  held for among the findings to judge, beside a reviewer's `[person]` finding
+  and an accepted record the change alters. Its usage line and the step that
+  runs the `ready:` line's command name the `--close-unmarked <point>`
+  go-ahead, which the agent passes only as the line's command carries it, on
+  the user's word (#3722).
