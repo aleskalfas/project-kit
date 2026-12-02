@@ -25,6 +25,13 @@ requests that close it, and the status of the records it cites. A step whose
 waits cannot be told is shown as unknown, never as ready. A step ready now that
 touches no file another open step touches is marked side by side.
 
+After the steps, and before the legend, it lists the project's deferred builds
+(``_lib/build_listing``, [project-management:DEC-087-deferred-builds-claimed] point
+6): each owed and claimed by no open issue, each closed as completed and not shown
+built, each claim that names no deferred build, and each open watch issue. It reads
+which builds the default branch owes, and which an artefact marks, through the
+backbone, and lists none as built where the backbone gives no answer.
+
 Each step reads in plain words, its Task's title without its prefix. `--numbers`
 adds each issue's number.
 
@@ -48,6 +55,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -59,9 +67,13 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     axis_carriage,
     axis_labels,
+    backbone,
     board_status,
     bootstrap_gate,
+    build_claims,
+    build_listing,
     change_waits,
+    claim_filing,
     containment,
     decision_ids,
     ladder,
@@ -198,6 +210,7 @@ def main() -> int:
     still_open = {
         number for number, row in rows.items() if str(row.get("state") or "").upper() == "OPEN"
     } | set(corpus.state_issues)
+    root = sync_switch.repo_root(capability_root)
     view = ladder.build(
         epics,
         ladder.Facts(
@@ -206,13 +219,44 @@ def main() -> int:
             state_of=state_of,
             still_open=still_open,
             prs=change_waits.open_prs_of(config)(),
-            records=_records_for(sync_switch.repo_root(capability_root)),
+            records=_records_for(root),
         ),
     )
-    if notes:
-        view = ladder.View(view.ladders, (*notes, *view.reasons), view.words)
-    print(ladder.render(view, numbers=args.numbers))
+    builds = _deferred_builds(rows, root, reader)
+    view = replace(view, reasons=(*notes, *view.reasons, *builds.reasons))
+    print(
+        ladder.render(
+            view,
+            numbers=args.numbers,
+            before_legend=build_listing.render(builds, numbers=args.numbers),
+        )
+    )
     return 0
+
+
+def _deferred_builds(
+    rows: Mapping[int, Mapping[str, Any]],
+    root: Path,
+    reader: waits.Reader,
+    *,
+    run: build_claims.Runner = backbone.run,
+) -> build_listing.Listing:
+    """The deferred builds the view lists, read from the default branch through the
+    backbone and from every issue the listing holds ([project-management:DEC-087-
+    deferred-builds-claimed] point 6). An open claim's waits are read as filing reads
+    them, each waited issue from the listing where it holds it."""
+    branch = build_claims.on_default_branch(root, run=run)
+
+    def marks(points: Sequence[str]) -> Mapping[str, build_claims.Shown]:
+        return build_claims.marks(points, branch.commit, cwd=root, run=run)
+
+    def waits_of(number: int, body: str) -> claim_filing.ClaimWaits:
+        given = wait_filing.Body(body=body, before=None, issue=number, task=False)
+        return claim_filing.claim_waits(given, reader, issue_of=reader.issue)
+
+    return build_listing.read(
+        rows, owed=branch.owed, marks=marks, waits_of=waits_of, words=ladder.words_of
+    )
 
 
 def _epics(
