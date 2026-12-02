@@ -522,7 +522,9 @@ def change_gate(
                 wrong = base_refusal(task, str(record.issue.get("body") or ""), base)
                 if wrong is not None:
                     refusals.append(wrong)
-    change = _change(capability_root, pr, base, head, head_branch, cross_repository, closing, tasks)
+    change = read_change(
+        capability_root, pr, base, head, head_branch, cross_repository, closing, tasks
+    )
     if isinstance(change, str):
         refusals.append(f"what the change rests on could not be read: {change}")
         return Gate(tuple(refusals))
@@ -557,7 +559,7 @@ def _open_tasks(given: waits.Reader, closes: Sequence[int]) -> tuple[int, ...]:
     return tuple(out)
 
 
-def _change(
+def read_change(
     capability_root: Path,
     pr: int | None,
     base: str,

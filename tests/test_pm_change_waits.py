@@ -334,6 +334,20 @@ def test_a_markdown_line_added_inside_a_fence_opened_above_it_cites_nothing(repo
     assert _check(repo, head) == change_waits.Found()
 
 
+def test_a_markdown_line_inside_a_fence_nested_in_a_list_item_cites_nothing(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    page = f"1. A step:\n\n     ```markdown\n     Builds: {CITED}#2\n     ```\n\n2. The next.\n"
+    head = repo.commit("docs/a.md", page)
+    assert _check(repo, head) == change_waits.Found()
+
+
+def test_markdown_prose_after_a_fence_nested_in_a_list_item_still_cites(repo, world) -> None:
+    repo.branch("feat/10-mine")
+    page = f"- A step:\n\n     ```\n     an example\n     ```\n\nThis rests on {CITED}.\n"
+    head = repo.commit("docs/a.md", page)
+    assert _cites(_check(repo, head))
+
+
 def test_the_text_of_a_code_span_cites_nothing(repo, world) -> None:
     repo.branch("feat/10-mine")
     head = repo.commit("docs/a.md", f"Say a test names `{CITED}` or ``a `{CITED}` here``.\n")

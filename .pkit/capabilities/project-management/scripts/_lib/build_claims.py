@@ -184,8 +184,8 @@ def _claim(line: str, value: str) -> Claim:
 class Build:
     """One deferred build, as ``pkit decisions deferred-builds`` lists it: its point as
     a claim names it (``key``), its record and point id, its start as written, None
-    where none is, its record's status, None where it gives none, and whether the
-    state owes it."""
+    where none is, its record's status, None where it gives none, whether the state
+    owes it, and the path of its record's file in that state."""
 
     key: str
     record: str
@@ -193,6 +193,7 @@ class Build:
     start: str | None
     status: str | None
     owed: bool
+    path: str = ""
 
 
 @dataclass(frozen=True)
@@ -240,6 +241,7 @@ def _build(entry: Mapping[str, Any], where: str) -> Build:
         start=keys.text_or_null(entry, "start", where),
         status=keys.text_or_null(entry, "status", where),
         owed=keys.flag(entry, "owed", where),
+        path=keys.text(entry, "path", where),
     )
 
 
