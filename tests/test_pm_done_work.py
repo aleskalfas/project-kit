@@ -4874,6 +4874,25 @@ def test_a_merge_the_waits_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
     assert "does not merge while what it rests on has not landed" in err
 
 
+def test_a_merge_the_claims_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
+    """The claims gate needs no key and no bypass clears it: nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return dw.wait_gates.Gate(refusals=("`PRJ-104#4`, a deferred build of PRJ-104",))
+
+    monkeypatch.setattr(dw.change_claims, "gate", gate)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass", "fine", "--bypass-ci", "fine"])
+    assert rc == 1
+    assert calls["merged"] is False
+    assert 42 in asked[0]["closes"]
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: PR #" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
 def test_a_merge_the_waits_gate_passes_merges(dw, monkeypatch):
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
     monkeypatch.setattr(dw.wait_gates, "change_gate", lambda *a, **k: dw.wait_gates.Gate())

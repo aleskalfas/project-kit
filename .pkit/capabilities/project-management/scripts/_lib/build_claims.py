@@ -39,7 +39,8 @@ What the backbone says
 Whether a point is owed and whether an artefact marks it are the backbone's to answer
 (COR-076 point 5), and this module reads no record or artefact itself. It asks
 ``pkit decisions deferred-builds --json`` which deferred builds a state owes
-(:func:`owed`, :func:`owed_on_default_branch`), and ``pkit friction marks --json``
+(:func:`owed`, :func:`owed_on_default_branch`, :func:`on_default_branch`), and
+``pkit friction marks --json``
 which points an artefact marks (:func:`marks`), each at the working tree or at a
 commit. Each document is read by its keys (ADR-097 point 3). A point the backbone
 gives no answer for, a run that fails among them, is **not shown built**, said to be
@@ -183,8 +184,8 @@ def _claim(line: str, value: str) -> Claim:
 class Build:
     """One deferred build, as ``pkit decisions deferred-builds`` lists it: its point as
     a claim names it (``key``), its record and point id, its start as written, None
-    where none is, its record's status, None where it gives none, and whether the
-    state owes it."""
+    where none is, its record's status, None where it gives none, whether the state
+    owes it, and the path of its record's file in that state."""
 
     key: str
     record: str
@@ -192,6 +193,7 @@ class Build:
     start: str | None
     status: str | None
     owed: bool
+    path: str = ""
 
 
 @dataclass(frozen=True)
@@ -239,21 +241,38 @@ def _build(entry: Mapping[str, Any], where: str) -> Build:
         start=keys.text_or_null(entry, "start", where),
         status=keys.text_or_null(entry, "status", where),
         owed=keys.flag(entry, "owed", where),
+        path=keys.text(entry, "path", where),
     )
 
 
 def owed_on_default_branch(root: Path, *, run: Runner = backbone.run) -> Owed:
     """The deferred builds the default branch owes, at the commit the backbone resolves
     it to from ``root``. A branch with no commit yet owes none."""
+    return on_default_branch(root, run=run).owed
+
+
+@dataclass(frozen=True)
+class OnDefaultBranch:
+    """The deferred builds the default branch owes, and the commit they were read at,
+    None where none was: a branch with no commit yet, or one that could not be read."""
+
+    owed: Owed
+    commit: str | None = None
+
+
+def on_default_branch(root: Path, *, run: Runner = backbone.run) -> OnDefaultBranch:
+    """What :func:`owed_on_default_branch` gives, with the commit it read, so a caller
+    asks :func:`marks` of the same state."""
     try:
         branch = default_branch.read(cwd=root, run=run).default_branch
     except default_branch.Unanswered as exc:
-        return Owed(problem=f"the default branch could not be read: {exc}")
+        return OnDefaultBranch(Owed(problem=f"the default branch could not be read: {exc}"))
     if branch.unborn:
-        return Owed()
+        return OnDefaultBranch(Owed())
     if branch.commit is None:
-        return Owed(problem=f"the default branch `{branch.name}` resolves to no commit")
-    return owed(branch.commit, cwd=root, run=run)
+        problem = f"the default branch `{branch.name}` resolves to no commit"
+        return OnDefaultBranch(Owed(problem=problem))
+    return OnDefaultBranch(owed(branch.commit, cwd=root, run=run), branch.commit)
 
 
 # ---- which points an artefact marks -------------------------------------------------

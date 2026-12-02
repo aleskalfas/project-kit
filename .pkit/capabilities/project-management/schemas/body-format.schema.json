@@ -79,7 +79,7 @@
           "type": "array",
           "items": { "type": "string", "pattern": "^## .+$", "minLength": 4 },
           "uniqueItems": true,
-          "description": "Section headings templates may add beyond the minimum. Not enforced; the floor is `required_sections`. Common entries: `## Why`, `## Out of scope`, `## Related`, `## Dependencies`, `## Approach`, `## Implementation notes`. `## Use cases`, listed for a type, is the section the use-case citation rule reads on that type's bodies (DEC-054); no template carries it."
+          "description": "Section headings templates may add beyond the minimum. Not enforced; the floor is `required_sections`. Common entries: `## Why`, `## Out of scope`, `## Related`, `## Dependencies`, `## Approach`, `## Implementation notes`. `## Use cases`, listed for a type, is the section the use-case citation rule reads on that type's bodies (DEC-054); no template carries it. `## Deferred builds`, listed for every type, holds the issue's `Builds:` claims on deferred builds, or a watch issue's `Watches:` start (DEC-087)."
         }
       },
       "description": "Per-issue-type body shape."

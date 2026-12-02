@@ -1,6 +1,6 @@
 ---
 name: methodology-reviewer
-description: Review new and changed records, rules, skills, and other kit-shipped artifacts against the methodology's disciplines (axiom, project-neutrality, principles-not-inventory, universal applicability, artifact-role placement, roles-not-names, deferred builds named).
+description: Review new and changed records, rules, skills, and other kit-shipped artifacts against the methodology's disciplines (axiom, project-neutrality, principles-not-inventory, universal applicability, artifact-role placement, lead with meaning, roles-not-names, the record states the present, deferred builds named).
 tools: [Read, Glob, Grep, Bash, WebFetch, Write]
 gates:
   - COR-006
@@ -53,7 +53,7 @@ Per the decisions README's "Writing a record" (`.pkit/decisions/README.md`) and 
 
 9. **Each deferred build is named, and each name has its point** — check both ways, reading the text with judgement, since validation reads only the names' shape (COR-076 point 6; see `.pkit/decisions/README.md` → "Writing a record", its "Name each deferred build with its start"):
    - **From the text to the names.** Each point whose text commits that a part *is built once* a condition outside the planned work holds — evidence still to come, an event, a need recurring — is named in the front matter's `deferred-builds`, keyed by its id, with that condition as its start. A conditional commitment with no name, or one sharing its point with a part built now, is a finding.
-   - **From the names to the text.** Each `deferred-builds` name keys a live point whose text makes that commitment, with the start the name gives. A name for a point that commits to nothing — a part that *may be built if* a need recurs, an open question, a scope left out, or work meant now and ordered after other work — or with a start the text does not give, is a finding. The mend brings the name to the text, never the text to the name (COR-076 point 3).
+   - **From the names to the text.** Each `deferred-builds` name keys a live point whose text makes that commitment, with the start the name gives. A name for a point that commits to nothing, as "What takes no name" in the decisions README's "Writing a record" lists, or with a start the text does not give, is a finding. The mend brings the name to the text, never the text to the name (COR-076 point 3).
    - **What a name holds.** Its point and one sentence; an issue, a date or a state of the work in it is a finding.
 
 ## How you work
