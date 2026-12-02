@@ -1,6 +1,6 @@
 ---
 id: DEC-006
-title: The software grows in small pieces of work, each framed, built, tested on its real paths and landed whole
+title: The software grows in pieces of work, each framed, built, tested on its real paths and landed working
 status: proposed
 date: 2026-12-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
@@ -16,12 +16,12 @@ project-management tracks the work, opens, gates and lands a change, and has a p
 
 ## Decision
 
-**The software grows in small pieces of work. Each piece is a thin slice that works end to end, and lands whole before the next piece that builds on it starts; its steps happen inside it, never as phases of the project. What a piece taught, written in its description, may reshape the pieces still to come, and nothing is designed up front beyond a foundation. Each criterion of a piece that names a behaviour has a test of its real path, and each test a change adds for a behaviour it adds or changes is seen failing at the change's base, on an assertion of the promised effect. A change to code with no such test gives a reason that holds. A choice that binds beyond the piece is decided only in the records and the conventions corpus.**
+**The software grows in pieces of work. Each piece lands working: everything it adds works end to end and is tested when it lands. A piece may carry one behaviour or several related ones built together, sized by what a review can judge as a whole, and is never a layer of many behaviours that works only once later pieces land. It lands before the next piece that builds on it starts; its steps happen inside it, never as phases of the project. What a piece taught, written in its description, may reshape the pieces still to come, and nothing is designed up front beyond a foundation. Each criterion of a piece that names a behaviour has a test of its real path, and each test a change adds for a behaviour it adds or changes is seen failing at the change's base, on an assertion of the promised effect. A change to code with no such test gives a reason that holds. A choice that binds beyond the piece is decided only in the records and the conventions corpus.**
 
 ### 1. A piece of work, and the roles it meets
 
-- **A piece of work** is the smallest work that lands as one change and that a person can take as done: it adds, changes or removes one behaviour, or tidies code. Its *builder* is the software-engineer or a person.
-- **Its criteria** say what it promises. A criterion *names a behaviour* where it says what a user or a caller sees the software do. A piece has few, so its tests stay few.
+- **A piece of work** is work that lands as one change and that a person can take as done: it adds, changes or removes one behaviour, or several related ones built together, or tidies code. Its *builder* is the software-engineer or a person.
+- **Its criteria** say what it promises. A criterion *names a behaviour* where it says what a user or a caller sees the software do. Each names one such behaviour, so the tests stay one for each.
 - **Its change** carries it to the default branch, from the change's *base* commit to its *head*, with a *description* that says why and how. A change carries several pieces only where none builds on another.
 - **The project's test command** is the one its gate runs the tests with, or else the one the project names for them.
 - **Two roles, whose holder this record names only here.** Today project-management holds both:
@@ -31,7 +31,8 @@ project-management tracks the work, opens, gates and lands a change, and has a p
 
 ### 2. The software grows piece by piece
 
-- **A thin slice, end to end.** A piece runs through every part of the code its behaviour needs, from the entry point a user or caller uses to the effect it promises, so that it works once it lands. It is never one layer that only later pieces make work.
+- **Working end to end when it lands.** Each behaviour a piece adds runs through every part of the code it needs, from the entry point a user or caller uses to the effect it promises, so that it works once the piece lands. A piece is never one layer of many behaviours that only later pieces make work.
+- **Its size is what a review can judge as a whole.** A piece may carry one behaviour, or several related ones that share a design and are built more consistently together, such as one export in three formats. It is not made as small as it can be: each landing costs a review and a merge, and an agent builds related behaviours more consistently in one change.
 - **Each piece lands whole before the next that builds on it starts,** and that next piece starts from the default branch with it in. Pieces that build on one another never share a change. Pieces that do not may be built side by side, as planning sets them.
 - **The default branch works after every landing,** and every piece's tests pass at its head.
 - **What a piece taught reshapes what follows.** The builder writes in the description what building showed that the plan did not know, such as a criterion that proved wrong, and names it in its hand-off. It may reshape the pieces still to come, or call for a record where it bears on a choice beyond them. The builder changes no later piece itself.
@@ -104,13 +105,13 @@ A new project or component, or work whose pieces would share a choice nothing se
 
 ## Rationale
 
-**Why small pieces, landed whole.** A piece that works end to end and lands is a fact the next can stand on, and a half-done piece or a lone layer is a promise nobody can check. Each landing teaches something, and a plan that takes it in shapes the remaining pieces better than one written before any was built. Steps run as phases of the project decide the most when the least is known; inside a piece, a correction costs one piece. So only what the pieces would each decide differently, a foundation's shared choices, comes first (DEC-060).
+**Why pieces that land working, sized for one review.** A piece that works end to end and lands is a fact the next can stand on, and a half-done piece or a lone layer is a promise nobody can check. Made as small as possible, pieces multiply reviews and merges, and an agent that builds related behaviours apart builds them less alike; so a piece is as large as a review can judge as a whole, and never a layer. Each landing teaches something, and a plan that takes it in shapes the remaining pieces better than one written before any was built. Steps run as phases of the project decide the most when the least is known; inside a piece, a correction costs one piece. So only what the pieces would each decide differently, a foundation's shared choices, comes first (DEC-060).
 
-**Why no methodology here.** The Rational Unified Process, Scrum and Kanban differ in phases, timeboxes and ceremonies, and a project may follow any or none. Each asks the same of one piece of work: that it is small, works end to end, is tested and reviewed, and lands. Kept to that, this record holds under each.
+**Why no methodology here.** The Rational Unified Process, Scrum and Kanban differ in phases, timeboxes and ceremonies, and a project may follow any or none. Each asks the same of one piece of work: that it works end to end, is tested and reviewed, and lands. Kept to that, this record holds under each.
 
 **Why a failure at the base, and not test-first.** Writing the test first tests the intent rather than what the code happens to do, but no reviewer can see the order: a squashed history hides it, as the trip planner's did. Whether a test fails at the base is a fact anyone can check. Only a failed assertion of the promised effect counts, since a test that fails on a missing name shows nothing of the behaviour, and only under the project's own test command, since the trip planner's tests failed without failing its runner. The condition covers only tests for what the change adds or changes: a test that pins a behaviour already there, or is only moved, is right to pass at the base.
 
-**Why the criteria anchor the tests, and few of them.** The paths alone are the builder's choice, so tests could run each of them and miss what the piece was for. The criteria are written when the work is filed and travel with it, so each either has a test or does not, which a reviewer checks by reading. One test for each, with few criteria, each a behaviour a user or caller sees, sets a floor without inviting tests that repeat one another.
+**Why the criteria anchor the tests, one for each.** The paths alone are the builder's choice, so tests could run each of them and miss what the piece was for. The criteria are written when the work is filed and travel with it, so each either has a test or does not, which a reviewer checks by reading. One test for each criterion, each a behaviour a user or caller sees, sets a floor without inviting tests that repeat one another.
 
 **Why the real path, with its edge the corpus's.** A test that replaces the code under test with a stand-in tests the stand-in, a line the trip planner's reviewers drew from the code alone. Where a project's own code ends for a test differs between projects, and is test design, so the corpus draws it.
 
