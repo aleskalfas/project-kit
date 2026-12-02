@@ -20,6 +20,7 @@ reads:
     - COR-021
     - COR-064
     - COR-066
+    - COR-076
   paths:
     - .pkit/capabilities/project-management/README.md
     - .pkit/capabilities/project-management/schemas/issue-types.yaml
