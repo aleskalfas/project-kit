@@ -107,7 +107,7 @@ def test_each_property_of_words_takes_the_engines_words(prop: str) -> None:
 
 
 def test_a_text_takes_the_engines_facts() -> None:
-    assert DEFS["text"]["properties"]["fact"]["enum"] == list(engine.FACTS)
+    assert DEFS["text"]["properties"]["fact"]["enum"] == list(engine.FACT_WORDS)
     assert DEFS["text"]["oneOf"] == [{"required": ["content"]}, {"required": ["fact"]}]
 
 
