@@ -18,8 +18,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from tests.in_process import load
 
 (change_claims, build_claims, change_waits, wait_gates) = load(
@@ -187,9 +185,7 @@ def test_a_build_whose_record_writes_no_start_says_so() -> None:
 # ---- a name added to an accepted record ----------------------------------------------
 
 
-def test_a_name_added_to_an_accepted_record_may_be_claimed_by_an_issue_the_change_closes() -> (
-    None
-):
+def test_a_name_added_to_an_accepted_record_may_be_claimed_by_an_issue_the_change_closes() -> None:
     build = _build("PRJ-020#3")
     reads = Reads(
         head=_owed(build),
