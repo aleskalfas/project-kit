@@ -1,8 +1,8 @@
 ---
 rule-set: SWE
 loaded: true
-budget: 241
-version: 2.0.0
+budget: 286
+version: 3.0.0
 rules:
   RS-SWE-001:
     status: accepted
@@ -11,7 +11,7 @@ rules:
       friction:
         anchors: {record: ["software-engineering:DEC-005#9"]}
   RS-SWE-002:
-    status: proposed
+    status: accepted
     origin: {decision: "software-engineering:DEC-006"}
     pkit:
       friction:

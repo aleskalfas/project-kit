@@ -1,7 +1,7 @@
 ---
 id: DEC-006
 title: The software grows in pieces of work, each framed, built, tested on its real paths and landed working
-status: proposed
+status: accepted
 date: 2026-12-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
