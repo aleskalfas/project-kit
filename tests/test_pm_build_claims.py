@@ -228,6 +228,20 @@ def test_owed_on_the_default_branch_reads_at_its_commit(monkeypatch) -> None:
     reading = build_claims.owed_on_default_branch(Path("/repo"), run=run)
     assert run.calls[0][-2:] == ["--at", "f00d"]
     assert reading.build("PRJ-012#4") is not None
+    # The reading with its commit, for a caller that asks the marks of the same state.
+    assert build_claims.on_default_branch(Path("/repo"), run=run).commit == "f00d"
+
+
+def test_a_default_branch_with_no_commit_yet_owes_none_and_names_no_commit(monkeypatch) -> None:
+    branch = default_branch.Branch(
+        name="main", declared=True, ref=None, commit=None, problem=None, unborn=True
+    )
+    base = default_branch.Base(ref="main", tip=None, fork=None, problem=None)
+    monkeypatch.setattr(default_branch, "read", lambda **_k: default_branch.Reading(branch, base))
+    run = Backbone(_builds())
+    reading = build_claims.on_default_branch(Path("/repo"), run=run)
+    assert (reading.owed.builds, reading.owed.problem, reading.commit) == ((), None, None)
+    assert run.calls == []
 
 
 def test_owed_on_a_default_branch_that_cannot_be_read_says_why(monkeypatch) -> None:
