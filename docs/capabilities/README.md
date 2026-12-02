@@ -9,6 +9,7 @@ pkit:
         - docs/capabilities/living-docs/README.md#
         - docs/capabilities/software-engineering/README.md#
         - .pkit/capabilities/software-engineering-python/README.md#
+        - .pkit/capabilities/software-engineering-python/README.md#what-it-holds
 ---
 
 # Capabilities

@@ -245,7 +245,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 ### What runs today
 
-- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files it covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
+- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
 - **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
 - **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
 - **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
@@ -271,7 +271,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `files`: the files to check, relative to the tree. At the base, the files the head's files were, and the touched files the change removed or changed.
   - `environment`: the environment the run has active, or `null`.
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
-- **Its findings,** each with a `standing`: `new` fails the check, `held` the base already had, and `reported` never fails. The check's own rules:
+- **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
   - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
   - failing: `missing-tool`, `settings`, `no-answer`, `refused`, `unreadable` and `no-reason`.
   A finding on a limit takes its measure as its rule, and adds `measure`, `limit`, `value` and `item`.
