@@ -174,7 +174,7 @@ TERM-languages-checks:
 TERM-loosening:
   name: loosening
   status: active
-  definition: "change a project makes to a language's checks that lets through code they would fail, which the code checks report with its reason"
+  definition: "setting a project makes in a language's checks that lets through code they would fail, which the code checks report with its reason"
   pkit:
     friction:
       anchors:
