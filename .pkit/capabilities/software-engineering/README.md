@@ -303,7 +303,7 @@ The check measures the head and the base, and judges only the difference (DEC-00
 - **Findings.** Each head finding counts under the base file of its line's origin, else of its file's origin, else under its own file. A finding's key is its bundle, tool, rule and that file. Where a key counts more findings at the head than at the base, the extra ones are new, those on added lines first. A finding of the rule a tool's entry names as its `format-rule` is new whatever the base held: a touched file is formatted.
 - **Sizes.** Each item at the head over its limit is matched to the base's item of the same measure, file at its origin and name. Where there is none, it is matched to the base item of that measure that held more than half its lines. The items matched to one base item are new where together they exceed their limit by more than that item exceeded its own. An item that matches nothing is new.
 - **A file the base does not hold** had no finding there, whatever a bundle's command printed for it.
-- **A finding on a file of a bundle's environment** is compared with the base as it was, where the change touches that environment. One such finding is a key of the project's settings that names nothing. The base's copy holds the head's files of the environment, so it would find there what the head does. The check reads the base's findings on them from the run on the base's own settings, which reads its loosenings ("A missing reason", below).
+- **A finding on a file of a bundle's environment** is compared with the base as it was, where the change touches that environment. One such finding is a key of the project's settings that names nothing. The base's copy holds the head's files of the environment, so the base's run on that copy would find there what the head's run does. The check reads the base's findings on them from the run on the base's own settings, which reads its loosenings ("A missing reason", below).
 
 ### The floor's project file
 
@@ -334,6 +334,7 @@ bounds:
 - **A loosening's reason** names the bundle, the tool and the setting. The setting is a rule of the bundle's the project turned off, or a number it set higher than the bundle's. The project makes the loosening in the tool's own configuration, and gives its reason here.
 - **A bound** lengthens one call of a bundle's command. The backbone's means applies the longer of it and the bundle's own.
 - **A missing reason.** An exclusion, exception or loosening with no reason fails where the base gave it one, or did not have it. One the base already had with no reason is reported on every run. What the base had, the check reads from the base's own settings and floor's project file.
+- **The base's settings, file by file.** A tool may turn a rule off for some files alone. So the run on the base as it was reads each base file that a loosening with no reason reaches at the head.
 
 ### The floor at the landing
 

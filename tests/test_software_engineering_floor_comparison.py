@@ -821,6 +821,30 @@ def test_a_loosened_number_needs_its_reason_and_is_reported_with_it(
 
 
 @pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path", "uv_on_path")
+def test_a_per_file_loosening_the_base_had_is_held_when_the_environment_changes(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    """DEC-005 point 8: the run on the base as it was reads the files the loosening reaches,
+    not only the first of the base's, since ruff gives its settings for the files it reads."""
+    ignores = '\n[tool.ruff.lint.per-file-ignores]\n"tests/*" = ["F401"]\n'
+    files = {"src/a.py": "x = 1\n", "tests/test_a.py": "x = 1\n"}
+    repo = make_adopter_repo(capabilities=CAPABILITIES)
+    repo.write({"pyproject.toml": _pyproject() + ignores, **files})
+    repo.commit("base", files=None)
+    repo.write({"uv.lock": "version = 1\n"})
+    code, document = _check(repo, environment)
+    assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+    (loosening,) = [f for f in document["findings"] if f["rule"] == "loosening"]
+    assert "F401" in loosening["message"] and "as at the base" in loosening["message"]
+    # Turned off for a folder the base did not turn it off for, it fails.
+    repo.write({"pyproject.toml": _pyproject() + ignores.replace("tests/*", "src/*")})
+    code, document = _check(repo, environment)
+    assert code == 1
+    assert _judged(document, "no-reason", "loosening") == [("no-reason", None, "new")]
+
+
+@pytest.mark.process(PROCESS)
 @pytest.mark.usefixtures("pkit_on_path")
 def test_a_number_the_change_misspells_or_gives_not_whole_fails(
     make_adopter_repo: MakeAdopterRepo, environment: Path

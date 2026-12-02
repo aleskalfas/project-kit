@@ -248,7 +248,13 @@ def run_plan(
     if isinstance(base, str):
         report.findings.append(_no_answer(bundle.id, base, "at the base"))
         base = bundles_mod.Answer([])
-    base_own = BaseOwn(plan, sides, workspace, base_commit, bound)
+    unreasoned = {
+        key: files
+        for key, files in loosenings(bundle.id, head).items()
+        if _reason(floors.head, key) is None
+    }
+    reach = {path for files in unreasoned.values() for path in files}
+    base_own = BaseOwn(plan, sides, workspace, base_commit, bound, reach)
     head_findings = [rep.from_bundle(bundle.id, f) for f in _kept(plan, head.findings)]
     base_findings = _base_findings(
         plan, _held_by(plan, sides.base_tree, base), head_findings, base_own
@@ -266,10 +272,7 @@ def run_plan(
     _report_forms(report, bundle.id, _kept(plan, head.exceptions))
     _report_missing(report, bundle.id, head)
     loosened = _short_of_the_bundle(report, bundle, head)
-    if any(_reason(floors.head, key) is None for key in loosened):
-        before = _base_loosenings(plan, loosened, base_own)
-    else:
-        before = set()
+    before = _base_loosenings(plan, loosened, base_own) if unreasoned else set()
     _report_loosenings(report, loosened, floors, before)
 
 
@@ -277,14 +280,17 @@ def run_plan(
 class BaseOwn:
     """The bundle's run on a copy of the base as it was, under the base's own files of its
     environment: made once, where the change touches a file of it and the judgement needs
-    what the base's own settings made. It reads the base's files, or one file the bundle
-    covers."""
+    what the base's own settings made. A tool may give its settings in force for the files
+    it is given alone, such as a rule turned off for some folders, so the run reads each of
+    the base's files that `reach` names: those the head's loosenings with no reason reach.
+    Where it names none, it reads one of the base's files, or one file the bundle covers."""
 
     plan: Plan
     sides: Sides
     workspace: change.Workspace
     base_commit: str
     bound: float | None
+    reach: set[str] = field(default_factory=set[str])
     _answer: bundles_mod.Answer | None = field(default=None, init=False)
     _ran: bool = field(default=False, init=False)
 
@@ -299,7 +305,11 @@ class BaseOwn:
             tree = self.tree
             if not tree.is_dir():
                 self.workspace.copy_of(self.sides.root, self.base_commit, tree.name)
-            files = self.plan.base_files[:1] or _one_covered(tree, self.plan.bundle)
+            files = (
+                [p for p in self.plan.base_files if p in self.reach]
+                or self.plan.base_files[:1]
+                or _one_covered(tree, self.plan.bundle)
+            )
             answer = _call(self.plan, "base", tree, files, self.sides, self.bound)
             self._answer = None if isinstance(answer, str) else answer
         return self._answer
