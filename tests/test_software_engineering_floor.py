@@ -51,6 +51,7 @@ SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
 POINT = "pkit::code-checks:bundles"
 FILLER = "docs/pkit/fillers/pkit/code-checks/bundles.yaml"
 RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
+LIMITS = ".pkit/capabilities/software-engineering-python/settings/limits.toml"
 EXTENDS = f'[tool.ruff]\nextend = "{RUFF_SETTINGS}"\n'
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
@@ -130,11 +131,20 @@ def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     bundle = _python_bundle()
     assert bundle["command"] == "check"
     assert bundle["bound"] == 300
-    (ruff,) = bundle["tools"]
-    assert (ruff["name"], ruff["reads"]) == ("ruff", "file")
+    ruff, counter = bundle["tools"]
+    assert (ruff["name"], ruff["reads"], ruff["format-rule"]) == ("ruff", "file", "format")
     assert ruff["line"]["settings"] == RUFF_SETTINGS
     assert (REPO_ROOT / RUFF_SETTINGS).is_file()
-    assert bundle["settings"] == [RUFF_SETTINGS]
+    # The counter takes no line: the command reads its numbers (DEC-001 point 9).
+    assert (counter["name"], counter["reads"], counter["line"]) == ("counter", "file", None)
+    assert {m["name"]: m["counts"] for m in bundle["measures"]} == {
+        "file-lines": "file-lines",
+        "function-statements": "function-lines",
+        "complexity": "complexity",
+        "parameters": "parameters",
+    }
+    assert bundle["settings"] == [RUFF_SETTINGS, LIMITS]
+    assert (REPO_ROOT / LIMITS).is_file()
 
 
 def test_the_python_bundle_is_an_entry_the_schema_admits() -> None:
@@ -283,12 +293,14 @@ def test_a_base_that_cannot_be_read_fails_the_check(make_adopter_repo: MakeAdopt
 
 @pytest.fixture
 def ruff_environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """An environment whose `bin/ruff` is the ruff beside this interpreter."""
+    """An environment whose `bin/ruff` is the ruff beside this interpreter, and whose
+    `bin/python`, which runs the counter, is this interpreter."""
     ruff = Path(sys.executable).parent / "ruff"
     assert ruff.is_file(), "ruff is a development package of project-kit"
     environment = tmp_path_factory.mktemp("environment")
     (environment / "bin").mkdir()
     (environment / "bin" / "ruff").symlink_to(ruff)
+    (environment / "bin" / "python").symlink_to(sys.executable)
     return environment
 
 
@@ -376,13 +388,13 @@ def test_a_missing_tool_fails_and_says_how_to_install_it(
     python_project.write({"src/ok.py": "x = 1\n"})
     code, document, _ = _check(python_project, empty)
     assert code == 1
-    (finding,) = document["findings"]
-    assert (finding["tool"], finding["rule"], finding["standing"]) == (
-        "ruff",
-        "missing-tool",
-        "new",
-    )
-    assert "uv add --dev ruff" in finding["message"]
+    ruff, counter = document["findings"]
+    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter)] == [
+        ("ruff", "missing-tool", "new"),
+        ("counter", "missing-tool", "new"),
+    ]
+    assert "uv add --dev ruff" in ruff["message"]
+    assert "project's own interpreter" in counter["message"]
 
 
 @pytest.mark.process(PROCESS)
@@ -524,6 +536,8 @@ SOFTWARE_ENGINEERING_CHECK = Contract(
                 "bundles[].origin": "str",
                 "bundles[].files": "list",
                 "bundles[].files[]": "str",
+                "bundles[].base_files": "list",
+                "bundles[].base_files[]": "str",
                 "bundles[].ran": "bool",
                 "bundles[].environment": "str|null",
                 "findings": "list",
@@ -535,6 +549,10 @@ SOFTWARE_ENGINEERING_CHECK = Contract(
                 "findings[].line": "int|null",
                 "findings[].message": "str",
                 "findings[].standing": "str",
+                "findings[].measure": "str",
+                "findings[].limit": "int|float",
+                "findings[].value": "int|float",
+                "findings[].item": "str",
                 "lines": "list",
                 "lines[]": "object",
                 "lines[].bundle": "str",
@@ -554,16 +572,21 @@ def test_the_checks_document_holds_its_contract(
     make_adopter_repo: MakeAdopterRepo, ruff_environment: Path
 ) -> None:
     """A run with a bundle's finding, a file no bundle covers and settings that fall short,
-    and a run whose base cannot be read."""
+    a run with an item over its limit, and a run whose base cannot be read."""
     repo = make_adopter_repo(capabilities=CAPABILITIES)
     _committed(repo, {"pyproject.toml": "[tool.ruff.lint]\nselect = ['F']\n"})
     repo.write({"src/bad.py": "import os\n", "notes.md": "x\n"})
     _, ran, _ = _check(repo, ruff_environment)
     _, unread, _ = _check(repo, ruff_environment, "--base", "refs/heads/nowhere")
+    limited = EXTENDS + "\n[tool.software-engineering-python]\nfile-lines = 1\n"
+    repo.commit("limited", {"pyproject.toml": limited, "src/bad.py": "x = 1\n"})
+    repo.write({"src/bad.py": "x = 1\ny = 2\n"})
+    _, sized, _ = _check(repo, ruff_environment)
+    assert any(f.get("measure") == "file-lines" for f in sized["findings"]), sized
     (report,) = load("software-engineering", "report")
     check(
         SOFTWARE_ENGINEERING_CHECK,
-        {"answer": [ran, unread]},
+        {"answer": [ran, unread, sized]},
         enumerations={"findings[].standing": (report.NEW, report.HELD, report.REPORTED)},
     )
 

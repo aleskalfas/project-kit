@@ -12,6 +12,7 @@ pkit:
         - .pkit/capabilities/software-engineering/scripts/check.py
         - .pkit/capabilities/software-engineering/scripts/_lib/**
         - tests/test_software_engineering_floor.py
+        - tests/test_software_engineering_floor_comparison.py
         - pyproject.toml
       record: ["software-engineering-python:DEC-001", "software-engineering:DEC-005"]
       artefact:
@@ -23,7 +24,7 @@ pkit:
 This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes Python and has software-engineering installed installs it.
 
 > [!WARNING]
-> **Partly built.** ruff runs today, its lint and its format. project-kit#3634 builds the comparison with the base and the counter of sizes and complexity, and project-kit#3636 the type checker, pyright. Until the comparison is built, the floor's check fails on every finding in a Python file a change touches, not only on what the change made worse ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)).
+> **Partly built.** ruff and the counter run today. project-kit#3636 builds the type checker, pyright ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)).
 
 ## What it holds
 
@@ -33,28 +34,58 @@ The floor's check runs these tools on the Python files a change touches, pyright
 - **pyright**, which checks types in its standard mode.
 - **A counter of its own**, which measures each `.py` file's lines, and each function's statements, complexity and parameters.
 
-Its starting numbers are the ones Python's linters ship as their defaults:
+Its starting numbers are the ones Python's linters ship as their defaults, in its `settings/limits.toml`:
 
-- **A file:** 1,000 lines.
-- **A function:** 50 statements, and a complexity of 10.
-- **Parameters:** five for each function. A test function's parameters are not counted, since its fixtures arrive through them.
+- **A file:** 1,000 lines, `file-lines`, counted as the file has them.
+- **A function:** 50 statements, `function-statements`, and a complexity of 10, `complexity`.
+- **Parameters:** five for each function, `parameters`. A test function's parameters, and a fixture's, are not counted, since its fixtures arrive through them.
 
 The project may change any number. Each loosening needs its reason.
 
+## How the counter counts
+
+The counter counts each measure as the ruff rule that ships its default counts it, and its tests compare the two on the same code:
+
+- **Statements** as PLR0915: a docstring and an expression count, a `return` does not, and an `else` or an `except` counts beside what it holds.
+- **Complexity** as C901, save that a function nested in another is an item of its own, and its complexity counts in it alone.
+- **Parameters** as PLR0913: positional and keyword-only ones, but neither `*args` nor `**kwargs`, nor a method's `self` or `cls`, nor a name ruff reads as a dummy, such as `_`.
+
+A function is named by its qualified name, such as `Account.deposit`, and an accessor after its property, such as `Account.balance.setter`. A declaration under `typing.overload` is not measured. Other definitions of one name in one scope are one item, at the largest of their values. A stub file, `.pyi`, is linted and not measured. A test file and a test function are those pytest collects, by its defaults or by the `python_files` and `python_functions` its settings give. A fixture is a function its decorator names as one, under any name it is imported as.
+
+## Exceptions and loosenings in the code
+
+Each form names its rules and gives its reason after it, on its line. The floor's check reports each with its reason. One with no reason is a finding of the rule `reason-missing`, which fails where the change wrote it.
+
+- **An exception for one line:** ruff's `# noqa: F401  # the plugin loader imports it`.
+- **An exception for one item:** the counter's `# floor: allow[parameters]  # the protocol's signature`, on a function's `def` line, or, for a file's lines, on a line of its own before the file's first statement. It names one or more of `file-lines`, `function-statements`, `complexity` and `parameters`.
+- **A loosening for a whole file:** ruff's `# ruff: noqa: E501  # generated tables`.
+- **A loosening for the formatter:** `# fmt: skip  # <reason>` after a statement. `# fmt: off` and `# yapf: disable` stand alone on their line, so their reason is a comment on the line directly above.
+
+A `# noqa` or `# ruff: noqa` that names no rule is ruff's PGH004.
+
 ## What a project needs
 
-- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock, such as with `uv add --dev ruff`. The capability installs nothing, and its checks reach no network.
-- **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing, and the `software-engineer` agent adds each missing line in the change it builds, with a `pyproject.toml` and the lock where the project has none. The counter takes no line: a project changes its numbers in the `[tool.software-engineering-python]` table of its `pyproject.toml`. ruff's line, in the `[tool.ruff]` table of `pyproject.toml` or at the top of `ruff.toml`:
+- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock, such as with `uv add --dev ruff`. The counter runs on the environment's own interpreter, its `bin/python`. The capability installs nothing, and its checks reach no network.
+- **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing, and the `software-engineer` agent adds each missing line in the change it builds, with a `pyproject.toml` and the lock where the project has none. ruff's line, in the `[tool.ruff]` table of `pyproject.toml` or at the top of `ruff.toml`:
 
   ```toml
   extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
   ```
 
+- **Its own numbers, where it wants others.** The counter takes no line. A project sets a number in the `[tool.software-engineering-python]` table of the `pyproject.toml` at its root, under the measure's name. A higher number than the capability's is a loosening, whose reason goes in software-engineering's floor's project file. A key that names no measure is a finding of the rule `unknown-number`.
+
+  ```toml
+  [tool.software-engineering-python]
+  file-lines = 1200
+  ```
+
+  The command reads this table, and pytest's settings, in a plain form, since it runs on Python 3.9, which reads no TOML: the table's header, then one `name = value` line for each, the value a number, a string or a list of strings on one line.
+
 ## The versions it is written for
 
-- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it.
+- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it, its `per-file-ignores` among them. It names the files to ruff with `--no-force-exclude`, so a path ruff's own settings leave out is checked all the same: the floor's exclusions are the floor's project file's.
 - **pyright:** written for pyright 1.1.409, once project-kit#3636 builds it.
-- **Python:** the bundle's command runs on Python 3.9 or newer, with the standard library alone, and so will its counter. The tools run from the project's environment, whatever Python it holds.
+- **Python:** the bundle's command and its counter run on Python 3.9 or newer, with the standard library alone. The counter runs on the project's own interpreter, so it reads the syntax of the Python the project writes. The tools run from the project's environment, whatever Python it holds.
 
 ## The project's environment
 

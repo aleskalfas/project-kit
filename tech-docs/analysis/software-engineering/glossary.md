@@ -61,7 +61,7 @@ builds-on:
 TERM-code-checks:
   name: code checks
   status: active
-  definition: "set of tool runs on the files a change touches, which fail the change on what the tools report"
+  definition: "set of tool runs on the files a change touches, at the change and its base, which fail the change on the findings it added"
   pkit:
     friction:
       anchors:

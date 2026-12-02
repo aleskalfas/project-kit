@@ -1,0 +1,163 @@
+"""The floor's project file: the project's exclusions, the reasons for its loosenings, and
+any longer time bound for a bundle ([software-engineering:DEC-005-floor-of-checks] points 5,
+8 and 10).
+
+It lies in software-engineering's project tier, which sync never touches, at
+`.pkit/capabilities/software-engineering/project/floor.json`, in the shape of the
+companion schema `schemas/floor.schema.json`. It is JSON, since the floor's scripts read it
+with Python's standard library alone (`_lib`). No file is a floor with nothing in it.
+
+- **An exclusion** leaves the paths it names out of a bundle, or out of one of its tools,
+  with its reason. It is known by its bundle, its tool and its paths.
+- **A loosening's reason** names the bundle, the tool and the setting the project loosened:
+  a rule of the bundle's it turned off, or a number it raised.
+- **A bound** lengthens one call of a bundle's command.
+
+An entry whose `reason` is absent or blank gives no reason (`reason` None). The check
+fails on it only where the base gave one, or did not have the entry (DEC-005 point 8), so
+the file is read at the head and at the base alike (`parse`).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+#: The floor's project file, relative to the repository's root.
+PATH = ".pkit/capabilities/software-engineering/project/floor.json"
+
+#: The version of the file's shape this reading understands.
+VERSION = 1
+
+
+@dataclass(frozen=True)
+class Exclusion:
+    bundle: str
+    tool: str | None  # None leaves the paths out of every tool of the bundle
+    paths: tuple[str, ...]
+    reason: str | None
+
+    @property
+    def key(self) -> tuple[str, str | None, tuple[str, ...]]:
+        return (self.bundle, self.tool, self.paths)
+
+
+@dataclass(frozen=True)
+class Loosening:
+    bundle: str
+    tool: str
+    setting: str
+    reason: str | None
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return (self.bundle, self.tool, self.setting)
+
+
+@dataclass(frozen=True)
+class Bound:
+    bundle: str
+    seconds: float
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class Floor:
+    """The file as read: its entries, or why it could not be read (`problem`)."""
+
+    exclusions: list[Exclusion] = field(default_factory=list)
+    loosenings: list[Loosening] = field(default_factory=list)
+    bounds: list[Bound] = field(default_factory=list)
+    problem: str | None = None
+
+    def reason_for(self, key: tuple[str, str, str]) -> Loosening | None:
+        """The entry for a loosening, by its bundle, tool and setting, or None."""
+        return next((entry for entry in self.loosenings if entry.key == key), None)
+
+    def exclusion(self, key: tuple[str, str | None, tuple[str, ...]]) -> Exclusion | None:
+        return next((entry for entry in self.exclusions if entry.key == key), None)
+
+    def bound_of(self, bundle: str) -> float | None:
+        seconds = [entry.seconds for entry in self.bounds if entry.bundle == bundle]
+        return max(seconds) if seconds else None
+
+
+class _Unreadable(Exception):
+    pass
+
+
+def _reason(entry: Mapping[str, Any], where: str) -> str | None:
+    reason = entry.get("reason")
+    if reason is not None and not isinstance(reason, str):
+        raise _Unreadable(f"{where}: `reason` is not a text")
+    if isinstance(reason, str):
+        return reason.strip() or None
+    return None
+
+
+def _text(entry: Mapping[str, Any], key: str, where: str) -> str:
+    value = entry.get(key)
+    if not isinstance(value, str) or not value:
+        raise _Unreadable(f"{where}: `{key}` is not a text")
+    return value
+
+
+def _entries(document: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
+    value = document.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, Mapping) for v in value):
+        raise _Unreadable(f"`{key}` is not a list of objects")
+    return list(value)
+
+
+def parse(text: str | None) -> Floor:
+    """The floor's project file from its text; None is no file, a floor with nothing in
+    it. A file that cannot be read says why in `problem`, and holds nothing."""
+    if text is None:
+        return Floor()
+    try:
+        document = json.loads(text)
+    except ValueError as exc:
+        return Floor(problem=f"{PATH} is not JSON: {exc}")
+    try:
+        return _read(document)
+    except _Unreadable as exc:
+        return Floor(problem=f"{PATH}: {exc}")
+
+
+def _read(document: Any) -> Floor:
+    if not isinstance(document, Mapping):
+        raise _Unreadable("it is not an object")
+    version = document.get("schema_version")
+    if type(version) is not int or version != VERSION:
+        raise _Unreadable(f"schema_version {version!r}; this check reads {VERSION}")
+    exclusions: list[Exclusion] = []
+    for index, entry in enumerate(_entries(document, "exclusions")):
+        where = f"exclusions[{index}]"
+        paths = entry.get("paths")
+        if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
+            raise _Unreadable(f"{where}: `paths` is not a list of path patterns")
+        tool = entry.get("tool")
+        if tool is not None and (not isinstance(tool, str) or not tool):
+            raise _Unreadable(f"{where}: `tool` is not a text")
+        exclusions.append(
+            Exclusion(_text(entry, "bundle", where), tool, tuple(paths), _reason(entry, where))
+        )
+    loosenings = [
+        Loosening(
+            _text(entry, "bundle", f"loosenings[{index}]"),
+            _text(entry, "tool", f"loosenings[{index}]"),
+            _text(entry, "setting", f"loosenings[{index}]"),
+            _reason(entry, f"loosenings[{index}]"),
+        )
+        for index, entry in enumerate(_entries(document, "loosenings"))
+    ]
+    bounds: list[Bound] = []
+    for index, entry in enumerate(_entries(document, "bounds")):
+        where = f"bounds[{index}]"
+        seconds = entry.get("seconds")
+        if type(seconds) not in (int, float) or not 0 < seconds <= 3600:
+            raise _Unreadable(f"{where}: `seconds` is not a number above 0, up to 3600")
+        bounds.append(Bound(_text(entry, "bundle", where), float(seconds), _reason(entry, where)))
+    return Floor(exclusions, loosenings, bounds)

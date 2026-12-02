@@ -12,4 +12,4 @@ body: >
   which `pkit software-engineering check` prints where it is missing. Its
   contribution to the floor's slot is marked mandatory, so it installs only
   where the slot is provided, and needs the backbone this release ships, which
-  reads that mark. pyright and the counter of sizes come later (#3636, #3634).
+  reads that mark. pyright comes later (#3636).

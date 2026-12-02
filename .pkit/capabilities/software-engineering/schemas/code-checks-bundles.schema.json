@@ -118,6 +118,10 @@
         "line": {
           "description": "Whether the tool takes a line, and which: the line that extends the bundle's settings file from the project's own configuration of the tool, which the floor's check prints where the settings in force fall short of the bundle's (DEC-005 point 9). Null for a tool that takes none, such as one whose numbers the bundle's command reads itself.",
           "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/line" }]
+        },
+        "format-rule": {
+          "description": "Where the tool formats: the rule of its finding that a file is not formatted. The floor's check judges that finding whole, so a touched file it names is new whatever the base held (DEC-005 point 7).",
+          "$ref": "#/$defs/text"
         }
       }
     },
@@ -230,6 +234,55 @@
         "environment": {
           "description": "The environment the command ran its tools from, where it used one, such as a virtual environment's path.",
           "type": ["string", "null"]
+        },
+        "measures": {
+          "description": "Each item the bundle measured, by each measure it declares, with the limit in force (DEC-005 point 7). An item a line excepts from a measure is not given under it. The floor's check compares the items over their limit with the base's.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/measured" }
+        },
+        "numbers": {
+          "description": "Each number in force, beside the bundle's own. A value higher than the bundle's is a loosening, which needs its reason (DEC-005 point 10).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "measure", "value", "bundle"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "measure": { "$ref": "#/$defs/text" },
+              "value": { "type": "number" },
+              "bundle": { "description": "The bundle's own number.", "type": "number" },
+              "configuration": {
+                "description": "The configuration file that set the value, relative to the tree under check, or null where the bundle's own number is in force.",
+                "type": ["string", "null"]
+              }
+            }
+          }
+        },
+        "exceptions": {
+          "description": "Each form of suppression the files to check hold: an exception for one line or one item, or a loosening wider than a line, with its reason or null (DEC-005 point 8). The floor's check reports each. One with no reason is also one of the bundle's findings, which the check counts as any other.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "file", "line", "kind", "form", "names", "reason"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "file": { "$ref": "#/$defs/path" },
+              "line": { "type": "integer", "minimum": 1 },
+              "kind": { "enum": ["exception", "loosening"] },
+              "form": {
+                "description": "The form as written, without its `#`, such as `noqa`.",
+                "$ref": "#/$defs/text"
+              },
+              "names": {
+                "description": "The rules or measures it names.",
+                "type": "array",
+                "items": { "$ref": "#/$defs/text" }
+              },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
         }
       }
     },
@@ -253,7 +306,36 @@
           "description": "The rules the tool applies to them.",
           "type": "array",
           "items": { "$ref": "#/$defs/text" }
+        },
+        "extends": {
+          "description": "Whether the configuration the tool read, or one it extends, extends the bundle's settings file. False fails the check for these files and prints the line (DEC-005 point 6). Absent where the bundle does not say.",
+          "type": "boolean"
         }
+      }
+    },
+    "measured": {
+      "description": "One item measured by one measure.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "measure", "file", "item", "value", "limit", "start", "end"],
+      "properties": {
+        "tool": { "description": "The tool that measured it.", "$ref": "#/$defs/text" },
+        "measure": {
+          "description": "One of the measures the bundle's entry declares.",
+          "$ref": "#/$defs/text"
+        },
+        "file": {
+          "description": "The file, relative to the tree under check.",
+          "$ref": "#/$defs/path"
+        },
+        "item": {
+          "description": "The function's name, as the bundle names it, such as its qualified name; null where the item is the file.",
+          "type": ["string", "null"]
+        },
+        "value": { "type": "number" },
+        "limit": { "description": "The limit in force for the item.", "type": "number" },
+        "start": { "description": "The item's first line, from 1.", "type": "integer", "minimum": 1 },
+        "end": { "description": "The item's last line.", "type": "integer", "minimum": 1 }
       }
     },
     "finding": {
