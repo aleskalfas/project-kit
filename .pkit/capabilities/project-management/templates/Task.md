@@ -49,6 +49,9 @@ Optional sections you may add:
   ## Sub-tasks            — markdown checkboxes inside the Task (sub-task promotion rules apply per body-format.yaml)
   ## Implementation notes — hints, gotchas — but no recipe (per [project-management:DEC-010-issue-body-minimum-structure])
   ## Related              — links to prior Tasks, design docs
+  ## Deferred builds      — `Builds: PRJ-NNN#4`, one line for each deferred build of a record this Task builds;
+                            on a watch issue, which has no parent, `Watches: <the start>` instead
+                            (per [project-management:DEC-087-deferred-builds-claimed])
 
 Forbidden in this body (per [project-management:DEC-010-issue-body-minimum-structure]):
   - file:line references

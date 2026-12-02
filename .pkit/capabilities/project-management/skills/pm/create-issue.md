@@ -6,6 +6,7 @@ Sub-procedure of the pm composite skill (`pm.md` in this folder). Per [project-m
 
 - The user wants to file a new EPIC, Feature, Umbrella, or Task.
 - A markdown sub-task in a Task body needs **promotion** to a standalone Task — sub-task promotion is a `create-issue` invocation with the new Task's parent set to the *original Task's parent* (per [project-management:DEC-005-linking-and-containment] and `body-format.yaml`'s `sub_task_promotion` block).
+- A record names **deferred builds**, so each needs an issue that claims it — see "Claiming a record's deferred builds" below.
 
 Filing a sub-task (markdown checkbox in a Task body) is *not* this operation — it's an edit to the parent Task's body, validated via [validate-body](validate-body.md).
 
@@ -61,9 +62,41 @@ Direct-path is equivalent for adopters whose kit predates the dispatcher:
 - **`gh` failure** (exit 3) — surface the stderr (auth, network, repo not found, or a board that did not answer before filing). Nothing is filed. The remediation usually lies outside the methodology (`gh auth refresh`, network connectivity, a credential the board answers).
 - **Filed, a later step failed** (exit 5) — the issue IS filed: its card was not added to the board, or, where the board carries the state, its first Status was not written. Surface the issue's URL and the step the script names, and never file the issue again.
 
+## Claiming a record's deferred builds
+
+A record may leave a point to build later, once something outside the planned work happens: a *deferred build*, named in its front matter with that *start* ([pkit:COR-076]). Before the record is accepted, an open issue claims each one, and its work waits until the record has landed and the start holds ([project-management:DEC-087-deferred-builds-claimed]). Do this in the session that drafts the record, before a person is asked to accept it, and again where a change adds such a name to a record already accepted.
+
+1. **Read the builds.** Run `pkit decisions deferred-builds --json` on the record's branch, or with `--at <branch>` from another checkout. Each entry of `builds` whose `record` is the record gives the point as `key`, the form its claim names it in, and its `start` word for word. A capability's record is always named with its capability, `<capability>:DEC-NNN#N`; a bare `DEC-NNN#N` is no claim.
+2. **Find or file the watch issue for each start.** A *watch issue* stands for the start, and one serves every claim with the same start. Look for an open one whose `## Deferred builds` section gives that start word for word: `gh issue list --state open --search '"Watches:" in:body'` lists the candidates, and `pkit pm show-issue <N> --field body` shows each one's line. Where none gives it, file one:
+   - a Task with no `--parent` and no `--milestone`, and `--waits-on-nothing`, its body given with `--body-file`. Beside the Task's required sections, it holds the start and names no record:
+
+     ```
+     ## Deferred builds
+
+     Watches: <the start, word for word from the record's name>
+     ```
+
+   - Its criterion is what a person finds, such as `- [ ] A person finds that the start holds, and names the evidence`, and its `## Doc impact` says it has none, since watching is no work.
+   - It stays in Todo: never schedule or start it, and `move-issue` refuses to move it into Backlog or In Progress. Once a person finds that the start holds, they tick its criterion and close it with `close-issue <N> --mode=completed --result "<the evidence>"`, and the claims that wait on it may start.
+3. **Find, name or file the claim on each point.**
+   - **Claimed already:** an open issue whose `## Deferred builds` section holds a `Builds:` line with the point: `gh issue list --state open --search '"Builds:" in:body'` lists the candidates. Check that it records both waits below, and add one it lacks with `pkit pm edit-issue <N> --add-wait <M>`.
+   - **Named:** an open issue whose work will build the part, and holds no such line. Add the section and its line with `pkit pm edit-issue <N> --body-file <file> --yes`, then its waits with `--add-wait`, which goes alone of any other edit.
+   - **Filed:** otherwise, file the issue that builds the part: a Task under the work it belongs to, or a Feature or an EPIC that gathers the work, its body given with `--body-file`. Its `## What` says what is built, and its section names the point, one line a point, words after the point explaining it:
+
+     ```
+     ## Deferred builds
+
+     Builds: PRJ-NNN#4
+     - Builds: <capability>:DEC-NNN#2, the cache's read path
+     ```
+
+   - **Never the record's own issue.** The issue whose change proposes the record closes when that change lands, so it claims nothing. The one exception is a name added to a record already accepted for a part already built: the issue whose change adds the name may claim the point itself (COR-076 point 4).
+   - **Its two waits,** with `--waits-on` at filing: one on the issue whose change proposes the record, or adds the name to it, while the default branch does not yet hold the record accepted with that point; and one on the watch issue of its start. The first is the wait asked for by the warning that the body cites a record not yet accepted, which still shows, since the body cannot tell which issue proposes the record. `create-issue` and `edit-issue` warn of a claim missing either wait.
+4. **Say what claims each point.** When the record is put to a person to accept, name for each deferred build the issue that claims it and the watch issue of its start. The record waits until an open issue claims each one.
+
 ## Intent recognition before invocation
 
-Seven judgments belong to the LLM before invoking the script — these are interpretation, not deterministic:
+Eight judgments belong to the LLM before invoking the script — these are interpretation, not deterministic:
 
 1. **Pick the structural type.** Map the user's natural-language intent to one of `epic|feature|umbrella|task`. Default to Task for code-change intents from Implementer-role callers; default to EPIC or Feature for outcome-shaped intents from PM-role callers (per [project-management:DEC-008-pm-and-implementer-roles]). When ambiguous, ask.
 2. **Pick the parent.** From recent context, prior conversation, or by asking. If the type requires a parent (`parent_ref_optional: false` in `issue-types.yaml`) and none is supplied, the script refuses — pre-empt the refusal by asking up front.
@@ -74,5 +107,6 @@ Seven judgments belong to the LLM before invoking the script — these are inter
    - **Fold it** only into a Task not started, of the same parent, Milestone and priority, and only on the user's approval. Ask before you widen that Task's body, with your estimate that one review can read it and one build finish it. The work takes that Task's classification, Milestone and state, so show where those differ from what filing would give it. A worker may take a Task in Backlog at once, so say so where the work would otherwise wait. On approval, write the body as batch-plan's filing step says, with the work's dependencies, and file nothing.
    - **Otherwise file it** after that Task: pass `--waits-on` with that Task's number, and say in the new Task's `## Dependencies` section that they share a file. File it so too where you cannot ask the user.
 7. **Say what a Task waits on.** Pass `--waits-on` for each open issue whose work must land before the Task can start, or `--waits-on-nothing` where none must ([project-management:DEC-085-issue-waits] point 6). A Task waits on the issue whose change proposes a record it rests on that is not accepted yet, and on a Task whose branch its own work will build on. Where words in the body place the Task after an issue, pass that issue as a wait or reword the body, so no hint is left that no wait names. With the checks on, a wait left out is found late: the Task's change is refused at review or at merge until the wait is recorded (points 8 and 9).
+8. **Claim each deferred build a record names.** Where the issue you file proposes a record that names deferred builds, or a record you draft names them, file or name each claim and its watch issue as "Claiming a record's deferred builds" above says ([project-management:DEC-087-deferred-builds-claimed]).
 
 Everything else is the script's job — pass the inferred arguments through and surface the result.
