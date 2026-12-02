@@ -59,7 +59,7 @@ An issue that claims a deferred build records, through the writer of waits (DEC-
 
 So a claiming Task is not ready, and is refused a start, until both have landed, as any Task with an open wait is (DEC-085 points 3 and 8). A claim on a Feature or an EPIC holds back each Task under it before it starts, as an ancestor's wait does (DEC-085 point 1). With DEC-085's checks off, the writer names each wait in the issue's `## Dependencies` section too, so readiness read from the section holds it the same way (DEC-085 point 11).
 
-A claim on a part already built takes neither wait. Where the change that adds the name to an accepted record claims, in its own issue, a part that change builds (point 4), the issue cannot wait on itself, and no start holds back work already done. It records neither wait, and the writer's warnings of a missing wait (point 3) are expected there.
+A claim on a part already built takes neither wait. Where the change that adds the name to an accepted record claims, in its own issue, a part already built (point 4, COR-076 point 4), the issue cannot wait on itself, and no start holds back work already done. It records neither wait, and the writer's warnings of a missing wait (point 3) are expected there.
 
 ### 3. One reader reads the lines, and the writer checks them
 
