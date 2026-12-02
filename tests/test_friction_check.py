@@ -1511,6 +1511,7 @@ def test_json_document_shape(repo: AdopterRepo) -> None:
         "findings",
         "head",
         "history",
+        "marks",
         "mode",
         "moved",
         "schema_version",

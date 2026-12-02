@@ -66,7 +66,13 @@ holds it, and this module calls nothing of the friction engine.
   validation to fail on. `RecordPoints.name_entries` gives every entry of those
   fields as written, out of shape or not, which the numbering check compares to
   list a name's edit. No other module reads a name's value from front matter
-  (ADR-057 point 2).
+  (ADR-057 point 2). `NAME_FIELDS` lists those fields, which artefact discovery
+  also leaves out of a record's content (COR-050, its lead).
+- `point_key` reads a record anchor's value in the one form a mark's key
+  takes (ADR-112 point 1): a capability's record without its slug. So the
+  judgement of whether an artefact marks a point resolves the anchors a mark
+  rests on here (`friction_marks`; ADR-057 point 2). `is_point_key` says
+  whether a text is in that form.
 
 An anchor may name one point, and what the point stands on is the
 anchors-and-friction record's (COR-050 points 2 and 5, as COR-058 point 10
@@ -111,7 +117,8 @@ DEFERRED_BUILDS_KEY = "deferred-builds"
 OVERTURNS_KEY = "overturns"
 TAKES_UP_KEY = "takes-up"
 
-#: The four fields of a record's names, in the order the specification gives them.
+#: The four fields of a record's names, in the order the specification gives them. No
+#: anchor on a record stands on them (COR-050, its lead).
 NAME_FIELDS = (NOTHING_TO_CARRY_OUT_KEY, DEFERRED_BUILDS_KEY, OVERTURNS_KEY, TAKES_UP_KEY)
 
 #: The title that marks a stub, so no live point takes it (COR-058 point 1).
@@ -147,6 +154,13 @@ _POINT_ID = re.compile(r"^(?:\d+|[A-Za-z]+\d+)$")
 _NAMED_RECORD = r"(?:COR|PRJ|ADR)-\d+|[a-z][a-z0-9-]*[a-z0-9]:DEC-\d+"
 _NAMED_POINT = re.compile(rf"^(?P<record>{_NAMED_RECORD})#(?P<point>\d+|[A-Za-z]+\d+)$")
 _NAMED_RECORD_ALONE = re.compile(rf"^(?:{_NAMED_RECORD})$")
+
+# A point in the one form a mark's key takes (ADR-112 point 1): a record as a name
+# writes it, then, for one point, `#` and the point's id.
+_POINT_KEY = re.compile(rf"^(?:{_NAMED_RECORD})(?:#(?:\d+|[A-Za-z]+\d+))?$")
+
+# A capability's record as an anchor may write it, with its slug or without.
+_CAPABILITY_RECORD = re.compile(r"^([a-z][a-z0-9-]*[a-z0-9]:DEC-\d+)(?:-[a-z0-9]+)*$")
 
 # A point id's series and number. Numbers and each series of labels count apart
 # (COR-058 point 3); a number's series is the empty prefix.
@@ -656,6 +670,25 @@ def split_anchor(value: str) -> tuple[str, str | None]:
     `("docs/guide.md", "")` for the lead `docs/guide.md#` (`artefact_parts`)."""
     record, mark, point = value.rpartition(POINT_MARK)
     return (record, point) if mark else (value, None)
+
+
+def is_point_key(text: str) -> bool:
+    """Whether `text` names a point, or a record whole, in the one form a mark's key takes
+    (ADR-112 point 1): `PRJ-NNN#3`, `<capability>:DEC-NNN#2` without the record's slug,
+    or a record's id alone."""
+    return _POINT_KEY.match(text) is not None
+
+
+def point_key(value: str) -> str:
+    """A record anchor's value in the form a mark's key takes (ADR-112 point 1): a
+    capability's record by its capability and its id, its slug dropped, so
+    `software-engineering:DEC-001-producer#2` reads `software-engineering:DEC-001#2`.
+    Any other value is returned as written, so it meets no key it does not name."""
+    record, point = split_anchor(value)
+    found = _CAPABILITY_RECORD.match(record)
+    if found is not None:
+        record = found.group(1)
+    return record if point is None else f"{record}{POINT_MARK}{point}"
 
 
 def id_series(point_id: str) -> tuple[str, int] | None:
