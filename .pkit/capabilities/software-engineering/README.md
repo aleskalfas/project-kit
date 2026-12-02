@@ -249,7 +249,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
 - **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
 - **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
-- **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.json`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
+- **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
 - **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head, slot or floor's project file it cannot read. An exclusion, exception or loosening with no reason fails where the change made it so (DEC-005 points 2, 6, 7 and 8).
 - **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
@@ -287,6 +287,12 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 `pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
 
+`pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
+
+- **`--json`:** `{"floor": <the file's content>}`, or `{"problem": <why it cannot be read>}` where the text is not YAML or holds a value JSON does not, such as an unquoted date. Without it, one line.
+- **What it needs:** `uv` on `PATH`. The command and the validator each run in an environment of their own, which uv makes from the packages their scripts declare. `pkit capabilities install` and `pkit sync` prepare it, as they prepare every query command's, so a run needs no network. Without `uv`, the floor's check cannot read a floor's project file, and fails where the head has one.
+- **Exit codes:** `0` when it answered, `2` on a usage error.
+
 ### The comparison with the base
 
 The check measures the head and the base, and judges only the difference (DEC-005 point 7).
@@ -299,20 +305,27 @@ The check measures the head and the base, and judges only the difference (DEC-00
 
 ### The floor's project file
 
-The project keeps the floor's reasons in `.pkit/capabilities/software-engineering/project/floor.json`, in the capability's project tier, which sync never touches. Its shape is the companion schema `schemas/floor.schema.json`. It is JSON, since the floor's scripts read it with Python's standard library alone. No file is a floor with nothing in it.
+The project keeps the floor's reasons in `.pkit/capabilities/software-engineering/project/floor.yaml`, in the capability's project tier, which sync never touches. It is YAML, and its shape is the companion schema `schemas/floor.schema.json`. The check reads it through `pkit software-engineering read-floor` ([`pkit software-engineering check`](#pkit-software-engineering-check), above). No file is a floor with nothing in it.
 
-```json
-{
-  "schema_version": 1,
-  "exclusions": [
-    {"bundle": "python", "paths": ["src/generated/**"], "reason": "generated from the grammar"},
-    {"bundle": "python", "tool": "ruff", "paths": ["vendor/**"], "reason": "vendored as released"}
-  ],
-  "loosenings": [
-    {"bundle": "python", "tool": "counter", "setting": "file-lines", "reason": "the parser tables"}
-  ],
-  "bounds": [{"bundle": "python", "seconds": 900, "reason": "the type check of the whole program"}]
-}
+```yaml
+schema_version: 1
+exclusions:
+  - bundle: python
+    paths: ["src/generated/**"]
+    reason: generated from the grammar
+  - bundle: python
+    tool: ruff
+    paths: ["vendor/**"]
+    reason: vendored as released
+loosenings:
+  - bundle: python
+    tool: counter
+    setting: file-lines
+    reason: the parser tables
+bounds:
+  - bundle: python
+    seconds: 900
+    reason: the type check of the whole program
 ```
 
 - **An exclusion** leaves its paths out of a bundle, or out of one tool of it. A touched file it leaves out of the bundle is reported as excluded, never as checked.

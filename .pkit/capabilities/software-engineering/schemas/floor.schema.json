@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-kit/capabilities/software-engineering/floor.schema.json",
   "title": "The floor's project file — version 1",
-  "description": "The shape of `.pkit/capabilities/software-engineering/project/floor.json`, in software-engineering's project tier, which sync never touches (software-engineering:DEC-005 point 8; COR-018). It holds the project's exclusions from the floor of checks, the reasons for the loosenings it makes in its tools' own configuration, and any longer time bound for a bundle. The floor's check reports each entry with its reason on every run. An entry with no reason fails the check only where the base gave it one, or did not have it. The file is JSON, since the floor's scripts read it with Python's standard library alone.",
+  "description": "The shape of `.pkit/capabilities/software-engineering/project/floor.yaml`, in software-engineering's project tier, which sync never touches (software-engineering:DEC-005 point 8; COR-018). It holds the project's exclusions from the floor of checks, the reasons for the loosenings it makes in its tools' own configuration, and any longer time bound for a bundle. The floor's check reports each entry with its reason on every run. An entry with no reason fails the check only where the base gave it one, or did not have it. The file is YAML; the floor's check reads it through `pkit software-engineering read-floor`, which answers its content as JSON.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version"],

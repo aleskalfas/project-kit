@@ -3,9 +3,14 @@ any longer time bound for a bundle ([software-engineering:DEC-005-floor-of-check
 8 and 10).
 
 It lies in software-engineering's project tier, which sync never touches, at
-`.pkit/capabilities/software-engineering/project/floor.json`, in the shape of the
-companion schema `schemas/floor.schema.json`. It is JSON, since the floor's scripts read it
-with Python's standard library alone (`_lib`). No file is a floor with nothing in it.
+`.pkit/capabilities/software-engineering/project/floor.yaml`, in the shape of the
+companion schema `schemas/floor.schema.json`. No file is a floor with nothing in it.
+
+The file is YAML, which the standard library does not read. So the floor's check, which
+runs under the bare `python3` (`_lib`), hands the file's text to `pkit
+software-engineering read-floor` and reads its JSON answer (`parse`); the validator, which
+runs in an environment of its own, reads the YAML itself (`_lib.floor_yaml`). Both answers
+are read here alike (`from_answer`).
 
 - **An exclusion** leaves the paths it names out of a bundle, or out of one of its tools,
   with its reason. It is known by its bundle, its tool and its paths.
@@ -21,15 +26,24 @@ the file is read at the head and at the base alike (`parse`).
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
+
+from _lib import backbone
 
 #: The floor's project file, relative to the repository's root.
-PATH = ".pkit/capabilities/software-engineering/project/floor.json"
+PATH = ".pkit/capabilities/software-engineering/project/floor.yaml"
 
 #: The version of the file's shape this reading understands.
 VERSION = 1
+
+#: The command that reads the file's text on its standard input and answers it as JSON
+#: (`scripts/read-floor.py`).
+READ_COMMAND = ("pkit", "software-engineering", "read-floor", "--json")
+
+Runner = Callable[..., "subprocess.CompletedProcess[Any]"]
 
 
 @dataclass(frozen=True)
@@ -107,28 +121,48 @@ def _text(entry: Mapping[str, Any], key: str, where: str) -> str:
 def _entries(document: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
     value = document.get(key, [])
     if not isinstance(value, list) or not all(isinstance(v, Mapping) for v in value):
-        raise _Unreadable(f"`{key}` is not a list of objects")
+        raise _Unreadable(f"`{key}` is not a list of mappings")
     return list(value)
 
 
-def parse(text: str | None) -> Floor:
-    """The floor's project file from its text; None is no file, a floor with nothing in
-    it. A file that cannot be read says why in `problem`, and holds nothing."""
+def parse(text: str | None, run: Runner = backbone.run) -> Floor:
+    """The floor's project file from its text, read through `READ_COMMAND`; None is no
+    file, a floor with nothing in it. A file that cannot be read says why in `problem`, and
+    holds nothing; so does a command that gives no answer."""
     if text is None:
         return Floor()
+    command = " ".join(READ_COMMAND)
     try:
-        document = json.loads(text)
-    except ValueError as exc:
-        return Floor(problem=f"{PATH} is not JSON: {exc}")
+        proc = run(list(READ_COMMAND), input=text, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return Floor(problem=f"{PATH} cannot be read: `pkit` is not on PATH")
     try:
-        return _read(document)
+        answer = json.loads(proc.stdout or "")
+    except ValueError:
+        answer = None
+    if not isinstance(answer, Mapping) or not ("floor" in answer or answer.get("problem")):
+        detail = (proc.stderr or "").strip().splitlines()
+        return Floor(
+            problem=f"{PATH} cannot be read: `{command}` exited {proc.returncode} without its "
+            f"answer" + (f": {detail[-1]}" if detail else "")
+        )
+    return from_answer(answer)
+
+
+def from_answer(answer: Mapping[str, Any]) -> Floor:
+    """The floor's project file from what `_lib.floor_yaml.answer` gives: its content under
+    `floor`, or why it cannot be read under `problem`."""
+    if answer.get("problem"):
+        return Floor(problem=f"{PATH}: {answer['problem']}")
+    try:
+        return _read(answer.get("floor"))
     except _Unreadable as exc:
         return Floor(problem=f"{PATH}: {exc}")
 
 
 def _read(document: Any) -> Floor:
     if not isinstance(document, Mapping):
-        raise _Unreadable("it is not an object")
+        raise _Unreadable("it is not a mapping")
     version = document.get("schema_version")
     if type(version) is not int or version != VERSION:
         raise _Unreadable(f"schema_version {version!r}; this check reads {VERSION}")

@@ -15,7 +15,9 @@ Steps:
    as covered by none. Each removal the project made, and each of the project's entries
    the means would refuse, is stated.
 3. **The floor's project file** (`_lib.floor_file`), read at the head and at the base: its
-   exclusions, the reasons for its loosenings, and any longer bound. Each is reported.
+   exclusions, the reasons for its loosenings, and any longer bound. Each is reported. The
+   file is YAML, so each side's text is handed to `pkit software-engineering read-floor`,
+   which answers it as JSON.
 4. **The files each bundle checks** (`_lib.judge.plan`). At the head, the touched files it
    covers that exist; at the base, the files those were and the touched files the change
    removed or changed there. A change to a file of its environment touches every file it
@@ -33,8 +35,9 @@ Steps:
    configuration that does not extend the bundle's settings fail, the last with the line
    that extends them (DEC-005 point 9).
 
-Standard library only, on Python 3.9 (`_lib`). It writes only its own folder in the agent
-workspace, and removes it when it ends.
+Standard library only, on Python 3.9, under the bare `python3`, so it keeps the
+environment the person has active and passes it to each bundle (`_lib`). It writes only
+its own folder in the agent workspace, and removes it when it ends.
 
 Usage:
   pkit software-engineering check [--base <ref>] [--head <rev>] [--json]

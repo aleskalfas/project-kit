@@ -13,12 +13,15 @@ Three layers:
 - **The check as a process** over an adopter with the Python capability installed: an old
   finding held, a new file over a limit, a file over its limit that grows and one that
   shrinks, a moved file, a split file, code copied, an exclusion, an exception and a
-  loosened number, each with and without its reason.
+  loosened number, each with and without its reason; and the check started as `pkit`
+  starts it, keeping the active environment while it reads the floor's project file
+  through `read-floor`, which a `uv` that stands for uv runs.
 """
 
 from __future__ import annotations
 
 import ast
+import io
 import json
 import os
 import re
@@ -29,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from ruamel.yaml import YAML
 
 from project_kit import default_branch as db
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
@@ -36,7 +40,7 @@ from tests.in_process import load
 
 SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
 RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
-FLOOR = ".pkit/capabilities/software-engineering/project/floor.json"
+FLOOR = ".pkit/capabilities/software-engineering/project/floor.yaml"
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
     "the floor's check runs its bundles through `pkit connections run`, which starts the "
@@ -50,6 +54,13 @@ def no_check_base_or_head(monkeypatch: pytest.MonkeyPatch) -> None:
     """A base or head a pipeline names must not decide what these repositories answer."""
     monkeypatch.delenv(db.CHECK_BASE_ENV, raising=False)
     monkeypatch.delenv(db.CHECK_HEAD_ENV, raising=False)
+
+
+def _yaml(document: dict[str, Any]) -> str:
+    """`document` as the text of the floor's project file."""
+    out = io.StringIO()
+    YAML(typ="safe").dump(document, out)
+    return out.getvalue()
 
 
 def _counter() -> Any:
@@ -523,17 +534,22 @@ def test_a_renamed_function_is_matched_to_the_one_it_was() -> None:
 
 
 def test_the_floors_project_file_is_read_with_its_reasons() -> None:
-    (floor_file,) = load("software-engineering", "floor_file")
-    floor = floor_file.parse(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "exclusions": [{"bundle": "python", "paths": ["gen/**"], "reason": "generated"}],
-                "loosenings": [
-                    {"bundle": "python", "tool": "counter", "setting": "file-lines", "reason": " "}
-                ],
-                "bounds": [{"bundle": "python", "seconds": 900}],
-            }
+    floor_file, floor_yaml = load("software-engineering", "floor_file", "floor_yaml")
+
+    def read(text: str) -> Any:
+        return floor_file.from_answer(floor_yaml.answer(text))
+
+    floor = read(
+        textwrap.dedent(
+            """\
+            schema_version: 1
+            exclusions:
+              - {bundle: python, paths: ["gen/**"], reason: generated}
+            loosenings:
+              - {bundle: python, tool: counter, setting: file-lines, reason: " "}
+            bounds:
+              - {bundle: python, seconds: 900}
+            """
         )
     )
     assert floor.problem is None
@@ -541,7 +557,38 @@ def test_the_floors_project_file_is_read_with_its_reasons() -> None:
     assert floor.reason_for(("python", "counter", "file-lines")).reason is None
     assert floor.bound_of("python") == 900
     assert floor_file.parse(None) == floor_file.Floor()
-    assert "schema_version 2" in str(floor_file.parse('{"schema_version": 2}').problem)
+    assert "schema_version 2" in str(read("schema_version: 2\n").problem)
+    assert "it is not a mapping" in str(read("").problem)
+    assert "is not YAML" in str(read("exclusions: [\n").problem)
+    dated = "schema_version: 1\nbounds:\n  - {bundle: python, seconds: 9, reason: 2026-12-02}\n"
+    assert "`bounds[0].reason` is a date" in str(read(dated).problem)
+
+
+def test_the_check_reads_the_floors_project_file_through_read_floor() -> None:
+    """The check runs under the bare `python3`, so it hands the file's text to `pkit
+    software-engineering read-floor` and reads its answer; a command that gives none leaves
+    the file unreadable, with why."""
+    (floor_file,) = load("software-engineering", "floor_file")
+    given: list[tuple[list[str], str]] = []
+
+    def answered(argv: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        given.append((argv, options["input"]))
+        answer = json.dumps(
+            {"floor": {"schema_version": 1, "bounds": [{"bundle": "python", "seconds": 9}]}}
+        )
+        return subprocess.CompletedProcess(argv, 0, answer, "")
+
+    assert floor_file.parse("the file's text\n", run=answered).bound_of("python") == 9
+    assert given == [
+        (["pkit", "software-engineering", "read-floor", "--json"], "the file's text\n")
+    ]
+
+    def no_uv(argv: list[str], **_options: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 127, "", "env: uv: No such file or directory\n")
+
+    problem = str(floor_file.parse("schema_version: 1\n", run=no_uv).problem)
+    assert problem.startswith(f"{FLOOR} cannot be read")
+    assert problem.endswith("exited 127 without its answer: env: uv: No such file or directory")
 
 
 # --- the check as a process -------------------------------------------------------------------
@@ -690,7 +737,7 @@ def test_a_moved_or_split_file_passes_and_code_copied_does_not(
 
 
 @pytest.mark.process(PROCESS)
-@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.usefixtures("pkit_on_path", "uv_on_path")
 def test_an_exclusion_and_an_exception_are_reported_with_their_reasons(
     make_adopter_repo: MakeAdopterRepo, environment: Path
 ) -> None:
@@ -698,7 +745,7 @@ def test_an_exclusion_and_an_exception_are_reported_with_their_reasons(
     exclusion = {"bundle": "python", "paths": ["gen/**"], "reason": "generated by the parser"}
     repo.write(
         {
-            FLOOR: json.dumps({"schema_version": 1, "exclusions": [exclusion]}),
+            FLOOR: _yaml({"schema_version": 1, "exclusions": [exclusion]}),
             "gen/parser.py": "import os\n",
             "src/a.py": "import os  # noqa: F401  # the plugin loader imports it\n\nx = 1\n",
         }
@@ -713,7 +760,7 @@ def test_an_exclusion_and_an_exception_are_reported_with_their_reasons(
     # Without their reasons, both fail: the base had neither.
     repo.write(
         {
-            FLOOR: json.dumps({"schema_version": 1, "exclusions": [{**exclusion, "reason": ""}]}),
+            FLOOR: _yaml({"schema_version": 1, "exclusions": [{**exclusion, "reason": ""}]}),
             "src/a.py": "import os  # noqa: F401\n\nx = 1\n",
         }
     )
@@ -724,7 +771,7 @@ def test_an_exclusion_and_an_exception_are_reported_with_their_reasons(
 
 
 @pytest.mark.process(PROCESS)
-@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.usefixtures("pkit_on_path", "uv_on_path")
 def test_a_loosened_number_needs_its_reason_and_is_reported_with_it(
     make_adopter_repo: MakeAdopterRepo, environment: Path
 ) -> None:
@@ -734,15 +781,56 @@ def test_a_loosened_number_needs_its_reason_and_is_reported_with_it(
     assert code == 1
     assert _judged(document, "no-reason", "loosening") == [("no-reason", None, "new")]
     reason = {"bundle": "python", "tool": "counter", "setting": "file-lines", "reason": "parsers"}
-    repo.write({FLOOR: json.dumps({"schema_version": 1, "loosenings": [reason]})})
+    repo.write({FLOOR: _yaml({"schema_version": 1, "loosenings": [reason]})})
     code, document = _check(repo, environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     (reported,) = [f for f in document["findings"] if f["rule"] == "loosening"]
     assert reported["message"].endswith(": parsers")
     # A tightening asks for nothing.
-    repo.write({"pyproject.toml": _pyproject(file_lines=800), FLOOR: '{"schema_version": 1}'})
+    repo.write({"pyproject.toml": _pyproject(file_lines=800), FLOOR: "schema_version: 1\n"})
     code, document = _check(repo, environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_the_check_started_as_pkit_starts_it_keeps_the_active_environment(
+    make_adopter_repo: MakeAdopterRepo, environment: Path, uv_on_path: Path
+) -> None:
+    """`pkit software-engineering check` starts `check.py` by its path, through its shebang,
+    and the check reads the floor's project file through `read-floor`, which uv runs. The
+    check passes each bundle the environment the caller has active; one started through uv
+    would pass uv's own (software-engineering-python DEC-001, "One environment, the
+    project's")."""
+    repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"})
+    exclusion = {"bundle": "python", "paths": ["gen/**"], "reason": "generated by the parser"}
+    repo.write(
+        {
+            FLOOR: _yaml({"schema_version": 1, "exclusions": [exclusion]}),
+            "src/a.py": "import os\n\nx = 1\n",
+        }
+    )
+    env = {**os.environ, "VIRTUAL_ENV": str(environment)}
+    env.pop("PKIT_OFFLINE", None)
+    proc = subprocess.run(
+        ["pkit", "software-engineering", "check", "--json"],
+        cwd=repo.root,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    try:
+        document = json.loads(proc.stdout)
+    except ValueError:
+        pytest.fail(f"no document: {proc.stdout}\n{proc.stderr}")
+    (run,) = document["bundles"]
+    assert run["environment"] == str(environment) != str(uv_on_path)
+    assert proc.returncode == 1
+    assert sorted(_judged(document)) == [
+        ("F401", "src/a.py", "new"),
+        ("exclusion", None, "reported"),
+    ]
 
 
 def test_the_validator_warns_of_an_entry_of_the_floors_file_with_no_reason(tmp_path: Path) -> None:
@@ -751,7 +839,7 @@ def test_the_validator_warns_of_an_entry_of_the_floors_file_with_no_reason(tmp_p
     floor = tmp_path / FLOOR
     floor.parent.mkdir(parents=True)
     floor.write_text(
-        json.dumps(
+        _yaml(
             {
                 "schema_version": 1,
                 "exclusions": [{"bundle": "python", "paths": ["gen/**"], "reason": ""}],
@@ -767,7 +855,7 @@ def test_the_validator_warns_of_an_entry_of_the_floors_file_with_no_reason(tmp_p
     assert "gen/**" in warning["message"] and "no reason" in warning["message"]
     floor.write_text("{", encoding="utf-8")
     (unreadable,) = validator.reason_findings(tmp_path)
-    assert "is not JSON" in unreadable["message"]
+    assert "is not YAML" in unreadable["message"]
 
 
 def test_a_loosening_the_base_had_with_no_reason_is_reported_and_a_new_one_fails() -> None:

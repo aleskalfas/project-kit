@@ -9,11 +9,14 @@ body: >
   line to its origin there, so code moved, renamed or split keeps its findings
   and sizes and code copied does not. A finding the base had is `held`; a new
   one, a new item over its limit, or an item over its limit that grew fails.
-  The floor's project file, `.pkit/capabilities/software-engineering/project/floor.json`
+  The floor's project file, `.pkit/capabilities/software-engineering/project/floor.yaml`
   (schema `schemas/floor.schema.json`), holds the project's exclusions, the
   reasons for its loosenings and any longer bound for a bundle; the check
   reports each with its reason, and each exception a checked file holds, and
-  fails on one with no reason where the change made it so. A configuration that
+  fails on one with no reason where the change made it so. The check reads
+  the file through a new query, `pkit software-engineering read-floor`, which
+  answers its YAML as JSON; it and the validator now run in an environment uv
+  makes, so they need `uv` on PATH. A configuration that
   does not extend a bundle's settings still fails with the line to add; a rule
   of the bundle's turned off is now a loosening that needs its reason. The
   slot's companion schema adds a tool's `format-rule`, and a bundle's

@@ -498,7 +498,7 @@ def _validate(repo: AdopterRepo) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.process("the validator reads the point through `pkit`, run by `pkit validate`")
-@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.usefixtures("pkit_on_path", "uv_on_path")
 def test_the_validator_warns_where_no_configuration_extends_and_never_fails(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
