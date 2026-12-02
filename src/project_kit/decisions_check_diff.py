@@ -250,8 +250,9 @@ class ChangedRecord:
     - `fields`: those of `GROUND_FIELDS` that changed, by name.
     - `shared`: the text its points stand on changed (`RecordPoints.shared_extents`).
     - `other`: its other text changed, such as its Rationale or Implications.
-    - `list_form`: it is in list form at one state or both, so its points are not
-      told apart and it is listed whole.
+    - `list_form`: it is listed whole, since it is in list form at one state or both,
+      so its points are not told apart, and its text or a field of `GROUND_FIELDS`
+      changed. False for such a record whose only edits are to its names.
     - `removed`: the head holds no state of it.
     - `names`: each of its names the change adds, alters or removes, apart from
       its other edits, since a person accepts a name (ADR-112 point 3)."""
