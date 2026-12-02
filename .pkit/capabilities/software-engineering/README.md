@@ -267,7 +267,14 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `environment`: the environment the run has active, or `null`.
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
 - **Its findings,** each with a `standing`: `new` fails the check, `reported` never does. A bundle's own findings are `new`. The check's own rules are `uncovered`, `out-of-reach`, `removed` and `shared-tool`, reported, and `missing-tool`, `settings`, `no-answer`, `refused` and `unreadable`, which fail.
-- **`--json`:** one document, `schema_version` 1, with `passed`, `base` (`ref`, `tip`, `fork`) and `head` (`commit`, `named`). It holds `bundles` (`id`, `origin`, `files`, `ran`, `environment`) and `findings` (`bundle`, `tool`, `rule`, `file`, `line`, `message`, `standing`). It holds `lines`, each line a configuration takes to extend a bundle's settings (`bundle`, `tool`, `text`, `place`).
+- **`--json`:** one document, with these keys.
+  - `schema_version`: `1`.
+  - `passed`: whether no finding fails the check.
+  - `base`: the base, `base.ref`, its tip, `base.tip`, and `base.fork`, the commit where the working tree left it, or `null` where `--head` names a commit.
+  - `head`: `head.commit`, the commit `--head` names, and `head.named`, the name it was given, both `null` for the working tree.
+  - `bundles`: each installed bundle, with `bundles[].id`, `bundles[].origin`, `bundles[].files`, `bundles[].ran` and `bundles[].environment`.
+  - `findings`: each finding, with `findings[].bundle`, `findings[].tool`, `findings[].rule`, `findings[].file`, `findings[].line`, `findings[].message` and `findings[].standing`.
+  - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
 - **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
 
 `pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. A warning never fails validation.
