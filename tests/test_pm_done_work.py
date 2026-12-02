@@ -2529,7 +2529,7 @@ def test_a_clean_clone_on_the_merged_branch_moves_to_main(dw, monkeypatch, capsy
     assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
 
     assert ["git", "checkout", "main"] in seen
-    assert ["git", "pull", "--ff-only"] in seen
+    assert ["git", "pull", "--ff-only", "--prune"] in seen
     assert ["git", "branch", "-D", "fix/42-slug"] in seen
     assert "left this clone" not in capsys.readouterr().out
 
@@ -2545,7 +2545,7 @@ def test_a_clean_clone_on_main_is_fast_forwarded_and_stays_there(dw, monkeypatch
 
     assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
 
-    assert ["git", "pull", "--ff-only"] in seen
+    assert ["git", "pull", "--ff-only", "--prune"] in seen
     assert not any(argv[:2] in (["git", "checkout"], ["git", "branch"]) for argv in seen)
     assert (
         "  brought main up to date in this clone, which is on it, not on fix/42-slug, the "
@@ -2595,7 +2595,7 @@ def test_main_held_by_other_worktree_completes_merge_and_transition(
         "fix/42-slug, and local branch fix/42-slug is kept."
     ) in err
     assert _script_error_lines(err) == []
-    assert ["git", "pull", "--ff-only"] not in seen
+    assert ["git", "pull", "--ff-only", "--prune"] not in seen
     assert ["git", "branch", "-D", "fix/42-slug"] not in seen
 
 

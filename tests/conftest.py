@@ -121,6 +121,32 @@ def outside_any_waits_checks(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "gate_key", lambda *_a, _off=off, **_k: _off)
 
 
+#: The words a test's lander prints in place of the clone's cleanup.
+CLONE_CLEANUP_OFF = "  cleanup: not run in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_clone_cleanup(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """No lander of project-management runs the clone's cleanup in a test: it would
+    start `pkit workspace clean --unattended` on whatever clone the test runs in
+    (project-management DEC-090 point 2). Each copy of `_lib/pr_merge` loaded prints a
+    line in its place; the calls are listed. A test of the cleanup's own run calls the
+    copy's function it kept before this fixture, or reads the list."""
+    calls: list[str] = []
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "pr_merge.py")):
+            continue
+
+        def off(*_a: object, **_k: object) -> None:
+            calls.append("clone_cleanup")
+            print(CLONE_CLEANUP_OFF)
+
+        monkeypatch.setattr(module, "clone_cleanup", off)
+    return calls
+
+
 @pytest.fixture(scope="session")
 def unguarded_modules() -> frozenset[str]:
     """The test modules the process guard does not hold yet (`in_process.BASELINE`)."""

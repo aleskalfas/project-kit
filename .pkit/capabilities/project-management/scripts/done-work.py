@@ -1459,6 +1459,7 @@ def _after_merge(
     pr_merge.cleanup_local(
         branch, config, cross_repository=cross, merged_head=merged_head, remote=remote
     )
+    pr_merge.clone_cleanup()
 
     if move_rc != 0:
         return _ended(FOLLOW_UP_OWED, EXIT_MERGED_MOVE_OWED, reason=owed)

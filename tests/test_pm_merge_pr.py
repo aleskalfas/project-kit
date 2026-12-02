@@ -763,7 +763,7 @@ def test_head_branch_checked_out_in_worktree_is_a_warning_not_a_failure(
     assert calls["merged"] is True
     assert ("hooks", "after_merge_pr") in calls["order"]
     assert ("remote_delete", "sha-head") in calls["order"]
-    assert ["git", "pull", "--ff-only"] in seen
+    assert ["git", "pull", "--ff-only", "--prune"] in seen
     assert not any(argv[:2] in (["git", "checkout"], ["git", "branch"]) for argv in seen)
     assert (
         "  brought main up to date in this clone, which is on it, not on fix/42-slug, the "
