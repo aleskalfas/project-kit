@@ -606,7 +606,8 @@ def _unmatched_paths(
     """Each path the overlay gives a category an agent reads through `reads.paths`
     or `reads.patterns`, that matches no file, with the agents it reaches. A
     category any agent writes through `owns` is left out, sorted by category and
-    path."""
+    path. The rule for comparing a repository path is asked for only where there
+    is a path to compare, so a tree without it reports where no agent reads one."""
     named = {name: reader.named_categories(fm) for name, fm in front_matters.items()}
     written = {
         str(n.category)
@@ -614,21 +615,24 @@ def _unmatched_paths(
         for n in categories
         if _WRITE_GRANT in n.fields
     }
-    ownership = lifecycle_ownership.require_ownership(target_root)
-    reached: dict[tuple[str, str], list[str]] = {}
-    why: dict[tuple[str, str], str] = {}
+    read: list[tuple[str, tuple[str, str]]] = []
     for name in sorted(named):
         for n in named[name]:
             category = str(n.category)
             if category in written or not set(_PATH_READS) & set(n.fields):
                 continue
             for value in overlay.given(name, category).values or ():
-                key = (category, str(value))
-                if key not in why:
-                    missing = _matches_no_file(target_root, ownership, str(value))
-                    why[key] = missing or ""
-                if why[key]:
-                    reached.setdefault(key, []).append(name)
+                read.append((name, (category, str(value))))
+    if not read:
+        return []
+    ownership = lifecycle_ownership.require_ownership(target_root)
+    reached: dict[tuple[str, str], list[str]] = {}
+    why: dict[tuple[str, str], str] = {}
+    for name, key in read:
+        if key not in why:
+            why[key] = _matches_no_file(target_root, ownership, key[1]) or ""
+        if why[key]:
+            reached.setdefault(key, []).append(name)
     return [
         UnmatchedPath(category, path, why[(category, path)], tuple(agents))
         for (category, path), agents in sorted(reached.items())
