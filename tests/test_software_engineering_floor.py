@@ -42,7 +42,7 @@ from ruamel.yaml import YAML
 from project_kit import default_branch as db
 from project_kit import slot_commands as sc
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
-from tests.document_contracts import Contract, Form, check
+from tests.document_contracts import ANY, Contract, Form, check
 from tests.in_process import load, route_pkit, run_main
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -758,7 +758,48 @@ def test_the_landing_checks_answer_holds_its_contract(
     )
 
 
+# --- `pkit software-engineering read-floor` (ADR-097 point 7) --------------------------------
+
+#: The floor's project file answered as JSON. It carries no `schema_version` of its own:
+#: the file's content under `floor` is a payload that keeps the file's own contract, its
+#: companion schema and the version it carries (ADR-097 point 2, "A payload keeps its
+#: owner's contract").
+READ_FLOOR = Contract(
+    name="pkit software-engineering read-floor --json",
+    forms={
+        "floor": Form(keys={"floor": ANY}),
+        "problem": Form(keys={"problem": "str"}),
+    },
+    payloads=frozenset({"floor"}),
+)
+
+
+def _read_floor_in_process(text: bytes) -> subprocess.CompletedProcess[str]:
+    (script,) = load("software-engineering", "read-floor.py")
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(text), encoding="utf-8"))
+        return run_main(script, "--json")
+
+
+def test_the_read_floors_answer_holds_its_contract() -> None:
+    """A file that reads, an empty one, and one that cannot be read: not YAML, a value JSON
+    does not hold, and text that is not UTF-8."""
+    read = [
+        b"schema_version: 1\nbounds:\n  - {bundle: python, seconds: 900, reason: slow}\n",
+        b"",
+    ]
+    unread = [b"exclusions: [\n", b"schema_version: 1\nreason: 2026-12-02\n", b"\xff\xfe"]
+    printed: dict[str, list[Any]] = {}
+    for form, texts in (("floor", read), ("problem", unread)):
+        for text in texts:
+            result = _read_floor_in_process(text)
+            assert result.returncode == 0, result.stdout + result.stderr
+            printed.setdefault(form, []).append(json.loads(result.stdout))
+    check(READ_FLOOR, printed)
+
+
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     "software-engineering check": (SOFTWARE_ENGINEERING_CHECK,),
     "software-engineering landing-check": (LANDING_CHECK,),
+    "software-engineering read-floor": (READ_FLOOR,),
 }
