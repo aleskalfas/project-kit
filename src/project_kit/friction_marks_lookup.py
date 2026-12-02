@@ -101,7 +101,9 @@ class Lookup:
 
 def read(target_root: Path, points: Sequence[str], tree: RepositoryTree | None = None) -> Lookup:
     """Which artefacts mark each of `points` in the working tree, or at the state `tree`
-    holds, from one run of artefact discovery there."""
+    holds, from one run of artefact discovery there. The working tree's is the walk a
+    validate run shares (`friction_discovery.shared_discovery`), so validation's warning
+    of a point both marked and named reads the walk its other members read."""
     named: dict[str, str | None] = {}
 
     def record_named(path: str) -> str | None:
@@ -109,7 +111,11 @@ def read(target_root: Path, points: Sequence[str], tree: RepositoryTree | None =
             named[path] = record_naming(target_root, path)
         return named[path]
 
-    discovery = friction_discovery.discover_artefacts(target_root, tree=tree)
+    discovery = (
+        friction_discovery.shared_discovery(target_root)
+        if tree is None
+        else friction_discovery.discover_artefacts(target_root, tree=tree)
+    )
     return look_up(discovery, points, record_named)
 
 

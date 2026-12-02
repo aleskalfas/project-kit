@@ -1,0 +1,23 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+  requires_backbone: release
+body: >
+  An issue claims a deferred build with a `Builds:` line in an optional `##
+  Deferred builds` section, naming the record's point as `PRJ-NNN#4` or
+  `<capability>:DEC-NNN#2`, and a watch issue states the build's start there
+  with a `Watches:` line (project-management DEC-087 points 1 to 3). One
+  reader reads both lines for every command, and asks the backbone which
+  builds are owed (`pkit decisions deferred-builds`) and which points an
+  artefact marks (`pkit friction marks`), answering "not shown built" where
+  it gets no answer. `create-issue` refuses, and `edit-issue` reports as hard
+  rejects, a `Builds:` line in no such form, a bare `DEC-NNN` among them, a
+  `Watches:` line with no start or beside a `Builds:` line, and a watch issue
+  with a parent or a milestone; `set-field --parent` and `edit-issue
+  --milestone` on a watch issue are refused. A watch issue needs no
+  parent-ref first line, and `move-issue` refuses, as a hard reject, to move
+  it into Backlog or In Progress. Filing and editing warn of a claim the
+  default branch does not owe while no open wait names the issue that
+  proposes its record, and of a claim with no wait on a watch issue. The
+  README says so.
