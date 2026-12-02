@@ -2432,9 +2432,9 @@ doc_check:
   - **The input** is `{"base": <commit>, "head": <commit>}`: the tip of the base the PR targets, as the answers step read it, and the pinned head, each a full commit id.
   - **The answer** is `{"findings": [...]}`, each finding in the floor of checks' form: a `rule`, a `message` and a `standing`, which is `new` where the change added it, `held` where the base already had it, or `reported` where it is only stated. A finding may also name its `part`, such as a language's bundle, its `tool`, its `file` and `line`, and, on a limit, its `measure`, `limit`, `value` and `item`. A finding with no file is on the change as a whole.
 
-  The version covers all three. `pkit connections resolve pkit::work-tracking:landing-checks` shows what fills the point in your project. How the step runs the entries, and what its warning says, is under the `landing checks` step of "Landing a pull request in one command" above.
+  The version covers all three. How the step runs the entries, and what its warning says, is under the `landing checks` step of "Landing a pull request in one command" above.
 
-  **Where the project's gate already runs a check,** remove its entry, or every landing runs it twice. Removal is the override every additive point takes, with its reason, in the filler file:
+  **Where the project's gate already runs a check,** remove its entry, or every landing runs it twice. The point takes a removal override, with its reason, in the filler file:
 
   ```yaml
   # docs/pkit/fillers/pkit/work-tracking/landing-checks.yaml

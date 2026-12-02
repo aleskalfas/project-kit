@@ -124,6 +124,7 @@ pkit:
         - project-management:DEC-085#9
         - project-management:DEC-089#3
         - project-management:DEC-089#4
+        - project-management:DEC-089#5
         - project-management:DEC-089#7
         - project-management:DEC-089#8
       artefact:
@@ -169,7 +170,7 @@ pkit:
 > [!WARNING]
 > **Not built yet:** `land-work` does not show what the change makes accepted. COR-066 point 3 decides that the merge authoriser is shown it, and #2666 tracks it.
 
-9. The system derives the answers the change wrote from the [change check](../../../../core/glossary.md#term-change-check--change-check) at the head ([DEC-065 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)). It then runs the checks at the landing, on the base's tip and the head, and none finds anything the change added ([DEC-089 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#3-how-the-landing-command-runs-it)). It runs the change check on the head merged with the base as it stands, and the check passes ([DEC-055 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#6-the-merge-as-it-would-land)). It then prints what the merge authoriser is told ([DEC-065 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#4-what-the-landing-command-prints)):
+9. The system derives the answers the change wrote from the [change check](../../../../core/glossary.md#term-change-check--change-check) at the head ([DEC-065 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#2-the-answers-are-derived-from-the-change-check)). It then runs the [checks at the landing](../../../glossary.md#term-check-at-the-landing--check-at-the-landing), on the base's tip and the head, and none finds anything the change added ([DEC-089 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#3-how-the-landing-command-runs-it)). It runs the change check on the head merged with the base as it stands, and the check passes ([DEC-055 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#6-the-merge-as-it-would-land)). It then prints what the merge authoriser is told ([DEC-065 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#4-what-the-landing-command-prints)):
    - what changed in each updated document
    - what is left out of date
    - each [answer](../../../../core/glossary.md#term-answer--answer) not asked for, and each reason for having no anchors
@@ -232,7 +233,7 @@ pkit:
 - **9d.** A sentence in the description reads as a closing reference. The system refuses it, merges nothing and exits `1` ([DEC-065 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-065-answers-read-from-check.md#5-what-goes-with-the-list-and-what-stays)).
 - **9e.** The merge with the base needs a program its head did not. Nobody named the head, and the system cannot show the two things 3a names. So the system asks or stops as in 3a and 3b ([DEC-067 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-067-heads-that-start-programs.md#3-what-a-head-from-elsewhere-gets)).
 - **9f.** A [rule](../../../../core/glossary.md#term-rule--rule) the base accepted after the head left it binds on what the change alters. So the merge with the base requires a reviewer the head does not. The system names each such reviewer and the merge of the base, merges nothing and exits `1` ([DEC-064 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-064-base-merge-named.md#8-when-the-reviewers-the-merge-requires-are-read)). The developer merges the base into the branch and pushes, and the path rejoins at step 1.
-- **9g.** A check at the landing finds something the change added, gives no [answer](../../../../core/glossary.md#term-answer--answer), or its point does not resolve. The system prints a warning with what the merge authoriser is told ([DEC-089 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#4-what-the-warning-shows)):
+- **9g.** A [check at the landing](../../../glossary.md#term-check-at-the-landing--check-at-the-landing) finds something the change added, ends with no result the system can read, or its [data point](../../../../core/glossary.md#term-data-point--data-point) does not resolve. The system prints a warning with what the merge authoriser is told ([DEC-089 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#4-what-the-warning-shows)):
   - the tree the checks ran from
   - each failing finding, whole
   - a sentence saying the warning only slows this merge, and the project's own gate is what holds one

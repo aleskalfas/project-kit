@@ -152,6 +152,22 @@ TERM-cascade:
         record:
           - project-management:DEC-006
           - project-management:DEC-034
+TERM-check-at-the-landing:
+  name: check at the landing
+  noun-forms: [checks at the landing]
+  status: active
+  definition: "test a capability or a project has project-management's merge command run on each change, whose failures warn before a merge and never refuse it"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/landing_checks.py
+          - .pkit/capabilities/project-management/schemas/landing-checks.schema.json
+        record:
+          - project-management:DEC-089#1
+          - project-management:DEC-089#3
+          - project-management:DEC-089#4
+          - project-management:DEC-089#7
 TERM-checkbox:
   name: checkbox
   noun-forms: [checkboxes]
@@ -1021,6 +1037,15 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **A move asked for directly:** a move of the [issue](#term-issue--issue) named, which its [authorisation](#term-authorisation--authorisation) governs. A move of the cascade asks for none, since the person gave it on the issue below ([DEC-006](../../../.pkit/capabilities/project-management/decisions/DEC-006-state-machine-and-cascade.md)).
 - **Downward cascade:** a parent's move changing its children. The [issue lifecycle](#term-issue-lifecycle--issue-lifecycle) never makes one (DEC-006).
 - **Closing a parent:** the cascade never closes one. It makes the parent eligible to close, and a person authorises the close (DEC-006 and [DEC-034](../../../.pkit/capabilities/project-management/decisions/DEC-034-cascade-slot-binding.md)).
+
+## TERM-check-at-the-landing — check at the landing
+
+**Example:** a [project](../core/glossary.md#term-project--project) fills the point `pkit::work-tracking:landing-checks` with an entry of its own, `project.licence-headers` ([DEC-089 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#1-the-slot)). Its script checks that each new file opens with the licence's header. #1712's [change](../core/glossary.md#term-change--change) adds a file without one. `land-work 1712` runs the script on the [base](../core/glossary.md#term-base--base)'s tip and the [head](../core/glossary.md#term-head--head), and warns of that file above its `ready:` line (DEC-089 points [3](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#3-how-the-landing-command-runs-it) and [4](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#4-what-the-warning-shows)).
+
+**Distinctions:**
+
+- **Change check:** the core's check that asks for what a change owes its documents. A check at the landing is neither the [change check](../core/glossary.md#term-change-check--change-check) nor that check run on the merge as it would land (DEC-089 point 1).
+- **Merge gate:** the conditions a [pull request](../core/glossary.md#term-pull-request--pull-request) must meet before project-management lands it. No check at the landing is among the [merge gate](#term-merge-gate--merge-gate)'s conditions, since what it finds only slows the merge ([DEC-089 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#7-how-it-slows-the-merge)).
 
 ## TERM-checkbox — checkbox
 
