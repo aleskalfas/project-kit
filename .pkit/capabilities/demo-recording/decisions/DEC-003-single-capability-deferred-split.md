@@ -4,6 +4,8 @@ title: Ship one capability now; split format from recording only when a second b
 status: accepted
 date: 2026-06-18
 author: Ales Kalfas <kalfas.ales@gmail.com>
+deferred-builds:
+  "2": "once a second consumer registers a non-recording directive vocabulary against the Layer-2 interface and would ship its own plugin"
 ---
 
 ## Context
@@ -19,9 +21,13 @@ A candidate second consumer was examined directly: a ux/ui-design discipline, on
 
 ## Decision
 
-**Ship `demo-recording` as a single capability.** It owns the generic storyboard format (parser, plugin interface, runner, validator) and the CLI-recording plugin together. The internal three-layer seam ([demo-recording:DEC-002-three-layer-plugin-architecture]) is preserved, but the package is one.
+### 1. Ship `demo-recording` as a single capability
 
-**Defer the format/recording split** until a second, independent, *non-recording* execution backend actually recurs. The explicit split criterion: when a genuine second consumer registers a non-recording directive vocabulary against the Layer-2 interface and would ship its own plugin, *then* extract `executable-storyboards` (Layers 1 + 2) into its own capability and have both `recording` and the new consumer depend on it. Until that consumer exists, no split.
+Ship `demo-recording` as a single capability. It owns the generic storyboard format (parser, plugin interface, runner, validator) and the CLI-recording plugin together. The internal three-layer seam ([demo-recording:DEC-002-three-layer-plugin-architecture]) is preserved, but the package is one.
+
+### 2. Defer the format/recording split
+
+Defer the format/recording split until a second, independent, *non-recording* execution backend actually recurs. The explicit split criterion: when a genuine second consumer registers a non-recording directive vocabulary against the Layer-2 interface and would ship its own plugin, *then* extract `executable-storyboards` (Layers 1 + 2) into its own capability and have both `recording` and the new consumer depend on it. Until that consumer exists, no split.
 
 ## Rationale
 

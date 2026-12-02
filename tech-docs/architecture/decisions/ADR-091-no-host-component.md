@@ -4,6 +4,8 @@ title: project-kit ships no component for an agent host
 status: accepted
 date: 2026-11-10
 author: Aleš Kalfas <kalfas.ales@gmail.com>
+deferred-builds:
+  "8": "once a second agent host's setup for pkit is written by project-kit or brought to project-kit's tracker"
 ---
 
 ## Summary
