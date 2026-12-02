@@ -46,6 +46,14 @@ merge:
     PR adds to a record the base holds accepted. Refused too where the backbone
     gives no answer of a state or the open issues cannot be read in full
     (`_lib/change_claims`). No bypass clears it.
+  * The hold on a deferred build (DEC-087 point 5, `_lib.claim_closes`): an
+    open issue the PR closes that claims a deferred build is held for the
+    person unless an artefact marks each point it claims, at the PR's head or
+    at the default branch's tip. Each point held is shown, with its start and
+    the other open issues that claim it. The person goes ahead with
+    `--close-unmarked <point>` for each, or a yes at a terminal to the question,
+    which names them; a `--yes` without it, or a run off a terminal, was
+    authorised before the hold was shown, and is refused (exit 2).
   * CI-status gate (#498): the PR's `statusCheckRollup` must be green.
     A failing or still-pending check refuses the merge, naming the
     offending checks, unless `--bypass-ci "<reason>"` is supplied — a
@@ -141,7 +149,8 @@ Exit codes:
      PR someone else merged without a queue
   2  usage error (PR not found); the PR or its checks could not be read, which
      merges nothing (#1952); a run with no `--yes` and no terminal to ask at,
-     which merges nothing (#1760)
+     which merges nothing (#1760); a run held for a deferred build with no
+     go-ahead on it, which merges nothing
   3  gh failure: the merge failed or the queue could not be read; the PR left
      the merge queue without merging, or was taken out of it because its head
      moved; or a merge or an enqueue got no answer and was not seen made on
@@ -172,6 +181,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     bootstrap_gate,
     change_claims,
+    claim_closes,
     merge_queue,
     pr_merge,
     session_guard,
@@ -194,6 +204,7 @@ from _lib.membership import (
     resolve_capability_root,
     resolve_invoker_identity,
 )
+from _lib.pr_head import pull_request_source
 
 # The one closing-reference reader, shared with done-work, open-pr and
 # validate-pr, so every verb agrees on which issues a PR closes (#1086).
@@ -283,6 +294,7 @@ def main() -> int:
             "only on the person's yes at a terminal (DEC-072 point 3)."
         ),
     )
+    claim_closes.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -428,6 +440,11 @@ def main() -> int:
     if claims_stop is not None:
         return claims_stop
 
+    # The hold on a completed close of an issue that claims a deferred build
+    # (DEC-087 point 5): each point no artefact marks, at the head or at the
+    # default branch's tip, waits for the person's go-ahead, asked for below.
+    builds = _builds_held(args.pr_number, pr, closing_issues, capability_root, config)
+
     # CI-status gate (#498). A reviewer's APPROVED verdict is not evidence CI
     # passed — refuse to land a PR whose checks are red or still running. A
     # deliberate override goes through the dedicated --bypass-ci flag
@@ -513,6 +530,19 @@ def main() -> int:
             print(switch.refusal(named, f"pkit pm merge-pr {args.pr_number}"), file=sys.stderr)
             return 2
         print(switch.said())
+    # A deferred build a close is held for goes ahead only on the person's word
+    # once shown it: each point named with `--close-unmarked`, or a yes at the
+    # prompt below, which names them. A `--yes` without it was given before the
+    # hold was shown (DEC-087 point 5).
+    unmarked = builds.uncovered(args.close_unmarked)
+    if unmarked.held and (args.yes or not sys.stdin.isatty()):
+        closes = ", ".join(f"#{n}" for n in closing_issues)
+        refusal = unmarked.refusal(
+            f"merging {named}, which closes {closes} as completed,",
+            f"pkit pm merge-pr {args.pr_number} --yes",
+        )
+        print(f"\n{refusal}", file=sys.stderr)
+        return 2
     if not args.yes:
         if not sys.stdin.isatty():
             print(
@@ -528,6 +558,8 @@ def main() -> int:
             if queue.has_queue
             else f"Squash-merge {named} and delete the head branch?"
         )
+        if unmarked.held:
+            question = f"{question[:-1]}, though nothing shows {', '.join(unmarked.points)} built?"
         reply = input(f"{question} [y/N] ").strip().lower()
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
@@ -1068,6 +1100,39 @@ def _claims_gate(
     if gate.note is not None:
         print(gate.note)
     return None
+
+
+def _builds_held(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> claim_closes.Hold:
+    """The deferred builds the open issues this merge closes claim that no artefact
+    marks, asked at the PR's head, fetched where this clone lacks it, and at the
+    default branch's tip (DEC-087 point 5, `_lib.claim_closes`), each shown. An
+    issue that is closed already, or whose body cannot be read, asks nothing: the
+    checkbox gate refuses one it could not read."""
+    closing: list[claim_closes.Closing] = []
+    for number in closes:
+        issue = _gh_get_issue(number, config)
+        if issue is None or str(issue.get("state") or "").lower() == "closed":
+            continue
+        closing.append(claim_closes.Closing(number, str(issue.get("body") or "")))
+    if not claim_closes.claims(closing):
+        return claim_closes.Hold()
+    hold = claim_closes.find(
+        closing,
+        root=sync_switch.repo_root(capability_root),
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=str(pr.get("headRefOid") or "") or None,
+        source=pull_request_source(
+            str(pr.get("headRefName") or ""),
+            pr_number,
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        ),
+    )
+    for line in hold.lines():
+        print(f"  {line}")
+    return hold
 
 
 def _gh_get_pr(pr_number: int, config: dict) -> dict | None:
