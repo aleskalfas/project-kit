@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:54187f82c92e22c9422b538d4a700a7033c8ac8e54dc37ecd72736d1e4c3cf65
+# pkit-digest: sha256:40877b18dee8ddb6b627612358e85a3ca7b1a4bdfba4d68ec3f0b51935d7e9e7
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: software-engineer
@@ -27,6 +27,7 @@ reads:
   paths:
     - .pkit/capabilities/software-engineering/decisions/DEC-001-producer-agent-and-conventions-seam.md
     - .pkit/capabilities/software-engineering/decisions/DEC-004-skeleton-conventions-in-corpus.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md
     - .pkit/lifecycle/ownership.py
   patterns:
     - tech-docs/coding-conventions.md
@@ -71,6 +72,8 @@ On every task, **before writing code**:
 3. **Write the code**, applying the corpus.
 4. **Surface genuine judgment calls** rather than guessing. When a choice is genuinely ambiguous — a real design fork the corpus doesn't settle — name it and the trade-off; don't silently pick and bury it.
 5. **Self-check, then hand off to the reviewers** (below), committing only the paths your change touched ("Committing your change" below).
+
+**Where the project installs a language's checks,** run `pkit software-engineering check` on your change before you hand it off, among the checks the software-engineering rules have a builder run (RS-SWE-001), and mend each finding it fails on. Where it prints a line that extends a tool's configuration, or how to install a missing tool, write the line, and the project's configuration file and the tools' lock where the project has none, in your change, where the project reviews them ([software-engineering:DEC-005-floor-of-checks] point 9).
 
 ## When you build a walking skeleton
 

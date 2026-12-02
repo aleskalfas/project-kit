@@ -1,0 +1,15 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The capability is installable, and brings Python's checks to
+  software-engineering's floor (DEC-001, #3631). Its bundle, `python`, runs
+  ruff's lint and format on the `.py` and `.pyi` files a change touches, from
+  the project's own environment, with the settings the capability ships in
+  `settings/ruff.toml`. A project's ruff configuration extends them in one line,
+  which `pkit software-engineering check` prints where it is missing. Its
+  contribution to the floor's slot is marked mandatory, so it installs only
+  where the slot is provided, and needs the backbone this release ships, which
+  reads that mark. pyright and the counter of sizes come later (#3636, #3634).
