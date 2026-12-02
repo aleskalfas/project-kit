@@ -1549,7 +1549,7 @@ def test_an_open_prs_head_and_closes_are_what_the_waits_gate_reads(
         _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
     )
     assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
-    assert asked[0]["closes"][:1] == [42] and 43 in asked[0]["closes"]
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
     assert rc == 0 and moves == ["review"]
 
 
