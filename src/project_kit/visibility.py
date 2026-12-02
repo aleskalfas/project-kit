@@ -31,6 +31,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 import click
 
@@ -176,10 +177,10 @@ def _read_runtime_ignore_decl(package_yaml: Path) -> list[str]:
         data = YAML(typ="safe").load(package_yaml.read_text(encoding="utf-8")) or {}
     except Exception:
         return []
-    raw = data.get("runtime_ignore") if isinstance(data, dict) else None
+    raw = cast(dict[str, Any], data).get("runtime_ignore") if isinstance(data, dict) else None
     if not isinstance(raw, list):
         return []
-    patterns = (_entry_pattern(x) for x in raw)
+    patterns = (_entry_pattern(x) for x in cast(list[object], raw))
     return [pattern for pattern in patterns if pattern]
 
 
@@ -187,7 +188,7 @@ def _entry_pattern(entry: object) -> str:
     """The glob of a `runtime_ignore:` entry: the entry itself, or a mapping's
     `pattern` (ADR-009 point 7, refinement per ADR-113); "" for neither."""
     if isinstance(entry, dict):
-        entry = entry.get("pattern")
+        entry = cast(dict[str, object], entry).get("pattern")
     return entry.strip() if isinstance(entry, str) else ""
 
 
@@ -223,29 +224,40 @@ def cleanup_declarations(target_root: Path) -> CleanupDeclarations:
         if pkg is None:
             continue
         try:
-            data = YAML(typ="safe").load(pkg.read_text(encoding="utf-8")) or {}
+            loaded: object = YAML(typ="safe").load(pkg.read_text(encoding="utf-8")) or {}
         except Exception as exc:  # whatever stops the reading keeps the worktree
-            return CleanupDeclarations((), (), f"{entry.name}'s package metadata does not read: {exc}")
-        if not isinstance(data, dict):
+            return CleanupDeclarations(
+                (), (), f"{entry.name}'s package metadata does not read: {exc}"
+            )
+        if not isinstance(loaded, dict):
             return CleanupDeclarations((), (), f"{entry.name}'s package metadata is no mapping")
-        for item in data.get("runtime_ignore") or []:
+        data = cast(dict[str, object], loaded)
+        for item in _listed(data.get("runtime_ignore")):
             pattern = _entry_pattern(item)
-            how = item.get("cleanup", "park") if isinstance(item, dict) else "park"
-            if pattern and how in CLEANUP_DISPOSITIONS:
+            how = _field(item, "cleanup", "park")
+            if pattern and isinstance(how, str) and how in CLEANUP_DISPOSITIONS:
                 dispositions.append((pattern, how))
             elif pattern:
                 return CleanupDeclarations(
                     (), (), f"{entry.name} declares {pattern!r} with no cleanup it knows: {how!r}"
                 )
-        for item in data.get("rebuilt") or []:
-            folder = item.get("folder") if isinstance(item, dict) else None
-            holds = item.get("holds") if isinstance(item, dict) else None
+        for item in _listed(data.get("rebuilt")):
+            folder = _field(item, "folder", None)
+            holds = _field(item, "holds", None)
             if not isinstance(folder, str) or not isinstance(holds, list) or not holds:
                 return CleanupDeclarations(
                     (), (), f"{entry.name} declares a rebuilt folder it does not name fully"
                 )
-            rebuilt.append((folder, tuple(str(h) for h in holds)))
+            rebuilt.append((folder, tuple(str(h) for h in cast(list[object], holds))))
     return CleanupDeclarations(tuple(dispositions), tuple(rebuilt))
+
+
+def _listed(value: object) -> list[object]:
+    return cast(list[object], value) if isinstance(value, list) else []
+
+
+def _field(item: object, key: str, default: object) -> object:
+    return cast(dict[str, object], item).get(key, default) if isinstance(item, dict) else default
 
 
 @dataclass(frozen=True)
