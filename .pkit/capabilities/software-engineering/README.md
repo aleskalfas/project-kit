@@ -42,7 +42,11 @@ pkit:
 
 <a id="adopter-setup"></a>
 
-software-engineering has three aims ([software-engineering:DEC-003-purpose]). The code agents write follows a project's own conventions in every session. It grows in pieces of work, each landed working and tested ([software-engineering:DEC-006-development-process]). And it is reviewed, with its documentation, before it merges.
+software-engineering has three aims ([software-engineering:DEC-003-purpose]):
+
+- The code agents write follows a project's own conventions in every session.
+- It grows in pieces of work, each landed working and tested ([software-engineering:DEC-006-development-process]).
+- And it is reviewed, with its documentation, before it merges.
 
 Why it exists, and how people set it up and do its tasks, is in [software-engineering's guide](https://github.com/aleskalfas/project-kit/blob/latest/docs/capabilities/software-engineering/README.md).
 
@@ -137,7 +141,7 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **A test, or a reason.** Each test a change adds for a behaviour it adds or changes fails at the change's base on an assertion of the promised effect. A change to code with no such test gives a reason that holds (the record's points 5 and 6). The loaded rule `software-engineering:RS-SWE-002` asks the same of every session that changes the behaviour of a project's code ("Its operational rules" below).
 - **The review of the tests.** `code-reviewer` reads them against the criteria of the work the change closes, and blocks as the record's point 8 says ("The code-review panel" below).
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
-- **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
+- **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
 
 ## The code-review panel
 

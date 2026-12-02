@@ -32,6 +32,10 @@ pkit:
         - COR-013
         - COR-017
         - COR-031
+        - COR-050#3
+        - COR-051#4
+        - COR-066#1
+        - COR-066#3
 ---
 
 # UC-114 — Build a piece of work, from its short design to its landing

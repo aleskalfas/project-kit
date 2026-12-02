@@ -54,6 +54,7 @@ builds-on:
       - {id: TERM-authorisation, name: authorisation}
       - {id: TERM-bypass, name: bypass}
       - {id: TERM-feature, name: Feature}
+      - {id: TERM-foundation, name: foundation}
       - {id: TERM-issue, name: issue}
       - {id: TERM-merge-gate, name: merge gate}
       - {id: TERM-required-reviewer, name: required reviewer}
@@ -143,6 +144,12 @@ TERM-criterion:
         record:
           - software-engineering:DEC-006#1
           - project-management:DEC-007
+          - project-management:DEC-004
+          - project-management:DEC-006
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-exclusion:
   name: exclusion
   status: active
@@ -211,6 +218,13 @@ TERM-piece-of-work:
           - software-engineering:DEC-006#1
           - software-engineering:DEC-006#2
           - project-management:DEC-004
+          - project-management:DEC-006
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-real-path:
   name: real path
   status: active
@@ -224,6 +238,8 @@ TERM-real-path:
           - .pkit/capabilities/software-engineering/agents/code-reviewer.md
         record:
           - software-engineering:DEC-006#5
+          - COR-001
+          - COR-010
 TERM-short-design:
   name: short design
   status: active
@@ -236,6 +252,10 @@ TERM-short-design:
           - .pkit/capabilities/software-engineering/agents/software-engineer.md
         record:
           - software-engineering:DEC-006#4
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-walking-skeleton:
   name: walking skeleton
   status: active
@@ -303,6 +323,7 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
   - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
   - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
+  - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
   - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
   - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
   - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
