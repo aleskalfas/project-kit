@@ -58,6 +58,20 @@ builds-on:
       - {id: TERM-required-reviewer, name: required reviewer}
       - {id: TERM-task, name: Task}
       - {id: TERM-verdict, name: verdict}
+TERM-code-checks:
+  name: code checks
+  status: active
+  definition: "set of tool runs on the files a change touches, which fail the change on what the tools report"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/scripts/check.py
+          - .pkit/capabilities/software-engineering/schemas/code-checks-bundles.schema.json
+        record:
+          - software-engineering:DEC-005#2
+          - software-engineering:DEC-005#3
+          - software-engineering:DEC-005#6
 TERM-code-review-panel:
   name: code-review panel
   status: active
@@ -111,6 +125,15 @@ TERM-conventions-corpus:
           - ADR-013
           - COR-001
           - COR-010
+TERM-exclusion:
+  name: exclusion
+  status: active
+  definition: "path a project leaves out of the code checks, with its reason, which the code checks report on each run"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - software-engineering:DEC-005#8
 TERM-hand-off:
   name: hand-off
   status: active
@@ -126,6 +149,29 @@ TERM-hand-off:
           - COR-009#1
           - COR-009#5
           - COR-050#6
+TERM-languages-checks:
+  name: language's checks
+  status: active
+  definition: "bundle of tools, settings and numbers for one kind of source file, such as Python files, brought by a capability of its own"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering-python/scripts/**
+          - .pkit/capabilities/software-engineering-python/settings/**
+        record:
+          - software-engineering:DEC-005#4
+          - software-engineering:DEC-005#9
+TERM-loosening:
+  name: loosening
+  status: active
+  definition: "change a project makes to a language's checks that lets through code they would fail, which the code checks report with its reason"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - software-engineering:DEC-005#8
+          - software-engineering:DEC-005#10
 TERM-walking-skeleton:
   name: walking skeleton
   status: active
@@ -198,6 +244,15 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
   - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
 
+## TERM-code-checks — code checks
+
+**Example:** a change adds `src/report.py` with an import it never uses. The code checks run Python's checks on the file, and fail the change on ruff's finding.
+
+**Distinctions:**
+
+- **A project's fast checks:** the checks a project names for a builder to run, such as a linter it set up itself. The code checks are software-engineering's, and run what the installed capabilities bring ([RS-SWE-001](../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)).
+- **The code-review panel:** reviewer agents that judge what no tool decides. They repeat no finding the code checks report ([software-engineering DEC-002 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
+
 ## TERM-code-review-panel — code-review panel
 
 **Example:** a pull request whose diff changes a script needs the approval of the whole code-review panel. One that changes only documents, and closes an issue with a `type`, needs the `docs-reviewer` alone.
@@ -217,6 +272,15 @@ The words of the domain and what each means. A term's id is stable, and its name
 - **The methodology's conventions:** conventional commits, branch names and the no-shared-files invariant, which bind every project. The `convention-compliance-reviewer` checks them, and never reads the corpus ([software-engineering DEC-001 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-001-producer-agent-and-conventions-seam.md#4-producer--checker-boundary)).
 - **The reviewers' knowledge:** what each code-review agent knows of any project. The project's own rules come from the corpus alone ([software-engineering DEC-002 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 
+## TERM-exclusion — exclusion
+
+**Example:** a project keeps a deliberately broken Python file as a test's input. It leaves the file out of the code checks, with the reason that the test needs it broken.
+
+**Distinctions:**
+
+- **A file no language's checks cover:** a touched file of a language no installed capability brings, such as a `README.md`. The code checks report it on each run, and the project wrote no exclusion for it ([DEC-005 point 6](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)).
+- **A loosening:** it lowers what the checks hold a file to, and the file is still checked.
+
 ## TERM-hand-off — hand-off
 
 **Example:** the `software-engineer` agent's hand-off says that the change wrote answers. The hand-off also names, for the developer to decide, a revalidation of a document the change check did not ask about.
@@ -225,6 +289,23 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **A process's hand-off:** the point where one process's subject passes to another process. A connection may declare that point checkable ([COR-042](../../../.pkit/decisions/core/COR-042-process-health.md)). A process's hand-off is no report to a person.
 - **The pull request's description:** what the change's author writes for its reviewers and for the merge authoriser. A hand-off goes to the person the agent works for.
+
+## TERM-languages-checks — language's checks
+
+**Example:** `software-engineering-python` brings ruff and its settings for Python. A project that writes Python installs it beside software-engineering ([DEC-005 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)).
+
+**Distinctions:**
+
+- **A project's own check:** a script the project keeps and names among the entries of the code checks. It runs beside a language's checks, and ships no settings.
+
+## TERM-loosening — loosening
+
+**Example:** a project raises the size a file may reach, or turns off a rule of ruff's that the language's settings turn on. Each needs its reason, and the code checks report it ([DEC-005 point 10](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#10-the-project-owns-the-numbers-and-the-check-reads-the-settings-in-force)).
+
+**Distinctions:**
+
+- **A tightening:** a stricter number, or a rule the project adds. It asks for no reason.
+- **An exception:** it lets one line through, with its reason, and loosens nothing else ([DEC-005 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#8-exclusions-exceptions-and-loosenings-carry-their-reason-and-the-check-reports-them)).
 
 ## TERM-walking-skeleton — walking skeleton
 

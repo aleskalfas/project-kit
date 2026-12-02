@@ -18,6 +18,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/review_opt_outs.py
       record:
         - software-engineering:DEC-002
+        - software-engineering:DEC-002#4
+        - software-engineering:DEC-005
         - software-engineering:DEC-003
         - project-management:DEC-027
         - project-management:DEC-028
@@ -90,6 +92,7 @@ pkit:
 - **1a.** A reviewer cannot fetch the pull request, or read its diff. Its verdict requests changes and says why, since it cannot approve what it cannot read ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md) and `code-reviewer.md`). The path goes on at step 6.
 - **1b.** The pull request changes more than 300 files, so `gh pr diff` refuses its diff. The reviewer reads the same diff from the local checkout, and the path goes on at step 2 (`code-reviewer.md`).
 - **2a.** The project names no conventions corpus, or the corpus is empty or silent on a choice. The reviewer says so, and judges by the knowledge its definition carries. It blocks on no standard the corpus lacks, and the path goes on at step 3.
+- **2b.** The project installed a capability for the change's language, such as `software-engineering-python`, so the code checks run on the change ([software-engineering DEC-005](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md)). No reviewer repeats a finding they report, such as a linter's ([DEC-002 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)). Each judges what they do not hold, such as a loosening and its reason, or a short function that does two things. The path goes on at step 3.
 - **5a.** The reviewer finds a defect that the change did not introduce, expose, move, copy or widen, and the change claims nothing about it. The reviewer tags it `[advisory] (pre-existing: <reason>)`, the reason saying why no claim of the change is false ([software-engineering DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent)).
 - **5b.** The change claims to fix or guard against such a defect, in the pull request's title or body, or in text its diff adds. Where the defect survives in the reviewer's remit, the claim is false, so the finding is a `[block]` ([DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent)). It names the claim and the surviving defect.
 - **6a.** A verdict requests changes. The developer, or the agent making the change for them, fixes each `[block]` finding, as [UC-001](../010-build/UC-001-build-under-conventions.md) describes in its step 7. The reviewers judge the new head, as `project-management:UC-062` describes, and the path rejoins at step 1.
