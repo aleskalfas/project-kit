@@ -39,6 +39,7 @@ pkit:
         - "software-engineering:DEC-005#9"
         - "software-engineering:DEC-005#10"
         - "software-engineering:DEC-002#4"
+        - "project-management:DEC-089"
         - COR-052#8
         - ADR-111
         - COR-070#2
@@ -130,7 +131,7 @@ pkit:
 
 ## Open for the design
 
-- **Requiring the checks.** A project could require the code checks to pass before a change merges. Where nothing requires them, project-management would warn at the merge. A project-management record decides that (#3632).
+- **Requiring the checks.** A project could require the code checks to pass before a change merges, in its own gate. project-management's landing command warns at the merge with what the code checks find failing, whether or not the project's gate requires them. The warning slows the merge and never refuses it ([project-management DEC-089](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md)). Where the gate does not require the checks, nothing holds a merge on them.
 
 ## Sources
 

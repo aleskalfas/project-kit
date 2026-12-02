@@ -15,7 +15,7 @@ pkit:
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
+      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", "project-management:DEC-089"]
       artefact:
         - RS-SWE-001
         - .pkit/agents/README.md#adopter-overlay
@@ -251,6 +251,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
 - **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
 - **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
+- **The floor at the landing.** project-management's `land-work` runs the floor's check on the change it lands, and warns of what fails ([The floor at the landing](#the-floor-at-the-landing), below).
 - **The panel and the floor.** No reviewer of the panel repeats a finding the floor's check reports. The panel judges the exceptions, exclusions and loosenings a change makes, and design the floor does not hold ([software-engineering:DEC-002-code-review-panel] point 4).
 
 ### `pkit software-engineering check`
@@ -279,6 +280,17 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 `pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. A warning never fails validation.
 
+### The floor at the landing
+
+project-management's landing command, `land-work`, warns at the merge with the floor's failing findings ([software-engineering:DEC-005-floor-of-checks] point 2, [project-management:DEC-089-landing-checks-slot]). It does so whether or not the project's gate requires the check. The warning slows the merge and never refuses it. Where the gate does not require the floor, nothing holds a merge on it.
+
+- **The entry.** The capability fills `pkit::work-tracking:landing-checks`, project-management's point for checks at the landing, with one entry, `software-engineering.floor`, named "the floor of checks". Its command is `pkit software-engineering landing-check`, under a bound of 900 seconds.
+- **What the command does.** It reads `{"base": <commit>, "head": <commit>}` on standard input, the base's tip and the pull request's head. It runs the floor's check on the head as a commit against that tip, as `check --base <tip> --head <head>` does. It prints `{"findings": [...]}`, each of the floor's findings in the point's form, the bundle as the finding's `part`. It exits 0 whenever it ran the check, whatever it found, and exits 2 on input it cannot read.
+- **Where it runs.** In the tree `land-work` runs in, with the bundles and the tools installed there, never a checkout of the head. A bundle a change adds or edits runs only from a tree that holds it.
+- **A longer bound.** The entry's bound holds the check and each bundle's runs inside it. A project that installs more languages, or lengthens a bundle's bound, lengthens the entry's under `landing_checks.bounds.software-engineering.floor` in project-management's project configuration.
+- **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
+- **Until the comparison with the base is built,** every finding on a touched file is `new`, so the warning shows each ("Not built yet" below).
+
 ### Not built yet
 
 > [!WARNING]
@@ -304,6 +316,7 @@ Cite a decision of this capability by its filename stem, in its own content and 
 ## Dependencies
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
+- **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
 - **The reviewer stack** (COR-024). `critic`, `architect` and `convention-compliance-reviewer` check the producer's work, and `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All four ship in the core, with no install of their own.
 - **Conventions content** is out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).
