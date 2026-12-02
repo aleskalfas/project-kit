@@ -395,7 +395,7 @@ The figure draws its caption only when the content gives one:
     width: "=body.width"
 ```
 
-A text part may show a fact of the export it is drawn for, where it would show a field. It names the fact by `fact`, in place of `content`:
+A text part may show a fact of the export it is drawn for, or the number of the page it lies on, where it would show a field. It names the fact by `fact`, in place of `content`:
 
 ```yaml
   line:
@@ -403,7 +403,7 @@ A text part may show a fact of the export it is drawn for, where it would show a
     width: "=:width"
 ```
 
-- **`fact`** takes `version`, the version's number, `date`, its date, `language`, or `state`, the piece's state. It takes no switch.
+- **`fact`** takes `version`, the version's number, `date`, its date, `language`, `state`, the piece's state, or `page`, the number of the page it lies on. It takes no switch.
 - **One of the two.** A text part names `content` or `fact`, never both and never neither.
 - **A fact's text** is one run, in the role `style` names. It takes no run styles.
 - **What a scene shows for each fact** is in [The facts of an export](#the-facts-of-an-export).
@@ -559,6 +559,15 @@ layouts:
         x: "=margin"
         y: "=title.bottom + @space.2"
         width: "=:width - 2 * margin"
+```
+
+The slide's drawing closes each slide's foot with the slide's number, at the right end of its last line, the margin at the page's foot below it ([The foundations](files.md#the-foundations)). A text part shows it by `fact: page` ([Parts](#parts)), so no slide's content writes it. The footer and the documents stop a large space before it, and on a slide with neither the picture's room ends a large space above it. The cover's drawing shows none, and the cover still counts as page 1 ([The facts of an export](#the-facts-of-an-export)):
+
+```yaml
+      number:
+        text: {fact: page, style: type.body, fill: text-secondary}
+        x: "=:width - margin - number.width"
+        y: "=:height - end-margin - number.height"
 ```
 
 - **The top draws nothing around its pages.** It has no `parts` of its own. Each page is a page of its own, drawn by its layout's drawing at the top's origin. The top is not a page.
@@ -949,6 +958,7 @@ A component may show the facts of its export ([Parts](#parts)). A scene takes th
 
 - **`language` and `state`** come from the piece's files. A scene shows them as the files hold them, such as `en` and `draft`.
 - **`version` and `date`** come from no file. A scene shows what the command that computes it fills them with.
+- **`page`** comes from the files too: the order of the scene's pages. It is the number of the page the text lies on, its place among the scene's `pages`, from 1, the first page counted whether or not it shows a number. So a deck's first slide after its cover shows 2, the number a PDF viewer gives its page, and a reordered deck shows each page's new place. A text in a component placed inside a page shows that page's number. A text that lies on no page, as a part of a top whose slot holds its pages, is not drawn. It takes no stand-in, so the check, a preview and an export measure and show the same text, and an export never stops on it.
 
 Each fact takes one form in every language. A *stand-in* is a fixed text for a fact that no file holds. Each stand-in is wide enough that a usual real value fits:
 
@@ -1046,7 +1056,7 @@ Every element carries its *trace*, an id that comes from the path of instances, 
 Each drawn property names its source in `sources`:
 
 - **`content:<field path>`:** a field of the content, such as `content:body.steps[plan].head`. The path names the keys the content file writes, joined by `.`, an item of a list as `[<id>]`, or as `#<place>` from 1 where it has no id. It names the list field, where a trace id names the `repeat` part. Under a `use` part that passes a field on under another name, at any depth, it keeps the name the content file writes. A value an item takes from its list's component field names that field, such as `content:body.kind.tone`. A run of a list of runs is named by its place among its field's runs, as an item with no id: `content:body.say#2`. The run's style comes from `<its source>.style` where it names one, and its family from `<its source>.concept`.
-- **`fact:<word>`:** a fact of the export a text shows, such as `fact:version`, whether a stand-in or real text fills it ([The facts of an export](#the-facts-of-an-export)).
+- **`fact:<word>`:** a fact a text shows, such as `fact:version`, whether a stand-in or real text fills it, or `fact:page`, the number of the page it lies on ([The facts of an export](#the-facts-of-an-export)).
 - **`option:<name>`:** a value a switch on that option chose.
 - **`size:<axis>`:** a value a switch on that size axis chose, such as `size:device`.
 - **`:as`:** a value a switch on `:as` chose, by whether its instance is a page ([Switches](#switches)). It is a kind of its own, and names neither value.

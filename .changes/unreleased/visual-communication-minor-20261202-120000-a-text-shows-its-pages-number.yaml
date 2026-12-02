@@ -1,0 +1,15 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A text part may show the number of the page it lies on, by `fact: page`: its place
+  among the piece's pages, from 1, the first page counted. The engine fills it from the
+  order of the pages, so it takes no stand-in, a reordered piece shows each page's new
+  place, and the check, a preview and an export show the same text. Its source is
+  `fact:page`, and the SVG, HTML and PDF renderers draw it as any text (#3677). The
+  foundations' deck, in their version being built, 1.2.0, shows each slide's number at
+  the right end of its foot's last line, the footer and the documents stopping a large
+  space before it; a slide with neither has the number as its foot, so its picture's
+  room ends a large space above it. The cover shows none, and counts as page 1, so the
+  first slide after it shows 2. Their released versions are unchanged.
