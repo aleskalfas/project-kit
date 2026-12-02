@@ -1,0 +1,22 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  `pkit software-engineering check` runs the floor of checks on a change
+  (DEC-005, #3631). It finds the files the change touches against its base, runs
+  each bundle installed in the new slot `pkit::code-checks:bundles` on the ones
+  it covers, through `pkit connections run`, and fails on a finding. It reports
+  a touched file no bundle covers, and fails on a missing tool, naming how to
+  install it, on a bundle that gives no answer, and on settings in force that
+  fall short of a bundle's, printing the line that extends them. `--head` checks
+  a commit, `--json` prints one document. software-engineering now provides the
+  role `pkit::code-checks`, and its validator `software-engineering:settings`
+  warns where no configuration extends a bundle's settings. A project may add a
+  check of its own to the slot, with an id that starts with `project.`. The
+  code-review panel no longer repeats a finding the check reports, and the
+  software-engineer runs it while it builds. Until the comparison with the base
+  ships (#3634), the check fails on every finding in a touched file. It runs
+  bundles through `pkit connections run`, which the backbone this release ships
+  brings, so the capability needs that backbone.

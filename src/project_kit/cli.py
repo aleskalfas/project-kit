@@ -6018,7 +6018,7 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     default=False,
     help="Proceed when a capability this upgrade moves would fall outside the range a "
     "capability that does not move declares for it (COR-030), or leave that "
-    "capability's mandatory process connection unmet (COR-053 point 6). It overrides "
+    "capability's mandatory connection unmet (COR-053 point 6). It overrides "
     "those two warnings and nothing else. A pinned project's upgrade passes it to the "
     "newer release it hands over to. Per ADR-065 points 6 and 9.",
 )
@@ -6298,7 +6298,7 @@ def visibility_untrack(dry_run: bool) -> None:
     default=False,
     help="Proceed even when upgrading this capability would desync an installed "
     "dependent's declared version range (COR-030) or leave another capability's "
-    "mandatory process connection unmet (COR-053 point 6). Mirrors the uninstall "
+    "mandatory connection unmet (COR-053 point 6). Mirrors the uninstall "
     "--force shape; use when cascade-upgrading dependents manually.",
 )
 @click.option(
@@ -6439,7 +6439,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             f"unsatisfied dependencies:\n" + "\n".join(lines) + "\n"
             "Install or upgrade the required capabilities first, then retry."
         )
-    # The same direction for its mandatory process connections (COR-053 point 6):
+    # The same direction for its mandatory connections (COR-053 point 6):
     # the new version's generated `depends-on` against the wiring it would leave.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -6457,7 +6457,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         moving="the new version",
         force=force,
     )
-    # The same direction for mandatory process connections aimed at this
+    # The same direction for mandatory connections aimed at this
     # capability (COR-053 point 6): warn, naming each, and proceed under --force.
     _warn_mandatory_counterparts(
         target_root,
@@ -8926,7 +8926,7 @@ def _install_from(
         force=force,
     )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6). Refuse when an
+    # Pre-flight: mandatory connections (COR-053 point 6). Refuse when an
     # upstream the capability marks mandatory is missing or incompatible.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -9459,7 +9459,7 @@ def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
             force=force,
         )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6), as install.
+    # Pre-flight: mandatory connections (COR-053 point 6), as install.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
     if adopt_in_place:
@@ -9717,7 +9717,7 @@ def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySo
 def _refuse_unmet_mandatory_upstreams(
     target_root: Path, capability_source: CapabilitySource
 ) -> None:
-    """Refuse the capability carrying a mandatory process connection its upstream
+    """Refuse the capability carrying a mandatory connection its upstream
     would not meet — missing, or at another interface version (COR-053 point 6).
 
     The carrier's side of COR-030's direction split, shared by `install`,
@@ -9732,7 +9732,7 @@ def _refuse_unmet_mandatory_upstreams(
         return
     raise click.ClickException(
         f"capability {capability_source.name!r} v{capability_source.package.version} has "
-        f"{len(unmet)} unmet mandatory process connection(s):\n"
+        f"{len(unmet)} unmet mandatory connection(s):\n"
         + "\n".join(_mandatory_line(u, carrier=False) for u in unmet)
         + "\nInstall or upgrade the upstream first, then retry (COR-053 point 6)."
     )
@@ -9778,7 +9778,7 @@ def _warn_mandatory_counterparts(
     replacement: CapabilitySource | None = None,
 ) -> None:
     """Warn, naming each counterpart, when uninstalling `name` — or upgrading it to
-    `replacement` — would leave another capability's mandatory process connection
+    `replacement` — would leave another capability's mandatory connection
     unmet; proceed only under `--force` (COR-053 point 6).
 
     The targeted side of COR-030's direction split: never a hard block, since a
@@ -9793,15 +9793,13 @@ def _warn_mandatory_counterparts(
     header = f"Warning (--force): {action} leaves" if force else f"Warning: {action} would leave"
     click.echo(
         "\n  "
-        + cli_render.style(
-            "strong", f"{header} {len(broken)} mandatory process connection(s) unmet:"
-        )
+        + cli_render.style("strong", f"{header} {len(broken)} mandatory connection(s) unmet:")
     )
     for counterpart in broken:
         click.echo(_mandatory_line(counterpart, carrier=True))
     if not force:
         raise click.ClickException(
-            f"refusing to {verb}: another capability's mandatory process connection "
+            f"refusing to {verb}: another capability's mandatory connection "
             "would be left unmet.\nUninstall or upgrade the dependent capabilities first, "
             "or pass --force to proceed anyway (the deadlock-free override, COR-053 point 6)."
         )
@@ -9809,10 +9807,11 @@ def _warn_mandatory_counterparts(
 
 
 def _mandatory_line(unmet: MandatoryUpstream, *, carrier: bool) -> str:
-    """One unmet mark: the upstream, why it is not met, and the mark's reason —
+    """One unmet mark: its target, why it is not met, and the mark's reason —
     prefixed by the capability carrying it when that is not the one operated on."""
-    who = f"{unmet.capability!r} depends on " if carrier else ""
-    return f"    - {who}{unmet.process!r}: {unmet.problem} (mandatory: {unmet.reason})"
+    link = "contributes to" if unmet.contributes else "depends on"
+    who = f"{unmet.capability!r} {link} " if carrier else ""
+    return f"    - {who}{unmet.target!r}: {unmet.problem} (mandatory: {unmet.reason})"
 
 
 def _find_desynced_dependents(
@@ -9917,7 +9916,7 @@ def _gate_desynced_dependents(
     default=False,
     help="Override the safety checks; remove even if references exist, other "
     "installed capabilities declare a required dependency on this one (COR-030), or a "
-    "mandatory process connection would be left unmet (COR-053 point 6).",
+    "mandatory connection would be left unmet (COR-053 point 6).",
 )
 @click.option(
     "--purge",

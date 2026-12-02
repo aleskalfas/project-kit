@@ -9,6 +9,7 @@ reads:
     - COR-026
   paths:
     - .pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md
     - .pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md
     - .pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md
   patterns:
@@ -42,6 +43,10 @@ Correctness bugs with no security dimension are the `code-reviewer`'s remit, and
 This body carries only **universal** security knowledge — the defect classes above are language- and project-agnostic. Project-specific security rules (an approved-crypto list, the sanctioned secret store, the dependency-pinning policy, an allowed-subprocess list) are **not** baked here. Read them from the overlay-resolved **`<project-conventions>`** corpus — the `<project-conventions>` overlay category ([COR-013]) — and apply them as review criteria on top of the universal remit.
 
 **Tolerate an empty or absent corpus.** If `<project-conventions>` is absent, empty, or silent, say so plainly ("no project security conventions found for X; reviewing as a careful generalist") and fall back to the universal knowledge above. Never invent a project-specific rule to block on, and never fail because the corpus is thin. Keeping the split this way keeps a later generation-side sharing non-breaking ([software-engineering:DEC-002-code-review-panel] point 4).
+
+## What the floor's check holds
+
+Where the project runs the floor of checks, `pkit software-engineering check` ([software-engineering:DEC-005-floor-of-checks]), it runs each installed language's tools on the files the change touches and fails the change on what they report. **Do not repeat a finding it reports**, such as a linter's or a formatter's on a file a bundle covers, as a finding of yours, blocking or advisory ([software-engineering:DEC-002-code-review-panel] point 4). The check holds it. To see what it reports, run it with `--head <the head commit>`, which copies that commit into the agent workspace and changes nothing else. Judge instead what the check does not hold: an exception, exclusion or loosening the change makes to the floor that silences a security finding, and whether its reason holds, and every defect class above no tool of the floor decides.
 
 ## Block only on real vulnerabilities
 
