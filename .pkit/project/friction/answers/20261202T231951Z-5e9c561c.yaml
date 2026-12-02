@@ -188,9 +188,9 @@ answers:
       - 20261202T161440Z-10e32aab.yaml
       - 20261202T163859Z-c3341483.yaml
     revalidated:
-      at: 2026-12-02T22:18:15Z
+      at: 2026-12-02T23:19:51Z
       outcome: unchanged
-      unchanged-because: This change only puts project-management's DEC-025 in numbered points, names its builds of lanes and of the typed line as deferred builds, and has DEC-085 name the typed line's build as taken up; every choice the two records make stands, so the README's account of readiness, waits and claims still holds.
+      unchanged-because: This change only puts project-management's DEC-025 in numbered points and names its build of lanes as a deferred build, whose start names the record's open questions on lanes; every choice the record makes stands, so the README's account of readiness, waits and the shared pool holds as written.
   - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md
     read:
       - 20261029T002130Z-82af462f.yaml
@@ -268,6 +268,6 @@ answers:
       - 20261201T084718Z-22c74224.yaml
       - 20261202T104544Z-96e89ba6.yaml
     revalidated:
-      at: 2026-12-02T22:18:19Z
+      at: 2026-12-02T23:19:57Z
       outcome: unchanged
-      unchanged-because: DEC-025 is only put in numbered points here, with its builds of lanes and of the typed line named as deferred builds and the second taken up by DEC-085; it still reckons readiness once through the shared pool and leaves lanes unbuilt, so taking the next ready Task reads as the use case says.
+      unchanged-because: DEC-025 is only put in numbered points here, with its build of lanes named as a deferred build; it still reckons readiness once through the shared pool and leaves lanes unbuilt, so taking the next ready Task reads as the use case tells it.
