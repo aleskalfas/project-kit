@@ -191,19 +191,20 @@ layouts:
         x: "=margin"
         y: "=title.bottom + @space.2"
         width: "=:width - 2 * margin"
-      # The visual takes the height between the lead and the limit, or the foot, the footer
-      # and the documents, so a visual that asks for more is reported. A large space stands
-      # above the limit and above the foot only where each is drawn: a part drawn holds a
-      # line of text, taller than the smallest space, and one not drawn has no height. So
-      # the visual reaches down to the limit, the foot or the margin, one large space above
-      # it.
+      # The visual takes the height between the lead and the limit, or the foot, so a visual
+      # that asks for more is reported. A large space stands above the limit only where it
+      # is drawn: a part drawn holds a line of text, taller than the smallest space, and one
+      # not drawn has no height. So the visual reaches down to the limit or the foot, one
+      # large space above it.
       visual:
         slot: visual
         x: "=margin"
         y: "=lead.bottom + @space.4"
         width: "=:width - 2 * margin"
         height: "=limit.y - min(limit.height, @space.1) / @space.1 * @space.4 - visual.y"
-      # The limit stands above the foot, a bar of the accent at its side.
+      # The limit stands above the foot, one large space above its top, a bar of the accent
+      # at its side. The foot always holds the slide's number, so its top is the footer's,
+      # or, where the footer stands lower, the number's.
       limit-bar:
         when: limit
         box: {fill: accent}
@@ -215,16 +216,26 @@ layouts:
         when: limit
         text: {content: limit, style: type.body, fill: text-primary}
         x: "=margin + @space.1 + @space.3"
-        y: "=footer.y - min(footer.height + documents.height, @space.1) / @space.1 * @space.4 - limit.height"
+        y: "=min(footer.y, number.y) - @space.4 - limit.height"
         width: "=:width - 2 * margin - @space.1 - @space.3"
+      # The slide's number: its place among the deck's pages, from 1, the cover the first,
+      # so it is the number a PDF viewer gives the page. The engine fills it, so no slide's
+      # content writes it, and a reordered deck shows each slide's new place. The cover
+      # draws none.
+      number:
+        text: {fact: page, style: type.body, fill: text-secondary}
+        x: "=:width - margin - number.width"
+        y: "=:height - end-margin - number.height"
       # The foot closes the slide, the margin at the slide's foot below it: the footer, and
-      # under it the documents, a small space between the two where both are drawn.
+      # under it the documents, a small space between the two where both are drawn, and the
+      # slide's number at the right end of its last line. The footer and the documents stop
+      # a large space before the number, so neither runs under it.
       footer:
         when: footer
         text: {content: footer, style: type.body, fill: text-secondary}
         x: "=margin"
         y: "=documents.y - min(footer.height, documents.height, @space.1) / @space.1 * @space.2 - footer.height"
-        width: "=:width - 2 * margin"
+        width: "=:width - 2 * margin - number.width - @space.4"
       # The documents the slide's claim rests on, a path to a line, set apart from the
       # slide's words in the type of code. Drawn last, they read last.
       documents:
@@ -232,4 +243,4 @@ layouts:
         text: {content: documents, style: type.code, fill: text-secondary}
         x: "=margin"
         y: "=:height - end-margin - documents.height"
-        width: "=:width - 2 * margin"
+        width: "=:width - 2 * margin - number.width - @space.4"

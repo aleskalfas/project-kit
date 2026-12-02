@@ -264,8 +264,12 @@ def test_a_page_stands_by_its_margins_at_its_sides_and_its_ends(
         assert (visual[0], visual[2]) == (SIDE, WIDTH - 2 * SIDE), page
     for page in ("claim", "limited"):
         assert bottom(at(found, page, "footer")) == HEIGHT - ends, page
-    # With no limit and no foot, the picture reaches down to the margin at the slide's foot.
-    assert bottom(at(found, "bare", "visual")) == HEIGHT - ends
+    # Every slide's number closes its foot, the margin at the slide's foot below it. With no
+    # limit, no footer and no documents, the picture reaches down to one large space above
+    # the number.
+    for page in ("claim", "limited", "bare"):
+        assert bottom(at(found, page, "number")) == HEIGHT - ends, page
+    assert bottom(at(found, "bare", "visual")) == round(at(found, "bare", "number")[1] - 32, 6)
     # The cover's link stands at its foot, its title a third of the way down, and its rule
     # as long as the side margin.
     assert bottom(at(found, "cover", "link")) == HEIGHT - ends
