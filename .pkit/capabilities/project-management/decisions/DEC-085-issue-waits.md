@@ -4,8 +4,6 @@ title: An issue's waits are the tracker's blocked-by links, or typed lines where
 status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
-takes-up:
-  - "project-management:DEC-025#8"
 ---
 
 **In plain terms:** an issue *waits* on another when it is not to start until the other's work has landed. Today the capability reads every issue number in an issue's `## Dependencies` section as such a wait. So a line that names the issue's own EPIC, or an issue that waits on this one, holds the issue back for good. This record has each wait recorded in a form a command reads without guessing:

@@ -5,8 +5,7 @@ status: accepted
 date: 2026-05-27
 author: Ales Kalfas
 deferred-builds:
-  "7": "once lived parallel work answers the open questions on lanes, how often two Tasks still collide on code among them"
-  "8": "once lived evidence shows where dependencies read from prose break, and answers the open questions on the typed line"
+  "7": "once lived parallel work answers open questions 1, 2, 3, 5, 9 and 11, on lanes"
 ---
 
 **In plain terms:** two issues cannot be worked on at once for one of two reasons. They touch the same code, or one needs the other's outcome. This record keeps the two conflicts apart, gives each a mechanism of its own, and never makes a workstream carry either. Which work is ready in sequence is read from what each issue waits on, through the shared pool of [project-management:DEC-059-topology-of-seats] point 7 in a project with a topology, or through each seat's pools where the topology declares pools of workers ([project-management:DEC-061-pools-of-workers]). An issue records each wait as the tracker's own blocked-by link, or as a typed line where the project selects it, and one reader reads both. Until a project turns on the checks of DEC-085, readiness is read from each issue's `## Dependencies` section instead (refinement per [project-management:DEC-085-issue-waits]). Lanes, each a lock on one area of the code, are named here, and are built once lived evidence answers the open questions below.
@@ -108,11 +107,7 @@ Workstreams ship eight lifecycle scripts (add / rename / merge / split / edit / 
 
 ### 7. Lanes are built once lived parallel work answers their open questions
 
-Lanes, with their label series, their catalog and their lifecycle (points 1, 2, 3 and 6), are built once lived parallel work answers the open questions below on lanes, how often two Tasks still collide on code among them. A record of their own builds them, and settles the starting design this record gives them. The building waits because those questions are evidence-shaped, and cannot be settled from first principles alone ([COR-007]). Until then, adopters keep the manual discipline, and its field notes are the evidence the build reads.
-
-### 8. The typed `Blocked by:` line is built once lived evidence answers its open questions
-
-The typed `Blocked by:` line, a form of each dependency that a command reads without guessing, is built once lived evidence shows where dependencies read from prose break, and answers the open questions on the line (questions 4 and 10). A record of its own builds it, and settles the starting design. The building waits for the reason lanes wait: those questions are evidence-shaped ([COR-007]). Waits had their evidence first, as open question 10 says, and [project-management:DEC-085-issue-waits] is the record that builds them, deciding what point 4 gives (refinement per DEC-085).
+Lanes, with their label series, their catalog and their lifecycle (points 1, 2, 3 and 6), are built once lived parallel work answers open questions 1, 2, 3, 5, 9 and 11, on lanes. A record of their own builds them, and settles the starting design this record gives them. The building waits because those questions are evidence-shaped, and cannot be settled from first principles alone ([COR-007]). Until then, adopters keep the manual discipline, and its field notes are the evidence the build reads.
 
 ## Open questions — evidence sought
 
