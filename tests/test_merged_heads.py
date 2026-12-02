@@ -58,7 +58,9 @@ def test_a_record_is_deleted_only_while_it_names_the_head(repo: GitRepo) -> None
     assert merged_heads.read(repo.root) == {}
 
 
-def _deletion(repo: GitRepo, monkeypatch: pytest.MonkeyPatch, **fields: Any) -> landing.BranchDeletion:
+def _deletion(
+    repo: GitRepo, monkeypatch: pytest.MonkeyPatch, **fields: Any
+) -> landing.BranchDeletion:
     host = fake.HostingService(head_oid=repo.head(), **fields)
     host.refs[host.head_ref] = repo.head()
     monkeypatch.setattr(landing, "gh_runner", lambda cwd: host)

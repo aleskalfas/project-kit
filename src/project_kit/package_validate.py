@@ -512,7 +512,10 @@ def _repository_findings(
             for index, value in enumerate(values):
                 where = f"/{key}/{index}"
                 if key == "runtime_ignore" and isinstance(value, Mapping):
-                    value, where = cast("Mapping[str, Any]", value).get("pattern"), where + "/pattern"
+                    value, where = (
+                        cast("Mapping[str, Any]", value).get("pattern"),
+                        where + "/pattern",
+                    )
                 _check_relative(findings, where, value, "a repository-relative path")
 
     # The host that reaches the capabilities' rules index lies inside the project's root
