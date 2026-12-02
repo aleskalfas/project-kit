@@ -2167,6 +2167,18 @@ def test_main_parent_naming_the_issue_itself_is_refused(sf, tmp_path, monkeypatc
     assert "cannot be its own parent" in capsys.readouterr().out
 
 
+def test_main_parent_of_a_watch_issue_is_refused(sf, tmp_path, monkeypatch, capsys) -> None:
+    """A watch issue, whose `## Deferred builds` section states a build's start,
+    has no parent (DEC-087 point 2)."""
+    native = _NativeTracker()
+    body = "## What\nx\n\n## Deferred builds\n\nWatches: once the reads repeat\n"
+    captured = _run_parent(sf, monkeypatch, tmp_path, native=native, body=body)
+
+    assert captured["rc"] == 1
+    assert native.posts == [] and captured["bodies"] == []
+    assert "#42 is a watch issue" in capsys.readouterr().out
+
+
 # --- a move out from under an integration branch's owner (DEC-085 point 8) -----------
 # Until the branch merges, or its owner closes as not planned, `--parent` does not
 # move an issue that names the branch out from under its owner, once the project

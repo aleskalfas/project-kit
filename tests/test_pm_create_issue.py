@@ -412,11 +412,18 @@ def _linked(ci):
 
 
 def _file_task(
-    ci, tmp_path, monkeypatch, title: str, extra: tuple[str, ...] = (), invoker: object = None
+    ci,
+    tmp_path,
+    monkeypatch,
+    title: str,
+    extra: tuple[str, ...] = (),
+    invoker: object = None,
+    parent: str | None = "1",
 ) -> tuple[int, list[list[str]]]:
     """Run create-issue main() for a Task titled ``title``, with ``extra`` options,
     as ``invoker``, by default the user's account `filer-login` GitHub answers the
-    credential acts as; return (rc, every argv run)."""
+    credential acts as, under `--parent` ``parent``, none where it is None; return
+    (rc, every argv run)."""
     from _lib.membership import Identity
 
     resolved = invoker or Identity(github_login="filer-login", email=None, kind="user")
@@ -447,8 +454,7 @@ def _file_task(
             "task",
             "--title",
             title,
-            "--parent",
-            "1",
+            *(["--parent", parent] if parent is not None else []),
             "--workstream",
             "spyre",
             "--capability-root",
@@ -4335,3 +4341,80 @@ def test_a_typed_line_in_a_body_given_is_filed_as_given_and_reported(
     assert "body.waits.refused-line" in err and "#1 is an ancestor" in err
     # The project selects links, so the line is in the form it did not select.
     assert "body.waits.other-form" in err
+
+
+# --- claims on deferred builds and watch issues (DEC-087 points 1 to 3) ------------
+
+_WATCH_BODY = (
+    "## What\n\nWatches for the reads to repeat.\n\n## Acceptance criteria\n\n- [ ] it holds\n\n"
+    "## Doc impact\n\nNo doc impact: none.\n\n## Dependencies\n\n- Blocked by: nothing\n\n"
+    "## Deferred builds\n\nWatches: once measurements show the same reads repeating\n"
+)
+
+
+def _body_file(tmp_path, text: str):
+    path = tmp_path / "body.md"
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def _owing(ci, monkeypatch, *points: str) -> None:
+    builds = tuple(
+        ci.build_claims.Build(p, p.split("#")[0], p.split("#")[1], "once", "accepted", True)
+        for p in points
+    )
+    monkeypatch.setattr(
+        ci.build_claims, "owed_on_default_branch", lambda _root: ci.build_claims.Owed(builds)
+    )
+
+
+def test_a_watch_issue_is_filed_with_no_parent(ci, tmp_path, monkeypatch, capsys) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra, parent=None)
+    assert rc == 0, capsys.readouterr().err
+    assert "Watches: once measurements" in _filed_body(calls)
+    assert "--parent is required" not in capsys.readouterr().err
+
+
+def test_a_watch_issue_given_a_parent_is_refused_before_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, "Feature: #1\n\n" + _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body.deferred-builds.watch-parent" in err and "given #1" in err
+
+
+def test_a_builds_line_that_is_no_claim_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    body = "Feature: #1\n\n## What\n\nIt builds.\n\n## Deferred builds\n\nBuilds: DEC-004#2\n"
+    extra = ("--body-file", _body_file(tmp_path, body))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body.deferred-builds.no-claim" in err and "without its capability" in err
+
+
+def test_a_claim_with_no_wait_on_a_watch_issue_is_filed_and_reported(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    _owing(ci, monkeypatch, "PRJ-012#4")
+    body = "Feature: #1\n\n## What\n\nIt builds.\n\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    extra = ("--body-file", _body_file(tmp_path, body), "--waits-on", "20")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 0 and _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "[warning] body.deferred-builds.no-watch" in err
+    assert "body.deferred-builds.not-owed" not in err
