@@ -423,10 +423,9 @@ DECK_PLACES = {
     'height: "=limit.y - min(limit.height, @space.1) / @space.1 * @space.4 - visual.y"': (
         'height: "=limit.y - @space.4 - visual.y"'
     ),
-    (
-        'y: "=footer.y - min(footer.height + documents.height, @space.1) / @space.1 * @space.4 '
-        '- limit.height"'
-    ): 'y: "=footer.y - @space.4 - limit.height"',
+    'y: "=min(footer.y, number.y) - @space.4 - limit.height"': (
+        'y: "=footer.y - @space.4 - limit.height"'
+    ),
     (
         'y: "=documents.y - min(footer.height, documents.height, @space.1) / @space.1 * '
         '@space.2 - footer.height"'
@@ -434,16 +433,37 @@ DECK_PLACES = {
 }
 
 
+#: The slide's number, which the foundations being built add (#3677), and the room the
+#: footer and the documents leave it, each with how often the deck writes it: taken back,
+#: the slide draws no number, and its foot's texts take the slide's width between its
+#: margins, as on their release 1.0.0.
+DECK_NUMBER = (
+    (
+        "      number:\n"
+        "        text: {fact: page, style: type.body, fill: text-secondary}\n"
+        '        x: "=:width - margin - number.width"\n'
+        '        y: "=:height - end-margin - number.height"\n',
+        "",
+        1,
+    ),
+    (' - number.width - @space.4"', '"', 2),
+)
+
+
 def with_the_releases_deck_places(root: Path) -> None:
     """The copy of the foundations being built in the location at `root`, its deck placing
-    its parts where their release 1.0.0 places them (`DECK_PLACES`): so a comparison with
-    that release finds whatever else the version being built changes."""
+    its parts where their release 1.0.0 places them (`DECK_PLACES`), with no slide's number
+    (`DECK_NUMBER`): so a comparison with that release finds whatever else the version being
+    built changes."""
     built = taken("foundations", being_built=True).version
     path = version_folder(root, "foundations", built) / "components" / "deck.yaml"
     text = path.read_text(encoding="utf-8")
     for line, released in DECK_PLACES.items():
         assert text.count(line) == 1, line
         text = text.replace(line, released)
+    for written, released, count in DECK_NUMBER:
+        assert text.count(written) == count, written
+        text = text.replace(written, released)
     path.write_text(text, encoding="utf-8")
 
 
@@ -482,9 +502,9 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     `size.line`, those of a run's sign and ground and an order's, the type of a page's title,
     the lead type and their deck's tokens to their release 1.0.0, and the test brand 1.0.0
     gives no size (DEC-021 points 2 and 9, DEC-022 point 3, DEC-035 point 4, DEC-036 point 3,
-    DEC-072 point 3). Their deck places its lead and its visual otherwise, and stands a
-    page's ends by a margin of its own, which the comparison takes back (`DECK_PLACES`;
-    DEC-082 point 1). So each reference piece of a component the
+    DEC-072 point 3). Their deck places its lead and its visual otherwise, stands a page's
+    ends by a margin of its own, and numbers its slides, which the comparison takes back
+    (`DECK_PLACES`, `DECK_NUMBER`; DEC-082 point 1). So each reference piece of a component the
     starter's release holds, drawn with that release, draws on them as on their release,
     byte for byte: each preview, but for the foundations' version they name, and its
     values, but for the roles and the tokens they add. The starter being built reads roles
