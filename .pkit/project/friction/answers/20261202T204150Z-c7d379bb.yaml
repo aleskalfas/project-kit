@@ -1,0 +1,560 @@
+answers:
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md
+    read:
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T163526Z-96b03f19.yaml
+    revalidated:
+      at: 2026-12-02T20:41:50Z
+      outcome: unchanged
+      unchanged-because: Accepting RS-SWE-002 adds to the SWE set a rule on shipping a test of a changed behaviour's real path, and leaves RS-SWE-001, the one rule that holds the agent to running the tests of what it changed and the fast checks, as it was; DEC-002 point 4 gains only that reading a change's tests against its criteria is universal review knowledge, and still no reviewer repeats a finding the code checks report, so holding code to the floor's checks reads as before.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-code-review-panel
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-02T20:42:48Z
+      outcome: unchanged
+      unchanged-because: DEC-002 point 1 now has the code-reviewer read a change's tests against its criteria and short design, as part of the general code quality it already judged, and point 3 reads the criteria for that reading alone; the term still names the reviewer agents that judge a pull request's correctness, security and documentation, each required where its condition holds, and no distinction it draws moves.
+  - artefact: tech-docs/analysis/software-engineering/requirements/quality/REQ-060-secret-off-command-line.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-02T20:42:52Z
+      outcome: unchanged
+      unchanged-because: DEC-002's refinement adds to the code-reviewer's remit a reading of a change's tests against its criteria, and to point 3 a bullet on those criteria; the security-reviewer's remit and its block on a secret the change owns, which this requirement rests on, read as before.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-conventions-corpus
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-02T20:42:56Z
+      outcome: unchanged
+      unchanged-because: DEC-002 point 4 now counts reading a change's tests against its criteria as universal review knowledge, with the criteria, paths and test command read from the change rather than from the corpus; the project's own coding rules still come from the corpus alone, as the term's distinction says.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261117T193801Z-e9ff3e08.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-02T20:43:00Z
+      outcome: unchanged
+      unchanged-because: DEC-002 point 1 gains only that the code-reviewer reads a change's tests against its criteria; the docs-reviewer's check of every answer a change wrote, whoever decided it, which this use case cites point 1 for, reads as before.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-080-check-answers.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T012936Z-26005889.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-02T20:43:04Z
+      outcome: unchanged
+      unchanged-because: DEC-002 points 1 and 3 gain the code-reviewer's reading of a change's tests against its criteria, and a bullet on those criteria for that reading alone; the docs-reviewer's check of the answers, its block on one that does not hold and the advisory on a revisited target, which this use case cites, read as before.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-001-build-under-conventions.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T195651Z-606019d5.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261114T220627Z-1363207d.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T222004Z-7a8ddb3a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261123T222039Z-ae5a4ea0.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261129T185618Z-4f0b0636.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-02T20:43:08Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 3 now has the agent's body follow and cite the development process, which is no coding opinion, and DEC-002 gains the code-reviewer's reading of a change's tests; each step and variant of building a change under the corpus still holds, and DEC-006 gives the development process a use case of its own, to be written, leaving this one as it is.
+  - artefact: CONTRIBUTING.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T152835Z-e6e43fac.yaml
+      - 20261026T231200Z-bee02fb0.yaml
+      - 20261027T183906Z-1bc33a6b.yaml
+      - 20261027T190640Z-271e6d40.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261029T125249Z-3beb67a4.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261103T004204Z-4b1185ae.yaml
+      - 20261103T191319Z-d75fc556.yaml
+      - 20261104T121552Z-b67de55f.yaml
+      - 20261104T125151Z-7bd0e141.yaml
+      - 20261104T172329Z-94c162f9.yaml
+      - 20261104T173413Z-2852fd21.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T144400Z-08ab3124.yaml
+      - 20261105T215309Z-ce6c0935.yaml
+      - 20261105T221812Z-ca40c14b.yaml
+      - 20261106T001533Z-56aed0a4.yaml
+      - 20261106T001934Z-0af931c1.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T004535Z-7b0f01ce.yaml
+      - 20261106T025518Z-7a1d1b0a.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T133905Z-5a681b61.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T153702Z-907fa2fc.yaml
+      - 20261107T180128Z-acda80dc.yaml
+      - 20261107T195325Z-6b9f96fa.yaml
+      - 20261108T014227Z-338d7992.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T203336Z-317aab12.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T074625Z-5e6cbb22.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T201506Z-00d0d16c.yaml
+      - 20261109T222216Z-7e079af4.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T160710Z-99925b10.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T140535Z-dad8bdc7.yaml
+      - 20261113T162107Z-5e55cd43.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T220627Z-1363207d.yaml
+      - 20261115T103656Z-b7cfd657.yaml
+      - 20261115T180458Z-4e13664f.yaml
+      - 20261116T110629Z-7871f194.yaml
+      - 20261116T234025Z-ff90f250.yaml
+      - 20261117T001525Z-e0e74889.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261123T010957Z-208ac0f1.yaml
+      - 20261123T024437Z-f21e64c7.yaml
+      - 20261123T222039Z-ae5a4ea0.yaml
+      - 20261123T231055Z-7eee3830.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T185618Z-4f0b0636.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T190912Z-d9f94372.yaml
+      - 20261202T085834Z-a5ed3a0e.yaml
+      - 20261202T085900Z-bd8eef70.yaml
+      - 20261202T101238Z-60d29997.yaml
+    revalidated:
+      at: 2026-12-02T20:43:13Z
+      outcome: unchanged
+      unchanged-because: DEC-002 point 1 gains only that the code-reviewer reads a change's tests against its criteria; the docs-reviewer remains the reviewer that checks a change's answers in project-kit, the one fact the guide cites point 1 for.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-039
+          reason: "ADR-039 now serves the permission commands that report the hook's verdict or its model, realize, make the hook's copy, turn the hook on or off or name a folder from the installed release wherever the machine holds one, whatever the checkout or its pin say, and the guide has a source checkout run its working tree for every command; #3412 builds it and rewrites the paragraph."
+  - artefact: tech-docs/coding-conventions.md
+    read:
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T144400Z-08ab3124.yaml
+      - 20261105T215309Z-ce6c0935.yaml
+      - 20261105T220508Z-1d737509.yaml
+      - 20261105T224638Z-004832b8.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T180128Z-acda80dc.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261115T103656Z-b7cfd657.yaml
+      - 20261115T233327Z-1dd181fa.yaml
+      - 20261116T172404Z-1e67a1ab.yaml
+      - 20261116T174227Z-6e0af597.yaml
+      - 20261116T235151Z-9133c139.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T010957Z-208ac0f1.yaml
+      - 20261123T024437Z-f21e64c7.yaml
+      - 20261123T231055Z-7eee3830.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+    revalidated:
+      at: 2026-12-02T20:43:17Z
+      outcome: unchanged
+      unchanged-because: DEC-001 point 3 now has the agent's body follow and cite the development process, which leaves to the corpus where a test's edge lies and how code and tests are shaped, and DEC-002 points 3 and 4 add the code-reviewer's reading of a change's tests against its criteria; this page still holds only coding conventions, and where it is silent on a test's edge DEC-006 takes all of project-kit's own code as the edge, so no line of it becomes untrue.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-112-review-code.md
+    read:
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      deferred:
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: Accepted DEC-006 has DEC-002 put reading a change's tests against the criteria of the work it closes in the code-reviewer's remit, and DEC-003 name the development process as the capability's third aim; this use case's main path does not yet have the code-reviewer find the criteria and block on a missing or stand-in test, which it gains once the code-reviewer's definition carries that reading, in the Tasks of the open Feature project-kit#3708 that build DEC-006.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#4
+          reason: Accepted DEC-006 has DEC-002 put reading a change's tests against the criteria of the work it closes in the code-reviewer's remit, and DEC-003 name the development process as the capability's third aim; this use case's main path does not yet have the code-reviewer find the criteria and block on a missing or stand-in test, which it gains once the code-reviewer's definition carries that reading, in the Tasks of the open Feature project-kit#3708 that build DEC-006.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-003
+          reason: Accepted DEC-006 has DEC-002 put reading a change's tests against the criteria of the work it closes in the code-reviewer's remit, and DEC-003 name the development process as the capability's third aim; this use case's main path does not yet have the code-reviewer find the criteria and block on a missing or stand-in test, which it gains once the code-reviewer's definition carries that reading, in the Tasks of the open Feature project-kit#3708 that build DEC-006.
+  - artefact: .pkit/capabilities/software-engineering/README.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261101T155246Z-cdd2022b.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261103T004204Z-4b1185ae.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T131245Z-5afe6d5a.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T004544Z-a16af972.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T090052Z-ef00fc82.yaml
+      - 20261115T144216Z-dac3a5e6.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T072934Z-f7ff88d6.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261116T234025Z-ff90f250.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T191455Z-6e8a0b88.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261201T184304Z-75bd22b8.yaml
+      - 20261201T230104Z-9d10541a.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T084233Z-67b9f3f8.yaml
+      - 20261202T104047Z-9902dd08.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T161440Z-10e32aab.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T163859Z-c3341483.yaml
+    revalidated:
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/decisions/**
+          reason: Accepting DEC-006 and RS-SWE-002 gives the capability a development process, a second loaded rule and, through DEC-003, a third aim; this reference does not yet describe the process, names RS-SWE-001 as its one rule and states two aims, and the Tasks of the open Feature project-kit#3708 that build DEC-006 add its section on the development process and bring the rule and the purpose up to date.
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/rule-sets/swe.md
+          reason: Accepting DEC-006 and RS-SWE-002 gives the capability a development process, a second loaded rule and, through DEC-003, a third aim; this reference does not yet describe the process, names RS-SWE-001 as its one rule and states two aims, and the Tasks of the open Feature project-kit#3708 that build DEC-006 add its section on the development process and bring the rule and the purpose up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-003
+          reason: Accepting DEC-006 and RS-SWE-002 gives the capability a development process, a second loaded rule and, through DEC-003, a third aim; this reference does not yet describe the process, names RS-SWE-001 as its one rule and states two aims, and the Tasks of the open Feature project-kit#3708 that build DEC-006 add its section on the development process and bring the rule and the purpose up to date.
+  - artefact: docs/capabilities/software-engineering/README.md
+    read:
+      - 20261102T131449Z-ba7364e3.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261102T151637Z-974a0d9a.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261102T232455Z-c8529620.yaml
+      - 20261103T031311Z-415182b4.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261105T214520Z-1bee3213.yaml
+      - 20261105T222708Z-59c67901.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T131245Z-5afe6d5a.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T161234Z-995dc8d9.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261111T222332Z-9c425d5a.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T090052Z-ef00fc82.yaml
+      - 20261115T144216Z-dac3a5e6.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261117T222004Z-7a8ddb3a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T084233Z-67b9f3f8.yaml
+      - 20261202T104047Z-9902dd08.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T161440Z-10e32aab.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T163859Z-c3341483.yaml
+    revalidated:
+      deferred:
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-001
+          reason: "Accepting DEC-006 refines DEC-001, DEC-002 and DEC-003 with the development process: the agent follows it, the code-reviewer reads a change's tests against its criteria, and the capability gains a third aim. This guide does not yet walk a piece of work through the process, name the review of its tests or describe the second rule its install now loads, and the Tasks of the open Feature project-kit#3708 that build DEC-006 add that."
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: "Accepting DEC-006 refines DEC-001, DEC-002 and DEC-003 with the development process: the agent follows it, the code-reviewer reads a change's tests against its criteria, and the capability gains a third aim. This guide does not yet walk a piece of work through the process, name the review of its tests or describe the second rule its install now loads, and the Tasks of the open Feature project-kit#3708 that build DEC-006 add that."
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-003
+          reason: "Accepting DEC-006 refines DEC-001, DEC-002 and DEC-003 with the development process: the agent follows it, the code-reviewer reads a change's tests against its criteria, and the capability gains a third aim. This guide does not yet walk a piece of work through the process, name the review of its tests or describe the second rule its install now loads, and the Tasks of the open Feature project-kit#3708 that build DEC-006 add that."
