@@ -31,6 +31,7 @@ from project_kit.manifest import BackboneManifest, read_backbone_manifest, read_
 if TYPE_CHECKING:
     from packaging.version import Version
 
+    from project_kit.agents_overlay import AgentFindings, StaleCopy
     from project_kit.connections import Binding, PointBinding, RoleBinding, Wiring
     from project_kit.data_points import ResolvedPoint
     from project_kit.upgrade import ComponentMove
@@ -320,12 +321,21 @@ def _report_claude_adapter(target_root: Path) -> None:
     else:
         # The remedy is named only where something ships an agent to deploy.
         ships_agents = any(pick.agent is not None for pick in picked.picks.values())
+        deployed = _deployed_agents(target_root, picked)
+        findings = _agent_findings(target_root)
+        if findings is not None:
+            deployed.out_of_date = [_stale_entry(s) for s in findings.stale]
         for line in _deployed_lines(
             "agents",
-            _deployed_agents(target_root, picked),
+            deployed,
             remedy=_ADAPTER_REMEDY if ships_agents else None,
         ):
             click.echo(line)
+        if findings is not None and findings.unread is not None and deployed.by_owner:
+            click.echo(
+                f"    {'':<18} whether each is out of date with the overlay cannot be told: "
+                f"{findings.unread}"
+            )
     for line in _rules_index_lines(target_root):
         click.echo(line)
 
@@ -371,6 +381,8 @@ class _Deployed:
     deployed copy nothing ships any longer, which the next deploy removes.
     `untold` is a deployed agent whose name the picker cannot tell, which the
     deploy leaves as it is until the record is mended (ADR-087 point 4).
+    `out_of_date` is a deployed agent whose copy states what the overlay no
+    longer gives, which the next deploy writes again (COR-075 point 7).
     """
 
     by_owner: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
@@ -378,6 +390,7 @@ class _Deployed:
     own: list[str] = field(default_factory=list[str])
     stale: list[str] = field(default_factory=list[str])
     untold: list[str] = field(default_factory=list[str])
+    out_of_date: list[str] = field(default_factory=list[str])
 
     def add(self, owner: str, name: str, shown: str | None = None) -> None:
         """`name` deployed from `owner`, listed as `shown`, or as its name."""
@@ -466,6 +479,16 @@ def _deployed_lines(label: str, deployed: _Deployed, *, remedy: str | None) -> l
                 f"{len(deployed.untold)} whose agent cannot be told, left as they are "
                 "(see `pkit validate`):",
                 deployed.untold,
+            )
+        )
+    if deployed.out_of_date:
+        from project_kit.agents_overlay import STALE_REMEDY
+
+        groups.append(
+            (
+                f"{len(deployed.out_of_date)} out of date with the overlay, which "
+                f"{STALE_REMEDY} (`pkit agents` names what differs):",
+                deployed.out_of_date,
             )
         )
     lines: list[str] = []
@@ -1051,6 +1074,43 @@ def _report_agents_inventory(target_root: Path) -> None:
     click.echo(f"    {'project':<18} {project_count}")
     for line in _optional_reads_lines(target_root):
         click.echo(line)
+    for line in _unmatched_paths_lines(target_root):
+        click.echo(line)
+
+
+def _agent_findings(target_root: Path) -> AgentFindings | None:
+    """`pkit agents`' own findings of the copies and the paths (COR-075 point 7),
+    computed once for the report, or None where they cannot be computed, such as
+    where the picker, the reader of overlay values or the rule for comparing paths
+    cannot be reached: status reads forgivingly, and leaves those lines out."""
+    from project_kit import agents_overlay, validators
+
+    def compute() -> AgentFindings | None:
+        try:
+            return agents_overlay.agent_findings(target_root)
+        except Exception:  # a soft probe, as the optional reads line's: status fails on none
+            return None
+
+    return validators.once_per_run(("agent-findings", str(target_root)), compute)
+
+
+def _stale_entry(stale: StaleCopy) -> str:
+    """An out-of-date copy as the adapter section lists it: its name, and why where
+    the copy records no mapping to hold against the overlay."""
+    return f"{stale.agent} ({stale.why})" if stale.why else stale.agent
+
+
+def _unmatched_paths_lines(target_root: Path) -> list[str]:
+    """Beside the optional categories' line: each overlay path an agent reads that
+    matches no file, in `pkit agents`' words (`agents_overlay.unmatched_paths_line`).
+    Nothing where every such path matches, or where the overlay does not read,
+    which the optional categories' line already says."""
+    from project_kit import agents_overlay
+
+    findings = _agent_findings(target_root)
+    if findings is None or not findings.unmatched:
+        return []
+    return [f"    {'paths':<18} {agents_overlay.unmatched_paths_line(findings.unmatched)}"]
 
 
 def _optional_reads_lines(target_root: Path) -> list[str]:
