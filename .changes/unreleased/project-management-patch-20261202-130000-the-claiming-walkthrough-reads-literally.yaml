@@ -1,0 +1,12 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The pm skill's walkthrough for claiming a record's deferred builds can be
+  followed as written in every case. A part already built, claimed by the issue
+  that adds its name, takes neither wait, and the warnings of a missing wait are
+  expected there. The searches for watch issues and claims read every open issue
+  up to a limit the walkthrough says how to check, rather than GitHub's search,
+  which stops at 30. The Task template and the walkthrough say that a watch
+  issue's body opens with no parent line (#3704).

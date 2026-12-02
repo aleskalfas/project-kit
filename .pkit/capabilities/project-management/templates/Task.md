@@ -8,6 +8,9 @@ labels: ['type:feature']
 <!--
 First line below must be the ancestry ref per [project-management:DEC-005-linking-and-containment].
 For a Task: `Feature: #X` or `Umbrella: #X` or `EPIC: #X` — whichever is direct parent.
+A watch issue, which states a deferred build's start and sits under no parent, has no such line:
+delete the line below, and open its body at `## What`
+(per [project-management:DEC-087-deferred-builds-claimed]).
 -->
 
 Feature: #
