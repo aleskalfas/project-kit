@@ -42,6 +42,17 @@ names, or cites a record the branch it merges into does not hold as accepted, is
 reported. A wait whose link is not written once the issue is filed is a later step
 that failed, exit 5.
 
+What the issue claims of deferred builds, and what it watches
+([project-management:DEC-087-deferred-builds-claimed] points 1 to 3): the body's
+`## Deferred builds` section is read through `_lib/build_claims` and checked by
+`_lib/claim_filing` before anything is filed. A `Builds:` line whose point is not
+in the form `PRJ-NNN#N`, `COR-NNN#N`, `ADR-NNN#N` or `<capability>:DEC-NNN#N`, a
+`Watches:` line with no start or beside a `Builds:` line, and a watch issue filed
+under a parent, an issue or a milestone, are refused, exit 2. A watch issue needs no
+parent, so none is required of it. A claim of a point the default branch does not
+hold as a deferred build owed, where the issue records no open wait on another
+issue, and a claim that records no wait on a watch issue, are reported.
+
 A Feature or Task body given with `--body-file` that cites use cases in its
 `## Use cases` section is read against the use-case point (DEC-054): a cited
 use case the point does not hold is reported, and so is a point that could not
@@ -181,6 +192,8 @@ from _lib import (
     body_parent_ref,
     body_rules,
     bootstrap_gate,
+    build_claims,
+    claim_filing,
     classification_rules,
     containment,
     decision_ids,
@@ -562,7 +575,12 @@ def main() -> int:
     # requiredness; the containment invariants stay hard (they carry no knob —
     # the no-knob-stays-hard fail-safe).
     parent_issue_types = type_entry.get("parent_issue_types") or []
-    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+    # A watch issue, whose body states a deferred build's start in a `Watches:`
+    # line, sits under no parent (DEC-087 point 2): none is required of it, and the
+    # check of its claims refuses one given.
+    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False)) or _files_a_watch(
+        args.body_file
+    )
     milestone_is_valid_parent = "milestone" in parent_issue_types
     parent_ref_missing = (
         args.parent is None
@@ -840,6 +858,7 @@ def main() -> int:
         classification=classification,
         substrate_map=substrate_map,
         parent_number=parent_number,
+        milestone=args.milestone,
     )
     if isinstance(planned, int):
         return planned
@@ -1263,9 +1282,11 @@ def _plan_waits(
     substrate_map: axis_labels.SubstrateMap | None,
     parent_number: int | None,
     records: decision_ids.Reader,
+    milestone: int | str | None = None,
 ) -> PlannedWaits | int:
     """Check each `--waits-on`, write what the body carries of the waits, and report
-    what the body's waits say (``_lib/wait_filing``). The exit code where the filing
+    what the body's waits say (``_lib/wait_filing``) and what its claims on deferred
+    builds and its watch say (``_lib/claim_filing``). The exit code where the filing
     is refused, nothing filed."""
     selection = axis_labels.waits_selection(substrate_map)
     key = waits_key.read(capability_root)
@@ -1315,20 +1336,28 @@ def _plan_waits(
             declare=args.waits_on_nothing,
         )
     body = wait_lines.write(body, change)
+    given = wait_filing.Body(
+        body=body,
+        before=None,
+        issue=None,
+        task=args.type == "task",
+        parents=parents,
+        waits_on=tuple(targets),
+        declares=args.waits_on_nothing,
+    )
+    root = sync_switch.repo_root(capability_root)
     findings = wait_filing.check(
-        wait_filing.Body(
-            body=body,
-            before=None,
-            issue=None,
-            task=args.type == "task",
-            parents=parents,
-            waits_on=tuple(targets),
-            declares=args.waits_on_nothing,
-        ),
+        given,
         writer=writer,
         reader=reader,
         key=key,
-        records=wait_filing.record_states(sync_switch.repo_root(capability_root), lookup=records),
+        records=wait_filing.record_states(root, lookup=records),
+    )
+    findings += claim_filing.check(
+        given,
+        reader=reader,
+        parents=_parents_named(body, parent_number, milestone),
+        owed=lambda: build_claims.owed_on_default_branch(root),
     )
     refusals = body_rules.blocking(findings)
     for severity, label, detail in findings:
@@ -1360,6 +1389,35 @@ def _write_waits(planned: PlannedWaits, number: int) -> list[str]:
                 f"`pkit pm edit-issue {number} --add-wait {awaited}` writes it"
             )
     return failed
+
+
+def _files_a_watch(body_file: Path | None) -> bool:
+    """Whether the body given with `--body-file` is a watch issue's: its `## Deferred
+    builds` section holds a `Watches:` line (DEC-087 point 2). A file that cannot be
+    read is none here; reading the body reports it."""
+    if body_file is None:
+        return False
+    try:
+        text = body_file.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return build_claims.read(text).is_watch
+
+
+def _parents_named(
+    body: str, parent_number: int | None, milestone: int | str | None
+) -> tuple[str, ...]:
+    """Each parent the issue is filed under, named for a refusal: the issue parent,
+    and the milestone `--milestone` or the body's first line names."""
+    named: list[str] = []
+    if parent_number is not None:
+        named.append(f"#{parent_number}")
+    first_line = body_parent_ref.first_line_milestone(body)
+    if milestone is not None:
+        named.append(f"milestone {milestone}")
+    elif first_line is not None:
+        named.append(f"milestone {first_line}")
+    return tuple(named)
 
 
 #: The record a refusal of `--board` cites; one that rests on the board holding

@@ -304,7 +304,7 @@ Every non-EPIC body opens with a parent-ref on the first line. The ref form depe
 - **Issue parent** (EPIC, Feature, Umbrella): plain `<Label>: #<N>` — e.g. `EPIC: #42`. GitHub auto-links `#42` correctly to that issue.
 - **Milestone parent**: `Milestone: [#<N>](../milestone/<N>)` — e.g. `Milestone: [#6](../milestone/6)`. The explicit markdown link is required because GitHub auto-links bare `#N` to an *issue*, not a milestone. `create-issue --milestone <N>` emits this form automatically.
 
-EPIC bodies may omit the parent-ref line entirely (EPICs are not always scheduled under a milestone when filed).
+EPIC bodies may omit the parent-ref line entirely (EPICs are not always scheduled under a milestone when filed). A watch issue has none, since it sits under no parent (see "An issue claims a deferred build with a typed line" below).
 
 `validate-issue` enforces these forms. The old plain `Milestone: #<N>` form is accepted with a deprecation warning during the grace period; update existing bodies to the link form.
 
@@ -341,6 +341,27 @@ The pool reads the key from the copy at hand. The start, the review and the merg
 A Task leaves the branch by being closed as not planned and filed anew outside it, where it declares its waits afresh. An edit reads the key from the copy at hand: where it cannot be read, the edit goes on and warns that the checks, once on, refuse it. With the key off, nothing of this is read.
 
 The install asks whether to turn the checks on (DEC-085 point 11), as "3. Bootstrap" above says. A project that upgrades turns them on by writing `waits_checks: true` in a change it authorises, once it has converted its sections.
+
+**An issue claims a deferred build with a typed line** ([project-management:DEC-087-deferred-builds-claimed] points 1 to 3). A record may leave a point to build later, once something outside the planned work happens, and names it a *deferred build* with that start. The issue that builds it says so in an optional `## Deferred builds` section, and a *watch issue* states the start there:
+
+```
+## Deferred builds
+
+Builds: PRJ-NNN#4
+- Builds: billing:DEC-004#2, the cache's read path
+```
+
+```
+## Deferred builds
+
+Watches: once measurements show the same reads repeating
+```
+
+- **The lines.** A `Builds:` line opens, after an optional list marker, with the point as an anchor names it: `COR-NNN#N`, `PRJ-NNN#N`, `ADR-NNN#N`, or a capability's record always with its capability, `<capability>:DEC-NNN#N`. Words after the point explain. A `Watches:` line gives the start, word for word from the record's name. Each is read in the section alone, outside HTML comments, fenced code blocks and code spans, and the labels whatever their case.
+- **One reader.** `scripts/_lib/build_claims` reads both lines for every command, and asks the backbone which deferred builds a state owes (`pkit decisions deferred-builds --json`) and which points an artefact marks (`pkit friction marks --json`). It reads no record or artefact itself. A point the backbone gives no answer for is not shown built.
+- **The claim's waits.** A claiming issue waits on the issue whose change proposes the record, while the default branch does not yet owe the point, and on a watch issue that stands for the start. Both are waits as above, so a claiming Task starts only once both have landed.
+- **A watch issue** is a Task with no parent, an issue or a milestone, so it needs no parent-ref first line. It stays in Todo: `move-issue` refuses, as a hard reject no flag clears, to move it into Backlog or In Progress, and so do the commands that compose it, such as `promote-issue`. It closes as completed through `manual-completed` once a person finds that the start holds.
+- **Filing and editing check the lines** (`scripts/_lib/claim_filing`). `create-issue` refuses, and `edit-issue` reports as hard-reject findings: a `Builds:` line whose point is in no form above, a bare `DEC-NNN#N` among them; a `Watches:` line with no start, or beside a `Builds:` line; and a watch issue with a parent, whether its first line names one, `--parent` or `--milestone` gives one, or it has a native parent or milestone. `set-field --parent` and `edit-issue --milestone` on a watch issue are refused. Two warnings follow for a claiming issue: a point the default branch does not hold as a deferred build owed, where the issue records no open wait on an issue other than a watch issue, said to be untold where the backbone cannot tell; and a claim that records no wait on a watch issue.
 
 **`show-tree --limit` bounds the view, and a bounded view says so.** The flag is a deliberate view control for a large tracker and keeps its default. What changed is honesty about the result: the tree is built from the seam's corpus, which reports whether it was enumerated to exhaustion, so a render is labelled `[partial]` whenever it may be short — because the issue fetch struck the limit, or because the seam could not vouch for some parent's child set (an unreadable native panel), or because the PR fetch struck the limit (so PR-to-issue links and orphan-PR detection may miss PRs). The note names which it was, since the remedies differ and raising `--limit` cannot help with the unvouched case; a PR truncation is independent of the issue-side causes, so it is appended to whichever of them also holds — on stdout *and* stderr in text (so a redirected render keeps the caveat), as a `> **Partial view**` note in markdown, and as `"complete": false` with an `incomplete_reason` in JSON ([The tree](#the-tree-show-tree)). Without that a reader cannot tell "this parent has no other children" from "I stopped looking" — and this is the diagnostic people use to judge whether a container is ready to close. A complete render carries no notice, so the label means something.
 
