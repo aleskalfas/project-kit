@@ -72,7 +72,7 @@ A `# noqa` or `# ruff: noqa` that names no rule is ruff's PGH004.
   extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
   ```
 
-- **Its own numbers, where it wants others.** The counter takes no line. A project sets a number in the `[tool.software-engineering-python]` table of the `pyproject.toml` at its root, under the measure's name. A higher number than the capability's is a loosening, whose reason goes in software-engineering's floor's project file. A key that names no measure is a finding of the rule `unknown-number`.
+- **Its own numbers, where it wants others.** The counter takes no line. A project sets a number in the `[tool.software-engineering-python]` table of the `pyproject.toml` at its root, under the measure's name. A higher number than the capability's is a loosening, whose reason goes in software-engineering's floor's project file. A key that names no measure, or a value that is not a whole number from 0, is a finding of the rule `unknown-number`, which fails the change that writes it.
 
   ```toml
   [tool.software-engineering-python]

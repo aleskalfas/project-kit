@@ -13,7 +13,8 @@ Three layers:
 - **The check as a process** over an adopter with the Python capability installed: an old
   finding held, a new file over a limit, a file over its limit that grows and one that
   shrinks, a moved file, a split file, code copied, an exclusion, an exception and a
-  loosened number, each with and without its reason; and the check started as `pkit`
+  loosened number, each with and without its reason; a number misspelt or not whole,
+  new where the change writes it and held where the base had it; and the check started as `pkit`
   starts it, keeping the active environment while it reads the floor's project file
   through `read-floor`, which a `uv` that stands for uv runs.
 """
@@ -790,6 +791,46 @@ def test_a_loosened_number_needs_its_reason_and_is_reported_with_it(
     repo.write({"pyproject.toml": _pyproject(file_lines=800), FLOOR: "schema_version: 1\n"})
     code, document = _check(repo, environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_number_the_change_misspells_or_gives_not_whole_fails(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    """The base's copy holds the head's `pyproject.toml`, so a finding on it is read from
+    the base as it was (DEC-001 point 9)."""
+    repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"})
+    repo.write({"pyproject.toml": _pyproject(file_line=3)})
+    code, document = _check(repo, environment)
+    assert code == 1
+    assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "new")]
+    repo.write(
+        {
+            "pyproject.toml": _pyproject()
+            + '\n[tool.software-engineering-python]\nfile-lines = "3"\n'
+        }
+    )
+    code, document = _check(repo, environment)
+    assert code == 1
+    assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "new")]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_number_the_base_already_misspelt_is_held(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    """Held whether the change touches the `pyproject.toml` or not."""
+    repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"}, file_line=3)
+    repo.write({"src/a.py": "x = 2\n"})
+    code, document = _check(repo, environment)
+    assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+    assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "held")]
+    repo.write({"pyproject.toml": _pyproject(file_line=3, parameters=4)})
+    code, document = _check(repo, environment)
+    assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+    assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "held")]
 
 
 @pytest.mark.process(PROCESS)

@@ -16,7 +16,9 @@ what is judged of its answers ([software-engineering:DEC-005-floor-of-checks] po
   reported with its reason, and without one fails where the change made it so (point 8).
   What the base had, the check reads from the base's own settings: under the one
   environment where the change touches no file of it, else from a third run, on a copy of
-  the base as it was.
+  the base as it was. That run also gives the base's findings on the files of the
+  environment, such as a key of the project's settings that names nothing, which the base's
+  copy under the head's environment would find as the head does.
 """
 
 from __future__ import annotations
@@ -246,13 +248,11 @@ def run_plan(
     if isinstance(base, str):
         report.findings.append(_no_answer(bundle.id, base, "at the base"))
         base = bundles_mod.Answer([])
+    base_own = BaseOwn(plan, sides, workspace, base_commit, bound)
     head_findings = [rep.from_bundle(bundle.id, f) for f in _kept(plan, head.findings)]
-    # A file the base does not hold had no finding there, whatever a command printed.
-    base_findings = [
-        rep.from_bundle(bundle.id, f)
-        for f in _kept(plan, base.findings)
-        if (sides.base_tree / str(f["file"])).is_file()
-    ]
+    base_findings = _base_findings(
+        plan, _held_by(plan, sides.base_tree, base), head_findings, base_own
+    )
     report.findings.extend(
         compare.findings(head_findings, base_findings, traced, bundle.whole_file_rules)
     )
@@ -267,10 +267,76 @@ def run_plan(
     _report_missing(report, bundle.id, head)
     loosened = _short_of_the_bundle(report, bundle, head)
     if any(_reason(floors.head, key) is None for key in loosened):
-        before = _base_loosenings(plan, sides, workspace, base_commit, loosened, bound)
+        before = _base_loosenings(plan, loosened, base_own)
     else:
         before = set()
     _report_loosenings(report, loosened, floors, before)
+
+
+@dataclass
+class BaseOwn:
+    """The bundle's run on a copy of the base as it was, under the base's own files of its
+    environment: made once, where the change touches a file of it and the judgement needs
+    what the base's own settings made. It reads the base's files, or one file the bundle
+    covers."""
+
+    plan: Plan
+    sides: Sides
+    workspace: change.Workspace
+    base_commit: str
+    bound: float | None
+    _answer: bundles_mod.Answer | None = field(default=None, init=False)
+    _ran: bool = field(default=False, init=False)
+
+    @property
+    def tree(self) -> Path:
+        return self.workspace.folder / "base-own"
+
+    def answer(self) -> bundles_mod.Answer | None:
+        """The run's answer, or None where the command gave none."""
+        if not self._ran:
+            self._ran = True
+            tree = self.tree
+            if not tree.is_dir():
+                self.workspace.copy_of(self.sides.root, self.base_commit, tree.name)
+            files = self.plan.base_files[:1] or _one_covered(tree, self.plan.bundle)
+            answer = _call(self.plan, "base", tree, files, self.sides, self.bound)
+            self._answer = None if isinstance(answer, str) else answer
+        return self._answer
+
+
+def _held_by(plan: Plan, tree: Path, answer: bundles_mod.Answer) -> list[rep.Finding]:
+    """The findings of a run on the base, on the files `tree` holds: a file the base does
+    not hold had no finding there, whatever a command printed."""
+    return [
+        rep.from_bundle(plan.bundle.id, f)
+        for f in _kept(plan, answer.findings)
+        if (tree / str(f["file"])).is_file()
+    ]
+
+
+def _base_findings(
+    plan: Plan,
+    base: list[rep.Finding],
+    head: Sequence[rep.Finding],
+    base_own: BaseOwn,
+) -> list[rep.Finding]:
+    """The base's findings to compare with the head's. Where the change touches a file of
+    the bundle's environment, the base's copy holds the head's files of it, so a finding on
+    one of them, such as a key of the project's settings that names nothing, would be found
+    at both sides and held. Those are read from the base as it was instead; where that run
+    gives no answer, the base had none, so the head's are new."""
+    if not plan.environment_touched or not any(_on_environment(plan, f) for f in head):
+        return base
+    answer = base_own.answer()
+    own = _held_by(plan, base_own.tree, answer) if answer is not None else []
+    return [f for f in base if not _on_environment(plan, f)] + [
+        f for f in own if _on_environment(plan, f)
+    ]
+
+
+def _on_environment(plan: Plan, finding: rep.Finding) -> bool:
+    return finding.file is not None and patterns.matches_any(finding.file, plan.bundle.environment)
 
 
 def _reason(floor: floor_file.Floor, key: Key) -> str | None:
@@ -383,28 +449,14 @@ def _line_of(bundle: bundles_mod.Bundle, tool: str) -> rep.Line | None:
     return rep.Line(bundle.id, tool, str(line.get("text", "")), str(line.get("place", "")))
 
 
-def _base_loosenings(
-    plan: Plan,
-    sides: Sides,
-    workspace: change.Workspace,
-    base_commit: str,
-    loosened: Mapping[Key, list[str]],
-    bound: float | None,
-) -> set[Key]:
+def _base_loosenings(plan: Plan, loosened: Mapping[Key, list[str]], base_own: BaseOwn) -> set[Key]:
     """The loosenings the base's own settings made. Where the change touches no file of the
-    bundle's environment, the base's are the head's; else a third run reads them from a
-    copy of the base as it was, on the base's files, or on one file the bundle covers."""
+    bundle's environment, the base's are the head's; else the run on the base as it was
+    reads them."""
     if not plan.environment_touched:
         return set(loosened)
-    own = workspace.folder / "base-own"
-    tree = own if own.is_dir() else workspace.copy_of(sides.root, base_commit, "base-own")
-    files = plan.base_files[:1] or _one_covered(tree, plan.bundle)
-    if not files:
-        return set()
-    answer = _call(plan, "base", tree, files, sides, bound)
-    if isinstance(answer, str):
-        return set()
-    return set(loosenings(plan.bundle.id, answer))
+    answer = base_own.answer()
+    return set(loosenings(plan.bundle.id, answer)) if answer is not None else set()
 
 
 def _one_covered(tree: Path, bundle: bundles_mod.Bundle) -> list[str]:

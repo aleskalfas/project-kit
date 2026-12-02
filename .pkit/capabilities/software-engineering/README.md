@@ -302,6 +302,7 @@ The check measures the head and the base, and judges only the difference (DEC-00
 - **Findings.** Each head finding counts under the base file of its line's origin, else of its file's origin, else under its own file. A finding's key is its bundle, tool, rule and that file. Where a key counts more findings at the head than at the base, the extra ones are new, those on added lines first. A finding of the rule a tool's entry names as its `format-rule` is new whatever the base held: a touched file is formatted.
 - **Sizes.** Each item at the head over its limit is matched to the base's item of the same measure, file at its origin and name. Where there is none, it is matched to the base item of that measure that held more than half its lines. The items matched to one base item are new where together they exceed their limit by more than that item exceeded its own. An item that matches nothing is new.
 - **A file the base does not hold** had no finding there, whatever a bundle's command printed for it.
+- **A finding on a file of a bundle's environment,** such as a key of the project's settings that names nothing, is compared with the base as it was, where the change touches a file of that environment. The base's copy holds the head's files of the environment, so it would find there what the head does. The check reads the base's from the run on the base's own settings that also reads its loosenings (see "A missing reason", below).
 
 ### The floor's project file
 
