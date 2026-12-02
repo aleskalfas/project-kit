@@ -27,13 +27,16 @@ reads them. A wait is open unless its work has landed; one whose end cannot be t
 counts as open. A wait on a watch issue is not counted as the open wait that excuses
 a point the default branch does not owe: a watch issue names no record, so it is
 never the issue whose change proposes one, and every claim waits on one while its
-start has not come. Each finding is ``(severity, label, detail)``, as the body rules give
-them (``_lib/body_rules``). Nothing here writes.
+start has not come. :func:`claim_waits` gives that reading of an issue's waits to the
+view of the work too (``_lib/build_listing``). Each finding is ``(severity, label,
+detail)``, as the body rules give them (``_lib/body_rules``). Nothing here writes.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from _lib import body_rules, build_claims, containment, wait_filing, waits
 from _lib.lifecycle_inference import integration_slug
@@ -112,6 +115,51 @@ def check(
     return findings
 
 
+@dataclass(frozen=True)
+class ClaimWaits:
+    """What a claiming issue's waits say of its claims: whether one names an issue
+    other than a watch issue whose work has not landed (``open``), each watch issue
+    it waits on, and each waited issue whose record could not be read, with why."""
+
+    open: bool
+    watches: tuple[int, ...]
+    unread: tuple[str, ...]
+
+
+def claim_waits(
+    given: wait_filing.Body,
+    reader: waits.Reader,
+    *,
+    issue_of: Callable[[int], Mapping[str, Any] | containment.UnreadIssue] | None = None,
+) -> ClaimWaits:
+    """What ``given``'s waits say of its claims, as the module docstring counts them.
+    ``issue_of`` reads a waited issue, by default its record through ``reader``; a
+    caller that holds a listing of the issues passes ``reader.issue``."""
+
+    def record_of(number: int) -> Mapping[str, Any] | containment.UnreadIssue:
+        record = reader.record(number)
+        return record if isinstance(record, containment.UnreadIssue) else record.issue
+
+    read_issue = issue_of or record_of
+    slug = integration_slug(given.body)
+    open_wait = False
+    watches: list[int] = []
+    unread: list[str] = []
+    for number in sorted(wait_filing.waited_on(given, reader)):
+        issue = read_issue(number)
+        if isinstance(issue, containment.UnreadIssue):
+            unread.append(f"#{number} ({issue.detail})")
+        elif build_claims.read(str(issue.get("body") or "")).is_watch:
+            # A watch issue names no record, so a wait on it is never the wait on the
+            # issue that proposes one.
+            watches.append(number)
+            continue
+        end, _why = reader.end(number, slug)
+        if end != waits.ENDED:
+            open_wait = True
+    return ClaimWaits(open_wait, tuple(watches), tuple(unread))
+
+
 def _waits(
     given: wait_filing.Body,
     points: tuple[str, ...],
@@ -120,28 +168,12 @@ def _waits(
 ) -> list[Finding]:
     """The warnings on a claiming issue's waits: on the claims, where no open wait
     names the issue whose change proposes their record, and on the watch issue."""
-    waited = sorted(wait_filing.waited_on(given, reader))
-    slug = integration_slug(given.body)
-    open_wait = False
-    watched = False
-    unread: list[str] = []
-    for number in waited:
-        record = reader.record(number)
-        if isinstance(record, containment.UnreadIssue):
-            unread.append(f"#{number} ({record.detail})")
-        elif build_claims.read(str(record.issue.get("body") or "")).is_watch:
-            # A watch issue names no record, so a wait on it is never the wait on the
-            # issue that proposes one.
-            watched = True
-            continue
-        end, _why = reader.end(number, slug)
-        if end != waits.ENDED:
-            open_wait = True
+    said = claim_waits(given, reader)
     findings: list[Finding] = []
-    if not open_wait:
+    if not said.open:
         findings += _owed(points, owed())
-    if not watched:
-        findings.append(_no_watch(unread))
+    if not said.watches:
+        findings.append(_no_watch(list(said.unread)))
     return findings
 
 
@@ -177,21 +209,25 @@ def _owed(points: tuple[str, ...], reading: build_claims.Owed) -> list[Finding]:
                 )
             )
             continue
-        if build is None:
-            held = "holds no such deferred build"
-        elif build.status == "proposed":
-            held = "holds its record as proposed"
-        else:
-            held = "holds it as a deferred build no longer owed"
         findings.append(
             (
                 WARNING,
                 NOT_OWED,
-                f"the issue claims {point}, the default branch {held}, and the issue "
-                f"records no open wait on another issue: {remedy}",
+                f"the issue claims {point}, the default branch {held(build)}, and the "
+                f"issue records no open wait on another issue: {remedy}",
             )
         )
     return findings
+
+
+def held(build: build_claims.Build | None) -> str:
+    """What the default branch holds of a point a claim names and it does not owe:
+    ``build`` is the deferred build its reading lists for the point, None for none."""
+    if build is None:
+        return "holds no such deferred build"
+    if build.status == "proposed":
+        return "holds its record as proposed"
+    return "holds it as a deferred build no longer owed"
 
 
 def _no_watch(unread: list[str]) -> Finding:

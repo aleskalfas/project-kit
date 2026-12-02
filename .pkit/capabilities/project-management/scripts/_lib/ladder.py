@@ -638,9 +638,10 @@ def _add(reasons: list[str], reason: str) -> None:
 # ---- rendering ---------------------------------------------------------------------
 
 
-def render(view: View, *, numbers: bool = False) -> str:
+def render(view: View, *, numbers: bool = False, before_legend: Sequence[str] = ()) -> str:
     """The view for a person: each EPIC, each group and each step in plain words,
-    its state marked, then the legend. ``numbers`` adds each issue's number."""
+    its state marked, then ``before_legend``, such as the deferred builds
+    (``_lib/build_listing``), then the legend. ``numbers`` adds each issue's number."""
     places: dict[int, tuple[int, int]] = {}
     for ladder in view.ladders:
         for group in ladder.groups:
@@ -650,7 +651,8 @@ def render(view: View, *, numbers: bool = False) -> str:
     if not view.whole:
         out.append("")
         out.append(
-            "[partial] some of the tracker could not be read, so a step it touches is unknown:"
+            "[partial] some reads were not whole, so what they touch is unknown or could "
+            "not be told:"
         )
         out.extend(f"  - {reason}" for reason in view.reasons)
     if not view.ladders:
@@ -676,6 +678,9 @@ def render(view: View, *, numbers: bool = False) -> str:
                 line = f"    {index:>2}. {tag} {_named(step.words, step.number, numbers)}"
                 detail = _detail(step, group.number, places, view.words, numbers)
                 out.append(line + (f" — {detail}" if detail else ""))
+    if before_legend:
+        out.append("")
+        out.extend(before_legend)
     legend = [
         *((f"[{state}]", MEANINGS[state]) for state in STATES),
         ("side by side", SIDE_BY_SIDE),
