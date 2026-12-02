@@ -18,6 +18,7 @@ pkit:
       record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", "project-management:DEC-089"]
       artefact:
         - RS-SWE-001
+        - RS-SWE-002
         - .pkit/agents/README.md#adopter-overlay
         - .pkit/agents/README.md#deploy-mechanics
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
@@ -41,7 +42,9 @@ pkit:
 
 <a id="adopter-setup"></a>
 
-software-engineering makes the code agents write follow a project's own conventions in every session, and has code reviewed, with its documentation, before it merges ([software-engineering:DEC-003-purpose]). Why it exists, and how people set it up and do its tasks, is in [software-engineering's guide](https://github.com/aleskalfas/project-kit/blob/latest/docs/capabilities/software-engineering/README.md).
+software-engineering has three aims ([software-engineering:DEC-003-purpose]). The code agents write follows a project's own conventions in every session. It grows in pieces of work, each landed working and tested ([software-engineering:DEC-006-development-process]). And it is reviewed, with its documentation, before it merges.
+
+Why it exists, and how people set it up and do its tasks, is in [software-engineering's guide](https://github.com/aleskalfas/project-kit/blob/latest/docs/capabilities/software-engineering/README.md).
 
 ## Contents
 
@@ -49,6 +52,7 @@ software-engineering makes the code agents write follow a project's own conventi
 - [Installing it](#installing-it)
 - [The conventions corpus](#the-conventions-corpus)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
+- [The development process](#the-development-process)
 - [The code-review panel](#the-code-review-panel)
 - [The floor of checks](#the-floor-of-checks)
 - [Its operational rules](#its-operational-rules)
@@ -82,7 +86,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 
 ## The producer: `software-engineer`
 
-`software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for.
+`software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for. It builds each piece of work by the development process ("The development process" below).
 
 - **Before it writes code,** it reads the corpus.
 - **While it writes,** it applies the corpus to each choice the change settles. Where the corpus says nothing, it keeps to cheap robustness, such as naming a value used twice, and adds no abstraction nobody asked for.
@@ -125,6 +129,16 @@ The foundation comes first where the Tasks of new work would share a choice that
 - **No location found.** Where no location passes, or more than one does, the agent writes none and says so in its hand-off. The hand-off lists each convention with the entry it would have written, so a person can name a location before the slices are planned.
 - **A foundation's conventions only.** A Task that changes a convention a foundation set changes the convention's entry, where it has one, with the code. A person accepts the changed entry with that change. Beyond a foundation's conventions, nothing here has the software-engineer write to the corpus.
 
+## The development process
+
+The software grows in pieces of work, each working end to end when it lands, as [software-engineering:DEC-006-development-process] decides. A piece is sized by what a review can judge as a whole. The record is the one source, and what follows only points into it.
+
+- **The short design.** Each piece's description maps its criteria to tests of their real paths (the record's point 4).
+- **A test, or a reason.** Each test a change adds for a behaviour it adds or changes fails at the change's base on an assertion of the promised effect. A change to code with no such test gives a reason that holds (the record's points 5 and 6). The loaded rule `software-engineering:RS-SWE-002` asks the same of every session that changes the behaviour of a project's code ("Its operational rules" below).
+- **The review of the tests.** `code-reviewer` reads them against the criteria of the work the change closes, and blocks as the record's point 8 says ("The code-review panel" below).
+- **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
+- **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
+
 ## The code-review panel
 
 The panel is three reviewer agents that judge a pull request at merge time ([software-engineering:DEC-002-code-review-panel]). Each gives its verdict in project-management's verdict grammar, so the verdicts fold through the gate's existing rule that every required reviewer approves ([project-management:DEC-028]).
@@ -141,7 +155,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality, and the design of its interfaces. It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. | Style, naming, subjective structure and optional refactors. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, subjective structure and optional refactors. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line, `shell=True` and command injection, misused cryptography, and dependency hygiene. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
@@ -357,11 +371,12 @@ Wherever software-engineering is installed, every session loads the capability's
 
 - **Where they are kept.** `rule-sets/swe.md` holds the loaded rule set `SWE`. `rules.md` is the loaded file that `pkit rule-sets generate` writes from it. A project edits neither.
 - **How a session reaches them.** Through the capabilities' rules index, which the project's `CLAUDE.md` includes ([the rules README, "The capabilities' rules index"](../../rules/README.md#the-capabilities-rules-index)).
-- **Its rule.** `software-engineering:RS-SWE-001` says which tests a session runs while it builds a change, and when it runs the project's full suite. Where a language's capability fills the floor's slot, the session also runs the floor's check. The session adds in its change any tool or setting that check finds missing.
+- **Its rule on the tests a session runs.** `software-engineering:RS-SWE-001` says which tests a session runs while it builds a change, and when it runs the project's full suite. Where a language's capability fills the floor's slot, the session also runs the floor's check. The session adds in its change any tool or setting that check finds missing.
+- **Its rule on testing a change of behaviour.** `software-engineering:RS-SWE-002` has a session that changes how the project's code behaves ship a test of its real path, or say why not. The test fails without the change ("The development process" above).
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]` and `[software-engineering:DEC-005-floor-of-checks]`. Cite its rule as `[software-engineering:RS-SWE-001]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]` and `[software-engineering:DEC-006-development-process]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 

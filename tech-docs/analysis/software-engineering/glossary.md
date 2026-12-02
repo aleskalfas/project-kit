@@ -40,6 +40,7 @@ builds-on:
           - Build my change with an agent that writes the change's code to my project's own conventions, read from wherever I keep them.
           - Decide each answer the change check did not ask of my change, named for me in the agent's hand-off, before anything writes it.
           - Hold every change to my code to checks that tools run, such as a linter, a type checker and limits on size and complexity.
+          - Build each piece of work so it lands working, each promised behaviour tested on its real path and seen failing at its change's base.
       - id: ACT-ai-agent
         name: AI agent
       - id: ACT-merge-authoriser
@@ -129,6 +130,19 @@ TERM-conventions-corpus:
           - ADR-013
           - COR-001
           - COR-010
+TERM-criterion:
+  name: criterion
+  status: active
+  noun-forms: [criteria]
+  definition: "promise of a piece of work that a person can check, such as an item under a Task's `## Acceptance criteria`"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/code-reviewer.md
+        record:
+          - software-engineering:DEC-006#1
+          - project-management:DEC-007
 TERM-exclusion:
   name: exclusion
   status: active
@@ -183,6 +197,45 @@ TERM-loosening:
           - software-engineering:DEC-005#10
           - COR-001
           - COR-010
+TERM-piece-of-work:
+  name: piece of work
+  status: active
+  noun-forms: [pieces of work]
+  definition: "unit that lands as one change, works end to end and a person can take as done, such as a Task"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/software-engineer.md
+        record:
+          - software-engineering:DEC-006#1
+          - software-engineering:DEC-006#2
+          - project-management:DEC-004
+TERM-real-path:
+  name: real path
+  status: active
+  noun-forms: [real paths]
+  definition: "route from the entry point a user or a caller uses, through the project's own code, to the effect a criterion promises"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/software-engineer.md
+          - .pkit/capabilities/software-engineering/agents/code-reviewer.md
+        record:
+          - software-engineering:DEC-006#5
+TERM-short-design:
+  name: short design
+  status: active
+  noun-forms: [short designs]
+  definition: "framing of a piece of work in its change's description, naming the test of each criterion and where the new code goes"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/software-engineer.md
+        record:
+          - software-engineering:DEC-006#4
 TERM-walking-skeleton:
   name: walking skeleton
   status: active
@@ -241,6 +294,7 @@ The words of the domain and what each means. A term's id is stable, and its name
     - Build my change with an agent that writes the change's code to my project's own conventions, read from wherever I keep them.
     - Decide each answer the change check did not ask of my change, named for me in the agent's hand-off, before anything writes it.
     - Hold every change to my code to checks that tools run, such as a linter, a type checker and limits on size and complexity.
+    - Build each piece of work so it lands working, each promised behaviour tested on its real path and seen failing at its change's base.
   - **Actor:** [AI agent](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-ai-agent.md)
   - **Actor:** [Merge authoriser](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-merge-authoriser.md)
     - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
@@ -283,6 +337,15 @@ The words of the domain and what each means. A term's id is stable, and its name
 - **The methodology's conventions:** conventional commits, branch names and the no-shared-files invariant, which bind every project. The `convention-compliance-reviewer` checks them, and never reads the corpus ([software-engineering DEC-001 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-001-producer-agent-and-conventions-seam.md#4-producer--checker-boundary)).
 - **The reviewers' knowledge:** what each code-review agent knows of any project. The project's own rules come from the corpus alone ([software-engineering DEC-002 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 
+## TERM-criterion — criterion
+
+**Example:** a Task's criterion says that `report --since <date>` prints only the entries after the date. It names one behaviour, so one test runs it. The `code-reviewer` blocks the change that closes the Task where no test runs that command ([software-engineering DEC-006 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed)).
+
+**Distinctions:**
+
+- **A criterion that names no behaviour:** one a user or a caller cannot see the software do, such as a document brought up to date. It asks for no test of a real path ([DEC-006 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)).
+- **Whether a change meets its criteria:** never the `code-reviewer`'s question, since it reads only whether each has its test (DEC-006 point 1).
+
 ## TERM-exclusion — exclusion
 
 **Example:** a project keeps a deliberately broken Python file as a test's input. It leaves the file out of the code checks, with the reason that the test needs it broken.
@@ -317,6 +380,32 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **A tightening:** a stricter number, or a rule the project adds. It asks for no reason.
 - **An exception:** it lets one line through, with its reason, and loosens nothing else ([DEC-005 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#8-exclusions-exceptions-and-loosenings-carry-their-reason-and-the-check-reports-them)).
+
+## TERM-piece-of-work — piece of work
+
+**Example:** one export in three formats, built in one change, since the three share a design. It lands working before the piece that builds on it starts ([software-engineering DEC-006 point 2](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#2-the-software-grows-piece-by-piece)).
+
+**Distinctions:**
+
+- **A layer:** the code of many behaviours in one part, such as their storage, which works only once later changes land. A piece of work is never one (DEC-006 point 2).
+- **A spike:** code that answers one question about a path before a piece of work is framed. It lands as no piece of work ([DEC-006 point 3](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#3-the-steps-of-one-piece)).
+
+## TERM-real-path — real path
+
+**Example:** a test runs `report --since 2026-01-01` on real files and reads what it prints. A stand-in may replace a web service the project calls, and never the project's own code that filters the entries ([software-engineering DEC-006 point 5](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#5-tests-one-for-each-promised-behaviour-of-its-real-path-seen-failing-at-the-base)).
+
+**Distinctions:**
+
+- **A test of a unit with its collaborators replaced:** where the conventions corpus draws the edge of the project's own code at a unit, such a test runs a real path. Where the corpus is silent, it does not (DEC-006 point 5).
+
+## TERM-short-design — short design
+
+**Example:** the description of a change that adds `report --since` says what the option does and where it goes in the code. It names a test for each of the Task's criteria ([software-engineering DEC-006 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice)).
+
+**Distinctions:**
+
+- **A decision record:** it holds a choice that binds beyond one piece of work. A short design holds only what binds nothing beyond its piece (DEC-006 point 4).
+- **A design document:** a file of its own beside the code. No piece of work keeps one (DEC-006 point 4).
 
 ## TERM-walking-skeleton — walking skeleton
 
