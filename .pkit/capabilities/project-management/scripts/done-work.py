@@ -77,6 +77,15 @@ merges into the default branch and cites a record of the project's own that bran
 does not hold, unless it carries the record accepted (`_lib/change_waits`); and
 where the key cannot be read. No bypass clears it.
 
+Claims gate ([project-management:DEC-087-deferred-builds-claimed] point 4): in
+front of the merge, with no key, where the PR merges into the default branch, a
+hard reject while its head owes a deferred build of the project's own that its base
+does not, no artefact marks it at the head, and no open issue the PR does not close
+claims it with a `Builds:` line; an issue the PR closes counts for a name the PR
+adds to a record the base holds accepted. Refused too where the backbone gives no
+answer of a state or the open issues cannot be read in full (`_lib/change_claims`).
+No bypass clears it.
+
 CI-status gate (#498): in front of the merge, the PR's `statusCheckRollup`
 must be green — a failing or still-pending check refuses the merge (an
 APPROVED verdict is not evidence CI passed). A rollup with no checks is what
@@ -302,6 +311,7 @@ from _lib import (
     approvals,
     axis_labels,
     bootstrap_gate,
+    change_claims,
     comment_log,
     instance_claims,
     issue_branch,
@@ -1142,6 +1152,34 @@ def run(
         )
     if waits_gate.note is not None:
         print(waits_gate.note)
+
+    # The claims gate (DEC-087 point 4), with no key: a hard reject, which no bypass
+    # clears, where a merge into the default branch makes a deferred build owed that
+    # no open issue it does not close claims.
+    claims_gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=[c.number for c in closing],
+    )
+    for warning in claims_gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if claims_gate.refusals:
+        return _ended(
+            REFUSED,
+            1,
+            wait_gates.refusal_lines(
+                f"[refused] claims gate: PR #{pr_number} does not merge while it makes a "
+                "deferred build owed that no open issue claims (DEC-087 point 4):",
+                claims_gate.refusals,
+            ),
+        )
+    if claims_gate.note is not None:
+        print(claims_gate.note)
 
     # The declared move the issue makes before the merge when it never reached
     # Review (#1162), so that the merge's own move to done is a declared one.

@@ -1536,7 +1536,7 @@ def test_a_change_the_waits_gate_refuses_is_not_put_up_for_review(
     assert rc == 1
     assert _pr_writes(gh_calls) == [] and moves == []
     assert asked[0]["phase"] == rw.wait_gates.REVIEW
-    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == [42]
+    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == (42,)
     err = capsys.readouterr().err
     assert "[refused] waits gate: #42's change is not put up for review" in err
 
@@ -1549,7 +1549,53 @@ def test_an_open_prs_head_and_closes_are_what_the_waits_gate_reads(
         _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
     )
     assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
-    assert asked[0]["closes"][:1] == [42] and 43 in asked[0]["closes"]
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
+    assert rc == 0 and moves == ["review"]
+
+
+# ---- the claims gate (DEC-087 point 4) ------------------------------------------------
+
+
+def _claims_gate(rw, monkeypatch, refusals=()):
+    """The gate on the change's claims answering ``refusals``; returns what each call
+    of it was handed."""
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return rw.wait_gates.Gate(refusals=tuple(refusals))
+
+    monkeypatch.setattr(rw.change_claims, "gate", gate)
+    monkeypatch.setattr(rw, "_branch_tip", lambda branch: "tip-of-branch")
+    return asked
+
+
+def test_a_change_the_claims_gate_refuses_is_not_put_up_for_review(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    """The claims gate needs no key, and `--force` does not clear it."""
+    asked = _claims_gate(rw, monkeypatch, ["`PRJ-104#4`, a deferred build of PRJ-104"])
+    rc, gh_calls, moves = run_main(
+        _task(["state:in-progress"]), reviewer="@alice", extra=("--force",)
+    )
+    assert rc == 1
+    assert _pr_writes(gh_calls) == [] and moves == []
+    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == (42,)
+    assert asked[0]["base"] == "main" and asked[0]["pr"] is None
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: #42's change is not put up for review" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
+def test_an_open_prs_head_and_closes_are_what_the_claims_gate_reads(
+    run_main, rw, monkeypatch
+) -> None:
+    asked = _claims_gate(rw, monkeypatch)
+    rc, _gh_calls, moves = run_main(
+        _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
+    )
+    assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
     assert rc == 0 and moves == ["review"]
 
 

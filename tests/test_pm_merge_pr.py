@@ -1402,6 +1402,24 @@ def test_a_merge_its_waits_gate_refuses_is_not_merged(mp, monkeypatch, capsys):
     assert "#42 waits on #7, whose work has not landed" in err
 
 
+def test_a_merge_its_claims_gate_refuses_is_not_merged(mp, monkeypatch, capsys):
+    """The claims gate needs no key and is a hard reject: nothing merges."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return mp.wait_gates.Gate(refusals=("`PRJ-104#4`, a deferred build of PRJ-104",))
+
+    monkeypatch.setattr(mp.change_claims, "gate", gate)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--bypass-ci", "advisory", "--yes"])
+    assert rc == 1 and calls["merged"] is False
+    assert asked[0]["pr"] == 99 and asked[0]["head"] == "sha-head"
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: PR #99 does not merge" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
 def test_a_merge_the_waits_gate_passes_goes_on(mp, monkeypatch):
     calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
     monkeypatch.setattr(

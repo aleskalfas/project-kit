@@ -63,6 +63,15 @@ Gates per DEC-026:
     branch does not hold, unless it carries the record accepted
     (`_lib/change_waits`); and where the key cannot be read. `--force` does not
     clear it.
+  - The claims gate ([project-management:DEC-087-deferred-builds-claimed] point
+    4), with no key: before any PR is opened or made ready, where the change
+    merges into the default branch, a hard reject while its head owes a deferred
+    build of the project's own that its base does not, no artefact marks it at
+    the head, and no open issue the change does not close claims it with a
+    `Builds:` line; an issue the change closes counts for a name the change adds
+    to a record the base holds accepted. Refused too where the backbone gives no
+    answer of a state or the open issues cannot be read in full
+    (`_lib/change_claims`). `--force` does not clear it.
   - The clash guard (DEC-035 point 6), with an instance id set or a seat of
     a topology held: an issue another instance owns is refused before any PR
     is opened or made ready and before reviewers are requested, at
@@ -140,6 +149,7 @@ from _lib import (
     approvals,
     axis_labels,
     bootstrap_gate,
+    change_claims,
     classification_rules,
     composed_move,
     default_branch,
@@ -487,9 +497,18 @@ def main() -> int:
     # the project turns the checks of waits on: a hard reject where the change rests
     # on unfinished work its Task waits on none of, or, into the default branch,
     # cites a record that branch does not hold. `--force` does not clear it.
-    waits_stop = _waits_gate(args.issue_number, branch, base, existing_pr, capability_root, config)
+    # The claims gate (DEC-087 point 4) follows it, with no key: a hard reject where a
+    # change into the default branch makes a deferred build owed that no open issue
+    # claims. `--force` clears neither. Both read the change once.
+    change = _change_read(args.issue_number, branch, existing_pr, config)
+    if isinstance(change, int):
+        return change
+    waits_stop = _waits_gate(args.issue_number, branch, base, change, capability_root, config)
     if waits_stop is not None:
         return waits_stop
+    claims_stop = _claims_gate(args.issue_number, branch, base, change, capability_root, config)
+    if claims_stop is not None:
+        return claims_stop
     move = _Move(
         args.issue_number,
         capability_root,
@@ -1081,22 +1100,23 @@ def _unaudited(pr_number: int | None, opened_url: str | None) -> str:
     )
 
 
-def _waits_gate(
-    issue_number: int,
-    branch: str,
-    base: str,
-    existing_pr: dict | None,
-    capability_root: Path,
-    config: dict,
-) -> int | None:
-    """The waits gate on putting the change up for review (DEC-085 point 9): the exit
-    code of its refusal, said on standard error, or None where it passes or the key
-    is off. The change is the open PR's, its head and the issues it closes, or,
-    before one is open, the branch's own tip closing the issue. With the key off,
-    nothing of the change is read."""
-    key = wait_gates.gate_key(capability_root)
-    if key.state == wait_gates.waits_key.OFF:
-        return None
+@dataclass(frozen=True)
+class _ChangeRead:
+    """A change as the gates on putting it up for review read it: its PR, None before
+    one is open, its head, whether it comes from a fork, and the issues it closes."""
+
+    pr: int | None
+    head: str
+    cross_repository: bool
+    closes: tuple[int, ...]
+
+
+def _change_read(
+    issue_number: int, branch: str, existing_pr: dict | None, config: dict
+) -> _ChangeRead | int:
+    """The change the gates read: the open PR's, its head and the issues it closes, or,
+    before one is open, the branch's own tip closing the issue. The exit code where the
+    PR's description cannot be read."""
     closes = [issue_number]
     pr_number: int | None = None
     head = ""
@@ -1110,16 +1130,33 @@ def _waits_gate(
         head, cross = description.head, description.cross_repository
     if not head:
         head = _branch_tip(branch)
+    return _ChangeRead(pr_number, head, cross, tuple(closes))
+
+
+def _waits_gate(
+    issue_number: int,
+    branch: str,
+    base: str,
+    change: _ChangeRead,
+    capability_root: Path,
+    config: dict,
+) -> int | None:
+    """The waits gate on putting the change up for review (DEC-085 point 9): the exit
+    code of its refusal, said on standard error, or None where it passes or the key
+    is off. With the key off, the gate checks nothing."""
+    key = wait_gates.gate_key(capability_root)
+    if key.state == wait_gates.waits_key.OFF:
+        return None
     gate = wait_gates.change_gate(
         capability_root,
         config,
         phase=wait_gates.REVIEW,
-        pr=pr_number,
+        pr=change.pr,
         base=base,
-        head=head,
+        head=change.head,
         head_branch=branch,
-        cross_repository=cross,
-        closes=closes,
+        cross_repository=change.cross_repository,
+        closes=change.closes,
         key=key,
     )
     for warning in gate.warnings:
@@ -1129,6 +1166,44 @@ def _waits_gate(
             wait_gates.refusal_lines(
                 f"[refused] waits gate: #{issue_number}'s change is not put up for review "
                 "while it rests on work that has not landed (DEC-085 point 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _claims_gate(
+    issue_number: int,
+    branch: str,
+    base: str,
+    change: _ChangeRead,
+    capability_root: Path,
+    config: dict,
+) -> int | None:
+    """The claims gate on putting the change up for review (DEC-087 point 4): the exit
+    code of its refusal, said on standard error, or None where it passes."""
+    gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=change.pr,
+        base=base,
+        head=change.head,
+        head_branch=branch,
+        cross_repository=change.cross_repository,
+        closes=change.closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"[refused] claims gate: #{issue_number}'s change is not put up for review "
+                "while it makes a deferred build owed that no open issue claims (DEC-087 "
+                "point 4):",
                 gate.refusals,
             ),
             file=sys.stderr,

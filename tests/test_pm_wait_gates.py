@@ -363,7 +363,7 @@ def _gate(world: World, key: Any, *, phase: str, base: str = "main", closes=(10,
 def change(monkeypatch: pytest.MonkeyPatch):
     """The change the gate reads, made with no fetch and no backbone."""
     made = wait_gates.change_waits.Change(99, "main", "b", "abc", "main", "d", (10,), (10,))
-    monkeypatch.setattr(wait_gates, "_change", lambda *a: made)
+    monkeypatch.setattr(wait_gates, "read_change", lambda *a: made)
     return made
 
 
@@ -411,7 +411,7 @@ def test_a_key_that_cannot_be_read_refuses_the_change(world, change) -> None:
 
 
 def test_a_change_that_cannot_be_read_is_refused(world, monkeypatch) -> None:
-    monkeypatch.setattr(wait_gates, "_change", lambda *a: "the base could not be fetched")
+    monkeypatch.setattr(wait_gates, "read_change", lambda *a: "the base could not be fetched")
     gate, checked = _gate(world, ON, phase=wait_gates.REVIEW)
     assert gate.refusals == (
         "what the change rests on could not be read: the base could not be fetched",
