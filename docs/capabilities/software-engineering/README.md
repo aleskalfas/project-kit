@@ -11,7 +11,7 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/docs-reviewer.md
         - .pkit/capabilities/software-engineering/review-contributions.yaml
         - .pkit/capabilities/software-engineering/package.yaml
-      record: ["software-engineering:DEC-001", "software-engineering:DEC-002", "software-engineering:DEC-003", "software-engineering:DEC-004", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", COR-024, COR-050, COR-064, COR-070, ADR-052]
+      record: ["software-engineering:DEC-001", "software-engineering:DEC-002", "software-engineering:DEC-003", "software-engineering:DEC-004", "software-engineering:DEC-005", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", COR-024, COR-050, COR-064, COR-070, ADR-052]
       artefact:
         - ACT-developer
         - ACT-merge-authoriser
@@ -31,6 +31,9 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required
         - .pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged
         - .pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers
+        - .pkit/capabilities/software-engineering/README.md#the-floor-of-checks
+        - .pkit/capabilities/software-engineering-python/README.md#what-a-project-needs
+        - .pkit/cli/README.md#validate
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
@@ -238,8 +241,9 @@ Ask the `software-engineer` agent to make the change, such as the code an issue 
 3. Where a design fork arises that the corpus does not settle, it names the fork and its trade-off, and you decide.
 4. Where the change makes a document owe an answer, it writes the answers the change check asks of your change. Any other answer is yours to decide ([the next task](#decide-the-answers-your-change-was-not-asked-for)).
 5. It reads its diff again against the corpus, and corrects what does not conform.
-6. It commits only the files its change touched, each by name. A file it finds changed that its change did not touch stays out of the commit, as it was, and its hand-off names it.
-7. It hands the change back for review, and its hand-off says whether it wrote answers. It opens no pull request, invokes no reviewer, and merges nothing.
+6. Where you installed a language's checks, it runs the floor's check on the change and mends what fails it ([The floor of checks](#the-floor-of-checks)).
+7. It commits only the files its change touched, each by name. A file it finds changed that its change did not touch stays out of the commit, as it was, and its hand-off names it.
+8. It hands the change back for review, and its hand-off says whether it wrote answers. It opens no pull request, invokes no reviewer, and merges nothing.
 
 ### A walking skeleton
 
@@ -248,6 +252,16 @@ A walking skeleton is the one thin slice a foundation builds end to end, before 
 - **An entry for each convention.** It writes one for each convention that building the skeleton settles, such as the layout of the code and its tests. Each goes in the skeleton's change, where your corpus already keeps conventions, in the form the corpus gives them.
 - **You accept the entries,** once, with that change, having read them. In a corpus that gives entries a status, such as a rule set, you set each proposed entry accepted. Otherwise you accept them in the pull request's description, where the agent lists them. Authorising the merge accepts none, so the change waits in review until you do.
 - **No single location, no entries.** Where your corpus offers no single location your project owns, the agent writes none. Its hand-off lists each convention with the entry it would have written, so you can name a location before the slices are planned.
+
+### The floor of checks
+
+The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter and a linter, and later limits on size and a type checker. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`, which runs ruff ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
+
+- **The software-engineer runs it on each change it builds,** as `pkit software-engineering check`. It runs each language's tools on the files the change touches, and fails on what they report. Say you add `src/report.py` with an import it never uses: the check names the file, the line and ruff's rule `F401`, and fails. A file no installed language covers, such as a `README.md`, is listed and never fails it.
+- **A missing tool fails it,** and the check says how to install it, such as `uv add --dev ruff`. The tools come from your project's own environment, and the capability installs nothing.
+- **One line in each tool's configuration.** Each language's capability ships its tools' settings. Until your configuration extends them, the check fails and prints the line to add, such as `extend = "…"` in `pyproject.toml`'s `[tool.ruff]` table. The software-engineer adds it in the change it builds, where you review it, and `pkit validate` warns while it is missing.
+- **The reviewers leave its findings to it.** No reviewer of the panel repeats a finding the check reports.
+- **Not built yet:** the comparison with the default branch. Until it is, the check fails on every finding in a file your change touches, old ones included ([the reference, "The floor of checks"](../../../.pkit/capabilities/software-engineering/README.md#the-floor-of-checks)).
 
 ## Decide the answers your change was not asked for
 

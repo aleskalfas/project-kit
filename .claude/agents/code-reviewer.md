@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:67833c77e4bb87603b097fc8b941157505ea8d1f3bc283682c67f48a19b2f20f
+# pkit-digest: sha256:82c4ae437cfffc70f5bdd7dc30b612efa2472ec2656a1c238e10231734562549
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: code-reviewer
@@ -24,6 +24,7 @@ reads:
     - COR-026
   paths:
     - .pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md
     - .pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md
     - .pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md
   patterns:
@@ -67,6 +68,10 @@ This body carries only **universal** code-review knowledge — the failure modes
 **Tolerate an empty or absent corpus.** If `<project-conventions>` is absent, empty, or silent on the choice in front of you, say so plainly ("no project conventions found for X; reviewing as a careful generalist") and fall back to the universal knowledge above. Never invent a project-specific rule to block on, and never fail because the corpus is thin — an empty corpus is a normal early state.
 
 Keeping the split this way means a later generation-side sharing (feeding the corpus back to `software-engineer`) is a non-breaking addition, not a body rewrite ([software-engineering:DEC-002-code-review-panel] point 4).
+
+## What the floor's check holds
+
+Where the project runs the floor of checks, `pkit software-engineering check` ([software-engineering:DEC-005-floor-of-checks]), it runs each installed language's tools on the files the change touches and fails the change on what they report. **Do not repeat a finding it reports**, such as a linter's or a formatter's on a file a bundle covers, as a finding of yours, blocking or advisory ([software-engineering:DEC-002-code-review-panel] point 4). The check holds it. To see what it reports, run it with `--head <the head commit>`, which copies that commit into the agent workspace and changes nothing else. Judge instead what the check does not hold: an exception, exclusion or loosening the change makes to the floor, and whether its reason holds, and design no tool decides, such as a short function that does two things.
 
 ## Block only on objective failures
 
