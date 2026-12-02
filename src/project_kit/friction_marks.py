@@ -6,7 +6,8 @@ within it (ADR-057 point 2). Discovery reads each entry of an artefact's
 ADR-112 point 1 gives a mark, and the cases COR-067 point 1 fails one in, and
 resolves the anchors a mark rests on through the home of a record's points
 (`record_points.point_key`), so discovery reads no record's points.
-Validation, the change check, and every later reader of marks call it, and no
+Validation, the change check, the lookup of which artefacts mark a point
+(`friction_marks_lookup`), and every later reader of marks call it, and no
 other module judges a mark.
 
 A mark **fails**, and marks nothing, where:
@@ -49,11 +50,15 @@ class JudgedMark:
       where its value is no mapping of kinds to lists of texts.
     - `fails`: why it fails, each a sentence, in the order this module tests them;
       empty where it holds.
+    - `on_record`: the record its artefact's file is, where it is one, which fails
+      it, else `None`; the lookup of which artefacts mark a point lists such a mark
+      apart (`friction_marks_lookup`).
     """
 
     key: str
     anchors: Mapping[str, tuple[str, ...]] | None
     fails: tuple[str, ...] = ()
+    on_record: str | None = None
 
     @property
     def holds(self) -> bool:
@@ -136,7 +141,7 @@ def _judged(
             f"the artefact is the record {on_record}, and a record marks no point, since it "
             f"decides and carries nothing out (COR-067 point 1)"
         )
-    return JudgedMark(key=mark.key, anchors=mark.anchors, fails=tuple(fails))
+    return JudgedMark(key=mark.key, anchors=mark.anchors, fails=tuple(fails), on_record=on_record)
 
 
 def _anchors_point(key: str, anchored: frozenset[str]) -> bool:
