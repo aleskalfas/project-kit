@@ -534,6 +534,9 @@ def test_status_names_each_undefined_optional_category_with_its_agents(
     one, an explicit empty list among them. It reports it as optional and fails nothing."""
     _read_optionally(installed_target, "producer", "reviewer")
     _overlay_gains(installed_target, overlay)
+    # The path the overlay gives matches a file, so no line names it.
+    (installed_target / "docs").mkdir(exist_ok=True)
+    (installed_target / "docs" / "style.md").write_text("style\n", encoding="utf-8")
 
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
@@ -585,6 +588,120 @@ def test_status_says_it_cannot_tell_the_adr_folder_of_an_overlay_that_does_not_r
     (line,) = [line for line in _section(result.output, "Decisions").splitlines() if "adr" in line]
     assert line.split()[:3] == ["adr", "cannot", "tell:"]
     assert "does not parse" in line
+
+
+# --- copies out of date, and paths that match no file (COR-075 point 7) -----------
+
+
+def _copy_recording(root: Path, name: str, recorded: str | None) -> None:
+    """A marked copy of `name` whose mark records the mapping `recorded`, as compact
+    JSON, or no overlay line where None."""
+    overlay = "" if recorded is None else f"# pkit-overlay: {recorded}\n"
+    path = root / ".claude" / "agents" / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\n{MARKER}\n{overlay}name: {name}\n---\nbody\n", encoding="utf-8")
+
+
+def _out_of_date_title(count: int) -> str:
+    return (
+        f"{count} out of date with the overlay, which {ao.STALE_REMEDY} "
+        "(`pkit agents` names what differs):"
+    )
+
+
+def test_status_names_a_copy_out_of_date_with_the_overlay_among_the_deployed_copies(
+    installed_target: Path,
+) -> None:
+    """A copy whose statement the overlay has moved on from, and one deployed before the
+    statement, are each named among the deployed copies' states with `pkit sync`, as a
+    copy no longer shipped is; a current copy is not."""
+    _read_optionally(installed_target, "current", "moved", "older")
+    _overlay_gains(installed_target, f"{OPTIONAL}:\n  - CLAUDE.md\n")
+    (installed_target / "CLAUDE.md").write_text("instructions\n", encoding="utf-8")
+    _copy_recording(installed_target, "current", f'{{"{OPTIONAL}":["CLAUDE.md"]}}')
+    _copy_recording(installed_target, "moved", f'{{"{OPTIONAL}":["docs/old.md"]}}')
+    _copy_recording(installed_target, "older", None)
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    lines = _deployed(result.output)
+    at = lines.index(f"    {'':<18} {_out_of_date_title(2)}")
+    assert lines[at + 1 :] == [f"{ITEM}moved", f"{ITEM}older ({ao.BEFORE_STATEMENT})"]
+
+
+def test_status_names_no_copy_out_of_date_where_each_is_current(installed_target: Path) -> None:
+    _read_optionally(installed_target, "current")
+    _overlay_gains(installed_target, f"{OPTIONAL}:\n  - CLAUDE.md\n")
+    (installed_target / "CLAUDE.md").write_text("instructions\n", encoding="utf-8")
+    _copy_recording(installed_target, "current", f'{{"{OPTIONAL}":["CLAUDE.md"]}}')
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert not any("out of date" in line for line in _deployed(result.output))
+
+
+def test_status_names_a_path_that_matches_no_file_beside_the_optional_line(
+    installed_target: Path,
+) -> None:
+    """In the Agents section, after the optional categories' line, in `pkit agents`'
+    words, and gone once the file is there."""
+    _read_optionally(installed_target, "producer", "reviewer")
+    _overlay_gains(installed_target, f"overrides:\n  producer:\n    {OPTIONAL}:\n      - a.md\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    unmatched = (ao.UnmatchedPath(OPTIONAL, "a.md", ao.NO_FILE, ("producer",)),)
+    assert _after_the_counts(result.output) == [
+        f"    {'overlay':<18} {ao.optional_reads_line({OPTIONAL: ['reviewer']})}",
+        f"    {'paths':<18} {ao.unmatched_paths_line(unmatched)}",
+    ]
+
+    (installed_target / "a.md").write_text("a\n", encoding="utf-8")
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert len(_after_the_counts(result.output)) == 1
+
+
+def test_status_reports_what_pkit_agents_function_finds(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What status shows of the copies and the paths is `agent_findings`' answer, asked
+    once for the report."""
+    _read_optionally(installed_target, "producer")
+    _overlay_gains(installed_target, f"{OPTIONAL}: []\n")
+    _copy_recording(installed_target, "producer", f'{{"{OPTIONAL}":[]}}')
+    told = ao.AgentFindings(
+        stale=(ao.StaleCopy("producer", differing=(OPTIONAL,)),),
+        unmatched=(ao.UnmatchedPath(OPTIONAL, "x.md", ao.NO_FILE, ("producer",)),),
+    )
+    asked: list[Path] = []
+
+    def findings(root: Path) -> ao.AgentFindings:
+        asked.append(root)
+        return told
+
+    monkeypatch.setattr(ao, "agent_findings", findings)
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert len(asked) == 1
+    assert f"    {'':<18} {_out_of_date_title(1)}" in _deployed(result.output)
+    assert _after_the_counts(result.output) == [
+        f"    {'paths':<18} {ao.unmatched_paths_line(told.unmatched)}"
+    ]
+
+
+def test_status_says_it_cannot_tell_whether_a_copy_is_out_of_date_where_the_overlay_does_not_read(
+    installed_target: Path,
+) -> None:
+    _read_optionally(installed_target, "producer")
+    _copy_recording(installed_target, "producer", f'{{"{OPTIONAL}":[]}}')
+    _overlay_gains(installed_target, "not: [closed\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    (line,) = [line for line in _deployed(result.output) if "out of date" in line]
+    assert "cannot be told" in line and "does not parse" in line
+    assert not any(line.split()[:1] == ["paths"] for line in _after_the_counts(result.output))
 
 
 def test_status_counts_flat_form_skills_in_source(installed_target: Path) -> None:
