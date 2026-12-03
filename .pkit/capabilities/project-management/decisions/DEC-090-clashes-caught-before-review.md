@@ -37,7 +37,7 @@ The person decided on 3 December 2026 to meet the conflict over code now, from p
 
 ## Decision
 
-**Each open change has a place in line, read from the host. Before reviewers run on a change, and before it merges, the capability's commands test it on top of its base and the changes ahead of it. A clash with a change ahead holds it until that change lands; a clash with the base stops it until it takes the base in. A hold is recomputed each run, and nothing is stored but the audit of a person's bypass. After two rounds of resolving a clash, the command stops and asks the person. Planning orders Tasks as DEC-066 decides. Lanes are not built.**
+**Each open change has a place in line, read from the host. Before reviewers run on a change, and before it merges, the capability's commands test it on top of its base and the changes ahead of it. A clash with a change ahead holds it until that change lands; a clash with the base stops it until it takes the base in. A hold is recomputed each run, and nothing is stored but the audit of a person's bypass. After two rounds of resolving a clash, the command stops and asks the person. Planning orders Tasks as DEC-066 decides. Lanes are not built. A project may turn the checks off with one key.**
 
 ### 1. Each open change has a place in line
 
@@ -104,6 +104,10 @@ DEC-025 named lanes, each a lock on an area of the code, with a starting design:
 
 This record leaves out of its scope a lock on a shared resource a test merge cannot see, such as a deployment target or a fixture set, which DEC-025 point 2 counted among a lane's possible domains.
 
+### 11. A project may turn the checks off
+
+A key in the capability's project configuration, `clash_checks: false`, turns off everything this record decides: the line, the tests before review and before merge, the holds and the stop (points 1 to 8). The commands then behave as before this record, and a clash with the base is caught when the change lands ([project-management:DEC-064-base-merge-named] point 1). The checks are on where the key is absent. The key counts as the default branch holds it, as the key that turns on the checks of waits does ([project-management:DEC-085-issue-waits] point 11).
+
 ## Rationale
 
 **Why the line comes from the pull request.** Every session on every machine reads the same moment the host records of a pull request marked ready, in every project and whatever way it carries an issue's state. An issue's move to Review leaves no such event where a board field, the title or a derivation carries the state. So the order needs nothing written and nothing kept in step. A stored order, such as a label naming what a change waits behind, can go stale when a session ends half-way.
@@ -137,6 +141,7 @@ This record leaves out of its scope a lock on a shared resource a test merge can
   - the test and the hold in `review-pr`, before reviewers run, so `land-work` gets it through `review-pr`, and in `done-work` and `merge-pr` before they merge. `review-work` makes the test where it requests a person's review, and reports a hold where it only moves the Task to Review;
   - the held stop's exit code in `review-pr`, `land-work`, `done-work` and `merge-pr`, and the not-tested stop's in `land-work`, `done-work` and `merge-pr`, a row for each in the capability README's exit-code tables, and a line in its section "When the branch takes in its base";
   - the bypass of point 7, and the stop of point 8;
+  - the `clash_checks` key of point 11, read as the default branch holds it, and its row in the capability README's configuration reference;
   - the held change in the view of the work, and the clash in a merge build's brief;
   - in the pm skill's review and landing steps (`transition-state`), what a held stop means and that the command is run again once the change ahead lands; in the work-loop skill, a bullet in the worker's step on what this clone has in flight: a change whose command stopped held is run again each round, and holds back no new Task.
 - **A follow-up issue** asks whether a lock on a shared resource a test merge cannot see, such as a deployment target or a fixture set, is needed, and which record would decide it.
