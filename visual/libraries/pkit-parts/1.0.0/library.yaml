@@ -9,12 +9,14 @@ schema_version: 1
 # kinds, which both decks draw; and the connect page's tree of a role, the wiring, with the
 # capability's block and the slot's box it draws, kept here since that page moved from one
 # deck to another; and the part page, which opens each part of a talk, and which the pkit
-# deck draws three times.
+# deck draws three times; and the bar, a generic form that draws every side bar of both
+# decks on the edge of what it marks.
 #
 # When a part moves into it: a piece's local component moves here once a second page or a
-# second piece needs it, and no copy of it stays behind. A form any project could use, such
-# as a shipped pattern with another spacing, is not project-kit's own: it stays a local
-# component, and reaches the shipped library as a request to its owner (ADR-104 point 3).
+# second piece needs it, and no copy of it stays behind. A form any project could use is
+# kept here too while no shipped library holds it, once two pieces share it: it names only
+# roles a shipped library declares and builds on no form of project-kit's own, and it
+# reaches the shipped library only as a request to its owner (ADR-104 points 1 and 3).
 #
 # It holds structure alone: no value and no role of its own, so every part takes the
 # shared roles and the starter's, which every brand that names the starter gives values

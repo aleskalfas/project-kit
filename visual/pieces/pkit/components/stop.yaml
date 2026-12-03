@@ -61,11 +61,12 @@ parts:
     y1: "=head.middle"
     x2: "=@space.1 - @space.2"
     y2: "=head.middle"
-  # The bar, drawn by the piece's bar under the box, so it lies on the stop's edge and
-  # follows its corners from top to bottom, as every bar of the deck does.
+  # The bar, drawn by project-kit's component library's bar under the box, so it lies on
+  # the stop's edge and follows its corners from top to bottom, as every side bar of the
+  # deck does.
   bar:
     when: {bar: [left]}
-    use: piece/bar
+    use: pkit-parts/bar
     width: "=:width"
     height: "=:height"
   box:

@@ -80,12 +80,12 @@ values:
   under-x: "=left + (1 - has) * step"
 
 parts:
-  # The bar, in the family's line, on the callout's left edge: a box of the whole frame
-  # with the box's corners, under the box, which stands the bar's width in from the left.
-  # What shows between the two lies on the edge and follows both corners from top to
-  # bottom, at any width and height, as every bar of project-kit's decks is drawn.
+  # The bar, in the family's line, on the callout's left edge, drawn by the library's bar
+  # holding nothing, under the box, which stands the bar's width in from the left. What
+  # shows between the two lies on the edge and follows both corners from top to bottom, at
+  # any width and height, as every side bar of project-kit's decks is drawn.
   bar:
-    box: {fill: ":colour.line", rx: "=@starter.corner"}
+    use: pkit-parts/bar
     width: "=:width"
     height: "=:height"
   box:

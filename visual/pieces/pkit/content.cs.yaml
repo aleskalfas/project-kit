@@ -136,7 +136,7 @@ slides:
       keep:
         use: starter/panels
         panels:
-          - {id: note, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit/yours, fill: tint}}
+          - {id: note, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit/yours, fill: tint}}
         under:
           use: starter/code
           text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# otevřená od června", style: comment}]
@@ -196,7 +196,7 @@ slides:
         - id: accept
           use: starter/panels
           panels:
-            - {id: step, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit/yours, fill: tint}}
+            - {id: step, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit/yours, fill: tint}}
           under:
             use: starter/code
             text: [{text: "# pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]

@@ -98,7 +98,7 @@ slides:
       use: piece/network
       columns: three
       left:
-        - {id: you-plan, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: Vy, text: "Zadáte. Schválíte plán.", concept: pkit/yours, fill: tint}}
+        - {id: you-plan, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: Vy, text: "Zadáte. Schválíte plán.", concept: pkit/yours, fill: tint}}
         - {id: manager, head: project-manager, text: "Plánuje a zakládá."}
       middle:
         - {id: builder-a, head: "Builder: Task A"}
@@ -106,7 +106,7 @@ slides:
         - {id: builder-c, head: "Builder: Task C"}
       right:
         - {id: reviewers, head: Reviewery, text: "Musí schválit všichni."}
-        - {id: you-merge, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: Vy, text: "Řeknete ano. Pak proběhne merge.", concept: pkit/yours, fill: tint}}
+        - {id: you-merge, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: Vy, text: "Řeknete ano. Pak proběhne merge.", concept: pkit/yours, fill: tint}}
       ties:
         - {from: {item: "left[you-plan]"}, to: {item: "left[manager]"}}
         - {from: {item: "left[manager]"}, to: {item: "middle[builder-a]"}}

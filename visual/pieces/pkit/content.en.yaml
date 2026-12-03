@@ -142,7 +142,7 @@ slides:
       keep:
         use: starter/panels
         panels:
-          - {id: note, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit/yours, fill: tint}}
+          - {id: note, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit/yours, fill: tint}}
         under:
           use: starter/code
           text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# open since June", style: comment}]
@@ -203,7 +203,7 @@ slides:
         - id: accept
           use: starter/panels
           panels:
-            - {id: step, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit/yours, fill: tint}}
+            - {id: step, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit/yours, fill: tint}}
           under:
             use: starter/code
             text: [{text: "# the pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]

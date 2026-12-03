@@ -592,8 +592,8 @@ pages:
           keeps and what it becomes. The bar first stood on a neutral card, where the brand's
           neutral line is the card's own paint, so it did not show; the first reading found
           it blank. The bar lies on the card's edge and follows its corners from top to bottom,
-          drawn by the piece's bar, the one form every card of the deck that carries a bar
-          is drawn with, so it reads as the card's own edge, not as a stroke laid beside it:
+          drawn by the bar of project-kit's component library, pkit-parts, the one form
+          every side bar of both decks is drawn with, so it reads as the card's own edge, not as a stroke laid beside it:
           of the starter's bar, whose ends stood outside the card's corners, the person said
           "The vertical blue line looks broken". The outcomes lead with their kind in the strong type, so a
           reader scans the kinds first.
@@ -1050,8 +1050,8 @@ pages:
         text: >-
           Your card takes your concept's tint, its bar down the left edge and its ring at its
           head's end, as your step does across the deck; the bar lies on the card's edge and
-          follows its corners from top to bottom, drawn by the piece's bar as every bar of the
-          deck is, where it first stood inside the edge and stopped short of both ends, of
+          follows its corners from top to bottom, drawn by pkit-parts' bar as every side bar of
+          the deck is, where it first stood inside the edge and stopped short of both ends, of
           which the person said "Here it looks broken also but different way"; the other cards stand on the
           surface, with no colour of their own, since the roles differ by their moment and
           not by a kind. It is the page's focal point: the one role that is a person.

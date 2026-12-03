@@ -116,7 +116,7 @@ slides:
       columns: three
       spread: to-middle
       left:
-        - {id: you-plan, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: You, text: "Ask. Approve its plan.", concept: pkit/yours, fill: tint}}
+        - {id: you-plan, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: You, text: "Ask. Approve its plan.", concept: pkit/yours, fill: tint}}
         - {id: manager, head: project-manager, text: "Plans and files work."}
       middle:
         - {id: builder-a, head: "Builder: Task A"}
@@ -124,7 +124,7 @@ slides:
         - {id: builder-c, head: "Builder: Task C"}
       right:
         - {id: reviewers, head: Reviewers, text: All must approve.}
-        - {id: you-merge, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: You, text: "Say yes. It merges.", concept: pkit/yours, fill: tint}}
+        - {id: you-merge, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: You, text: "Say yes. It merges.", concept: pkit/yours, fill: tint}}
       ties:
         - {from: {item: "left[you-plan]"}, to: {item: "left[manager]"}}
         - {from: {item: "left[manager]"}, to: {item: "middle[builder-a]"}}

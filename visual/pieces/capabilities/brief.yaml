@@ -576,7 +576,7 @@ pages:
           Under the title and the lead, the person's two steps mark the ends the page's
           point is about. They are the only cards tinted in a hue, with a bar of the hue's
           line on their left edge, following its corners from top to bottom, drawn by the
-          piece's bar as the pkit deck draws every bar, and the ring of the notation's concept
+          bar of project-kit's component library, pkit-parts, as both decks draw every side bar, and the ring of the notation's concept
           `yours` at the end of their head, and their text in the hue's dark text, so they stand apart from
           the agents' cards, which lie on the brand's plain panel with its thin outline. The
           label `You` carries the same difference in words. The heads of all cards stand in

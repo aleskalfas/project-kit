@@ -8,10 +8,8 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 8ae8fa116e4e163e0e9fd5d5b6301c80dc7a02eeff04b5ff7b3f19de4fe1e271
+  value: ab615284b28141315207b10ef3e4ce1633a3227e21aff4b505ea575fca2e1008
   inputs:
-    - file: components/bar.yaml
-      sha256: cd2df065ec662c56ebef3aed9e6b61b20da004327c3b3f3923b658389b5d788c
     - file: components/beside.yaml
       sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
     - file: components/board.yaml
@@ -35,7 +33,7 @@ key:
     - file: components/step.yaml
       sha256: ad049702e7618d734657279eab93318be48d435fd8a68855a328f5abaa8c622f
     - file: components/stop.yaml
-      sha256: c520f310b0522202581b52b493939eb33b48678239672f8d21a5d0d2bf5649e2
+      sha256: 9273ff4de1794846bf4e76a6e760a3aeeedc270f15e36c3293d65de51c8150b3
     - file: components/stops.yaml
       sha256: f46a6dd7a536062b0bd449d8a67b5e9970de3b82ca37e8ac49604e30909c93d7
     - file: components/sum.yaml
@@ -43,9 +41,9 @@ key:
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
-      sha256: 3f6d4a144ab30fdbafe7080cea99415c21fc978dee42d22bc8b158a93fec641f
+      sha256: a53a7d38a9684a1ed20af0ae57ad5c7c16e205e9bb741e183613f3b24b455afb
     - file: content.en.yaml
-      sha256: 8c580d254b2556d3bd8e072812600a380c1c8c597a3c96f8ed06748af7f9a6a4
+      sha256: ac3c5047ed543c87118ab258f113dbcc739fcea4e60294c9e7b664776c3248a6
     - file: piece.yaml
       sha256: c165454b6cdc6d19c5bf14071ff0b3b2c559a0039e24c77e151e4a75d8cbad09
     - library: foundations
@@ -78,8 +76,12 @@ key:
       sha256: c4dc6bc74a7fedef6c6afdc4775842a543677d111c21d576e7ecc37415044aff
     - library: pkit-parts
       version: 1.0.0
+      path: components/bar.yaml
+      sha256: cd2df065ec662c56ebef3aed9e6b61b20da004327c3b3f3923b658389b5d788c
+    - library: pkit-parts
+      version: 1.0.0
       path: components/callout.yaml
-      sha256: be7bff1ff15a2ba30b1c9290b479d4e5bc67c56642bc82f0429760ef0c9477f4
+      sha256: c6249decdc2401f4c46cd0487dd1236b279ce9e181fea2bd52ab39c0c3231b70
     - library: pkit-parts
       version: 1.0.0
       path: components/capability.yaml
@@ -302,8 +304,9 @@ findings:
     message: "deck/slides[ideas]/visual/keep/panels[note] names the concept `pkit/yours`: a part of it, or of what it holds, paints from that concept's colour family, and none draws its sign, so its colour alone tells the concept apart"
     file: components/bar.yaml
     where: parts
-    fix: give `piece/bar` a sign part, which draws the sign of its instance's concept
-    who: the piece's author
+    fix: give `pkit-parts/bar` a sign part, which draws the sign of its instance's concept, in a version of its own
+    library: pkit-parts@1.0.0
+    who: the owner of `pkit-parts`
   - code: size-width
     level: attention
     message: '`device.projector`: the top is 1280 px wide, as at the default size: the brand project-kit@1.0.0 gives its width no other value at this size, so its shape follows the size and its width does not'
@@ -453,11 +456,6 @@ findings:
     where: deck/slides[ideas]/visual
   - code: component-experimental
     level: fact
-    message: 'the piece uses `piece/bar`, which is experimental: its library may still change it in any release'
-    file: piece.yaml
-    where: deck/slides[ideas]/visual/keep/panels[note]
-  - code: component-experimental
-    level: fact
     message: 'the piece uses `starter/card`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[ideas]/visual/start
@@ -535,6 +533,11 @@ findings:
     message: 'the piece uses `pkit-parts/callout`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[install]/visual/under/panels#2/under
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/bar`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[install]/visual/under/panels#2/under/bar
   - code: component-experimental
     level: fact
     message: 'the piece uses `pkit-parts/part`, which is experimental: its library may still change it in any release'

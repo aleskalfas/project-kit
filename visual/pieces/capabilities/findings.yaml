@@ -8,16 +8,14 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: eb9af7d5337311ad07ee22167ceddae28f3eff729126c774e4ac610f2d71c5f0
+  value: 2f9c7a6f13b06aba9c0673d23aae03a777e12d4ea1bc5013acaf2546247bbd15
   inputs:
-    - file: components/bar.yaml
-      sha256: cd2df065ec662c56ebef3aed9e6b61b20da004327c3b3f3923b658389b5d788c
     - file: components/network.yaml
       sha256: 320e06b0ef951ff89e4bdcfcb9fd94f716fbea0315a5f6bbe34c546d9223b5d5
     - file: content.cs.yaml
-      sha256: 211f59298636b1fbbd89f0b5ff563aa599cfa9fadc1eb5648f2d802350206f4f
+      sha256: bb129990b544a5b1da96164cb2ca3889c041bb54763981375770dc02bfecc950
     - file: content.en.yaml
-      sha256: 59ed1b96e90f1edd20be9055d3d232c96876f4fe2573c4200bec8d6a9ebea8aa
+      sha256: 7c6afea680d5a3e6ab9678b72caaf96a75a44cb0491ed2f436aad1a8628a9d8f
     - file: piece.yaml
       sha256: e84be06a603af7981274b8da5af56fee3f7421c72a4b13368bfd3f1b72ef34b1
     - library: foundations
@@ -50,8 +48,12 @@ key:
       sha256: c4dc6bc74a7fedef6c6afdc4775842a543677d111c21d576e7ecc37415044aff
     - library: pkit-parts
       version: 1.0.0
+      path: components/bar.yaml
+      sha256: cd2df065ec662c56ebef3aed9e6b61b20da004327c3b3f3923b658389b5d788c
+    - library: pkit-parts
+      version: 1.0.0
       path: components/callout.yaml
-      sha256: be7bff1ff15a2ba30b1c9290b479d4e5bc67c56642bc82f0429760ef0c9477f4
+      sha256: c6249decdc2401f4c46cd0487dd1236b279ce9e181fea2bd52ab39c0c3231b70
     - library: pkit-parts
       version: 1.0.0
       path: components/capability.yaml
@@ -274,8 +276,9 @@ findings:
     message: "deck/slides[pm]/visual/left[you-plan] names the concept `pkit/yours`: a part of it, or of what it holds, paints from that concept's colour family, and none draws its sign, so its colour alone tells the concept apart"
     file: components/bar.yaml
     where: parts
-    fix: give `piece/bar` a sign part, which draws the sign of its instance's concept
-    who: the piece's author
+    fix: give `pkit-parts/bar` a sign part, which draws the sign of its instance's concept, in a version of its own
+    library: pkit-parts@1.0.0
+    who: the owner of `pkit-parts`
   - code: size-width
     level: attention
     message: '`device.projector`: the top is 1280 px wide, as at the default size: the brand project-kit@1.0.0 gives its width no other value at this size, so its shape follows the size and its width does not'
@@ -317,6 +320,11 @@ findings:
     message: 'the piece uses `pkit-parts/callout`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[connect]/visual/gains
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/bar`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual/gains/bar
   - code: component-experimental
     level: fact
     message: 'the piece uses `pkit-parts/capability`, which is experimental: its library may still change it in any release'
@@ -400,11 +408,6 @@ findings:
     where: deck/slides[pm]/visual/left
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
-  - code: component-experimental
-    level: fact
-    message: 'the piece uses `piece/bar`, which is experimental: its library may still change it in any release'
-    file: piece.yaml
-    where: deck/slides[pm]/visual/left[you-plan]
   - code: component-experimental
     level: fact
     message: 'the piece uses `starter/card`, which is experimental: its library may still change it in any release'
