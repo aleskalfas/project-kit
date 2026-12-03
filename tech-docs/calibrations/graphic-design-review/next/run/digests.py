@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
-sys.path.insert(0, str(ROOT / ".pkit/capabilities/visual-communication/scripts"))
+sys.path.insert(0, str(ROOT / ".pkit/capabilities/visual-communication/scripts"))  # noqa: TID251  # the capability's scripts are no installed package
 
 from _lib import bar, calibration  # noqa: E402
 

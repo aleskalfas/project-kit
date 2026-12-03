@@ -68,7 +68,7 @@ def _decide_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "decide.py"
     if not path.is_file():
         raise PermissionsError(f"decision core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)  # noqa: TID251  # the tree's own decision core, the code the hook runs (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"decision core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
@@ -84,7 +84,7 @@ def _projection_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "projection.py"
     if not path.is_file():
         raise PermissionsError(f"projection core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)  # noqa: TID251  # the tree's own projector, the code the hook's core uses (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"projection core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
