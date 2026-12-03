@@ -4,8 +4,6 @@ title: Ship one capability now; split format from recording only when a second b
 status: accepted
 date: 2026-06-18
 author: Ales Kalfas <kalfas.ales@gmail.com>
-deferred-builds:
-  "2": "once a second consumer registers a non-recording directive vocabulary against the Layer-2 interface and would ship its own plugin"
 ---
 
 ## Context
@@ -21,13 +19,7 @@ A candidate second consumer was examined directly: a ux/ui-design discipline, on
 
 ## Decision
 
-### 1. Ship `demo-recording` as a single capability
-
-Ship `demo-recording` as a single capability. It owns the generic storyboard format (parser, plugin interface, runner, validator) and the CLI-recording plugin together. The internal three-layer seam ([demo-recording:DEC-002-three-layer-plugin-architecture]) is preserved, but the package is one.
-
-### 2. Defer the format/recording split
-
-Defer the format/recording split until a second, independent, *non-recording* execution backend actually recurs. The explicit split criterion: when a genuine second consumer registers a non-recording directive vocabulary against the Layer-2 interface and would ship its own plugin, *then* extract `executable-storyboards` (Layers 1 + 2) into its own capability and have both `recording` and the new consumer depend on it. Until that consumer exists, no split.
+**Ship `demo-recording` as a single capability.** It owns the generic storyboard format (parser, plugin interface, runner, validator) and the CLI-recording plugin together. The internal three-layer seam ([demo-recording:DEC-002-three-layer-plugin-architecture]) is preserved, but the package is one.
 
 ## Rationale
 
@@ -47,5 +39,4 @@ Defer the format/recording split until a second, independent, *non-recording* ex
 
 - The capability is named `demo-recording`, not `executable-storyboards` — the package name reflects what it does today (record CLI demos), with the generic format as an internal module rather than a separately-installable unit.
 - No `requires_capabilities` edge is declared for the format, because the format is not a separate capability.
-- If and when the split is earned, it is a structural change worth its own change-set: extract Layers 1 + 2 into `executable-storyboards`, leave Layer 3 in `recording`, and declare the dependency. The split criterion in the Decision section is the trigger; absent a recurring non-recording backend, the question stays closed.
 - The naming also sidesteps a same-repo collision with the methodology's COR-016 *scripted-scenario* storyboards (a different sense of "storyboard"): the recording capability's storyboard-authoring lives as the `storyboard-author` sub-procedure of the `demo-recording` composite skill, namespaced under it — which keeps the two senses distinct from the methodology's core `storyboard-author` skill.

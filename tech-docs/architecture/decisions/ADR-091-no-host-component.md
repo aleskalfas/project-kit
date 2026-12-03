@@ -4,8 +4,8 @@ title: project-kit ships no component for an agent host
 status: accepted
 date: 2026-11-10
 author: Aleš Kalfas <kalfas.ales@gmail.com>
-deferred-builds:
-  "8": "once a second agent host's setup for pkit is written by project-kit or brought to project-kit's tracker"
+retired-points:
+  "8": []
 ---
 
 ## Summary
@@ -21,7 +21,7 @@ One test, asked in order, places each need an agent host brings:
 - Where pkit depends on harness behaviour it can neither set nor read, such as an ask reaching a person who can answer it, the dependency becomes a harness requirement. The requirement reports the gap and does not close it.
 - A step a machine needs because of how it was set up, such as installing pkit where a host's machines find it, belongs to that setup. pkit ships commands a setup may call, as any adopter calls them, and no host's setup: that goes in what the host offers for its own setup, such as a DAM Starter Kit, DAM's own package of setup steps.
 
-A need not worth meeting is accepted as a limit, and stated by its property. The question is asked again once a second agent host's setup for pkit is written by project-kit or brought to project-kit's tracker.
+A need not worth meeting is accepted as a limit, and stated by its property.
 
 One placement narrows a ruling the maintainer made during the investigation, and accepting this record accepts the narrowing. A project can limit who authorises in a chat turn to named senders only once the harness, or a signal any host can set, names each turn's sender. A host that names the sender only its own way does not open that setting, so under DAM it waits until the harness, or the protocol DAM drives it through, carries the sender (Implications).
 
@@ -113,9 +113,9 @@ Some behaviour pkit depends on can be taken away by a host, and pkit cannot read
 - **What it writes when it runs** is what belongs to its machine, such as the pkit command's install, the clone's history, or a setting pkit keeps per machine, the last through pkit's own commands. It writes no file the project commits. Where it needs a project setting to hold some value, that value is the project's choice for every clone, which the setup may check and never sets.
 - **pkit's page on running with nobody at the terminal** states the limits accepted under hosts, each by its property (point 4). It states too, as reference, that pkit keys no component and no test to a host, and why (points 1 and 2), so that an adopter who meets a host sees the line. It may describe the properties a host's machines need and the requirements its sessions must meet, with one host as its worked example (point 2).
 
-### 8. The question returns with a second host
+### 8. Retired
 
-When a second host's setup for pkit is written by project-kit or brought to project-kit's tracker, the two setups are compared. What both need, and a property or a requirement can state, moves into pkit by point 4. A component for hosts is weighed again only for what they share that no property or requirement can state ([COR-007](../../../.pkit/decisions/core/COR-007-pattern-extraction.md)).
+Its content is in no other point.
 
 ## Rationale
 

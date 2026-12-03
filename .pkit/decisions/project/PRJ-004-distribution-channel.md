@@ -4,8 +4,6 @@ title: Distribution via direct git URL on github.com (no registry)
 status: accepted
 date: 2026-05-08
 author: Ales Kalfas <kalfas.ales@gmail.com>
-deferred-builds:
-  "5": "once adoption grows to where a registry earns its keep, about 25 to 50 projects adopt, or discoverability becomes a real need"
 ---
 
 > **Partially superseded by [PRJ-015](PRJ-015-https-install-form.md).** The install names the repository's public HTTPS URL, `uv tool install git+https://github.com/aleskalfas/project-kit.git@latest`, and needs no credential. Overturned: the SSH form of the canonical command in the Decision; the frontend paragraph's sentence keeping HTTPS for token users; the SSH command in "Why git URL beats `curl … | bash`"; "Why SSH is the recommended URL form"; the premise that an install needs the person's GitHub auth, in "Why git URL beats every registry option" and the private-registry alternative; and, in the Implications, that an install authenticates with an SSH key or a token, that a pipeline needs an SSH deploy key or a token, and the promise to document that pattern. Kept: pkit adds no credential surface, and a private repository's credential in a pipeline is its project's own concern (PRJ-015 point 3). The rest of PRJ-004 stands.
@@ -30,13 +28,9 @@ uv tool install git+ssh://git@github.com/aleskalfas/project-kit.git@latest
 
 `latest` names no version of its own: the release tags `v<version>` are the versions, and `latest` follows the highest of them. An install of a commit a release tag or a candidate tag (below) names, through `latest` or its own `v` tag, ties pkit's version to one content, what its wheel bundles from that tree (ADR-033). So the version a project records names the content it holds ([ADR-065](../../../tech-docs/architecture/decisions/ADR-065-upgrade-runs-the-transition.md) point 12).
 
-### 1. `uv` is the sole sanctioned frontend
-
 `uv tool install` is the **sole sanctioned frontend** (per PRJ-003) — `uv` is a hard requirement, not merely recommended. The former `pip install git+...` fallback is **dropped**: the router hard-assumes `uvx` for pinned re-execution ([ADR-039](../../../tech-docs/architecture/decisions/ADR-039-pkit-entry-point-router.md)), so a `pip`-installed pkit is a latent inconsistency, and self-service tool-update ([ADR-063](../../../tech-docs/architecture/decisions/ADR-063-upgrade-updates-the-tool.md)) runs or prints a `uv` command; supporting a second frontend buys nothing at this project's single-digit-adopter, uv-native scale and only adds a "which pkit am I running" ambiguity. This narrows the *frontend* set, not the channel (still a direct git URL, no registry — so this is an in-place amendment, not a supersession). The HTTPS form (`git+https://github.com/...`) remains supported for users who authenticate to GitHub via PAT instead of SSH. Its canonical form names the same tag.
 
-### 2. The ref
-
-The ref after `@` is a tag, a branch, or a commit SHA:
+**The ref** after `@` is a tag, a branch, or a commit SHA:
 
 - `@latest` — the latest release, the canonical form. Only the release-tag workflow is meant to write it, and only onto the commit of the highest release tag. Nothing on the host enforces that. No branch is named `latest`, since uv can take a branch before a tag of the same name, and the workflow fails while one exists.
 - `@v<version>` — a given final release. The release step (PRJ-002) cuts an annotated git tag matching `.pkit/VERSION` on each final release that moves it. Tag form: `v<major>.<minor>.<patch>` (e.g., `v0.5.0`). These tags are the versions. The version a project records is one of them, or the version a candidate tag (below) names, and every reader of release tags, such as `pkit upgrade`'s lookup of the latest release, reads them alone and skips `latest`.
@@ -45,25 +39,11 @@ The ref after `@` is a tag, a branch, or a commit SHA:
 - `@<branch>` — install a specific branch (useful for adopters trying a kit feature before it lands).
 - `@<sha>` — install a specific commit (longest-term-stable form; immune to tag edits).
 
-### 3. An install from main is the development install
-
-The same URL with no tag installs main's head. Its version names the last release, while its files may be newer. So no version vouches for its content.
+**An install from main is the development install.** The same URL with no tag installs main's head. Its version names the last release, while its files may be newer. So no version vouches for its content.
 
 An install of any commit that no release tag and no candidate tag names, such as a branch's, is untagged too. Untagged installs are possible. Sync's guard compares their version like any other, and nothing checks whether an install is tagged (ADR-065 points 7 and 12).
 
-### 4. No registry today
-
-No PyPI, no private artifact registry, no Homebrew tap, no `curl | bash` installer. Direct git URL is the *only* sanctioned install path until the audience grows past what URL-sharing can handle.
-
-### 5. Revisit threshold
-
-Convert to a registry-based distribution when *any* of the following hold:
-
-- Adoption grows to where PyPI's discoverability + cross-ecosystem version resolution earn their keep — the kit is already public open-source, so PyPI is the natural next channel when scale demands it.
-- Adopter count crosses ~25–50 projects, where manually communicating the URL and managing which tag each adopter installs becomes operational overhead.
-- Discoverability becomes a real need (the kit gets cited externally; new adopters can't be onboarded by direct contact).
-
-The transition to a registry is itself a future PRJ; this record fixes the channel for the pre-1.0 phase.
+**No registry today.** No PyPI, no private artifact registry, no Homebrew tap, no `curl | bash` installer. Direct git URL is the *only* sanctioned install path until the audience grows past what URL-sharing can handle.
 
 ## Rationale
 

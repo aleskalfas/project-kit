@@ -4,8 +4,6 @@ title: Per-reviewer override on the merge gate
 status: accepted
 date: 2026-08-21
 author: Aleš Kalfas <kalfas.ales@gmail.com>
-deferred-builds:
-  "7": "once another change of project-management makes its next release a major one"
 ---
 
 > **Partially superseded by [project-management:DEC-078-one-actor-per-act].** Under every credential, the audit comment of an override of a reviewer names nobody beside the account that posts it. Overturned: point 4's "(name + email)", by which the comment records who overrode. The rest stands.
@@ -24,7 +22,7 @@ The merge gate is all-must-approve over a per-PR resolved required-reviewer set 
 
 It lives on `done-work` — where the approval gate and the whole-gate `--bypass` actually are — not `merge-pr` (which runs only membership/checkbox/title/CI gates). It **extends [project-management:DEC-046]**'s `--bypass[-<gate>]` family with a *parameterised, repeatable* target (DEC-046's suffix was a fixed gate name; a reviewer name is a parameter) — it is a member of the bypass family, not a new `--override-*` verb. The reason flag is **named for its own flag** (`--bypass-reviewer-reason`, not the bare `--bypass-reason` DEC-046 pairs with the whole-gate `--bypass` on `move-issue`/`promote-issue`): `done-work` carries three bypass-family flags, and an unqualified reason would not say which one it belongs to. **Supplying `--bypass` and `--bypass-reviewer` together is refused as incoherent** — the whole-gate bypass already subsumes waiving one slot, and validating the names would require resolving the very set `--bypass` exists to escape (Decision 5), so refusing keeps the whole-gate escape unconditional and cannot leave an unknown name silently accepted.
 
-`done-work` also accepts the bare `--bypass-reason` as a **deprecated alias** of `--bypass-reviewer-reason`, the spelling project-management 0.54.0 released for this flag. Renaming a published flag outright would be a breaking CLI signature change owing a migration ([pkit:COR-010]). So the alias shares the canonical flag's destination (one code path, never a second implementation), warns when used, and is refused when both spellings appear in one invocation. It goes at the next major (point 7). The canonical spelling is the qualified one; the alias is a released-surface obligation, not a second convention.
+`done-work` also accepts the bare `--bypass-reason` as a **deprecated alias** of `--bypass-reviewer-reason`, the spelling project-management 0.54.0 released for this flag. Renaming a published flag outright would be a breaking CLI signature change owing a migration ([pkit:COR-010]). So the alias shares the canonical flag's destination (one code path, never a second implementation), warns when used, is refused when both spellings appear in one invocation, and goes at the next major. The canonical spelling is the qualified one; the alias is a released-surface obligation, not a second convention.
 
 ### 2. Satisfaction: a first-class `satisfied-by-override` state
 
@@ -45,10 +43,6 @@ Before the merge it posts a bypassable-with-audit comment (DEC-014 shape, render
 ### 6. Soft all-slots nudge
 
 Overriding *every* slot equals the whole-gate bypass by other means — allowed (it is audited, consistent with the honor-system trust model), but the command **warns** and steers the operator to `--bypass` (one audit, the honest tool) rather than N per-reviewer bypasses. A warning, not a refusal.
-
-### 7. The deprecated alias goes at the next major
-
-The bare `--bypass-reason` that `done-work` accepts as a deprecated alias of `--bypass-reviewer-reason` (point 1) is removed in project-management's next major release. The removal waits for that release because the alias is a released-surface obligation: removing a published flag before a major would break an adopter's call ([pkit:COR-010]). This record's work does not bring that release about: the removal starts once another change of the capability makes its next release a major one.
 
 ### The records that carry the override
 
