@@ -44,7 +44,7 @@ The maintainer asked for a mechanism instead. The backbone already starts an age
 ### 3. The brief is written from the Task, never from the seat's session
 
 - **What it holds:** the contract, versioned with the point; the Task's title, body, acceptance criteria and documentation boxes, word for word; its parents, by reference; the records a foundation's Feature lists, where the Task rests on one ([project-management:DEC-060-foundation-before-slices]); its branch and the commit the build starts from.
-- **What a later build adds:** for a fix round, the blocking findings of the verdicts, word for word; for a resumed build, the question and the answer (point 6).
+- **What a later build adds:** for a fix round, the blocking findings of the verdicts, word for word; for a resumed build, the question and the answer (point 6); for a merge of the base on a clash, the files that clash and the change whose merge brought it, as the record that catches a clash between changes before review and before merge decides (refinement per [project-management:DEC-090-clashes-caught-before-review]).
 - **The seat adds nothing of its own,** so nothing of the seat's context reaches the builder through the brief.
 - **Kept on the Task,** with the build's record, so every reader of the Task, a worker that takes it over among them, sees exactly what a builder was told.
 
