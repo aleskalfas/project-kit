@@ -762,7 +762,7 @@ A project with writers it does not trust this far confines the run where it runs
 
 Two changes made at once that edit the same lines clash when the second merges. Found after its reviews ran, the clash costs a second round of reviews and checks. So the commands that start the reviewers or merge test each change first, from the changes themselves, with nothing locked and nothing stored but a person's bypass.
 
-Say PR #12 was marked ready for review at 10:00, and PR #15 at 10:20, and both change the same lines of `scripts/check.py`. `review-pr` for #15 runs no reviewer:
+Say PR #12 was marked ready for review at 10:00, and PR #15 at 10:20, and both change the same lines of `scripts/check.py`. `land-work` for #15 runs no reviewer:
 
 ```
 clash: held — PR #15 clashes with PR #12 (feat: check the base), ahead of it in line, ready for review for 25m, in `scripts/check.py`
