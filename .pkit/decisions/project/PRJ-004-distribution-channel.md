@@ -74,7 +74,7 @@ An install by `uv tool install` fetches the ref afresh, so the clone's cost does
 
 **Why a candidate is a tag, and no branch.** A project records a candidate's version as it records a release's, so that version must name one content too (ADR-065 point 12). A tag that never moves gives that, where a branch can move under one version.
 
-**Why we set a revisit threshold rather than picking a registry now.** Pre-1.0, the kit's surface and adopter set are both small enough that the simpler distribution wins. The cost of swapping channels later is real but bounded — adopters re-run a one-line install command; tags carry the same versions; `uv tool` handles the swap cleanly. Locking in a registry today commits us to its conventions before we've seen what's painful.
+**Why the simpler channel, rather than a registry now.** Pre-1.0, the kit's surface and adopter set are both small enough that the simpler distribution wins. The cost of swapping channels later is real but bounded — adopters re-run a one-line install command; tags carry the same versions; `uv tool` handles the swap cleanly. Locking in a registry today commits us to its conventions before we've seen what's painful.
 
 ### Alternatives considered
 
