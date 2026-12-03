@@ -160,6 +160,20 @@ Exit codes:
      queue and has not been seen merged, or gh accepted the merge — or a
      merge or an enqueue got no answer back — and GitHub could not be read to
      confirm it
+  5  held: the change clashes with a change ahead of it in line, so nothing
+     was merged; run it again once that change lands (DEC-090 points 4 and 6)
+  6  not tested: the test of the change on its base and the changes ahead of
+     it could not be made, so nothing was merged (DEC-090 point 4)
+  7  the change clashes a third time, after two merges of the base that each
+     resolved a clash, so nothing was merged: ask the person (DEC-090 point 8)
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+before the merge, after the CI-status gate, the change is tested on its base and the
+changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false` turns the
+checks off. A clash with the base refuses the merge (exit 1), naming the merge of the
+base to make. `--bypass-clash "<reason>"` is a person's word: a held change goes ahead
+of the one that holds it, and a change past a third clash goes on, each posted on the
+PR as an audit comment. A dry run posts none.
 """
 
 from __future__ import annotations
@@ -182,6 +196,7 @@ from _lib import (
     bootstrap_gate,
     change_claims,
     claim_closes,
+    clashes,
     merge_queue,
     pr_merge,
     session_guard,
@@ -222,6 +237,17 @@ CI_BYPASS_AUDIT_WRITER = "merge-pr-ci-bypass"
 # the merge queue holds the PR, or GitHub could not be read to confirm a merge
 # gh accepted. A re-run from this clone completes it.
 EXIT_ACCEPTED = 4
+# The exits of a merge the test of clashes stops (DEC-090 points 4 and 8): held
+# behind a change ahead, not tested, or a third clash. Nothing merged.
+EXIT_HELD = 5
+EXIT_UNTESTED = 6
+EXIT_CLASHED_TWICE = 7
+_CLASH_EXITS = {
+    clashes.HELD: EXIT_HELD,
+    clashes.UNTESTED: EXIT_UNTESTED,
+    clashes.ASK: EXIT_CLASHED_TWICE,
+    clashes.BASE: 1,
+}
 
 
 @escaping
@@ -292,6 +318,16 @@ def main() -> int:
             "one it refuses (exit 2) once its gates have run, merging nothing. It does not "
             "cover a change that turns on `sync_board.adds_with_no_terminal`, which is merged "
             "only on the person's yes at a terminal (DEC-072 point 3)."
+        ),
+    )
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+            "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+            "Posted on the PR as an audit comment; a dry run posts none."
         ),
     )
     claim_closes.add_argument(parser)
@@ -497,6 +533,13 @@ def main() -> int:
         print(f"  ci-status: green (no check reported, and {base} requires none)")
     else:
         print("  ci-status: green")
+
+    # Last before the merge, the test of the change on its base and the changes
+    # ahead of it in line: a clash holds or stops the merge, and a test that cannot
+    # be made stops it too (DEC-090 point 4).
+    clash = _clash(args, pr, capability_root, config)
+    if clash is not None:
+        return clash
 
     head = str(pr.get("headRefOid") or "")
     if args.dry_run:
@@ -1031,6 +1074,24 @@ def _post_ci_bypass_audit(
 # ---- gh wrappers ----------------------------------------------------
 
 
+def _clash(args: argparse.Namespace, pr: dict, capability_root: Path, config: dict) -> int | None:
+    """The test of clashes before the merge (DEC-090 point 4): the exit code where it
+    stops the merge, None where the merge goes on. A dry run posts no bypass."""
+    asked = clashes.Asked(
+        {**pr, "number": args.pr_number},
+        clashes.MERGE,
+        f"pkit pm merge-pr {args.pr_number}",
+        None if args.dry_run else args.bypass_clash,
+    )
+    if args.dry_run and args.bypass_clash:
+        print(f"  (dry-run: {clashes.FLAG} would be posted where a clash needs it)")
+    outcome = clashes.check(asked, capability_root, config)
+    stop = _CLASH_EXITS.get(outcome.kind)
+    for line in outcome.lines:
+        print(f"  {line}", file=sys.stderr if stop is not None else sys.stdout)
+    return stop
+
+
 def _switch_hold(head: str, base: str, capability_root: Path, config: dict) -> sync_switch.Hold:
     """Whether merging ``head`` into ``base`` turns on the sync's switch, read
     from the host, which holds both whether or not this clone does."""
@@ -1144,7 +1205,7 @@ def _gh_get_pr(pr_number: int, config: dict) -> dict | None:
                 "view",
                 str(pr_number),
                 "--json",
-                "title,body,state,url,headRefName,headRefOid,baseRefName,statusCheckRollup,isCrossRepository",
+                "title,body,state,url,headRefName,headRefOid,baseRefName,statusCheckRollup,isCrossRepository,isDraft",
             ],
             config,
             check=False,

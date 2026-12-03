@@ -15,6 +15,9 @@ requirements:
 after:
   - [UC-084, UC-088]
 shortfalls:
+  - at: "1a"
+    issue: "#2287"
+    record: project-management:DEC-063#1
   - at: "4a"
     issue: "#2287"
     record: project-management:DEC-063#1
@@ -32,6 +35,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/fix-drift.py
         - .pkit/capabilities/project-management/scripts/_lib/pr_merge.py
         - .pkit/capabilities/project-management/scripts/_lib/merge_queue.py
+        - .pkit/capabilities/project-management/scripts/_lib/clashes.py
         - .pkit/capabilities/project-management/skills/pm/transition-state.md
       record:
         - project-management:DEC-013
@@ -40,6 +44,10 @@ pkit:
         - project-management:DEC-055#3
         - project-management:DEC-055#6
         - project-management:DEC-064
+        - project-management:DEC-090#3
+        - project-management:DEC-090#4
+        - project-management:DEC-090#5
+        - project-management:DEC-090#6
         - project-management:DEC-056#3
         - project-management:DEC-069#1
         - project-management:DEC-056#4
@@ -106,11 +114,18 @@ pkit:
 
 **Variants:**
 
-- **3a.** No other [pull request](../../../../core/glossary.md#term-pull-request--pull-request) merged since the worker's [base](../../../../core/glossary.md#term-base--base). The [system](../../../../core/glossary.md#term-system--system) merges at the authorised [head](../../../../core/glossary.md#term-head--head), as `UC-062` steps 12 to 14 describe, and the path goes on at step 7.
-- **4a.** The [Task](../../../glossary.md#term-task--task)'s pull request conflicts with the [default branch](../../../../core/glossary.md#term-default-branch--default-branch) ([DEC-064 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-064-base-merge-named.md#1-the-merges-the-landing-command-names)). The worker merges the default branch into the Task's branch through the build command, resolving the conflict, as `UC-084` step 7 describes ([DEC-063 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#1-the-build-command-is-the-only-way-a-workers-task-is-built)). The new head holds an edit the merge authoriser has not seen, so the new head needs a new [authorisation](../../../glossary.md#term-authorisation--authorisation) ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)). The path rejoins at step 1.
+- **1a.** Another agent's [pull request](../../../../core/glossary.md#term-pull-request--pull-request), ahead of the worker's in line, clashes with the worker's [change](../../../../core/glossary.md#term-change--change). The [system](../../../../core/glossary.md#term-system--system) runs no [reviewer](../../../../core/glossary.md#term-reviewer--reviewer), names that pull request, and exits `10` ([DEC-090 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#3-a-review-waits-for-each-change-ahead-it-clashes-with)).
+  - **Waiting.** The hold holds back no new [Task](../../../glossary.md#term-task--task). The worker runs `land-work <N>` again each round, since the system reads the hold afresh each run ([DEC-090 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#6-a-hold-is-read-afresh-each-run)).
+  - **Resolving.** Once the pull request ahead lands, the system names the merge of the [default branch](../../../../core/glossary.md#term-default-branch--default-branch). The worker makes it through the build command, resolving the clash once, as in variant 4a ([DEC-090 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#5-the-change-takes-in-the-base-once-at-its-next-step)). The path rejoins at step 1.
 
 > [!WARNING]
-> **Not built yet:** no build command exists, so the worker resolves the conflict in its own session. DEC-063 point 1 decides that a [builder agent](../../../glossary.md#term-builder-agent--builder-agent) resolves it, and #2287 tracks it.
+> **Not built yet:** no build command exists, so the worker resolves the clash in its own session. [DEC-063 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#1-the-build-command-is-the-only-way-a-workers-task-is-built) decides that a [builder agent](../../../glossary.md#term-builder-agent--builder-agent) resolves it, and #2287 tracks it. The build's brief does not carry the clash yet either.
+
+- **3a.** No other pull request merged since the worker's [base](../../../../core/glossary.md#term-base--base). The system merges at the authorised [head](../../../../core/glossary.md#term-head--head), as `UC-062` steps 12 to 14 describe, and the path goes on at step 7.
+- **4a.** The Task's pull request conflicts with the default branch ([DEC-064 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-064-base-merge-named.md#1-the-merges-the-landing-command-names)). The worker merges the default branch into the Task's branch through the build command, resolving the conflict, as `UC-084` step 7 describes ([DEC-063 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#1-the-build-command-is-the-only-way-a-workers-task-is-built)). The new head holds an edit the merge authoriser has not seen, so the new head needs a new [authorisation](../../../glossary.md#term-authorisation--authorisation) ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)). The path rejoins at step 1.
+
+> [!WARNING]
+> **Not built yet:** no build command exists, so the worker resolves the conflict in its own session. DEC-063 point 1 decides that a builder agent resolves it, and #2287 tracks it.
 
 - **5a.** The default branch merges through a merge queue. The [backbone](../../../../core/glossary.md#term-backbone--backbone) queues the pull request pinned to the pull request's head. The queue merges the agents' pull requests one at a time ([DEC-013](../../../../../../.pkit/capabilities/project-management/decisions/DEC-013-branch-and-pr-conventions.md) and [ADR-061](../../../../../architecture/decisions/ADR-061-hosting-service-acts-in-the-backbone.md)).
 - **5b.** The hosting service merges only a branch up to date with the default branch, and reads the pull request as behind it. So the system names the merge to make, at the checks or, where the default branch moved since, at the merge ([DEC-064 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-064-base-merge-named.md#2-when-the-hosts-reading-is-taken)). The worker makes that merge through the build command, as in variant 4a, with no conflict, and pushes the new head ([DEC-063 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#1-the-build-command-is-the-only-way-a-workers-task-is-built)). The authorisation covers the new head where nothing at it needs the merge authoriser, so the path rejoins at step 5 ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
@@ -118,7 +133,8 @@ pkit:
 > [!WARNING]
 > **Not built yet:** no build command exists, so the worker makes the merge in its own session. DEC-063 point 1 decides that only a recorded build adds a commit to the Task's branch, and #2287 tracks it.
 
-- **6a.** Another agent's pull request landed an [anchor](../../../../core/glossary.md#term-anchor--anchor) on what the worker's [change](../../../../core/glossary.md#term-change--change) modifies, so the [change check](../../../../core/glossary.md#term-change-check--change-check) fails on the merge. The system names each document the check fails on, and merges nothing ([DEC-055 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#6-the-merge-as-it-would-land)). Through the build command ([DEC-063 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#1-the-build-command-is-the-only-way-a-workers-task-is-built)), the worker merges the default branch into the Task's branch, settles each [finding](../../../../core/glossary.md#term-finding--finding), and pushes. The path rejoins at step 5, or at step 1 where the worker edits a document itself.
+- **5c.** Another agent's pull request, ahead of the worker's in line, changed after the review and now clashes with the worker's change. The system holds the merge, merges nothing and exits `10` ([DEC-090 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#4-a-merge-waits-too)). The path goes on as in variant 1a.
+- **6a.** Another agent's pull request landed an [anchor](../../../../core/glossary.md#term-anchor--anchor) on what the worker's change modifies, so the [change check](../../../../core/glossary.md#term-change-check--change-check) fails on the merge. The system names each document the check fails on, and merges nothing ([DEC-055 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#6-the-merge-as-it-would-land)). Through the build command ([DEC-063 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#1-the-build-command-is-the-only-way-a-workers-task-is-built)), the worker merges the default branch into the Task's branch, settles each [finding](../../../../core/glossary.md#term-finding--finding), and pushes. The path rejoins at step 5, or at step 1 where the worker edits a document itself.
 
 > [!WARNING]
 > **Not built yet:** no build command exists, so the worker makes the merge and settles the findings in its own session. DEC-063 point 1 decides that only a recorded build adds a commit to the Task's branch, and #2287 tracks it.

@@ -1603,3 +1603,53 @@ def test_with_the_key_off_the_waits_gate_reads_nothing(run_main, rw, monkeypatch
     monkeypatch.setattr(rw.wait_gates, "change_gate", lambda *a, **k: pytest.fail("gated"))
     rc, _gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
     assert rc == 0 and moves == ["review"]
+
+
+# ---- a clash between changes, once the PR is ready (DEC-090 point 3) -----------------
+
+
+def _clash_check(rw, monkeypatch, kind: str) -> list:
+    """The check of clashes answering ``kind``; returns each question asked."""
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return rw.clashes.Outcome(kind, (f"clash: {kind}",))
+
+    monkeypatch.setattr(rw.clashes, "check", check)
+    return asked
+
+
+def _review_requests(gh_calls: list[list[str]]) -> list[list[str]]:
+    return [c for c in gh_calls if "--add-reviewer" in c]
+
+
+@pytest.mark.parametrize(("kind", "code"), [("held", 4), ("base", 5), ("ask", 6)])
+def test_a_clash_holds_the_persons_review_and_the_issue_still_moves(
+    run_main, rw, monkeypatch, capsys, kind: str, code: int
+) -> None:
+    asked = _clash_check(rw, monkeypatch, kind)
+    rc, gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == code
+    assert moves == ["review"]
+    assert _review_requests(gh_calls) == []
+    [question] = asked
+    assert question.phase == "review" and question.again == "pkit pm review-work 42"
+    out = capsys.readouterr().out
+    assert "no person's review was requested; the issue still moves to Review" in out
+
+
+def test_a_clash_with_no_review_to_request_is_only_reported(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    _clash_check(rw, monkeypatch, "held")
+    rc, _gh_calls, moves = run_main(_task(["state:in-progress"]))
+    assert rc == 0 and moves == ["review"]
+    assert "review-pr holds the reviewers until then" in capsys.readouterr().out
+
+
+def test_a_change_clear_of_clashes_has_its_review_requested(run_main, rw, monkeypatch) -> None:
+    _clash_check(rw, monkeypatch, "clear")
+    rc, gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == 0 and moves == ["review"]
+    assert len(_review_requests(gh_calls)) == 1

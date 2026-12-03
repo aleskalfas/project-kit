@@ -1,0 +1,23 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  Two changes made at once that edit the same lines are now caught before
+  their reviews run, and again before either merges (DEC-090). Each open pull
+  request that is not a draft takes a place in line when it is marked ready
+  for review. `review-pr`, `review-work`, `land-work`, `done-work` and
+  `merge-pr` test the change on its base and the changes ahead of it, from
+  git's objects alone, with nothing checked out. A clash with a change ahead
+  holds the change until that one lands: `review-pr` exits 4, `review-work` 4
+  with the issue still moved to Review, `done-work` 7, `merge-pr` 5 and
+  `land-work` 10. A clash with the base stops it, naming the merge (exit 1, or
+  `review-pr` 5). A test that cannot be made lets a review go on with a
+  warning, and stops a merge (`done-work` 8, `merge-pr` 6, `land-work` 11). A
+  third clash after two merges of the base that each resolved one stops and
+  asks the person (`review-pr` 6, `done-work` 9, `merge-pr` 7, `land-work`
+  12). `--bypass-clash "<reason>"` on each command lets a held change go first,
+  or a change stopped on a third clash go on, posted as an audit comment.
+  `show-ladder` marks a running step whose change is held. The checks are on
+  unless the project's configuration sets `clash_checks: false`, read as the
+  default branch holds it, and then every command behaves as before.
