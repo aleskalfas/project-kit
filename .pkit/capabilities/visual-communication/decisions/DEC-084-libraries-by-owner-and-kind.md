@@ -26,15 +26,16 @@ A library's name already does two jobs besides naming its folder. It enters ever
 
 ### 1. An owner's folder holds its libraries by kind
 
-- **An owner** is a folder of the library folder that holds libraries, other owners, or both. It says whose the libraries are in the project's eyes. The *owner that releases* a library (DEC-001 point 5) is often the one its folder names, and need not be: a game's team may release the brand that lies under its platform's owner.
+- **An owner** is a folder of the library folder that holds libraries, other owners, or both. It says whose the libraries are in the project's eyes. Whoever releases a library (the owner of DEC-001 point 5, its *releaser* here) is often the one its folder names, and need not be: a game's team may release the brand that lies under its platform's owner. In this record, "owner" always means the folder.
 - **A kind word** is one of four fixed words: `foundations`, `brand`, `notation` or `parts`. Each holds one library of the matching kind (DEC-001 point 5): `brand` a brand, `notation` a notation, and `parts` and `foundations` a component library, `foundations` the one that declares the shared roles and the capability's top components. The kind a library's own file declares stays as it is, `components` for a component library, and the check holds it equal to the word's, so the format does not change.
 - **A brand that holds a top or a part** lies under `brand` all the same ([visual-communication:DEC-034-brand-drawings] point 4). The word follows the kind the file declares, not what the library adds.
 - **At most one library of each kind** lies in an owner's folder, and the owner holds only the kinds it needs. Each library's folder holds a folder for each of its versions, as the library folder holds them today (DEC-003 point 4).
-- **Reserved words.** No owner takes a kind word as its name, so a place's owners end at its first kind word. Nor does one take `piece`, the word by which `use` names the piece itself ([visual-communication:DEC-002-files-and-validation] point 4). A project's owner never takes `standard` (point 2). An owner's name takes the shape every name takes (DEC-004 point 4).
+- **Reserved words.** No owner takes a kind word as its name, so a place's owners end at its first kind word. Nor does one take `piece`, the word by which `use` names the piece itself ([visual-communication:DEC-002-files-and-validation] point 4). No owner of a project's takes `standard`, which is the capability's (point 2). An owner's name takes the shape every name takes (DEC-004 point 4).
 
 ### 2. The capability's own libraries lie under the owner `standard`
 
 - **In a project's library folder,** the foundations lie at `standard/foundations`, the neutral brand at `standard/brand` and the starter at `standard/parts`. The command that brings a shipped library in copies it to that place (DEC-003 point 5).
+- **Each shipped library's record of releases names its place** (DEC-013 point 2), once. The command that brings it in, the migration and the check all read it there.
 - **`standard` is the capability's.** It holds only the libraries the capability ships, and only `standard` holds `foundations`.
 - **The capability's own folder keeps its layout.** The versions it ships keep their places there, which nothing renames ([visual-communication:DEC-013-shipped-library-releases] point 2). Only the copy in a project's library folder lies at the place.
 
@@ -49,15 +50,17 @@ A library's name already does two jobs besides naming its folder. It enters ever
 ### 4. A piece names a library by its place, and a library's name stays
 
 - **A library's place** is its owners, then its kind word, joined by `/`, such as `standard/parts` or `boardgame/chess/brand`. One place holds one library.
-- **A piece names a component by place,** such as `standard/parts/card` or `boardgame/chess/parts/piece`, in its `use`, and its brand and notations by their places. A reference whose segments hold a kind word reads as a place up to that word. One whose segments hold none reads its first segment as a library's name, so a piece written before still reads. No component takes a kind word as its name.
+- **A piece names a component by place,** such as `standard/parts/card` or `boardgame/chess/parts/piece`, in its `use`, and its brand and notations by their places. A reference is told by its segments. A library's name holds no `/` (DEC-002 point 4), so a reference by name is always two segments, `<library>/<component>`, such as `foundations/deck` or `starter/card`, and reads as it does today. A place holds at least one owner and a kind word, so a reference by place is three segments or more, and its owners end at its first kind word. A brand or a notation named alone is a name where it is one segment, and a place where it holds a `/`. No component takes a kind word as its name.
+- **Which identifier each surface takes.** What a person writes in a piece or types to a command, such as a library argument, takes a place, and a name still reads there. What a command writes or a release fixes, such as a lock, a library's files, a declaration of written code or the list, takes the name. Every message, a finding among them, names both.
 - **A library's name stays the name its file gives it,** unique in the location (DEC-003 point 4). Its own roles and its component tokens lie under it in every token path, and code written from a brand reads it (DEC-004 points 4, 5 and 7). A lock names each library by it (DEC-001 point 7), and so do a library's files, where they name the libraries they build on and use. A place depends on the location, and a library travels to other repositories whole (DEC-003 point 4), where its place may differ, while its name goes with it.
-- **The command that starts a library** proposes its name from its place, such as `boardgame-chess-brand`, and the person may choose another. It is fixed there, and no move changes it.
+- **The command that starts a library** proposes its name from its place, such as `boardgame-chess-brand`, and the person may choose another. It is fixed there, and no move changes it, so after a move such a name may no longer match the place.
+- **So two identifiers show.** A piece shows places, and its lock and the token paths show names. The tree of point 6 lists each library's place beside its name, and every message names both.
 - **A piece mixes libraries of any owners,** and draws every component in its one brand, since a component names roles and never values (DEC-001 point 5).
 
 ### 5. Each library keeps its own versions
 
 - **Versions stay a library's own.** A brand's new version moves no other library of its owner.
-- **The location's list** names each library by its name, with its place, its source, its versions and the hash of each released one (DEC-003 point 4).
+- **The location's list stays as it is:** each library by its name, with its source, its versions and the hash of each released one (DEC-003 point 4). It records no place, since the folder gives it: a command finds a library by the name in each version's `library.yaml`. So the list keeps its format, and nothing written in it changes.
 - **A library pulled from another repository** keeps its name. Its place is the place the project gives it, where the command that fetches it puts it.
 
 ### 6. The capability's commands alone make and move the folder
@@ -66,13 +69,14 @@ A library's name already does two jobs besides naming its folder. It enters ever
 - **A move is a command a person runs.** It moves a library, or an owner with all it holds, to another place. A library's name does not change, so no lock, no library version and no written code changes. It rewrites the places that pieces give the moved libraries, as a diff the person reviews, as any rewrite of what people wrote is (DEC-003 point 2).
 - **A move keeps every released brand's base.** It refuses where a brand it moves would come under a brand other than the base its released versions name. A brand with no released version has its base rewritten in the move's diff.
 - **A command lists the owners as a tree,** each with its libraries, their names and versions, and the base each brand builds on.
-- **The check refuses what the project can correct** (DEC-002 point 7): in an owner's folder, a folder that is neither a kind word nor an owner; an owner named with a reserved word; a second library of one kind in an owner; `foundations` outside `standard`, or anything but a shipped library under `standard`; a library whose file declares another kind than its word; a file outside a version's folder; a version the list does not name; and a brand whose file names a base other than the one the folders give it. A fault inside a released version, which only its owner corrects, never fails.
+- **The check refuses what the project can correct** (DEC-002 point 7): in an owner's folder, a folder that is neither a kind word nor an owner; an owner named with a reserved word; a second library of one kind in an owner; `foundations` outside `standard`, or anything but a shipped library under `standard`; a library whose file declares another kind than its word; a file outside a version's folder; a version the list does not name; and a brand whose file names a base other than the one the folders give it. A fault inside a released version, which only its releaser corrects, never fails.
 
 ### 7. An installed project moves to the layout once
 
-- **The migration moves folders, and records places.** It moves each library's folder, whole and unchanged, to its place, and writes the place into the location's list. It writes no byte of any library version, no piece, no content, no lock and no name. A piece goes on reading each library by its name (point 4), and draws as before.
-- **It acts only on a positive sign:** a folder at the top of the library folder that the list names as a library, that holds version folders and no kind word. It finds a library already in place, and leaves it. It deletes nothing: a folder it cannot place stays where it lies, and the check asks for attention to it.
-- **Where each goes.** A shipped library goes to its place under `standard`, told from the list's source and name. A project's library of name `<n>` goes to `<n>/<kind>`, but for a brand built on a brand of the project's, which goes under that brand's owner, so `<base owner>/<n>/brand`, and an existing chain of bases comes out valid. A library whose name is a reserved word stays where it lies, for a person to move.
+- **The migration moves folders only.** It moves each library's folder, whole and unchanged, to its place. It writes no byte of any library version, no piece, no content, no lock, no list and no name. Every reference a piece holds is by name, two segments, and reads as before (point 4), so every piece draws as before.
+- **It acts only on a positive sign:** a folder at the top of the library folder that the list names as a library and that holds version folders. A library already in place, its version folders under a kind word at its place, it leaves. It deletes nothing: a folder it cannot place stays where it lies, and the check asks for attention to it.
+- **A move cut short finishes on the next run.** A library is moved version folder by version folder, each moved whole. A run that stops between them leaves some versions at the place and some at the top, each a positive sign of its own: the next run moves those still at the top, and leaves the top folder, once empty, for the check to name. A version found at both is left at both, for a person.
+- **Where each goes.** A shipped library goes to the place its record of releases names (point 2). A project's library of name `<n>` goes to `<n>/<kind>`. A brand whose base is not shipped goes under its base's owner, `<base owner>/<n>/brand`, wherever that base came from, the project or another repository; so an existing chain of bases comes out valid. Chains move base first. A brand whose base is shipped, or that builds on none, goes to the top. A library whose name is a reserved word, a kind word, `piece` or `standard`, stays where it lies, for a person to move.
 - **The project then gathers its own libraries** under the owners it chooses, with the move command (point 6), and rewrites its pieces to places on request.
 
 ## Rationale
@@ -87,7 +91,7 @@ A library's name already does two jobs besides naming its folder. It enters ever
 
 **Why commands alone.** Made by hand, the folder drifts from the layout, and nothing says so until a piece fails. Made by commands and refused by the check, it holds its shape.
 
-**Why a migration that moves folders only.** A version transition may write no library copy (DEC-003 point 5), since an upgrade restyles nothing. Moving a copy's folder whole writes none of its bytes, keeps its hash and changes no name, so no piece draws otherwise, and the protection a copy has, that no transition changes what it holds, stands. Without the move, every installed project would keep a flat folder the layout's commands and check do not read.
+**Why a migration that moves folders only.** A version transition may write no library copy (DEC-003 point 5), since an upgrade restyles nothing. Moving a copy's folder whole writes none of its bytes, keeps its hash and changes no name, so no piece draws otherwise, and the protection a copy has, that no transition changes what it holds, stands. It writes no list either, since the folder gives the place, so the list's format holds (DEC-003 points 2 and 3). Without the move, every installed project would keep a flat folder the layout's commands and check do not read.
 
 ### Alternatives considered
 
@@ -103,14 +107,22 @@ A library's name already does two jobs besides naming its folder. It enters ever
 
 - **This record overturns in part** [visual-communication:DEC-003-change-over-time] point 5, "Never by a version transition": the migration of point 7 moves each library copy's folder whole, which that point lets no migration do. DEC-003's top line then reads *Partially superseded by [visual-communication:DEC-084-libraries-by-owner-and-kind]*, naming that sentence.
 - **This record refines, once accepted:**
-  - DEC-001 point 5: a library lies in the library folder under an owner and the word of its kind, `foundations` and `parts` both for component libraries (point 1).
+  - DEC-001 point 5: a library lies in the library folder under an owner and the word of its kind, `foundations` and `parts` both for component libraries (point 1). Where that point and DEC-001 point 7 say "owner" of whoever releases a library, they keep that sense; this record calls that person the releaser and the folder the owner.
+  - DEC-001 point 11, a forward refinement pointer: each library copy stays the project's file, and the migration of point 7 moves a copy's folder whole, which is the one exception to "no transition touches it".
   - DEC-002 point 1, "Libraries": the library folder holds owners, and its layout is this record's.
   - DEC-002 point 4, "Names hold no path marks" and "`use` is read with its library": `/` also joins a place's owners and kind word, so `use` may name a library by its place; a library's name still holds no `/`. No owner takes `piece`, and no component a kind word (points 1 and 4).
-  - DEC-003 point 4: each version's folder lies at its library's place (point 1); the list records each library's place (point 5); a library pulled from another repository keeps its name and takes the place the project gives it (point 5).
+  - DEC-003 point 4: each version's folder lies at its library's place (point 1); a library pulled from another repository keeps its name and takes the place the project gives it (point 5). The list's format and fields stay as they are, so neither point 2 nor point 3 of DEC-003 is touched.
   - DEC-004 point 6, "One base, by major version": a nested owner's brand names as its base the brand the folders give it, and a brand under a top owner builds on `standard/brand` or on none, so no brand builds on a brand of another owner beside it (point 3). This narrows which brand a base may be, and keeps how a base is named and what it opens.
   - DEC-007: the starter lies at `standard/parts` in a project's library folder, under its name `starter`.
+  - DEC-013 point 2: each shipped library's record of releases names its place under `standard` (point 2).
   - DEC-013 point 5: the command copies a shipped version to its place under `standard`.
   - DEC-044 point 2: a brand's chain of bases is the brands above it in the folder (point 3).
 - **No edit to the records that name a library in a token path** — DEC-004 points 4, 5 and 7, [visual-communication:DEC-008-library-role-defaults] points 1 and 4, [visual-communication:DEC-035-component-tokens], DEC-044 points 1, 4 and 5, [visual-communication:DEC-072-shared-type-roles] point 3 — nor to [visual-communication:DEC-005-engine-and-plugins] point 8's versioned spellings: a library's name, and every token path and spelling made from it, stays as it was. DEC-034's open question, whether a brand may name a brand other than its base, stays open.
-- **The build,** under Feature #3764: the commands of point 6, reading places in pieces beside names, the check of point 6, the migration of point 7, and the reference of files and the README.
+- **The build,** under Feature #3764:
+  - the commands of point 6, reading places in pieces and arguments beside names, and the check of point 6;
+  - the migration of point 7;
+  - the reference of files and the README;
+  - the capability's skills and agents that give a library's folder as `libraries/<name>/<version>`: the visual-author skill (`visual-author.md`, `piece.md`), `graphic-designer` and `graphic-design-reviewer`;
+  - the capability's analysis that describes the folder: its glossary, the overview, UC-103 to UC-107, UC-109 (take in a shared library) and UC-110, and JRN-011.
+- **The scratchpad note** `.pkit/scratchpad/active/2026-11-14-board-game-platform.md` covers the same ground, and may retire producing this record.
 - **No rule set changes.** The capability's rules name no library's folder.
