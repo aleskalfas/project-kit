@@ -51,18 +51,18 @@ slides:
     title: Co přináší project-management
     lead: Jeden agent, který založí práci, naplánuje ji a pro každý Task spustí builder. Vy schválíte plán a každý merge.
     visual:
-      use: starter/network
+      use: piece/network
       columns: three
       left:
-        - {id: you-plan, head: Vy, text: "Plán schválíte jednou.", bar: left}
-        - {id: manager, head: project-manager, text: "Naplánuje a založí práci."}
+        - {id: you-plan, head: Vy, text: "Plán schválíte jednou.", concept: pkit/yours, fill: tint, bar: left}
+        - {id: manager, head: project-manager, text: "Plánuje a zakládá."}
       middle:
         - {id: builder-a, head: "Builder: Task A"}
         - {id: builder-b, head: "Builder: Task B"}
         - {id: builder-c, head: "Builder: Task C"}
       right:
         - {id: reviewers, head: Reviewery, text: "Musí schválit všichni."}
-        - {id: you-merge, head: Vy, text: "Řeknete ano. Pak proběhne merge.", bar: left}
+        - {id: you-merge, head: Vy, text: "Řeknete ano. Pak proběhne merge.", concept: pkit/yours, fill: tint, bar: left}
       ties:
         - {from: {item: "left[you-plan]"}, to: {item: "left[manager]"}}
         - {from: {item: "left[manager]"}, to: {item: "middle[builder-a]"}}
@@ -80,7 +80,7 @@ slides:
     title: Co přináší software-engineering
     lead: Builder, který dodržuje vaše konvence, a tři reviewery, kteří kontrolují jeho kód.
     visual:
-      use: starter/network
+      use: piece/network
       columns: three
       left:
         - {id: conventions, head: Vaše konvence, text: "Zapíšete je jednou. Bez nich agenti použijí obecnou dobrou praxi."}

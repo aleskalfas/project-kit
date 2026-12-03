@@ -13,6 +13,11 @@ schema_version: 1
 # project-management DEC-059 and DEC-063.
 # Each page names the document behind it by its path, in its footer, as the content's own
 # text: the deck's layout has a footer for it, and no field that says "source".
+#
+# The deck is drawn in project-kit's own brand, `project-kit`, as every project-kit deck is,
+# with its notation `pkit`: the brand's indigo cover, its slide with the accent's tab over
+# the title, and its type and tinted panels. The reasons below name the brand's roles, which
+# that brand fills.
 piece:
   goals:
     - >-
@@ -116,7 +121,7 @@ pages:
         about: visual
         text: >-
           The projector's body type in the cells and the strong type in the heads, and no
-          other size, as the showcase's table of permissions does.
+          other size, so the table's two kinds of text are its only two.
         principle:
           name: Few sizes, each clearly apart
           source: Robert Bringhurst, The Elements of Typographic Style
@@ -190,17 +195,30 @@ pages:
       - aspect: form
         about: visual
         text: >-
-          The starter's network with three columns, read from the left: the person and the
-          agent, the builders, then the reviewers and the person. A tie is an arrow along
-          the path, from the agent to each builder and from each builder to the reviewers,
-          so a reader sees the fan-out and the fan-in that the lead names, and the order
-          is told by position and arrows. Two forms were weighed. A row of five cards shows
-          the order by place alone, hides that the builders are several, and leaves each
-          card about two hundred pixels wide, too narrow for the agent's name. A table of
-          steps lists the order and shows neither fan.
+          A network with three columns, read from the left: the person and the agent, the
+          builders, then the reviewers and the person. A tie is an arrow along the path,
+          from the agent to each builder and from each builder to the reviewers, so a
+          reader sees the fan-out and the fan-in that the lead names, and the order is
+          told by position and arrows. The network is the piece's own, `piece/network`: the
+          starter's, with the lane between the columns a tenth of the width rather than a
+          sixth, so each column is about three hundred pixels wide and the agent's name,
+          `project-manager`, stands whole on one line rather than broken at its hyphen. Two
+          forms were weighed. A row of five cards shows the order by place alone, hides that
+          the builders are several, and leaves each card about two hundred pixels wide, too
+          narrow for the agent's name on one line. A table of steps lists the order and
+          shows neither fan.
         principle:
           name: An arrow shows what leads to what; map an order to position, never to hue
           source: Julie Heiser and Barbara Tversky, Arrows in Comprehending and Producing Mechanical Diagrams; Jacques Bertin, Semiology of Graphics
+      - aspect: form
+        about: visual.left[manager]
+        text: >-
+          The agent's name is one word joined by a hyphen, and a reader looks for it as the
+          name of a thing they install: broken at its hyphen it reads as two words, so the
+          columns are made wide enough to hold it on one line.
+        principle:
+          name: Type serves the text; its first job is to be read
+          source: Robert Bringhurst, The Elements of Typographic Style
       - aspect: form
         about: visual.left[you-plan]
         text: >-
@@ -215,14 +233,14 @@ pages:
       - aspect: hierarchy
         about: visual
         text: >-
-          Under the title and the lead, the person's two steps, the only cards with a bar
-          along their side, mark the ends the page's point is about. The bar is the card's
-          own and as faint as the brand's line, so it marks them only slightly: the label
-          `You` carries the difference, and the bar is a second channel that the review
-          found weak, hardly seen in the dark mode. The heads of all cards stand in the
-          strong type and the arrows are thin, so the flow leads the eye without
-          competing. A stronger mark is not in the starter, and is a need for the shipped
-          library's owner.
+          Under the title and the lead, the person's two steps mark the ends the page's
+          point is about. They are the only cards tinted in a hue, with a bar of the hue's
+          line along their left side and the ring of the notation's concept `yours` at the
+          end of their head, and their text in the hue's dark text, so they stand apart from
+          the agents' cards, which lie on the brand's plain panel with its thin outline. The
+          label `You` carries the same difference in words. The heads of all cards stand in
+          the strong type and the arrows are thin, so the flow leads the eye without
+          competing.
         principle:
           name: Emphasise by de-emphasising what competes
           source: Adam Wathan and Steve Schoger, Refactoring UI
@@ -237,17 +255,25 @@ pages:
       - aspect: colour
         about: visual
         text: >-
-          No hue: nothing on the page is a concept of the notation, and the person and the
-          agent are told apart by their labels, `You` and the agent's name, and by the bar.
+          One hue, the notation's for the concept `yours`, what belongs to the reader, on the
+          person's two cards alone: the steps that are the reader's own take the colour and
+          the ring the notation gives what is theirs, as the showcase's pages give them to
+          the reader's own files. The agents' cards take no hue. The person and the agent
+          are told apart by the hue, by the ring and by their labels, `You` and the agent's
+          name, so the colour is never the only signal.
         principle:
-          name: Colour is never the only signal; every mark earns its ink
-          source: W3C, WCAG 2, success criterion 1.4.1; Edward Tufte, The Visual Display of Quantitative Information
+          name: Colour is never the only signal; the same meaning looks the same everywhere
+          source: W3C, WCAG 2, success criterion 1.4.1; Jakob Nielsen, 10 Usability Heuristics
       - aspect: space
         about: visual.ties
         text: >-
-          The network's lanes hold the ties, its columns share a width and each column is
-          centred on the picture's height, so the three builders stand level with the
-          agent and the reviewers, and the page keeps the slide's margin.
+          The network's lanes hold the ties, a tenth of the width each, wide enough for the
+          fan of arrows; its columns share a width, and the outer columns spread their two
+          cards to the height of the builders' column, so the first cards of the three
+          columns share their top edge and the last cards their bottom edge, and the page
+          keeps the slide's margin. In Czech, whose last card on the right takes a second
+          line, the right column is the tallest, so the columns there stay centred on the
+          picture's height, as the starter lays them.
         principle:
           name: Few alignment edges shared across the page
           source: Josef Müller-Brockmann, Grid Systems in Graphic Design
@@ -297,8 +323,9 @@ pages:
       - aspect: form
         about: visual
         text: >-
-          The starter's network with three columns, as the page before draws a fan-out, so
-          the one form says one thing on both pages: your conventions, the builder, then
+          The piece's network with three columns, as the page before draws a fan-out, so
+          the one form says one thing on both pages, its columns wide enough that each
+          agent's name, `software-engineer` and each reviewer's, stands whole on one line: your conventions, the builder, then
           the three reviewers, tied by arrows in the direction of reading. Two forms were
           weighed. Two groups, one that builds and one that reviews, show who belongs
           together and lose that the conventions feed the builder, which is the page's
@@ -324,8 +351,12 @@ pages:
         about: visual
         text: >-
           The cards share one rank, as the content has one: the heads in the strong type,
-          the arrows thin, and nothing else marks one above another. The reviewers stand
-          level with each other, none above the rest, since the content gives them no order.
+          the arrows thin, one fill and one width. The card of the conventions is taller
+          than the others, since it holds two sentences, what the reader writes and what
+          happens without it, where each other card holds a short question or a phrase; its
+          size sets the reader's input a little apart, where the explanation starts, and no
+          fill, bar or type marks it above the rest. The reviewers stand level with each
+          other, none above the rest, since the content gives them no order.
         principle:
           name: Emphasise by de-emphasising what competes
           source: Adam Wathan and Steve Schoger, Refactoring UI

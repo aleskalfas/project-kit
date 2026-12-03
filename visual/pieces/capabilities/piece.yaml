@@ -1,7 +1,7 @@
 pkit_schema: visual-communication:piece
 schema_version: 1
 top: foundations/deck
-brand: neutral
+brand: project-kit
 notations: [pkit]
 languages: [en, cs]
 audience: "Developers who work with an AI coding tool, know pkit's core, and choose which capabilities to install."
@@ -14,6 +14,6 @@ modes:
   device: [projector]
 lock:
   foundations: 1.2.0
-  neutral: 1.1.0
-  pkit: 1.0.0
+  pkit: 1.1.0
+  project-kit: 1.0.0
   starter: 1.1.0
