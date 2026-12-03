@@ -223,7 +223,9 @@ typed_lines:
         The issue's parent: the body's first line, below the `Integration:`
         marker where one stands. `<Label>` is the parent's type, as
         issue-types.yaml's `parent_ref_form` gives the forms each type
-        allows. A watch issue has none.
+        allows. A body opens with none where its type may omit it (as an
+        EPIC may), where the project's hierarchy is advisory, and on a watch
+        issue.
     blocked-by:
       shapes:
         - "Blocked by: #<N>"
@@ -235,10 +237,12 @@ typed_lines:
       reader: scripts/_lib/waits.py
       list_marker_read: true
       meaning: |
-        A wait on issue `<N>`, recorded as a line where the project selects
-        `waits: textual`; or the declaration that a Task waits for nothing,
-        written whatever form the project selects. Words after the number,
-        or after `nothing`, explain, and name no wait.
+        A wait on issue `<N>`. The capability writes waits as such lines where
+        the project selects `waits: textual`, and reads a line as a wait
+        whatever form the project selects, reporting one recorded only in the
+        form not selected. Or the declaration that a Task waits for nothing,
+        written whatever form the project selects. Words after the number, or
+        after `nothing`, explain, and name no wait.
     builds:
       shapes:
         - "Builds: <point>"
