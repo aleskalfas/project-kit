@@ -1,0 +1,25 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  `land-work` runs the checks at the landing (DEC-089, #3635). A capability, or
+  the project in its filler file, fills the new point
+  `pkit::work-tracking:landing-checks`, whose companion schema
+  `schemas/landing-checks.schema.json` gives the entry, the input and the
+  answer. After the review and the answers, before the merge check, the landing
+  command runs each entry through `pkit connections run` from the tree it runs
+  in, on the base's tip and the pinned head, under the longer of the entry's
+  bound and `landing_checks.bounds.<id>`, a new key of the project
+  configuration. What a check finds that the change added, a check that gives
+  no answer and a point that does not resolve are a warning, printed whole with
+  what the person is told, whose last sentence says it only slows this merge
+  and the project's own gate is what holds one. A terminal asks after it; the
+  `ready:` line's command names its digest with the new `--expect-warning`,
+  and a run authorised up front merges past a warning only where that flag
+  names its digest. With no check, the step says so in one line. A head from
+  elsewhere is asked about at the start of the run where the point holds a
+  check, one word covering both. The checks run through `pkit connections run`,
+  which the backbone this release ships brings, so the capability needs that
+  backbone.

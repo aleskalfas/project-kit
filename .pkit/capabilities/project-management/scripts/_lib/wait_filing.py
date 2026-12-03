@@ -241,7 +241,7 @@ def _hints(
     hinted = list(dict.fromkeys(int(m.group(1)) for m in _HINT.finditer(text)))
     findings: list[Finding] = []
     if hinted:
-        waited = _waited(given, reader)
+        waited = waited_on(given, reader)
         chain = set(given.parents)
         if given.issue is not None:
             chain.add(given.issue)
@@ -273,8 +273,11 @@ def _hints(
     return findings
 
 
-def _waited(given: Body, reader: waits.Reader) -> set[int]:
-    """The issues a wait of the Task names, as the body and the command record them."""
+def waited_on(given: Body, reader: waits.Reader) -> set[int]:
+    """The issues a wait of the issue names, as the body and the command record them:
+    its typed lines, the waits the command writes and, for an issue already filed,
+    its links, less the waits the command removes. The claims on deferred builds read
+    them too (``_lib/claim_filing``)."""
     section = waits.section(given.body, own=given.issue)
     waited = {line.issue for line in section.typed if line.issue is not None}
     waited.update(given.waits_on)

@@ -15,7 +15,7 @@ pkit:
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
+      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", "project-management:DEC-089"]
       artefact:
         - RS-SWE-001
         - .pkit/agents/README.md#adopter-overlay
@@ -34,6 +34,7 @@ pkit:
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#rule-sets-generate
+        - .pkit/cli/README.md#validate
 ---
 
 # software-engineering capability
@@ -240,21 +241,115 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 
 ## The floor of checks
 
-The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. None of it is built yet. The parts below are what the record decides.
+The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
 
-- **The floor's check.** A command software-engineering registers, which runs the floor on the files a change touches, at the change and at its base, under one environment. On the code, it fails only on what the change added: a new finding, or an item over its limit that grew. Nothing is stored between runs, and a touched file no bundle covers is reported.
-- **A missing tool, or a bundle with no answer.** A missing tool is a failing finding that names how to install it. A bundle whose command crashes or overruns gives no answer, and fails the check whatever the code holds (DEC-005 points 2, 6 and 7).
-- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*. A capability for one language brings one, such as `software-engineering-python`. A project may add a check of its own, whose id starts with `project.`.
-- **A bundle's time bound.** The backbone's means runs each bundle's command under a time bound (COR-052 point 8, DEC-005 points 4 and 5). The bound is its entry's, or a longer one the floor's project file sets.
-- **The comparison with the base.** Each line of the change is traced to its origin at the base. So a moved or renamed file keeps its findings and sizes, and code copied or added is new. A change to a bundle's settings or tools measures the base under the new environment too. What it newly reports in code already there is then held (DEC-005 point 7).
-- **The floor's project file.** It lies in software-engineering's project tier. It holds:
-  - each exclusion, with its reason
-  - the reason for each loosening the project makes in the tools' own configuration
-  - any longer time bound the project sets for a bundle
+### What runs today
 
-  The check reports each exclusion, exception, loosening and removed bundle, with its reason, on every run (DEC-005 points 8 and 10).
-- **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where a tool reads the project's configuration, the check prints the one line that extends the bundle's file. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
+- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
+- **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
+- **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
+- **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
+- **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
+- **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
+- **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head, slot or floor's project file it cannot read. An exclusion, exception or loosening with no reason fails where the change made it so (DEC-005 points 2, 6, 7 and 8).
+- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
+- **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
+- **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
+- **The floor at the landing.** project-management's `land-work` runs the floor's check on the change it lands, and warns of what fails ([The floor at the landing](#the-floor-at-the-landing), below).
 - **The panel and the floor.** No reviewer of the panel repeats a finding the floor's check reports. The panel judges the exceptions, exclusions and loosenings a change makes, and design the floor does not hold ([software-engineering:DEC-002-code-review-panel] point 4).
+
+### `pkit software-engineering check`
+
+`pkit software-engineering check [--base <ref>] [--head <commit>] [--json]` runs the floor of checks on a change ([software-engineering:DEC-005-floor-of-checks]). It reads the slot `pkit::code-checks:bundles` through `pkit connections resolve`. It finds the files the change touches against its base through `pkit repository base`. It runs each installed bundle on the files the bundle covers through `pkit connections run`, under the bundle's time bound.
+
+- **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
+- **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. The head's files of each bundle's environment take the place of its own.
+- **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
+  - `side`: `head` or `base`.
+  - `tree`: the absolute path of the tree under check.
+  - `checkouts`: the repository's checkouts.
+  - `files`: the files to check, relative to the tree. At the base, the files the head's files were, and the touched files the change removed or changed.
+  - `environment`: the environment the run has active, or `null`.
+- **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
+- **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
+  - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
+  - failing: `missing-tool`, `settings`, `no-answer`, `refused`, `unreadable` and `no-reason`.
+  A finding on a limit takes its measure as its rule, and adds `measure`, `limit`, `value` and `item`.
+- **`--json`:** one document, with these keys.
+  - `schema_version`: `1`.
+  - `passed`: whether no finding fails the check.
+  - `base`: the base, `base.ref`, its tip, `base.tip`, and `base.fork`, the commit where the working tree left it, or `null` where `--head` names a commit.
+  - `head`: `head.commit`, the commit `--head` names, and `head.named`, the name it was given, both `null` for the working tree.
+  - `bundles`: each installed bundle, with `bundles[].id`, `bundles[].origin`, `bundles[].files`, `bundles[].base_files`, `bundles[].ran` and `bundles[].environment`.
+  - `findings`: each finding, with `findings[].bundle`, `findings[].tool`, `findings[].rule`, `findings[].file`, `findings[].line`, `findings[].message` and `findings[].standing`. A finding on a limit also has `findings[].measure`, `findings[].limit`, `findings[].value` and `findings[].item`.
+  - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
+- **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
+
+`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
+
+`pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
+
+- **`--json`:** `{"floor": <the file's content>}`, or `{"problem": <why it cannot be read>}` where the text is not YAML or holds a value JSON does not, such as an unquoted date. Without it, one line.
+- **What it needs:** `uv` on `PATH`. The command and the validator each run in an environment of their own, which uv makes from the packages their scripts declare. `pkit capabilities install` and `pkit sync` prepare it, as they prepare every query command's, so a run needs no network. Without `uv`, the floor's check cannot read a floor's project file, and fails where the head has one.
+- **Exit codes:** `0` when it answered, `2` on a usage error.
+
+### The comparison with the base
+
+The check measures the head and the base, and judges only the difference (DEC-005 point 7).
+
+- **Each line's origin.** Each head file is compared with the base's file it was: the one git names as its rename's source, else the one at its path. The head lines left over are compared with the lines the change removed from the base's other touched files. A run of two lines or more, one of them not blank, in the same order on both sides, is taken as moved there.
+- **What the origins set aside, and what they refuse.** Indentation and trailing space are set aside, so a block moved into or out of a class keeps its origins. A base line is the origin of one head line at most, so a copy finds none. A file with no origin of its own takes the base file that more than half its lines came from. Such a file was moved in the working tree without `git mv`.
+- **Findings.** Each head finding counts under the base file of its line's origin, else of its file's origin, else under its own file. A finding's key is its bundle, tool, rule and that file. Where a key counts more findings at the head than at the base, the extra ones are new, those on added lines first. A finding of the rule a tool's entry names as its `format-rule` is new whatever the base held: a touched file is formatted.
+- **Sizes.** Each item at the head over its limit is matched to the base's item of the same measure, file at its origin and name. Where there is none, it is matched to the base item of that measure that held more than half its lines. The items matched to one base item are new where together they exceed their limit by more than that item exceeded its own. An item that matches nothing is new.
+- **A file the base does not hold** had no finding there, whatever a bundle's command printed for it.
+- **A finding on a file of a bundle's environment** is compared with the base as it was, where the change touches that environment. One such finding is a key of the project's settings that names nothing. The base's copy holds the head's files of the environment, so the base's run on that copy would find there what the head's run does. The check reads the base's findings on them from the run on the base's own settings, which reads its loosenings ("A missing reason", below).
+
+### The floor's project file
+
+The project keeps the floor's reasons in `.pkit/capabilities/software-engineering/project/floor.yaml`, in the capability's project tier, which sync never touches. It is YAML, and its shape is the companion schema `schemas/floor.schema.json`. The check reads it through `pkit software-engineering read-floor` ([`pkit software-engineering check`](#pkit-software-engineering-check), above). No file is a floor with nothing in it.
+
+```yaml
+schema_version: 1
+exclusions:
+  - bundle: python
+    paths: ["src/generated/**"]
+    reason: generated from the grammar
+  - bundle: python
+    tool: ruff
+    paths: ["vendor/**"]
+    reason: vendored as released
+loosenings:
+  - bundle: python
+    tool: counter
+    setting: file-lines
+    reason: the parser tables
+bounds:
+  - bundle: python
+    seconds: 900
+    reason: the type check of the whole program
+```
+
+- **An exclusion** leaves its paths out of a bundle, or out of one tool of it. A touched file it leaves out of the bundle is reported as excluded, never as checked.
+- **A loosening's reason** names the bundle, the tool and the setting. The setting is a rule of the bundle's the project turned off, or a number it set higher than the bundle's. The project makes the loosening in the tool's own configuration, and gives its reason here.
+- **A bound** lengthens one call of a bundle's command. The backbone's means applies the longer of it and the bundle's own.
+- **A missing reason.** An exclusion, exception or loosening with no reason fails where the base gave it one, or did not have it. One the base already had with no reason is reported on every run. What the base had, the check reads from the base's own settings and floor's project file.
+- **The base's settings, file by file.** A tool may turn a rule off for some files alone. So the run on the base as it was reads each base file that a loosening with no reason reaches at the head.
+
+### The floor at the landing
+
+project-management's landing command, `land-work`, warns at the merge with the floor's failing findings ([software-engineering:DEC-005-floor-of-checks] point 2, [project-management:DEC-089-landing-checks-slot]). It does so whether or not the project's gate requires the check. The warning slows the merge and never refuses it. Where the gate does not require the floor, nothing holds a merge on it.
+
+- **The entry.** The capability fills `pkit::work-tracking:landing-checks`, project-management's point for checks at the landing, with one entry, `software-engineering.floor`, named "the floor of checks". Its command is `pkit software-engineering landing-check`, under a bound of 900 seconds.
+- **What the command does.** It reads `{"base": <commit>, "head": <commit>}` on standard input, the base's tip and the pull request's head. It runs the floor's check on the head as a commit against that tip, as `check --base <tip> --head <head>` does. It prints `{"findings": [...]}`, each of the floor's findings in the point's form, the bundle as the finding's `part`. It exits 0 whenever it ran the check, whatever it found, and exits 2 on input it cannot read.
+- **Where it runs.** In the tree `land-work` runs in, with the bundles and the tools installed there, never a checkout of the head. A bundle a change adds or edits runs only from a tree that holds it.
+- **A longer bound.** The entry's bound holds the check and each bundle's runs inside it. A project that installs more languages, or lengthens a bundle's bound, lengthens the entry's under `landing_checks.bounds.software-engineering.floor` in project-management's project configuration.
+- **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
+- **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
+
+### Not built yet
+
+- **The type checker** of each language whose bundle names one.
 
 ## Its operational rules
 
@@ -271,6 +366,7 @@ Cite a decision of this capability by its filename stem, in its own content and 
 ## Dependencies
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
+- **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
 - **The reviewer stack** (COR-024). `critic`, `architect` and `convention-compliance-reviewer` check the producer's work, and `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All four ship in the core, with no install of their own.
 - **Conventions content** is out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).

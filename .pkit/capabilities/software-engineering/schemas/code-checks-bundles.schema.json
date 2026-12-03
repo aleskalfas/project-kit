@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-kit/capabilities/software-engineering/code-checks-bundles.schema.json",
+  "title": "The bundles of the floor of checks — the value of pkit::code-checks:bundles, version 1",
+  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-005 point 4). The value is the bundles the floor's check runs: each what one capability brings for one language, or what the project brings as a check of its own. The point is `additive`, keyed by the bundle's id, so a bundle leaves only through the project's removal override with its reason. Beside the entry, under `$defs`, the schema gives what the floor's check and a bundle's command rely on in each other: the document the command takes on standard input (`input`), what it prints (`answer`) and the form of a finding (`finding`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
+  "type": "array",
+  "items": { "$ref": "#/$defs/bundle" },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "path": {
+      "description": "A path relative to the repository's root, with forward slashes.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)"
+    },
+    "pattern": {
+      "description": "A path pattern relative to the repository's root: `*` matches within one folder, `**/` any number of folders, `?` one character.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)"
+    },
+    "bundle": {
+      "description": "One bundle: what the floor's check reads of it, and nothing else (DEC-005 point 4). A capability's bundle names a command its capability registers in `command`; a project's bundle, whose id starts with `project.`, names a file of the project's own in `file`, and carries the declaration of the query contract in `query-contract` itself (COR-052 point 8).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "covers", "tools", "bound"],
+      "properties": {
+        "id": {
+          "description": "The bundle's id, its key in the point. A capability's names its language, such as `python`; a project's starts with `project.`, a prefix no capability's bundle uses.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+        },
+        "description": { "$ref": "#/$defs/text" },
+        "covers": {
+          "description": "The files the bundle covers, by path pattern. A touched file that no installed bundle covers is reported as covered by none (DEC-005 point 6).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/pattern" }
+        },
+        "tools": {
+          "description": "The bundle's tools. A tool is meant to belong to one bundle: two bundles naming one tool, whatever its case, are reported (DEC-005 point 4).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/tool" }
+        },
+        "measures": {
+          "description": "The measures of size and complexity the bundle's command gives, each naming the kind of limit of DEC-005 point 1 it counts. Absent or empty, the bundle measures nothing.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/measure" }
+        },
+        "settings": {
+          "description": "The settings files the bundle ships, in its own subtree (DEC-005 point 9). A project's bundle ships none.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "environment": {
+          "description": "The files of the bundle's environment, by path pattern: those on which its findings depend beyond the code, its own settings among them (DEC-005 point 7). A change to one touches every file the bundle covers. A project's bundle declares none.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/pattern" }
+        },
+        "command": {
+          "description": "A capability's bundle: the command its capability registers, a reference into its `commands:` tree whose leaf declares `query-contract: true`.",
+          "$ref": "#/$defs/text"
+        },
+        "file": {
+          "description": "A project's bundle: the file of the project's own that runs its checks, relative to the repository's root (COR-052 point 8).",
+          "$ref": "#/$defs/path"
+        },
+        "query-contract": {
+          "description": "A project's bundle: its declaration that its file keeps the query contract.",
+          "type": "boolean"
+        },
+        "bound": {
+          "description": "How long one call of the bundle's command may run, in seconds (DEC-005 point 5). The project may set a longer one; the backbone's means applies the longer.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        }
+      },
+      "oneOf": [
+        { "required": ["command"] },
+        { "required": ["file", "query-contract"] }
+      ],
+      "if": { "properties": { "id": { "pattern": "^project\\." } } },
+      "then": {
+        "description": "A project's bundle answers with its findings alone: it ships no settings, declares no files of its environment, measures nothing and gives no tool a line (DEC-005 point 4).",
+        "properties": {
+          "settings": { "maxItems": 0 },
+          "environment": { "maxItems": 0 },
+          "measures": { "maxItems": 0 },
+          "tools": { "items": { "properties": { "line": { "type": "null" } } } }
+        }
+      },
+      "x-pkit-entry-command": {
+        "command": "command",
+        "file": "file",
+        "declaration": "query-contract",
+        "bound": "bound",
+        "project-files": true,
+        "project-id-prefix": "project."
+      }
+    },
+    "tool": {
+      "description": "One tool of a bundle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "reads", "line"],
+      "properties": {
+        "name": {
+          "description": "The tool's name, as findings name it.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "reads": {
+          "description": "`file` where the tool reads one file at a time, so it runs on the touched files the bundle covers; `program` where it reads the whole program, such as a type checker, so it runs over the program and reports findings in any file (DEC-005 point 2).",
+          "enum": ["file", "program"]
+        },
+        "line": {
+          "description": "Whether the tool takes a line, and which: the line that extends the bundle's settings file from the project's own configuration of the tool, which the floor's check prints where the settings in force fall short of the bundle's (DEC-005 point 9). Null for a tool that takes none, such as one whose numbers the bundle's command reads itself.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/line" }]
+        },
+        "format-rule": {
+          "description": "Where the tool formats: the rule of its finding that a file is not formatted. The floor's check judges that finding whole, so a touched file it names is new whatever the base held (DEC-005 point 7).",
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["settings", "configuration", "text", "place"],
+      "properties": {
+        "settings": {
+          "description": "The bundle's settings file the line extends, relative to the repository's root. The bundle keeps this path for good (DEC-005 point 9).",
+          "$ref": "#/$defs/path"
+        },
+        "configuration": {
+          "description": "The names of the files the tool reads its configuration from, such as `pyproject.toml`. The validator reads the text of the ones the repository tracks.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[^/]+$" }
+        },
+        "text": { "description": "The line, as it is written.", "$ref": "#/$defs/text" },
+        "place": {
+          "description": "Where the line goes, in words, such as `in the [tool.ruff] table of pyproject.toml`.",
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "measure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "counts"],
+      "properties": {
+        "name": {
+          "description": "The measure's name, as findings and the bundle's exceptions name it, such as `function-statements`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "counts": {
+          "description": "The kind of limit of DEC-005 point 1 the measure counts: a file's lines, a function's lines, a function's complexity or the number of its parameters.",
+          "enum": ["file-lines", "function-lines", "complexity", "parameters"]
+        }
+      }
+    },
+    "input": {
+      "description": "The document a bundle's command takes on standard input: one call checks one side of the comparison, the head or the base. The command runs from the repository's root, and reads the code from `tree`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "tree", "checkouts", "files"],
+      "properties": {
+        "side": {
+          "description": "The side this call checks. The base is measured under the head's environment (DEC-005 point 7).",
+          "enum": ["head", "base"]
+        },
+        "tree": {
+          "description": "The absolute path of the tree under check: the working tree, or a copy of a commit's files in the agent workspace. A head that is a commit is copied as the base is. A copy holds the head's files of the bundle's environment at their paths.",
+          "$ref": "#/$defs/text"
+        },
+        "checkouts": {
+          "description": "The absolute paths of the repository's checkouts, its main working tree and each linked one, so a command may resolve a path into a checkout to the same path in `tree`.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "files": {
+          "description": "The files to check, relative to `tree`: the touched files the bundle covers that exist on this side. A tool that reads the whole program reads it from `tree` and reports findings in any file.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "environment": {
+          "description": "The absolute path of the environment the run had active where the floor's check was started, or null where it had none. A bundle that runs its tools from the project's environment reads it here, since a runner between the check and the command may have changed the variables that name it.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "answer": {
+      "description": "What a bundle's command prints on standard output, one JSON document, and nothing else. A project's bundle prints its findings alone (DEC-005 point 4). Anything else is no answer, which fails the check (DEC-005 point 6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findings"],
+      "properties": {
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+        "missing": {
+          "description": "Each tool the command could not run in the project's environment, with how to install it. Each is a failing finding (DEC-005 point 6).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "install"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "install": { "$ref": "#/$defs/text" }
+            }
+          }
+        },
+        "settings": {
+          "description": "Each tool's effective settings for the touched files: the rules it applies once it has read every configuration that reaches them (DEC-005 point 10).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/settings" }
+        },
+        "bundle_settings": {
+          "description": "The rules each tool applies under the bundle's own settings alone, which the effective settings are compared with.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "rules"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "rules": { "type": "array", "items": { "$ref": "#/$defs/text" } }
+            }
+          }
+        },
+        "environment": {
+          "description": "The environment the command ran its tools from, where it used one, such as a virtual environment's path.",
+          "type": ["string", "null"]
+        },
+        "measures": {
+          "description": "Each item the bundle measured, by each measure it declares, with the limit in force (DEC-005 point 7). An item a line excepts from a measure is not given under it. The floor's check compares the items over their limit with the base's.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/measured" }
+        },
+        "numbers": {
+          "description": "Each number in force, beside the bundle's own. A value higher than the bundle's is a loosening, which needs its reason (DEC-005 point 10).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "measure", "value", "bundle"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "measure": { "$ref": "#/$defs/text" },
+              "value": { "type": "number" },
+              "bundle": { "description": "The bundle's own number.", "type": "number" },
+              "configuration": {
+                "description": "The configuration file that set the value, relative to the tree under check, or null where the bundle's own number is in force.",
+                "type": ["string", "null"]
+              }
+            }
+          }
+        },
+        "exceptions": {
+          "description": "Each form of suppression the files to check hold: an exception for one line or one item, or a loosening wider than a line, with its reason or null (DEC-005 point 8). The floor's check reports each. One with no reason is also one of the bundle's findings, which the check counts as any other.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "file", "line", "kind", "form", "names", "reason"],
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "file": { "$ref": "#/$defs/path" },
+              "line": { "type": "integer", "minimum": 1 },
+              "kind": { "enum": ["exception", "loosening"] },
+              "form": {
+                "description": "The form as written, without its `#`, such as `noqa`.",
+                "$ref": "#/$defs/text"
+              },
+              "names": {
+                "description": "The rules or measures it names.",
+                "type": "array",
+                "items": { "$ref": "#/$defs/text" }
+              },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "files", "configuration", "rules"],
+      "properties": {
+        "tool": { "$ref": "#/$defs/text" },
+        "files": {
+          "description": "The files these settings reach, relative to the tree under check.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "configuration": {
+          "description": "The configuration file the tool read for them, relative to the tree under check, or null where it read none.",
+          "type": ["string", "null"]
+        },
+        "rules": {
+          "description": "The rules the tool applies to them.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "extends": {
+          "description": "Whether the configuration the tool read, or one it extends, extends the bundle's settings file. False fails the check for these files and prints the line (DEC-005 point 6). Absent where the bundle does not say.",
+          "type": "boolean"
+        }
+      }
+    },
+    "measured": {
+      "description": "One item measured by one measure.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "measure", "file", "item", "value", "limit", "start", "end"],
+      "properties": {
+        "tool": { "description": "The tool that measured it.", "$ref": "#/$defs/text" },
+        "measure": {
+          "description": "One of the measures the bundle's entry declares.",
+          "$ref": "#/$defs/text"
+        },
+        "file": {
+          "description": "The file, relative to the tree under check.",
+          "$ref": "#/$defs/path"
+        },
+        "item": {
+          "description": "The function's name, as the bundle names it, such as its qualified name; null where the item is the file.",
+          "type": ["string", "null"]
+        },
+        "value": { "type": "number" },
+        "limit": { "description": "The limit in force for the item.", "type": "number" },
+        "start": { "description": "The item's first line, from 1.", "type": "integer", "minimum": 1 },
+        "end": { "description": "The item's last line.", "type": "integer", "minimum": 1 }
+      }
+    },
+    "finding": {
+      "description": "One finding, in the one form every bundle reports (DEC-005 point 3). The floor's check adds the bundle it came from and its standing. A finding on a limit also gives its measure, the limit, the measured value and the item it measures.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "rule", "file", "message"],
+      "properties": {
+        "tool": { "$ref": "#/$defs/text" },
+        "rule": { "$ref": "#/$defs/text" },
+        "file": {
+          "description": "The file, relative to the tree under check.",
+          "$ref": "#/$defs/path"
+        },
+        "line": {
+          "description": "The line, from 1, where the finding has one.",
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "message": { "$ref": "#/$defs/text" },
+        "measure": { "type": "string" },
+        "limit": { "type": "number" },
+        "value": { "type": "number" },
+        "item": { "type": "string" }
+      }
+    }
+  }
+}

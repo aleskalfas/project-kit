@@ -1771,3 +1771,54 @@ def test_starting_a_task_is_its_move_from_backlog_to_in_progress(mi) -> None:
     assert mi._starts_task("backlog", "in-progress", "task")
     assert not mi._starts_task("backlog", "in-progress", "feature")
     assert not mi._starts_task("todo", "backlog", "task")
+
+
+# --- a watch issue stays in todo (DEC-087 point 2) ---------------------------------
+
+_WATCH_BODY = (
+    "## What\nWatch for the reads to repeat.\n\n## Deferred builds\n\n"
+    "Watches: once the reads repeat\n"
+)
+
+
+def _check_watch_move(mi, workflow, current: str, target: str, body: str):
+    from types import SimpleNamespace
+
+    args = SimpleNamespace(
+        issue_number=30, to=target, reason=None, yes=True, bypass=True, bypass_reason="planned"
+    )
+    read = mi._IssueRead(
+        record={},
+        title="[Task] Watch",
+        body=body,
+        labels=[],
+        state="open",
+        milestone={},
+        structural_type="task",
+    )
+    transition = mi._find_transition(workflow, current, target, "task")
+    return mi._check_move(
+        args,
+        transition,
+        current,
+        read,
+        move_back=False,
+        workflow=workflow,
+        body_format={},
+        capability_root=CAPABILITY_ROOT,
+    )
+
+
+@pytest.mark.parametrize(("current", "target"), [("todo", "backlog"), ("backlog", "in-progress")])
+def test_a_watch_issue_is_refused_a_move_out_of_todo(
+    mi, workflow, capsys, current: str, target: str
+) -> None:
+    assert _check_watch_move(mi, workflow, current, target, _WATCH_BODY) == 1
+    err = capsys.readouterr().err
+    assert "[hard-reject]" in err and "#30 is a watch issue" in err
+
+
+def test_an_issue_that_only_claims_a_build_moves_as_any_other(mi, workflow) -> None:
+    body = "## What\nBuild it.\n\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    checked = _check_watch_move(mi, workflow, "todo", "backlog", body)
+    assert not isinstance(checked, int)

@@ -1,0 +1,10 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  Validation's `decisions` member warns of a point both marked and named as
+  needing nothing, or as overturned by a record that stands, at the name,
+  naming the record, the point and each artefact that marks it (COR-067
+  point 2). A mark of a record whole counts for each of its points, as a
+  name of a record whole does. The warning fails nothing.

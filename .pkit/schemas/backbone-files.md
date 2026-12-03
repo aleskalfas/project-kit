@@ -22,7 +22,7 @@ pkit:
         - src/project_kit/working_tree.py
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/living-docs/scripts/resolve-source.py
-      record: [COR-010, COR-017, "COR-033#P7", COR-041, COR-048, "COR-049#5", COR-050, COR-051, COR-052, COR-053, COR-054, COR-055, COR-056, "COR-058#4", COR-062, "living-docs:DEC-001#3", "COR-064#1", "COR-066#4", COR-068, COR-069, "COR-067#1", ADR-056, ADR-057, "ADR-058#1", "ADR-058#3", "ADR-058#5", "ADR-068#1", "ADR-112#1", "ADR-112#2"]
+      record: [COR-010, COR-017, "COR-033#P7", COR-041, COR-048, "COR-049#5", COR-050, COR-051, COR-052, COR-053, COR-054, COR-055, COR-056, "COR-058#4", COR-062, "living-docs:DEC-001#3", "COR-064#1", "COR-066#4", COR-068, COR-069, "COR-067#1", "COR-067#2", ADR-056, ADR-057, "ADR-058#1", "ADR-058#3", "ADR-058#5", "ADR-068#1", "ADR-112#1", "ADR-112#2"]
       artefact:
         - .pkit/cli/README.md#configuration-file
         - .pkit/cli/README.md#validate
@@ -485,7 +485,7 @@ Each of these fails `pkit validate`, in either mode, and names its fix (COR-050 
   - **With no answer file at all,** the project's answers have not moved. One error says so (`answers-not-moved`), in place of one for each artefact.
   - **In a file the project receives by sync,** it is a report, since the project cannot mend it there.
   - **Its entries** are also judged for a dangling deferral or revisit, and for a repeated one, below.
-- **A mark that fails** (`failing-mark`), once for each reason, against the mark's pointer, such as `/pkit/friction/marks/PRJ-002#3` (COR-067 point 1). It marks nothing, and the artefact's other marks stand. A mark fails where:
+- **A mark that fails** (`failing-mark`), once for each reason, against the mark's pointer, such as `/pkit/friction/marks/PRJ-002#3` (COR-067 point 1). A mark fails where:
   - it names an anchor the artefact does not hold, matched by kind and value, or an anchor on a record
   - the artefact anchors neither the point it marks nor that point's record whole, an anchor written with a capability record's slug or without
   - the artefact is a record, which decides and carries nothing out
@@ -528,7 +528,12 @@ Each of these fails `pkit validate`, in either mode, and names its fix (COR-050 
 **Warnings, which fail nothing:**
 
 - **An anchor on a retired point** (`retired-point-anchor`). The record retires the id, so the anchor stands on nothing until it is re-pointed. The warning names the point's successors, from the record's `retired-points` (COR-050 point 7).
-- **A mark of a point its record does not hold as a live point** (`mark-not-live`), COR-067 point 2. The record holds no point with the id, retires it, gives it two points, writes its points as a list, or does not resolve. Move the mark to the point that holds what it carries out.
+- **A mark of a point its record does not hold as a live point** (`mark-not-live`), COR-067 point 2. Move the mark to the point that holds what it carries out. A point is not live where its record:
+  - holds no point with the id
+  - retires the id
+  - gives the id to two points
+  - writes its points as a list
+  - does not resolve
 - **A mark of the whole of a record whose points have headings** (`whole-record-mark`). It counts for each of the record's points until it is moved to them (COR-067 point 2).
 
 **Reports, which fail nothing:**

@@ -203,11 +203,17 @@ def ask(
     source_repository: str,
     capability_root: Path,
     config: dict,
+    change_check: bool = True,
+    landing_checks: bool = False,
 ) -> Standing:
     """Ask the person at this terminal whether to name the head for this run of
     `command` (DEC-067 point 4): `standing` with its `named` set, once they typed the
     commit's short id and the comment was posted, else `standing` as it was. The
-    caller checks that a person can be there and that no flag authorised the run."""
+    caller checks that a person can be there and that no flag authorised the run.
+    `change_check` says the change check needs a program the head holds, and
+    `landing_checks` that the run would run checks at the landing, which may load what
+    it holds: the word covers them too
+    ([project-management:DEC-089-landing-checks-slot] point 3)."""
     head = standing.head
     short = head[: friction_answers.SHORT]
     print(f"{command}: PR #{number}'s head is from elsewhere: {standing.elsewhere}.")
@@ -223,10 +229,22 @@ def ask(
         under = "under the credential this session holds, which acts as no person's account"
     else:
         under = "under the credential this session holds, whose account GitHub did not name"
+    needs = [
+        *(["The change check needs a program this head holds."] if change_check else []),
+        *(
+            ["The checks at the landing this run would run may load what it holds."]
+            if landing_checks
+            else []
+        ),
+    ]
+    covers = "the commit, its merge with the base" + (
+        ", the reviewers the run starts and the checks at the landing it runs"
+        if landing_checks
+        else " and the reviewers the run starts"
+    )
     print(
-        f"The change check needs a program this head holds. Naming the head starts its "
-        f"programs {under}, for this run of {command} alone: the commit, its "
-        "merge with the base and the reviewers the run starts."
+        f"{' '.join(needs)} Naming the head starts its programs {under}, for this run of "
+        f"{command} alone: {covers}."
     )
     print(f"Reading its diff needs no checkout: `gh pr diff {number}`.")
     try:

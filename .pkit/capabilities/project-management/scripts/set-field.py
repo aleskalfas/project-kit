@@ -59,6 +59,10 @@ seam (`_lib.containment.move_sub_issue`; never a raw `gh` call here):
     the key could not be read, it is warned of and goes on. The owner itself
     moves freely. A Task leaves its integration branch only by being closed as
     not planned and filed anew outside it.
+  * A watch issue, whose `## Deferred builds` section states a deferred build's
+    start in a `Watches:` line, has no parent, so `--parent` on one is refused
+    before anything is written
+    ([project-management:DEC-087-deferred-builds-claimed] point 2).
 
 It does NOT reinvent classification rules — kind/priority/workstream resolve
 through the SAME seam create-issue uses (`axis_labels.resolve_write`, honouring
@@ -188,6 +192,7 @@ from _lib import (
     board_status,
     body_parent_ref,
     bootstrap_gate,
+    build_claims,
     classification_rules,
     containment,
     missing_card,
@@ -379,6 +384,12 @@ def main() -> int:
             errors.append(f"parent must be a positive issue number; got {args.parent}")
         elif args.parent == args.issue_number:
             errors.append(f"cannot set --parent: #{args.issue_number} cannot be its own parent")
+        elif build_claims.read(body).is_watch:
+            errors.append(
+                f"cannot set --parent: #{args.issue_number} is a watch issue, whose "
+                f"`## {build_claims.SECTION}` section states a build's start, and a watch "
+                "issue has no parent (DEC-087 point 2)"
+            )
         else:
             structural_type = infer_structural_type(
                 title, issue_types, classification=classification

@@ -1252,6 +1252,131 @@ def test_the_hold_reads_the_head_and_base_the_merge_is_for(dw, monkeypatch) -> N
     assert read and read[0][0] == "sha-head"
 
 
+# ---- the hold on a claimed deferred build (DEC-087 point 5) -----------------------
+
+_POINT = "PRJ-012#4"
+_CLAIMING = {
+    "labels": [],
+    "state": "OPEN",
+    "body": f"## What\n\nx\n\n## Deferred builds\n\nBuilds: {_POINT}\n",
+}
+
+
+def _builds_found(dw, monkeypatch, *, held: bool = True) -> list[dict[str, Any]]:
+    """Stand in for what the hold finds, `_POINT` held unless `held` is False, and
+    record each call: what it is is `test_pm_claim_closes.py`'s."""
+    asked: list[dict[str, Any]] = []
+    found = (
+        dw.claim_closes.Hold((dw.claim_closes.Held(_POINT, 42, "once the reads repeat"),))
+        if held
+        else dw.claim_closes.Hold()
+    )
+
+    def find(closing, **kwargs):
+        asked.append({"closing": [c.number for c in closing], **kwargs})
+        return found
+
+    monkeypatch.setattr(dw.claim_closes, "find", find)
+    # The wiring's capability root, `/cap`, is in no repository.
+    monkeypatch.setattr(dw.sync_switch, "repo_root", lambda _root: Path("/repo"))
+    return asked
+
+
+def test_a_merge_closing_an_issue_with_no_mark_is_held_and_merges_nothing(
+    dw, monkeypatch, capsys
+) -> None:
+    """A `--yes` without the go-ahead was given before the hold was shown."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    asked = _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes"])
+    assert (run.kind, run.exit_code) == (dw.DECLINED, 2)
+    assert calls["merged"] is False and calls["order"] == []
+    captured = capsys.readouterr()
+    assert f"[deferred build not shown built] {_POINT}, claimed by #42" in captured.out
+    assert f"`pkit pm done-work 42 --yes --close-unmarked {_POINT}`" in captured.err
+    [one] = asked
+    assert one["closing"] == [42] and one["head"] == "sha-head"
+
+
+def test_the_go_ahead_merges_and_is_handed_to_each_close(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes", "--close-unmarked", _POINT])
+    assert (run.kind, run.exit_code) == (dw.MERGED, 0)
+    assert calls["went_ahead"] == [(42, (_POINT,))]
+
+
+def test_at_a_terminal_the_question_names_the_points_and_its_yes_goes_ahead(
+    dw, monkeypatch
+) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    _builds_found(dw, monkeypatch)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    asked: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "y"
+
+    monkeypatch.setattr("builtins.input", answer)
+    run = dw.run(["42"])
+    assert run.kind == dw.MERGED
+    assert asked == [
+        f"Squash-merge PR #496 at sha-hea + close, though nothing shows {_POINT} built? [y/N] "
+    ]
+    assert calls["went_ahead"] == [(42, (_POINT,))]
+
+
+def test_a_merge_whose_points_a_mark_shows_built_merges_with_yes(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    _builds_found(dw, monkeypatch, held=False)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes"])
+    assert run.kind == dw.MERGED
+    assert calls["went_ahead"] == [(42, ())]
+
+
+def test_a_merge_closing_no_claiming_issue_asks_nothing(dw, monkeypatch) -> None:
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    asked = _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    assert dw.run(["42", "--yes"]).kind == dw.MERGED
+    assert asked == []
+
+
+def test_a_hold_its_caller_found_is_neither_asked_again_nor_shown_twice(
+    dw, monkeypatch, capsys
+) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    asked = _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    found = dw.claim_closes.Hold((dw.claim_closes.Held(_POINT, 42),))
+    run = dw.run(["42", "--yes", "--close-unmarked", _POINT], builds=found)
+    assert run.kind == dw.MERGED
+    assert asked == []
+    assert "[deferred build not shown built]" not in capsys.readouterr().out
+    assert calls["went_ahead"] == [(42, (_POINT,))]
+
+
+def test_the_close_after_the_merge_is_handed_the_go_ahead(dw, monkeypatch) -> None:
+    import subprocess
+
+    seen: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        seen.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(dw.subprocess, "run", fake_run)
+    dw._invoke_close_issue(
+        43, 496, None, skip_checkbox_gate=False, confirmed=False, went_ahead=(_POINT,)
+    )
+    [cmd] = seen
+    assert cmd[cmd.index("--close-unmarked") + 1] == _POINT
+
+
 def test_a_step_after_the_merge_failing_is_owed_not_refused(dw, monkeypatch) -> None:
     """The merge stands; what failed after it is owed to a re-run."""
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
@@ -1471,7 +1596,9 @@ def _wire_main_seams(
     given, maps each issue number to what `_gh_get_issue` returns for it (a
     missing number reads as a failed fetch) and replaces *issue*. The post-merge
     `close-issue` run is stubbed: `calls["closed"]` lists each
-    `(issue, pr, skip_checkbox_gate)` it was invoked with.
+    `(issue, pr, skip_checkbox_gate)` it was invoked with, and
+    `calls["went_ahead"]` each `(issue, points)`, the go-ahead on each deferred
+    build it was handed.
     """
     calls = {
         "merged": False,
@@ -1611,8 +1738,11 @@ def _wire_main_seams(
         calls["order"].append(("moved", None))
         return 0
 
-    def _stub_close(issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed):
+    def _stub_close(
+        issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed, went_ahead=()
+    ):
         calls["closed"].append((issue_number, pr_number, skip_checkbox_gate))
+        calls.setdefault("went_ahead", []).append((issue_number, tuple(went_ahead)))
         calls["order"].append(("closed", issue_number))
         return 0
 
@@ -2794,7 +2924,9 @@ def test_a_failed_close_warns_with_the_rerun_and_the_rest_still_run(
         issues={42: _open_issue(_TICKED_BODY), 43: _open_issue(_TICKED_BODY)},
     )
 
-    def flaky_close(issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed):
+    def flaky_close(
+        issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed, went_ahead=()
+    ):
         calls["order"].append(("closed", issue_number))
         return 3 if issue_number == 42 else 0
 
@@ -4740,6 +4872,25 @@ def test_a_merge_the_waits_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
     assert asked[0]["phase"] == dw.wait_gates.MERGE and 42 in asked[0]["closes"]
     err = capsys.readouterr().err
     assert "does not merge while what it rests on has not landed" in err
+
+
+def test_a_merge_the_claims_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
+    """The claims gate needs no key and no bypass clears it: nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return dw.wait_gates.Gate(refusals=("`PRJ-104#4`, a deferred build of PRJ-104",))
+
+    monkeypatch.setattr(dw.change_claims, "gate", gate)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass", "fine", "--bypass-ci", "fine"])
+    assert rc == 1
+    assert calls["merged"] is False
+    assert 42 in asked[0]["closes"]
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: PR #" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
 
 
 def test_a_merge_the_waits_gate_passes_merges(dw, monkeypatch):

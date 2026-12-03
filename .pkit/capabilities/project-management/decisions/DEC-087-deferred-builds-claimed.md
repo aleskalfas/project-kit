@@ -59,12 +59,14 @@ An issue that claims a deferred build records, through the writer of waits (DEC-
 
 So a claiming Task is not ready, and is refused a start, until both have landed, as any Task with an open wait is (DEC-085 points 3 and 8). A claim on a Feature or an EPIC holds back each Task under it before it starts, as an ancestor's wait does (DEC-085 point 1). With DEC-085's checks off, the writer names each wait in the issue's `## Dependencies` section too, so readiness read from the section holds it the same way (DEC-085 point 11).
 
+A claim on a part already built takes neither wait. Where the change that adds the name to an accepted record claims, in its own issue, a part already built (point 4, COR-076 point 4), the issue cannot wait on itself, and no start holds back work already done. It records neither wait, and the writer's warnings of a missing wait (point 3) are expected there.
+
 ### 3. One reader reads the lines, and the writer checks them
 
 - **One reader** gives every command that reads claims or watches the `Builds:` and `Watches:` lines of an issue, so the checks and the view of the work read them alike. No command reads a body for them itself.
 - **The writer,** whichever command files an issue or edits its body, checks each such line it writes:
   - it refuses, as a hard reject, a `Builds:` line whose point is not in the form of point 1, or that names a capability's record without its capability; a `Watches:` line with no start, or beside a `Builds:` line; and a watch issue given a parent;
-  - it warns where the default branch holds no such point as a deferred build owed by an accepted record and the issue records no open wait on another issue, since a record still proposed is claimed with such a wait (point 2), and a claim with none names nothing that owes a build;
+  - it warns where the default branch holds no such point as a deferred build owed by an accepted record and the issue records no open wait on an issue other than a watch issue, since a record still proposed is claimed with such a wait (point 2), and a claim with none names nothing that owes a build;
   - it warns where a claiming issue records no wait on a watch issue (point 2).
 
 ### 4. A change that makes a deferred build owed is refused while it is unclaimed
@@ -103,7 +105,7 @@ The view of the work shows the project's deferred builds too, whichever EPICs it
 
 - **Each unclaimed deferred build:** owed by an accepted record of the project's own, marked by no artefact, claimed by no open issue, and by no issue closed as completed. Each is shown with its record and point, its start, and each closed issue that claimed it with how it closed, such as not planned.
 - **Each deferred build closed as completed, not shown built:** owed, marked by no artefact, and claimed by an issue that closed as completed. Each is shown with its record and point, its start, the issue that closed, and each open issue that still claims it. It stays listed until an artefact marks the point.
-- **Each claim that names no deferred build:** an open issue's line whose point the default branch does not hold as a deferred build an accepted record owes, such as a record whose proposing change closed unmerged, or a point overturned or taken up since. A claim whose issue has an open wait on another issue is left out, since its record may be on its way (point 2). Each is shown with its issue, so a person re-points the line, or closes the issue.
+- **Each claim that names no deferred build:** an open issue's line whose point the default branch does not hold as a deferred build an accepted record owes, such as a record whose proposing change closed unmerged, or a point overturned or taken up since. A claim whose issue has an open wait on an issue other than a watch issue is left out, since its record may be on its way (point 2). Each is shown with its issue, so a person re-points the line, or closes the issue.
 - **Each open watch issue,** with its start and each open claim that waits on it. A watch issue no open claim waits on is said to be so, for a person to close as not planned.
 
 A list of issues that could not be read in full is said above the view as `[partial]`, as any read that is not whole is. A deferred build the backbone gives no answer for is listed as could not tell, never shown built.

@@ -1,0 +1,18 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  `land-work` shows the person who authorises a merge each name the change
+  adds, alters or removes in an accepted decision record's front matter
+  (`nothing-to-carry-out`, `deferred-builds`, `overturns`, `takes-up`), a line
+  of its own beginning `[accepted record's name]`, with the record, the field,
+  the entry and how the change alters it, apart from the record's other edits,
+  and counts each line among the findings to judge. A person accepts a name
+  added to an accepted record, and the delegate never does alone (COR-067
+  point 2, COR-076 point 3). It reads them from the `names` key of `pkit
+  decisions check-diff --json`, so it needs the backbone this release ships;
+  a list from a backbone that gives no names, or a name it cannot read, stops
+  the run with nothing merged, as any list it cannot read does. The README's
+  "Accepted records a change alters" says so.

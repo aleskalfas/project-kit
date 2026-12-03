@@ -126,6 +126,11 @@ where the key cannot be read (`_lib/wait_gates`). It is bypassable-with-audit
 comment first, and a verb that composes this one hands on its own, whose comment
 this one finds posted. With the key off it reads nothing more.
 
+A watch issue stays in todo ([project-management:DEC-087-deferred-builds-claimed]
+point 2): a move of an issue whose `## Deferred builds` section holds a `Watches:`
+line into backlog or in-progress is a hard reject, refused before anything is
+written, which no flag clears. It closes as completed through manual-completed.
+
 The clash guard (DEC-035 point 6) runs before anything is written, and after a
 move back's own checks, where this
 clone set an instance id or holds a seat of a topology: a move of an issue
@@ -150,8 +155,8 @@ Exit codes:
      and so does a move back whose release of the owner failed
   1  membership refusal / authorisation refusal / the clash guard refused an
      issue another instance owns / the start gate refused a Task its waits hold
-     back, or the key of waits could not be read / this clone's seat could not
-     be confirmed /
+     back, or the key of waits could not be read / a watch issue moved into
+     backlog or in-progress / this clone's seat could not be confirmed /
      a move back with no reason, or of a container with a child in-progress or
      in review, or whose children cannot all be told, or of an issue with an
      owner this clone cannot release, or where the board carries the state /
@@ -188,6 +193,7 @@ from _lib import (
     board_status,
     body_parent_ref,
     bootstrap_gate,
+    build_claims,
     composed_move,
     containment,
     engine_said,
@@ -218,6 +224,8 @@ from _lib.placeholder_detection import (
 from _lib.structural_type import infer_structural_type
 
 SEVERITY_HARD_REJECT = "hard-reject"
+#: The states a watch issue is refused a move into (DEC-087 point 2).
+WATCH_REFUSED_TARGETS = ("backlog", "in-progress")
 SEVERITY_WARNING = "warning"
 
 # The DEC-049 audit primitives — the canonical marker, the schema-sourced
@@ -1045,6 +1053,20 @@ def _check_move(
             file=sys.stderr,
         )
         return 2
+
+    # A watch issue stays in todo (DEC-087 point 2): watching is no work a pool
+    # hands out, so a move into backlog or in-progress is a hard reject no flag
+    # clears.
+    if target in WATCH_REFUSED_TARGETS and build_claims.read(read.body).is_watch:
+        print(
+            f"[hard-reject] transition {current_state!r} → {target!r} refused: issue "
+            f"#{number} is a watch issue, whose `## {build_claims.SECTION}` section states "
+            "a deferred build's start. It stays in todo, and closes as completed through "
+            "manual-completed once a person finds that the start holds "
+            "([project-management:DEC-087-deferred-builds-claimed] point 2).",
+            file=sys.stderr,
+        )
+        return 1
 
     # `--reason` is the move back's alone (DEC-006); any other move gives its
     # reason another way, such as `--bypass-reason`.

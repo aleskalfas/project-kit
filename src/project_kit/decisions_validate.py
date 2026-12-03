@@ -94,9 +94,15 @@ record, or the record it names, does not hold as a live point is a warning, and
 so are a point named both a deferred build and needing nothing, the whole record
 named as needing nothing where its points have headings, a point taken up that
 its record does not name as a deferred build, and a record of the project's own
-that is unsettled (`record_standing`). The other records a name points to are
-read whether or not they arrive as synced copies, since a name means the same
-wherever its record is kept.
+that is unsettled (`record_standing`). So is a point both marked and named as
+needing nothing, or as overturned by a record that stands, at the name, naming
+each artefact that marks it: its names read through the home of a record's
+points, and its marks through the one lookup of which artefacts mark a point
+(`friction_marks_lookup`), which judges each mark by the one judgement of a mark
+(ADR-112 point 3). A mark of the record whole counts for each of its points, as a
+name of the record whole does (COR-067 point 2). The other records a name points
+to are read whether or not they arrive as synced copies, since a name means the
+same wherever its record is kept.
 
 **A citation of a point is held to its record too** (`point_citation_findings`,
 COR-058 point 1), over the same records. A citation in a record that names a point
@@ -592,17 +598,32 @@ def point_findings(target_root: Path) -> tuple[Finding, ...]:
     The records read are those `revision_narration` reads: a synced copy and a
     superseded record are left out, as the points say. Each record's findings
     come from `check_points`, then from what its names find in the other records
-    (`_name_references`), its errors then its warnings, records in the order the
+    (`_name_references`), then from the marks of what its names say owes none
+    (`_marked_and_named`), its errors then its warnings, records in the order the
     id pass finds them. Every record is read once, synced copies among them, for
     the names to be held to and for each record's standing (`record_standing`).
+    The artefacts are walked once, and only where some name says a point owes no
+    mark (`_Marked`).
     """
     held = _HeldRecords.read(target_root)
+    read = [
+        (rel, text, held.at(rel) or record_points.read_points(text), held.key_of(rel))
+        for rel, text in _refined_records(target_root)
+    ]
+    marked = _Marked.read(
+        target_root,
+        [
+            point
+            for _rel, _text, points, own in read
+            for unowed in _unowed(points, own, held)
+            for point in unowed.queries
+        ],
+    )
     found: list[Finding] = []
-    for rel, text in _refined_records(target_root):
-        points = held.at(rel) or record_points.read_points(text)
-        own = held.key_of(rel)
+    for rel, text, points, own in read:
         checked = _check_read(rel, text, points, own)
         checked += _name_references(rel, points, own, held)
+        checked += _marked_and_named(rel, points, own, held, marked)
         found += [finding for finding in checked if finding.severity.fails]
         found += [finding for finding in checked if not finding.severity.fails]
     return tuple(found)
@@ -928,6 +949,136 @@ def _name_references(
                     severity=Severity.WARNING,
                 )
             )
+    return found
+
+
+@dataclass(frozen=True)
+class _Unowed:
+    """A name saying a point, or a record whole, owes no mark (COR-067 point 2).
+
+    - `field`: the name field it is in: `nothing-to-carry-out` or `overturns`.
+    - `key`: what it names, as a mark's key names it: `PRJ-001#4`, or `PRJ-001` for a
+      record named whole.
+    - `queries`: the points, as a mark's key names them, whose marks contradict it:
+      `key` itself, and for a record named whole, each of its live points too, since
+      a name of the whole counts for each of them.
+    """
+
+    field: str
+    key: str
+    queries: tuple[str, ...]
+
+
+def _unowed(
+    points: record_points.RecordPoints, own: str | None, held: _HeldRecords
+) -> list[_Unowed]:
+    """Each name of the record `own` saying a live point, or the record whole, owes no
+    mark: a point of its own named as needing nothing, the whole record so named, and,
+    while the record stands, a point of another record it overturns whole. A name for a
+    point that is not live is warned of already, so it is left out here."""
+    if own is None:
+        return []
+    nothing = record_points.NOTHING_TO_CARRY_OUT_KEY
+    names = points.names
+    found = [
+        _Unowed(nothing, f"{own}#{point_id}", (f"{own}#{point_id}",))
+        for point_id in names.nothing_to_carry_out
+        if points.is_live(point_id)
+    ]
+    if names.whole is not None:
+        each = tuple(dict.fromkeys(f"{own}#{point.id}" for point in points.points))
+        found.append(_Unowed(nothing, own, (own, *each)))
+    if held.standing.stands(own):
+        for point in names.overturns:
+            named = record_points.split_named(point)
+            if named is None or named[0] == own:
+                continue  # out of shape, or the record's own point: an error already
+            target = held.by_key.get(named[0])
+            if target is not None and target.is_live(named[1]):
+                found.append(_Unowed(record_points.OVERTURNS_KEY, point, (point,)))
+    return found
+
+
+@dataclass(frozen=True)
+class _Marked:
+    """Which artefacts mark each point a name says owes no mark, read once for the pass
+    through the one lookup of which artefacts mark a point (`friction_marks_lookup`),
+    which judges each mark by the one judgement of a mark (ADR-112 point 3).
+
+    `by_point` gives, for each point asked, each mark that counts for it as `(artefact,
+    file, key)`: the marks keyed by the point, then those of its record whole, which
+    count for each of the record's points (COR-067 point 2)."""
+
+    by_point: Mapping[str, tuple[tuple[str, str, str], ...]]
+
+    @classmethod
+    def read(cls, target_root: Path, queries: Iterable[str]) -> _Marked:
+        asked = tuple(dict.fromkeys(queries))
+        if not asked:
+            return cls({})  # no name says a point owes no mark: no walk
+        from project_kit import friction_marks_lookup
+
+        by_point: dict[str, tuple[tuple[str, str, str], ...]] = {}
+        for entry in friction_marks_lookup.read(target_root, asked).points:
+            record = record_points.split_anchor(entry.point)[0]
+            by_point[entry.point] = (
+                *((m.artefact, m.path, entry.point) for m in entry.marks),
+                *((m.artefact, m.path, record) for m in entry.whole_marks),
+            )
+        return cls(by_point)
+
+    def of(self, unowed: _Unowed) -> list[str]:
+        """Each artefact that marks what `unowed` names, once, in the walk's order, with
+        the mark it holds where that mark names other than what the name names."""
+        found: list[str] = []
+        for query in unowed.queries:
+            for artefact, path, key in self.by_point.get(query, ()):
+                which = f"`{path}`" if artefact == path else f"`{artefact}` in `{path}`"
+                said = which if key == unowed.key else f"{which} (its mark of `{key}`)"
+                if said not in found:
+                    found.append(said)
+        return found
+
+
+def _marked_and_named(
+    rel: str,
+    points: record_points.RecordPoints,
+    own: str | None,
+    held: _HeldRecords,
+    marked: _Marked,
+) -> list[Finding]:
+    """A point both marked and named as needing nothing or as overturned, as a warning at
+    the name, naming the record, the point and each artefact that marks it (COR-067
+    point 2): a point named so owes no mark, so one of the two is untrue."""
+    found: list[Finding] = []
+    for unowed in _unowed(points, own, held):
+        artefacts = marked.of(unowed)
+        if not artefacts:
+            continue
+        by = f"marked as carried out by {_and(artefacts)}"
+        if unowed.field == record_points.OVERTURNS_KEY:
+            said = (
+                f"`{unowed.key}` in `{unowed.field}` names a point `{own}` overturns whole, "
+                f"which owes nothing while `{own}` stands, yet it is {by}"
+            )
+        elif unowed.key == own:
+            said = (
+                f"`{unowed.field}` names the whole of `{own}` as needing nothing to carry "
+                f"it out, yet it is {by}"
+            )
+        else:
+            point_id = record_points.split_anchor(unowed.key)[1]
+            said = (
+                f"point `{point_id}` of `{own}` is named as needing nothing to carry it "
+                f"out, yet it is {by}"
+            )
+        found.append(
+            Finding(
+                f"{rel}:/{unowed.field}",
+                f"{said}. Remove the marks or the name, whichever is untrue (COR-067 point 2).",
+                severity=Severity.WARNING,
+            )
+        )
     return found
 
 

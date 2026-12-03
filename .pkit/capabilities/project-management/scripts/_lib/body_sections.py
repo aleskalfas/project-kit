@@ -26,6 +26,11 @@ The label and ``nothing`` are matched whatever their case. Other readings of a
 body's sections, such as the use cases a body cites, the criteria and Doc impact
 boxes, and a template's leftovers, keep rules of their own (ADR-109 point 7).
 
+:func:`value_of` gives what a line of a label says after its colon, for a line
+whose reference is no issue, such as the ``Builds:`` and ``Watches:`` lines of an
+issue's ``## Deferred builds`` section, which ``_lib/build_claims`` reads
+([project-management:DEC-087-deferred-builds-claimed] point 1).
+
 :func:`kind_of` tells what one line of a section is, and :func:`locate` where the
 sections of a title lie in a body, line by line, so the section writer
 (``_lib/wait_lines``) rewrites a line only as this reader reads it.
@@ -166,6 +171,20 @@ def kind_of(line: str, *, label: str) -> Kind:
     that names neither an issue nor ``nothing``, or None for any other line. Its code
     spans and HTML comments are not read."""
     return _kind(_CODE_SPAN.sub("", _COMMENT.sub("", line)), _label_line(label))
+
+
+def value_of(line: str, *, label: str) -> str | None:
+    """What one line of a section says after the colon of ``label``, stripped, or None
+    where it is no line of the label: an optional list marker, the label and a colon,
+    as a typed line opens. A line of another kind of reference than an issue, such as
+    a claim's record point, is read so. Its code spans and HTML comments are not
+    read."""
+    text = _CODE_SPAN.sub("", _COMMENT.sub("", line))
+    head = _label_line(label).match(text)
+    if head is None:
+        return None
+    # The label's pattern stops before the colon, which it requires next.
+    return text[head.end() + 1 :].strip()
 
 
 def _kind(line: str, of_label: re.Pattern[str]) -> Kind:
