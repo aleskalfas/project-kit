@@ -1535,11 +1535,9 @@ answers:
       - 20261113T120422Z-73b0591b.yaml
       - 20261129T024907Z-634f3092.yaml
     revalidated:
-      deferred:
-        - anchor:
-            kind: record
-            value: visual-communication:DEC-003#8
-          reason: "DEC-084 keeps a location's libraries by owner and kind; this text still gives the flat library folder (or calls the releaser the owner), and the build of Feature #3764 rewrites it for the new layout."
+      at: 2026-12-03T23:28:12Z
+      outcome: unchanged
+      unchanged-because: "DEC-084 edits DEC-003's top line and point 4; point 8, on a copied piece's pinned lock, which step 3 rests on, stands as it was, and the journey names no library folder, place or owner, so it holds."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-brand
     read:
       - 20261103T170439Z-32fb6096.yaml
@@ -1833,7 +1831,7 @@ answers:
     revalidated:
       at: 2026-12-03T23:28:12Z
       outcome: unchanged
-      unchanged-because: DEC-084 changes DEC-003's top line and point 4's folder place; a published piece, point 8, is unchanged.
+      unchanged-because: "Judged with both earlier answers: the deferral of 7 November on DEC-003 point 8 (marking final, and a move showing only an after) was settled by the same day's update, which put 'or when marked final' in the definition and the after-only move in the example. DEC-084 edits DEC-003's top line and point 4 and leaves point 8 as it stood, so the definition, the example and the distinction from final all hold."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-stable
     read:
       - 20261103T165045Z-20cf3897.yaml
@@ -2253,15 +2251,9 @@ answers:
       - 20261124T125736Z-3877a8a7.yaml
       - 20261129T024907Z-634f3092.yaml
     revalidated:
-      deferred:
-        - anchor:
-            kind: record
-            value: visual-communication:DEC-001#5
-          reason: "DEC-084 keeps a location's libraries by owner and kind; this text still gives the flat library folder (or calls the releaser the owner), and the build of Feature #3764 rewrites it for the new layout."
-        - anchor:
-            kind: record
-            value: visual-communication:DEC-004#6
-          reason: "DEC-084 keeps a location's libraries by owner and kind; this text still gives the flat library folder (or calls the releaser the owner), and the build of Feature #3764 rewrites it for the new layout."
+      at: 2026-12-03T23:28:12Z
+      outcome: unchanged
+      unchanged-because: "DEC-084 refines DEC-001 point 5 (a library lies under its owner and kind word) and DEC-004 point 6 (the folders give a brand's base); this use case names no folder or place: it starts a brand as a library the project owns and leaves brands built on it to UC-106, so every step and variant holds."
   - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-106-build-brand-on-brand.md
     read:
       - 20261103T053645Z-9b958b41.yaml
@@ -2332,11 +2324,9 @@ answers:
       - 20261128T132319Z-37ac5a2e.yaml
       - 20261129T024907Z-634f3092.yaml
     revalidated:
-      deferred:
-        - anchor:
-            kind: record
-            value: visual-communication:DEC-002#1
-          reason: "DEC-084 keeps a location's libraries by owner and kind; this text still gives the flat library folder (or calls the releaser the owner), and the build of Feature #3764 rewrites it for the new layout."
+      at: 2026-12-03T23:28:12Z
+      outcome: unchanged
+      unchanged-because: "DEC-084 refines DEC-002 point 1 to lay the library folder out by owner and kind; this use case names no library folder, place or owner, only a declaration in the capability's location, the brand's lock and where the code is written, and DEC-084 keeps a library's name in locks and in the names a brand exports, so every step holds."
   - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-109-take-in-shared-library.md
     read:
       - 20261103T053645Z-9b958b41.yaml
