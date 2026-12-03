@@ -1,0 +1,13 @@
+component: project-management
+kind: minor
+body: >
+  An issue body's typed lines are listed in one place and written in one
+  form. `schemas/body-format.yaml` gains `typed_lines`, which lists the
+  parent line, `Blocked by:`, `Builds:` and `Watches:`, each with its shape,
+  its section, the record that defines it and the module that reads it. The
+  waits writer writes `Blocked by: #N` and `Blocked by: nothing` plain, with
+  no list marker, and puts a blank line between a list item and a plain line
+  it writes under it. The pm skill's examples show plain lines. The readers
+  read a `Blocked by:`, `Builds:` or `Watches:` line that opens with a list
+  marker the same as one written plain, so a body written before this change
+  reads as it did (#3725).

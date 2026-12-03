@@ -286,7 +286,7 @@ def test_the_accepted_waits_and_declarations_are_written_through_the_writer(worl
     assert world.writes == [("body", 10), ("link", 10, 20), ("body", 11)]
     # The prose stays as it stood; the writer adds its own line beside it.
     assert "- After #20, which decides the form" in world.issues[10].body
-    assert "- Blocked by: nothing" in world.issues[11].body
+    assert "Blocked by: nothing" in world.issues[11].body.splitlines()
     assert pacer.made == 3
 
 

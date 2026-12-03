@@ -861,7 +861,7 @@ def test_with_the_key_on_the_last_wait_goes_only_with_the_declaration(
     )
     assert rc == 0
     assert world.writes == [("body", 10), ("unlink", 10, 20)]
-    assert "- Blocked by: nothing" in world.issues[10].body
+    assert "Blocked by: nothing" in world.issues[10].body.splitlines()
 
 
 def test_a_removal_refused_after_another_writes_nothing_of_the_edit(
