@@ -95,7 +95,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 [`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
 
 - **What it holds.** The bar the code meets, then short rules on structure, names, comments, explanations, tests and building a piece of work.
-- **Each line's mark.** `[block]` marks a rule a reviewer blocks on, and `[advisory]` one that takes judgement. `[trial: <run>]` marks a line that entered with no evidence yet, and names the run that judges it.
+- **Each line's mark.** `[block]` marks a rule a reviewer blocks on, and `[advisory]` marks one that takes judgement. `[trial: <run>]` marks a line that entered with no evidence yet, and names the run that judges it.
 - **How it reaches the agents.** Through the point of pages, a list of the shipped pages that each agent reads when it runs. That point is not built yet, so no agent reads the page today.
 
 ## The producer: `software-engineer`
