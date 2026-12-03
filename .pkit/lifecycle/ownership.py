@@ -779,7 +779,7 @@ def _overlay_values() -> ModuleType:
     if not _OVERLAY_VALUES.is_file():
         why = "it is not there"
     else:
-        spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", _OVERLAY_VALUES)
+        spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", _OVERLAY_VALUES)  # noqa: TID251  # the overlay's reader lies in the .pkit tree, no installed package
         if spec is None or spec.loader is None:
             why = "it cannot be loaded"
         else:
