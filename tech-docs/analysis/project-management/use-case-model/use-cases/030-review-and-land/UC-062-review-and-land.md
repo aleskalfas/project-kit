@@ -131,9 +131,11 @@ pkit:
         - project-management:DEC-089#7
         - project-management:DEC-089#8
         - project-management:DEC-087#4
+        - project-management:DEC-090#1
         - project-management:DEC-090#3
         - project-management:DEC-090#4
         - project-management:DEC-090#5
+        - project-management:DEC-090#6
         - project-management:DEC-090#7
         - project-management:DEC-090#8
         - project-management:DEC-090#11
@@ -235,7 +237,7 @@ pkit:
 - **6a.** The developer changed something a reviewer checks since its verdict's head, or the pull request no longer stands on the verdict's base. The verdict is stale, and the system runs that reviewer again ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
 - **6b.** The developer's only edits since an approving verdict are [answer files](../../../../core/glossary.md#term-answer-file--answer-file) the change adds. The verdict of a reviewer that only the condition `touches-code` requires stands, since an answer file is no code ([DEC-032 point D1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d1--the-required-local-reviewer-set-resolves-from-the-prs-closing-issues)).
 - **6c.** A reviewer's output holds no line that reads as a verdict. The system counts no verdict for it, prints the reviewer's whole output, and stops, exiting `6` ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). The use case ends.
-- **6d.** An open pull request ahead in line clashes with the change. A pull request's place in line is the moment it was last marked ready for review. The system runs no reviewer and exits `10`, as `review-pr` alone exits `4` ([DEC-090 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#3-a-review-waits-for-each-change-ahead-it-clashes-with)). It names the pull request ahead, how long it has been ready, and each file the two clash in.
+- **6d.** An open pull request ahead in line clashes with the change. A pull request's place in line is the moment it was last marked ready for review ([DEC-090 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#1-each-open-change-has-a-place-in-line)). The system runs no reviewer and exits `10`, as `review-pr` alone exits `4` ([DEC-090 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#3-a-review-waits-for-each-change-ahead-it-clashes-with)). It names the pull request ahead, how long it has been ready, and each file the two clash in.
   - **The hold is read afresh.** Nothing records the hold, so each run reads the line again ([DEC-090 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#6-a-hold-is-read-afresh-each-run)). The developer runs `land-work <N>` again once the pull request ahead lands.
   - **The clash is resolved once.** That run names the merge of the base. The developer merges the base into the branch, resolves the clash, and pushes ([DEC-090 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#5-the-change-takes-in-the-base-once-at-its-next-step)). The path rejoins at step 1.
 - **6e.** The change clashes with its base. The system runs no reviewer, names the merge to make, and exits `1` ([DEC-090 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#3-a-review-waits-for-each-change-ahead-it-clashes-with)). The developer merges the base into the branch, resolves the clash, and pushes. The path rejoins at step 1.
