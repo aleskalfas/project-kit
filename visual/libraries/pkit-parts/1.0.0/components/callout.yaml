@@ -12,14 +12,15 @@ schema_version: 1
 status: experimental
 about: >-
   A note beside a page's point, of the kind its concept names: a softly tinted box with
-  rounded corners on its colour family's fill, a bar of the family's line along its left
-  side, and the concept's sign at the start of its first row. A head, where the content
-  gives one, stands beside the sign, in the strong type, at the body's size, and what
-  follows it, a command in a code block and a text, stands under the head, flush with the
-  sign, a command on a code block's ground, its prompt and its command painted as a
-  terminal's. Where it has no head, the text starts beside the sign. Everything else takes
-  the family's text, the pair the foundations promise on the family's fill. It is as wide
-  as it is given, and as tall as what it holds.
+  rounded corners on its colour family's fill, a bar of the family's line on its left
+  edge, following its corners from top to bottom, and the concept's sign at the start of
+  its first row. A head, where the content gives one, stands beside the sign, in the
+  strong type, at the body's size, and what follows it, a command in a code block and a
+  text, stands under the head, flush with the sign, a command on a code block's ground,
+  its prompt and its command painted as a terminal's. Where it has no head, the text
+  starts beside the sign. Everything else takes the family's text, the pair the
+  foundations promise on the family's fill. It is as wide as it is given, and as tall as
+  what it holds.
 
 fields:
   type: object
@@ -79,18 +80,19 @@ values:
   under-x: "=left + (1 - has) * step"
 
 parts:
-  box:
-    box: {fill: ":colour.fill", rx: "=@starter.corner"}
+  # The bar, in the family's line, on the callout's left edge: a box of the whole frame
+  # with the box's corners, under the box, which stands the bar's width in from the left.
+  # What shows between the two lies on the edge and follows both corners from top to
+  # bottom, at any width and height, as every bar of project-kit's decks is drawn.
+  bar:
+    box: {fill: ":colour.line", rx: "=@starter.corner"}
     width: "=:width"
     height: "=:height"
-  # The bar, in the family's line, along the box's left edge: as round at its ends as it
-  # is wide, it runs down the straight of the edge and ends where the box's corners start
-  # to turn, each end touching the corner's curve, so it never stands outside the box.
-  bar:
-    box: {fill: ":colour.line", rx: "=@starter.bar / 2"}
-    y: "=@starter.corner - @starter.bar / 2"
-    width: "=@starter.bar"
-    height: "=:height - 2 * @starter.corner + @starter.bar"
+  box:
+    box: {fill: ":colour.fill", rx: "=@starter.corner"}
+    x: "=@starter.bar"
+    width: "=:width - @starter.bar"
+    height: "=:height"
   # The concept's sign, in the family's text, at the start of the first row. A callout
   # whose family comes from no concept with a sign draws none, and the sign then has no
   # size.

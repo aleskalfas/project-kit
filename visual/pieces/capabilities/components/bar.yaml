@@ -1,0 +1,52 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# The bar that marks the one card a page is about, drawn on the card's own edge. The
+# starter's card draws its bar `left` as a box as wide as the bar with the card's corner
+# radius, which a renderer narrows to half the bar's width, so the bar's ends stand outside
+# the card's rounded corners; the callout and the stop drew theirs inset, stopping where the
+# corners start to turn. Here the bar is a box of the whole frame with the corners of what it
+# holds, under it, and what it holds stands the bar's width in from the left: the bar is
+# what shows between the two, so it lies on the edge and follows both corners from the top
+# to the bottom, whatever the width and the height, since both boxes take them from the
+# frame. The starter's card is the place for this fix, and it reaches the starter only as a
+# request to its owner (ADR-104 point 3). A form both of project-kit's decks need, and any
+# project could use, is kept as a local component of each piece until project-kit decides
+# where such a form lies (ADR-104, Implications), so the pkit deck holds the same component.
+status: experimental
+about: >-
+  A bar in its colour family's line down the left edge of what it holds, on the edge and
+  following its rounded corners from top to bottom, at any width and height. What it holds,
+  a component that fills its own frame with a box with the starter's rounded corners, such
+  as a card, stands the bar's width in from the left edge and as wide as the rest, as tall
+  as it asks, or as tall as a row makes the bar. Holding nothing, it draws the bar alone,
+  for a component that draws its own box the bar's width in from its left edge.
+
+fields:
+  type: object
+  properties:
+    held:
+      type: object
+      description: >-
+        The component the bar marks, with its fields, its options and the same concept
+        as the bar, such as a card on its family's fill.
+
+# It names no colour family of its own, so it takes the one of the instance it marks, or
+# of the component it lies in.
+
+parts:
+  # The bar: a box of the whole frame in the family's line, with the starter's corners, the
+  # corners of what it holds. What it holds covers all of it but its left edge.
+  ink:
+    box: {fill: ":colour.line", rx: "=@starter.corner"}
+    width: "=:width"
+    height: "=:height"
+  # What it holds, given no height, so a row that makes the bar taller makes it as tall.
+  held:
+    when: held
+    slot: held
+    x: "=@starter.bar"
+    width: "=:width - @starter.bar"
+
+preferred:
+  height: "=held.height"

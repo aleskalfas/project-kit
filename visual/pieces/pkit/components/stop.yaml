@@ -44,6 +44,11 @@ colour: neutral
 values:
   lane: "=@space.4"
   inset: "=@space.2 + @space.1"
+  # Where the box starts: at the left edge, or, with a bar, the bar's width in from it, so
+  # the piece's bar shows down the edge; what the stop holds starts the inset in from the
+  # box, as a card's does from its bar.
+  edge: {by: bar, none: "=0 * @starter.bar", left: "=@starter.bar"}
+  left: "=edge + inset"
 
 parts:
   arrow:
@@ -56,16 +61,18 @@ parts:
     y1: "=head.middle"
     x2: "=@space.1 - @space.2"
     y2: "=head.middle"
-  box:
-    box: {fill: {by: fill, plain: surface, tint: ":colour.fill"}, rx: "=@starter.corner"}
-    width: "=:width"
-    height: "=:height"
+  # The bar, drawn by the piece's bar under the box, so it lies on the stop's edge and
+  # follows its corners from top to bottom, as every bar of the deck does.
   bar:
     when: {bar: [left]}
-    box: {fill: ":colour.line", rx: "=@starter.bar / 2"}
-    y: "=@starter.corner - @starter.bar / 2"
-    width: "=@starter.bar"
-    height: "=:height - 2 * @starter.corner + @starter.bar"
+    use: piece/bar
+    width: "=:width"
+    height: "=:height"
+  box:
+    box: {fill: {by: fill, plain: surface, tint: ":colour.fill"}, rx: "=@starter.corner"}
+    x: "=edge"
+    width: "=:width - edge"
+    height: "=:height"
   sign:
     sign: {fill: ":colour.text"}
     x: "=:width - inset - sign.width"
@@ -73,24 +80,24 @@ parts:
     width: "=@starter.sign"
     height: "=@starter.sign"
   head:
-    lies-over: [box]
+    lies-over: [bar, box]
     text: {content: head, style: type.strong, fill: {by: fill, plain: text-primary, tint: ":colour.text"}}
-    x: "=inset"
+    x: "=left"
     y: "=inset"
-    width: "=:width - 2 * inset - sign.width - min(sign.width, @space.2)"
+    width: "=:width - left - inset - sign.width - min(sign.width, @space.2)"
   text:
-    lies-over: [box]
+    lies-over: [bar, box]
     text: {content: text, style: type.body, fill: {by: fill, plain: text-primary, tint: ":colour.text"}}
-    x: "=inset"
+    x: "=left"
     y: "=head.bottom + @space.1"
-    width: "=:width - 2 * inset"
+    width: "=:width - left - inset"
   limit:
     when: limit
-    lies-over: [box]
+    lies-over: [bar, box]
     text: {content: limit, style: type.body, fill: text-secondary}
-    x: "=inset"
+    x: "=left"
     y: "=:height - inset - limit.height"
-    width: "=:width - 2 * inset"
+    width: "=:width - left - inset"
 
 preferred:
   height: "=text.bottom + min(limit.height, @space.1) / @space.1 * (@space.3 + @space.2) + limit.height + inset"

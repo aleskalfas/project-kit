@@ -142,7 +142,7 @@ slides:
       keep:
         use: starter/panels
         panels:
-          - {id: note, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit/yours, fill: tint, bar: left}
+          - {id: note, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit/yours, fill: tint}}
         under:
           use: starter/code
           text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# open since June", style: comment}]
@@ -163,7 +163,8 @@ slides:
     lead: A decision record keeps one choice and why it was made. Where it lives says what it is about, and who may change it.
     visual:
       # Two questions place each record: what it is about, how work is done or what you
-      # build, which the two lists tell; and whose it is, pkit's or yours, which each
+      # build, which the two groups tell, the group of one under its head through the
+      # piece's headed group, so its card ends where the row's other cards end; and whose it is, pkit's or yours, which each
       # record's concept tells by its colour and its sign. Each record's folder is its tag.
       use: starter/panels
       panels:
@@ -175,10 +176,9 @@ slides:
             - {id: cor, head: "COR: pkit's principles", tag: .pkit/decisions/core/, text: "Upgrades replace them, so you never edit them.", concept: pkit/core, fill: tint}
             - {id: prj, head: "PRJ: your way of working", tag: .pkit/decisions/project/, text: "Yours alone: no upgrade ever writes here.", concept: pkit/yours, fill: tint}
         - id: build
-          use: starter/list
+          use: piece/headed
           head: What you build
-          items:
-            - {id: adr, head: "ADR: your architecture", tag: "docs/architecture/decisions/", text: "At a path you choose, kept with your system's docs.", concept: pkit/yours, fill: tint}
+          body: {use: starter/card, head: "ADR: your architecture", tag: "docs/architecture/decisions/", text: "At a path you choose, kept with your system's docs.", concept: pkit/yours, fill: tint}
     limit: "Writing and reviewing a record takes time: worth it only for choices that later work builds on."
     documents: [.pkit/decisions/README.md]
 
@@ -203,7 +203,7 @@ slides:
         - id: accept
           use: starter/panels
           panels:
-            - {id: step, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit/yours, fill: tint, bar: left}
+            - {id: step, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit/yours, fill: tint}}
           under:
             use: starter/code
             text: [{text: "# the pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]

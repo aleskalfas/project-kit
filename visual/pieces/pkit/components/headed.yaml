@@ -1,0 +1,41 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A group of one under its head, as the starter's list sets a head over its items, for a
+# row whose groups hold different numbers of cards. A row of panels makes each panel as
+# tall as the tallest, but a list passes that height to none of its cards, so a list of
+# one card beside a taller list left its card short of the row's foot. Here the card is
+# placed by a slot, the part the row's height passes to, so it ends where the row's other
+# cards end. A list of several cards still keeps each card at its own row's height: that
+# the row's height reach a list's cards is a tool the engine lacks.
+status: experimental
+about: >-
+  A head in the starter's head type over one component, as the starter's list sets its
+  head over its items, the starter's gap between them. The component is as wide as the
+  head's column, and as tall as it asks, or as tall as a row makes the whole.
+
+fields:
+  type: object
+  required: [body]
+  properties:
+    head:
+      type: string
+      description: What the group is, in a few words.
+      x-pkit-prose: true
+    body:
+      type: object
+      description: The one component under the head, with its fields and options, such as a card.
+
+parts:
+  head:
+    when: head
+    text: {content: head, style: starter.type.head, fill: text-primary}
+    width: "=:width"
+  # Given no height, so a row that makes the group taller makes it as tall.
+  body:
+    slot: body
+    y: "=head.bottom + min(head.height, @starter.gap)"
+    width: "=:width"
+
+preferred:
+  height: "=body.bottom"

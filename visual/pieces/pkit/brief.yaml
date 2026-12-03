@@ -71,8 +71,8 @@ piece:
         pkit/warning, which gives the callout its colour family and its sign: a disc with an
         i cut out of it, a light bulb, and a triangle with an exclamation mark cut out of
         it. The callout is a softly tinted box with round corners, the shape of the brand's
-        panels, a bar down the straight of its left edge, as Markdown's callouts mark a
-        note, the sign at the start of its first row and the head beside it; what follows
+        panels, a bar on its left edge, following the edge's corners from top to bottom, as
+        Markdown's callouts mark a note, the sign at the start of its first row and the head beside it; what follows
         the head starts flush with the sign, and where a note has no head its text starts
         beside the sign. It lives in project-kit's component library, pkit-parts, from which
         both of project-kit's decks draw it, so every piece project-kit draws sets a note
@@ -591,7 +591,11 @@ pages:
           the one block a page is about, so the eye lands on it between the conversation it
           keeps and what it becomes. The bar first stood on a neutral card, where the brand's
           neutral line is the card's own paint, so it did not show; the first reading found
-          it blank. The outcomes lead with their kind in the strong type, so a
+          it blank. The bar lies on the card's edge and follows its corners from top to bottom,
+          drawn by the piece's bar, the one form every card of the deck that carries a bar
+          is drawn with, so it reads as the card's own edge, not as a stroke laid beside it:
+          of the starter's bar, whose ends stood outside the card's corners, the person said
+          "The vertical blue line looks broken". The outcomes lead with their kind in the strong type, so a
           reader scans the kinds first.
         principle:
           name: One focal point per page
@@ -641,7 +645,17 @@ pages:
           over it; in them, one card for each kind of record, its path as a tag under its
           head. Whose it is takes the card's concept: pkit's core for COR, yours for PRJ and
           ADR, so the second question is told by the colour and the sign every pkit page
-          gives pkit's files and yours. A table of kinds by place was weighed: it carries
+          gives pkit's files and yours. The cards of the row take one height, so their
+          boxes end on one line: the person named the ADR card's shorter box a fault, "These
+          tree cells should have some height". Their widths still differ, the ADR card a third
+          wider than the other two, since the starter's panels share a row only by a normal
+          and a wide span, three shares to two, which leave the group of two narrower per
+          card than the group of one. The
+          group of one, what you build, sets its card under its head through the piece's
+          headed group, whose card a row makes as tall as the row; the starter's list, which
+          drew it first, makes its group as tall as the row but leaves its card at its own
+          height. A list of several cards still gives none of them the row's height, a tool
+          the engine lacks, so the group of two keeps the starter's list. A table of kinds by place was weighed: it carries
           the two questions as its axes, but puts four empty cells where no record lives,
           and the maintainer asked that no fourth place be implied.
         principle:
@@ -1035,7 +1049,10 @@ pages:
         about: visual.stops[you]
         text: >-
           Your card takes your concept's tint, its bar down the left edge and its ring at its
-          head's end, as your step does across the deck; the other cards stand on the
+          head's end, as your step does across the deck; the bar lies on the card's edge and
+          follows its corners from top to bottom, drawn by the piece's bar as every bar of the
+          deck is, where it first stood inside the edge and stopped short of both ends, of
+          which the person said "Here it looks broken also but different way"; the other cards stand on the
           surface, with no colour of their own, since the roles differ by their moment and
           not by a kind. It is the page's focal point: the one role that is a person.
         principle:
@@ -1368,8 +1385,9 @@ pages:
           the rest of the row: the deck's local beside, since the starter's panels share a row
           by fixed spans that leave one block narrower than its line. The talk gave the tip's
           command its own block; here it is named in the tip's sentence, in the type of the
-          words around it, as across the deck, since a block of its own does not fit the
-          slide's height. The talk's three ties are dropped; the limit says why the hook
+          words around it, since a block of its own does not fit the slide's height, where
+          the install page's tip, with the room for it, sets its command in a block of its
+          own. The talk's three ties are dropped; the limit says why the hook
           matters.
         principle:
           name: Show the thing itself where the audience has not seen it; the same meaning looks the same everywhere

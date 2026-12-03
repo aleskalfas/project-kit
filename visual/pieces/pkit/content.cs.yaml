@@ -136,7 +136,7 @@ slides:
       keep:
         use: starter/panels
         panels:
-          - {id: note, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit/yours, fill: tint, bar: left}
+          - {id: note, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit/yours, fill: tint}}
         under:
           use: starter/code
           text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# otevřená od června", style: comment}]
@@ -157,7 +157,8 @@ slides:
     lead: Záznam o rozhodnutí uchová jednu volbu i její důvod. Podle toho, kde leží, poznáte, čeho se týká a kdo ho smí měnit.
     visual:
       # Každý záznam zařadí dvě otázky: čeho se týká, jak se pracuje, nebo co stavíte, což
-      # říkají dva seznamy; a čí je, pkitu, nebo váš, což říká barva a značka jeho pojmu.
+      # říkají dvě skupiny, ta o jedné kartě pod nadpisem přes skupinu kusu, aby karta končila
+      # tam, kde ostatní karty řady; a čí je, pkitu, nebo váš, což říká barva a značka jeho pojmu.
       # Složka záznamu je jeho štítek.
       use: starter/panels
       panels:
@@ -169,10 +170,9 @@ slides:
             - {id: cor, head: "COR: principy pkitu", tag: .pkit/decisions/core/, text: "Každý upgrade je nahradí, proto je neupravujete.", concept: pkit/core, fill: tint}
             - {id: prj, head: "PRJ: váš způsob práce", tag: .pkit/decisions/project/, text: "Patří jen vám: upgrade sem nic nezapíše.", concept: pkit/yours, fill: tint}
         - id: build
-          use: starter/list
+          use: piece/headed
           head: Co stavíte
-          items:
-            - {id: adr, head: "ADR: vaše architektura", tag: "docs/architecture/decisions/", text: "Ve složce, kterou si zvolíte, u dokumentace systému.", concept: pkit/yours, fill: tint}
+          body: {use: starter/card, head: "ADR: vaše architektura", tag: "docs/architecture/decisions/", text: "Ve složce, kterou si zvolíte, u dokumentace systému.", concept: pkit/yours, fill: tint}
     limit: "Napsat a zrevidovat záznam zabere čas: vyplatí se jen u rozhodnutí, na kterých stojí další práce."
     documents: [.pkit/decisions/README.md]
 
@@ -196,7 +196,7 @@ slides:
         - id: accept
           use: starter/panels
           panels:
-            - {id: step, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit/yours, fill: tint, bar: left}
+            - {id: step, use: piece/bar, concept: pkit/yours, held: {use: starter/card, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit/yours, fill: tint}}
           under:
             use: starter/code
             text: [{text: "# pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]
