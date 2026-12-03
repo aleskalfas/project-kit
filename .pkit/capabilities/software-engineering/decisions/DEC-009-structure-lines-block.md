@@ -1,7 +1,7 @@
 ---
 id: DEC-009
 title: The floor and named blocks hold code's structure, and no change makes it worse
-status: proposed
+status: accepted
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
