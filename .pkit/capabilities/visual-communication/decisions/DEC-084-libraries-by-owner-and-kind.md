@@ -1,7 +1,7 @@
 ---
 id: DEC-084
 title: The library folder keeps libraries by owner and kind, and a nested owner's brand builds on its parent's
-status: proposed
+status: accepted
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
