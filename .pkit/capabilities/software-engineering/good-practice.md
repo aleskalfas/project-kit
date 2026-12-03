@@ -2,20 +2,21 @@
 
 **The bar.** Code is written for the next reader, a person or an agent, who must change it without asking its author: each part does one job, under a name that says what it does, in the place that job belongs, behind a boundary that lets the rest of the code ignore how it does it. And it holds up in use: it fails where its caller can see why, gives back what it takes, and trusts nothing from outside that it has not checked.
 
-What this page holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s and [software-engineering:DEC-008-senior-engineer-method]'s. A practice named in brackets is the established practice the line states.
+What this page holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-009-structure-lines-block]'s. A practice named in brackets is the established practice the line states.
 
 **The codebase's own patterns** rank below this page's `[block]` lines and above its `[advisory]` lines, and the project's own conventions win over both. A pattern that breaks a `[block]` line is not copied: new code follows this page, and the builder names the pattern in its hand-off, for the project to restructure or to write into its conventions. Otherwise new code names things, lays out modules, reports errors and uses its framework as the code around it does, and the builder names in its hand-off where that departs from an `[advisory]` line.
 
 ## Modules and boundaries
 
-- `[advisory]` A function or a module does one job, so a name that needs an "and" marks one to split (single responsibility).
+- `[block]` A function, a module or a file does one job, with one reason to change, and a block names the second job it sees, or the "and" the thing's name would need (single responsibility).
+- `[block]` No change adds work to a function, a module or a file already doing several jobs, even work inside one of them: the new work goes in a place of its own, a block names the jobs already there and the work added, and a change that only fixes or edits work already there passes.
 - `[advisory]` A module hides behind its interface what already varies or lies outside the project's control, such as a format, a store or a service it calls, and builds no seam, interface or parameter for a change nobody has planned: whether the change is known now selects between the two (information hiding, you aren't gonna need it).
 - `[advisory]` Code that changes for the same reason lives together, and code that changes for different reasons lives apart (high cohesion, low coupling).
 - `[advisory]` Code calls the objects it holds or is given, never one reached through another's parts, such as the city of the address of an order's customer (law of Demeter).
 - `[advisory]` Dependencies point toward the more stable, inner code, and no two modules depend on each other, directly or through others (stable dependencies, acyclic dependencies).
 - `[advisory]` Code that decides is kept apart from code that reads input, writes output or calls a service, which stays at the edges and hands it plain values (functional core, imperative shell).
 - `[advisory]` State two parts share is owned by one module that both call, never held where either may change it unseen (no hidden shared state).
-- `[block]` A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share.
+- `[block]` A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share, and a block names both copies; where the language's floor holds a check for duplicated code, this case is the floor's.
 - `[block]` A module reaches another by its name, never by loading the other's file from its path.
 - `[advisory]` A file is split by its jobs as it grows, not only once it reaches the floor's limit.
 
@@ -50,15 +51,15 @@ What this page holds, and what each line's mark means, is [software-engineering:
 
 ## Security
 
-The security-reviewer's definition decides which breaks of these lines block.
+Every line here is marked `[block]`, so a builder sees which lines a reviewer blocks on. The mark changes no threshold: the security-reviewer's definition decides which breaks block, no block here rests on a judgement, and the `code-reviewer` leaves this section to that reviewer.
 
-- A secret, such as a token or a password, is never passed in a command's arguments: it reaches a process through its environment, a file only its user can read, or standard input.
-- A secret is never written in the code, a log or an error message (no hard-coded secrets).
-- Input from outside the program never becomes part of a command a shell runs: the command is given as a list of arguments, with no shell.
-- Input from outside never becomes part of a query or of code that is run: a query takes it as parameters, and nothing from outside is evaluated, or read by a parser that builds objects of the input's choosing (SQL injection, code injection, unsafe deserialisation).
-- A path, or an address the code fetches, that comes from outside is checked against what is allowed, so a path stays inside its folder and a fetch reaches only the hosts meant (path traversal, server-side request forgery).
-- Each action checks that its caller may take it, from the caller's verified identity, never from data the caller sends (access control, never trust the client).
-- Cryptography comes from a maintained library, never written by hand, with certificate checks left on and no key in the code (don't roll your own crypto).
+- `[block]` A secret, such as a token or a password, is never passed in a command's arguments: it reaches a process through its environment, a file only its user can read, or standard input.
+- `[block]` A secret is never written in the code, a log or an error message (no hard-coded secrets).
+- `[block]` Input from outside the program never becomes part of a command a shell runs: the command is given as a list of arguments, with no shell.
+- `[block]` Input from outside never becomes part of a query or of code that is run: a query takes it as parameters, and nothing from outside is evaluated, or read by a parser that builds objects of the input's choosing (SQL injection, code injection, unsafe deserialisation).
+- `[block]` A path, or an address the code fetches, that comes from outside is checked against what is allowed, so a path stays inside its folder and a fetch reaches only the hosts meant (path traversal, server-side request forgery).
+- `[block]` Each action checks that its caller may take it, from the caller's verified identity, never from data the caller sends (access control, never trust the client).
+- `[block]` Cryptography comes from a maintained library, never written by hand, with certificate checks left on and no key in the code (don't roll your own crypto).
 
 ## Interfaces, compatibility and dependencies
 
