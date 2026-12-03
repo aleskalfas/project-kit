@@ -1,7 +1,7 @@
 ---
 id: DEC-007
 title: software-engineering ships a short page of good practice, the standard wherever a project's own conventions are silent
-status: proposed
+status: accepted
 date: 2026-12-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 nothing-to-carry-out:

@@ -1,7 +1,7 @@
 ---
 id: ADR-113
 title: The builder and the reviewers read the shipped pages of good practice from a data point software-engineering defines
-status: proposed
+status: accepted
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 overturns:
