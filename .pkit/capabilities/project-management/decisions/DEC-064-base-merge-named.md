@@ -16,7 +16,7 @@ A habit of merging the base before every landing pays a new head's costs on ever
 
 ## Decision
 
-**No command or skill of this capability merges the base into a pull request's branch, or tells its author to, only because the base has moved on. The landing command names that merge in five cases: a conflict with the base, a check of the merge that fails, a base that changed what the list of answers shows or the friction settings the change alters, a merge that brings the change's text under a rule whose reviewer the head does not require, and a host that merges only an up-to-date branch reading the branch as behind. This capability's commands and skills tell the pull request's author to take in the base where it conflicts, where the landing command names the merge, or where the author judges that a check failing only on the host's merge or the queue's needs it. A person may still merge it whenever they choose. Leaving the base out leaves two gaps open, which point 7 names.**
+**No command or skill of this capability merges the base into a pull request's branch, or tells its author to, only because the base has moved on. The landing command names that merge in five cases: a conflict with the base, a check of the merge that fails, a base that changed what the list of answers shows or the friction settings the change alters, a merge that brings the change's text under a rule whose reviewer the head does not require, and a host that merges only an up-to-date branch reading the branch as behind. A command that starts the reviewers, or merges, names it too, on a clash with the base, as the record that catches a clash between changes before review and before merge decides (refinement per [project-management:DEC-090-clashes-caught-before-review]). This capability's commands and skills tell the pull request's author to take in the base where it conflicts, where the landing command names the merge, or where the author judges that a check failing only on the host's merge or the queue's needs it. A person may still merge it whenever they choose. Leaving the base out leaves two gaps open, which point 7 names.**
 
 ### 1. The merges the landing command names
 
@@ -58,7 +58,7 @@ The check of the merge reads the reviewers the merge requires where the change c
 This capability's commands and skills tell the author of a pull request, an agent or a person, not to take in the base only because it moved on. They tell the author to take it in where one of these holds:
 
 - **A conflict.** The pull request conflicts with its base.
-- **A named merge.** The landing command names the merge (point 1).
+- **A named merge.** The landing command names the merge (point 1), or a command that starts the reviewers does, on a clash (refinement per DEC-090).
 - **A check that fails only on the host's merge or the queue's.** The author judges whether taking in the base settles it, and merges where they judge it does, or a person judges it and merges (point 3).
 
 The change check's report of an outdated base names no merge (point 3). In a project with a topology, the author makes the merge into a worker's Task branch through the build command ([project-management:DEC-063-task-builder] point 1). A person may still merge it whenever they choose (point 5).
