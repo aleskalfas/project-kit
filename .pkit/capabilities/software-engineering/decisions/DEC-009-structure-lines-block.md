@@ -10,7 +10,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 ## Context
 
-[software-engineering:DEC-002-code-review-panel] point 3 blocks only on objective failures, and [software-engineering:DEC-007-page-of-good-practice] point 1 and [software-engineering:DEC-008-senior-engineer-method] points 4 and 5 keep the general page's structural lines advisory and its Security section unmarked. project-kit#2658's readings found files of 2,000 to 5,600 lines doing many jobs, and helpers copied between scripts, each built up one diff at a time. [project-management:DEC-091-judged-blocks] lets a reviewer block on a judgement it names on the diff, and lets the builder take it to the person.
+[software-engineering:DEC-002-code-review-panel] point 3 blocks only on objective failures. [software-engineering:DEC-007-page-of-good-practice] point 1 marks a line advisory where judging it takes judgement, such as whether a function does one job, and leaves the general page's Security section unmarked. [software-engineering:DEC-008-senior-engineer-method] point 4 has that section carry no marks. DEC-008 point 5 lets a line enter as blocking only where its break is objective on a diff. project-kit#2658's readings found files of 2,000 to 5,600 lines doing many jobs, and helpers copied between scripts, each built up one diff at a time. [project-management:DEC-091-judged-blocks] lets a reviewer block on a judgement it names on the diff, and lets the builder take it to the person.
 
 ## Decision
 
@@ -26,7 +26,7 @@ The general page marks these `[block]`:
 
 - **One job.** A function, module or file does one job, with one reason to change. A block names the second job, or the "and" the thing's name would need.
 - **One home for a helper.** A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share. A block names both copies. Where a language's floor holds a duplicate-code check, the line leaves this case to the floor (DEC-007 point 1).
-- **Every Security line.** The mark shows the builder which lines a reviewer blocks on. It changes no threshold: the security-reviewer's definition still decides which break blocks, and the `code-reviewer` leaves the section to that reviewer.
+- **Every Security line.** The mark shows the builder which lines a reviewer blocks on. It changes no threshold: the security-reviewer's definition still decides which break blocks, and the `code-reviewer` leaves the section to that reviewer. No block on a Security line is a judged block (DEC-091 point 1), so the mark lets no reviewer block there on a judgement it names.
 
 A finding on a structural `[block]` line that names no job or copy is advisory. A block on such a line is a judged block, written in DEC-091's form, which the builder may contest to the person who authorises the merge (DEC-091). The page's other lines keep their marks. A line enters as blocking only on evidence, and only where a reviewer can name its break on the diff. The trail of a line's judged blocks, fixed, contested and ruled on, is the evidence for keeping it blocking or retuning it (DEC-091 point 6).
 
@@ -48,7 +48,7 @@ No change adds work to a function, module or file that already does several jobs
 
 **Why the copy's lines carry the finding.** A finding counts under its line's file (DEC-005 point 7). On the copy's lines it fails the change that wrote the copy and names the code that change can mend.
 
-**Why mark the Security lines.** Unmarked, the section reads as advice to the builder, who cannot tell which lines a reviewer blocks on. The mark is for the builder: the security-reviewer's definition still sets which breaks block, so one defect still draws one block.
+**Why mark the Security lines.** Unmarked, the section reads as advice to the builder, who cannot tell which lines a reviewer blocks on. The mark is for the builder: the security-reviewer's definition still sets which breaks block, so one defect still draws one block. A judged block on a Security line would let a reviewer block on a reading the definition does not settle, so the mark carries none.
 
 **Why only the copied helper has one home.** Both of project-kit#2658's readings found helpers copied between scripts and already drifting apart. No reading showed a rule, a format or a calculation written twice, so a wider line would enter as blocking without evidence (DEC-008 point 5).
 
