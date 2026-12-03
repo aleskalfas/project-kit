@@ -192,6 +192,50 @@ def test_the_schema_settles_what_the_python_record_asks_of_it() -> None:
     assert "copy of a commit" in defs["input"]["properties"]["tree"]["description"]
 
 
+#: Each way the bundle's settings refuse to load a module by its file path, by the line ruff
+#: reports it on, and a read of the import path, which they leave alone.
+LOADED_BY_PATH = """\
+import importlib.machinery
+import importlib.util
+import runpy
+import sys
+from importlib.util import spec_from_file_location as load_spec
+
+spec = importlib.util.spec_from_file_location("m", "m.py")
+loader = importlib.machinery.SourceFileLoader("m", "m.py")
+compiled = importlib.machinery.SourcelessFileLoader("m", "m.pyc")
+runpy.run_path("m.py")
+sys.path.insert(0, "lib")
+sys.path.append("lib")
+sys.path.extend(["lib"])
+found = "lib" in sys.path
+"""
+
+
+def test_the_bundles_settings_refuse_a_module_loaded_by_its_file_path(tmp_path: Path) -> None:
+    """software-engineering-python DEC-001 point 6: ruff's banned-api rule refuses each call
+    that loads or runs a module from a file's path or adds a folder to the import path,
+    under another name too, and leaves a read of `sys.path` alone."""
+    (tmp_path / "x.py").write_text(LOADED_BY_PATH, encoding="utf-8")
+    ruff = Path(sys.executable).parent / "ruff"
+    settings = str(REPO_ROOT / RUFF_SETTINGS)
+    proc = subprocess.run(
+        [str(ruff), "check", "--no-cache", "--output-format", "json", "--config", settings, "x.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    banned = [f for f in json.loads(proc.stdout) if f["code"] == "TID251"]
+    assert [f["location"]["row"] for f in banned] == [5, 7, 8, 9, 10, 11, 12, 13]
+    assert banned[0]["message"].startswith(
+        "`importlib.util.spec_from_file_location` is banned: it loads a module by its file path."
+    )
+    assert banned[-1]["message"].startswith(
+        "`sys.path.extend` is banned: it adds a folder to the import path."
+    )
+
+
 @pytest.mark.parametrize(
     ("path", "pattern", "expected"),
     [
