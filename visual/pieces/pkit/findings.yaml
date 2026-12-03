@@ -8,14 +8,22 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: ab615284b28141315207b10ef3e4ce1633a3227e21aff4b505ea575fca2e1008
+  value: 4cb44b0463721dbf815b66226cac062cd5d41e22bcbca296ec5f7a8a13ce4771
   inputs:
     - file: components/beside.yaml
       sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
     - file: components/board.yaml
       sha256: 58eb6634e83cbb5a231a0b00faa1e738201d8e23a7ff4c592669e9880708c4bb
+    - file: components/broken-tie.yaml
+      sha256: ca56e0ab28d65966536fb2862ed8cae61e4f3aab282fb01eac8d64d4219d97a9
     - file: components/checklist.yaml
       sha256: a106810f5c75db0af019bbb2049ec327e96d5400f9a730fb86bbf4d25fb987d8
+    - file: components/dependents.yaml
+      sha256: 78855b50db740b82c6b8472200e58450f9cb4cc332f6526cd8c8db92d1ab674c
+    - file: components/document.yaml
+      sha256: b6246cbbd4e9c9662522de619acdb33deb6a4fdc5f45b44b572710fcc1f34c47
+    - file: components/file.yaml
+      sha256: 6fb117ea5829659c9a05029b926ebf0f88e6f4db80b6d62c29ec72c85c01d708
     - file: components/flow.yaml
       sha256: 6406ece8c205f7746653e3a2c091f53c7c57fae4e42895631acd6a7939fafe35
     - file: components/governance.yaml
@@ -41,9 +49,9 @@ key:
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
-      sha256: a53a7d38a9684a1ed20af0ae57ad5c7c16e205e9bb741e183613f3b24b455afb
+      sha256: ac30efd1e3120e58c440dac8e99230e7ec1d237c9ecaee5fe58cc26f86b43d47
     - file: content.en.yaml
-      sha256: ac3c5047ed543c87118ab258f113dbcc739fcea4e60294c9e7b664776c3248a6
+      sha256: 4642c0310a1912ea4bbd124d10a4e0369972defb416c48d0a69d92efa583c1fd
     - file: piece.yaml
       sha256: c165454b6cdc6d19c5bf14071ff0b3b2c559a0039e24c77e151e4a75d8cbad09
     - library: foundations
@@ -362,14 +370,38 @@ findings:
     where: deck/slides[checked]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment
+    level: attention
+    message: "`deck/slides[checked]/visual/panels[run]/box` holds `deck/slides[checked]/visual/panels[run]/text` with insets down that nearly agree: 20 px at the top and 23 px at the bottom, 3 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[checked]/visual/panels[run]/box
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
-    message: 'the piece uses `starter/network`, which is experimental: its library may still change it in any release'
+    message: 'the piece uses `piece/dependents`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[checked]/visual/panels[ties]
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[checked]/visual/panels[ties]` and `deck/slides[checked]/visual/panels[run]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[checked]/visual/panels[ties]/right[use-case]/head` and `deck/slides[checked]/visual/panels[run]/box`, their middles 2.5 px apart"
+    file: piece.yaml
+    where: deck/slides[checked]/visual/panels[ties]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
-    message: 'the piece uses `starter/connector`, which is experimental: its library may still change it in any release'
+    message: 'the piece uses `piece/file`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checked]/visual/panels[ties]/left[file]
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/document`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checked]/visual/panels[ties]/right[guide]
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/broken-tie`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[checked]/visual/panels[ties]/ties[guide-file]
   - code: near-alignment

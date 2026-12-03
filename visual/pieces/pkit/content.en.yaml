@@ -563,8 +563,9 @@ slides:
     documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
 
   # One tie, checked: the file a change renames on the left, tied to the three documents
-  # that depend on it on the right, each tie a line from the document to the file; beside
-  # them, the rename and what the change check prints, the three documents named.
+  # that name it on the right, under their head, each its name over its path, each tie an
+  # arrow from the document to the file, drawn broken; beside them, the rename and what the change check
+  # prints, the three documents named by the same paths.
   - id: checked
     layout: slide
     title: One tie, checked
@@ -573,14 +574,16 @@ slides:
       use: starter/panels
       panels:
         - id: ties
-          use: starter/network
-          tie: {use: starter/connector, arrow: end}
+          use: piece/dependents
+          span: wide
+          tie: {use: piece/broken-tie, arrow: end}
           left:
-            - {id: file, head: scripts/latest_tag.py, text: renamed to last_tag.py}
+            - {id: file, path: scripts/latest_tag.py, text: ["renamed to ", {text: last_tag.py, style: code}]}
+          head: Documents that name it
           right:
-            - {id: guide, head: The release guide, fill: tint}
-            - {id: use-case, head: Use case UC-008, fill: tint}
-            - {id: requirement, head: Requirement REQ-031, fill: tint}
+            - {id: guide, head: The release guide, path: .pkit/release/README.md}
+            - {id: use-case, head: Use case UC-008, path: …/UC-008-release-backbone.md}
+            - {id: requirement, head: Requirement REQ-031, path: …/REQ-031-cli-from-…-url.md}
           ties:
             - {id: guide-file, from: {item: "right[guide]"}, to: {item: "left[file]"}}
             - {id: use-case-file, from: {item: "right[use-case]"}, to: {item: "left[file]"}}

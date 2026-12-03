@@ -1,0 +1,62 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A tie that leads nowhere, as the one-tie page draws each document's tie to the file a
+# change renamed: the connector's line, cut halfway along by a gap with a cross in it, the
+# whole in the red family, as a broken tie turns red (visual-communication DEC-001). The
+# cut and the cross say the tie is broken where the colours are the reader's, so the red
+# is never the only sign of it. Kept in the piece, since no other page of either deck draws
+# a broken tie.
+status: experimental
+about: >-
+  A broken tie: a straight line from where the tie starts to where it ends, in the red
+  family's text and the connector's weight, an arrowhead at its end, at its start, at both
+  or at neither; halfway along, a gap on the page's ground cuts it, and a cross in the
+  line's paint and weight stands in the gap.
+
+options:
+  # Where an arrowhead points away from the line, as on the starter's connector.
+  arrow: [end, start, both, none]
+
+colour: red
+
+ends: true
+
+values:
+  # The cross is three quarters as wide as a concept's sign, about a letter of the body's
+  # text, so it reads from across a room. The gap clears its arms by a small step of space
+  # however the line runs, so the cut shows on a slanting tie, where an arm runs along it.
+  arm: "=@starter.sign * 3 / 8"
+  clear: "=2 * (arm + @space.2)"
+
+parts:
+  # The line, as the starter's connector draws a thick one: a mark nothing beside it
+  # shows, so it takes its family's text, the member a brand makes legible.
+  line:
+    line:
+      stroke: ":colour.text"
+      stroke-width: "=@starter.connector"
+      marker-start: {by: arrow, end: none, start: arrow, both: arrow, none: none}
+      marker-end: {by: arrow, end: arrow, start: none, both: arrow, none: none}
+    connect: straight
+  # The gap: a disc of the page's ground over the line's middle, so the line stops short
+  # on each side of it.
+  gap:
+    ellipse: {fill: background}
+    x: "=line.own-center - clear / 2"
+    y: "=line.own-middle - clear / 2"
+    width: "=clear"
+    height: "=clear"
+  # The cross in the gap, its two strokes in the line's paint and weight.
+  cross-down:
+    line: {stroke: ":colour.text", stroke-width: "=@starter.connector"}
+    x1: "=line.own-center - arm"
+    y1: "=line.own-middle - arm"
+    x2: "=line.own-center + arm"
+    y2: "=line.own-middle + arm"
+  cross-up:
+    line: {stroke: ":colour.text", stroke-width: "=@starter.connector"}
+    x1: "=line.own-center - arm"
+    y1: "=line.own-middle + arm"
+    x2: "=line.own-center + arm"
+    y2: "=line.own-middle - arm"

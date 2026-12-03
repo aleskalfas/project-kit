@@ -536,14 +536,16 @@ slides:
       use: starter/panels
       panels:
         - id: ties
-          use: starter/network
-          tie: {use: starter/connector, arrow: end}
+          use: piece/dependents
+          span: wide
+          tie: {use: piece/broken-tie, arrow: end}
           left:
-            - {id: file, head: scripts/latest_tag.py, text: přejmenován na last_tag.py}
+            - {id: file, path: scripts/latest_tag.py, text: ["přejmenován na ", {text: last_tag.py, style: code}]}
+          head: Dokumenty, které ho uvádějí
           right:
-            - {id: guide, head: Příručka k vydávání, fill: tint}
-            - {id: use-case, head: Případ užití UC-008, fill: tint}
-            - {id: requirement, head: Požadavek REQ-031, fill: tint}
+            - {id: guide, head: Příručka k vydávání, path: .pkit/release/README.md}
+            - {id: use-case, head: Případ užití UC-008, path: …/UC-008-release-backbone.md}
+            - {id: requirement, head: Požadavek REQ-031, path: …/REQ-031-cli-from-…-url.md}
           ties:
             - {id: guide-file, from: {item: "right[guide]"}, to: {item: "left[file]"}}
             - {id: use-case-file, from: {item: "right[use-case]"}, to: {item: "left[file]"}}

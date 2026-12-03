@@ -1485,8 +1485,27 @@ pages:
       - aspect: form
         about: visual.panels[ties]
         text: >-
-          The starter's network: the file on the left, the three documents on the right,
-          each tie an arrow from the document to the file it depends on. The talk drew the
+          The piece's dependents, the starter's network with its right column under a head:
+          the file on the left, and on the right, under the head "Documents that name it",
+          the three documents, each tie an arrow from the document to the file it depends
+          on, drawn broken: halfway along its shaft a gap cuts it, a cross stands in the gap,
+          and the whole tie is red, so the reader sees at a glance that each document's tie
+          to the renamed file no longer leads anywhere, before reading the terminal that says
+          so. A cut line with a cross is the drawing's sign of a link that no longer holds,
+          and it says so where the colours are the reader's. The person asked for it of the
+          three arrows: "Only thing is that I would like to somehow visualise that the links
+          are broken". The lane between the columns is widened, so the cut stands clear of
+          each arrowhead, and the file's column narrowed to keep the documents' paths on one
+          line each; the file's path breaks after scripts/, as it did before. The file is the
+          piece's file, its path in the code type over what became of it, the
+          new name in the code type too. Each document is the piece's document, its name
+          over its path in the code type, so the reader matches each drawn document, and the
+          file, to the line the terminal prints for it. The right column takes the wider share of the panel, since its paths
+          never break, and the network spans the wide share of the row. Three variants of
+          this page were drawn: this one; one that wrote the check's finding, dead-anchor, on
+          each tie from a document to the file; and one that drew the terminal alone, each
+          document's name as a note beside the line that prints it. The
+          person chose this one: "The first version is best". The talk drew the
           release guide's whole web of ties, seven files and six records, and one dead tie
           among them; the maintainer could not tell what it showed. This page draws only the
           one file and every document tied to it, so the one thing the page shows is a
@@ -1516,19 +1535,30 @@ pages:
       - aspect: hierarchy
         about: visual.panels[ties]
         text: >-
-          The three documents are what the check names, so they stand on the tinted ground
-          of a card, and the file on the plain surface. The heads name each document by
-          its kind and its id, the path being the terminal's to give.
+          The file and the three documents stand on one ground, the surface, which the
+          brand gives the neutral family's fill too, since all four are the project's own
+          files; the file's box alone is edged in the
+          line, so it reads as the one thing the three depend on, its path in the primary
+          text and what became of it in the secondary. The column's head, in the head type,
+          says what the three have in common, so the reader knows them as one group before
+          reading any. In each box the name, in the strong type, leads, and the path, in the
+          code type and the secondary text, steps back under it: the name says what the
+          document is, the path where it lies and which line of the terminal is its.
         principle:
           name: Emphasise by de-emphasising what competes
           source: Adam Wathan and Steve Schoger, Refactoring UI
       - aspect: colour
         about: visual
         text: >-
-          No hue: the file and the documents are all the project's own, and the ties of one
-          kind, so the network takes the neutral family and the arrows the connector's
-          text. The talk painted the dead tie red; the brand gives no colour of alarm
-          outside the notation's warning, and the terminal says the result in words.
+          In the network, one hue, for the one difference it draws: the file and the
+          documents are all the project's own, so they take the neutral family, and the
+          three ties are broken, so they take the red family's text, as a broken tie turns
+          red. The terminal keeps the indigo the starter's code block gives a typed command,
+          as every terminal of the deck does, so the reader tells what was typed from what
+          the check printed. Red here
+          is a state of the ties, not the notation's concept of a skill, which no part of
+          this page shows; the cut and the cross say the same without the colour, and the
+          terminal says the result in words.
         principle:
           name: Colour only the differences the content has
           source: Jacques Bertin, Semiology of Graphics
