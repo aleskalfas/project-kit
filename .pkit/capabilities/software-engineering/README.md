@@ -95,7 +95,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 [`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
 
 - **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
-- **Each line's mark.** `[block]` marks a rule a reviewer blocks on, and `[advisory]` marks one that takes judgement. The Security section carries no marks: the security-reviewer's definition decides which breaks of the section's lines block. A trial line, one that entered with no evidence yet, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
+- **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks one that takes judgement. The Security section carries no marks: the security-reviewer's definition decides which breaks of the section's lines block. A trial line, one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
 - **How it reaches the agents.** Through the point of pages, a list of the shipped pages that each agent reads when it runs. That point is not built yet, so no agent reads the page today.
 
 ## The producer: `software-engineer`
