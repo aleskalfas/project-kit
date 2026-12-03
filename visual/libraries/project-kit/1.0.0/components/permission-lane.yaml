@@ -1,0 +1,160 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One lane of project-kit's permissions table: one kind of limit, read from left to right.
+# Its columns are the table's, computed from the same lengths. The lane's kind is named
+# first, at its left, on one line in the table's text, inside the lane's first card and
+# left of the file's block, where a reader meets it before anything else in the row.
+# What the project writes stands as the file shows it, its path
+# over the lines that hold the limit, in the code type; inside the tool's frame, the tool's
+# own file, in the code type, and a few words of what the tool does with it; and the lane
+# ends in a small story of before and after, on a card on the same raised ground as the
+# file's block, as tall as the lane: what an agent tries, as it would issue it, in the code
+# type, over the output it meets, its result in the strong type over a few words of detail.
+# Every cell's first line stands on the lane's top, so the kind, the two files and the
+# attempt read across as one row, and the arrows run along that first line. A path is a
+# caption over what its file holds or does, so it takes the secondary text wherever it
+# stands, and what the file holds the primary.
+#
+# It lives in project-kit's brand, not in the piece, for its type alone: the table is
+# set a step below the deck's text, and only a library's component may declare tokens of
+# its own for the brand to size (a local component reads the shared roles alone). Its
+# tokens default to the shared roles, so under a brand that sizes none of them the lane
+# draws at the deck's text sizes.
+status: experimental
+about: >-
+  One kind of limit as a lane: a card on the raised ground, as tall as the lane, holding
+  at its left the lane's kind, named on one line in the table's text, and to its right
+  the file's path over the lines that write the limit, in the code type; an arrow into
+  the tool's frame; on the frame, the tool's file and what it does with it; an arrow out; and a card on the raised ground as tall as the lane, holding what
+  an agent tries, in the code type, over the output it meets, its result in the strong type
+  over its detail. Every cell's first line stands on the lane's top, and the arrows run
+  along it.
+
+tokens:
+  # The table's running text: a lane's name, what the tool does with its file, and a
+  # result's detail.
+  text: {type: typography, default: '{type.body}'}
+  # The table's code: a file's path and lines, and what an agent tries.
+  code: {type: typography, default: '{type.code}'}
+  # The table's strong text: a result.
+  strong: {type: typography, default: '{type.strong}'}
+
+fields:
+  type: object
+  required: [kind, data, tool, tries, call]
+  properties:
+    kind:
+      type: string
+      description: The lane's name, the kind of limit it shows, in a few words.
+      x-pkit-prose: true
+    data:
+      type: string
+      description: The file's path, then the lines of it that write the limit.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, path]
+    tool:
+      type: string
+      description: The tool's own file, then what the tool does with it.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, path, code]
+    tries:
+      type: string
+      description: What an agent tries that the limit stops, as the agent would issue it.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, code]
+    call:
+      type: string
+      description: The output the attempt meets, its result first, then a few words of detail.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, result]
+
+values:
+  # The columns, as the table computes them: the names' column wide enough for a name of
+  # three short words on one line, held a card's inset from the card's edge, with the
+  # file's words a card's inset past it; the frame as wide as the tool's longest path,
+  # and the results' card as wide as its longest attempt and its detail; the file's block
+  # takes what is left.
+  name-col: "=@space.4 * 6"
+  inset: "=@space.3"
+  lane-gap: "=@space.3 + @space.2 + @space.1"
+  gate: "=@space.4 * 8"
+  call-w: "=@space.4 * 7"
+  card-x: "=name-col + @space.1"
+  card: "=:width - card-x - gate - call-w - 2 * lane-gap"
+  gate-x: "=card-x + card + lane-gap"
+  call-x: "=gate-x + gate + lane-gap"
+  # The step a cell keeps over and under its words.
+  pad: "=@space.2 + @space.1"
+  # The arrows run along the cells' first line, a line of the code type, at its middle.
+  first: "=pad + tries.height / 2"
+
+parts:
+  # The kind is named first, at the lane's left, so a reader meets the lane's name before
+  # its file, on the page and in the reading order alike. It stands inside the lane's
+  # first card, as the key of what the card holds, left of the file's path and lines: the
+  # lane's ground holds its name, which so reads as the head of its row and not as a head
+  # of the columns, which stand on the page's ground.
+  box:
+    box: {fill: surface, rx: "=@starter.corner"}
+    width: "=card-x + card"
+    height: "=:height"
+  name:
+    text: {content: kind, style: component.project-kit.permission-lane.text, fill: text-primary}
+    x: "=inset"
+    y: "=pad"
+    width: "=card-x - inset - @space.3"
+  data:
+    text:
+      content: data
+      style: {by: data, plain: component.project-kit.permission-lane.code, path: component.project-kit.permission-lane.code}
+      fill: {by: data, plain: text-primary, path: text-secondary}
+    x: "=card-x + inset"
+    y: "=pad"
+  into:
+    line: {stroke: text-secondary, stroke-width: "=@stroke.thick", marker-end: arrow}
+    x1: "=card-x + card + @space.1"
+    y1: "=first"
+    x2: "=gate-x - @space.1"
+    y2: "=first"
+  tool:
+    text:
+      content: tool
+      style: {by: tool, plain: component.project-kit.permission-lane.text, path: component.project-kit.permission-lane.code, code: component.project-kit.permission-lane.code}
+      fill: {by: tool, plain: text-primary, path: text-secondary, code: text-primary}
+    x: "=gate-x + inset"
+    y: "=pad"
+    width: "=gate - 2 * inset"
+  out:
+    line: {stroke: text-secondary, stroke-width: "=@stroke.thick", marker-end: arrow}
+    x1: "=gate-x + gate + @space.1"
+    y1: "=first"
+    x2: "=call-x - @space.1"
+    y2: "=first"
+  result:
+    box: {fill: surface, rx: "=@starter.corner"}
+    x: "=call-x"
+    width: "=:width - call-x"
+    height: "=:height"
+  tries:
+    text:
+      content: tries
+      style: {by: tries, plain: component.project-kit.permission-lane.text, code: component.project-kit.permission-lane.code}
+      fill: text-primary
+    x: "=call-x + inset"
+    y: "=pad"
+    width: "=:width - call-x - 2 * inset"
+  call:
+    text:
+      content: call
+      style: {by: call, plain: component.project-kit.permission-lane.text, result: component.project-kit.permission-lane.strong}
+      fill: text-primary
+    x: "=call-x + inset"
+    y: "=tries.bottom"
+    width: "=:width - call-x - 2 * inset"
+
+preferred:
+  # The cards are as tall as the lane and ask no space of their own round their words: the
+  # tallest of the kind's name, the file's lines, the tool's words, and the attempt over its
+  # output sets each lane's height.
+  height: "=max(name.height, data.height, tool.height, tries.height + call.height) + 2 * pad"
