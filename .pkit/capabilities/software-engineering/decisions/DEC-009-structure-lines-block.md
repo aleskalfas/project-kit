@@ -28,13 +28,14 @@ The general page marks these `[block]`:
 - **One home for a helper.** A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share. A block names both copies. Where a language's floor holds a duplicate-code check, the line leaves this case to the floor (DEC-007 point 1).
 - **Every Security line.** The mark shows the builder which lines a reviewer blocks on. It changes no threshold: the security-reviewer's definition still decides which break blocks, and the `code-reviewer` leaves the section to that reviewer.
 
-A finding on a structural `[block]` line that names no job or copy is advisory. Such a block is a judged block, which the builder may contest to the person who authorises the merge (DEC-091). The page's other lines keep their marks. A line enters as blocking only on evidence, and only where a reviewer can name its break on the diff.
+A finding on a structural `[block]` line that names no job or copy is advisory. A block on such a line is a judged block, written in DEC-091's form, which the builder may contest to the person who authorises the merge (DEC-091). The page's other lines keep their marks. A line enters as blocking only on evidence, and only where a reviewer can name its break on the diff. The trail of a line's judged blocks, fixed, contested and ruled on, is the evidence for keeping it blocking or retuning it (DEC-091 point 6).
 
 ### 3. No change makes it worse
 
 No change adds work to a function, module or file that already does several jobs, even work inside one of the jobs it already does: the new work goes in a place of its own. A change that only fixes or edits work already there passes.
 
 - **What a change owns.** Beside what DEC-002 point 3 lists, a change owns the work it adds to such a place. The jobs already there stay pre-existing, and advisory.
+- **A judged block.** A block under this point names the jobs the place already does and the work the change adds there, in DEC-091's form, and the builder may contest it as any judged block.
 - **Whom it binds.** The code reviewers alone: those that judge code by the pages' structural lines, in the panel the `code-reviewer`. The security-reviewer and the `docs-reviewer` judge what a change owns by DEC-002 point 3 as it stands.
 
 ## Rationale
