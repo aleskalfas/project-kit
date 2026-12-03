@@ -24,7 +24,7 @@ pkit:
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
         - .pkit/cli/install-pkit.sh
-      record: [COR-002, COR-004, COR-005, COR-007, "COR-013#7", "COR-013#8", COR-016, COR-017, COR-020, COR-026, COR-028, COR-047, COR-070, COR-074, COR-075, ADR-002, ADR-004, ADR-005, ADR-009, ADR-014, ADR-025, ADR-034, ADR-052, ADR-060, ADR-066, ADR-073, ADR-076, ADR-085, ADR-086, ADR-087, "ADR-090#3", "ADR-090#4", ADR-095, ADR-099, ADR-102, ADR-103, ADR-110, "project-management:DEC-029", "project-management:DEC-030", "project-management:DEC-068", "project-management:DEC-081", "project-management:DEC-084"]
+      record: [COR-002, COR-004, COR-005, COR-007, "COR-013#7", "COR-013#8", COR-016, COR-017, COR-020, COR-026, COR-028, COR-047, COR-070, COR-074, COR-075, ADR-002, ADR-004, ADR-005, ADR-009, ADR-014, ADR-025, "ADR-027#8", ADR-034, ADR-052, ADR-060, ADR-066, ADR-073, ADR-076, ADR-085, ADR-086, ADR-087, "ADR-090#3", "ADR-090#4", ADR-095, ADR-099, ADR-102, ADR-103, ADR-110, "project-management:DEC-029", "project-management:DEC-030", "project-management:DEC-068", "project-management:DEC-081", "project-management:DEC-084"]
       artefact:
         - .pkit/lifecycle/component-registry.md#uninstall-origin-aware-removal-cor-031-d4
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
@@ -389,7 +389,7 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 The confined form holds what the harness can hold. This is what it cannot, stated rather than hidden (ADR-066 point 11):
 
 - **Network egress.** No host is allowed. But the sandbox checks the host a client names, so it does not stop data leaving. An excluded command has the person's full network access. The harness's own connection to its model carries what the run reads.
-- **Commands that start `uv`.** On macOS they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. On Linux they fail inside the sandbox.
+- **Commands that start `uv`.** On macOS, with a `uv` below 0.13.12, the release ADR-027 point 8 records as fixed, they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. With 0.13.12 or later no exclusion applies, and they run inside the sandbox. On Linux they fail inside the sandbox.
 - **The harness's read-only commands** run under `dontAsk` with no rule. The set is the harness's, and it changes between releases.
 - **The shell's reads.** The file tools read only the workspace and what a rule opens. The shell reads what the sandbox's defaults let it read, most of the machine. The 2.1.302 schema has `sandbox.filesystem.denyRead`, and `allowRead`, which "takes precedence over denyRead". So the person's home could be denied, with the clone, the run's `pkit` folder and the installed tool reopened. But the request does not name the installed tool's folders (the interpreter the run's `pkit` runs, and its base), so the runner sets neither key yet. A probe fact, and a question for the request's shape.
 - **What the hook sees.** A confined run loads no project settings, so the hook does not run in it. The start report and the backbone's check after the run stand in for it.

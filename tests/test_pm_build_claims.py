@@ -88,6 +88,14 @@ def test_a_watches_line_gives_its_start_as_written() -> None:
     assert lines.claims == ()
 
 
+@pytest.mark.parametrize("marker", ["", "- ", "* ", "1. "], ids=["plain", "-", "*", "1."])
+def test_a_line_reads_the_same_written_plain_or_typed_with_a_list_marker(marker: str) -> None:
+    claim = build_claims.read(_body(f"{marker}Builds: PRJ-012#4, the cache's read path"))
+    assert claim.points == ("PRJ-012#4",)
+    watch = build_claims.read(_body(f"{marker}Watches: once the reads repeat"))
+    assert [line.start for line in watch.watches] == ["once the reads repeat"]
+
+
 def test_lines_are_read_in_the_section_alone_and_outside_comments_fences_and_spans() -> None:
     body = (
         "Feature: #5\n\nBuilds: PRJ-001#1\n\n## What\n\nWatches: elsewhere\n\n"

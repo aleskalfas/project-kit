@@ -241,7 +241,7 @@ class Modules:
 def modules() -> Modules:
     """The modules the probe draws with, the repository's root put on the import path once."""
     if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
+        sys.path.insert(0, str(ROOT))  # noqa: TID251  # the probe runs by path and imports the repository's scripts as a package
     return Modules(
         importlib.import_module("scripts.visual_svg_reads"),
         importlib.import_module("tests.test_visual_communication_look"),
@@ -1565,7 +1565,7 @@ def entry_line(entry: Entry) -> str:
 
 def deck(args: argparse.Namespace) -> int:
     if str(SCRIPTS) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS))
+        sys.path.insert(0, str(SCRIPTS))  # noqa: TID251  # the capability's scripts are no installed package
     look = importlib.import_module("look")
     browser = importlib.import_module("_lib.viewing_browser")
     tool = importlib.import_module("_lib.viewing_tool")

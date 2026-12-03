@@ -1,0 +1,6 @@
+component: claude-code
+kind: none
+body: >
+  The adapter README says commands that start uv run outside the sandbox on
+  macOS only below uv 0.13.12, the known-fixed release, and anchors ADR-027
+  point 8.

@@ -1430,3 +1430,35 @@ def test_a_merge_the_waits_gate_passes_goes_on(mp, monkeypatch):
     )
     assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
     assert calls["merged"] is True
+
+
+# ---- a clash between changes, before the merge (DEC-090 point 4) --------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 5), ("untested", 6), ("ask", 7), ("base", 1)],
+)
+def test_a_clash_before_the_merge_is_not_merged(mp, monkeypatch, capsys, kind, code):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return mp.clashes.Outcome(kind, ("clash: the lines it says",))
+
+    monkeypatch.setattr(mp.clashes, "check", check)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--yes", "--bypass-clash", "first, please"])
+    assert rc == code and calls["merged"] is False
+    [question] = asked
+    assert question.phase == "merge" and question.pr["number"] == 99
+    assert question.bypass == "first, please"
+    assert "clash: the lines it says" in capsys.readouterr().err
+
+
+def test_a_merge_clear_of_clashes_goes_on(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    outcome = mp.clashes.Outcome("clear", ("clash: none with main",))
+    monkeypatch.setattr(mp.clashes, "check", lambda question, root, config: outcome)
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
+    assert calls["merged"] is True

@@ -2,6 +2,9 @@
 authors:
   - Ales Kalfas <kalfas.ales@gmail.com>
 started: 2026-05-26
+retired: 2026-12-03
+produced:
+  - project-management:DEC-090-clashes-caught-before-review
 ---
 
 # Parallelization primitive for the project-management capability

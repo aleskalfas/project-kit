@@ -20,6 +20,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
+from datetime import UTC
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import Any
@@ -5859,3 +5860,102 @@ def test_the_question_names_the_checks_at_the_landing(land, capsys, monkeypatch)
         "the commit, its merge with the base, the reviewers the run starts and the checks at "
         "the landing it runs." in out
     )
+
+
+# ---- a clash between changes (DEC-090 points 3, 4, 7 and 8) ---------------------------
+
+
+def _clashes_modules() -> list[ModuleType]:
+    """Each loaded copy of `_lib/clashes`."""
+    from tests import in_process
+
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    return [
+        module
+        for module in held.values()
+        if (getattr(module, "__file__", None) or "").endswith("_lib/clashes.py")
+    ]
+
+
+def _clash_checks(monkeypatch: pytest.MonkeyPatch, answer: Callable[[Any], tuple]) -> list[Any]:
+    """Each loaded copy of `_lib/clashes` answers its check by ``answer``, given what
+    was asked: the outcome's kind, its clash and, where given, the bypass it posted.
+    Each question asked, in order."""
+    asked: list[Any] = []
+    for module in _clashes_modules():
+
+        def check(question: Any, root: Any, config: Any, _module: Any = module) -> Any:
+            asked.append(question)
+            kind, clash, *bypassed = answer(question)
+            return _module.Outcome(kind, (f"clash: {kind}",), clash, bypassed="".join(bypassed))
+
+        monkeypatch.setattr(module, "check", check)
+    return asked
+
+
+def _ahead(land: ModuleType) -> Any:
+    from datetime import datetime
+
+    change = land.clashes.Change(7, "e" * 40, datetime(2026, 12, 3, tzinfo=UTC))
+    return land.clashes.Clash(("a.txt",), change)
+
+
+def test_a_change_held_in_the_review_runs_no_reviewer(world, capsys, monkeypatch) -> None:
+    run = world()
+    asked = _clash_checks(monkeypatch, lambda q: ("held", _ahead(run.land)))
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_HELD == 10, out + err
+    assert run.invoked == [] and run.github.merges == []
+    assert [q.phase for q in asked] == ["review"]
+    assert asked[0].again == f"pkit pm land-work {ISSUE}"
+    assert out.splitlines()[-1].startswith("review: held behind PR #7, ahead of it in line")
+
+
+def test_a_clash_with_the_base_in_the_review_needs_a_change(world, capsys, monkeypatch) -> None:
+    run = world()
+    _clash_checks(monkeypatch, lambda q: ("base", None))
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert run.invoked == []
+    assert "clashes with its base" in out.splitlines()[-1]
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 10), ("untested", 11), ("ask", 12)],
+)
+def test_a_clash_before_the_merge_merges_nothing(
+    world, capsys, monkeypatch, kind: str, code: int
+) -> None:
+    """The review passes clear, and the test made again before the merge stops it."""
+    run = world()
+    asked = _clash_checks(
+        monkeypatch,
+        lambda q: ("clear", None) if q.phase == "review" else (kind, _ahead(run.land)),
+    )
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == code, out + err
+    assert run.github.merges == []
+    assert [q.phase for q in asked] == ["review", "merge"]
+
+
+def test_a_persons_bypass_is_spent_once(world, capsys, monkeypatch) -> None:
+    """The review posts the person's word, so the merge does not post it again."""
+    run = world()
+    asked = _clash_checks(
+        monkeypatch,
+        lambda q: ("clear", None, "https://example.test/c/1" if q.bypass else ""),
+    )
+    rc, out, err = run.authorised("--bypass-clash", "first, please", capsys=capsys)
+    assert rc == 0, out + err
+    assert [(q.phase, q.bypass) for q in asked] == [("review", "first, please"), ("merge", None)]
+
+
+def test_with_the_checks_off_the_landing_runs_as_before(world, capsys, monkeypatch) -> None:
+    """The suite's key answers off (`conftest`): the line is never read."""
+    run = world()
+    for module in _clashes_modules():
+        monkeypatch.setattr(module, "read_line", lambda *a: pytest.fail("the line was read"))
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"

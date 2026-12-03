@@ -4,6 +4,10 @@ title: setup autonomy auto-applies a necessity-verified mandatory sandbox exclus
 status: accepted
 date: 2026-06-24
 author: Aleš Kalfas <kalfas.ales@gmail.com>
+deferred-builds:
+  "8": "once a uv release is known to fix or avoid the SystemConfiguration probe under Seatbelt"
+takes-up:
+  - "ADR-014#4"
 ---
 
 ## Summary
@@ -55,6 +59,10 @@ A later `setup autonomy` run **removes** a previously auto-applied required excl
 ### 7. No-confirm is acceptable for this subclass — and only this subclass
 
 ADR-008 rule 4 keeps widenings behind an explicit operator gesture because auto-applying a widening can make the operator believe the box confined a command it did not. That trap requires a *boundary to falsely believe in*. For the macOS required exclusion there is **no such boundary**: the box provably cannot host `uv` (ADR-014 evidence — the fixed `SCDynamicStore` panic), so confirming the exclusion buys nothing — the operator cannot choose to confine a command the platform refuses to confine (refinement per [ADR-030](ADR-030-gh-exclusion-required-subclass-generalises.md)). Demanding a confirmation here would be ceremony over a non-choice. The honest line for this subclass is therefore not confirmation but **loud + reported + required-only + never-persisted + necessity-verified** — every condition 1–6 above. Where a real choice *does* exist (optional widenings, or any platform where the box *can* host the command), the boundary is real, the trap is live, and ADR-008 rule 4's explicit-gesture requirement stands unchanged.
+
+### 8. The known-fixed release
+
+The known-fixed release condition 1 gates on is `uv` 0.13.12: run under the sandbox rules Claude Code sets up on macOS, it does not panic at the SystemConfiguration probe, where 0.9.8 panics under the same rules. A `uv` at or above it stays confined, and self-heal removes the exclusion applied before (condition 6). Earlier releases may be fixed too, as uv's release notes name 0.9.29, but none was run, so they keep the exclusion. This point is no condition of the carve-out. With conditions 1 and 6, it takes up ADR-014 point 4, the version floor ADR-014 leaves for later.
 
 ## Rationale
 
