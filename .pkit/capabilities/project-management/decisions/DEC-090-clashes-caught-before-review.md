@@ -1,7 +1,7 @@
 ---
 id: DEC-090
 title: A clash between changes is caught before review and before merge
-status: proposed
+status: accepted
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 overturns:
