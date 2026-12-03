@@ -307,3 +307,15 @@ libraries:
     versions:
       1.0.0:
         released: false
+  pkit-brand:
+    source:
+      kind: project
+    versions:
+      1.0.0:
+        released: false
+  pkit-notation:
+    source:
+      kind: project
+    versions:
+      1.0.0:
+        released: false

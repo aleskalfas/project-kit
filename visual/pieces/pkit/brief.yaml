@@ -67,11 +67,11 @@ piece:
         understandable". The connect page, with its info, has since moved to the
         capabilities deck, whose brief keeps that page's reasons; so this deck now draws the
         kind tip alone, and the capabilities deck the kind info.
-        Each kind is a concept of project-kit's notation, pkit/info, pkit/tip and
-        pkit/warning, which gives the callout its colour family and its sign: a disc with an
-        i cut out of it, a light bulb, and a triangle with an exclamation mark cut out of
-        it. The callout is a softly tinted box with round corners, the shape of the brand's
-        panels, a bar on its left edge, following the edge's corners from top to bottom, as
+        Each kind is a concept of project-kit's notation, pkit-notation/info,
+        pkit-notation/tip and pkit-notation/warning, which gives the callout its colour
+        family and its sign: a disc with an i cut out of it, a light bulb, and a triangle
+        with an exclamation mark cut out of it. The callout is a softly tinted box with
+        round corners, the shape of the brand's panels, a bar on its left edge, following the edge's corners from top to bottom, as
         Markdown's callouts mark a note, the sign at the start of its first row and the head beside it; what follows
         the head starts flush with the sign, and where a note has no head its text starts
         beside the sign. It lives in project-kit's component library, pkit-parts, from which

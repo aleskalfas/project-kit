@@ -101,22 +101,22 @@ slides:
             text: [
               "your-project/\n",
               "├── .pkit/", {text: "       # the methodology\n", style: comment},
-              "│   ├── decisions/ ", {text: "core/", concept: pkit/core}, " ", {text: "project/\n", concept: pkit/yours},
-              "│   ├── rules/ ", {text: "core.md", concept: pkit/core}, " ", {text: "project.md\n", concept: pkit/yours},
-              "│   └── ", {text: "…", concept: pkit/core}, {text: "      # and more of pkit's\n", style: comment},
-              "├── ", {text: "CLAUDE.md", concept: pkit/yours}, {text: "  # loads the rules\n", style: comment},
-              "└── ", {text: "src/", concept: pkit/yours}, {text: "       # your code, untouched", style: comment}]
+              "│   ├── decisions/ ", {text: "core/", concept: pkit-notation/core}, " ", {text: "project/\n", concept: pkit-notation/yours},
+              "│   ├── rules/ ", {text: "core.md", concept: pkit-notation/core}, " ", {text: "project.md\n", concept: pkit-notation/yours},
+              "│   └── ", {text: "…", concept: pkit-notation/core}, {text: "      # and more of pkit's\n", style: comment},
+              "├── ", {text: "CLAUDE.md", concept: pkit-notation/yours}, {text: "  # loads the rules\n", style: comment},
+              "└── ", {text: "src/", concept: pkit-notation/yours}, {text: "       # your code, untouched", style: comment}]
           - use: starter/panels
             panels:
               - use: starter/legend
                 entries:
-                  - {id: core, concept: pkit/core, label: "pkit's files, replaced by each upgrade"}
-                  - {id: yours, concept: pkit/yours, label: your files}
+                  - {id: core, concept: pkit-notation/core, label: "pkit's files, replaced by each upgrade"}
+                  - {id: yours, concept: pkit-notation/yours, label: your files}
             under:
               # A way to keep pkit out of the repository, beside the page's point: project-kit's
               # callout of the kind tip, as every note beside a point in the deck is drawn.
               use: pkit-parts/callout
-              concept: pkit/tip
+              concept: pkit-notation/tip
               head: Don't want pkit in your repository?
               command: [{text: "$ ", style: prompt}, {text: "pkit visibility private", style: command}]
               text: It stays in your clone, and your agent uses it all.
@@ -142,7 +142,7 @@ slides:
       keep:
         use: starter/panels
         panels:
-          - {id: note, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit/yours, fill: tint}}
+          - {id: note, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: A scratchpad note, text: "Keeps what you agreed, with no deadline, for the next session.", concept: pkit-notation/yours, fill: tint}}
         under:
           use: starter/code
           text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# open since June", style: comment}]
@@ -173,12 +173,12 @@ slides:
           span: wide
           head: How work is done
           items:
-            - {id: cor, head: "COR: pkit's principles", tag: .pkit/decisions/core/, text: "Upgrades replace them, so you never edit them.", concept: pkit/core, fill: tint}
-            - {id: prj, head: "PRJ: your way of working", tag: .pkit/decisions/project/, text: "Yours alone: no upgrade ever writes here.", concept: pkit/yours, fill: tint}
+            - {id: cor, head: "COR: pkit's principles", tag: .pkit/decisions/core/, text: "Upgrades replace them, so you never edit them.", concept: pkit-notation/core, fill: tint}
+            - {id: prj, head: "PRJ: your way of working", tag: .pkit/decisions/project/, text: "Yours alone: no upgrade ever writes here.", concept: pkit-notation/yours, fill: tint}
         - id: build
           use: piece/headed
           head: What you build
-          body: {use: starter/card, head: "ADR: your architecture", tag: "docs/architecture/decisions/", text: "At a path you choose, kept with your system's docs.", concept: pkit/yours, fill: tint}
+          body: {use: starter/card, head: "ADR: your architecture", tag: "docs/architecture/decisions/", text: "At a path you choose, kept with your system's docs.", concept: pkit-notation/yours, fill: tint}
     limit: "Writing and reviewing a record takes time: worth it only for choices that later work builds on."
     documents: [.pkit/decisions/README.md]
 
@@ -203,7 +203,7 @@ slides:
         - id: accept
           use: starter/panels
           panels:
-            - {id: step, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit/yours, fill: tint}}
+            - {id: step, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: "2  You accept it", text: "You see it before it merges, while it is cheapest to change.", concept: pkit-notation/yours, fill: tint}}
           under:
             use: starter/code
             text: [{text: "# the pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]
@@ -239,8 +239,8 @@ slides:
           use: starter/code
           text: [
             {text: "# loaded at the start of every session\n", style: comment},
-            ".pkit/rules/", {text: "core.md", concept: pkit/core}, {text: "     # pkit's\n", style: comment},
-            ".pkit/rules/", {text: "project.md", concept: pkit/yours}, {text: "  # yours\n\n", style: comment},
+            ".pkit/rules/", {text: "core.md", concept: pkit-notation/core}, {text: "     # pkit's\n", style: comment},
+            ".pkit/rules/", {text: "project.md", concept: pkit-notation/yours}, {text: "  # yours\n\n", style: comment},
             {text: "# looked up when needed\n", style: comment},
             {text: "$ ", style: prompt}, {text: "pkit refs records-for <files>\n", style: command},
             {text: "$ ", style: prompt}, {text: "pkit rule-sets reach <paths>", style: command}]
@@ -288,10 +288,10 @@ slides:
       to: {item: done}
       states:
         - {id: todo, head: Todo}
-        - {id: backlog, head: Backlog, move: [{text: "you schedule it", style: named, concept: pkit/yours}]}
+        - {id: backlog, head: Backlog, move: [{text: "you schedule it", style: named, concept: pkit-notation/yours}]}
         - {id: in-progress, head: In Progress, move: the agent starts}
         - {id: review, head: Review, move: the agent opens a pull request}
-        - {id: done, head: Done, move: [{text: "you merge it", style: named, concept: pkit/yours}]}
+        - {id: done, head: Done, move: [{text: "you merge it", style: named, concept: pkit-notation/yours}]}
       work: [{text: "Feature #2270", style: strong}]
       answer: [{text: "Refused: ", style: strong}, "7 of its boxes are unticked"]
     limit: "pkit brings the engine, not a process: the one in use today comes with the project-management capability."
@@ -414,7 +414,7 @@ slides:
         - {id: writer, head: The agent you talk to, text: Writes the draft., limit: the tools you allow}
         - {id: critic, head: Critic, text: Opposes the draft before you see it., limit: reads only, after: next}
         - {id: architect, head: Architect, text: "When the draft touches the whole system, checks that it fits.", limit: edits only architecture docs, after: next}
-        - {id: you, head: You, text: Decide., concept: pkit/yours, fill: tint, bar: left, after: next}
+        - {id: you, head: You, text: Decide., concept: pkit-notation/yours, fill: tint, bar: left, after: next}
         - {id: reviewers, head: Three reviewers, text: "Check the change: its writing, its conventions, its rules.", limit: never edit what they check, after: next}
     limit: Every review round costs several agent runs.
     documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
@@ -431,15 +431,15 @@ slides:
       first-head: pkit's agent
       first:
         use: starter/code
-        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit/core}, "]"]
+        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit-notation/core}, "]"]
       plus-head: Your paths
       plus:
         use: starter/code
-        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit/yours}]
+        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit-notation/yours}]
       gives-head: The agent your AI tool gets
       gives:
         use: starter/code
-        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit/yours}, "]"]
+        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit-notation/yours}, "]"]
       under:
         use: starter/card
         text: [
@@ -464,7 +464,7 @@ slides:
       # are the repository's, cut to the lines that write each limit; an ellipsis marks
       # what a path or a line leaves out, and the grant's lines stand without the list's
       # dash and indent.
-      use: project-kit/permission-gate
+      use: pkit-brand/permission-gate
       data-head: "1  Written in your project"
       tool-head: "2  Your AI tool gets"
       call-head: "3  An agent tries"
@@ -508,7 +508,7 @@ slides:
         text: [{text: "$ ", style: prompt}, {text: "pkit permissions explain\n", style: command}, "deny  destructive-fs        guardrail\ndeny  privilege-escalation  guardrail\ndeny  vcs-history-rewrite   guardrail"]
       under:
         use: pkit-parts/callout
-        concept: pkit/tip
+        concept: pkit-notation/tip
         head: Agents working with nobody watching?
         text: pkit permissions setup autonomy adds a profile, the hook and the OS sandbox, except on macOS, and checks the result.
     limit: "Without the hook, a rule for one agent is not applied: the settings bind every agent alike."

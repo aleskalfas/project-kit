@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 4cb44b0463721dbf815b66226cac062cd5d41e22bcbca296ec5f7a8a13ce4771
+  value: f8d0ab0552dd2f6db7bb02746d5a76abbfcf86625ca50c7bdaaccc768eb93aba
   inputs:
     - file: components/beside.yaml
       sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
@@ -49,11 +49,11 @@ key:
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
-      sha256: ac30efd1e3120e58c440dac8e99230e7ec1d237c9ecaee5fe58cc26f86b43d47
+      sha256: a63a4ec38ae0862043da5d878bdffa25e81def7bcefa9d9a17f837931d07fb60
     - file: content.en.yaml
-      sha256: 4642c0310a1912ea4bbd124d10a4e0369972defb416c48d0a69d92efa583c1fd
+      sha256: d70342c5fd6ccb109239b26b32d2ea17ea9fb21a538cee8c44878dbb29a42275
     - file: piece.yaml
-      sha256: c165454b6cdc6d19c5bf14071ff0b3b2c559a0039e24c77e151e4a75d8cbad09
+      sha256: 3d35787e4dcb6f384af33397ecda25f57e6f6baf11b8640cc117fbedfc518599
     - library: foundations
       version: 1.2.0
       path: components/deck.yaml
@@ -74,12 +74,88 @@ key:
       version: 1.2.0
       path: roles.yaml
       sha256: cc33840c1b3f8e22d6876f5ba6b528f56d64aed8216ad370569d80c60f4bee68
-    - library: pkit
-      version: 1.1.0
+    - library: pkit-brand
+      version: 1.0.0
+      path: components/callout.yaml
+      sha256: 5981e028530c34c6f17d37b9e884647e810dd5124ecc5e0e875a4c46660885c5
+    - library: pkit-brand
+      version: 1.0.0
+      path: components/cover.yaml
+      sha256: c2551cbe38a2ae930b64b77c97e38fcb702842b89971d768e62a45bee0ce3d94
+    - library: pkit-brand
+      version: 1.0.0
+      path: components/permission-gate.yaml
+      sha256: 762029c37b05b58f6c0e935d7f70f5139cf47999b6cf7c6ee3fd70f526765bb1
+    - library: pkit-brand
+      version: 1.0.0
+      path: components/permission-lane.yaml
+      sha256: 2fc9c91240f6f991e5c82271e60fed63425fe1d067301c7278448faad56d4e10
+    - library: pkit-brand
+      version: 1.0.0
+      path: components/slide.yaml
+      sha256: 8198bbee02d3b59ba14e49a644ae0a650b11e9d8108a6b326a2bfcf494fd6d95
+    - library: pkit-brand
+      version: 1.0.0
+      path: fonts/CascadiaMono-Regular.ttf
+      sha256: 06520d032ec274fa5040b22c6f4a1d829081b24ba40b2da56dae89bf10c7b481
+    - library: pkit-brand
+      version: 1.0.0
+      path: fonts/LICENSE-Cascadia.txt
+      sha256: 51882cd3cdba4e16f220f44ddb08a635c38c44ea6e0975db2574f4be6f958238
+    - library: pkit-brand
+      version: 1.0.0
+      path: fonts/LICENSE-Red-Hat.txt
+      sha256: 4f1417e27511207cd217656c964f1b0d8b0c4a30156a1a699cf16dc5eba0dff6
+    - library: pkit-brand
+      version: 1.0.0
+      path: fonts/RedHatDisplay-Bold.otf
+      sha256: 9f69e09c0c51b224329e93bf13efc0b8692e8007cde870da7054dccd3b10bfe2
+    - library: pkit-brand
+      version: 1.0.0
+      path: fonts/RedHatText-Regular.otf
+      sha256: ebc54cc04127fdcbbadb4c66a4735850c28a3d345e879f4a17eda97622eda42f
+    - library: pkit-brand
+      version: 1.0.0
+      path: fonts/RedHatText-SemiBold.otf
+      sha256: d4ce3d8f4cc2547f1d704c328ebb53ba65960edf1fc85063325fbe285abe2666
+    - library: pkit-brand
+      version: 1.0.0
       path: library.yaml
-      sha256: 76c3237b3dd7d14c7c42d8902cddb1527143eded5c05629ac49ebc2b0d34f983
-    - library: pkit
-      version: 1.1.0
+      sha256: 2d3bd9e6d244c2a22aff89d69eba242cd492bf56373f0408e67e9d5f9a295abd
+    - library: pkit-brand
+      version: 1.0.0
+      path: pkit-brand.resolver.json
+      sha256: 622fd7cfa1c89e54d70ef4ae0b468e9b6c5496ce444da26ad92872f3c7f2b69b
+    - library: pkit-brand
+      version: 1.0.0
+      path: tokens/base.tokens.json
+      sha256: 3495b30d0eaddda0b8415ff01560248e20e739a48168d7f0607d922e4d65e5a3
+    - library: pkit-brand
+      version: 1.0.0
+      path: tokens/dark.tokens.json
+      sha256: b8c7e28d7447fce35830aac64e63502d68120542ea1e03116415cf148b6570d1
+    - library: pkit-brand
+      version: 1.0.0
+      path: tokens/high-contrast.tokens.json
+      sha256: eba4fe276d421bac2b1248b9ad110e24d45b96f3849e75315f7cc0881f9ec70c
+    - library: pkit-brand
+      version: 1.0.0
+      path: tokens/phone.tokens.json
+      sha256: ecd89633a210e2ba28f73edfd76207e06da98915bcda4f29994e54a4ef4069f8
+    - library: pkit-brand
+      version: 1.0.0
+      path: tokens/projector.tokens.json
+      sha256: ca55e5b7203e3df36c60cb07bbe6d5303c50bac4c03988ed38547ca47cc9ba86
+    - library: pkit-brand
+      version: 1.0.0
+      path: tokens/tablet.tokens.json
+      sha256: 076cdfa4b154f2c12aa3bd5997936484d8ee325dfbc7aa02126cef6bfdd358f4
+    - library: pkit-notation
+      version: 1.0.0
+      path: library.yaml
+      sha256: e08282af3b2568f36ce9050649e348783a994c6737ea7dcd07a94cbd7ccf60f0
+    - library: pkit-notation
+      version: 1.0.0
       path: notation.yaml
       sha256: c4dc6bc74a7fedef6c6afdc4775842a543677d111c21d576e7ecc37415044aff
     - library: pkit-parts
@@ -118,82 +194,6 @@ key:
       version: 1.0.0
       path: library.yaml
       sha256: 85acff0a7b412fd006a113c18f5e0c977d468cd0c08ccd402f63c8ebdea5c244
-    - library: project-kit
-      version: 1.0.0
-      path: components/callout.yaml
-      sha256: 5981e028530c34c6f17d37b9e884647e810dd5124ecc5e0e875a4c46660885c5
-    - library: project-kit
-      version: 1.0.0
-      path: components/cover.yaml
-      sha256: d6ecf39b6faf8f75db3a59966ccaca1001498c811d0aff5cb7ed59b5e8028b1a
-    - library: project-kit
-      version: 1.0.0
-      path: components/permission-gate.yaml
-      sha256: d0a3abfa07a1ec278c83a1fb8f0bdcee260c55641cf04f062df5d82f0b960f6e
-    - library: project-kit
-      version: 1.0.0
-      path: components/permission-lane.yaml
-      sha256: f056c90b6a3cd3776be875027e45437e285c7bbea0a56c9959e83e94d64b70c4
-    - library: project-kit
-      version: 1.0.0
-      path: components/slide.yaml
-      sha256: 8198bbee02d3b59ba14e49a644ae0a650b11e9d8108a6b326a2bfcf494fd6d95
-    - library: project-kit
-      version: 1.0.0
-      path: fonts/CascadiaMono-Regular.ttf
-      sha256: 06520d032ec274fa5040b22c6f4a1d829081b24ba40b2da56dae89bf10c7b481
-    - library: project-kit
-      version: 1.0.0
-      path: fonts/LICENSE-Cascadia.txt
-      sha256: 51882cd3cdba4e16f220f44ddb08a635c38c44ea6e0975db2574f4be6f958238
-    - library: project-kit
-      version: 1.0.0
-      path: fonts/LICENSE-Red-Hat.txt
-      sha256: 4f1417e27511207cd217656c964f1b0d8b0c4a30156a1a699cf16dc5eba0dff6
-    - library: project-kit
-      version: 1.0.0
-      path: fonts/RedHatDisplay-Bold.otf
-      sha256: 9f69e09c0c51b224329e93bf13efc0b8692e8007cde870da7054dccd3b10bfe2
-    - library: project-kit
-      version: 1.0.0
-      path: fonts/RedHatText-Regular.otf
-      sha256: ebc54cc04127fdcbbadb4c66a4735850c28a3d345e879f4a17eda97622eda42f
-    - library: project-kit
-      version: 1.0.0
-      path: fonts/RedHatText-SemiBold.otf
-      sha256: d4ce3d8f4cc2547f1d704c328ebb53ba65960edf1fc85063325fbe285abe2666
-    - library: project-kit
-      version: 1.0.0
-      path: library.yaml
-      sha256: 2dc0572c22955e72c36894ebdccd2c66b37910ec60328136dc58dc5bc30d18e4
-    - library: project-kit
-      version: 1.0.0
-      path: project-kit.resolver.json
-      sha256: f3d058d3302070c9994dc9d289f1e581d687c7b02051cdf02f499dbe5d9c291f
-    - library: project-kit
-      version: 1.0.0
-      path: tokens/base.tokens.json
-      sha256: 3f01a16f3fb3e29528b01b6f46fbbf3994358d88f8b892b7441e5bdae2bbdd45
-    - library: project-kit
-      version: 1.0.0
-      path: tokens/dark.tokens.json
-      sha256: b8c7e28d7447fce35830aac64e63502d68120542ea1e03116415cf148b6570d1
-    - library: project-kit
-      version: 1.0.0
-      path: tokens/high-contrast.tokens.json
-      sha256: 6e75be45bd7c7e634b4c50ff1e985b2326cffe1a350ba084d840bac53fda0f86
-    - library: project-kit
-      version: 1.0.0
-      path: tokens/phone.tokens.json
-      sha256: ecd89633a210e2ba28f73edfd76207e06da98915bcda4f29994e54a4ef4069f8
-    - library: project-kit
-      version: 1.0.0
-      path: tokens/projector.tokens.json
-      sha256: 7b70f4bb2146a8f8c5d1e0806f737ac86b14ea81290a1dfc4713fec6f945889a
-    - library: project-kit
-      version: 1.0.0
-      path: tokens/tablet.tokens.json
-      sha256: 076cdfa4b154f2c12aa3bd5997936484d8ee325dfbc7aa02126cef6bfdd358f4
     - library: starter
       version: 1.1.0
       path: README.md
@@ -309,7 +309,7 @@ key:
 findings:
   - code: sign-missing
     level: attention
-    message: "deck/slides[ideas]/visual/keep/panels[note] names the concept `pkit/yours`: a part of it, or of what it holds, paints from that concept's colour family, and none draws its sign, so its colour alone tells the concept apart"
+    message: "deck/slides[ideas]/visual/keep/panels[note] names the concept `pkit-notation/yours`: a part of it, or of what it holds, paints from that concept's colour family, and none draws its sign, so its colour alone tells the concept apart"
     file: components/bar.yaml
     where: parts
     fix: give `pkit-parts/bar` a sign part, which draws the sign of its instance's concept, in a version of its own
@@ -317,7 +317,7 @@ findings:
     who: the owner of `pkit-parts`
   - code: size-width
     level: attention
-    message: '`device.projector`: the top is 1280 px wide, as at the default size: the brand project-kit@1.0.0 gives its width no other value at this size, so its shape follows the size and its width does not'
+    message: '`device.projector`: the top is 1280 px wide, as at the default size: the brand pkit-brand@1.0.0 gives its width no other value at this size, so its shape follows the size and its width does not'
     file: piece.yaml
     where: brand
     fix: draw the piece in a brand that gives the top's width at each size it names, or ask the brand's owner to; where the piece means one width at every size, leave it
@@ -596,7 +596,7 @@ findings:
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
-    message: 'the piece uses `project-kit/permission-gate`, which is experimental: its library may still change it in any release'
+    message: 'the piece uses `pkit-brand/permission-gate`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[permissions]/visual
   - code: box-overlap
@@ -606,7 +606,7 @@ findings:
     where: deck/slides[permissions]/visual/gate-box
     fix: where it is a fault, set the parts apart, or one inside the other, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
-    lies-over-in: project-kit@1.0.0
+    lies-over-in: pkit-brand@1.0.0
   - code: near-alignment-between-groups
     level: attention
     message: "at `deck/slides[permissions]/visual/gate-box` and `deck/slides[permissions]/visual/kinds`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[permissions]/visual/gate-box` and `deck/slides[permissions]/visual/kinds[own-tools]/box`, their middles 2 px apart; `deck/slides[permissions]/visual/gate-box` and `deck/slides[permissions]/visual/kinds[own-tools]/result`, their middles 2 px apart"
@@ -616,7 +616,7 @@ findings:
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
-    message: 'the piece uses `project-kit/permission-lane`, which is experimental: its library may still change it in any release'
+    message: 'the piece uses `pkit-brand/permission-lane`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[permissions]/visual/kinds[guardrails]
   - code: near-alignment

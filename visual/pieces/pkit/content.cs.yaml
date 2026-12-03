@@ -95,22 +95,22 @@ slides:
             text: [
               "your-project/\n",
               "├── .pkit/", {text: "       # metodika\n", style: comment},
-              "│   ├── decisions/ ", {text: "core/", concept: pkit/core}, " ", {text: "project/\n", concept: pkit/yours},
-              "│   ├── rules/ ", {text: "core.md", concept: pkit/core}, " ", {text: "project.md\n", concept: pkit/yours},
-              "│   └── ", {text: "…", concept: pkit/core}, {text: "      # a další části pkitu\n", style: comment},
-              "├── ", {text: "CLAUDE.md", concept: pkit/yours}, {text: "  # načte pravidla\n", style: comment},
-              "└── ", {text: "src/", concept: pkit/yours}, {text: "       # váš kód, nedotčený", style: comment}]
+              "│   ├── decisions/ ", {text: "core/", concept: pkit-notation/core}, " ", {text: "project/\n", concept: pkit-notation/yours},
+              "│   ├── rules/ ", {text: "core.md", concept: pkit-notation/core}, " ", {text: "project.md\n", concept: pkit-notation/yours},
+              "│   └── ", {text: "…", concept: pkit-notation/core}, {text: "      # a další části pkitu\n", style: comment},
+              "├── ", {text: "CLAUDE.md", concept: pkit-notation/yours}, {text: "  # načte pravidla\n", style: comment},
+              "└── ", {text: "src/", concept: pkit-notation/yours}, {text: "       # váš kód, nedotčený", style: comment}]
           - use: starter/panels
             panels:
               - use: starter/legend
                 entries:
-                  - {id: core, concept: pkit/core, label: "soubory pkitu, upgrade je nahradí"}
-                  - {id: yours, concept: pkit/yours, label: vaše soubory}
+                  - {id: core, concept: pkit-notation/core, label: "soubory pkitu, upgrade je nahradí"}
+                  - {id: yours, concept: pkit-notation/yours, label: vaše soubory}
             under:
               # A way to keep pkit out of the repository, beside the page's point: project-kit's
               # callout of the kind tip, as every note beside a point in the deck is drawn.
               use: pkit-parts/callout
-              concept: pkit/tip
+              concept: pkit-notation/tip
               head: Nechcete mít pkit v repozitáři?
               command: [{text: "$ ", style: prompt}, {text: "pkit visibility private", style: command}]
               text: Zůstane ve vašem klonu a agent ho používá celý.
@@ -136,7 +136,7 @@ slides:
       keep:
         use: starter/panels
         panels:
-          - {id: note, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit/yours, fill: tint}}
+          - {id: note, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: Poznámka, text: "Ve scratchpadu uchová dohodu bez termínu pro další session.", concept: pkit-notation/yours, fill: tint}}
         under:
           use: starter/code
           text: [".pkit/scratchpad/active/\n  2026-06-01-cli-design-…\n", {text: "# otevřená od června", style: comment}]
@@ -167,12 +167,12 @@ slides:
           span: wide
           head: Jak se pracuje
           items:
-            - {id: cor, head: "COR: principy pkitu", tag: .pkit/decisions/core/, text: "Každý upgrade je nahradí, proto je neupravujete.", concept: pkit/core, fill: tint}
-            - {id: prj, head: "PRJ: váš způsob práce", tag: .pkit/decisions/project/, text: "Patří jen vám: upgrade sem nic nezapíše.", concept: pkit/yours, fill: tint}
+            - {id: cor, head: "COR: principy pkitu", tag: .pkit/decisions/core/, text: "Každý upgrade je nahradí, proto je neupravujete.", concept: pkit-notation/core, fill: tint}
+            - {id: prj, head: "PRJ: váš způsob práce", tag: .pkit/decisions/project/, text: "Patří jen vám: upgrade sem nic nezapíše.", concept: pkit-notation/yours, fill: tint}
         - id: build
           use: piece/headed
           head: Co stavíte
-          body: {use: starter/card, head: "ADR: vaše architektura", tag: "docs/architecture/decisions/", text: "Ve složce, kterou si zvolíte, u dokumentace systému.", concept: pkit/yours, fill: tint}
+          body: {use: starter/card, head: "ADR: vaše architektura", tag: "docs/architecture/decisions/", text: "Ve složce, kterou si zvolíte, u dokumentace systému.", concept: pkit-notation/yours, fill: tint}
     limit: "Napsat a zrevidovat záznam zabere čas: vyplatí se jen u rozhodnutí, na kterých stojí další práce."
     documents: [.pkit/decisions/README.md]
 
@@ -196,7 +196,7 @@ slides:
         - id: accept
           use: starter/panels
           panels:
-            - {id: step, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit/yours, fill: tint}}
+            - {id: step, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: "2  Vy ho schválíte", text: "Uvidíte ho před mergem, dokud je změna nejlevnější.", concept: pkit-notation/yours, fill: tint}}
           under:
             use: starter/code
             text: [{text: "# pull request\n", style: comment}, "- status: proposed\n+ status: accepted"]
@@ -231,8 +231,8 @@ slides:
           use: starter/code
           text: [
             {text: "# načte se na začátku každé session\n", style: comment},
-            ".pkit/rules/", {text: "core.md", concept: pkit/core}, {text: "     # od pkitu\n", style: comment},
-            ".pkit/rules/", {text: "project.md", concept: pkit/yours}, {text: "  # váš\n\n", style: comment},
+            ".pkit/rules/", {text: "core.md", concept: pkit-notation/core}, {text: "     # od pkitu\n", style: comment},
+            ".pkit/rules/", {text: "project.md", concept: pkit-notation/yours}, {text: "  # váš\n\n", style: comment},
             {text: "# vyhledá se podle potřeby\n", style: comment},
             {text: "$ ", style: prompt}, {text: "pkit refs records-for <files>\n", style: command},
             {text: "$ ", style: prompt}, {text: "pkit rule-sets reach <paths>", style: command}]
@@ -280,10 +280,10 @@ slides:
       to: {item: done}
       states:
         - {id: todo, head: Todo}
-        - {id: backlog, head: Backlog, move: [{text: "vy naplánujete", style: named, concept: pkit/yours}]}
+        - {id: backlog, head: Backlog, move: [{text: "vy naplánujete", style: named, concept: pkit-notation/yours}]}
         - {id: in-progress, head: In Progress, move: agent začne}
         - {id: review, head: Review, move: agent otevře pull request}
-        - {id: done, head: Done, move: [{text: "vy mergnete", style: named, concept: pkit/yours}]}
+        - {id: done, head: Done, move: [{text: "vy mergnete", style: named, concept: pkit-notation/yours}]}
       work: [{text: "Feature #2270", style: strong}]
       answer: [{text: "Odmítnuto: ", style: strong}, "7 jejích políček je prázdných"]
     limit: "pkit dodá engine, ne proces: ten dnes používaný přináší capability project-management."
@@ -397,7 +397,7 @@ slides:
         - {id: writer, head: "Agent, se kterým mluvíte", text: Napíše návrh., limit: povolené nástroje}
         - {id: critic, head: Critic, text: "Oponuje návrhu, než ho uvidíte.", limit: jen čte, after: next}
         - {id: architect, head: Architect, text: "Když se návrh týká celého systému, ověří, že do něj zapadá.", limit: mění jen dokumenty architektury, after: next}
-        - {id: you, head: Vy, text: Rozhodnete., concept: pkit/yours, fill: tint, bar: left, after: next}
+        - {id: you, head: Vy, text: Rozhodnete., concept: pkit-notation/yours, fill: tint, bar: left, after: next}
         - {id: reviewers, head: Tři revieweři, text: "Kontrolují změnu: její text, konvence a pravidla.", limit: "nikdy nemění, co kontrolují", after: next}
     limit: Každé kolo review stojí několik běhů agentů.
     documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
@@ -411,15 +411,15 @@ slides:
       first-head: Agent pkitu
       first:
         use: starter/code
-        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit/core}, "]"]
+        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit-notation/core}, "]"]
       plus-head: Vaše cesty
       plus:
         use: starter/code
-        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit/yours}]
+        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit-notation/yours}]
       gives-head: Co dostane váš AI nástroj
       gives:
         use: starter/code
-        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit/yours}, "]"]
+        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit-notation/yours}, "]"]
       under:
         use: starter/card
         text: [
@@ -440,7 +440,7 @@ slides:
       # zastaví: pokus, jak by ho agent zadal, nad výstupem, na který narazí. Nástroj je
       # jeden rám obtažený akcentem kolem všech pruhů. Cesty a řádky jsou z repozitáře;
       # výpustka značí, co cesta nebo řádek vynechává.
-      use: project-kit/permission-gate
+      use: pkit-brand/permission-gate
       data-head: "1  Zapsáno v projektu"
       tool-head: "2  AI nástroj dostane"
       call-head: "3  Agent zkusí"
@@ -479,7 +479,7 @@ slides:
         text: [{text: "$ ", style: prompt}, {text: "pkit permissions explain\n", style: command}, "deny  destructive-fs        guardrail\ndeny  privilege-escalation  guardrail\ndeny  vcs-history-rewrite   guardrail"]
       under:
         use: pkit-parts/callout
-        concept: pkit/tip
+        concept: pkit-notation/tip
         head: Agenti bez dozoru?
         text: pkit permissions setup autonomy přidá profil, hook a sandbox OS (kromě macOS) a výsledek ověří.
     limit: Bez hooku nejde pravidlo uplatnit jen na jednoho agenta. Nastavení platí pro všechny agenty stejně.

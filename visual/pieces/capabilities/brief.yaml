@@ -16,8 +16,8 @@ schema_version: 1
 # the field the check reads, so a renamed document fails the check until its path follows.
 # The connect page's footer holds its limit, and the path stands under it.
 #
-# The deck is drawn in project-kit's own brand, `project-kit`, as every project-kit deck is,
-# with its notation `pkit`: the brand's indigo cover, its slide with the accent's tab over
+# The deck is drawn in project-kit's own brand, `pkit-brand`, as every project-kit deck is,
+# with its notation `pkit-notation`: the brand's indigo cover, its slide with the accent's tab over
 # the title, and its type and tinted panels. The reasons below name the brand's roles, which
 # that brand fills.
 piece:

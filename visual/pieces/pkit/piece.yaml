@@ -4,8 +4,8 @@ schema_version: 1
 # project-kit's presentation of itself, the showcase of how it uses the capability
 # (PRJ-012). It holds the pages of the Friday talk the capability draws so far.
 top: foundations/deck
-brand: project-kit
-notations: [pkit]
+brand: pkit-brand
+notations: [pkit-notation]
 languages: [en, cs]
 audience: Developers who have not used pkit.
 shown: In project-kit's talks, projected, handed out as a PDF, and opened as a web page.
@@ -18,7 +18,7 @@ modes:
   device: [projector]
 lock:
   foundations: 1.2.0
-  pkit: 1.1.0
+  pkit-brand: 1.0.0
+  pkit-notation: 1.0.0
   pkit-parts: 1.0.0
-  project-kit: 1.0.0
   starter: 1.1.0

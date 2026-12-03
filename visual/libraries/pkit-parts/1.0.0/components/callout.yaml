@@ -3,12 +3,13 @@ schema_version: 1
 
 # project-kit's callout: a note set beside a page's point, as Markdown's callouts set one
 # apart, of one of three kinds. The kind is the concept the content names, from project-kit's
-# notation: `pkit/info`, something to know; `pkit/tip`, a way to do better; `pkit/warning`, a
-# caution. The concept gives the callout its colour family and its sign, so the kind is
-# told by the sign as well as by its colour. Each page that sets a note apart draws it with
-# this one component, so a note of one kind looks the same on every page. A command it
-# gives is drawn as a terminal draws one, its prompt and its command apart, so it looks
-# as the starter's code block draws a command elsewhere on the page.
+# notation: `pkit-notation/info`, something to know; `pkit-notation/tip`, a way to do
+# better; `pkit-notation/warning`, a caution. The concept gives the callout its colour family
+# and its sign, so the kind is told by the sign as well as by its colour. Each page that
+# sets a note apart draws it with this one component, so a note of one kind looks the same
+# on every page. A command it gives is drawn as a terminal draws one, its prompt and its
+# command apart, so it looks as the starter's code block draws a command elsewhere on the
+# page.
 status: experimental
 about: >-
   A note beside a page's point, of the kind its concept names: a softly tinted box with

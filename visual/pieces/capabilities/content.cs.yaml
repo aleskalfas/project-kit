@@ -57,18 +57,18 @@ slides:
       plays: hraje ji, otevírá její sloty
       opener:
         - id: project-management
-          concept: pkit/capability
+          concept: pkit-notation/capability
           name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
       slots:
         - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, které dokumenty změna musí upravit]}
-        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, který agent opraví jaký dokument], fill: tint, concept: pkit/proof}
+        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, který agent opraví jaký dokument], fill: tint, concept: pkit-notation/proof}
         - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, případy užití k plánování]}
       fillers:
         - id: living-docs
-          concept: pkit/capability
+          concept: pkit-notation/capability
           name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
         - id: software-analysis
-          concept: pkit/capability
+          concept: pkit-notation/capability
           name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
       tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
       ties:
@@ -79,12 +79,12 @@ slides:
       evidence:
         use: starter/code
         text: [
-          {text: "pkit::work-tracking:fixers", concept: pkit/proof}, {text: "  # z pkit status\n", style: comment},
+          {text: "pkit::work-tracking:fixers", concept: pkit-notation/proof}, {text: "  # z pkit status\n", style: comment},
           "    bound    software-analysis (contributes)\n",
           "    bound    living-docs (contributes)"]
       gains:
         use: pkit-parts/callout
-        concept: pkit/info
+        concept: pkit-notation/info
         head: Co vám to dá
         text: "Capability vyměníte v téže roli.\nInstalujete jen to, co potřebujete."
     footer: "V project-kitu: každou ze 4 rolí zatím hraje jedna capability, výměna je tedy navržená, ne vyzkoušená."
@@ -98,7 +98,7 @@ slides:
       use: piece/network
       columns: three
       left:
-        - {id: you-plan, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: Vy, text: "Zadáte. Schválíte plán.", concept: pkit/yours, fill: tint}}
+        - {id: you-plan, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: Vy, text: "Zadáte. Schválíte plán.", concept: pkit-notation/yours, fill: tint}}
         - {id: manager, head: project-manager, text: "Plánuje a zakládá."}
       middle:
         - {id: builder-a, head: "Builder: Task A"}
@@ -106,7 +106,7 @@ slides:
         - {id: builder-c, head: "Builder: Task C"}
       right:
         - {id: reviewers, head: Reviewery, text: "Musí schválit všichni."}
-        - {id: you-merge, use: pkit-parts/bar, concept: pkit/yours, held: {use: starter/card, head: Vy, text: "Řeknete ano. Pak proběhne merge.", concept: pkit/yours, fill: tint}}
+        - {id: you-merge, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: Vy, text: "Řeknete ano. Pak proběhne merge.", concept: pkit-notation/yours, fill: tint}}
       ties:
         - {from: {item: "left[you-plan]"}, to: {item: "left[manager]"}}
         - {from: {item: "left[manager]"}, to: {item: "middle[builder-a]"}}
