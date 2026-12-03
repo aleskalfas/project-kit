@@ -22,7 +22,7 @@ What this page holds, and what each line's mark means, is [software-engineering:
 ## Abstraction and change
 
 - `[advisory]` Code that must change together for the same reason is kept in one home, and code that only looks alike stays apart: the reason each would change selects, not how alike the text is, and a third copy is the time to ask (don't repeat yourself, avoid hasty abstractions, rule of three).
-- `[advisory]` A value that means one thing, used in more than one place, is named once, in the module that owns it.
+- `[advisory]` A value that means one thing, used in more than one place, is named once, in the module that owns it (no magic numbers).
 - `[advisory]` Behaviour is shared by composing small parts, not by inheriting from a class built to be overridden (composition over inheritance).
 - `[advisory]` A function that changes state returns at most its outcome, and one that answers a question changes nothing its caller can see, save where the two must be one step, such as taking the next item from a queue (command–query separation).
 - `[advisory]` An algorithm is chosen for the size its input can reach, so no query or call runs once for each row of a result, and no list is searched inside a loop where a lookup would do; beyond that choice, code is made faster only where a measurement shows it slow, and the change names the measurement (no premature optimisation).
@@ -33,46 +33,44 @@ What this page holds, and what each line's mark means, is [software-engineering:
 - `[advisory]` Input is checked once, where it enters, and turned into a value that cannot be invalid, so the code past that point trusts it (parse, don't validate).
 - `[advisory]` A state the program must never reach is one its types cannot express, where the language allows (make illegal states unrepresentable).
 - `[advisory]` An error is raised where it is found, saying what went wrong and on what, and is caught only where something can be done about it (fail fast).
-- `[advisory]` A handler that catches an error recovers from it, adds context and raises it again, or reports it, and never drops it.
+- `[advisory]` A handler that catches an error recovers from it, adds context and raises it again, or reports it, and never drops it (don't swallow errors).
 
 ## Resources, calls and concurrency
 
-- `[advisory]` A resource the code acquires, such as a file, a connection or a lock, is released on every path out, an error's included, by the language's scoped form where it has one.
-- `[advisory]` A call across a network or to another process has a timeout, and the code decides what a timeout means for its own caller.
+- `[advisory]` A resource the code acquires, such as a file, a connection or a lock, is released on every path out, an error's included, by the language's scoped form where it has one (release what you acquire).
+- `[advisory]` A call across a network or to another process has a timeout, and the code decides what a timeout means for its own caller (use timeouts).
 - `[advisory]` A failed call is retried only where repeating it is safe, the operation being idempotent or carrying a key that makes it so, a bounded number of times with a growing delay (idempotent retries, exponential backoff).
 - `[advisory]` Work started to run at once, in threads, tasks or processes, is owned by the code that started it, which waits for it or cancels it and sees its errors (structured concurrency).
-- `[advisory]` Where code holds two locks, it takes them in one order everywhere, and it holds none over a call that waits on something outside the program.
+- `[advisory]` Where code holds two locks, it takes them in one order everywhere, and it holds none over a call that waits on something outside the program (lock ordering).
 
 ## Configuration and logging
 
 - `[advisory]` What differs between the places the code runs, such as an address, a limit or a credential, is read from configuration, never written in the code, and checked once, when the program starts (configuration apart from code).
-- `[advisory]` What an operator needs to tell what the code did and why it failed, such as an operation's outcome and the ids it acted on, is logged at a level that says how much it matters, in the form the project's other logs take.
+- `[advisory]` What an operator needs to tell what the code did and why it failed, such as an operation's outcome and the ids it acted on, is logged at a level that says how much it matters, in the form the project's other logs take (observability).
 
 ## Security
 
 The security-reviewer's definition decides which breaks of these lines block.
 
 - A secret, such as a token or a password, is never passed in a command's arguments: it reaches a process through its environment, a file only its user can read, or standard input.
-- A secret is never written in the code, a log or an error message.
+- A secret is never written in the code, a log or an error message (no hard-coded secrets).
 - Input from outside the program never becomes part of a command a shell runs: the command is given as a list of arguments, with no shell.
-- Input from outside never becomes part of a query or of code that is run: a query takes it as parameters, and nothing from outside is evaluated, or read by a parser that builds objects of the input's choosing.
+- Input from outside never becomes part of a query or of code that is run: a query takes it as parameters, and nothing from outside is evaluated, or read by a parser that builds objects of the input's choosing (SQL injection, code injection, unsafe deserialisation).
 - A path, or an address the code fetches, that comes from outside is checked against what is allowed, so a path stays inside its folder and a fetch reaches only the hosts meant (path traversal, server-side request forgery).
-- Each action checks that its caller may take it, from the caller's verified identity, never from data the caller sends.
-- Cryptography comes from a maintained library, never written by hand, with certificate checks left on and no key in the code.
+- Each action checks that its caller may take it, from the caller's verified identity, never from data the caller sends (access control, never trust the client).
+- Cryptography comes from a maintained library, never written by hand, with certificate checks left on and no key in the code (don't roll your own crypto).
 
 ## Interfaces, compatibility and dependencies
 
 - `[advisory]` A public interface does what its name says, and nothing its caller would not expect (least astonishment).
 - `[advisory]` A function asks for no more than it uses, and no caller depends on an operation it does not use, so an interface serving callers with different needs is split (interface segregation).
 - `[advisory]` A change to a public interface keeps its callers working; where it must break them, the old form is first marked deprecated, naming its replacement and the release it leaves in, and leaves only in a release the project marks as breaking, such as a major version (semantic versioning).
-- `[advisory]` A change to how data is stored, or to a format or a configuration that others write, reads what the earlier version wrote or ships the migration that brings it over, and says which.
-- `[advisory]` A dependency is added only where the standard library and the project's existing dependencies do not do its job, and its job costs more to write and keep than the dependency does; it comes from a trusted source, pinned where the project pins.
+- `[advisory]` A change to how data is stored, or to a format or a configuration that others write, reads what the earlier version wrote or ships the migration that brings it over, and says which (backward compatibility).
+- `[advisory]` A dependency is added only where the standard library and the project's existing dependencies do not do its job, and its job costs more to write and keep than the dependency does; it comes from a trusted source, pinned where the project pins (build versus buy, dependency pinning).
 
 ## Names
 
 - `[advisory]` A name says what its thing is or does, in the words of the domain the code serves, one word for one thing throughout.
-- `[advisory]` A name's length follows its reach: a loop's index may be a letter, and a name other modules use says in full what it is, with no abbreviation its reader must guess.
-- `[advisory]` A function that does something is named by a verb, and a flag by the question it answers, such as "is empty".
 
 ## Comments
 
@@ -91,8 +89,8 @@ The security-reviewer's definition decides which breaks of these lines block.
 
 - `[advisory]` A test asserts a behaviour, never a document's wording ([software-engineering:DEC-006-development-process] point 8).
 - `[block]` A test runs on fixtures committed with it, never on live data.
-- `[advisory]` A test gives the same result on every run, alone or in any order: it fixes the clock, random seeds and anything else that varies, and changes no state another test reads.
-- `[advisory]` A test calls the code through the interface its callers use, so the code behind it can be restructured without changing the test.
+- `[advisory]` A test gives the same result on every run, alone or in any order: it fixes the clock, random seeds and anything else that varies, and changes no state another test reads (test isolation, deterministic tests).
+- `[advisory]` A test calls the code through the interface its callers use, so the code behind it can be restructured without changing the test (test behaviour, not implementation).
 - `[advisory]` The project's one test command runs every test.
 
 ## Building a piece of work
