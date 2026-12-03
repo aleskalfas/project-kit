@@ -24,19 +24,19 @@ What this page holds, and what each line's mark means, is [software-engineering:
 
 ## Explanations
 
-- `[advisory]` `[trial: project-kit#3633]` A person who wants code explained has an agent explain it from the code as it stands.
-- `[advisory]` `[trial: project-kit#3633]` Interface documentation is generated from types, signatures and docstrings, by the tool the language's page names.
-- `[advisory]` `[trial: project-kit#3633]` No explanation that restates the code is stored, in comments or in a document each change must bring up to date, documentation of a behaviour and the architect's documents aside.
+- `[advisory]` A person who wants code explained has an agent explain it from the code as it stands.
+- `[advisory]` Interface documentation is generated from types, signatures and docstrings, by the tool the language's page names.
+- `[advisory]` No explanation that restates the code is stored, in comments or in a document each change must bring up to date, documentation of a behaviour and the architect's documents aside.
 
 ## Tests
 
 - `[advisory]` A test asserts a behaviour, never a document's wording ([software-engineering:DEC-006-development-process] point 8).
 - `[block]` A test runs on fixtures committed with it, never on live data.
-- `[block]` `[trial: project-kit#3633]` The project's one test command runs every test.
+- `[advisory]` The project's one test command runs every test.
 
 ## Building a piece of work
 
-- `[advisory]` `[trial: project-kit#3708]` A piece's riskiest path is built first.
-- `[advisory]` `[trial: project-kit#3708]` A spike's code is thrown away, and the piece's code is written under its tests.
-- `[advisory]` `[trial: project-kit#3708]` Once a piece's tests pass, the code it touched is restructured within the piece.
-- `[advisory]` `[trial: project-kit#3708]` A fix's first test reproduces the reported fault.
+- `[advisory]` A piece's riskiest path is built first.
+- `[advisory]` A spike's code is thrown away, and the piece's code is written under its tests.
+- `[advisory]` Once a piece's tests pass, the code it touched is restructured within the piece.
+- `[advisory]` A fix's first test reproduces the reported fault.
