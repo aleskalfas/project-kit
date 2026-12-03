@@ -2587,3 +2587,33 @@ def test_a_persons_bypass_reaches_the_check(rpr, monkeypatch, tmp_path) -> None:
     assert rpr.main() == 0
     [question] = asked
     assert (question.phase, question.bypass) == ("review", "the release waits on it")
+
+
+def test_a_dry_run_posts_no_bypass(rpr, monkeypatch, tmp_path) -> None:
+    """On real git: PR #99 is held behind PR #12, and a dry run given a person's
+    bypass posts no go-ahead, which would last on the PR past the run."""
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    posted: list[int] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 5, 5)
+    _wire_main(
+        rpr,
+        monkeypatch,
+        tmp_path,
+        resolution=resolution,
+        invoked=invoked,
+        heads=[head] * 9,
+        argv=("--dry-run", "--bypass-clash", "the release waits on it"),
+    )
+    # A dry run reads no tips, so the check tests the head the host names.
+    monkeypatch.setattr(
+        rpr,
+        "_find_pr_for_branch",
+        lambda branch, config: {"number": 99, "baseRefName": "main", "headRefOid": head},
+    )
+    monkeypatch.setattr(
+        rpr.clashes, "post_audit", lambda number, key, body, config: posted.append(number) or True
+    )
+    rpr.main()
+    assert posted == []
+    assert invoked == []

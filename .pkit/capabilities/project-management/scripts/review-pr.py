@@ -859,12 +859,13 @@ def _clash(
     again: str,
 ) -> clashes.Outcome:
     """The test of the change before its reviewers run, its lines printed: on
-    standard error where it stops the review or could not be made (DEC-090 point 3)."""
+    standard error where it stops the review or could not be made (DEC-090 point 3).
+    A dry run hands the check no bypass, so it posts none."""
     asked = clashes.Asked(
         {**pr, "headRefOid": head or pr.get("headRefOid")},
         clashes.REVIEW,
         again or f"pkit pm review-pr {args.issue_number}",
-        args.bypass_clash,
+        None if args.dry_run else args.bypass_clash,
     )
     outcome = clashes.check(asked, capability_root, config)
     loud = outcome.stops or outcome.kind == clashes.UNTESTED
