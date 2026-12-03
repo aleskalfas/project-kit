@@ -2130,6 +2130,10 @@ def test_setup_autonomy_down_reports_accommodation_residual(tmp_path, monkeypatc
 
 from packaging.version import Version as _V  # noqa: E402
 
+# The known-fixed release ADR-027 point 8 records: the tests below run the real
+# gate against it, never a stand-in release.
+_UV_FIXED = "0.13.12"
+
 
 def _force_uv(monkeypatch, *, platform="darwin", version: str | None = "0.9.8"):
     """Make the auto-apply predicate deterministic: pin the platform and the
@@ -2170,18 +2174,15 @@ def test_required_exclusion_auto_applies_on_macos_old_uv_with_marker(tmp_path, m
     assert "`uv` — REQUIRED on macOS" not in out
 
 
-@pytest.mark.parametrize("version", ["0.9.8", "0.9.9", "1.5.0"])
-def test_required_exclusion_auto_applies_on_every_version_while_no_fix(
+@pytest.mark.parametrize("version", ["0.9.8", "0.9.9", "0.13.11"])
+def test_required_exclusion_auto_applies_below_the_known_fixed_release(
     tmp_path, monkeypatch, version
 ):
-    # With no known-fixed release (the default), the Seatbelt panic is present in
-    # EVERY uv release — so auto-apply must fire on any readable version, NOT just
+    # Every uv below the known-fixed release still panics → auto-apply, NOT just
     # at/below the first known-bad. The 0.9.9 case is the regression guard: the
     # old `installed <= known-bad-floor` ceiling wrongly nudged it instead of
-    # auto-applying (0.9.9 <= 0.9.8 is False).
-    from project_kit import permissions as perm
-
-    assert perm._UV_KNOWN_FIXED_RELEASE is None  # default: no fix known
+    # auto-applying (0.9.9 <= 0.9.8 is False). 0.13.11 is the last release below
+    # the fix.
     _force_uv(monkeypatch, platform="darwin", version=version)
     proj = _with_adapter(_setup(tmp_path))
     (proj / "uv.lock").write_text("")
@@ -2191,27 +2192,12 @@ def test_required_exclusion_auto_applies_on_every_version_while_no_fix(
     assert "`uv` — REQUIRED on macOS" not in out  # not also nudged
 
 
-def test_required_exclusion_auto_applies_below_fixed_release(tmp_path, monkeypatch):
-    # A known-fixed release is set, but the installed uv is still below it → the
-    # panic still occurs → auto-apply.
-    from project_kit import permissions as perm
-
-    monkeypatch.setattr(perm, "_UV_KNOWN_FIXED_RELEASE", "0.10.0")
-    _force_uv(monkeypatch, platform="darwin", version="0.9.9")
-    proj = _with_adapter(_setup(tmp_path))
-    (proj / "uv.lock").write_text("")
-    out = _run(proj, monkeypatch, "setup", "autonomy")
-    assert "REQUIRED exclusion auto-applied: `uv`" in out
-    assert "uv" in _sb(proj)["excludedCommands"]
-
-
-@pytest.mark.parametrize("version", ["0.10.0", "0.10.1"])
-def test_required_exclusion_not_applied_at_or_above_fixed_release(tmp_path, monkeypatch, version):
+@pytest.mark.parametrize("version", [_UV_FIXED, "0.14.0"])
+def test_required_exclusion_left_confined_at_or_above_the_known_fixed_release(
+    tmp_path, monkeypatch, version
+):
     # At OR above the known-fixed release the box can host the command → no
     # auto-apply (the boundary is exclusive: < fixed required, >= fixed not).
-    from project_kit import permissions as perm
-
-    monkeypatch.setattr(perm, "_UV_KNOWN_FIXED_RELEASE", "0.10.0")
     _force_uv(monkeypatch, platform="darwin", version=version)
     proj = _with_adapter(_setup(tmp_path))
     (proj / "uv.lock").write_text("")
@@ -2220,21 +2206,24 @@ def test_required_exclusion_not_applied_at_or_above_fixed_release(tmp_path, monk
     assert "excludedCommands" not in _sb(proj)
 
 
-def test_required_exclusion_not_applied_on_linux(tmp_path, monkeypatch):
-    _force_uv(monkeypatch, platform="linux", version="0.9.8")
-    proj = _with_adapter(_setup(tmp_path))
-    (proj / "uv.lock").write_text("")
-    out = _run(proj, monkeypatch, "setup", "autonomy")
-    assert "REQUIRED exclusion auto-applied" not in out
-    assert "excludedCommands" not in _sb(proj)
+def test_adr_027_names_the_known_fixed_release_the_gate_reads():
+    # ADR-027 point 8 records the release; the gate of its condition 1 reads the
+    # same one, so neither moves without the other.
+    import re
 
-
-def test_required_exclusion_not_applied_on_fixed_uv(tmp_path, monkeypatch):
-    # A uv at/above a known-fixed release: the box can host the command again.
     from project_kit import permissions as perm
 
-    monkeypatch.setattr(perm, "_UV_KNOWN_FIXED_RELEASE", "0.10.0")
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")
+    adr = (
+        REPO / "tech-docs/architecture/decisions/ADR-027-required-sandbox-exclusion-auto-apply.md"
+    ).read_text(encoding="utf-8")
+    point_8 = adr.split("### 8.", 1)[1].split("\n## ", 1)[0]
+    named = re.search(r"is `uv` (\d+(?:\.\d+)+)", point_8)
+    assert named is not None, "ADR-027 point 8 names no known-fixed uv release"
+    assert named.group(1) == perm._UV_KNOWN_FIXED_RELEASE == _UV_FIXED
+
+
+def test_required_exclusion_not_applied_on_linux(tmp_path, monkeypatch):
+    _force_uv(monkeypatch, platform="linux", version="0.9.8")
     proj = _with_adapter(_setup(tmp_path))
     (proj / "uv.lock").write_text("")
     out = _run(proj, monkeypatch, "setup", "autonomy")
@@ -2289,20 +2278,21 @@ def test_required_exclusion_provenance_attribution(tmp_path, monkeypatch):
     assert ("uv", "_manual") not in tags  # not mis-attributed
 
 
-def test_required_exclusion_self_heals_when_uv_fixed(tmp_path, monkeypatch):
-    # First run on old uv applies the required exclusion.
-    _force_uv(monkeypatch, platform="darwin", version="0.9.8")
+@pytest.mark.parametrize("version", [_UV_FIXED, "0.14.0"])
+def test_required_exclusion_self_heals_when_uv_reaches_the_known_fixed_release(
+    tmp_path, monkeypatch, version
+):
+    # First run on the last uv below the fix applies the required exclusion.
+    _force_uv(monkeypatch, platform="darwin", version="0.13.11")
     proj = _with_adapter(_setup(tmp_path))
     (proj / "uv.lock").write_text("")
     # A separate operator manual carve-out that self-heal must NEVER touch.
     _run(proj, monkeypatch, "sandbox", "exclude", "gh")
     _run(proj, monkeypatch, "setup", "autonomy")
     assert "uv" in _sb(proj)["excludedCommands"]
-    # uv upgraded past a fixed release → re-run self-heals the required entry.
-    from project_kit import permissions as perm
-
-    monkeypatch.setattr(perm, "_UV_KNOWN_FIXED_RELEASE", "0.10.0")
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")
+    # uv upgraded to or past the known-fixed release → re-run self-heals the
+    # required entry.
+    _force_uv(monkeypatch, platform="darwin", version=version)
     out = _run(proj, monkeypatch, "setup", "autonomy")
     assert "self-healed: `uv`" in out
     assert "uv" not in _sb(proj).get("excludedCommands", [])
@@ -2482,8 +2472,7 @@ def test_relocation_keeps_command_live_in_union_no_unexclude_window(tmp_path, mo
 def test_manual_exclusion_in_tracked_file_is_not_relocated(tmp_path, monkeypatch):
     # #275 safety criterion: an operator `_manual` carve-out in the tracked file is
     # NEVER relocated (provenance-scoped — only pkit-authored `_required` moves).
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")  # uv NOT required
-    monkeypatch.setattr("project_kit.permissions._UV_KNOWN_FIXED_RELEASE", "0.10.0")
+    _force_uv(monkeypatch, platform="darwin", version=_UV_FIXED)  # uv NOT required
     proj = _with_adapter(_setup(tmp_path))
     _seed_tracked_excl(proj, "gh", toolkit="_manual")  # operator hand-added, on macOS
 
@@ -2500,8 +2489,7 @@ def test_untagged_tracked_exclusion_is_left_untouched(tmp_path, monkeypatch):
     # required CANDIDATE command is left UNTOUCHED — we cannot positively confirm
     # pkit authored it (a pre-ADR-027 entry may be untagged). Don't move what you
     # didn't author.
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")  # uv NOT required
-    monkeypatch.setattr("project_kit.permissions._UV_KNOWN_FIXED_RELEASE", "0.10.0")
+    _force_uv(monkeypatch, platform="darwin", version=_UV_FIXED)  # uv NOT required
     proj = _with_adapter(_setup(tmp_path))
     _seed_tracked_excl(proj, "uv", toolkit=None)  # untagged candidate
 
@@ -2561,8 +2549,7 @@ def test_relocated_required_exclusion_self_heals_from_local_when_no_longer_requi
     assert "uv" in _sb_local(proj).get("excludedCommands", [])
 
     # Now make uv no-longer-required (fixed release) and re-run.
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")
-    monkeypatch.setattr("project_kit.permissions._UV_KNOWN_FIXED_RELEASE", "0.10.0")
+    _force_uv(monkeypatch, platform="darwin", version=_UV_FIXED)
     out = _run(proj, monkeypatch, "setup", "autonomy")
 
     # Self-heal REMOVED the relocated exclusion from the LOCAL file — the
@@ -2576,8 +2563,7 @@ def test_untagged_required_candidate_emits_advisory(tmp_path, monkeypatch):
     # #275 inform-me: an UNTAGGED required-candidate exclusion in the committed
     # settings.json is left untouched (can't confirm pkit authored it) but no
     # longer SILENTLY — a one-command-fix advisory appears in [3/4].
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")  # uv NOT required
-    monkeypatch.setattr("project_kit.permissions._UV_KNOWN_FIXED_RELEASE", "0.10.0")
+    _force_uv(monkeypatch, platform="darwin", version=_UV_FIXED)  # uv NOT required
     proj = _with_adapter(_setup(tmp_path))
     _seed_tracked_excl(proj, "uv", toolkit=None)  # untagged candidate
 
@@ -2592,8 +2578,7 @@ def test_untagged_required_candidate_emits_advisory(tmp_path, monkeypatch):
 def test_manual_candidate_exclusion_gets_no_advisory(tmp_path, monkeypatch):
     # #275: a `_manual` carve-out is a deliberate operator choice, not drift — it
     # gets NO advisory even though the command is a required candidate.
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")  # uv NOT required
-    monkeypatch.setattr("project_kit.permissions._UV_KNOWN_FIXED_RELEASE", "0.10.0")
+    _force_uv(monkeypatch, platform="darwin", version=_UV_FIXED)  # uv NOT required
     proj = _with_adapter(_setup(tmp_path))
     _seed_tracked_excl(proj, "gh", toolkit="_manual")  # operator carve-out
 
@@ -2606,8 +2591,7 @@ def test_manual_candidate_exclusion_gets_no_advisory(tmp_path, monkeypatch):
 def test_no_advisory_when_nothing_untagged(tmp_path, monkeypatch):
     # #275: with no untagged required-candidate drift in the committed file, the
     # advisory does NOT appear (no false-positive note).
-    _force_uv(monkeypatch, platform="darwin", version="0.10.0")  # uv NOT required
-    monkeypatch.setattr("project_kit.permissions._UV_KNOWN_FIXED_RELEASE", "0.10.0")
+    _force_uv(monkeypatch, platform="darwin", version=_UV_FIXED)  # uv NOT required
     proj = _with_adapter(_setup(tmp_path))
 
     out = _run(proj, monkeypatch, "setup", "autonomy")
