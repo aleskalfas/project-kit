@@ -1,0 +1,104 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# What every agent comes with, as a sum read left to right: pkit's agent, plus your paths,
+# gives the agent your AI tool gets. Each of the three is the component the content places,
+# its head over it in the strong type, so the three files stand as the parts of one sum; a
+# plus in the lane between the first two and an arrow in the lane before the last, both in
+# the secondary text, centred down on the files. Each file is as wide as its widest
+# line, and the two lanes share the rest of the row; under them, across the width, stands the component the content places.
+status: experimental
+about: >-
+  Three components in a row, each under its head in the strong type, a plus sign between
+  the first two and an arrow before the last, in the secondary text, centred on the row;
+  and under them, across the width, the component the content places there.
+
+fields:
+  type: object
+  required: [first, first-head, plus, plus-head, gives, gives-head]
+  properties:
+    first-head:
+      type: string
+      x-pkit-prose: true
+    first:
+      type: object
+      description: What pkit brings, as the component the content places.
+    plus-head:
+      type: string
+      x-pkit-prose: true
+    plus:
+      type: object
+      description: What you add to it, as the component the content places.
+    gives-head:
+      type: string
+      x-pkit-prose: true
+    gives:
+      type: object
+      description: What the two give, as the component the content places.
+    under:
+      type: object
+      description: What stands under the three, across the width, as the component the content places.
+
+values:
+  # Each file is as wide as its widest line, and the two lanes share what the row leaves.
+  first-w: "=first.width"
+  plus-w: "=plus.width"
+  gives-w: "=gives.width"
+  lane: "=(:width - first-w - plus-w - gives-w) / 2"
+  plus-x: "=first-w + lane"
+  gives-x: "=plus-x + plus-w + lane"
+  top: "=max(first-head.height, plus-head.height, gives-head.height) + @space.1"
+  tall: "=max(first.height, plus.height, gives.height)"
+  middle: "=top + tall / 2"
+
+parts:
+  first-head:
+    text: {content: first-head, style: type.strong, fill: text-primary}
+    width: "=first-w"
+  plus-head:
+    text: {content: plus-head, style: type.strong, fill: text-primary}
+    x: "=plus-x"
+    width: "=plus-w"
+  gives-head:
+    text: {content: gives-head, style: type.strong, fill: text-primary}
+    x: "=gives-x"
+    width: "=gives-w"
+  first:
+    slot: first
+    y: "=top"
+  plus:
+    slot: plus
+    x: "=plus-x"
+    y: "=top"
+  gives:
+    slot: gives
+    x: "=gives-x"
+    y: "=top"
+  # The plus: two short strokes crossed at the lane's middle, in the secondary text, as
+  # thick as the arrow beside it.
+  plus-across:
+    line: {stroke: text-secondary, stroke-width: "=@starter.connector"}
+    x1: "=first-w + lane / 2 - @space.2"
+    y1: "=middle"
+    x2: "=first-w + lane / 2 + @space.2"
+    y2: "=middle"
+  plus-down:
+    line: {stroke: text-secondary, stroke-width: "=@starter.connector"}
+    x1: "=first-w + lane / 2"
+    y1: "=middle - @space.2"
+    x2: "=first-w + lane / 2"
+    y2: "=middle + @space.2"
+  into:
+    line: {stroke: text-secondary, stroke-width: "=@starter.connector", marker-end: arrow}
+    x1: "=plus-x + plus-w + @space.2"
+    y1: "=middle"
+    x2: "=gives-x - @space.2"
+    y2: "=middle"
+  under:
+    when: under
+    slot: under
+    y: "=top + tall + min(under.height, @space.2 + @space.1)"
+    width: "=:width"
+
+preferred:
+  height: "=max(top + tall, under.bottom)"

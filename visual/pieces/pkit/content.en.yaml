@@ -304,6 +304,151 @@ slides:
     title: How the agent works
     summary: Procedures, roles, and what each agent may do.
 
+  # Where skills come from: the chain from a decision down to the file you get, read from
+  # its top down, each step with one example, decision records, the kind the next page
+  # walks, and why pkit has the step.
+  - id: skillsfrom
+    layout: slide
+    title: Where skills come from
+    lead: Each kind of file pkit's decisions define gets a skill for the choices, and a command for the exact part.
+    visual:
+      use: pkit-parts/chain
+      example-head: For example
+      why-head: Why pkit splits the work this way
+      steps:
+        - id: decision
+          head: The decision
+          text: defines a kind of file
+          example: [{text: "COR-006", style: strong}, " decision records"]
+          why: The reason lives in one place. The skill points to it and never copies it.
+        - id: skill
+          head: The skill
+          text: writes one as decided
+          example: [{text: decision-author, style: strong}]
+          why: A command cannot pick a name or write the body. Without a skill, agents skipped the writing rules.
+        - id: command
+          head: The command
+          text: creates the file
+          example: [{text: "$ ", style: prompt}, {text: "pkit new decision", style: command}]
+          why: An agent can miscount. A record written by hand once got a wrong number.
+        - id: file
+          head: What you get
+          text: a new file, ready to fill in
+          example: The next number, proposed until you accept it
+          why: Each file of a kind has one shape, whoever writes it.
+    limit: pkit's skills cover only pkit's own files. For work that keeps coming back in your project, you write your own.
+    documents: [.pkit/skills/README.md]
+
+  # One skill, step by step: decision-author's ten steps in two columns, the sixth, which
+  # runs the command, marked on the accent, and under them what the command prints.
+  - id: skills
+    layout: slide
+    title: One skill, step by step
+    lead: The agent follows the steps in order. At step 6 it runs the command, so the number and the layout are always right.
+    visual:
+      use: piece/checklist
+      head: "The skill decision-author: a new decision record"
+      first:
+        - {id: gates, number: "1", text: Check that its decisions are accepted}
+        - {id: kind, number: "2", text: Pick the kind of record}
+        - {id: rules, number: "3", text: Read the writing rules}
+        - {id: shape, number: "4", text: "Read the record's shape"}
+        - {id: name, number: "5", text: Pick a short name}
+        - {id: create, number: "6", text: Create the file, note: its command, mark: marked}
+      then:
+        - {id: body, number: "7", text: Write the body}
+        - {id: check, number: "8", text: Check it against the rules}
+        - {id: edits, number: "9", text: Name its edits to other records}
+        - {id: show, number: "10", text: Show you the draft}
+        - {id: commit, number: "11", text: "Commit, after you approve"}
+        - {id: accept, number: "12", text: "Have it accepted, then make its edits"}
+      under:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit new decision project test-coverage-floor", style: command}]
+    limit: "Nothing checks that an agent used the skill: the command creates the file either way."
+    documents: [.pkit/decisions/core/COR-005-bundle-pattern.md]
+
+  # Where agents come from: the same chain as where skills come from, from a decision down
+  # to what the agent catches, each step with one example, the critic, and why pkit has it.
+  - id: agentsfrom
+    layout: slide
+    title: Where agents come from
+    lead: "When the same kind of check keeps coming back, a decision names a role for it: one job, and only the tools it needs."
+    visual:
+      use: pkit-parts/chain
+      example-head: For example
+      why-head: Why pkit has agents
+      steps:
+        - id: decision
+          head: The decision
+          text: names a role
+          example: [{text: "COR-024", style: strong}, " a second opinion"]
+          why: A decision makes each check one role's job. By default, nobody watches the whole system.
+        - id: agent
+          head: The agent
+          text: does one job
+          example: [{text: critic, style: strong}]
+          why: The agent that writes agrees with itself. A second agent does not.
+        - id: limit
+          head: Its limit
+          text: only the tools it needs
+          example: Reads only
+          why: A reviewer that cannot edit stays independent.
+        - id: catches
+          head: What it catches
+          text: so you do not have to
+          example: "A draft's gaps, before you read it"
+          why: "Caught here, a mistake costs an agent's time, not yours."
+    limit: "The AI tool enforces an agent's tools. Which files it may change is a rule it follows, not a lock."
+    documents: [.pkit/agents/README.md]
+
+  # One piece of work, and who sees it: the stops from the draft to the merge, left to
+  # right, each with what it does and, at its foot, what it may do; yours takes your concept.
+  - id: agents
+    layout: slide
+    title: One piece of work, and who sees it
+    lead: "Each role sees the work at its own moment: the critic before you, the reviewers on the change."
+    visual:
+      use: piece/stops
+      stops:
+        - {id: writer, head: The agent you talk to, text: Writes the draft., limit: the tools you allow}
+        - {id: critic, head: Critic, text: Opposes the draft before you see it., limit: reads only, after: next}
+        - {id: architect, head: Architect, text: "When the draft touches the whole system, checks that it fits.", limit: edits only architecture docs, after: next}
+        - {id: you, head: You, text: Decide., concept: pkit/yours, fill: tint, bar: left, after: next}
+        - {id: reviewers, head: Three reviewers, text: "Check the change: its writing, its conventions, its rules.", limit: never edit what they check, after: next}
+    limit: Every review round costs several agent runs.
+    documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
+
+  # What every agent comes with: pkit's agent plus your paths gives the agent your AI tool
+  # gets, the placeholder pkit's and the path yours, each by its concept's sign; under
+  # them, the three ties pkit keeps.
+  - id: agentswired
+    layout: slide
+    title: What every agent comes with
+    lead: Each agent arrives tied to its decisions and pointed at your folders. pkit fills in your paths and checks every tie.
+    visual:
+      use: piece/sum
+      first-head: pkit's agent
+      first:
+        use: starter/code
+        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit/core}, "]"]
+      plus-head: Your paths
+      plus:
+        use: starter/code
+        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit/yours}]
+      gives-head: The agent your AI tool gets
+      gives:
+        use: starter/code
+        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit/yours}, "]"]
+      under:
+        use: starter/card
+        text: [
+          {text: "Its decisions: ", style: strong}, "its first lines name the decisions it follows and the documents it reads.\n",
+          {text: "Checked: ", style: strong}, "pkit validate checks every name, and that no two agents own the same file.\n",
+          {text: "Kept current: ", style: strong}, "each upgrade deploys it again, with your paths."]
+    limit: "You never edit pkit's agents. For a different role, you write your own in .pkit/agents/project/."
+    documents: [.pkit/decisions/core/COR-013-agent-architecture.md]
+
   - id: permissions
     layout: slide
     title: Where permissions come from
@@ -345,3 +490,26 @@ slides:
     # The caution about where a deny stops holding stands in the footer, the slide's line
     # for what lies beside its point, so the lanes keep the room their kinds' names take.
     footer: A deny stops the forms of a command pkit can tell. A command hidden behind another can slip past.
+
+  # Permissions on day one: what a fresh install writes into your AI tool's settings, and
+  # what pkit says of it, side by side; under them, the tip for agents left unwatched, its
+  # command named in its sentence.
+  - id: permday1
+    layout: slide
+    title: Permissions on day one
+    lead: A fresh install refuses destructive commands and allows routine ones, so the prompts you still see are worth reading.
+    visual:
+      use: piece/beside
+      left:
+        use: starter/code
+        text: [{text: "# .claude/settings.json, after install\n", style: comment}, "\"deny\": [\"Bash(rm -rf:*)\", \"Bash(sudo:*)\",\n  \"Bash(git push --force:*)\", …],\n\"allow\": [\"Bash(git:*)\", \"Bash(pkit:*)\", …]"]
+      right:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit permissions explain\n", style: command}, "deny  destructive-fs        guardrail\ndeny  privilege-escalation  guardrail\ndeny  vcs-history-rewrite   guardrail"]
+      under:
+        use: pkit-parts/callout
+        concept: pkit/tip
+        head: Agents working with nobody watching?
+        text: pkit permissions setup autonomy adds a profile, the hook and the OS sandbox, except on macOS, and checks the result.
+    limit: "Without the hook, a rule for one agent is not applied: the settings bind every agent alike."
+    documents: [.pkit/permissions/README.md]

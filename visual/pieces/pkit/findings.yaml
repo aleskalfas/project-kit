@@ -8,10 +8,14 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 5fd32ff33347525362df1dd5403b5ee032e9dd6a7a834f7945e2f77a7bc1130e
+  value: b329be9fa6805a82a4e13c13eea299fa59ce676a02dc97899d4b99524bde3c89
   inputs:
+    - file: components/beside.yaml
+      sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
     - file: components/board.yaml
       sha256: 58eb6634e83cbb5a231a0b00faa1e738201d8e23a7ff4c592669e9880708c4bb
+    - file: components/checklist.yaml
+      sha256: a106810f5c75db0af019bbb2049ec327e96d5400f9a730fb86bbf4d25fb987d8
     - file: components/flow.yaml
       sha256: 6406ece8c205f7746653e3a2c091f53c7c57fae4e42895631acd6a7939fafe35
     - file: components/governance.yaml
@@ -24,12 +28,20 @@ key:
       sha256: a78457e9d6ec23c1277ba79d14440ec898105c5413d4bdc543475a31928ded18
     - file: components/state.yaml
       sha256: 1860d90fb3fb246bda473db29516164004039bf60ec05aeee9b0fbc82c2fd0d2
+    - file: components/step.yaml
+      sha256: ad049702e7618d734657279eab93318be48d435fd8a68855a328f5abaa8c622f
+    - file: components/stop.yaml
+      sha256: ebcf8f57ac86381a6834e3b3460a5b25e28f99e91f193df65e7f9511b8308d7c
+    - file: components/stops.yaml
+      sha256: f46a6dd7a536062b0bd449d8a67b5e9970de3b82ca37e8ac49604e30909c93d7
+    - file: components/sum.yaml
+      sha256: 6a8056c141a7cf6a91393766d0d17976c743d569cbd77e6471bcd4bed65bb375
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
-      sha256: 11f62a9af0ce89b185f020a31ce573956312f55ca05d9dbf57d3d68367eb0d50
+      sha256: 9aac5d60d5eaa53372fcfe1eb483a0f8875f9190eb87537714f20825f66c0029
     - file: content.en.yaml
-      sha256: b65475c7dec04269ba34b9d4cc30430f7f8a2b4464e3a56fba5a4b4a6258536a
+      sha256: 5538fb65b6f8f1cbfc83607552f417c89ef465a0f089b2b9d82810b503f7c99e
     - file: piece.yaml
       sha256: c165454b6cdc6d19c5bf14071ff0b3b2c559a0039e24c77e151e4a75d8cbad09
     - library: foundations
@@ -68,6 +80,14 @@ key:
       version: 1.0.0
       path: components/capability.yaml
       sha256: b7750bc2978c73e30d7f51683cb6c2c5f6463ab791220a0d007d7d2a7e920a57
+    - library: pkit-parts
+      version: 1.0.0
+      path: components/chain.yaml
+      sha256: 1aac7ee92c1bce7c0baec7a5eccb9d2d6793d501c42ce2cad1b69dbc4cae5fa0
+    - library: pkit-parts
+      version: 1.0.0
+      path: components/link.yaml
+      sha256: 7e4ad21af10b7b73214e2f667063fd567fbc4b1fd04f5515ea2e2a7223d303cf
     - library: pkit-parts
       version: 1.0.0
       path: components/part.yaml
@@ -287,6 +307,105 @@ findings:
     where: deck
   - code: near-alignment
     level: attention
+    message: "the gaps down in `deck/slides[agents]` nearly agree: 32 px, between `deck/slides[agents]/lead` and `deck/slides[agents]/visual`, between `deck/slides[agents]/visual` and `deck/slides[agents]/limit-bar` and between `deck/slides[agents]/limit` and `deck/slides[agents]/number`; and 33.5 px, between `deck/slides[agents]/limit-bar` and `deck/slides[agents]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[agents]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/stops`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[agents]/visual
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[architect]` and `deck/slides[agents]/visual/stops[you]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[architect]/head` and `deck/slides[agents]/visual/stops[you]/bar`, their tops 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[architect]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[architect]` and `deck/slides[agents]/visual/stops[you]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[architect]/limit` and `deck/slides[agents]/visual/stops[you]/bar`, their bottoms 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[architect]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[critic]` and `deck/slides[agents]/visual/stops[you]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[critic]/head` and `deck/slides[agents]/visual/stops[you]/bar`, their tops 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[critic]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[critic]` and `deck/slides[agents]/visual/stops[you]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[critic]/limit` and `deck/slides[agents]/visual/stops[you]/bar`, their bottoms 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[critic]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/stop`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[writer]
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[writer]` and `deck/slides[agents]/visual/stops[you]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[writer]/head` and `deck/slides[agents]/visual/stops[you]/bar`, their tops 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[writer]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[writer]` and `deck/slides[agents]/visual/stops[you]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[writer]/limit` and `deck/slides[agents]/visual/stops[you]/bar`, their bottoms 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[writer]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[you]` and `deck/slides[agents]/visual/stops[reviewers]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[you]/bar` and `deck/slides[agents]/visual/stops[reviewers]/head`, their tops 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[you]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[agents]/visual/stops[you]` and `deck/slides[agents]/visual/stops[reviewers]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[agents]/visual/stops[you]/bar` and `deck/slides[agents]/visual/stops[reviewers]/limit`, their bottoms 3 px apart"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[you]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment
+    level: attention
+    message: "`deck/slides[agents]/visual/stops[you]/bar` and `deck/slides[agents]/visual/stops[you]/head` nearly line up down: their tops lie 3 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[agents]/visual/stops[you]/bar
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[agentsfrom]` nearly agree: 32 px, between `deck/slides[agentsfrom]/lead` and `deck/slides[agentsfrom]/visual`, between `deck/slides[agentsfrom]/visual` and `deck/slides[agentsfrom]/limit-bar` and between `deck/slides[agentsfrom]/limit` and `deck/slides[agentsfrom]/number`; and 33.5 px, between `deck/slides[agentsfrom]/limit-bar` and `deck/slides[agentsfrom]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[agentsfrom]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[agentswired]` nearly agree: 32 px, between `deck/slides[agentswired]/lead` and `deck/slides[agentswired]/visual`, between `deck/slides[agentswired]/visual` and `deck/slides[agentswired]/limit-bar` and between `deck/slides[agentswired]/limit` and `deck/slides[agentswired]/number`; and 33.5 px, between `deck/slides[agentswired]/limit-bar` and `deck/slides[agentswired]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[agentswired]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/sum`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[agentswired]/visual
+  - code: near-alignment
+    level: attention
     message: "the gaps down in `deck/slides[decisions]` nearly agree: 32 px, between `deck/slides[decisions]/lead` and `deck/slides[decisions]/visual`, between `deck/slides[decisions]/visual` and `deck/slides[decisions]/limit-bar` and between `deck/slides[decisions]/limit` and `deck/slides[decisions]/number`; and 33.5 px, between `deck/slides[decisions]/limit-bar` and `deck/slides[decisions]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
     file: piece.yaml
     where: deck/slides[decisions]
@@ -410,6 +529,25 @@ findings:
     message: 'the piece uses `pkit-parts/part`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[part-glance]
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[permday1]` nearly agree: 32 px, between `deck/slides[permday1]/lead` and `deck/slides[permday1]/visual`, between `deck/slides[permday1]/visual` and `deck/slides[permday1]/limit-bar` and between `deck/slides[permday1]/limit` and `deck/slides[permday1]/number`; and 33.5 px, between `deck/slides[permday1]/limit-bar` and `deck/slides[permday1]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[permday1]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/beside`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[permday1]/visual
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[permday1]/visual` and `deck/slides[permday1]/limit`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[permday1]/visual/under/sign` and `deck/slides[permday1]/limit`, their left edges 2 px apart; `deck/slides[permday1]/visual/under/text` and `deck/slides[permday1]/limit`, their left edges 2 px apart"
+    file: piece.yaml
+    where: deck/slides[permday1]/visual
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `project-kit/permission-gate`, which is experimental: its library may still change it in any release'
@@ -560,6 +698,40 @@ findings:
     message: 'the piece uses `piece/rung`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[sessions]/visual/panels[chain]/levels[record]
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[skills]` nearly agree: 32 px, between `deck/slides[skills]/lead` and `deck/slides[skills]/visual`, between `deck/slides[skills]/visual` and `deck/slides[skills]/limit-bar` and between `deck/slides[skills]/limit` and `deck/slides[skills]/number`; and 33.5 px, between `deck/slides[skills]/limit-bar` and `deck/slides[skills]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[skills]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/checklist`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[skills]/visual
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `piece/step`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[skills]/visual/first[gates]
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[skillsfrom]` nearly agree: 32 px, between `deck/slides[skillsfrom]/lead` and `deck/slides[skillsfrom]/visual`, between `deck/slides[skillsfrom]/visual` and `deck/slides[skillsfrom]/limit-bar` and between `deck/slides[skillsfrom]/limit` and `deck/slides[skillsfrom]/number`; and 33.5 px, between `deck/slides[skillsfrom]/limit-bar` and `deck/slides[skillsfrom]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[skillsfrom]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/chain`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[skillsfrom]/visual
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/link`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[skillsfrom]/visual/steps[decision]
   - code: near-alignment-between-groups
     level: attention
     message: "at `deck/slides[why]/background` and `deck/slides[why]/visual`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[why]/background` holds `deck/slides[why]/visual/pairs[conventions]/part` with insets down of 342 px at the top and 345 px at the bottom, 3 px apart"

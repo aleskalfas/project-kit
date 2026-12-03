@@ -1,0 +1,96 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One stop of a piece of work on the page of who sees it: who sees the work there, in the
+# strong type, what they do with it, and, at the box's foot, what they may do, the role's
+# limit, in the secondary text, so the limits of every stop end on one line across the
+# row. A stop that names a concept, as yours does, stands on its family's fill
+# with a bar down its left edge and its sign at the end of its head's row, as your step
+# stands on the page of a decision found later. Where it has a stop before it, an arrow in
+# the lane before it says the work comes from there.
+status: experimental
+about: >-
+  A stop as a box with rounded corners: its head in the strong type, what it does in the
+  body type, and at its foot its limit in the secondary text; on the
+  surface, or, where it names a concept, on its family's fill, with a bar of the family's
+  line down its left edge and the concept's sign at the end of its head's row, its words in
+  the family's text; and, where the content says it follows another, an arrow in the lane
+  before it.
+
+options:
+  after: [first, next]
+  fill: [plain, tint]
+  bar: [none, left]
+
+fields:
+  type: object
+  required: [head, text]
+  properties:
+    head:
+      type: string
+      description: Who sees the work at this stop.
+      x-pkit-prose: true
+    text:
+      type: string
+      description: What they do with it.
+      x-pkit-prose: true
+    limit:
+      type: string
+      description: What they may do, the role's limit, in a few words.
+      x-pkit-prose: true
+
+colour: neutral
+
+values:
+  lane: "=@space.4"
+  inset: "=@space.2 + @space.1"
+
+parts:
+  arrow:
+    when: {after: [next]}
+    line:
+      stroke: text-secondary
+      stroke-width: "=@starter.connector"
+      marker-end: arrow
+    x1: "=@space.1 - lane"
+    y1: "=head.middle"
+    x2: "=@space.1 - @space.2"
+    y2: "=head.middle"
+  box:
+    box: {fill: {by: fill, plain: surface, tint: ":colour.fill"}, rx: "=@starter.corner"}
+    width: "=:width"
+    height: "=:height"
+  bar:
+    when: {bar: [left]}
+    box: {fill: ":colour.line", rx: "=@starter.bar / 2"}
+    y: "=@starter.corner - @starter.bar / 2"
+    width: "=@starter.bar"
+    height: "=:height - 2 * @starter.corner + @starter.bar"
+  sign:
+    sign: {fill: ":colour.text"}
+    x: "=:width - inset - sign.width"
+    y: "=head.y + (head.height - sign.height) / 2"
+    width: "=@starter.sign"
+    height: "=@starter.sign"
+  head:
+    lies-over: [box]
+    text: {content: head, style: type.strong, fill: {by: fill, plain: text-primary, tint: ":colour.text"}}
+    x: "=inset"
+    y: "=inset"
+    width: "=:width - 2 * inset - sign.width - min(sign.width, @space.2)"
+  text:
+    lies-over: [box]
+    text: {content: text, style: type.body, fill: {by: fill, plain: text-primary, tint: ":colour.text"}}
+    x: "=inset"
+    y: "=head.bottom + @space.1"
+    width: "=:width - 2 * inset"
+  limit:
+    when: limit
+    lies-over: [box]
+    text: {content: limit, style: type.body, fill: text-secondary}
+    x: "=inset"
+    y: "=:height - inset - limit.height"
+    width: "=:width - 2 * inset"
+
+preferred:
+  height: "=text.bottom + min(limit.height, @space.1) / @space.1 * (@space.3 + @space.2) + limit.height + inset"

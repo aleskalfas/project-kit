@@ -296,6 +296,139 @@ slides:
     title: Jak agent pracuje
     summary: Postupy, role a co smí každý agent.
 
+  - id: skillsfrom
+    layout: slide
+    title: Odkud se berou skilly
+    lead: Z rozhodnutí pkitu, která zavádějí druhy souborů. Co vyžaduje úsudek, řeší skill. Co musí být přesné, udělá příkaz.
+    visual:
+      use: pkit-parts/chain
+      example-head: Například
+      why-head: Proč pkit práci takhle dělí
+      steps:
+        - id: decision
+          head: Rozhodnutí
+          text: zavede druh souboru
+          example: [{text: "COR-006", style: strong}, " záznamy o rozhodnutí"]
+          why: Důvod je zapsaný na jednom místě. Skill na něj odkazuje a nikdy ho nekopíruje.
+        - id: skill
+          head: Skill
+          text: píše podle rozhodnutí
+          example: [{text: decision-author, style: strong}]
+          why: Příkaz nevybere název ani nenapíše obsah. Bez skillu agenti pravidla psaní vynechávali.
+        - id: command
+          head: Příkaz
+          text: vytvoří soubor
+          example: [{text: "$ ", style: prompt}, {text: "pkit new decision", style: command}]
+          why: Agent se může přepočítat. Záznam psaný ručně jednou dostal špatné číslo.
+        - id: file
+          head: Co dostanete
+          text: nový soubor k vyplnění
+          example: Záznam s dalším číslem čeká, až ho schválíte
+          why: Každý soubor daného druhu má jeden tvar, ať ho píše kdokoli.
+    limit: Skilly pkitu pokrývají jen jeho vlastní soubory. Na práci, která se ve vašem projektu opakuje, si napíšete vlastní.
+    documents: [.pkit/skills/README.md]
+
+  - id: skills
+    layout: slide
+    title: Skill krok za krokem
+    lead: Agent prochází kroky popořadě. V kroku 6 spustí příkaz, takže číslo i struktura souboru vždycky sedí.
+    visual:
+      use: piece/checklist
+      head: "Skill decision-author: nový záznam o rozhodnutí"
+      first:
+        - {id: gates, number: "1", text: "Ověřit, že jeho rozhodnutí jsou schválená"}
+        - {id: kind, number: "2", text: Vybrat druh záznamu}
+        - {id: rules, number: "3", text: Přečíst pravidla psaní}
+        - {id: shape, number: "4", text: Přečíst strukturu záznamu}
+        - {id: name, number: "5", text: Vybrat krátký název}
+        - {id: create, number: "6", text: Vytvořit soubor, note: jeho příkaz, mark: marked}
+      then:
+        - {id: body, number: "7", text: Napsat obsah}
+        - {id: check, number: "8", text: Zkontrolovat podle pravidel}
+        - {id: edits, number: "9", text: Pojmenovat úpravy dalších záznamů}
+        - {id: show, number: "10", text: Ukázat vám návrh}
+        - {id: commit, number: "11", text: "Commitnout, až ho schválíte"}
+        - {id: accept, number: "12", text: "Nechat ho schválit, pak provést úpravy"}
+      under:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit new decision project test-coverage-floor", style: command}]
+    limit: Nic nekontroluje, jestli agent skill použil. Příkaz vytvoří soubor i bez skillu.
+    documents: [.pkit/decisions/core/COR-005-bundle-pattern.md]
+
+  - id: agentsfrom
+    layout: slide
+    title: Odkud se berou agenti
+    lead: Když se stejná kontrola pořád vrací, rozhodnutí z ní udělá roli. Ta má jednu práci a jen nástroje, které potřebuje.
+    visual:
+      use: pkit-parts/chain
+      example-head: Například
+      why-head: Proč má pkit agenty
+      steps:
+        - id: decision
+          head: Rozhodnutí
+          text: zavede roli
+          example: [{text: "COR-024", style: strong}, " druhý názor"]
+          why: Rozhodnutí z každé kontroly udělá práci jedné role. Jinak celý systém nikdo nehlídá.
+        - id: agent
+          head: Agent
+          text: má jeden úkol
+          example: [{text: critic, style: strong}]
+          why: Agent, který píše, souhlasí sám se sebou. Druhý agent ne.
+        - id: limit
+          head: Jeho meze
+          text: jen potřebné nástroje
+          example: Jen čte
+          why: Reviewer, který nemůže upravovat, zůstává nezávislý.
+        - id: catches
+          head: Co zachytí
+          text: abyste nemuseli vy
+          example: Díry v návrhu, než ho přečtete
+          why: Chyba zachycená tady stojí čas agenta, ne váš.
+    limit: Které nástroje agent smí, hlídá AI nástroj. Které soubory smí měnit, je jen pravidlo, které dodržuje. Zámek to není.
+    documents: [.pkit/agents/README.md]
+
+  - id: agents
+    layout: slide
+    title: Kdo práci uvidí a kdy
+    lead: Každá role ji vidí ve svou chvíli. Critic vidí návrh dřív než vy. Revieweři kontrolují až hotovou změnu.
+    visual:
+      use: piece/stops
+      stops:
+        - {id: writer, head: "Agent, se kterým mluvíte", text: Napíše návrh., limit: povolené nástroje}
+        - {id: critic, head: Critic, text: "Oponuje návrhu, než ho uvidíte.", limit: jen čte, after: next}
+        - {id: architect, head: Architect, text: "Když se návrh týká celého systému, ověří, že do něj zapadá.", limit: mění jen dokumenty architektury, after: next}
+        - {id: you, head: Vy, text: Rozhodnete., concept: pkit/yours, fill: tint, bar: left, after: next}
+        - {id: reviewers, head: Tři revieweři, text: "Kontrolují změnu: její text, konvence a pravidla.", limit: "nikdy nemění, co kontrolují", after: next}
+    limit: Každé kolo review stojí několik běhů agentů.
+    documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
+
+  - id: agentswired
+    layout: slide
+    title: S čím přichází každý agent
+    lead: S vazbami na svá rozhodnutí a s cestami do vašich složek. Cesty doplní pkit sám a každou vazbu zkontroluje.
+    visual:
+      use: piece/sum
+      first-head: Agent pkitu
+      first:
+        use: starter/code
+        text: [{text: "# …/core/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "<adr-records>", concept: pkit/core}, "]"]
+      plus-head: Vaše cesty
+      plus:
+        use: starter/code
+        text: [{text: "# …/overlay.yaml\n", style: comment}, "adr-records:\n  - ", {text: "…/decisions/", concept: pkit/yours}]
+      gives-head: Co dostane váš AI nástroj
+      gives:
+        use: starter/code
+        text: [{text: "# .claude/…/architect.md\n", style: comment}, "gates: [COR-024, …]\nowns: […, ", {text: "…/decisions/", concept: pkit/yours}, "]"]
+      under:
+        use: starter/card
+        text: [
+          {text: "Jeho rozhodnutí: ", style: strong}, "v prvních řádcích jmenuje rozhodnutí, kterými se řídí, a dokumenty, které čte.\n",
+          {text: "Ověřeno: ", style: strong}, "pkit validate ověří každé jméno i to, že dva agenti nevlastní stejný soubor.\n",
+          {text: "Vždy aktuální: ", style: strong}, "každý upgrade agenta nasadí znovu, s vašimi cestami."]
+    limit: Agenty pkitu nikdy neupravujete. Na jinou roli si napíšete vlastního agenta do .pkit/agents/project/.
+    documents: [.pkit/decisions/core/COR-013-agent-architecture.md]
+
   - id: permissions
     layout: slide
     title: Odkud se berou oprávnění
@@ -331,3 +464,23 @@ slides:
           tries: [{text: "gh issue edit …", style: code}]
           call: [{text: "Odmítnuto\n", style: result}, "použije ověřující příkaz pkitu"]
     footer: Zákaz zastaví jen ty podoby příkazu, které pkit pozná. Příkaz schovaný za jiným může proklouznout.
+
+  - id: permday1
+    layout: slide
+    title: Oprávnění od prvního dne
+    lead: Čistá instalace odmítá destruktivní příkazy a povoluje běžné. Zbylé dotazy na povolení proto stojí za přečtení.
+    visual:
+      use: piece/beside
+      left:
+        use: starter/code
+        text: [{text: "# .claude/settings.json, po instalaci\n", style: comment}, "\"deny\": [\"Bash(rm -rf:*)\", \"Bash(sudo:*)\",\n  \"Bash(git push --force:*)\", …],\n\"allow\": [\"Bash(git:*)\", \"Bash(pkit:*)\", …]"]
+      right:
+        use: starter/code
+        text: [{text: "$ ", style: prompt}, {text: "pkit permissions explain\n", style: command}, "deny  destructive-fs        guardrail\ndeny  privilege-escalation  guardrail\ndeny  vcs-history-rewrite   guardrail"]
+      under:
+        use: pkit-parts/callout
+        concept: pkit/tip
+        head: Agenti bez dozoru?
+        text: pkit permissions setup autonomy přidá profil, hook a sandbox OS (kromě macOS) a výsledek ověří.
+    limit: Bez hooku nejde pravidlo uplatnit jen na jednoho agenta. Nastavení platí pro všechny agenty stejně.
+    documents: [.pkit/permissions/README.md]
