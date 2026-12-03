@@ -1,61 +1,63 @@
 ---
 id: DEC-009
-title: The general page of good practice blocks on structure that compounds, and on every Security line
+title: Code's structure is held by the floor's measures, by reviews that point at a fault, and by no change adding to code that does several jobs
 status: proposed
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** six structural lines of the general page of good practice become blocking, because badly organised code builds up one change at a time and no later change repairs it. A reviewer blocks on one only by naming what it sees. Every Security line blocks too, as the security-reviewer judges. Say a change adds a CSV export to a module that loads orders: the reviewer names the two jobs and blocks, and the export moves into a module of its own.
+**In plain terms:** badly organised code builds up one change at a time. So the floor's tools refuse what they can measure, a reviewer blocks only where it can point at the fault, and work added to code already doing several jobs goes in a place of its own. Say a module loads orders and prints reports, and a change adds a CSV export to it: the reviewer names the export as one more job, and it moves into a module of its own. A fix to the loading code there passes.
 
 ## Context
 
-[software-engineering:DEC-007-page-of-good-practice] point 1 marks a line blocking only where its break is objective on a diff, naming whether a function does one job as advisory, and [software-engineering:DEC-002-code-review-panel] point 3 blocks only on objective failures. project-kit#2658's readings found files of thousands of lines doing many jobs and helpers copied between scripts, built up one diff at a time and never repaired by a later one.
+[software-engineering:DEC-002-code-review-panel] point 3 blocks only on objective failures, and [software-engineering:DEC-007-page-of-good-practice] point 1 and [software-engineering:DEC-008-senior-engineer-method] points 4 and 5 keep the general page's structural lines advisory and its Security section unmarked. project-kit#2658's readings found files of 2,000 to 5,600 lines doing many jobs, and helpers copied between scripts, each built up one diff at a time.
 
 ## Decision
 
-**The general page of good practice marks `[block]` six of its structural lines and every Security line, and a reviewer blocks on a structural line only by naming the job, the cycle, the reason or the copy it sees on the diff.**
+**Code's structure is held in three layers: the floor refuses what a tool can measure; a review blocks on a structural line only where it names the second job or the second copy it sees, and every Security line is marked `[block]`; and work added to a function, module or file already doing several jobs goes in a place of its own.**
 
-### 1. Six structural lines block
+### 1. The floor refuses what a tool can measure
 
-Each blocks on what the change owns, adds or grows (DEC-002 point 3):
+- **A file over its limit never grows:** a change shrinks it or leaves it. [software-engineering:DEC-005-floor-of-checks] point 7 already holds this.
+- **Duplicated blocks of code are refused.** A duplicate-code check joins the floor (refinement of DEC-005 point 1), each language's capability deciding its tool and the smallest block it counts.
+- **Import cycles are refused** through the dependency contracts that project-kit#3747's record decides. That issue is open.
+- **Unused code** stays with the floor's existing checks.
 
-- **One job:** a function or module the change adds or grows with a second job; the block names both.
-- **A file split by its jobs as it grows:** a file the change grows that holds jobs the reviewer can name apart; the block names them, and the change moves the job it grows into a file of its own.
-- **Dependencies toward the more stable code, with no cycles:** an import the change adds that closes a cycle, or makes the more depended-on of two modules depend on the other; the block names the import and the cycle or the modules.
-- **Code that changes for one reason lives together, for different reasons apart:** code the change adds to a module for a reason of change the reviewer can name apart from the module's own, or spreads so one change for one reason must edit several modules; the block names the reasons.
-- **Code that must change together has one home:** a second copy the change adds of a rule, a format or a calculation that must change with the first for one reason; the block names both copies and the reason. Code that only looks alike, whose copies would change for different reasons, breaks nothing.
-- **Code a change leaves unused is removed:** a function, class or setting left with no caller, or a branch no path reaches; the block names it.
+### 2. A review blocks only on what it can point at
 
-A finding that names none of these is advisory, and the page's other advisory lines stay advisory.
+The general page marks these `[block]`:
 
-### 2. Every Security line blocks
+- **One job.** A function, module or file does one job, with one reason to change. A block names the second job, or the "and" the thing's name would need.
+- **One home.** Logic that must change together has one home: no function is copied whole into another module, and no rule, format or calculation is written twice where both copies must change for one reason. A block names both copies and the reason, and code that only looks alike breaks nothing. This line replaces the page's line on a copied function.
+- **Every Security line,** so the page shows which lines block. The mark changes no threshold: the security-reviewer's definition still decides which break blocks, and the `code-reviewer` leaves the section to that reviewer.
 
-Each line of the Security section is marked `[block]`, and the section opens: a break blocks when it is a real vulnerability in the change, as the security-reviewer judges. The `code-reviewer` still leaves the section to the security-reviewer, so one defect draws one block. The marks add no block that reviewer's remit did not give (DEC-002 points 1 and 3), and rest on that remit, not on evidence.
+A finding on a structural `[block]` line that names no job or copy is advisory. The page's other lines stay advisory, dependency direction until its tool holds it. A line enters as blocking only on evidence, and only where a reviewer can point at its break on the diff.
 
-### 3. A blocking line may be a structural judgement
+### 3. No change makes it worse
 
-A page's line is blocking where its break is objective on a diff, or where it asks a structural judgement and evidence shows its fault compounds, change by change, with no later change repairing it. Such a line says what a reviewer names to block, and enters only on evidence.
+A change that adds work to a function, module or file already doing several jobs puts the new work in a place of its own. A change that only fixes or edits work already there passes. This extends DEC-002 point 3's list of what a change owns with the job it adds. The jobs already there stay pre-existing, and advisory.
+
+### 4. A design approved before the code
+
+Where code follows a design the design reviewer approved under project-kit#3711, and the `code-reviewer` would block the same layout on a line of point 2, the finding is `[person]`: it withholds no approval, and the person who authorises the merge decides.
 
 ## Rationale
 
-**Why block on structure.** An advisory finding is answered in the pull request, and the next change builds on the code as it landed, following its patterns where no blocking line forbids them ([software-engineering:DEC-008-senior-engineer-method] point 3). The diff that adds the second job is the cheapest place to stop it.
+**Why three layers.** A measure cannot be argued away, so the floor carries what it can measure of project-kit#2658's faults. The third layer stops drift at the diff that adds to it, without asking that diff to repair what it found.
 
-**Why a block names what it sees.** DEC-002 keeps blocks objective so that a veto on taste does not train the bypass reflex. A named job, cycle or copy can be checked and argued, and taste stays advisory.
+**Why a judgement may block.** DEC-002 point 3 blocks only on objective failures, so that a veto on taste does not train the bypass reflex. Whether code does a second job remains a judgement, and this record overturns that point in part. Its anchor is the job the reviewer names, which the author can dispute and the person settle through the per-reviewer override. The first layer holds the bypass risk: sizes and copies are the floor's, so review blocks on structure in fewer places, and only by naming.
 
-**Why these six.** They guard against the drift project-kit#2658 found: many jobs in one place, one rule kept in many. A line such as composition over inheritance bears on one site, which a later change can mend where it stands.
+**Why fold the lines.** One reason to change and one job are one fault, as are a copied function and logic with two homes, and two lines would block each twice.
 
 ### Alternatives considered
 
-- **Keep structure advisory and review designs before code** (project-kit#3711). Not taken alone: drift enters through diffs no design showed.
+- **Six structural lines blocking by judgement,** adding splitting a file, cohesion, dependency direction and unused code. Rejected: such blocks can be argued away, several need the whole repository rather than the diff, cohesion and one job block one fault twice, and unused code is the floor's.
+- **Structure advisory, with designs reviewed before code** (project-kit#3711). Not taken alone: drift enters through diffs no design showed.
 
 ## Implications
 
-- **Edits to accepted records,** made in this change once a person accepts this record, their words shown first (COR-066 point 5):
-  - **DEC-007:** a *Partially superseded by DEC-009* line. Point 1: a line blocks where its break is objective on a diff or is point 3's structural judgement; its advisory example becomes reaching an object through another's parts; Security lines are marked `[block]` under point 2's opening, resting on the security-reviewer's remit. Point 2: a function or module doing several jobs, a helper copied and a file split only at its limit are blocking faults.
-  - **DEC-008:** a *Partially superseded by DEC-009* line. Point 4: Security lines marked `[block]`, opening as point 2 says. Point 5: established practice enters advisory and blocks only on evidence.
-  - **DEC-002 point 3:** an objective failure includes a break of a page's `[block]` line, a structural one where the reviewer names what point 1 asks (refinement per DEC-009).
-- **The general page, its changeset and the software-engineering README:** the six lines and the Security lines marked `[block]`, the file-split and one-home lines reworded, the Security opening, and the `code-reviewer`'s row blocking on a page's `[block]` line.
-- **The `code-reviewer`'s definition:** the Task that points its lens to the pages (DEC-008) has it block on a structural line only where it names what point 1 asks.
-- **project-kit#3711** keeps when a design is reviewed and its workflow; which structure lines block is decided here.
+- **Edits to accepted records,** made in this change once a person accepts this record, their words shown first (COR-066 point 5): a *Partially superseded by DEC-009* line on DEC-002, DEC-007 and DEC-008; in DEC-002 point 3, what a change owns gains the job it adds; in DEC-005 point 1 and its summary, the duplicate-code check joins the floor.
+- **The general page, its changeset and the README** take points 2 and 3, the changeset saying the review gate gets stricter for adopters.
+- **Tasks the coordinator files under project-kit#3628,** each citing this record: software-engineering-python's record of its duplicate-code check; that check's build in the Python bundle; and the floor's import-cycle check, built on project-kit#3747's record. The Task that points the `code-reviewer`'s lens to the pages takes points 2 to 4.
+- **project-kit#3711's record** brings point 4's case to project-management DEC-028's `[person]` tag, which cites only an accepted rule today.
 - **No migration:** no file a project owns changes.
