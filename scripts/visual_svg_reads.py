@@ -797,7 +797,7 @@ def _where(missed: Sequence[tuple[Drawn, Loss]]) -> str:
 def importable(folder: Path) -> None:
     """Put `folder` on the import path, once."""
     if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
+        sys.path.insert(0, str(folder))  # noqa: TID251  # the probe runs by path and imports the repository's scripts as a package
 
 
 def ems_of(args: argparse.Namespace) -> tuple[float, ...]:

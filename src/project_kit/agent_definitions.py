@@ -142,7 +142,7 @@ def _load(
     shown = path.as_posix() if release is not None else (Path(".pkit") / module).as_posix()
     if not path.is_file():
         raise Unreachable(f"{shown} is not there; {_fix(target_root, release)}")
-    spec = importlib.util.spec_from_file_location(_MODULE_NAMES[module], path)
+    spec = importlib.util.spec_from_file_location(_MODULE_NAMES[module], path)  # noqa: TID251  # the module is the named .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
         raise Unreachable(f"{shown} cannot be loaded; {_fix(target_root, release)}")
     loaded = importlib.util.module_from_spec(spec)
