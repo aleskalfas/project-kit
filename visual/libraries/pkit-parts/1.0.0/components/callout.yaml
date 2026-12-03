@@ -49,8 +49,10 @@ colour: neutral
 
 values:
   # Where what the callout holds starts, beside its bar and inside its edge, and how wide
-  # it is.
-  left: "=@starter.bar + @starter.inset"
+  # it is: as far in as project-kit's slide sets its limit from the slide's margin, the
+  # small step and the medium one, so a callout over a limit starts its sign and its
+  # words on the limit's line.
+  left: "=@space.2 + @space.3"
   inner: "=:width - left - @starter.inset"
   # A note is a few lines set beside the point, so it sits closer in its box over and
   # under than a panel does: the small step of space, where a panel takes its inset.

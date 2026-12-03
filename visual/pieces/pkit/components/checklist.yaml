@@ -8,7 +8,7 @@ schema_version: 1
 # runs, as a terminal prints it.
 status: experimental
 about: >-
-  A list of numbered steps under a head in the strong type: the first steps in a column on
+  A list of numbered steps under a head in the starter's head type: the first steps in a column on
   the left and the rest in a column on the right, each drawn by the piece's step, the two
   columns the starter's gap apart; and under them, across the width, the component the
   content places there.
@@ -40,7 +40,7 @@ values:
 
 parts:
   head:
-    text: {content: head, style: type.strong, fill: text-primary}
+    text: {content: head, style: starter.type.head, fill: text-primary}
     width: "=:width"
   first:
     repeat: first

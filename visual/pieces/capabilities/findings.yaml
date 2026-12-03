@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 35ab81a65362e36f374891b32bf7ff23abe11ec3f48710e4b23e27f49bfe1138
+  value: 2bb1545d37f78915052f5d1bf933b4c448050b0c2d8aef5c1116471b1342bfa6
   inputs:
     - file: components/network.yaml
       sha256: 320e06b0ef951ff89e4bdcfcb9fd94f716fbea0315a5f6bbe34c546d9223b5d5
@@ -129,7 +129,7 @@ key:
     - library: pkit-parts
       version: 1.0.0
       path: components/callout.yaml
-      sha256: c6249decdc2401f4c46cd0487dd1236b279ce9e181fea2bd52ab39c0c3231b70
+      sha256: 3f0df97bf060a85f227aa263ab063e37f21faff126bf48f123be32a2934657e0
     - library: pkit-parts
       version: 1.0.0
       path: components/capability.yaml
@@ -313,6 +313,13 @@ findings:
     message: "at `deck/slides[connect]/visual/evidence` and `deck/slides[connect]/visual/gains`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/evidence/text` and `deck/slides[connect]/visual/gains/sign`, their tops 2.25 px apart"
     file: piece.yaml
     where: deck/slides[connect]/visual/evidence
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[connect]/visual/fillers` and `deck/slides[connect]/visual/gains`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/fillers[living-docs]/sign` and `deck/slides[connect]/visual/gains/sign`, their right edges 3 px apart; `deck/slides[connect]/visual/fillers[living-docs]/name` and `deck/slides[connect]/visual/gains/head`, their left edges 3 px apart; `deck/slides[connect]/visual/fillers[software-analysis]/sign` and `deck/slides[connect]/visual/gains/sign`, their right edges 3 px apart; `deck/slides[connect]/visual/fillers[software-analysis]/name` and `deck/slides[connect]/visual/gains/head`, their left edges 3 px apart"
+    file: piece.yaml
+    where: deck/slides[connect]/visual/fillers
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental

@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: f8d0ab0552dd2f6db7bb02746d5a76abbfcf86625ca50c7bdaaccc768eb93aba
+  value: 0d3042983c596f3a7759541a6c3401eb77822a1505aee28b253f9ad0c7c2337c
   inputs:
     - file: components/beside.yaml
       sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
@@ -17,7 +17,7 @@ key:
     - file: components/broken-tie.yaml
       sha256: ca56e0ab28d65966536fb2862ed8cae61e4f3aab282fb01eac8d64d4219d97a9
     - file: components/checklist.yaml
-      sha256: a106810f5c75db0af019bbb2049ec327e96d5400f9a730fb86bbf4d25fb987d8
+      sha256: d9fa35c45c404045e96329f230444d54aa69d29364be496380b0257bc9339c2d
     - file: components/dependents.yaml
       sha256: 78855b50db740b82c6b8472200e58450f9cb4cc332f6526cd8c8db92d1ab674c
     - file: components/document.yaml
@@ -37,7 +37,7 @@ key:
     - file: components/rung.yaml
       sha256: a78457e9d6ec23c1277ba79d14440ec898105c5413d4bdc543475a31928ded18
     - file: components/state.yaml
-      sha256: 1860d90fb3fb246bda473db29516164004039bf60ec05aeee9b0fbc82c2fd0d2
+      sha256: 9c10c000da91f9df2750e05bb9e2af1f41cc88a5170337449efc3a6bd1f5c9db
     - file: components/step.yaml
       sha256: ad049702e7618d734657279eab93318be48d435fd8a68855a328f5abaa8c622f
     - file: components/stop.yaml
@@ -45,7 +45,7 @@ key:
     - file: components/stops.yaml
       sha256: f46a6dd7a536062b0bd449d8a67b5e9970de3b82ca37e8ac49604e30909c93d7
     - file: components/sum.yaml
-      sha256: 6a8056c141a7cf6a91393766d0d17976c743d569cbd77e6471bcd4bed65bb375
+      sha256: de84ba901025e432c1f87f0950fe42753dfb54c392ee7ca3edcff6f436c4a164
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
@@ -165,7 +165,7 @@ key:
     - library: pkit-parts
       version: 1.0.0
       path: components/callout.yaml
-      sha256: c6249decdc2401f4c46cd0487dd1236b279ce9e181fea2bd52ab39c0c3231b70
+      sha256: 3f0df97bf060a85f227aa263ab063e37f21faff126bf48f123be32a2934657e0
     - library: pkit-parts
       version: 1.0.0
       path: components/capability.yaml
@@ -531,21 +531,14 @@ findings:
     where: deck/slides[install]/visual/panels#1
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[install]/visual/under/panels#2/panels` and `deck/slides[install]/visual/under/panels#2/under`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/box` and `deck/slides[install]/visual/under/panels#2/under/command`, their centres 2.18 px apart"
+    message: "at `deck/slides[install]/visual/under/panels#2/panels` and `deck/slides[install]/visual/under/panels#2/under`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/sign` and `deck/slides[install]/visual/under/panels#2/under/box`, their left edges 2 px apart"
     file: piece.yaml
     where: deck/slides[install]/visual/under/panels#2/panels
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[install]/visual/under/panels#2/panels` and `deck/slides[install]/visual/under/panels#2/under`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/sign` and `deck/slides[install]/visual/under/panels#2/under/box`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/sign`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/command-box`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/text`, their left edges 2 px apart"
-    file: piece.yaml
-    where: deck/slides[install]/visual/under/panels#2/panels
-    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
-    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
-  - code: near-alignment-between-groups
-    level: attention
-    message: "at `deck/slides[install]/visual/under/panels#2/panels` and `deck/slides[install]/visual/under/panels#2/under`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/sign` and `deck/slides[install]/visual/under/panels#2/under/box`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/sign`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/command-box`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/text`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[yours]/box` and `deck/slides[install]/visual/under/panels#2/under/command-box`, their right edges 2.76 px apart"
+    message: "at `deck/slides[install]/visual/under/panels#2/panels` and `deck/slides[install]/visual/under/panels#2/under`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/sign` and `deck/slides[install]/visual/under/panels#2/under/box`, their left edges 2 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[core]/label` and `deck/slides[install]/visual/under/panels#2/under/command`, their right edges 2.09 px apart; `deck/slides[install]/visual/under/panels#2/panels#1/entries[yours]/box` and `deck/slides[install]/visual/under/panels#2/under/command-box`, their right edges 2.76 px apart"
     file: piece.yaml
     where: deck/slides[install]/visual/under/panels#2/panels
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
@@ -570,6 +563,13 @@ findings:
     message: 'the piece uses `pkit-parts/bar`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[install]/visual/under/panels#2/under/bar
+  - code: near-alignment
+    level: attention
+    message: "`deck/slides[install]/visual/under/panels#2/under/box` holds `deck/slides[install]/visual/under/panels#2/under/command-box` with insets across that nearly agree: 18 px on the left and 20 px on the right, 2 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[install]/visual/under/panels#2/under/box
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `pkit-parts/part`, which is experimental: its library may still change it in any release'
@@ -582,18 +582,18 @@ findings:
     where: deck/slides[permday1]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[permday1]/tab` and `deck/slides[permday1]/visual`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[permday1]/tab` and `deck/slides[permday1]/visual/under/sign`, their centres 2 px apart"
+    file: piece.yaml
+    where: deck/slides[permday1]/tab
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `piece/beside`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[permday1]/visual
-  - code: near-alignment-between-groups
-    level: attention
-    message: "at `deck/slides[permday1]/visual` and `deck/slides[permday1]/limit`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[permday1]/visual/under/sign` and `deck/slides[permday1]/limit`, their left edges 2 px apart; `deck/slides[permday1]/visual/under/text` and `deck/slides[permday1]/limit`, their left edges 2 px apart"
-    file: piece.yaml
-    where: deck/slides[permday1]/visual
-    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
-    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `pkit-brand/permission-gate`, which is experimental: its library may still change it in any release'
@@ -654,44 +654,58 @@ findings:
     where: deck/slides[schemas]/visual
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[done]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/move` and `deck/slides[schemas]/visual/states[done]/box`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[done]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/move` and `deck/slides[schemas]/visual/states[done]/box`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[backlog]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[in-progress]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/box` and `deck/slides[schemas]/visual/states[in-progress]/move`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[in-progress]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/box` and `deck/slides[schemas]/visual/states[in-progress]/move`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[backlog]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[in-progress]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/move` and `deck/slides[schemas]/visual/states[in-progress]/box`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[in-progress]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/move` and `deck/slides[schemas]/visual/states[in-progress]/box`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[backlog]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[review]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/move` and `deck/slides[schemas]/visual/states[review]/box`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[backlog]` and `deck/slides[schemas]/visual/states[review]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[backlog]/move` and `deck/slides[schemas]/visual/states[review]/box`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[backlog]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment
+    level: attention
+    message: "`deck/slides[schemas]/visual/states[backlog]/box` holds `deck/slides[schemas]/visual/states[backlog]/move` with insets down that nearly agree: 44.5 px at the top and 41 px at the bottom, 3.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[schemas]/visual/states[backlog]/box
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[in-progress]` and `deck/slides[schemas]/visual/states[done]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[in-progress]/move` and `deck/slides[schemas]/visual/states[done]/box`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[in-progress]` and `deck/slides[schemas]/visual/states[done]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[in-progress]/move` and `deck/slides[schemas]/visual/states[done]/box`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[in-progress]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[in-progress]` and `deck/slides[schemas]/visual/states[review]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[in-progress]/move` and `deck/slides[schemas]/visual/states[review]/box`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[in-progress]` and `deck/slides[schemas]/visual/states[review]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[in-progress]/move` and `deck/slides[schemas]/visual/states[review]/box`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[in-progress]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment
+    level: attention
+    message: "`deck/slides[schemas]/visual/states[in-progress]/box` holds `deck/slides[schemas]/visual/states[in-progress]/move` with insets down that nearly agree: 44.5 px at the top and 41 px at the bottom, 3.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[schemas]/visual/states[in-progress]/box
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
@@ -701,14 +715,14 @@ findings:
     where: deck/slides[schemas]/visual/states[todo]
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[todo]` and `deck/slides[schemas]/visual/states[backlog]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[todo]/box` and `deck/slides[schemas]/visual/states[backlog]/move`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[todo]` and `deck/slides[schemas]/visual/states[backlog]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[todo]/box` and `deck/slides[schemas]/visual/states[backlog]/move`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[todo]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: near-alignment-between-groups
     level: attention
-    message: "at `deck/slides[schemas]/visual/states[todo]` and `deck/slides[schemas]/visual/states[in-progress]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[todo]/box` and `deck/slides[schemas]/visual/states[in-progress]/move`, their middles 2 px apart"
+    message: "at `deck/slides[schemas]/visual/states[todo]` and `deck/slides[schemas]/visual/states[in-progress]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[schemas]/visual/states[todo]/box` and `deck/slides[schemas]/visual/states[in-progress]/move`, their middles 1.75 px apart"
     file: piece.yaml
     where: deck/slides[schemas]/visual/states[todo]
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it

@@ -1348,7 +1348,8 @@ pages:
           block's inset past the names' column and the second and third a block's inset in
           from the frame's and the results' cards' edges. To make room for the names, the results' card is a
           step (space.2) narrower, still wider than its longest attempt and detail. Each block and card holds its words a block's inset in from its
-          sides and three times the smallest step from its top and its foot, so no line
+          sides and three times the smallest step from its top, and at least that from its
+          foot, a file's block a little more where its lane takes its result card's height, so no line
           runs close to a card's edge, and the lanes stand as far apart, each lane's cards
           grounds of their own; that is the most the slide's height holds under a lead of
           one line once each lane carries an attempt over its output. The arrows stand in

@@ -476,8 +476,8 @@ pages:
           over a third, so the block that plays the role is as wide as the fillers' and the
           lane between the bay and the fillers holds the arrows' turns. The filling blocks
           stand so that each arrow that can run level does. What it gives you keeps the
-          lines spaced as every callout's. The bay alone takes an edge,
-          where the deck's other panels take none: the brand's line at its thin width, since
+          lines spaced as every callout's. The bay takes an edge, as the deck's
+          cards do: the brand's line at its thin width, since
           a projector washes the surface out, and the edge keeps the bay's outline there,
           while it stays far fainter than the slots' 3:1 outlines, so it does not vie with
           the slots it holds.
@@ -580,8 +580,9 @@ pages:
           `yours` at the end of their head, and their text in the hue's dark text, so they stand apart from
           the agents' cards, which lie on the brand's plain panel with its thin outline. The
           label `You` carries the same difference in words. The heads of all cards stand in
-          the strong type and the arrows are thin, so the flow leads the eye without
-          competing.
+          the strong type, and every arrow takes the connector's one thick line, a line
+          drawn on its own, so the arrows carry the flow and no card but the person's two
+          is marked above the rest.
         principle:
           name: Emphasise by de-emphasising what competes
           source: Adam Wathan and Steve Schoger, Refactoring UI
@@ -692,7 +693,7 @@ pages:
         about: visual
         text: >-
           The cards share one rank, as the content has one: the heads in the strong type,
-          the arrows thin, one fill and one width. The card of the conventions is taller
+          every arrow the connector's one thick line, one fill and one width. The card of the conventions is taller
           than the others, since it holds two sentences, what the reader writes and what
           happens without it, where each other card holds a short question or a phrase; its
           size sets the reader's input a little apart, where the explanation starts, and no

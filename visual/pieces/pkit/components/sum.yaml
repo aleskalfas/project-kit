@@ -3,13 +3,13 @@ schema_version: 1
 
 # What every agent comes with, as a sum read left to right: pkit's agent, plus your paths,
 # gives the agent your AI tool gets. Each of the three is the component the content places,
-# its head over it in the strong type, so the three files stand as the parts of one sum; a
+# its head over it in the starter's head type, so the three files stand as the parts of one sum; a
 # plus in the lane between the first two and an arrow in the lane before the last, both in
 # the secondary text, centred down on the files. Each file is as wide as its widest
 # line, and the two lanes share the rest of the row; under them, across the width, stands the component the content places.
 status: experimental
 about: >-
-  Three components in a row, each under its head in the strong type, a plus sign between
+  Three components in a row, each under its head in the starter's head type, a plus sign between
   the first two and an arrow before the last, in the secondary text, centred on the row;
   and under them, across the width, the component the content places there.
 
@@ -53,14 +53,14 @@ values:
 
 parts:
   first-head:
-    text: {content: first-head, style: type.strong, fill: text-primary}
+    text: {content: first-head, style: starter.type.head, fill: text-primary}
     width: "=first-w"
   plus-head:
-    text: {content: plus-head, style: type.strong, fill: text-primary}
+    text: {content: plus-head, style: starter.type.head, fill: text-primary}
     x: "=plus-x"
     width: "=plus-w"
   gives-head:
-    text: {content: gives-head, style: type.strong, fill: text-primary}
+    text: {content: gives-head, style: starter.type.head, fill: text-primary}
     x: "=gives-x"
     width: "=gives-w"
   first:

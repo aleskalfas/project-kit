@@ -8,7 +8,7 @@ schema_version: 1
 status: experimental
 about: >-
   A state of a workflow as a column's head: a box on its colour family's fill holding the
-  state's name in the strong type and, under it, the move that brings work there, a run
+  state's name in the starter's head type and, under it, the move that brings work there, a run
   that names a concept drawn in its family's text after its sign; and, where it has a
   move, an arrow in the lane before it.
 
@@ -51,7 +51,7 @@ parts:
     height: "=:height"
   head:
     lies-over: [box]
-    text: {content: head, style: type.strong, fill: ":colour.text"}
+    text: {content: head, style: starter.type.head, fill: ":colour.text"}
     x: "=@starter.inset"
     y: "=@space.2"
     width: "=:width - 2 * @starter.inset"
