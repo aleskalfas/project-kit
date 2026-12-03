@@ -1,7 +1,7 @@
 ---
 id: DEC-008
 title: The software-engineer works by a senior engineer's method, and the general page of good practice holds established principles
-status: proposed
+status: accepted
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
