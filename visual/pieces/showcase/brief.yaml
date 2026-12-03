@@ -37,8 +37,8 @@ piece:
         panels, a bar down the straight of its left edge, as Markdown's callouts mark a
         note, the sign at the start of its first row and the head beside it; what follows
         the head starts flush with the sign, and where a note has no head its text starts
-        beside the sign. It lives in project-kit's brand library, in its version not yet
-        released, beside the brand's drawings of the cover and the slide, so every piece
+        beside the sign. It lives in project-kit's brand library, in its version 1.0.0,
+        beside the brand's drawings of the cover and the slide, so every piece
         project-kit draws sets a note apart the same way. The starter, which serves every
         project, could draw the box but not the kinds: a kind needs a sign, a sign comes
         only from a notation's concept, and no notation ships with the capability; and a
