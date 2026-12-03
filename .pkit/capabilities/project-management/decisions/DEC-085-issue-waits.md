@@ -52,7 +52,8 @@ A wait takes one of two forms:
 
 - **A link:** the tracker's own record that one issue is blocked by another, such as GitHub's "blocked by".
 - **A typed line** in the waiting issue's `## Dependencies` section: `Blocked by: #N`.
-  - **Its words.** The line may open with a list marker. After the number it may go on with words that explain the wait, as in `- Blocked by: #42, whose record decides the form`.
+  - **Its words.** After the number the line may go on with words that explain the wait, as in `Blocked by: #42, whose record decides the form`.
+  - **Written plain.** The line is written with no list marker, one wait a line, in a template, in an example and by each command that writes it. A line that opens with a list marker, bulleted or numbered, as one typed by hand may, is read as the same line written plain.
   - **One issue a line.** A line records a wait on the issue it names first. An issue its words name after that is explanation, as in the rest of the section.
   - **Not a typed line:** a line inside an HTML comment, a fenced code block or a code span.
 
@@ -107,7 +108,7 @@ The section stays optional ([project-management:DEC-010-issue-body-minimum-struc
 
 A Task *declares* its waits: it records at least one wait, in either form, or its `## Dependencies` section holds the line `Blocked by: nothing`. The capability never takes a Task that records no wait as waiting for nothing.
 
-- **The declaration's line** takes a typed line's shape (point 1), with the word `nothing` in place of the number. It names no wait, whatever issue its words go on to name.
+- **The declaration's line** takes a typed line's shape (point 1), with the word `nothing` in place of the number. It is written plain, and a line that opens with a list marker is read as the same line, as for a typed line. It names no wait, whatever issue its words go on to name.
 - **It is written in the body, whatever form the project selects.** The tracker's links say what an issue waits on, never that it waits on nothing.
 - **Filing a Task asks for its waits or its declaration.** Once the project turns the checks on (point 11), it is refused where it is given neither, and so is an edit that would leave the Task with neither. Both refusals are hard rejects, as for a body that lacks a section its type requires ([project-management:DEC-014-validation-severity-model]).
 - **A wait and the declaration do not stand together.** The writer removes the declaration when it writes the Task's first wait. Where the reader finds both, the waits count, and it reports the declaration.

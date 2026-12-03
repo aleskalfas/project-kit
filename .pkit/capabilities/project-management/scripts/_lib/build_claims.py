@@ -9,9 +9,12 @@ its ``## Deferred builds`` section, and a *watch issue* states a build's start t
 ## Deferred builds
 
 Builds: PRJ-NNN#4
-- Builds: billing:DEC-004#2, the cache's read path
+Builds: <capability>:DEC-NNN#2, the cache's read path
 Watches: once measurements show the same reads repeating
 ```
+
+Each line is written plain, one a line, as ``schemas/body-format.yaml``'s
+``typed_lines`` gives it, and a line that opens with a list marker is read the same.
 
 This module is the one reader of those lines. The writer's checks, the checks of a
 change and the view of the work read them here, and no command reads a body for them

@@ -39,7 +39,8 @@ Builds: billing:DEC-004#2
 
 - **The point** is named as an anchor's value names one (the decision-record specification, "Citing"): the record's id, `#`, and the point's id. A core record, a project's own record and an architecture record are named by their ids alone. A capability's record is always named with its capability, as `<capability>:DEC-NNN#N`, so a line names one record wherever the issue sits. A bare `DEC-NNN` is not a claim.
 - **Where it sits.** The line is read in the issue's `## Deferred builds` section alone, which is optional ([project-management:DEC-010-issue-body-minimum-structure]). A line of the same shape elsewhere in the body, such as a description that quotes it, is no claim.
-- **One point a line.** The line may open with a list marker. After the point it may go on with words that explain, as in `- Builds: PRJ-NNN#4, the cache's read path`. A point its words name after that is explanation.
+- **One point a line.** After the point the line may go on with words that explain, as in `Builds: PRJ-NNN#4, the cache's read path`. A point its words name after that is explanation.
+- **Written plain.** The line, and a watch issue's `Watches:` line (point 2), is written with no list marker, one a line, in a template, in an example and by each command that writes it. A line that opens with a list marker, bulleted or numbered, as one typed by hand may, is read as the same line written plain, as for a wait (DEC-085 point 1).
 - **Not a line:** one inside an HTML comment, a fenced code block or a code span, as for a wait (DEC-085 point 1).
 - **Any issue may claim,** whatever its type: a Task that builds the part, or a Feature or an EPIC that gathers the work. One issue may claim several points, and several issues one.
 - **The line names no state.** Whether the build may start is read from the issue's waits (point 2), as for any issue.

@@ -4307,7 +4307,7 @@ def test_with_the_key_on_the_declaration_files_the_task(ci, tmp_path, monkeypatc
     _key(ci, monkeypatch, "on")
     rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on-nothing",))
     assert rc == 0
-    assert "- Blocked by: nothing" in _filed_body(calls)
+    assert "Blocked by: nothing" in _filed_body(calls).splitlines()
 
 
 @pytest.mark.parametrize("state", ["off", "unread"])
