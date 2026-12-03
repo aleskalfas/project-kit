@@ -1412,7 +1412,7 @@ def test_main_reads_the_argv_it_is_given(dw, monkeypatch, capsys) -> None:
     _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
     monkeypatch.setattr(sys, "argv", ["land-work.py", "42", "--bypass-reason", "x"])
     assert dw.main(["42", "--yes"]) == 0
-    assert "DEPRECATED" not in capsys.readouterr().err
+    assert "--bypass-reason" not in capsys.readouterr().err
 
 
 # ---- CI-status gate (#498) -------------------------------------------
@@ -2384,116 +2384,59 @@ def test_an_override_is_not_audited_on_a_run_with_no_authorisation(dw, monkeypat
     assert (calls["override_audits"], calls["order"]) == ([], [])
 
 
-# ---- the deprecated `--bypass-reason` alias (DEC-050, released in pm 0.54.0) ---
+# ---- the retired `--bypass-reason` spelling (DEC-050 point 1) -------------
 #
-# `--bypass-reason` shipped on done-work in project-management 0.54.0, so
-# renaming it outright would be a breaking CLI signature change owing a
-# migration (COR-010). It stays accepted as a deprecated ALIAS — emphatically
-# not a second implementation: both spellings write the single
-# `bypass_reviewer_reason` destination, so exactly one code path consumes the
-# reason. Because they share a dest, argparse cannot report which was typed;
-# the deprecation notice and the both-spellings refusal read argv instead,
-# which is what these tests pin.
+# done-work took `--bypass-reason` as a deprecated alias of
+# `--bypass-reviewer-reason` from project-management 0.54.0 until the next
+# major, which removes it. A call that still passes it is refused before
+# anything is read, posted or merged, naming the flag's current name.
 
-_ALIAS_BODY = "## What\n\nA change.\n"
+_RETIRED_BODY = "## What\n\nA change.\n"
 
 
-def test_deprecated_reason_alias_still_works_and_warns(dw, monkeypatch, capsys):
-    """The released spelling keeps working, and says it is deprecated."""
-    _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
-    rc = _run_main(dw, monkeypatch, ["42", "--bypass-reason", "still fine", "--yes"])
-    err = capsys.readouterr().err
-    assert "DEPRECATED" in err, "the old spelling must announce its deprecation"
-    assert "--bypass-reviewer-reason" in err, "and name the canonical spelling"
-    # Without --bypass-reviewer the reason is inert, so the merge proceeds
-    # exactly as an unadorned run would: the alias changes no behaviour.
-    assert rc == 0
+def _exit_code_of(dw, monkeypatch, argv) -> int:
+    """What a direct done-work run on `argv` exits with, an argparse exit too."""
+    try:
+        return _run_main(dw, monkeypatch, argv)
+    except SystemExit as exc:
+        return cast(int, exc.code)
 
 
-def test_canonical_reason_flag_does_not_warn(dw, monkeypatch, capsys):
-    _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
-    rc = _run_main(
-        dw,
-        monkeypatch,
-        ["42", "--bypass-reviewer-reason", "fine", "--yes"],
-    )
-    assert "DEPRECATED" not in capsys.readouterr().err
-    assert rc == 0
-
-
-def test_both_reason_spellings_are_refused_as_ambiguous(dw, monkeypatch, capsys):
-    """Two spellings of one option is ambiguous — refuse, don't let argparse
-    silently resolve it by last-wins."""
-    calls = _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
-    rc = _run_main(
-        dw,
-        monkeypatch,
-        [
-            "42",
-            "--bypass-reviewer",
-            "code-reviewer",
-            "--bypass-reviewer-reason",
-            "a",
-            "--bypass-reason",
-            "b",
-            "--yes",
-        ],
-    )
-    assert rc == 1
-    assert calls["merged"] is False, "an ambiguous invocation must not merge"
-    assert "ambiguous" in capsys.readouterr().err
-
-
-def test_abbreviated_canonical_flag_cannot_evade_the_ambiguity_refusal(
-    dw,
-    monkeypatch,
-    capsys,
+@pytest.mark.parametrize(
+    "spelling",
+    [["--bypass-reason", "x"], ["--bypass-reason=x"], ["--bypass-reason"]],
+    ids=["with-a-value", "with-equals", "bare"],
+)
+def test_the_retired_reason_spelling_is_refused_naming_its_current_name(
+    dw, monkeypatch, capsys, spelling
 ):
-    """`--bypass-reviewer-reas` must not bind the canonical flag.
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_RETIRED_BODY))
+    read: list[object] = []
+    monkeypatch.setattr(dw, "resolve_capability_root", read.append)
+    rc = _exit_code_of(dw, monkeypatch, ["42", *spelling, "--yes"])
+    err = capsys.readouterr().err
+    assert rc == 1, "the retired spelling is refused"
+    assert "--bypass-reviewer-reason" in err, "and the refusal names the current flag"
+    assert read == [], "before anything is read"
+    assert calls["merged"] is False
+    assert calls["override_audits"] == []
 
-    The alias detection reads argv literally (two spellings share one dest, so
-    argparse cannot report which was typed). With prefix abbreviation enabled,
-    an abbreviated canonical flag paired with the deprecated spelling would
-    satisfy neither literal, evading both the deprecation notice and the
-    both-spellings refusal — landing in argparse's silent last-wins, which is
-    the outcome the refusal exists to prevent. `allow_abbrev=False` closes it,
-    so an abbreviation is now rejected outright by argparse.
-    """
-    _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
+
+def test_the_current_reason_flag_still_carries_the_override(dw, monkeypatch, capsys):
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_RETIRED_BODY))
+    rc = _run_main(dw, monkeypatch, ["42", "--bypass-reviewer-reason", "fine", "--yes"])
+    assert "--bypass-reason" not in capsys.readouterr().err
+    assert rc == 0
+
+
+def test_an_abbreviated_flag_is_not_taken_for_the_one_it_abbreviates(dw, monkeypatch):
+    """A flag is read only as spelled: `--bypass-reviewer-reas` binds nothing."""
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_RETIRED_BODY))
     with pytest.raises(SystemExit) as exc:
         _run_main(
             dw,
             monkeypatch,
-            [
-                "42",
-                "--bypass-reviewer",
-                "code-reviewer",
-                "--bypass-reviewer-reas",
-                "a",
-                "--bypass-reason",
-                "b",
-                "--yes",
-            ],
+            ["42", "--bypass-reviewer", "code-reviewer", "--bypass-reviewer-reas", "a", "--yes"],
         )
     assert exc.value.code == 2, "argparse must reject the abbreviation, not bind it"
 
