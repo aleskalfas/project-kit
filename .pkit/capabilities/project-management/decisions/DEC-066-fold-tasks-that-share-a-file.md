@@ -16,7 +16,7 @@ Batch planning's slicing step carries a rule that no record holds: Tasks that sh
 
 Each change pays what this record calls the *per-change cost*, whatever its size. A builder starts and reads the records and the code, and the checks run. The change check asks its answers, each reviewer judges the change, and it lands. Two Tasks built one after the other pay it twice, and the second waits for the first to merge.
 
-The record on parallel work keeps a conflict over code apart from a dependency of one outcome on another ([project-management:DEC-025-parallelization-primitive]). It names lanes for the first, each a lock on an area of the code, built once lived evidence settles them. Until then it leaves that conflict to a manual discipline, and the rule above is that discipline in batch planning. An EPIC on the cost of each change asks that Tasks that share a file pay it once where they can (#2630).
+The record on parallel work keeps a conflict over code apart from a dependency of one outcome on another ([project-management:DEC-025-parallelization-primitive]). For the first, [project-management:DEC-090-clashes-caught-before-review] catches a clash before a review runs and before a merge, and builds no lock. The rule above orders in batch planning the Tasks that share a file. An EPIC on the cost of each change asks that Tasks that share a file pay it once where they can (#2630).
 
 ## Decision
 
@@ -32,7 +32,7 @@ For a Task not yet filed, its notes are those the plan gives it. A Task whose no
 
 Of two Tasks that share a file, the one planned or widened later names the earlier among its dependencies. Its `## Dependencies` section says that they share a file (refinement per [project-management:DEC-085-issue-waits] point 1). It starts only once the earlier has merged, whether the earlier is in the same plan or already open. Tasks that share no file may be built at once.
 
-This is an order of building, for a conflict over code, not a dependency of one outcome on another. Saying so in that section lets a reader, and the record that builds lanes, tell the two apart (DEC-025).
+This is an order of building, for a conflict over code, not a dependency of one outcome on another. Saying so in that section lets a reader tell the two apart (DEC-025).
 
 ### 2. Tasks of one parent, Milestone and priority that share a file are planned as one Task
 
@@ -79,11 +79,11 @@ A Task already filed takes in folded work only while it has not started: while i
 - **Fold every Task that shares a file.** Rejected: work of another parent, Milestone or priority would move with the fold, as "Why one parent, Milestone and priority" says.
 - **Fold with no bound.** Rejected, as "Why these bounds" says.
 - **Keep each Task, and land several in one change.** Rejected: one branch would carry several Tasks, against one branch for each Task ([project-management:DEC-013-branch-and-pr-conventions]), for the saving a fold makes.
-- **Lanes, a lock on each area of the code (DEC-025).** Not taken here: they wait for lived evidence, and a lock keeps Tasks apart without folding them. The record that builds lanes refines point 1.
+- **Lanes, a lock on each area of the code (DEC-025).** Not taken: DEC-090 builds no lanes, and a lock keeps Tasks apart without folding them.
 
 ## Implications
 
-- **The record on parallel work is refined in place** at its sentence on readiness before lanes are built, with a pointer to this record. It then says that readiness reckons nothing from the code a Task touches, but the planner orders Tasks that share a file through dependencies. It says too that the merge settles any other overlap.
+- **The record on parallel work is refined in place** at its sentence on readiness before lanes are built, with a pointer to this record. It then says that readiness reckons nothing from the code a Task touches, but the planner orders Tasks that share a file through dependencies. It says too that the merge settles any other overlap. That sentence sits in DEC-025 point 2, which DEC-090 overturns; DEC-090 point 9 keeps the order it states (refinement per DEC-090).
 - **DEC-029 is refined in place** in two places, each with a pointer to this record. Step 3 of its batch-planning steps then says that Tasks that share a file are built one at a time. Those of one parent, Milestone and priority, it adds, may be planned as one Task, within what one review reads and one build finishes. Its threshold for the critic then counts the issues before any are planned as one.
 - **Batch planning's slicing step** states points 1 to 3, citing this record, and its review step counts the issues before the fold. Its gate shows each fold with its estimate, each Task kept apart with its reason, and each filed Task that takes in work. Its filing step files or names what such a Task now depends on, and reads the Task again, before it writes the body.
 - **Filing a Task outside a plan** applies point 1, and asks the person before it widens a filed Task as point 4 says.
