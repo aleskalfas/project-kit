@@ -1,0 +1,47 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# project-kit's drawing of the cover: the whole page in the brand's deep indigo, the same in
+# both colour schemes, so the opening page never turns pale in a dark room.
+about: >-
+  The cover in the brand's deep indigo, edge to edge, with light text in every colour
+  scheme: the name very large and bold on the left, what it is in a sentence under it,
+  and where to find it at the foot.
+draws: {top: foundations/deck, layout: cover}
+
+tokens:
+  fill: {type: color, default: '{accent}'}
+  ink: {type: color, default: '{background}'}
+  display: {type: typography, default: '{type.title}'}
+
+values:
+  margin: "=@space.4 * 2 + @space.2"
+
+parts:
+  background:
+    box: {fill: component.project-kit.cover.fill}
+    width: "=:width"
+    height: "=:height"
+  title:
+    text: {content: title, style: component.project-kit.cover.display, fill: component.project-kit.cover.ink}
+    x: "=margin"
+    y: "=:height * 0.3"
+    width: "=:width - 2 * margin"
+  subtitle:
+    when: subtitle
+    text: {content: subtitle, style: type.lead, fill: component.project-kit.cover.ink}
+    x: "=margin"
+    y: "=title.bottom + @space.4"
+    width: "=(:width - 2 * margin) * 2 / 3"
+  author:
+    when: author
+    text: {content: author, style: type.body, fill: component.project-kit.cover.ink}
+    x: "=margin"
+    y: "=link.y - @space.2 - author.height"
+    width: "=:width - 2 * margin"
+  link:
+    when: link
+    text: {content: link, style: type.code, fill: component.project-kit.cover.ink}
+    x: "=margin"
+    y: "=:height - margin - link.height"
+    width: "=:width - 2 * margin"

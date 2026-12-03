@@ -1,0 +1,11 @@
+{
+  "size": {
+    "$type": "dimension",
+    "site": {
+      "$value": {
+        "value": 768,
+        "unit": "px"
+      }
+    }
+  }
+}
