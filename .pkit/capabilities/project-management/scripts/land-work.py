@@ -304,6 +304,7 @@ from _lib import (
     answers_told,
     bootstrap_gate,
     claim_closes,
+    clashes,
     drift_queue,
     fixers,
     friction_answers,
@@ -406,6 +407,21 @@ EXIT_READY = 8
 #: A head from elsewhere needs a person at a terminal: nothing was merged, and a second
 #: run off a terminal changes nothing (DEC-067 point 3).
 EXIT_PERSON = 9
+#: Held: the change clashes with a change ahead of it in line, so its review or its
+#: merge waits until that change lands (DEC-090 points 3, 4 and 6).
+EXIT_HELD = 10
+#: Not tested: the test of clashes before the merge could not be made, so nothing
+#: was merged (DEC-090 point 4).
+EXIT_UNTESTED = 11
+#: A third clash, after two merges of the base that each resolved one: the person
+#: decides (DEC-090 point 8).
+EXIT_CLASHED_TWICE = 12
+#: The exit of each stop a clash makes in the review, by how the check ended.
+_CLASH_EXITS = {
+    clashes.HELD: EXIT_HELD,
+    clashes.BASE: EXIT_NEEDS_CHANGE,
+    clashes.ASK: EXIT_CLASHED_TWICE,
+}
 
 #: How long the checks are waited for when `--wait-minutes` does not say.
 DEFAULT_WAIT_MINUTES = 30.0
@@ -796,6 +812,16 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     claim_closes.add_argument(parser)
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+            "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+            "Posted on the PR as an audit comment, once, by the review or else the merge."
+        ),
+    )
     parser.add_argument(
         "--expect-warning",
         type=_digest,
@@ -1655,7 +1681,11 @@ def _review(
     argv = [str(issue), *_passed_through(args, review=True)]
     try:
         run = review_pr.review(
-            argv, pinned_head=head.oid, branch_reading=reading, standing=head.standing
+            argv,
+            pinned_head=head.oid,
+            branch_reading=reading,
+            standing=head.standing,
+            again=f"pkit pm land-work {issue}",
         )
     except (Exception, SystemExit) as exc:
         raise _Stop(
@@ -1663,6 +1693,15 @@ def _review(
             f"review: stopped — review-pr failed ({_described(exc)}), so the review is not "
             f"complete. Run `land-work {issue}` again once it can run",
         ) from exc
+    if run.clash is not None and run.clash.bypassed:
+        # The person's word was spent on the review's clash: the merge reads it from
+        # the line, and is handed none to spend again.
+        args.bypass_clash = None
+    if run.clash is not None and run.clash.stops:
+        raise _Stop(
+            _CLASH_EXITS[run.clash.kind],
+            f"review: {_clash_stop(run.clash)}; the lines above say what to run",
+        )
     # The set as resolved at the head, which the check of the merge compares with what
     # the merge requires (DEC-064 point 8).
     agents = _ReviewEnd(
@@ -1724,6 +1763,16 @@ def _review(
     )
     _say(f"review: {kept} kept fresh, {ran} re-run — all approved{noted}")
     return agents
+
+
+def _clash_stop(outcome: clashes.Outcome) -> str:
+    """The words of a stop a clash makes (DEC-090 points 3, 4 and 8)."""
+    clash = outcome.clash
+    if outcome.kind == clashes.HELD and clash is not None and clash.ahead is not None:
+        return f"held behind PR #{clash.ahead.number}, ahead of it in line, which it clashes with"
+    if outcome.kind == clashes.ASK:
+        return "stopped on a third clash, which asks the person"
+    return "stopped — the change clashes with its base"
 
 
 def _failed_meanwhile(head: _Head, config: dict[str, Any]) -> str:
@@ -2756,7 +2805,11 @@ def _ready(
     argv = [str(head.issue), *_passed_through(args, review=False), "--dry-run"]
     try:
         end = done_work.run(
-            argv, pinned_head=head.oid, branch_reading=reading, builds=to_judge.builds
+            argv,
+            pinned_head=head.oid,
+            branch_reading=reading,
+            builds=to_judge.builds,
+            again=f"pkit pm land-work {head.issue}",
         )
     except (Exception, SystemExit) as exc:
         failure = _described(exc)
@@ -2843,7 +2896,12 @@ def _run_done_work(
         if head is None:
             return done_work.run(argv, merged_only=True, branch_reading=reading)
         return done_work.run(
-            argv, pinned_head=head.oid, branch_reading=reading, switch=switch, builds=builds
+            argv,
+            pinned_head=head.oid,
+            branch_reading=reading,
+            switch=switch,
+            builds=builds,
+            again=f"pkit pm land-work {head.issue}",
         )
     except (Exception, SystemExit) as exc:
         issue = int(argv[0])
@@ -2932,6 +2990,14 @@ def _judged(
         return EXIT_HEAD_MOVED, f"merge: stopped — {reason}"
     if kind == done_work.UNREADABLE:
         return EXIT_UNREADABLE, f"merge: stopped — {reason}"
+    if kind == done_work.HELD:
+        return EXIT_HELD, f"merge: held — PR #{number} was not merged; the lines above say why"
+    if kind == done_work.UNTESTED:
+        return EXIT_UNTESTED, f"merge: not tested — PR #{number} was not merged: {reason}"
+    if kind == done_work.CLASHED_TWICE:
+        return EXIT_CLASHED_TWICE, (
+            f"merge: stopped on a third clash — PR #{number} was not merged; ask the person"
+        )
     if kind == done_work.REFUSED and end.retry and not args.dry_run:
         return _request_failed(head, reason, config)
     if kind == done_work.REFUSED and end.retry:
@@ -3034,9 +3100,9 @@ def _as_commit(pr_number: int, config: dict[str, Any]) -> str:
 
 
 def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
-    """The flags a composed verb is handed: review-pr takes the dry run and
-    the root; done-work also takes `--yes`, the go-ahead on each deferred build
-    and the wait for a queue."""
+    """The flags a composed verb is handed: review-pr takes the dry run, the root
+    and a person's word on a clash not yet spent; done-work also takes `--yes`,
+    the go-ahead on each deferred build and the wait for a queue."""
     argv: list[str] = []
     if args.dry_run:
         argv.append("--dry-run")
@@ -3044,6 +3110,9 @@ def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
         argv += ["--capability-root", str(args.capability_root)]
     if args.allow_foreign_repo:
         argv.append("--allow-foreign-repo")
+    bypass = getattr(args, "bypass_clash", None)
+    if bypass:
+        argv += [clashes.FLAG, bypass]
     if review:
         return argv
     if args.yes:

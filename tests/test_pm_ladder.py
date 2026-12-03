@@ -64,6 +64,7 @@ def _view(
     records: Any = None,
     still_open: Sequence[int] = (),
     epics: Sequence[int] = (1,),
+    held: Mapping[int, str] | None = None,
 ) -> Any:
     reader = waits.Reader({}, selection=axis_labels.WaitsSelection(), issue_types=ISSUE_TYPES)
     given = dict(states or {})
@@ -74,6 +75,7 @@ def _view(
         still_open=frozenset(still_open),
         prs=prs,
         records=records,
+        held=dict(held or {}),
     )
     return ladder.build(epics, facts)
 
@@ -126,6 +128,20 @@ def test_a_task_in_progress_or_in_review_or_closed_by_an_open_pull_request_runs(
     prs = [{"number": 900, "closingIssuesReferences": [{"number": 12}], "files": []}]
     steps = _steps(_view(states={10: "in-progress", 11: "review"}, prs=prs))
     assert [steps[n].state for n in (10, 11, 12)] == [ladder.RUNNING] * 3
+
+
+def test_a_running_step_whose_change_is_held_says_by_which_change(world) -> None:
+    """A step whose pull request waits behind a change ahead it clashes with
+    (project-management DEC-090 point 6) is still running, and the view says so."""
+    world.add(_task(10, "Building"), _task(11, "Also building"))
+    holds = {10: "its change waits behind “Read waits” (PR #900)"}
+    view = _view(states={10: "review", 11: "review"}, held=holds)
+    steps = _steps(view)
+    assert steps[10].state == ladder.RUNNING and steps[10].held == holds[10]
+    assert steps[11].held == ""
+    text = ladder.render(view)
+    assert "held: its change waits behind “Read waits” (PR #900)" in text
+    assert text.count("held: its change") == 1
 
 
 def test_a_task_in_backlog_that_waits_on_nothing_open_is_ready(world) -> None:

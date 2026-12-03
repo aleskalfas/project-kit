@@ -120,7 +120,7 @@ def decision_core() -> ModuleType:
     pkit runs from one, the bundled tree otherwise. Never the copy under the
     project root (ADR-060 point 8). Loading writes no bytecode beside it."""
     path = find_source_kit() / "permissions" / "decide.py"
-    spec = importlib.util.spec_from_file_location("pkit_workspace_remove_decide", path)
+    spec = importlib.util.spec_from_file_location("pkit_workspace_remove_decide", path)  # noqa: TID251  # the decision core is the shipped content's, not this package's
     if spec is None or spec.loader is None:
         raise RuntimeError(f"the running pkit's decision core cannot be loaded from {path}")
     module = importlib.util.module_from_spec(spec)

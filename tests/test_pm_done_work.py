@@ -4898,3 +4898,61 @@ def test_a_merge_the_waits_gate_passes_merges(dw, monkeypatch):
     monkeypatch.setattr(dw.wait_gates, "change_gate", lambda *a, **k: dw.wait_gates.Gate())
     assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
     assert calls["merged"] is True
+
+
+# ---- a clash between changes, before the merge (DEC-090 point 4) --------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 7), ("untested", 8), ("ask", 9), ("base", 1)],
+)
+def test_a_clash_before_the_merge_merges_nothing(dw, monkeypatch, capsys, kind, code):
+    """A hold, an untested check, a third clash and a clash with the base each stop
+    the merge, with an exit of its own; nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return dw.clashes.Outcome(kind, ("clash: the lines it says",))
+
+    monkeypatch.setattr(dw.clashes, "check", check)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass-clash", "first, please"])
+    assert rc == code
+    assert calls["merged"] is False
+    [question] = asked
+    assert (question.phase, question.bypass) == ("merge", "first, please")
+    assert "clash: the lines it says" in capsys.readouterr().err
+
+
+def test_a_merge_clear_of_clashes_merges(dw, monkeypatch, capsys):
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    outcome = dw.clashes.Outcome("clear", ("clash: none with main",))
+    monkeypatch.setattr(dw.clashes, "check", lambda question, root, config: outcome)
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+    assert calls["merged"] is True
+    assert "clash: none with main" in capsys.readouterr().out
+
+
+def test_with_the_checks_off_the_merge_goes_on_as_before(dw, monkeypatch):
+    """The suite's key answers off (`conftest`), so the check reads nothing."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    monkeypatch.setattr(
+        dw.clashes, "read_line", lambda *a: pytest.fail("the line was read with the checks off")
+    )
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+    assert calls["merged"] is True
+
+
+def test_a_dry_run_posts_no_bypass(dw, monkeypatch):
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return dw.clashes.Outcome("clear")
+
+    monkeypatch.setattr(dw.clashes, "check", check)
+    _run_main(dw, monkeypatch, ["42", "--dry-run", "--bypass-clash", "first, please"])
+    assert [question.bypass for question in asked] in ([], [None])

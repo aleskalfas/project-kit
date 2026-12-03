@@ -127,7 +127,24 @@ Exit codes:
      could not be read, `gh pr ready` could not make it ready, the audit comment
      of a --force could not be posted, or the board carrying the state could
      not be read
+  4  held: a person's review was to be requested, and the change clashes with a
+     change ahead of it in line, so none was requested; the PR is ready and the
+     issue in Review. Run it again once that change lands (DEC-090 points 3, 6)
+  5  the same, on a clash with the base: merge the base into the branch, resolve
+     the clash, push and run it again (DEC-090 point 3)
+  6  the same, on a third clash after two merges of the base that each resolved
+     one: ask the person (DEC-090 point 8)
   *  a failed composed move-issue passes its exit code through
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+once the PR is ready, the change is tested on its base and the changes ahead of it in
+line (`_lib.clashes`), unless `clash_checks: false` turns the checks off. Where a
+person's review is to be requested, a clash holds or stops the request, and the issue
+still moves to Review (exits 4 to 6); where none is, the run only reports a hold, since
+`review-pr` holds the reviewers. A test that cannot be made is reported, and holds
+nothing. `--bypass-clash "<reason>"` is a person's word: a held change goes ahead of
+the one that holds it, and a change past a third clash goes on, each posted on the PR
+as an audit comment.
 """
 
 from __future__ import annotations
@@ -150,6 +167,7 @@ from _lib import (
     axis_labels,
     bootstrap_gate,
     change_claims,
+    clashes,
     classification_rules,
     composed_move,
     default_branch,
@@ -321,6 +339,16 @@ def main() -> int:
             "posted on the issue as an audit comment before any PR is opened or "
             "made ready. Qualified per DEC-046, since the validate-at-ready stop "
             "is a second gate, which --force writes past."
+        ),
+    )
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash between changes (DEC-090 points 7 and 8): a "
+            "change held behind a change ahead goes ahead of it, and a change stopped on "
+            "a third clash goes on. Posted on the PR as an audit comment."
         ),
     )
     session_guard.add_override_argument(parser)
@@ -611,6 +639,15 @@ def main() -> int:
                 file=sys.stderr,
             )
 
+    # The test of the change on its base and the changes ahead of it in line (DEC-090
+    # point 3): a clash holds a person's review, which this run would request; with
+    # none to request, it is reported, and review-pr holds the reviewers.
+    requesting = bool(reviewers_to_add)
+    clash = _clash(args, pr_number, change, base, requesting, capability_root, config)
+    request_held = clash.stops and requesting
+    if request_held:
+        reviewers_to_add = []
+
     reviewers_requested: list[str] = []
     if pr_number is not None and reviewers_to_add:
         if _gh_pr_add_reviewers(pr_number, reviewers_to_add, config):
@@ -650,7 +687,44 @@ def main() -> int:
         return rc
 
     print(_success_line(args.issue_number, workflow))
+    if request_held:
+        return _REQUEST_HELD[clash.kind]
     return 0
+
+
+#: The exits of a run whose request for a person's review a clash holds or stops
+#: (DEC-090 points 3 and 8): held behind a change ahead, stopped on the base, or a
+#: third clash. The PR is ready and the issue in Review all the same.
+_REQUEST_HELD = {clashes.HELD: 4, clashes.BASE: 5, clashes.ASK: 6}
+
+
+def _clash(
+    args: argparse.Namespace,
+    pr_number: int | None,
+    change: _ChangeRead,
+    base: str,
+    requesting: bool,
+    capability_root: Path,
+    config: dict,
+) -> clashes.Outcome:
+    """The test of clashes once the PR is ready (DEC-090 point 3), its lines printed:
+    a stop to a person's review where one is to be requested, else a report."""
+    if pr_number is None:
+        return clashes.Outcome(clashes.OFF)
+    asked = clashes.Asked(
+        {"number": pr_number, "headRefOid": change.head, "baseRefName": base, "isDraft": False},
+        clashes.REVIEW,
+        f"pkit pm review-work {args.issue_number}",
+        args.bypass_clash,
+    )
+    outcome = clashes.check(asked, capability_root, config)
+    for line in outcome.lines:
+        print(f"  {line}", file=sys.stderr if outcome.stops else sys.stdout)
+    if outcome.stops and requesting:
+        print("  → no person's review was requested; the issue still moves to Review")
+    elif outcome.stops:
+        print("  → review-pr holds the reviewers until then; the issue still moves to Review")
+    return outcome
 
 
 # ---- helpers -----------------------------------------------------------

@@ -121,6 +121,27 @@ def outside_any_waits_checks(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "gate_key", lambda *_a, _off=off, **_k: _off)
 
 
+#: What a test's check of clashes reads of its key, unless the test says otherwise.
+CLASHES_OFF = "`clash_checks` is off in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_clash_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that turned the checks of clashes between changes
+    off, whatever this checkout's default branch holds. The commands that start the
+    reviewers or merge read the key at the default branch, then the open pull requests
+    and the base ([project-management:DEC-090-clashes-caught-before-review]), which no
+    test may reach. Each copy of `_lib/clashes` loaded answers the key off; a test that
+    needs the checks stands in for the key in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "clashes.py")):
+            continue
+        off = module.waits_key.Key(module.waits_key.OFF, CLASHES_OFF)
+        monkeypatch.setattr(module, "read_key", lambda *_a, _off=off, **_k: _off)
+
+
 @pytest.fixture(autouse=True)
 def no_claims_to_check(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test runs as a project whose changes make no deferred build owed. The
