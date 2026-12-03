@@ -1,0 +1,16 @@
+component: project-management
+kind: none
+body: >
+  Design-ahead: the record DEC-090, accepted, decides that a clash between two
+  open changes is caught before reviewers run and before a merge. Each open
+  pull request that is not a draft takes its place in line from the moment it
+  was last marked ready for review; the capability's commands test a change on
+  top of its base and the changes ahead of it, hold it while it clashes with a
+  change ahead, recompute the hold on each run, and stop and ask the person
+  after two rounds of resolving a clash. A project turns the checks off with
+  `clash_checks: false`. The lanes DEC-025 named are not built: DEC-090
+  overturns DEC-025 points 1, 2, 3, 6 and 7, ends the claim on point 7, and
+  refines in place DEC-024, DEC-045, DEC-063, DEC-064, DEC-066, DEC-082,
+  DEC-085 and DEC-087 where they spoke of lanes or of a clash with the base.
+  The scratchpad on parallel work retires. No behaviour changes until the
+  record is built.
