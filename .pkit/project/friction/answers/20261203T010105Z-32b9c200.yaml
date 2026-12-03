@@ -190,6 +190,6 @@ answers:
       - 20261202T223215Z-a82e27f2.yaml
       - 20261202T231951Z-5e9c561c.yaml
     revalidated:
-      at: 2026-12-03T00:35:45Z
+      at: 2026-12-03T01:01:05Z
       outcome: unchanged
-      unchanged-because: This change adds only a proposed record, DEC-090, which decides that a clash between running Tasks is caught when a change merges and before a review runs, and that lanes are not built; nothing it decides is built yet, and the README describes no lane and no such test, so every statement it makes holds.
+      unchanged-because: This change adds only a proposed record, DEC-090, which decides that a clash between changes is caught before a review runs, that the change which reached review first lands first, and that lanes are not built; nothing it decides is built yet, and the README describes no lane and no such test, so every statement it makes holds.
