@@ -19,7 +19,7 @@ nothing-to-carry-out:
 - **A page of good practice** is a short document of rules for how code is written, opening with one statement of the bar the code meets, then giving each rule in one sentence.
 - **Each line is marked:** *blocking* where a break is objective and visible on a diff, such as a helper copied from another module, so a reviewer blocks on it ([software-engineering:DEC-002-code-review-panel] point 3); *advisory* where judging it takes judgement, such as whether a function does one job.
 - **Never on a page:** a rule a tool of the language's floor holds, or could hold with a setting its capability ships ([software-engineering:DEC-005-floor-of-checks] point 1), which goes into the floor's settings; what an accepted record decides, which a line may cite but never restates; and another page's line. The general page names no language.
-- **A line enters a shipped page** on evidence that builders get its choice wrong without it, from a reading of code built without it or a build run without it. Otherwise it enters only as a *trial line*, marked so and naming the run that judges it, such as a comparison of builds with the line and without it (project-kit#3633, project-kit#3708). A line leaves once such a comparison shows it does not pay.
+- **A line enters a shipped page** on evidence that builders get its choice wrong without it, from a reading of code built without it or a build run without it. Otherwise it enters only as a *trial line*, listed in the issue of the run that judges it, such as a comparison of builds with the line and without it (project-kit#3633, project-kit#3708). The page carries no mark of a trial line. A line leaves once such a comparison shows it does not pay.
 
 ### 2. What software-engineering's page holds
 
