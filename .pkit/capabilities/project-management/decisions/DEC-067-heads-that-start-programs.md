@@ -32,7 +32,7 @@ A head also reaches the person through words. A problem the change check states 
 
 ### 1. A head on the base's repository may start programs
 
-A *head's programs* are what a checkout of the head, or of its merge with the base, would run. That is each resolver and all it loads from that tree, and any hook the tree holds.
+A *head's programs* are what a checkout of the head, or of its merge with the base, would run. That is each resolver and all it loads from that tree, and any hook the tree holds. They include too what a check at the landing may load from the commits it checks, even when it runs from another tree: this capability cannot tell what a check's command loads from those commits, so running one counts as starting them (refinement per [project-management:DEC-089-landing-checks-slot]).
 
 A command starts them only where two things hold. The host says the pull request's head lies in the base's own repository. And the head holds no commit of a *build*, which [project-management:DEC-063-task-builder] keeps in a sandbox until a person reviews it (point 7). Any other head is a head *from elsewhere*, a fork's above all.
 
@@ -42,7 +42,7 @@ A command starts them only where two things hold. The host says the pull request
 
 ### 2. Which commands take the test
 
-- **The move to review, the landing command and its merge check** take it before they make any temporary checkout.
+- **The move to review, the landing command and its merge check** take it before they make any temporary checkout, and the landing command before it runs a check at the landing (refinement per [project-management:DEC-089-landing-checks-slot]).
 - **The review command** starts no program of the head, but a reviewer may need one. For a head from elsewhere it runs the change check from git objects too, as point 3 says. A person's word then reaches the reviewers it starts.
 - **The view** starts nothing for any head, as DEC-065 point 2 has it. A person turns to it before trusting a change, so passing the test gives it no checkout.
 - **The command that opens the pull request** takes no temporary checkout, for any head. It only warns, so a check it cannot run costs one warning line.
@@ -52,19 +52,19 @@ A command starts them only where two things hold. The host says the pull request
 
 Unless a person names it (point 4), no temporary checkout of the head or of its merge is made. The change check reads each from git objects, run from the working directory, so nothing of the head starts.
 
-- **Where no anchor needs a resolver,** that is the whole check. The command goes on as for any head, but for the brief point 5 gives its reviewers.
+- **Where no anchor needs a resolver,** that is the whole check. The command goes on as for any head, but for the brief point 5 gives its reviewers and, in the landing command where its point for checks at the landing holds an entry, for those checks: it asks at a terminal (point 4), and with nobody there runs none, which slows the merge as a check with no answer does (refinement per [project-management:DEC-089-landing-checks-slot]).
 - **Where one does,** the backbone refuses, and no answers come, in either friction mode. At a terminal the command asks (point 4). With nobody there:
   - **The move to review** stops. `--force` moves on with its warning that the sentences went unchecked (DEC-065 point 3), and starts nothing.
   - **The landing command** merges nothing (DEC-065 point 5). Its line says why, that a second run changes nothing, and that a person at a terminal can go on. It exits with a code of its own, which asks a person to act.
   - **The review command** starts its reviewers under point 5's brief.
-- **The landing command finds this out first.** For a head from elsewhere it runs the check before it waits for checks or starts a reviewer. A merge can still need a resolver its head did not, and the merge check then asks or stops the same way.
+- **The landing command finds this out first.** For a head from elsewhere it runs the check before it waits for checks or starts a reviewer. Where its point for checks at the landing holds an entry, it asks there too, at a terminal, whether or not the change check needs a resolver (refinement per [project-management:DEC-089-landing-checks-slot]). A merge can still need a resolver its head did not, and the merge check then asks or stops the same way.
 - **No flag starts a program.** `--force` goes without the check and never takes a checkout. A run authorised up front stops here, even at a terminal.
 
 ### 4. A person at a terminal can name a head for one run
 
 At a terminal, the command shows the head's commit and the repository it comes from. It says the head's programs would start under the person's account, and under a credential that names no user's account, that they would start under the credential the session holds, which acts as no person's account (refinement per [project-management:DEC-076-app-credentials]). It says too that reading the head's diff needs no checkout. The person answers by typing the commit's short id.
 
-- **What the word covers.** That one run of that command: the commit named, its merge with the base, and the reviewers the run starts. Another run, or a later head, asks again.
+- **What the word covers.** That one run of that command: the commit named, its merge with the base, the reviewers the run starts, and the checks at the landing it runs (refinement per [project-management:DEC-089-landing-checks-slot]). Another run, or a later head, asks again.
 - **What gives it.** Only that answer. No flag, no run authorised up front and no run off a terminal gives it.
 - **What it leaves.** A comment on the pull request names the commit, the command and who named it. It is posted before anything starts, and with no comment posted nothing starts.
 - **What it leaves standing.** Every other stop, each reviewer's verdict and the authorisation to merge.

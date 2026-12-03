@@ -42,6 +42,7 @@ PROBE = ADAPTER / "probe-reviewer-clone.py"
 RUNNER = ADAPTER / "run-agent.py"
 DECLARATION = ADAPTER / "tool-access.json"
 READER = REPO_ROOT / ".pkit" / "agents" / "tool_access.py"
+OVERLAY_VALUES = REPO_ROOT / ".pkit" / "agents" / "overlay_values.py"
 PICKER = REPO_ROOT / ".pkit" / "agents" / "definition_source.py"
 RECORDS_READER = REPO_ROOT / ".pkit" / "lifecycle" / "capability_records.py"
 
@@ -523,6 +524,7 @@ def scene(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         ".pkit/adapters/claude-code/tool-access.json": DECLARATION.read_text(encoding="utf-8"),
         ".pkit/agents/tool_access.py": READER.read_text(encoding="utf-8"),
         ".pkit/agents/definition_source.py": PICKER.read_text(encoding="utf-8"),
+        ".pkit/agents/overlay_values.py": OVERLAY_VALUES.read_text(encoding="utf-8"),
         ".pkit/lifecycle/capability_records.py": RECORDS_READER.read_text(encoding="utf-8"),
     }
     host = _code_host(tmp_path, files)

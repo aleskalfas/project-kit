@@ -138,10 +138,16 @@ is the one reader of those declarations and the one walker of the places:
   aside)`, and the history walk gives an earlier version the aside of the
   artefact it stands for (`friction_history.Walker.artefact_in`). A record's
   content sets nothing aside.
+- `Artefact.marks` — the entries of an artefact's `marks`, each point it
+  says it carries out with the anchors that carry it out (COR-050 point 1;
+  ADR-112 point 1), read forgivingly as its anchors are. Whether a mark
+  counts is one judgement beside this module (`friction_marks`), which reads
+  a record's points through their home, so discovery reads none.
 - `record_content` — what a whole record anchor stands on (COR-050 point 5):
   a record's content, read from its file's bytes by the one reading that
   gives an artefact's content (`document_content`), whether or not a place
-  holds the record, so nothing in the methodology's container counts. A
+  holds the record, so nothing in the methodology's container counts, nor
+  the record's names, which the home of a record's points names. A
   record whose front matter does not parse to a mapping is its whole file,
   line endings read universally. Both checks call it, at each state they
   compare (ADR-057 point 2); the home of a record's points does not compute
@@ -186,6 +192,7 @@ from project_kit.friction_git import LINK_MODE, CommitTree
 from project_kit.line_breaks import line_break, universal_newlines
 from project_kit.manifest import read_backbone_manifest
 from project_kit.record_points import (
+    NAME_FIELDS,
     PointState,
     RecordPoints,
     Standing,
@@ -203,6 +210,11 @@ FRICTION_KEY = "friction"
 # The key of the block an artefact with nothing to anchor to carries instead of
 # anchors: the reason a person accepted it with none (COR-050 point 1).
 UNANCHORED_BECAUSE_KEY = "unanchored-because"
+
+# The key of the block that holds the artefact's marks, beside its anchors: each point
+# of a record it carries out, keyed by the point, with those of its anchors that name
+# what carries the point out (COR-050 point 1, COR-067 point 1; ADR-112 point 1).
+MARKS_KEY = "marks"
 
 # The package schema's shape a capability place is read in:
 # `{path, location?, type?, revisits?, derived-links?, description?}`, `location` naming an
@@ -1258,6 +1270,20 @@ def read_mapping_at(
     if found or unread is not None or rel not in tree.files():
         return found, unread
     return found, UNFOLLOWED_LINK if tree.read_bytes([rel]).get(rel) is None else None
+
+
+def read_text_at(tree: RepositoryTree, rel: str) -> tuple[str | None, str | None]:
+    """The repository-relative file `rel` as the state `tree` holds it, as text, for a
+    reader that parses it itself: None where the state lacks it, and why it does not
+    read, a link at a commit (`UNFOLLOWED_LINK`) or text that is not UTF-8, never read as
+    absent. The one reading of a file at a state (ADR-057 point 2)."""
+    raw = tree.read_bytes([rel]).get(rel)
+    if raw is None:
+        return None, UNFOLLOWED_LINK if rel in tree.files() else None
+    try:
+        return raw.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return None, "is not UTF-8 text"
 
 
 def _yaml_reader(
@@ -2558,6 +2584,22 @@ class Revisit:
 
 
 @dataclass(frozen=True)
+class Mark:
+    """One entry of the block's `marks` (COR-050 point 1; ADR-112 point 1), as written.
+
+    - `key`: the point it marks, as written. Whether it is in the form a key takes is
+      the judgement's (`friction_marks`), and the schema's.
+    - `anchors`: the anchors it names, by kind, in written order, in the layout of the
+      block's `anchors`: `{}` for a mark whose artefact's own text carries the point out.
+      `None` where its value is no mapping of kinds to lists of texts, so it names
+      nothing that reads.
+    """
+
+    key: str
+    anchors: Mapping[str, tuple[str, ...]] | None
+
+
+@dataclass(frozen=True)
 class Artefact:
     """One artefact found in a declared place, with its container parsed.
 
@@ -2581,7 +2623,8 @@ class Artefact:
       `None` when absent; either may be a non-mapping when malformed — the
       block validator says so.
     - `anchors`: by kind, in written order, from a well-formed `anchors`
-      mapping; `revalidated`: the block as written, when a mapping.
+      mapping; `revalidated`: the block as written, when a mapping. Its marks
+      are read from the block when asked for (`marks`).
     - `rule_set`: for a rule, the rule-set place that claimed its file, else
       `None`. The rule-set file is claimed before the container rule
       (ADR-056 point 2), so the rule-set pass validates a rule's container.
@@ -2715,6 +2758,36 @@ class Artefact:
     def anchors_of_kind(self, kind: str) -> tuple[str, ...]:
         return self.anchors.get(kind, ())
 
+    @property
+    def marks(self) -> tuple[Mark, ...]:
+        """The entries of its block's `marks`, in written order (COR-050 point 1; ADR-112
+        point 1); none where the field is absent or no mapping. Read forgivingly, as the
+        anchors are: whether a mark counts is the judgement's (`friction_marks`), and
+        the field's shape the schema's."""
+        written = _mapping_or_empty(self.friction).get(MARKS_KEY)
+        if not isinstance(written, Mapping):
+            return ()
+        return tuple(
+            Mark(key=str(key), anchors=_mark_anchors(value))
+            for key, value in cast("Mapping[Any, Any]", written).items()
+        )
+
+
+def _mark_anchors(value: Any) -> dict[str, tuple[str, ...]] | None:
+    """A mark's value read in the layout of `anchors`: each kind with its values, or `None`
+    where the value is no mapping of kinds to lists of texts (ADR-112 point 1)."""
+    if not isinstance(value, Mapping):
+        return None
+    anchors: dict[str, tuple[str, ...]] = {}
+    for kind, values in cast("Mapping[Any, Any]", value).items():
+        if not isinstance(kind, str) or not isinstance(values, list):
+            return None
+        listed = cast("list[Any]", values)
+        if not all(isinstance(v, str) for v in listed):
+            return None
+        anchors[kind] = tuple(cast("list[str]", listed))
+    return anchors
+
 
 # --- what an artefact's block says -------------------------------------------
 #
@@ -2755,9 +2828,11 @@ def record_content(raw: bytes, aside: SetAside = NOTHING_SET_ASIDE) -> RecordCon
     artefact is (`parse_front_matter`, `document_content`): its body as text and its
     own fields, so nothing in the methodology's container counts, whichever block it
     is, and the derived links of `aside` — the later state's, for a comparison — are
-    read as their words alone. Otherwise its whole file, line endings read
-    universally, with `None` for the fields, so a record without such front matter is
-    still compared, never skipped, and never equals one with it.
+    read as their words alone. Nor do its names, the fields the home of a record's
+    points names (`record_points.NAME_FIELDS`; COR-050, its lead): a change to them
+    alone asks nothing of an anchor on the record. Otherwise its whole file, line
+    endings read universally, with `None` for the fields, so a record without such
+    front matter is still compared, never skipped, and never equals one with it.
     """
     try:
         text = raw.decode("utf-8")
@@ -2766,7 +2841,8 @@ def record_content(raw: bytes, aside: SetAside = NOTHING_SET_ASIDE) -> RecordCon
     front_matter, body, _reason = parse_front_matter(text)
     if front_matter is None:
         return universal_newlines(text), None
-    return document_content(front_matter, body, aside)
+    read, fields = document_content(front_matter, body, aside)
+    return read, {k: v for k, v in fields.items() if k not in NAME_FIELDS}
 
 
 def standing_aside(standing: Standing | None, aside: SetAside) -> Standing | None:
@@ -4449,8 +4525,11 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
       (`document` or `entry`), `location`, `place`, `rule_set`, whether it
       carries the `container` and a `friction` block, its `anchors` by kind as
       its friction block lists them (the values that are text, in written
-      order), its `unanchored_because` — the reason its block gives for having
-      no anchors, whitespace folded, or `None` (COR-050 point 1) — its own
+      order), its `marks` — each entry of its block's `marks` that reads in
+      the layout of `anchors`, keyed as written, with its anchors by kind,
+      added within version 1 (ADR-112 point 3) — its `unanchored_because` —
+      the reason its block gives for having no anchors, whitespace folded, or
+      `None` (COR-050 point 1) — its own
       `fields` (its front matter or entry, as written, the container left
       out), its `span` — for an entry, the lines of its file its section
       spans, `{first_line, last_line}`, exactly the text friction compares as
@@ -4587,6 +4666,7 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
                 "container": artefact.has_container,
                 "friction": artefact.has_friction_block,
                 "anchors": {kind: list(values) for kind, values in artefact.anchors.items()},
+                "marks": _marks_entry(artefact),
                 "unanchored_because": artefact.unanchored_because,
                 "fields": _own_fields(artefact.carrier),
                 "span": _span_entry(artefact.span),
@@ -4625,6 +4705,16 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
             for held in discovery.held
         ],
         "unplaced": _unplaced_entry(settings.locations, unplaced),
+    }
+
+
+def _marks_entry(artefact: Artefact) -> dict[str, dict[str, list[str]]]:
+    """An artefact's marks as the document gives them (ADR-112 point 3): each that reads
+    in the layout of `anchors`, keyed as written, with its anchors by kind."""
+    return {
+        mark.key: {kind: list(values) for kind, values in mark.anchors.items()}
+        for mark in artefact.marks
+        if mark.anchors is not None
     }
 
 

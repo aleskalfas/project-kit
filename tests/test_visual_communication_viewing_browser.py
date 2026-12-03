@@ -333,7 +333,7 @@ def test_the_module_imports_the_standard_library_and_the_renderers_declaration_a
             else:
                 names.add(node.module or "")
     outside = {name for name in names if name.split(".")[0] not in sys.stdlib_module_names}
-    assert outside == {"_lib.islands", "_lib.plugins.html_declaration"}
+    assert outside == {"_lib.islands", "_lib.meets", "_lib.plugins.html_declaration"}
 
 
 # `find`

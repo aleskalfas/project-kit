@@ -940,6 +940,29 @@ def test_missing_parent_ref_first_line_is_hard_reject(
     assert "body.parent-ref" in _labels(findings)
 
 
+def test_a_watch_issue_needs_no_parent_ref_first_line(
+    vi, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    """A watch issue, whose `## Deferred builds` section states a build's start,
+    sits under no parent (DEC-087 point 2), so none is required of it."""
+    issue = _make_issue(
+        title="[Task] Install the Claude Code CLI inside the sandbox",
+        body=(
+            "## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone.\n\n"
+            "## Deferred builds\n\nWatches: once the reads repeat\n"
+        ),
+        labels=["type:feature", "priority:Medium", "workstream:cli"],
+    )
+    findings = vi._validate_issue(
+        issue=issue,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+        config=label_fallback_config,
+    )
+    assert "body.parent-ref" not in _labels(findings)
+
+
 def test_parent_ref_found_beneath_dec013_integration_marker(
     vi, issue_types, titles, body_format, label_fallback_config
 ) -> None:
@@ -2699,3 +2722,34 @@ def test_board_with_an_unsupported_axis_demands_nothing(
     assert "classification.priority.unverified" not in found
     assert "classification.workstream.missing" not in found
     assert "classification.workstream.unverified" not in found
+
+
+# --- the hints of a wait on a Task (DEC-085 point 7) ---------------------------------
+
+
+def test_the_hints_of_a_wait_are_read_for_a_task_alone(
+    vi, issue_types, titles, body_format, label_fallback_config
+) -> None:
+    body = (
+        "Feature: #1\n\n## What\nOnce #9 lands.\n"
+        "## Acceptance criteria\n- [ ] x\n## Doc impact\nnone."
+    )
+    asked: list[tuple[str, int | None]] = []
+
+    def hints(text: str, number: int | None) -> list[tuple[str, str, str]]:
+        asked.append((text, number))
+        return [("warning", "body.waits.hint", "the body places the Task after #9")]
+
+    for title, read in (("[Task] Do it", True), ("[Feature] A feature", False)):
+        asked.clear()
+        issue = {**_make_issue(title=title, body=body, labels=["type:feature"]), "number": 42}
+        findings = vi._validate_issue(
+            issue=issue,
+            issue_types=issue_types,
+            titles=titles,
+            body_format=body_format,
+            config=label_fallback_config,
+            wait_hints=hints,
+        )
+        assert (asked == [(body, 42)]) is read
+        assert ("body.waits.hint" in _labels(findings)) is read

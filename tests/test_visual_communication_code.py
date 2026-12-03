@@ -685,26 +685,29 @@ VALUE_KEYS = [
 ]
 
 
-def test_the_neutral_brand_is_written_as_css_at_a_desktops_values_losing_size_site(
+def test_the_neutral_brand_is_written_as_css_at_a_desktops_values_losing_its_sized_lengths(
     tmp_path: Path,
 ) -> None:
     """The neutral brand gives the four sizes of `device`. Of the values the CSS writer
-    has a form for, `size.site` alone changes with them (DEC-022 point 3): a projector
-    raises only types, which it leaves out. It spells no size axis, so it writes a
-    desktop's width, and reports the role as approximated (DEC-021 point 8)."""
+    has a form for, two lengths change with them: `size.site` (DEC-022 point 3), and the
+    step of the deck's margin at a slide's top and foot, which a projector halves
+    (DEC-082 point 2). A projector raises its types too, which the writer leaves out. It
+    spells no size axis, so it writes each length at a desktop's value, and reports each
+    as approximated (DEC-021 point 8)."""
     planned = neutral(tmp_path)
     assert planned.document["keys"] == VALUE_KEYS
     approximated = [loss.as_dict() for loss in planned.losses if loss.did == "approximated"]
+    why = (
+        "form 1 of the css writer spells no size axis, so it writes the value at "
+        "`device`'s default, `desktop`"
+    )
     assert approximated == [
-        {
-            "plugin": "css",
-            "what": "size.site",
-            "did": "approximated",
-            "why": "form 1 of the css writer spells no size axis, so it writes the value at "
-            "`device`'s default, `desktop`",
-        }
+        {"plugin": "css", "what": what, "did": "approximated", "why": why}
+        for what in ("component.foundations.deck.end-margin-step", "size.site")
     ]
-    assert "  --size--site: 1280px;\n" in code.text_of(planned)
+    written = code.text_of(planned)
+    assert "  --size--site: 1280px;\n" in written
+    assert "  --component--foundations--deck--end-margin-step: 32px;\n" in written
 
 
 def test_the_neutral_brand_written_as_json_holds_the_keys_of_device(tmp_path: Path) -> None:

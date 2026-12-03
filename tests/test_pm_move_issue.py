@@ -1726,3 +1726,99 @@ def test_read_children_says_a_child_set_it_cannot_list_in_full(mi, monkeypatch) 
     assert mi._read_children(10, {}, None).incomplete == "a native read failed"
     monkeypatch.setattr(mi.containment, "fetch_issue_corpus", lambda _config: None)
     assert "could not be read" in (mi._read_children(10, {}, None).incomplete or "")
+
+
+# ---- the start gate on a Task's waits (DEC-085 point 8) ---------------------------------
+
+
+def _start_42(monkeypatch, gate, *extra: str, state: str = "backlog") -> tuple[int, list]:
+    """Move #42, a Task in ``state``, to In Progress with the start gate ``gate``."""
+    issue = {
+        "title": "[Task] do the thing",
+        "labels": ["type:bug", f"state:{state}"],
+        "assignees": [{"login": "me"}],
+        "state": "OPEN",
+        "body": "## What\nx",
+        "milestone": None,
+    }
+    move = MoveIssueInProcess(monkeypatch, issue)
+    asked: list = []
+
+    def start_gate(_root, _config, number, **kw):
+        asked.append((number, kw["bypass"]))
+        return gate
+
+    monkeypatch.setattr(move.module.wait_gates, "start_gate", start_gate)
+    FakeEngine(status_at(state)).install(monkeypatch)
+    argv = [sys.executable, "move-issue.py", "42", "--to", "in-progress", "--yes", *extra]
+    return move.run(argv).returncode, asked
+
+
+def test_the_start_gate_refuses_a_task_its_waits_hold_back(mi, monkeypatch, capsys) -> None:
+    refused = mi.wait_gates.Start(refusal="[refused] move-issue #42: its waits hold it back")
+    rc, asked = _start_42(monkeypatch, refused)
+    assert rc == 1 and asked == [(42, None)]
+    assert "its waits hold it back" in capsys.readouterr().err
+
+
+def test_a_move_that_starts_no_task_meets_no_start_gate(mi, monkeypatch) -> None:
+    refused = mi.wait_gates.Start(refusal="refused")
+    _rc, asked = _start_42(monkeypatch, refused, state="in-progress")
+    assert asked == []
+
+
+def test_starting_a_task_is_its_move_from_backlog_to_in_progress(mi) -> None:
+    assert mi._starts_task("backlog", "in-progress", "task")
+    assert not mi._starts_task("backlog", "in-progress", "feature")
+    assert not mi._starts_task("todo", "backlog", "task")
+
+
+# --- a watch issue stays in todo (DEC-087 point 2) ---------------------------------
+
+_WATCH_BODY = (
+    "## What\nWatch for the reads to repeat.\n\n## Deferred builds\n\n"
+    "Watches: once the reads repeat\n"
+)
+
+
+def _check_watch_move(mi, workflow, current: str, target: str, body: str):
+    from types import SimpleNamespace
+
+    args = SimpleNamespace(
+        issue_number=30, to=target, reason=None, yes=True, bypass=True, bypass_reason="planned"
+    )
+    read = mi._IssueRead(
+        record={},
+        title="[Task] Watch",
+        body=body,
+        labels=[],
+        state="open",
+        milestone={},
+        structural_type="task",
+    )
+    transition = mi._find_transition(workflow, current, target, "task")
+    return mi._check_move(
+        args,
+        transition,
+        current,
+        read,
+        move_back=False,
+        workflow=workflow,
+        body_format={},
+        capability_root=CAPABILITY_ROOT,
+    )
+
+
+@pytest.mark.parametrize(("current", "target"), [("todo", "backlog"), ("backlog", "in-progress")])
+def test_a_watch_issue_is_refused_a_move_out_of_todo(
+    mi, workflow, capsys, current: str, target: str
+) -> None:
+    assert _check_watch_move(mi, workflow, current, target, _WATCH_BODY) == 1
+    err = capsys.readouterr().err
+    assert "[hard-reject]" in err and "#30 is a watch issue" in err
+
+
+def test_an_issue_that_only_claims_a_build_moves_as_any_other(mi, workflow) -> None:
+    body = "## What\nBuild it.\n\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    checked = _check_watch_move(mi, workflow, "todo", "backlog", body)
+    assert not isinstance(checked, int)

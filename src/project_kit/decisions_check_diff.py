@@ -67,6 +67,13 @@ in a refused form that the change adds.
 - in a record the change converts, a point whose id differs from the bold
   number or bold label that opened it at the branch point
 - a point added to a record in list form, or a new record in list form
+- a name of a deferred build the change adds for a point that a record standing
+  at the head overturns whole or takes up, since that point owes nothing to
+  build (COR-076 point 6). Which records stand is `record_standing`'s answer,
+  over every record the head holds, synced copies among them.
+- a name the change adds in `overturns` or `takes-up` for a record of the
+  naming record's own id-space numbered after it: a sign the naming record may
+  not be the later one, for a person to judge (ADR-112 point 4)
 
 Each finding names the record and the id: `<file>#<id>`, or `<file>` for a
 record id. The findings on a record's points are errors, and the rest
@@ -93,6 +100,10 @@ finding to those COR-058 point 8 decides.
   whitespace folded.
 - **Its other text**: the body with the points, the stubs and that text cut
   out, such as its Context, Rationale and Implications.
+- **Each of its names** the change adds, alters or removes, by field and entry
+  (`record_points.RecordPoints.name_entries`), apart from its other edits: a
+  person accepts a name, and a delegate never does alone (COR-067 point 2,
+  COR-076 point 3; ADR-112 point 3).
 - **A record in list form** at either state is listed whole, since its points
   are not told apart. A record with neither point headings nor a list has no
   points, and is read as one with headings: its Decision is text its points
@@ -102,20 +113,26 @@ finding to those COR-058 point 8 decides.
 
 The head is the working tree, or a commit named with `--head` whose records
 are read from git objects. Where the ADR folder is, and which records the
-project receives by sync, is read from the working tree either way. The JSON
+project receives by sync, is read from the working tree either way, and where the
+ADR folder cannot be told, an error says so rather than no ADR being compared in
+silence (`decisions_validate.adr_folder_untold`, ADR-110 point 1). The JSON
 document (`as_json`) gives the findings and the list, for a component that
 shows the list, such as a landing command.
 
 **Which record is which across a change** is this module's one home (ADR-057
 point 2), and the landing check calls it too. `read_records` reads what a state
 holds and names each record file it cannot read, which the numbering check
-leaves to validation. `pair_records` pairs a record at its path, else by its
-id-space and id. `adr_folder_at` gives the ADR folder at a state, with why it may
-not read, and `accepted_change` reads how an accepted record's points changed.
+leaves to validation. `state_records` reads a state so too, the working tree or a commit, for
+the list of deferred builds, and `own_records` leaves out what the project
+receives by sync (ADR-112 point 3). `pair_records` pairs a record at its path,
+else by its id-space and id. `adr_folder_at` gives the ADR folder at a state, with
+why it may not read, and `accepted_change` reads how an accepted record's points
+changed.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -127,12 +144,14 @@ from typing import Any, Protocol
 import click
 
 from project_kit import (
+    agent_overlay_values,
     cli_render,
     decisions,
     decisions_validate,
     document_parts,
     lifecycle_ownership,
     record_points,
+    record_standing,
     working_tree,
 )
 from project_kit import friction_discovery as fd
@@ -173,6 +192,14 @@ class Record:
         body = self.points.body.text
         return document_parts.body_first_line(self.text, body) + body.count("\n", 0, start)
 
+    @property
+    def key(self) -> str | None:
+        """Its id as a name writes it, such as `<capability>:DEC-NNN`, or `None` without
+        an id (`record_standing.record_key`)."""
+        if self.record_id is None:
+            return None
+        return record_standing.record_key(self.space, self.record_id)
+
 
 #: The status of a record that binds: the only one whose edits the list names.
 ACCEPTED = "accepted"
@@ -199,6 +226,23 @@ class PointChange:
 
 
 @dataclass(frozen=True)
+class NameChange:
+    """One name of an accepted record the change adds, alters or removes (ADR-112 point 3):
+    its field, one of `record_points.NAME_FIELDS`; its entry, a point id or a point as
+    written, `None` for the sentence that names the record whole or a field not in a
+    list's or a mapping's shape; and how."""
+
+    field: str
+    entry: str | None
+    change: str
+
+    def said(self) -> str:
+        """`its deferred-builds entry 6 added`, or `its nothing-to-carry-out altered`."""
+        entry = "" if self.entry is None else f" entry {self.entry}"
+        return f"its {self.field}{entry} {self.change}"
+
+
+@dataclass(frozen=True)
 class ChangedRecord:
     """A record accepted at the branch point that the change alters, or removes.
 
@@ -206,9 +250,12 @@ class ChangedRecord:
     - `fields`: those of `GROUND_FIELDS` that changed, by name.
     - `shared`: the text its points stand on changed (`RecordPoints.shared_extents`).
     - `other`: its other text changed, such as its Rationale or Implications.
-    - `list_form`: it is in list form at one state or both, so its points are not
-      told apart and it is listed whole.
-    - `removed`: the head holds no state of it."""
+    - `list_form`: it is listed whole, since it is in list form at one state or both,
+      so its points are not told apart, and its text or a field of `GROUND_FIELDS`
+      changed. False for such a record whose only edits are to its names.
+    - `removed`: the head holds no state of it.
+    - `names`: each of its names the change adds, alters or removes, apart from
+      its other edits, since a person accepts a name (ADR-112 point 3)."""
 
     rel: str
     name: str
@@ -218,6 +265,7 @@ class ChangedRecord:
     other: bool = False
     list_form: bool = False
     removed: bool = False
+    names: tuple[NameChange, ...] = ()
 
     def said(self) -> str:
         """What the change does to it, as a line says it: `point 1 (Scope) altered, point 4
@@ -225,17 +273,21 @@ class ChangedRecord:
         if self.removed:
             return "removed"
         if self.list_form:
-            return "altered as a whole, since its points are a list"
-        parts = [
-            f"point {point.id}" + (f" ({point.title})" if point.title else "") + f" {point.change}"
-            for point in self.points
-        ]
-        if self.fields:
-            parts.append(f"its {_and(self.fields)} altered")
-        if self.shared:
-            parts.append("the text its points stand on altered")
-        if self.other:
-            parts.append("its other text altered")
+            parts = ["altered as a whole, since its points are a list"]
+        else:
+            parts = [
+                f"point {point.id}"
+                + (f" ({point.title})" if point.title else "")
+                + f" {point.change}"
+                for point in self.points
+            ]
+            if self.fields:
+                parts.append(f"its {_and(self.fields)} altered")
+            if self.shared:
+                parts.append("the text its points stand on altered")
+            if self.other:
+                parts.append("its other text altered")
+        parts += [name.said() for name in self.names]
         return _and(parts)
 
 
@@ -259,13 +311,29 @@ class Report:
 def head_records(target_root: Path, commit: str | None = None) -> dict[str, Record]:
     """The records the working tree holds, or the commit `commit` names, read from git
     objects, a record the project receives by sync left out."""
+    return own_records(target_root, held_records(target_root, commit))
+
+
+def held_records(target_root: Path, commit: str | None = None) -> dict[str, Record]:
+    """Every record the working tree holds, or the commit `commit` names, read from git
+    objects, those the project receives by sync among them: what a record's standing
+    reads at the head (`record_standing`)."""
+    return state_records(target_root, commit).records
+
+
+def state_records(target_root: Path, commit: str | None = None) -> RecordsRead:
+    """Every record the working tree holds, or the commit `commit` names, read from git
+    objects, those the project receives by sync among them, with each record file that
+    could not be read: what the list of deferred builds reads (`deferred_builds`; ADR-112
+    point 3). The ADR folder is the working tree's either way."""
     adr = decisions_validate.adr_folder(target_root)
     if commit is None:
-        return _own(target_root, _read(working_tree.working_tree(target_root), adr))
-    return _own(target_root, _read_at(target_root, commit, adr))
+        return read_records(working_tree.working_tree(target_root), adr)
+    with CommitTree(target_root, commit) as tree:
+        return read_records(tree, adr)
 
 
-def _own(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
+def own_records(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
     """`records` without those the project receives by sync, which are refined where they
     are authored (`is_synced_copy`)."""
     ownership = lifecycle_ownership.load_ownership(target_root)
@@ -277,11 +345,23 @@ def _own(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
 
 
 def check(
-    target_root: Path, head: Mapping[str, Record], *, base: str, fork: str, tip: str
+    target_root: Path,
+    head: Mapping[str, Record],
+    *,
+    base: str,
+    fork: str,
+    tip: str,
+    held: Mapping[str, Record] | None = None,
 ) -> Report:
     """Compare the records `head` holds with the branch point `fork`, and the ids they take
-    with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report."""
+    with the base's tip `tip` (COR-058 point 8). `base` is the base as named, for the report.
+    `held` is every record the head holds, those received by sync among them, for the
+    standing of the records a name the change adds meets (`held_records`); `head` alone
+    where it is not given. Where which folder the working tree's overlay names for the ADR
+    id-space cannot be told, that is the first error, since no ADR is then compared
+    (ADR-110 point 1)."""
     adr = decisions_validate.adr_folder(target_root)
+    untold = decisions_validate.adr_folder_untold(target_root)
     at_fork = _read_at(target_root, fork, adr)
     at_tip = _read_at(target_root, tip, adr) if tip != fork else at_fork
     pairs = pair_records(head, at_fork)
@@ -290,11 +370,13 @@ def check(
         for rel, record in sorted(head.items())
         if rel not in pairs or pairs[rel].text != record.text
     ]
+    standing = functools.cache(lambda: _standing(held if held is not None else head))
     found: list[Finding] = []
     changed: list[ChangedRecord] = []
     for record in compared:
         before = pairs.get(record.rel)
         own = _points(record, before)
+        own += _added_names(record, before, standing)
         if tip != fork:
             own += _taken_points(record, before, _tip_pair(record, before, at_tip), base)
             if before is None:
@@ -304,11 +386,13 @@ def check(
         if altered is not None:
             changed.append(altered)
     paired = {before.rel for before in pairs.values()}
-    for rel, before in sorted(_own(target_root, at_fork).items()):
+    for rel, before in sorted(own_records(target_root, at_fork).items()):
         if rel not in paired and before.points.front_matter.get("status") == ACCEPTED:
             changed.append(ChangedRecord(rel, before.name, removed=True))
     errors = [finding for finding in found if finding.severity.fails]
     warnings = [finding for finding in found if not finding.severity.fails]
+    if untold is not None:
+        errors.insert(0, Finding(untold.location, untold.message))
     return Report(base, fork, tip, len(compared), (*errors, *warnings), tuple(changed))
 
 
@@ -367,9 +451,24 @@ def _read(tree: _Tree, adr: str | None) -> dict[str, Record]:
 def adr_folder_at(target_root: Path, tree: fd.RepositoryTree) -> tuple[str | None, str | None]:
     """The folder of the ADR id-space at the state `tree` holds, read forgivingly from
     that state's overlay, `None` where it names none, and why the overlay does not read,
-    where it may name one."""
-    overlay, unread = fd.read_mapping_at(target_root, tree, decisions.OVERLAY_RELPATH)
-    return decisions.adr_folder_named(overlay), unread or decisions.adr_folder_unread(overlay)
+    where it may name one. The overlay's text at the state is read as the reader of
+    overlay values reads it, and its folder compared by the one rule for comparing a
+    repository path (ADR-110 point 1); either missing from the tree is a reason too."""
+    text, unread = fd.read_text_at(tree, decisions.OVERLAY_RELPATH)
+    if text is None:
+        return None, unread
+    try:
+        reader = agent_overlay_values.load(target_root)
+        try:
+            overlay = reader.read(text)
+        except reader.DoesNotRead as exc:
+            return None, f"does not read: {exc}"
+        return (
+            decisions.adr_folder_named(target_root, overlay),
+            decisions.adr_folder_unread(target_root, overlay),
+        )
+    except (agent_overlay_values.Unreachable, lifecycle_ownership.Unreachable) as exc:
+        return None, f"cannot be told: {exc.message}"
 
 
 def pair_records(head: Mapping[str, Record], other: Mapping[str, Record]) -> dict[str, Record]:
@@ -654,6 +753,80 @@ def _list_form(record: Record, base: RecordPoints | None) -> Iterator[Finding]:
         )
 
 
+# --- the names a change adds (COR-076 point 6, ADR-112 point 4) -----------------------
+
+
+def _standing(held: Mapping[str, Record]) -> record_standing.Standing:
+    """The standing of every record `held` holds, each read once."""
+    return record_standing.standing(
+        record_standing.Held(record.key, record.points)
+        for _rel, record in sorted(held.items())
+        if record.key is not None
+    )
+
+
+def _added_names(
+    record: Record, before: Record | None, standing: Callable[[], record_standing.Standing]
+) -> list[Finding]:
+    """The warnings on the names a change adds to a record: a deferred build named for a
+    point that a record standing at the head overturns whole or takes up (COR-076 point
+    6), and a point of another record named in `overturns` or `takes-up` whose record is
+    of the naming record's own id-space and numbered after it (ADR-112 point 4). The
+    head's standing is computed only where a deferred build is added."""
+    head = record.points.names
+    base = before.points.names if before is not None else record_points.Names()
+    own = record.key
+    if own is None:
+        return []
+    found: list[Finding] = []
+    for point_id in head.deferred_builds:
+        if point_id in base.deferred_builds:
+            continue
+        point = f"{own}#{point_id}"
+        fields = (record_points.OVERTURNS_KEY, record_points.TAKES_UP_KEY)
+        ending = {key: standing().naming(point, key) for key in fields}
+        by = sorted({name for names in ending.values() for name in names})
+        if not by:
+            continue
+        named_in = _and(f"`{key}`" for key, names in ending.items() if names)
+        found.append(
+            Finding(
+                f"{record.rel}:/{record_points.DEFERRED_BUILDS_KEY}",
+                f"{record.name}: the change names point `{point_id}` a deferred build, and "
+                f"{_and(by)}, standing at the head, name it in {named_in}. The point owes "
+                f"nothing to build while they stand (COR-076 point 6).",
+                severity=Severity.WARNING,
+            )
+        )
+    earlier = set(base.others)
+    for key, point in head.others:
+        named = record_points.split_named(point)
+        if (key, point) in earlier or named is None:
+            continue
+        if _numbered_after(own, named[0]):
+            found.append(
+                Finding(
+                    f"{record.rel}:/{key}",
+                    f"{record.name}: the change names `{point}` in `{key}`, a record of its "
+                    f"own id-space numbered after it. A record overturns or takes up only "
+                    f"what was accepted before it, so this may not be the later record. "
+                    f"Numbers follow the order records are written in, so judge it "
+                    f"(ADR-112 point 4).",
+                    severity=Severity.WARNING,
+                )
+            )
+    return found
+
+
+def _numbered_after(own: str, other: str) -> bool:
+    """Whether the record `other` is of the id-space of `own` and numbered after it."""
+    own_space, _dash, own_number = own.rpartition("-")
+    other_space, _dash, other_number = other.rpartition("-")
+    if own_space != other_space or not (own_number.isdigit() and other_number.isdigit()):
+        return False
+    return int(other_number) > int(own_number)
+
+
 # --- a record the change converts ----------------------------------------------------
 
 
@@ -847,16 +1020,42 @@ def accepted_change(record: Record, before: Record) -> ChangedRecord | None:
     fields = tuple(
         key for key in record_points.GROUND_FIELDS if _field(base, key) != _field(head, key)
     )
+    names = _name_changes(base, head)
     if base.in_list_form or head.in_list_form:
-        if not fields and _folded(base.body.text) == _folded(head.body.text):
+        whole = bool(fields) or _folded(base.body.text) != _folded(head.body.text)
+        if not (whole or names):
             return None
-        return ChangedRecord(record.rel, record.name, fields=fields, list_form=True)
+        return ChangedRecord(record.rel, record.name, fields=fields, list_form=whole, names=names)
     points = _point_changes(base, head)
     shared = _shared(base) != _shared(head)
     other = _other(base) != _other(head)
-    if not (points or fields or shared or other):
+    if not (points or fields or shared or other or names):
         return None
-    return ChangedRecord(record.rel, record.name, points, fields, shared, other)
+    return ChangedRecord(record.rel, record.name, points, fields, shared, other, names=names)
+
+
+def _name_changes(base: RecordPoints, head: RecordPoints) -> tuple[NameChange, ...]:
+    """Each name the head adds, alters or removes, field by field in the specification's
+    order, then entry by entry, an entry naming the record whole first
+    (`RecordPoints.name_entries`). A name is compared as written, so a reformatted one is
+    no change."""
+    was, now = base.name_entries(), head.name_entries()
+    found: list[NameChange] = []
+    for key in record_points.NAME_FIELDS:
+        before, after = was.get(key, {}), now.get(key, {})
+        for entry in sorted(before.keys() | after.keys(), key=_entry_key):
+            if entry not in before:
+                found.append(NameChange(key, entry, ADDED))
+            elif entry not in after:
+                found.append(NameChange(key, entry, REMOVED))
+            elif before[entry] != after[entry]:
+                found.append(NameChange(key, entry, ALTERED))
+    return tuple(found)
+
+
+def _entry_key(entry: str | None) -> tuple[int, tuple[int, str, int, str]]:
+    """A name's entry in order: the whole record first, then by id as `_id_key` orders it."""
+    return (0, (0, "", 0, "")) if entry is None else (1, _id_key(entry))
 
 
 def _point_changes(base: RecordPoints, head: RecordPoints) -> tuple[PointChange, ...]:
@@ -1011,6 +1210,10 @@ def changed_entry(changed: ChangedRecord) -> dict[str, Any]:
         "other_text": changed.other,
         "list_form": changed.list_form,
         "removed": changed.removed,
+        "names": [
+            {"field": name.field, "entry": name.entry, "change": name.change}
+            for name in changed.names
+        ],
     }
 
 

@@ -28,12 +28,13 @@ pkit:
       record:
         - project-management:DEC-005
         - project-management:DEC-012
-        - project-management:DEC-025
         - project-management:DEC-026
         - project-management:DEC-035#3
         - project-management:DEC-035#4
         - project-management:DEC-059#7
         - project-management:DEC-061#5
+        - project-management:DEC-085#1
+        - project-management:DEC-085#11
         - COR-017
         - COR-021
         - COR-042
@@ -48,12 +49,12 @@ pkit:
 
 **Goal:** Hand the next piece of the work to the agent of the scope that holds that piece, with what that piece needs from my piece.
 
-**Other actors:** **Planning agent** (`ACT-planning-agent`): filed the next piece's [Task](../../../glossary.md#term-task--task) in that Task's own [scope](../../../glossary.md#term-scope--scope). The `## Dependencies` section of the next piece's Task names this piece's Task (`batch-plan.md`).
+**Other actors:** **Planning agent** (`ACT-planning-agent`): filed the next piece's [Task](../../../glossary.md#term-task--task) in that Task's own [scope](../../../glossary.md#term-scope--scope). The next piece's Task records a [wait](../../../glossary.md#term-wait--wait) on this piece's Task (`batch-plan.md`).
 
 **Preconditions:**
 
 - **From [UC-084](UC-084-take-next-task.md):** The worker's [instance](../../../glossary.md#term-instance--instance) owns this piece's [Task](../../../glossary.md#term-task--task), which is In Progress or in Review ([DEC-026](../../../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)).
-- **From [UC-083](UC-083-plan-across-scopes.md):** The next piece's Task is filed in that Task's own [scope](../../../glossary.md#term-scope--scope). That Task's `## Dependencies` section names this piece's Task ([DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)).
+- **From [UC-083](UC-083-plan-across-scopes.md):** The next piece's Task is filed in that Task's own [scope](../../../glossary.md#term-scope--scope). That Task waits on this piece's Task ([DEC-085 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#1-a-wait-and-its-two-forms)).
 
 **Assumptions:**
 
@@ -65,7 +66,7 @@ pkit:
 
 1. The worker finishes this piece's [Task](../../../glossary.md#term-task--task). What the next piece needs from this piece's Task, such as an interface, lies in the work that Task lands.
 2. The worker lands this piece's Task, as `UC-089` describes, and that Task closes ([DEC-026](../../../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)).
-3. The next piece's Task now names no open [issue](../../../glossary.md#term-issue--issue) in that Task's `## Dependencies` section ([DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)).
+3. This piece's work has landed, so the [wait](../../../glossary.md#term-wait--wait) of the next piece's Task on this piece's Task is no longer open ([DEC-085 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#1-a-wait-and-its-two-forms)). With the [checks of waits](../../../glossary.md#term-checks-of-waits--checks-of-waits) off, the next piece's Task is ready once its `## Dependencies` section names no open [issue](../../../glossary.md#term-issue--issue) ([DEC-085 point 11](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key) and [DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)).
 4. The agent of the next piece's [scope](../../../glossary.md#term-scope--scope) takes that Task, as `UC-084` describes.
 
 **Variants:**
@@ -94,4 +95,3 @@ What the worker needs here that no accepted record decides yet:
 
 - **A checked hand-over between stages,** so that the next piece starts only from what this piece declared done. The core's [processes](../../../../core/glossary.md#term-process--process) can declare a hand-over that a check reports on. [COR-042](../../../../../../.pkit/decisions/core/COR-042-process-health.md) calls such a hand-over a hand-off contract. None is declared between stages of the work.
 - **A scope by a discipline that no kind of work carries,** such as design, for the [seat](../../../glossary.md#term-seat--seat) that does that discipline's work. A [scope](../../../glossary.md#term-scope--scope) names testing by the [kind of work](../../../glossary.md#term-kind-of-work--kind-of-work) `test` (variant 4b). [project-management DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) leaves a discipline with no kind of work to a record that decides how a [Task](../../../glossary.md#term-task--task) carries the discipline.
-- **Typed dependencies.** While `## Dependencies` is prose, `pkit pm next-task` reads each `#N` the section names, and so finds the next piece's Task ready once this piece's Task closes. Typed `Blocked by:` lines are named in [project-management DEC-025](../../../../../../.pkit/capabilities/project-management/decisions/DEC-025-parallelization-primitive.md), and wait for lived evidence before they are built.

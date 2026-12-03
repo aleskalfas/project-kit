@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — merge-pr (verb-subject per DEC-020).
@@ -24,6 +25,35 @@ merge:
     refuse. The PR body's own checkboxes also count.
   * PR title must match `titles.yaml`'s `pr` regex (Conventional
     Commits).
+  * The waits gate ([project-management:DEC-085-issue-waits] points 8 and 9),
+    once the project turns the checks of waits on with `waits_checks`, as the
+    default branch holds it once fetched (`_lib/wait_gates`): a hard reject while
+    a wait of a closing Task's own is open, save one on an issue the PR closes,
+    while those cannot be read in full or the Task declares neither its waits nor
+    that it waits for nothing; on a base other than the integration branch the
+    Task names, or an integration branch where it names none; where the change
+    rests on another issue's work that has not landed, citing a record that
+    issue's change proposes or holding commits of its branch, and its Task waits
+    on none of it; where the PR merges into the default branch and cites a record
+    of the project's own that branch does not hold, unless it carries the record
+    accepted (`_lib/change_waits`); and where the key cannot be read. No bypass
+    clears it.
+  * The claims gate ([project-management:DEC-087-deferred-builds-claimed] point
+    4), with no key: where the PR merges into the default branch, a hard reject
+    while its head owes a deferred build of the project's own that its base does
+    not, no artefact marks it at the head, and no open issue the PR does not close
+    claims it with a `Builds:` line; an issue the PR closes counts for a name the
+    PR adds to a record the base holds accepted. Refused too where the backbone
+    gives no answer of a state or the open issues cannot be read in full
+    (`_lib/change_claims`). No bypass clears it.
+  * The hold on a deferred build (DEC-087 point 5, `_lib.claim_closes`): an
+    open issue the PR closes that claims a deferred build is held for the
+    person unless an artefact marks each point it claims, at the PR's head or
+    at the default branch's tip. Each point held is shown, with its start and
+    the other open issues that claim it. The person goes ahead with
+    `--close-unmarked <point>` for each, or a yes at a terminal to the question,
+    which names them; a `--yes` without it, or a run off a terminal, was
+    authorised before the hold was shown, and is refused (exit 2).
   * CI-status gate (#498): the PR's `statusCheckRollup` must be green.
     A failing or still-pending check refuses the merge, naming the
     offending checks, unless `--bypass-ci "<reason>"` is supplied — a
@@ -115,11 +145,12 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  merged (or dry-run reported); on a merged PR, what follows the merge ran,
      now or by an earlier run from this clone
-  1  membership / merge-queue / checkbox / title / CI-status refusal; a PR
-     someone else merged without a queue
+  1  membership / merge-queue / checkbox / title / waits / CI-status refusal; a
+     PR someone else merged without a queue
   2  usage error (PR not found); the PR or its checks could not be read, which
      merges nothing (#1952); a run with no `--yes` and no terminal to ask at,
-     which merges nothing (#1760)
+     which merges nothing (#1760); a run held for a deferred build with no
+     go-ahead on it, which merges nothing
   3  gh failure: the merge failed or the queue could not be read; the PR left
      the merge queue without merging, or was taken out of it because its head
      moved; or a merge or an enqueue got no answer and was not seen made on
@@ -147,7 +178,16 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, merge_queue, pr_merge, session_guard, sync_switch
+from _lib import (
+    bootstrap_gate,
+    change_claims,
+    claim_closes,
+    merge_queue,
+    pr_merge,
+    session_guard,
+    sync_switch,
+    wait_gates,
+)
 from _lib.audit import bypass_audit_key, render_ci_bypass_audit_body
 
 # DEC-007's checkbox close-gate — the ONE implementation (`_lib.checkbox_gate`),
@@ -164,6 +204,7 @@ from _lib.membership import (
     resolve_capability_root,
     resolve_invoker_identity,
 )
+from _lib.pr_head import pull_request_source
 
 # The one closing-reference reader, shared with done-work, open-pr and
 # validate-pr, so every verb agrees on which issues a PR closes (#1086).
@@ -253,6 +294,7 @@ def main() -> int:
             "only on the person's yes at a terminal (DEC-072 point 3)."
         ),
     )
+    claim_closes.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -383,6 +425,26 @@ def main() -> int:
             )
             return 1
 
+    # The waits gate (DEC-085 points 8 and 9), once the project turns the checks of
+    # waits on: refused, as a hard reject, while a wait of a closing Task's own is
+    # open, save one on an issue this PR closes, on a base its Task does not name,
+    # where the change rests on unfinished work its Task waits on none of, and,
+    # into the default branch, where it cites a record that branch does not hold.
+    waits_stop = _waits_gate(args.pr_number, pr, closing_issues, capability_root, config)
+    if waits_stop is not None:
+        return waits_stop
+    # The claims gate (DEC-087 point 4), with no key: refused, as a hard reject, where
+    # a merge into the default branch makes a deferred build owed that no open issue
+    # it does not close claims.
+    claims_stop = _claims_gate(args.pr_number, pr, closing_issues, capability_root, config)
+    if claims_stop is not None:
+        return claims_stop
+
+    # The hold on a completed close of an issue that claims a deferred build
+    # (DEC-087 point 5): each point no artefact marks, at the head or at the
+    # default branch's tip, waits for the person's go-ahead, asked for below.
+    builds = _builds_held(args.pr_number, pr, closing_issues, capability_root, config)
+
     # CI-status gate (#498). A reviewer's APPROVED verdict is not evidence CI
     # passed — refuse to land a PR whose checks are red or still running. A
     # deliberate override goes through the dedicated --bypass-ci flag
@@ -468,6 +530,19 @@ def main() -> int:
             print(switch.refusal(named, f"pkit pm merge-pr {args.pr_number}"), file=sys.stderr)
             return 2
         print(switch.said())
+    # A deferred build a close is held for goes ahead only on the person's word
+    # once shown it: each point named with `--close-unmarked`, or a yes at the
+    # prompt below, which names them. A `--yes` without it was given before the
+    # hold was shown (DEC-087 point 5).
+    unmarked = builds.uncovered(args.close_unmarked)
+    if unmarked.held and (args.yes or not sys.stdin.isatty()):
+        closes = ", ".join(f"#{n}" for n in closing_issues)
+        refusal = unmarked.refusal(
+            f"merging {named}, which closes {closes} as completed,",
+            f"pkit pm merge-pr {args.pr_number} --yes",
+        )
+        print(f"\n{refusal}", file=sys.stderr)
+        return 2
     if not args.yes:
         if not sys.stdin.isatty():
             print(
@@ -483,6 +558,8 @@ def main() -> int:
             if queue.has_queue
             else f"Squash-merge {named} and delete the head branch?"
         )
+        if unmarked.held:
+            question = f"{question[:-1]}, though nothing shows {', '.join(unmarked.points)} built?"
         reply = input(f"{question} [y/N] ").strip().lower()
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
@@ -958,6 +1035,104 @@ def _switch_hold(head: str, base: str, capability_root: Path, config: dict) -> s
     """Whether merging ``head`` into ``base`` turns on the sync's switch, read
     from the host, which holds both whether or not this clone does."""
     return sync_switch.on_host(head, base, capability_root, config)
+
+
+def _waits_gate(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> int | None:
+    """The waits gate on the merge (DEC-085 points 8 and 9): the exit code of its
+    refusal, said on standard error, or None where it passes or the key is off."""
+    gate = wait_gates.change_gate(
+        capability_root,
+        config,
+        phase=wait_gates.MERGE,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] waits: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"\n[refused] waits gate: PR #{pr_number} does not merge while what it "
+                "rests on has not landed (DEC-085 points 8 and 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _claims_gate(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> int | None:
+    """The claims gate on the merge (DEC-087 point 4): the exit code of its refusal,
+    said on standard error, or None where it passes."""
+    gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"\n[refused] claims gate: PR #{pr_number} does not merge while it makes a "
+                "deferred build owed that no open issue claims (DEC-087 point 4):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _builds_held(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> claim_closes.Hold:
+    """The deferred builds the open issues this merge closes claim that no artefact
+    marks, asked at the PR's head, fetched where this clone lacks it, and at the
+    default branch's tip (DEC-087 point 5, `_lib.claim_closes`), each shown. An
+    issue that is closed already, or whose body cannot be read, asks nothing: the
+    checkbox gate refuses one it could not read."""
+    closing: list[claim_closes.Closing] = []
+    for number in closes:
+        issue = _gh_get_issue(number, config)
+        if issue is None or str(issue.get("state") or "").lower() == "closed":
+            continue
+        closing.append(claim_closes.Closing(number, str(issue.get("body") or "")))
+    if not claim_closes.claims(closing):
+        return claim_closes.Hold()
+    hold = claim_closes.find(
+        closing,
+        root=sync_switch.repo_root(capability_root),
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=str(pr.get("headRefOid") or "") or None,
+        source=pull_request_source(
+            str(pr.get("headRefName") or ""),
+            pr_number,
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        ),
+    )
+    for line in hold.lines():
+        print(f"  {line}")
+    return hold
 
 
 def _gh_get_pr(pr_number: int, config: dict) -> dict | None:

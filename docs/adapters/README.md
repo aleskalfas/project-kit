@@ -10,7 +10,9 @@ pkit:
         - .pkit/schemas/tool-access.yaml
         - .pkit/skills/core/adapter-author.md
         - .pkit/agents/tool_access.py
+        - .pkit/agents/overlay_values.py
         - src/project_kit/agent_tool_access.py
+        - src/project_kit/agent_overlay_values.py
         - src/project_kit/harness_support.py
         - src/project_kit/install.py
         - src/project_kit/scaffolds.py
@@ -96,7 +98,7 @@ $ pkit sync 2>&1 | tail -n 2
   error        acme: cannot reach the skills folder
 Error: adapter primitive .pkit/adapters/acme/deploy-skills.sh exited with status 1. See the output above for details.
 $ pkit harness report --adapter acme | grep -e "unmet of" -e delegated
-Harness requirements — 8 unmet of 8   (what the project's harness leaves unmet, from its adapter's declaration)
+Harness requirements — 9 unmet of 9   (what the project's harness leaves unmet, from its adapter's declaration)
   indeterminate  delegated-result-complete     —  no declaration: the adapter does not answer this requirement
 $ pkit harness report --adapter acme > /dev/null; echo $?
 1

@@ -188,7 +188,9 @@ def strong_of_each_span(words: tuple[str, ...], em: float) -> list[Any]:
     page = viewing_tool._Page
     held = page._partly
 
-    def partly(_page: Any, _span: Any, strong: Any, _element: str) -> Any:
+    def partly(
+        _page: Any, _text: Any, _line: Any, _index: int, _after: Any, strong: Any, _at: Any
+    ) -> Any:
         found.append(strong)
         return iter(())
 

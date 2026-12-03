@@ -26,7 +26,7 @@ The agent reads conventions through the `<project-conventions>` overlay category
 
 ### 3. Conventions-thin body
 
-Project-specific structural opinions (naming, modularity, DRY, comments, …) live **only** in the corpus, never in the agent body. The body holds role, the read-conventions-first contract, the producer/checker boundary, and the composition with the reviewers — nothing more.
+Project-specific structural opinions (naming, modularity, DRY, comments, …) live **only** in the corpus, never in the agent body. What a tool holds, such as a linter's rules or a limit on a function's size, lives in the floor's settings, which a capability for a language ships and the project's configuration extends, and not in the agent body or in the corpus (refinement per [software-engineering:DEC-005-floor-of-checks]). The body names no tool and no number. It holds role, the read-conventions-first contract, the producer/checker boundary, and the composition with the reviewers — nothing more. It follows and cites the development process a piece of work goes through, which its own record holds and which is no coding opinion: the process says how work is cut and landed and what a reviewer can check of its tests, and leaves to the corpus where a test's edge lies and how code and tests are shaped (refinement per [software-engineering:DEC-006-development-process]).
 
 ### 4. Producer / checker boundary
 
@@ -38,7 +38,7 @@ An absent or empty corpus is a normal early state, not an error. The agent annou
 
 ## Rationale
 
-**Why conventions-thin.** Two payoffs. It keeps the corpus the single source of truth — opinions in two places drift. And it keeps any with-corpus / without-corpus comparison honest: if the body encoded opinions, the without-corpus case would silently carry them, and one could not attribute improvements to the corpus. The agent is the *applier*; the corpus is the *authority*.
+**Why conventions-thin.** Two payoffs. It keeps the corpus the single source of truth — opinions in two places drift. And it keeps any with-corpus / without-corpus comparison honest: if the body encoded opinions, the without-corpus case would silently carry them, and one could not attribute improvements to the corpus. The floor of checks is the same with and without a corpus, so a comparison of the two measures the corpus, and what the floor adds is measured with the floor and without it (refinement per [software-engineering:DEC-005-floor-of-checks]). The agent is the *applier*; the corpus is the *authority*. The development process the body follows and cites is the same with and without a corpus, and leaves to the corpus where a test's edge lies and how code and tests are shaped, so a comparison of the two still measures the corpus (refinement per [software-engineering:DEC-006-development-process]).
 
 **Why an overlay seam, not a capability path.** A hard-coded `.pkit/capabilities/software-engineering/project/conventions/` would couple the adopter's accumulated conventions to this capability's lifetime — uninstall would destroy them — and would force a migration when conventions later come from many sources. The overlay category ([COR-013](../../../decisions/core/COR-013-agent-architecture.md)) is the mechanism the architect agent already uses for `<architecture-docs>`; reusing it costs no new machinery and avoids both the data-loss footgun and the later migration.
 

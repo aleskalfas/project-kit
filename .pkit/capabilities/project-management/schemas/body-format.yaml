@@ -40,6 +40,7 @@ bodies:
       - "## Out of scope"
       - "## Approach"
       - "## Related"
+      - "## Deferred builds"
 
   feature:
     required_sections:
@@ -60,6 +61,7 @@ bodies:
       - "## Dependencies"
       - "## Approach"
       - "## Use cases"
+      - "## Deferred builds"
 
   umbrella:
     required_sections:
@@ -73,6 +75,7 @@ bodies:
       - "## Why"
       - "## Out of scope"
       - "## Related"
+      - "## Deferred builds"
 
   task:
     required_sections:
@@ -100,6 +103,7 @@ bodies:
       - "## Related"
       - "## Out of scope"
       - "## Use cases"
+      - "## Deferred builds"
 
 universal_body_rules:
   - rule: |
@@ -187,6 +191,10 @@ integration_marker:
     first line, with no blank line between. When absent, the body
     opens directly with the parent-ref.
   agent_managed: true
+  # With the checks of waits on, the refusal of an edit that takes an issue off an
+  # integration branch not merged governs in place of this severity: removing the
+  # marker is then a hard reject until the branch merges or its owner closes as
+  # not planned (project-management DEC-085 point 8).
   removal_authorisation_severity: "[validation-severity:bypassable-with-audit]"
 
 # Methodology-managed version-provenance footer (per DEC-041 / ADR-037).

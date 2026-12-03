@@ -877,6 +877,28 @@ def test_the_listing_shows_the_pools_and_counts_the_tasks_they_hold_back(
     assert logs_read & {"40", "41", "42"} == {"41"}
 
 
+def test_where_summaries_are_kept_the_listing_reads_the_owner_from_the_summary(
+    schemas: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """DEC-086 point 3: the listing reads the owner the Task's summary names,
+    from the one call that lists the issues, and reads no Task's log for it."""
+    repo = _repo(tester=("you", "k4"))
+    repo.milestones = MILESTONES
+    _task(repo, 41, "[Task] owned outside", state="backlog")
+    repo.issues[41].milestone = 3
+    repo.issues[41].labels.append(ownership.seat_label_name("tester"))
+    repo.issues[41].label_descriptions[ownership.seat_label_name("tester")] = (
+        ownership.seat_label_description("tester")
+    )
+    settings = {**POOLS, "settings": {"owner_summary": ownership.SUMMARY_SEAT_LABEL}}
+    assert _list(schemas, repo, git=_git(POOLED, extra=settings)) == 0
+    assert "warn: the seat tester owns 1 Task(s) in Backlog outside the pools it serves" in (
+        capsys.readouterr().err
+    )
+    logs_read = {argv[2].split("/")[4] for argv in repo.calls if "/comments?per_page=" in argv[2]}
+    assert "41" not in logs_read
+
+
 def test_the_listing_exits_3_where_the_milestones_cannot_be_read(
     schemas: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -5,8 +5,10 @@ ready Task from one pool that every seat shares, the highest in priority first
 ([project-management:DEC-012-classification-axes]). A ready Task is one of two
 kinds:
 
-- an open Task in Backlog, with no owner, whose dependencies name no open issue
-  ([project-management:DEC-005-linking-and-containment])
+- an open Task in Backlog, with no owner, that is ready in sequence: with the
+  checks of waits off, its dependencies name no open issue
+  ([project-management:DEC-005-linking-and-containment]); with them on, no wait
+  of its own or its ancestors' is open ("Readiness in sequence", below)
 - in a project with a topology, a Task In Progress whose claim no longer counts,
   since its seat was released (point 9). Lapse is not built yet.
 
@@ -20,8 +22,8 @@ and ``next-task`` takes the first ready Task through ``start-work``. Two halves:
 - :func:`candidates` reads the open issues of work that the one read of issues
   returns (``_lib/issue_list``), and reads no more of GitHub. It keeps the open
   Tasks in Backlog, and those In Progress where the clone may take one over, that
-  are not assigned to another account, fall in the seat's scope and name no open
-  issue among their dependencies. It ranks them by priority, then by number.
+  are not assigned to another account, fall in the seat's scope and are ready in
+  sequence. It ranks them by priority, then by number.
 - :func:`in_pool` and :func:`owned_by` judge one candidate by its owner, as the
   ownership seam folds it (``_lib/instance_claims.read_owner``). A Task in Backlog
   with an owner is not in the pool, as point 7 says.
@@ -35,16 +37,33 @@ own Tasks rank by priority, then by number, among themselves. A clone claims onl
 a Task its account is assigned to, so only such a Task in Backlog may be its own
 (:func:`may_be_own`), and only these owners are read before the first start.
 
-Dependencies are prose
-----------------------
-DEC-005 keeps dependencies as prose, in an optional ``## Dependencies`` section,
-and the typed ``Blocked by:`` line DEC-025 names is not built. :func:`dependencies`
-reads each ``#N`` the section names. It ignores what an HTML comment, a fenced
-code block or an inline code span holds, a reference to another repository's issue
-(``owner/repo#N``), an issue named only by its URL, and the Task itself. The pool
-is the repository's own (DEC-059, Implications), and DEC-025's open question 8
-leaves another repository's issues to a later record. A number that is no open
-issue, since it is closed, a pull request or not there, holds nothing back.
+Readiness in sequence
+---------------------
+A Task in the pool is ready in sequence as [project-management:DEC-085-issue-waits]
+point 11 has it, by the key that turns its checks on (``_lib/waits_key``), which
+:class:`Readiness` carries:
+
+- **With the key off,** readiness is reckoned from the ``## Dependencies``
+  section, each open issue it names holding a Task back, as before the record.
+  :func:`dependencies` asks the waits seam (``_lib/waits``) for the issues the
+  section names, which it reads through the capability's one section reader
+  (``_lib/body_sections``, [pkit:ADR-109] point 7): each ``#N`` save what an HTML
+  comment, a fenced code block or an inline code span holds, a reference to
+  another repository's issue (``owner/repo#N``), an issue named only by its URL,
+  and the Task itself. The pool is the repository's own (DEC-059, Implications),
+  and DEC-025's open question 8 leaves another repository's issues to a later
+  record. A number that is no open issue, since it is closed, a pull request or
+  not there, holds nothing back. No recorded wait holds a Task.
+- **With the key on,** readiness is reckoned from the waits the reader gives, and
+  the section's prose holds nothing back (DEC-085 points 3 and 5): a Task is ready
+  where it declares its waits, or that it waits for nothing, none of its own or
+  its ancestors' waits is open, and its waits could be read in full
+  (``_lib/wait_gates.held``).
+- **Where the key could not be read,** a Task is ready only where both readings
+  would take it as ready (ADR-109 point 10).
+
+The reader is asked only for a Task every other filter keeps, so the pool reads no
+waits of a Task it would not offer.
 
 The scope
 ---------
@@ -84,6 +103,20 @@ among them. None stands for no pools declared, and the set then filters
 nothing: the one shared pool of DEC-059. The empty set keeps no Task. Neither
 ever stands for the other. The seat's scope then narrows what the set kept.
 
+Where owner summaries are kept
+------------------------------
+Where the topology records where owner summaries live
+([project-management:DEC-086-owner-summary] point 7), the pool reads each ready
+Task's summary, and the region of the seat it names, from the one listing, and
+reads no log to choose (:func:`summary_offers`). It offers a Task whose
+summary names no owner or cannot hold, puts one that names this clone's seat
+first, and passes by one another seat holds. The take's check, a fold of the
+offered Task's whole log (``instance_claims.read_owner``), then decides each
+offer as :func:`in_pool` and :func:`owned_by` judge it, and mends a summary
+that does not name the seat whose claim holds the Task. While this clone's
+take of its seat has a clear of the seat's summaries left, :func:`taker`
+refuses (DEC-086 point 6).
+
 A Task a directive names
 ------------------------
 A directive from a worker's directing seat may name the Task it takes next, and
@@ -95,8 +128,7 @@ the worker takes it only where it could take that Task of its own choosing
 
 from __future__ import annotations
 
-import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -107,12 +139,14 @@ from _lib import (
     classification_rules,
     instance_claims,
     issue_position,
-    provenance,
+    state_issues,
     topology,
+    wait_gates,
+    waits,
+    waits_key,
 )
 from _lib import instance_ownership as ownership
 from _lib import lifecycle_inference as infer
-from _lib.body_rules import lines_outside_fences
 from _lib.structural_type import infer_structural_type
 
 #: The fields of the one listing the pool reads: `id`, the issue's node id, joins
@@ -121,13 +155,6 @@ LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id"
 
 BACKLOG = "backlog"
 IN_PROGRESS = "in-progress"
-
-_HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
-_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-_CODE_SPAN = re.compile(r"(`+)(?:(?!\1).)+?\1")
-#: ``#N`` where no word character, slash or ampersand comes before it: ``a/b#12``
-#: names another repository's issue and ``&#12;`` is an HTML entity.
-_REFERENCE = re.compile(r"(?<![\w/&])#(\d{1,9})\b")
 
 
 @dataclass(frozen=True)
@@ -195,6 +222,9 @@ class Taker:
     refusal: str | None = None
     declared: tuple[str, ...] | None = None
     pools: tuple[str, ...] = ()
+    #: Each seat's state issue, by the seat's name, where the pool reads each
+    #: seat's region in its listing (ADR-108 point 7).
+    seat_issues: Mapping[str, int] | None = None
 
     @property
     def takes_over(self) -> bool:
@@ -273,11 +303,15 @@ def taker(
                 "work and builds none of it (DEC-059 point 2)."
             ),
         )
+    pending = instance_claims.clears_pending(capability_root) if clone.summary else None
+    if pending is not None:
+        return Taker(clone, refusal=pending)
     return Taker(
         clone,
         seat_scope(seat),
         declared=reading.pools,
         pools=tuple(seat.pools or ()) if seat is not None else (),
+        seat_issues=reading.seat_issues,
     )
 
 
@@ -287,7 +321,7 @@ def seat_scope(seat: instance_claims.Seat | None) -> topology.Scope | None:
     return None if seat is None else seat.scope
 
 
-# ---- dependencies (DEC-005) ------------------------------------------------
+# ---- dependencies (DEC-005, DEC-085 point 11) --------------------------------
 
 
 def dependencies(body: str, *, own: int | None = None) -> tuple[int, ...]:
@@ -295,21 +329,36 @@ def dependencies(body: str, *, own: int | None = None) -> tuple[int, ...]:
     the order they first appear, with ``own``, the Task's own number, left out.
 
     The module docstring lists what is read and what is ignored."""
-    text = _COMMENT.sub("", provenance.strip_footer(body or ""))
-    numbers: list[int] = []
-    inside = False
-    for line in lines_outside_fences(text):
-        heading = _HEADING.match(line)
-        if heading is not None and len(heading.group(1)) <= 2:
-            inside = len(heading.group(1)) == 2 and heading.group(2).lower() == "dependencies"
-            continue
-        if not inside:
-            continue
-        for match in _REFERENCE.finditer(_CODE_SPAN.sub("", line)):
-            number = int(match.group(1))
-            if number != own and number not in numbers:
-                numbers.append(number)
-    return tuple(numbers)
+    return waits.section_names(body, own=own)
+
+
+@dataclass(frozen=True)
+class Readiness:
+    """How the pool reckons whether a Task is ready in sequence: by the key, as
+    ``key`` reads it, and with it on by the answer ``answer`` gives for a Task's
+    number, through the waits seam's reader (DEC-085 points 3 and 11). With no
+    key given, it is off."""
+
+    key: waits_key.Key | None = None
+    answer: Callable[[int], waits.Answer] | None = None
+
+    def held(self, number: int, body: str, still_open: Collection[int]) -> str | None:
+        """Why Task ``number``, whose body is ``body``, is not ready in sequence, in
+        words a line can carry, or None where it is. ``still_open`` are the numbers
+        of every open issue."""
+        state = waits_key.OFF if self.key is None else self.key.state
+        prose = wait_gates.prose_held(body, number, still_open)
+        if state == waits_key.OFF:
+            return prose[0] if prose else None
+        if self.answer is None:
+            return "its waits were not read"
+        by_waits = wait_gates.held(self.answer(number))
+        if state == waits_key.ON:
+            return "; ".join(by_waits) if by_waits else None
+        both = [*prose, *by_waits]
+        if not both:
+            return None
+        return "; ".join(both) + f" (and {self.key.said if self.key else 'the key'})"
 
 
 # ---- the scope (DEC-059 point 7) ---------------------------------------------
@@ -337,6 +386,7 @@ def candidates(
     takes_over: bool,
     readers: Readers,
     milestones: Collection[int] | None = None,
+    readiness: Readiness | None = None,
 ) -> list[Candidate]:
     """The open Tasks the pool may hand out, the highest in priority first.
 
@@ -347,9 +397,11 @@ def candidates(
     Progress is kept only where ``takes_over``. ``milestones`` is the seat's set
     of Milestone numbers where the topology declares pools, and a Task whose
     native Milestone is not in it is left out; None filters by no Milestone
-    (DEC-061 point 5). Owners are not judged here."""
+    (DEC-061 point 5). ``readiness`` says how a Task is ready in sequence, by its
+    section's prose where none is given. Owners are not judged here."""
     still_open = frozenset(open_numbers)
     order = _priorities(readers.classification)
+    reckon = readiness or Readiness()
     out: list[Candidate] = []
     for row in rows:
         if milestones is not None and native_milestone(row) not in milestones:
@@ -358,7 +410,7 @@ def candidates(
         if not isinstance(candidate, Candidate):
             continue
         body = str(row.get("body") or "")
-        if any(n in still_open for n in dependencies(body, own=candidate.number)):
+        if reckon.held(candidate.number, body, still_open) is not None:
             continue
         out.append(candidate)
     return sorted(out, key=lambda c: (c.rank, c.number))
@@ -413,6 +465,7 @@ def why_left(
     takes_over: bool,
     readers: Readers,
     milestones: Collection[int] | None = None,
+    readiness: Readiness | None = None,
 ) -> str | None:
     """Why the Task numbered ``number`` is not among :func:`candidates`, in words
     a line can carry, or None where it is among them.
@@ -437,11 +490,8 @@ def why_left(
         return judged.why
     if judged is None:
         return "it cannot be read as an issue"
-    still_open = frozenset(open_numbers)
-    waiting = [n for n in dependencies(str(row.get("body") or ""), own=number) if n in still_open]
-    if waiting:
-        return "its dependencies name the open issue(s) " + ", ".join(f"#{n}" for n in waiting)
-    return None
+    body = str(row.get("body") or "")
+    return (readiness or Readiness()).held(number, body, frozenset(open_numbers))
 
 
 def _candidate(
@@ -618,3 +668,108 @@ def taken_by_another(resolution: ownership.OwnershipResolution | None, instance:
     if resolution is None or not resolution.claimants:
         return False
     return min(resolution.claimants) != instance
+
+
+# ---- the owner summary (DEC-086 point 7, ADR-108 point 9) --------------------------
+
+#: What the pool makes of a Task's summary: this clone's own, offered to the
+#: take's check, or held by another seat and passed by.
+OWN = "own"
+OFFERED = "offered"
+HELD = "held"
+
+
+@dataclass(frozen=True)
+class Offer:
+    """What the pool makes of one ready Task from its summary, and why."""
+
+    verdict: str
+    why: str = ""
+
+
+#: The question the pool asks of accounts, in one call: for each pair of a
+#: seat's holder, by the account its region names, and a Task's assignees,
+#: whether the holder is among them (ADR-094 point 3).
+Among = Callable[[Sequence[tuple[str, tuple[str, ...]]]], Sequence[bool]]
+
+
+def summary_offers(
+    rows: Iterable[Any],
+    ready: Sequence[Candidate],
+    *,
+    place: str,
+    seats: Iterable[str],
+    own_seat: str | None,
+    regions: Mapping[str, state_issues.RegionHolder],
+    among: Among,
+) -> dict[int, Offer]:
+    """What the pool makes of each ready Task, from its summary and the region
+    of the seat it names, as the listing gave both, with no read of its log
+    (DEC-086 point 7, ADR-108 point 9).
+
+    The pool offers a Task whose summary names no owner, and one whose summary
+    cannot hold: it reads doubled or unreadable, or names a seat whose region
+    shows it free, does not say who holds it, or shows it held under an account
+    that ``among`` does not find among the Task's assignees, its *cannot tell*
+    read as not among them. A Task whose summary names this clone's seat is its
+    own. Any other is held, and passed by. The take's check then decides each
+    offer from the Task's comments. A Task In Progress that has not changed
+    within a limit is not offered for it, since no lapse is built yet."""
+    by_number = {
+        row["number"]: row
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    }
+    names = tuple(seats)
+    out: dict[int, Offer] = {}
+    asked: list[tuple[int, str, str, tuple[str, ...]]] = []
+    for candidate in ready:
+        row = by_number.get(candidate.number, {})
+        summary = ownership.read_summary(
+            labels=row.get("labels") or (),
+            body=str(row.get("body") or ""),
+            place=place,
+            seats=names,
+        )
+        if summary.reading == ownership.NO_OWNER:
+            out[candidate.number] = Offer(OFFERED, "its summary names no owner")
+            continue
+        if not summary.holds():
+            out[candidate.number] = Offer(OFFERED, f"its summary reads {summary.reading}")
+            continue
+        seat = summary.seat
+        assert seat is not None
+        if seat == own_seat:
+            out[candidate.number] = Offer(OWN, "its summary names this clone's seat")
+            continue
+        region = regions.get(seat)
+        if region is None or region.state == state_issues.REGION_UNKNOWN:
+            out[candidate.number] = Offer(
+                OFFERED,
+                f"its summary names the seat {seat}, whose state issue does not say who holds it",
+            )
+        elif region.state == state_issues.REGION_FREE:
+            out[candidate.number] = Offer(
+                OFFERED, f"its summary names the seat {seat}, whose state issue shows it free"
+            )
+        else:
+            assignees = tuple(_assignees(row))
+            if not assignees or region.account is None:
+                out[candidate.number] = Offer(
+                    OFFERED,
+                    f"its summary names the seat {seat}, held under an account not among its "
+                    "assignees",
+                )
+            else:
+                asked.append((candidate.number, seat, region.account, assignees))
+    answers = list(among([(account, assignees) for _n, _s, account, assignees in asked]))
+    answers += [False] * (len(asked) - len(answers))
+    for (number, seat, _account, _among), found in zip(asked, answers[: len(asked)], strict=True):
+        if found:
+            out[number] = Offer(HELD, f"its summary names the seat {seat}, which holds it")
+        else:
+            out[number] = Offer(
+                OFFERED,
+                f"its summary names the seat {seat}, held under an account not among its assignees",
+            )
+    return out

@@ -38,6 +38,16 @@ gone restores it, the one write a read makes. :func:`list_open` asks the one rea
 issues, and :func:`find` reads, in number order, those whose description's
 marker names the key. The issue GitHub numbered first holds the state.
 
+The region's machine line
+-------------------------
+The region of the description carries a hidden line, which names the holder's
+account, the clone's key and the id of its take, or says the state is free
+([pkit:ADR-108] point 7). :func:`read_region` is its one reader, and
+:func:`region_holders` gives each key's holder from the state rows a listing
+gave apart, which its caller hands over unread, or unknown where a row is
+missing. The pool and the listing of seats read it as a hint, which the take's
+check confirms: every check of a seat folds its state issue's log.
+
 Who may write is the caller's to pass (:class:`Writers`): the members, where the
 membership gate is closed, or anyone GitHub records as having write access or
 more, where it is open. A :class:`StateRun` asks GitHub once for each author in
@@ -57,7 +67,10 @@ that session; whether a session may replace another is the caller's to judge
 (DEC-084 point 3). After each event the seam rewrites the
 description's region whole, from the fold of its next read, through the
 provenance seam ([pkit:ADR-037]). A write to a closed state issue reopens it
-first. :func:`create` makes a new one: a title, the description, a lock of its
+first. Where the topology records that owner summaries live on a seat's
+label, a take writes the seat's label on its state issue (:func:`write_label`),
+built by the ownership seam's constructor, which the caller passes (ADR-108
+points 7 and 8). :func:`create` makes a new one: a title, the description, a lock of its
 conversation to collaborators, then the marker's comment and the filing comment.
 :func:`finish` completes a creation left half done, where an author who may write
 opened the issue, and adopts no issue that one who may not write opened. The lock
@@ -84,7 +97,7 @@ import contextlib
 import json
 import re
 import tempfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -648,9 +661,116 @@ def _view(number: int, run: StateRun) -> tuple[dict | None, str | None]:
 # ---- the description (ADR-071 point 5) ------------------------------------------
 
 
+#: The region's machine line, which names the holder and its take, or says the
+#: state is free, for the code (ADR-108 point 7). The text around it is for a
+#: person, and its wording may change.
+HOLDER_PREFIX = "pkit:state-holder"
+HOLDER_VERSION = 1
+_HOLDER_LINE = re.compile(r"<!--\s*pkit:state-holder((?:\s+[^\s>]+)*)\s*-->")
+
+#: What a region says of its holder (:func:`read_region`).
+REGION_HELD = "held"
+REGION_FREE = "free"
+REGION_UNKNOWN = "unknown"
+
+
+def holder_line(folded: Fold) -> str:
+    """The region's machine line for ``folded``: the holder's account, the
+    clone's key and the id of its take, or free."""
+    holder = folded.holder
+    if holder is None:
+        return f"<!-- {HOLDER_PREFIX} v={HOLDER_VERSION} state=free -->"
+    take = "" if folded.take is None else f" take={folded.take}"
+    return (
+        f"<!-- {HOLDER_PREFIX} v={HOLDER_VERSION} state=held"
+        f" account={audit_log.encode(holder.account)} clone={audit_log.encode(holder.clone)}"
+        f"{take} -->"
+    )
+
+
+@dataclass(frozen=True)
+class RegionHolder:
+    """A state's holder as its region's machine line gives it (ADR-108 point
+    7): held, with the account, the clone's key and the take; free; or unknown,
+    where the region holds no line the reader can read. A hint, never a check:
+    every check of a seat folds its state issue's log."""
+
+    state: str
+    account: str | None = None
+    clone: str | None = None
+    take: int | None = None
+
+
+def read_region(description: str) -> RegionHolder:
+    """The holder the machine line of ``description``'s region names, the one
+    reader of it. Reads no GitHub."""
+    text = description or ""
+    begin, end = text.find(VIEW_BEGIN), text.find(VIEW_END)
+    if begin < 0 or end < begin:
+        return RegionHolder(REGION_UNKNOWN)
+    found: RegionHolder | None = None
+    for line in text[begin + len(VIEW_BEGIN) : end].split("\n"):
+        match = _HOLDER_LINE.fullmatch(line.strip())
+        if match is None:
+            continue
+        if found is not None:
+            return RegionHolder(REGION_UNKNOWN)
+        found = _region_holder(match.group(1))
+    return found if found is not None else RegionHolder(REGION_UNKNOWN)
+
+
+def _region_holder(raw: str) -> RegionHolder:
+    attrs: dict[str, str] = {}
+    for token in raw.split():
+        name, sep, value = token.partition("=")
+        if not sep or name in attrs:
+            return RegionHolder(REGION_UNKNOWN)
+        attrs[name] = unquote(value)
+    if attrs.get("v") != str(HOLDER_VERSION):
+        return RegionHolder(REGION_UNKNOWN)
+    if attrs.get("state") == REGION_FREE:
+        return RegionHolder(REGION_FREE)
+    take = attrs.get("take", "")
+    if attrs.get("state") != REGION_HELD or not attrs.get("account") or not attrs.get("clone"):
+        return RegionHolder(REGION_UNKNOWN)
+    return RegionHolder(
+        REGION_HELD,
+        attrs["account"],
+        attrs["clone"],
+        int(take) if re.fullmatch(r"[0-9]{1,15}", take) else None,
+    )
+
+
+def region_holders(
+    rows: Iterable[Any], kind: str, numbers: Mapping[str, int]
+) -> dict[str, RegionHolder]:
+    """Each key's holder as its state issue's region shows it, from ``rows``,
+    the state rows a listing of open issues gave apart (``state_rows``), handed
+    over unread, and ``numbers``, each key's state-issue number as the caller
+    read it (ADR-108 point 7). Unknown where the key's row is missing, as for a
+    state issue a person closed, or its description's marker names another
+    state. Reads no GitHub."""
+    by_number = {
+        row["number"]: str(row.get("body") or "")
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    }
+    out: dict[str, RegionHolder] = {}
+    for key, number in numbers.items():
+        body = by_number.get(number)
+        marker = read_marker(body) if body is not None else None
+        if body is None or marker is None or not marker.names(kind, key):
+            out[key] = RegionHolder(REGION_UNKNOWN)
+        else:
+            out[key] = read_region(body)
+    return out
+
+
 def view_text(kind: str, key: str, folded: Fold) -> str:
-    """The region of the description: the state the comments give, for a person."""
+    """The region of the description: the state the comments give, for a
+    person, and the machine line that names its holder, for the code."""
     lines = [
+        holder_line(folded),
         "> [!NOTE]",
         f"> This issue holds the state of the {kind} {_code(key)}. Its comments are the"
         " record, and this part shows the state they give.",
@@ -1085,6 +1205,28 @@ def _lock(number: int, run: StateRun) -> str | None:
 def _authored_by_writer(comment: comment_log.LogComment, run: StateRun) -> bool:
     may, _cause = run.may_write(comment.author)
     return bool(may)
+
+
+def write_label(remove: list[str], add: list[str], run: StateRun) -> Write:
+    """Write a label on a state issue: ``remove``, then ``add``, two ``gh``
+    calls the caller built (ADR-108 points 7 and 8), so the add changes the
+    issue's labels whether or not the label was there. A removal GitHub refuses
+    since the label is not on the issue counts as done. The seam reads no state
+    issue's labels. WROTE once the add lands, else FAILED, saying which write
+    failed."""
+    removed = _run_write(remove, run)
+    if removed.outcome != WROTE and not _not_there(removed.cause):
+        return Write(FAILED, f"the removal of the label failed: {removed.cause}")
+    added = _run_write(add, run)
+    if added.outcome != WROTE:
+        return Write(FAILED, f"the addition of the label failed: {added.cause}")
+    return added
+
+
+def _not_there(cause: str | None) -> bool:
+    """Whether a failed removal of a label says the label is not on the issue."""
+    said = (cause or "").lower()
+    return "not found" in said or "does not have" in said
 
 
 def close(number: int, run: StateRun) -> Write:

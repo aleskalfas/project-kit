@@ -317,11 +317,23 @@ def agents(ctx: click.Context) -> None:
     else the front matter's, else `inherit`. An `UNKNOWN OVERRIDES` section warns
     of each `overrides:` entry the deploy ignores, naming its key: a block for an
     agent no source ships, or a category the agent's definition does not reference.
-    Deployment itself happens via `pkit sync`; configuration is
-    `.pkit/agents/project/overlay.yaml`.
+    It names each deployed copy out of date with the overlay, and each overlay path
+    an agent reads that matches no file. Deployment itself happens via `pkit sync`;
+    configuration is `.pkit/agents/project/overlay.yaml`. No subcommand = `status`.
     """
     if ctx.invoked_subcommand is not None:
         return
+    _agents_report()
+
+
+@agents.command("status")
+def agents_status() -> None:
+    """The same report as `pkit agents` with no subcommand."""
+    _agents_report()
+
+
+def _agents_report() -> None:
+    """Print the `pkit agents` read-view for the project."""
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
@@ -2453,6 +2465,78 @@ def connections_resolve(address: str, as_json: bool) -> None:
         raise SystemExit(1)
 
 
+@connections_group.command("run")
+@click.argument("address", metavar="ADDRESS")
+@click.argument("entry_id", metavar="ENTRY")
+@click.option(
+    "--bound",
+    "passed_bound",
+    type=float,
+    default=None,
+    metavar="SECONDS",
+    help="The bound the project sets through the consumer, in seconds. The longer of it and "
+    "the entry's own applies.",
+)
+def connections_run(address: str, entry_id: str, passed_bound: float | None) -> None:
+    """Run the command entry ENTRY of the data point ADDRESS names, and print how it
+    ended (COR-052 point 8).
+
+    The backbone's means by which a slot's consumer runs the command an entry
+    names: one a capability registers, or a file of the project's own. Asked
+    by the point and the entry, never by a command, it resolves the point,
+    refuses an entry validation reports, and runs the command offline-marked,
+    with `--json` alone, no base override, the consumer's input — one JSON
+    document, read from standard input — on its standard input, and the longer
+    of the entry's bound and `--bound`, its whole process group stopped on
+    overrun. While it runs, a line naming the run, then what the command
+    writes on standard error, appear on standard error. Prints one JSON
+    envelope: how the run ended, and what the command printed, as text, only
+    where it answered; the consumer validates it. Exit 0 when the run
+    answered; 1 otherwise; 2 on a usage error, with no envelope.
+    """
+    import json
+
+    from project_kit import backbone_schemas, slot_commands
+
+    if backbone_schemas.filler_subpath(address) is None:
+        raise click.BadParameter(
+            f"{address!r} is not a point address: `<publisher>::<role>:<point>`, each part "
+            "a lowercase word.",
+            param_hint="ADDRESS",
+        )
+    if passed_bound is not None:
+        problem = slot_commands.bound_problem(passed_bound)
+        if problem is not None:
+            raise click.BadParameter(problem, param_hint="--bound")
+    if sys.stdin.isatty():
+        raise click.UsageError(
+            "the input is read from standard input: pipe one JSON document in, such as "
+            "`echo '{}' | pkit connections run ...`."
+        )
+    data = sys.stdin.buffer.read()
+    problem = slot_commands.input_problem(data)
+    if problem is not None:
+        raise click.UsageError(problem)
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+
+    def say(line: str) -> None:
+        click.echo(line, err=True)
+
+    try:
+        with _stops_on_signal():
+            run = slot_commands.run_entry(
+                target_root, address, entry_id, data, passed_bound=passed_bound, say=say
+            )
+    except _AskedToStop as stopped:
+        sys.exit(128 + stopped.signum)
+    click.echo(
+        json.dumps(slot_commands.envelope(run), indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    sys.exit(run.exit_code_of_means)
+
+
 @main.group("friction")
 def friction() -> None:
     """Anchors and friction (COR-050): the reading commands — the checks, the
@@ -3081,6 +3165,70 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
         click.echo(friction_discovery.render_artefacts_json(document), nl=False)
     else:
         click.echo(friction_discovery.render_artefacts_human(document), nl=False)
+
+
+@friction.command("marks")
+@click.argument("points", metavar="POINT...", nargs=-1, required=True)
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the state of commit REV — its configuration, its places and its files — "
+    "from git objects instead of the working tree. Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_marks_command(points: tuple[str, ...], at: str | None, as_json: bool) -> None:
+    """Which artefacts mark each POINT, or that it cannot tell (COR-076 point 5, ADR-112
+    point 5).
+
+    POINT is a point of a record, such as `PRJ-002#3` or `<capability>:DEC-001#2`
+    without the record's slug, or a record's id alone for a record tracked whole. For
+    each, in the order given, the verdict: `marked` where a mark counts — keyed by
+    the point, on an artefact a place walks under no excluded path, whose file is no
+    decision record, which the one judgement of a mark does not fail; else
+    `cannot-tell` where some file a place matches could not be read; else
+    `not-marked`. A mark of the point's record whole is listed apart and never makes
+    the point marked, and a mark keyed by the point that does not count is listed
+    apart with why. Reads no friction state, answer file or history, so a stale mark
+    still marks. Read-only. Exit 0 when answered, a point that cannot be told among
+    them; 1 when the configuration cannot be read or REV names no commit, with
+    nothing on standard output; 2 on a usage error, such as a POINT in no such form.
+    """
+    from project_kit import friction_discovery, friction_marks_lookup, validators
+    from project_kit.record_points import is_point_key
+
+    for point in points:
+        if not is_point_key(point):
+            raise click.BadParameter(
+                f"{point!r} names no point: write a record's id, `#` and the point's id, "
+                f"such as `PRJ-002#3`, a capability's record without its slug, such as "
+                f"`living-docs:DEC-001#2`, or a record's id alone.",
+                param_hint="POINT",
+            )
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        found = validators.as_one_run(lambda: friction_marks_lookup.read(target_root, points, tree))
+    if as_json:
+        document = friction_marks_lookup.as_json(found)
+        click.echo(friction_marks_lookup.render_json(document), nl=False)
+    else:
+        click.echo(friction_marks_lookup.render_human(found), nl=False)
 
 
 @friction.command("since")
@@ -5870,7 +6018,7 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     default=False,
     help="Proceed when a capability this upgrade moves would fall outside the range a "
     "capability that does not move declares for it (COR-030), or leave that "
-    "capability's mandatory process connection unmet (COR-053 point 6). It overrides "
+    "capability's mandatory connection unmet (COR-053 point 6). It overrides "
     "those two warnings and nothing else. A pinned project's upgrade passes it to the "
     "newer release it hands over to. Per ADR-065 points 6 and 9.",
 )
@@ -6150,7 +6298,7 @@ def visibility_untrack(dry_run: bool) -> None:
     default=False,
     help="Proceed even when upgrading this capability would desync an installed "
     "dependent's declared version range (COR-030) or leave another capability's "
-    "mandatory process connection unmet (COR-053 point 6). Mirrors the uninstall "
+    "mandatory connection unmet (COR-053 point 6). Mirrors the uninstall "
     "--force shape; use when cascade-upgrading dependents manually.",
 )
 @click.option(
@@ -6291,7 +6439,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             f"unsatisfied dependencies:\n" + "\n".join(lines) + "\n"
             "Install or upgrade the required capabilities first, then retry."
         )
-    # The same direction for its mandatory process connections (COR-053 point 6):
+    # The same direction for its mandatory connections (COR-053 point 6):
     # the new version's generated `depends-on` against the wiring it would leave.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -6309,7 +6457,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         moving="the new version",
         force=force,
     )
-    # The same direction for mandatory process connections aimed at this
+    # The same direction for mandatory connections aimed at this
     # capability (COR-053 point 6): warn, naming each, and proceed under --force.
     _warn_mandatory_counterparts(
         target_root,
@@ -6694,11 +6842,13 @@ def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
     anchor matches the path, the narrowest first, with the records it rests on. A path
     under `friction.exclude` is one no path anchor stands on. A path no anchor reaches
     lists nothing, which is no sign that no record governs it. Read-only. Exit 0 when
-    answered, whatever it found; 1 outside a project or when the configuration cannot be
-    read; 2 on a usage error, such as a folder or a path outside the repository."""
+    answered, whatever it found; 1 outside a project, when the configuration cannot be
+    read, or when which folder holds the ADR records cannot be told; 2 on a usage error,
+    such as a folder or a path outside the repository."""
     import json
 
     from project_kit import friction_discovery, path_records, validators
+    from project_kit.decisions import AdrFolderUntold
 
     target_root = find_target_root()
     if target_root is None:
@@ -6710,7 +6860,13 @@ def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
     problem = friction_discovery.unreadable_configuration(target_root)
     if problem is not None:
         raise click.ClickException(f"{problem}; `pkit validate` reports it.")
-    answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    try:
+        answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    except AdrFolderUntold as untold:
+        raise click.ClickException(
+            f"{untold.message}; so which ADRs each path leads to cannot be told, and no "
+            "answer is given."
+        ) from untold
     if as_json:
         click.echo(json.dumps(answer.as_json(), indent=2, ensure_ascii=False))
         return
@@ -6740,18 +6896,23 @@ def refs_rename(old: str, new: str, dry_run: bool) -> None:
 
 @refs.command("rot")
 def refs_rot() -> None:
-    """List references to superseded records, dropped scratchpads, or missing files."""
+    """List references to superseded records, dropped scratchpads, or missing files.
+    Where which folder holds the ADR records cannot be told, it says so first, naming
+    why, since no citation of an ADR is then checked."""
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     artifacts = refs_mod.load_artifacts(target_root)
-    issues = refs_mod.find_rot(target_root, artifacts)
+    found = refs_mod.find_rot(target_root, artifacts)
+    issues = [issue for issue in found if issue.kind != refs_mod.ADR_FOLDER]
     lines = [
         cli_render.style(
             "title", "Reference rot — superseded records, dropped scratchpads, missing files"
         ),
         "",
     ]
+    for untold in (issue for issue in found if issue.kind == refs_mod.ADR_FOLDER):
+        lines += [f"  {untold.location}", f"    → {untold.diagnosis}", ""]
     if not issues:
         lines.append("  no rotten references found.")
         click.echo("\n".join(lines) + "\n", nl=False)
@@ -7654,6 +7815,15 @@ def decisions_validate() -> None:
     own successor. Warns, without failing, of
     a duplicate id, a gap in the ids and a misspelt point heading.
 
+    Then checks each record's names in its front matter (COR-067 point 2, COR-076
+    point 6): `nothing-to-carry-out`, `deferred-builds`, `overturns` and
+    `takes-up`. Exits non-zero on a name out of shape or one that cannot be read,
+    and on a record naming its own point among other records' points. Warns,
+    without failing, of a name for a point that is not live, a point named both a
+    deferred build and needing nothing, the whole record named as needing nothing
+    where its points have headings, a point taken up that its record does not
+    name as a deferred build, and a record that is unsettled (ADR-112 point 4).
+
     Then warns, without failing, of each citation in those records that names a
     point its record neither holds nor retires, written as `#N`, `point N` or a
     label, such as `DEC-035 D6` where DEC-035 numbers its points.
@@ -7673,7 +7843,7 @@ def decisions_validate() -> None:
     if not report.is_clean or point_errors:
         failed = [
             *([f"{len(report.issues)} decision-id issue(s)"] if not report.is_clean else []),
-            *([f"{point_errors} error(s) on records' points"] if point_errors else []),
+            *([f"{point_errors} error(s) on records' points and names"] if point_errors else []),
         ]
         raise click.ClickException(" and ".join(failed) + " found.")
 
@@ -7717,12 +7887,17 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
     branch left it. Warns, without failing, of a point's title found under
     another id with its text changed, a converted point whose id differs from
     its bold number or label, and a point added to a record in list form or a
-    new record in list form.
+    new record in list form. Warns too of a deferred build the change names for
+    a point that a record standing at the head overturns whole or takes up
+    (COR-076 point 6), and of a point the change names in `overturns` or
+    `takes-up` of a record of the naming record's own id-space numbered after it
+    (ADR-112 point 4).
 
     Lists, and fails nothing on, each record accepted at the branch point that
     the change alters or removes: each point the head adds, alters or retires,
-    each of its title, status and supersession fields that changed, and whether
-    the text its points stand on, or its other text, changed. Whether an edit
+    each of its title, status and supersession fields that changed, whether
+    the text its points stand on, or its other text, changed, and apart from
+    those each of its names the change adds, alters or removes. Whether an edit
     changes what the record decides is for whoever accepts it to judge (the
     decisions README, "Refining an accepted record"). --json prints the
     findings and that list as one document, and exits as the human view does.
@@ -7749,13 +7924,66 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
         return
     found = _settled_base(target_root, base_ref, head_rev=commit or "HEAD")
     assert found.fork is not None and found.tip is not None  # `_settled_base` refuses without
-    report = check_mod.check(target_root, head, base=found.ref, fork=found.fork, tip=found.tip)
+    report = check_mod.check(
+        target_root,
+        head,
+        base=found.ref,
+        fork=found.fork,
+        tip=found.tip,
+        held=check_mod.held_records(target_root, commit),
+    )
     if as_json:
         click.echo(json.dumps(check_mod.as_json(report, commit), indent=2, ensure_ascii=False))
     else:
         check_mod.print_report(report)
     if report.errors:
         raise click.ClickException(f"{report.errors} error(s) in the change's numbering found.")
+
+
+@decisions.command("deferred-builds")
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the records of commit REV from git objects instead of the working tree. "
+    "Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def decisions_deferred_builds(at: str | None, as_json: bool) -> None:
+    """List the deferred builds of the project's own records, and whether each is owed
+    (COR-076 point 4, ADR-112 point 4).
+
+    Each name in `deferred-builds` of a record the project authors, at the working
+    tree or, with --at, commit REV: its record, point and start, the record's status,
+    and whether the build is owed there. A build is owed where its record is not
+    proposed and no record that stands ends it, by replacing its record, overturning
+    it or its record, or taking it up; where it is not, the records that end it are
+    given. Every record counts for what ends a build, those received by sync too, and
+    a name ends one only while its record stands. The tracking key, marks and any
+    issue tracker are not read. A record file that does not read, gives no id, or
+    has a field standing reads out of shape is named, and the answer is then not
+    whole. Read-only. Exit 0 when answered, whole or not; 1 when which folder holds
+    the ADR records cannot be told or REV names no commit, with nothing on standard
+    output; 2 on a usage error.
+    """
+    from project_kit import deferred_builds
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit: str | None = None
+    if at is not None:
+        commit = default_branch.commit_of(target_root, at)
+        if commit is None:
+            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+    found = deferred_builds.read(target_root, commit)
+    if as_json:
+        click.echo(deferred_builds.render_json(deferred_builds.as_json(found)), nl=False)
+    else:
+        click.echo(deferred_builds.render_human(found), nl=False)
 
 
 @decisions.command("check-landing")
@@ -8698,7 +8926,7 @@ def _install_from(
         force=force,
     )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6). Refuse when an
+    # Pre-flight: mandatory connections (COR-053 point 6). Refuse when an
     # upstream the capability marks mandatory is missing or incompatible.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -8878,7 +9106,14 @@ def _write_declared_defaults(
             f"to create it, then {fill}."
         )
         return
-    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"))
+    from project_kit import agent_overlay_values
+
+    try:
+        reader = agent_overlay_values.load(target_root, release=release)
+    except agent_overlay_values.Unreachable as exc:
+        click.echo(f"  {'skipped':<12} the capability's defaults: {exc.message}. Then {fill}.")
+        return
+    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"), reader)
     if dry_run:
         for line in _default_states(document, categories):
             click.echo(f"  {'would write' if 'to be written' in line else 'unchanged':<12} {line}")
@@ -9224,7 +9459,7 @@ def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
             force=force,
         )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6), as install.
+    # Pre-flight: mandatory connections (COR-053 point 6), as install.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
     if adopt_in_place:
@@ -9482,7 +9717,7 @@ def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySo
 def _refuse_unmet_mandatory_upstreams(
     target_root: Path, capability_source: CapabilitySource
 ) -> None:
-    """Refuse the capability carrying a mandatory process connection its upstream
+    """Refuse the capability carrying a mandatory connection its upstream
     would not meet — missing, or at another interface version (COR-053 point 6).
 
     The carrier's side of COR-030's direction split, shared by `install`,
@@ -9497,7 +9732,7 @@ def _refuse_unmet_mandatory_upstreams(
         return
     raise click.ClickException(
         f"capability {capability_source.name!r} v{capability_source.package.version} has "
-        f"{len(unmet)} unmet mandatory process connection(s):\n"
+        f"{len(unmet)} unmet mandatory connection(s):\n"
         + "\n".join(_mandatory_line(u, carrier=False) for u in unmet)
         + "\nInstall or upgrade the upstream first, then retry (COR-053 point 6)."
     )
@@ -9543,7 +9778,7 @@ def _warn_mandatory_counterparts(
     replacement: CapabilitySource | None = None,
 ) -> None:
     """Warn, naming each counterpart, when uninstalling `name` — or upgrading it to
-    `replacement` — would leave another capability's mandatory process connection
+    `replacement` — would leave another capability's mandatory connection
     unmet; proceed only under `--force` (COR-053 point 6).
 
     The targeted side of COR-030's direction split: never a hard block, since a
@@ -9558,15 +9793,13 @@ def _warn_mandatory_counterparts(
     header = f"Warning (--force): {action} leaves" if force else f"Warning: {action} would leave"
     click.echo(
         "\n  "
-        + cli_render.style(
-            "strong", f"{header} {len(broken)} mandatory process connection(s) unmet:"
-        )
+        + cli_render.style("strong", f"{header} {len(broken)} mandatory connection(s) unmet:")
     )
     for counterpart in broken:
         click.echo(_mandatory_line(counterpart, carrier=True))
     if not force:
         raise click.ClickException(
-            f"refusing to {verb}: another capability's mandatory process connection "
+            f"refusing to {verb}: another capability's mandatory connection "
             "would be left unmet.\nUninstall or upgrade the dependent capabilities first, "
             "or pass --force to proceed anyway (the deadlock-free override, COR-053 point 6)."
         )
@@ -9574,10 +9807,11 @@ def _warn_mandatory_counterparts(
 
 
 def _mandatory_line(unmet: MandatoryUpstream, *, carrier: bool) -> str:
-    """One unmet mark: the upstream, why it is not met, and the mark's reason —
+    """One unmet mark: its target, why it is not met, and the mark's reason —
     prefixed by the capability carrying it when that is not the one operated on."""
-    who = f"{unmet.capability!r} depends on " if carrier else ""
-    return f"    - {who}{unmet.process!r}: {unmet.problem} (mandatory: {unmet.reason})"
+    link = "contributes to" if unmet.contributes else "depends on"
+    who = f"{unmet.capability!r} {link} " if carrier else ""
+    return f"    - {who}{unmet.target!r}: {unmet.problem} (mandatory: {unmet.reason})"
 
 
 def _find_desynced_dependents(
@@ -9682,7 +9916,7 @@ def _gate_desynced_dependents(
     default=False,
     help="Override the safety checks; remove even if references exist, other "
     "installed capabilities declare a required dependency on this one (COR-030), or a "
-    "mandatory process connection would be left unmet (COR-053 point 6).",
+    "mandatory connection would be left unmet (COR-053 point 6).",
 )
 @click.option(
     "--purge",

@@ -33,9 +33,10 @@ from project_kit import data_points as dp
 from project_kit import decisions_check_diff as numbering
 from project_kit import decisions_landing as landing
 from project_kit import default_branch as db
-from project_kit import docs_roots, path_records
+from project_kit import deferred_builds, docs_roots, path_records, record_standing
 from project_kit import friction_check as fc
 from project_kit import friction_discovery as fd
+from project_kit import friction_marks_lookup as marks_lookup
 from project_kit import friction_move as fmove
 from project_kit import friction_prune as fprune
 from project_kit import friction_report as frep
@@ -44,6 +45,7 @@ from project_kit import friction_since as fs
 from project_kit import loaded_rule_sets as lr
 from project_kit import refs as refs_mod
 from project_kit import rule_set_reading as reading
+from project_kit import slot_commands as sc
 from project_kit.cli import main
 from project_kit.config_at_commit import KeyAtCommit
 from project_kit.validators import Finding, Severity
@@ -153,6 +155,27 @@ def test_the_repository_base_document_holds_its_contract(
 
 _LANDING_KINDS = frozenset({"record", "rule", "rule-set-file"})
 _POINT_CHANGES = frozenset({"added", "altered", "retired", "removed"})
+_NAME_CHANGES = frozenset({"added", "altered", "removed"})
+_NAME_FIELDS = frozenset({"nothing-to-carry-out", "deferred-builds", "overturns", "takes-up"})
+
+#: A record's names changed in each way the numbering check tells, on each field.
+_NAMES = (
+    numbering.NameChange("nothing-to-carry-out", None, "altered"),
+    numbering.NameChange("deferred-builds", "2", "added"),
+    numbering.NameChange("overturns", "PRJ-009#1", "removed"),
+    numbering.NameChange("takes-up", "PRJ-008#2", "added"),
+)
+
+
+def _names_keys(prefix: str) -> dict[str, str]:
+    """A record's names as the numbering check gives them."""
+    return {
+        f"{prefix}.names": "list",
+        f"{prefix}.names[]": "object",
+        f"{prefix}.names[].field": "str",
+        f"{prefix}.names[].entry": "str|null",
+        f"{prefix}.names[].change": "str",
+    }
 
 
 def _proposal_keys(prefix: str) -> dict[str, str]:
@@ -195,6 +218,7 @@ def _edits_keys(prefix: str, *, null: bool) -> dict[str, str]:
         f"{prefix}.shared_text": "bool",
         f"{prefix}.other_text": "bool",
         f"{prefix}.list_form": "bool",
+        **_names_keys(prefix),
     }
 
 
@@ -265,6 +289,10 @@ CHECK_LANDING = Contract(
         "default_branch_proposals[].kind": _LANDING_KINDS,
         "accepted[].commits[].edits_since.points[].change": _POINT_CHANGES,
         "accepted_on_base[].edits.points[].change": _POINT_CHANGES,
+        "accepted[].commits[].edits_since.names[].change": _NAME_CHANGES,
+        "accepted_on_base[].edits.names[].change": _NAME_CHANGES,
+        "accepted[].commits[].edits_since.names[].field": _NAME_FIELDS,
+        "accepted_on_base[].edits.names[].field": _NAME_FIELDS,
     },
 )
 
@@ -296,6 +324,7 @@ def _landing(source: str) -> dict[str, Any]:
         ),
         fields=("status",),
         shared=True,
+        names=_NAMES,
     )
     rule_edits = landing.RuleEdits(fields=("status",), text=True)
     work = landing.Work("w" * 40, "a commit", ("docs/a.md",))
@@ -395,12 +424,15 @@ CHECK_DIFF = Contract(
                 "accepted_changes[].other_text": "bool",
                 "accepted_changes[].list_form": "bool",
                 "accepted_changes[].removed": "bool",
+                **_names_keys("accepted_changes[]"),
             }
         )
     },
     sets={
         "findings[].severity": frozenset({"error", "warning"}),
         "accepted_changes[].points[].change": _POINT_CHANGES,
+        "accepted_changes[].names[].change": _NAME_CHANGES,
+        "accepted_changes[].names[].field": _NAME_FIELDS,
     },
 )
 
@@ -419,6 +451,7 @@ def _numbering_report() -> dict[str, Any]:
         shared=True,
         other=True,
         list_form=True,
+        names=_NAMES,
     )
     report = numbering.Report(
         "main",
@@ -485,6 +518,10 @@ DATA_POINT = Contract(
                 "removals[].reason": "str",
                 "removals[].removed_from": "list",
                 "removals[].removed_from[]": "str",
+                "set_aside": "list",
+                "set_aside[]": "object",
+                "set_aside[].id": "str|null",
+                "set_aside[].reason": "str",
                 "fillers": "list",
                 "fillers[]": "object",
                 "fillers[].source": "str",
@@ -562,6 +599,7 @@ def _point(outcome: dp.Outcome, value: Any) -> dp.ResolvedPoint:
         entries=(dp.Entry("one", {"any": ["payload"]}, "living-docs", ("project filler",)),),
         removals=(dp.Removal("two", "not wanted", ("living-docs",)),),
         why="why",
+        set_aside=(dp.SetAside("three", "it names no file"), dp.SetAside(None, "it has no id")),
     )
 
 
@@ -580,6 +618,101 @@ def test_the_data_point_document_holds_its_contract(make_adopter_repo: Any) -> N
             "fillers[].source": (source.value for source in dp.FillerSource),
             "fillers[].state": (state.value for state in dp.FillerState),
             "fillers[].reads[].state": ("history", "settled"),
+        },
+    )
+
+
+# --- `pkit connections run` ------------------------------------------------------------------
+
+ENTRY_RUN = Contract(
+    name="pkit connections run",
+    version=1,
+    forms={
+        "envelope": Form(
+            keys={
+                "schema_version": "int",
+                "point": "str",
+                "entry": "str",
+                "passed_bound": "float|null",
+                "read": "object|null",
+                "read.bound": "int|float",
+                "read.command": "object|null",
+                "read.command.capability": "str",
+                "read.command.reference": "str",
+                "read.file": "str|null",
+                "bound": "object|null",
+                "bound.seconds": "int|float",
+                "bound.source": "str",
+                "ending": "str",
+                "refusal": "str|null",
+                "exit_code": "int|null",
+                "output": "str|null",
+                "stderr_tail": "str",
+                "why": "str",
+            }
+        ),
+    },
+    sets={
+        "ending": frozenset(
+            {"answered", "refused", "not-started", "exited", "overran", "unreadable"}
+        ),
+        "refusal": frozenset(
+            {
+                "point-undefined",
+                "point-unresolved",
+                "no-command-fields",
+                "entry-absent",
+                "entry-set-aside",
+                "entry-refused",
+            }
+        ),
+        "bound.source": frozenset({"entry", "consumer", "caller"}),
+    },
+)
+
+
+def _entry_run(
+    ending: sc.RunEnding, runnable: sc.Runnable | None, passed: float | None, **fields: Any
+) -> sc.EntryRun:
+    return sc.EntryRun(BUNDLES_ADDRESS, "py", passed, ending, "why", runnable=runnable, **fields)
+
+
+BUNDLES_ADDRESS = "pkit::code-checks:bundles"
+
+
+def test_the_entry_run_envelope_holds_its_contract(make_adopter_repo: Any) -> None:
+    make_adopter_repo()
+    refused = invoke("connections", "run", BUNDLES_ADDRESS, "py", stdin="{}")
+    command = sc.Runnable(Path("check.py"), 300, capability="python", command="check")
+    file = sc.Runnable(Path("mine.py"), 1.5, file="checks/mine.py")
+    built = [
+        _entry_run(
+            sc.RunEnding.ANSWERED,
+            command,
+            600.0,
+            bound=600.0,
+            bound_source=sc.BoundSource.CONSUMER,
+            exit_code=0,
+            output="[]",
+        ),
+        _entry_run(
+            sc.RunEnding.EXITED,
+            file,
+            0.5,
+            bound=1.5,
+            bound_source=sc.BoundSource.ENTRY,
+            exit_code=2,
+            stderr_tail="broke",
+        ),
+        _entry_run(sc.RunEnding.REFUSED, None, None, refusal=sc.Refusal.ENTRY_SET_ASIDE),
+    ]
+    check(
+        ENTRY_RUN,
+        {"envelope": [document_of(refused), *(sc.envelope(run) for run in built)]},
+        enumerations={
+            "ending": (ending.value for ending in sc.RunEnding),
+            "refusal": (refusal.value for refusal in sc.Refusal),
+            "bound.source": (source.value for source in sc.BoundSource),
         },
     )
 
@@ -1165,6 +1298,10 @@ FRICTION_ARTEFACTS = Contract(
                 "artefacts[].anchors": "object",
                 "artefacts[].anchors{}": "list",
                 "artefacts[].anchors{}[]": "str",
+                "artefacts[].marks": "object",
+                "artefacts[].marks{}": "object",
+                "artefacts[].marks{}{}": "list",
+                "artefacts[].marks{}{}[]": "str",
                 "artefacts[].unanchored_because": "str|null",
                 "artefacts[].fields": "object",
                 **{f"artefacts[].{key}": kind for key, kind in _SPAN.items()},
@@ -1237,7 +1374,16 @@ FRICTION_ARTEFACTS = Contract(
         "artefacts[].kind": frozenset({"document", "entry"}),
         "held[].skipped.reason": _HELD_SKIPS,
     },
-    data=frozenset({"types", "unplaced", "unplaced{}", "artefacts[].anchors"}),
+    data=frozenset(
+        {
+            "types",
+            "unplaced",
+            "unplaced{}",
+            "artefacts[].anchors",
+            "artefacts[].marks",
+            "artefacts[].marks{}",
+        }
+    ),
     payloads=frozenset({"files[].fields", "artefacts[].fields", "held_files[].fields"}),
 )
 
@@ -1300,6 +1446,11 @@ def _artefacts_states(repo: AdopterRepo) -> Iterator[dict[str, Any]]:
                 "version: 1.0.0\n", "version: 1.0.0\nscope: [notes/**]\n"
             ),
             "notes/broken.md": "---\ntitle: [unclosed\n---\n\n# Broken\n",
+            "notes/marked.md": (
+                "---\nid: marked\npkit:\n  friction:\n"
+                "    anchors: {path: [src/cli.py], record: ['COR-050#1']}\n"
+                "    marks: {'COR-050#1': {path: [src/cli.py]}, COR-050: {}}\n---\n\nMarked.\n"
+            ),
         }
     )
     yield fd.artefacts_document(repo.root)
@@ -1465,6 +1616,20 @@ FRICTION_CHECK = Contract(
                 "history.shallow": "bool",
                 "history.cut": "list",
                 "history.cut[]": "str",
+                "marks": "list",
+                "marks[]": "object",
+                "marks[].artefact": "str",
+                "marks[].location": "str",
+                "marks[].point": "str",
+                "marks[].change": "str",
+                "marks[].anchors": "object|null",
+                "marks[].anchors{}": "list",
+                "marks[].anchors{}[]": "str",
+                "marks[].before": "object|null",
+                "marks[].before{}": "list",
+                "marks[].before{}[]": "str",
+                "marks[].fails": "list",
+                "marks[].fails[]": "str",
             }
         ),
         "refusal": Form(
@@ -1496,7 +1661,9 @@ FRICTION_CHECK = Contract(
         "written:status": frozenset({"stands", "bump", "edited", "written-back"}),
         "written:outcome": frozenset({"updated", "unchanged", "deferred"}),
         "refused.kind": frozenset({"resolver-elsewhere"}),
+        "marks[].change": frozenset({"added", "removed", "changed", "unchanged"}),
     },
+    data=frozenset({"marks[].anchors", "marks[].before"}),
 )
 
 
@@ -1522,7 +1689,7 @@ def _written(answer: str, status: fc.AnswerStatus, **revisit: Any) -> fc.Written
 def _change_check() -> dict[str, Any]:
     """A change check holding every key: a finding of each kind, each kind of answer the
     change writes in each status, an answer moved, revalidations answered apart at the
-    base's tip, and a history cut."""
+    base's tip, a history cut, and a mark listed in each change."""
     anchor = fd.Anchor("path", "src/**")
     written = [
         _written(answer, status)
@@ -1567,6 +1734,18 @@ def _change_check() -> dict[str, Any]:
         shallow=True,
         cut=("docs/guide.md",),
         moved=(_written("updated", fc.AnswerStatus.STANDS),),
+        marks=tuple(
+            fc.ListedMark(
+                "guide",
+                "docs/guide.md",
+                "PRJ-002#3",
+                change,
+                {"path": ("src/**",)},
+                {"path": ("src/**",)},
+                ("it names the path anchor 'lib/**', which the artefact does not hold",),
+            )
+            for change in fc.MarkChange
+        ),
         apart_at_tip=(
             fc.ApartAtTip(
                 "guide",
@@ -2288,6 +2467,177 @@ def test_the_lookup_and_records_for_documents_hold_their_contracts(
     check(RECORDS_FOR, {"answer": [records, _records_for()]})
 
 
+# --- `pkit decisions deferred-builds --json` ------------------------------------------------
+
+DEFERRED_BUILDS = Contract(
+    name="pkit decisions deferred-builds --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "whole": "bool",
+                "unread": "list",
+                "unread[]": "object",
+                "unread[].path": "str",
+                "unread[].field": "str|null",
+                "unread[].why": "str",
+                "builds": "list",
+                "builds[]": "object",
+                "builds[].record": "str",
+                "builds[].key": "str",
+                "builds[].path": "str",
+                "builds[].point": "str",
+                "builds[].start": "str|null",
+                "builds[].status": "str|null",
+                "builds[].owed": "bool",
+                "builds[].ended": "list",
+                "builds[].ended[]": "object",
+                "builds[].ended[].by": "str",
+                "builds[].ended[].records": "list",
+                "builds[].ended[].records[]": "str",
+                "builds[].notes": "list",
+                "builds[].notes[]": "str",
+            }
+        )
+    },
+    sets={
+        "builds[].ended[].by": frozenset({"replaced", "overturned", "taken-up"}),
+        "builds[].notes[]": frozenset({"not-live", "unsettled", "out-of-shape"}),
+    },
+)
+
+_DEFERRING = 'deferred-builds:\n  "1": "once it is needed"\n'
+
+
+def _deferred_builds() -> dict[str, Any]:
+    """A listing holding every key: a build owed with each note, one ended in each way,
+    one with no start or status, and a file unread whole and by one field."""
+    ended = tuple(
+        record_standing.Ending(by, ("PRJ-002",)) for by in sorted(record_standing.ENDINGS)
+    )
+    builds = (
+        deferred_builds.Build(
+            "PRJ-001",
+            "PRJ-001#1",
+            _RECORD,
+            "1",
+            "once it is needed",
+            "accepted",
+            owed=True,
+            notes=(
+                deferred_builds.NOT_LIVE,
+                deferred_builds.UNSETTLED,
+                deferred_builds.OUT_OF_SHAPE,
+            ),
+        ),
+        deferred_builds.Build(
+            "PRJ-001", "PRJ-001#2", _RECORD, "2", None, None, owed=False, ended=ended
+        ),
+    )
+    unread = (
+        deferred_builds.Unread(_RECORD, None, "its front matter does not read"),
+        deferred_builds.Unread(_RECORD, "status", "it is none of the statuses"),
+    )
+    return deferred_builds.as_json(deferred_builds.Listing(builds, unread))
+
+
+def test_the_deferred_builds_document_holds_its_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = GitRepo.init(tmp_path / "work")
+    monkeypatch.chdir(repo.root)
+    deferring = _record("accepted").replace("author: t\n", f"author: t\n{_DEFERRING}")
+    repo.commit("start", {_RECORD: deferring})
+    printed = document_of(invoke("decisions", "deferred-builds", JSON_OPTION))
+    at_commit = document_of(invoke("decisions", "deferred-builds", "--at", "HEAD", JSON_OPTION))
+    check(
+        DEFERRED_BUILDS,
+        {"answer": [printed, at_commit, _deferred_builds()]},
+        enumerations={"builds[].ended[].by": record_standing.ENDINGS},
+    )
+
+
+# --- `pkit friction marks --json` -----------------------------------------------------------
+
+#: A mark that counts, as `friction_marks_lookup` builds it in `marks` and `whole_marks`.
+_MARKING = Form(
+    keys={
+        "artefact": "str",
+        "path": "str",
+        "type": "str|null",
+        "anchors": "object",
+        "anchors{}": "list",
+        "anchors{}[]": "str",
+    }
+)
+
+FRICTION_MARKS = Contract(
+    name="pkit friction marks --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "unread": "list",
+                "unread[]": "object",
+                "unread[].path": "str",
+                "unread[].why": "str",
+                "points": "list",
+                "points[]": "object",
+                "points[].point": "str",
+                "points[].verdict": "str",
+                "points[].marks": "list",
+                "points[].marks[]": "object",
+                "points[].whole_marks": "list",
+                "points[].whole_marks[]": "object",
+                "points[].not_counted": "list",
+                "points[].not_counted[]": "object",
+                "points[].not_counted[].artefact": "str",
+                "points[].not_counted[].path": "str",
+                "points[].not_counted[].why": "str",
+            }
+        )
+    },
+    shapes={"marking": _MARKING},
+    refs={"points[].marks[]": "marking", "points[].whole_marks[]": "marking"},
+    data=frozenset({"marking:anchors"}),
+    sets={
+        "points[].verdict": frozenset({"marked", "not-marked", "cannot-tell"}),
+        "points[].not_counted[].why": frozenset({"fails-check", "excluded", "decision-record"}),
+    },
+)
+
+_GUIDE = "docs/guide.md"
+
+
+def _friction_marks() -> dict[str, Any]:
+    """An answer holding every key: a point marked, its record marked whole, a mark of
+    each kind that does not count, a point that cannot be told, and a file unread."""
+    typed = marks_lookup.Marking("guide", _GUIDE, "guide", {"path": ("src/**",)})
+    untyped = marks_lookup.Marking("notes", "docs/notes.md", None, {})
+    not_counted = tuple(
+        marks_lookup.NotCounted("other", "docs/other.md", why)
+        for why in (marks_lookup.FAILS_CHECK, marks_lookup.EXCLUDED, marks_lookup.DECISION_RECORD)
+    )
+    points = (
+        marks_lookup.PointMarks("PRJ-001#1", marks_lookup.MARKED, (typed,), (untyped,)),
+        marks_lookup.PointMarks("PRJ-001#2", marks_lookup.CANNOT_TELL, (), (), not_counted),
+        marks_lookup.PointMarks("PRJ-001#3", marks_lookup.NOT_MARKED),
+    )
+    return marks_lookup.as_json(
+        marks_lookup.Lookup(points, (("docs/broken.md", "it does not read"),))
+    )
+
+
+def test_the_friction_marks_document_holds_its_contract(make_adopter_repo: Any) -> None:
+    repo: AdopterRepo = make_adopter_repo()
+    repo.commit("configure", {FRICTION_CONFIG: friction_config()})
+    printed = document_of(invoke("friction", "marks", "PRJ-001#1", JSON_OPTION))
+    at_commit = document_of(invoke("friction", "marks", "PRJ-001#1", "--at", "HEAD", JSON_OPTION))
+    check(FRICTION_MARKS, {"answer": [printed, at_commit, _friction_marks()]})
+
+
 # --- every command that prints a document has its contracts ---------------------------------
 
 #: The contracts of the commands this module pins, by the command's words.
@@ -2296,6 +2646,7 @@ PINNED_HERE: Mapping[str, tuple[Contract, ...]] = {
     "decisions check-landing": (CHECK_LANDING,),
     "decisions check-diff": (CHECK_DIFF,),
     "connections resolve": (DATA_POINT,),
+    "connections run": (ENTRY_RUN,),
     "friction since": (FRICTION_SINCE,),
     "friction move-plan": (FRICTION_MOVE_PLAN,),
     "friction prune": (FRICTION_PRUNE,),
@@ -2308,6 +2659,8 @@ PINNED_HERE: Mapping[str, tuple[Contract, ...]] = {
     "friction explain": (FRICTION_EXPLAIN,),
     "refs lookup": (REFS_LOOKUP,),
     "refs records-for": (RECORDS_FOR,),
+    "decisions deferred-builds": (DEFERRED_BUILDS,),
+    "friction marks": (FRICTION_MARKS,),
 }
 
 #: The contracts of each command, by the module that pins them.

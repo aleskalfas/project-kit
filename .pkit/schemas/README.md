@@ -342,7 +342,7 @@ The one key of an artefact's front matter that the methodology owns, `pkit:`, wi
 
 ### The friction block
 
-The `friction` block an artefact carries in its container: its anchors, or the reason it has none. See [`backbone-files.md`, "The friction block"](backbone-files.md#the-friction-block). Its parts there:
+The `friction` block an artefact carries in its container: its anchors and its marks, or the reason it has no anchors. See [`backbone-files.md`, "The friction block"](backbone-files.md#the-friction-block). Its parts there:
 
 - [Where it sits](backbone-files.md#where-it-sits)
 - [Fields](backbone-files.md#fields)

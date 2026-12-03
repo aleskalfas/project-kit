@@ -1,0 +1,25 @@
+# software-engineering-python's settings for ruff, the floor's linter and formatter for
+# Python (software-engineering-python:DEC-001 point 6). A project's ruff configuration
+# extends this file in one line, which the floor's check prints where it is missing:
+#
+#   extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
+#
+# in the [tool.ruff] table of pyproject.toml, or at the top of ruff.toml. The capability
+# keeps this path for good (software-engineering:DEC-005 point 9). The project's own
+# settings sit over these: a stricter number or another rule asks nothing, and a rule of
+# these turned off is a loosening, which needs its reason.
+
+# The oldest ruff that reads these settings and knows each rule they select.
+required-version = ">=0.2.0"
+
+[lint]
+# ruff's own default rules, which find code that cannot run or does not do what it says,
+# and the family that finds likely bugs (B). A suppression must name its rules (PGH004).
+# No rule on complexity or on the number of parameters: the bundle's counter measures
+# those, so no measure is counted twice.
+extend-select = ["B", "PGH004"]
+# B008 refuses a call in an argument's default, which some frameworks ask for, such as
+# FastAPI's `Depends()`.
+ignore = ["B008"]
+
+# ruff's formatter keeps its defaults.

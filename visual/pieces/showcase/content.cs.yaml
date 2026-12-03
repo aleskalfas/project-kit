@@ -3,37 +3,32 @@ schema_version: 1
 
 # Překlad souboru content.en.yaml, se stejnými id a ve stejném pořadí stránek.
 slides:
+  - id: cover
+    layout: cover
+    title: project-kit
+    subtitle: Způsob práce s AI agenty pro psaní kódu, nainstalovaný do vašeho projektu a udržovaný aktuální jako závislost.
+    link: github.com/aleskalfas/project-kit
+
   - id: fits
     layout: slide
     title: Jak je pkit poskládaný
     lead: "Pět vrstev, od vašich rozhodnutí po váš kód: každá provádí rozhodnutí nad sebou."
     visual:
-      # Pořadí perexu běží po stupních dolů: rozhodnutí nahoře, každá vrstva pod nimi
-      # provádí rozhodnutí nad sebou, až po váš kód. Vedle stupňů stojí poznámky přednášky
-      # v pořadí, v jakém je vypráví: odkud rozhodnutí přicházejí, spojené s horní vrstvou,
-      # pak co běží dolů a co zpátky nahoru. Každá vrstva má stupeň pořadí, výchozí volbu
-      # layers, od prvního konce značky nahoře po poslední dole, takže její odstín běží dolů
-      # s pořadím perexu.
-      use: starter/layers
-      shape: steps
+      # Pořadí perexu běží po stupních pyramidy dolů: rozhodnutí na úzkém vrcholu, každá
+      # vrstva pod nimi širší a provádí rozhodnutí nad sebou, až po váš kód na široké
+      # základně. Rozhodnutí jsou těžištěm stránky. Kde vznikají nápady, stojí nad nimi a
+      # vede jen do nich; co se provádí, běží dolů po levé straně pyramidy, a co se
+      # kontroluje, běží zpět nahoru po pravé, každá poznámka u své šipky.
+      use: piece/governance
       levels:
-        - {id: decisions, head: Rozhodnutí}
+        - {id: decisions, head: Rozhodnutí, override: {box: accent, head: background}}
         - {id: rules, head: "Pracovní pravidla · schémata · procesy"}
         - {id: skills, head: "Skilly · agenti · oprávnění"}
         - {id: commands, head: Příkazy a kontroly pkitu}
         - {id: work, head: Váš kód a dokumenty}
-      notes:
-        - id: start
-          text: [{text: "Kde vznikají nápady. ", style: strong}, "Rozhovor, nebo poznámka ve scratchpadu."]
-        - id: down
-          text: [{text: "↓ Provádění. ", style: strong}, "Agent si přečte důvody, než začne."]
-        - id: up
-          text: [{text: "↑ Kontrola. ", style: strong}, "Rozhodnutí mění jen člověk, nikdy váš AI nástroj."]
-      ties:
-        - id: start-decisions
-          from: {item: "notes[start]"}
-          to: {item: "levels[decisions]"}
-    footer: pkit si jako vlastní rozhodnutí, COR-065, zapsal, že přijaté rozhodnutí řídí a zbytek ho provádí.
+      start: [{text: "Kde vznikají nápady. ", style: strong}, "Rozhovor, nebo poznámka ve scratchpadu."]
+      down: [{text: "↓ Provádění.\n", style: strong}, "Agent si přečte důvody, než začne."]
+      up: [{text: "↑ Kontrola.\n", style: strong}, "Ve výchozím nastavení mění rozhodnutí jen člověk, nikdy váš AI nástroj."]
 
   - id: install
     layout: slide
@@ -75,7 +70,10 @@ slides:
                   - {id: core, concept: pkit/core, label: "soubory pkitu, upgrade je nahradí"}
                   - {id: yours, concept: pkit/yours, label: vaše soubory}
             under:
-              use: starter/aside
+              # A way to keep pkit out of the repository, beside the page's point: project-kit's
+              # callout of the kind tip, as every note beside a point in the deck is drawn.
+              use: project-kit/callout
+              concept: pkit/tip
               head: Nechcete mít pkit v repozitáři?
               command: $ pkit visibility private
               text: Zůstane ve vašem klonu a agent ho používá celý.
@@ -84,67 +82,62 @@ slides:
   - id: permissions
     layout: slide
     title: Odkud se berou oprávnění
-    lead: Oprávnění pocházejí z pravidel, která projekt zapíše jako data. AI nástroj je uplatní při každém volání, i když na ně agent zapomene.
+    lead: "Tři druhy omezení, jedna cesta: ze souborů projektu přes AI nástroj ke každému volání."
     visual:
-      # Pořadí perexu běží napříč: co projekt zapíše jako data, co z toho dostane AI
-      # nástroj a co pak potká volání. Každý řádek je jedno ze tří míst, odkud agent
-      # dostává svá omezení, a čte se v tomto pořadí. Záhlaví sloupců kroky čísluje, takže
-      # pořadí platí i bez šipek, v obou jazycích. Tabulka nemá vlastní odsazení, takže její
-      # první sloupec začíná na hraně nadpisu.
-      use: starter/table
-      inset: none
-      rows:
-        - id: steps
-          cells:
-            - {id: kind}
-            - {id: data, head: "1  Zapsáno jako data"}
-            - {id: tool, head: "2  AI nástroj dostane"}
-            - {id: call, head: "3  Volání narazí na"}
+      # Každý druh omezení je pruh čtený zleva doprava: vlevo jeho druh, pak soubor, do
+      # kterého ho projekt zapíše, jak ho soubor drží, šipka do AI nástroje, vlastní soubor
+      # nástroje a co s ním dělá, šipka ven a co se stane, když agent zkusí něco, co omezení
+      # zastaví: pokus, jak by ho agent zadal, nad výstupem, na který narazí. Nástroj je
+      # jeden rám obtažený akcentem kolem všech pruhů. Cesty a řádky jsou z repozitáře;
+      # výpustka značí, co cesta nebo řádek vynechává.
+      use: project-kit/permission-gate
+      data-head: "1  Zapsáno v projektu"
+      tool-head: "2  AI nástroj dostane"
+      call-head: "3  Agent zkusí"
+      kinds:
         - id: guardrails
-          cells:
-            - {id: kind, head: Pojistky}
-            - {id: data, text: "rm -r, sudo a force-push, zakázané všem"}
-            - {id: tool, text: zákaz v nastavení}
-            - {id: call, text: odmítnutí v každém režimu}
+          kind: Všichni agenti
+          data: [{text: ".pkit/…/privilege-catalog.yaml\n", style: path}, "destructive-fs:\n  guardrail: true"]
+          tool: [{text: ".claude/settings.json\n", style: path}, "zákaz ", {text: "Bash(rm -r:*)", style: code}]
+          tries: [{text: "rm -r build/", style: code}]
+          call: [{text: "Odmítnuto\n", style: result}, "v každém režimu"]
         - id: own-tools
-          cells:
-            - {id: kind, head: Vlastní nástroje agenta}
-            - {id: data, text: "soubor criticu: Read, Glob, Grep, WebFetch"}
-            - {id: tool, text: seznam nástrojů agenta}
-            - {id: call, text: "žádný příkaz, žádný zápis"}
+          kind: Nástroje jednoho agenta
+          data: [{text: ".pkit/agents/core/critic.md\n", style: path}, "tools: [Read, Glob, Grep, WebFetch]"]
+          tool: [{text: ".claude/…/critic.md\n", style: path}, "jen s těmito nástroji"]
+          tries: [{text: "Edit(notes.md)", style: code}]
+          call: [{text: "Nejde\n", style: result}, "jen čte"]
         - id: one-agent
-          cells:
-            - {id: kind, head: Pravidlo jednoho agenta}
-            - {id: data, text: "project-manager: žádné změny přímým gh"}
-            - {id: tool, text: hook před každým voláním}
-            - {id: call, text: "odmítnutí, použije příkazy pkitu"}
-    limit: Zákaz zastaví jen ty podoby příkazu, které pkit pozná. Příkaz schovaný za jiným může proklouznout.
-    footer: "V project-kitu: agent project-manager používá příkazy pkitu, které issue nejdřív ověří."
+          kind: Pravidlo jednoho agenta
+          data: [{text: "…/project-management/…/grants.yaml\n", style: path}, "subject: agent:project-manager\nprivilege: '[…issue-tracker-write]'\neffect: deny"]
+          tool: [{text: "permission-hook.py\n", style: path}, "běží před každým voláním"]
+          tries: [{text: "gh issue edit …", style: code}]
+          call: [{text: "Odmítnuto\n", style: result}, "použije ověřující příkaz pkitu"]
+    footer: Zákaz zastaví jen ty podoby příkazu, které pkit pozná. Příkaz schovaný za jiným může proklouznout.
 
   - id: connect
     layout: slide
     title: Jak capability spolupracují
-    lead: "Capability se propojují přes role: která něco potřebuje, otevře slot, kterákoli jiná ho vyplní."
+    lead: "Capability v roli otevírá sloty; ostatní je plní přes roli, takže ji lze vyměnit."
     visual:
       use: piece/wiring
+      role: [{text: "role: ", style: kind}, {text: sledování práce, style: name}]
+      role-id: "pkit::work-tracking"
+      plays: hraje ji, otevírá její sloty
       opener:
         - id: project-management
           concept: pkit/capability
-          role: "role: sledování práce"
           name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
-      opens: [{text: "pkit::work-tracking", style: code}, "\notevírá 3 sloty"]
       slots:
-        - {id: doc-check, name: doc-check, text: které dokumenty změna musí upravit}
-        - {id: fixers, name: fixers, text: který agent opraví dokument, fill: tint, concept: pkit/proof}
-        - {id: use-cases, name: use-cases, text: případy užití k plánování}
+        - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, které dokumenty změna musí upravit]}
+        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, který agent opraví každý druh dokumentu], fill: tint, concept: pkit/proof}
+        - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, případy užití k plánování]}
       fillers:
         - id: living-docs
           concept: pkit/capability
-          role: "role: údržba dokumentace"
           name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
         - id: software-analysis
           concept: pkit/capability
-          role: "role: analýza softwaru"
           name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
       tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
       ties:
@@ -158,5 +151,9 @@ slides:
           {text: "pkit::work-tracking:fixers", concept: pkit/proof}, {text: "  # z pkit status\n", style: comment},
           "    bound    software-analysis (contributes)\n",
           "    bound    living-docs (contributes)"]
-      gains: [{text: "Co vám to dá\n", style: strong}, "Capability vyměníte v téže roli.\nInstalujete jen to, co potřebujete.\n", {text: "pkit validate", style: code}, " ověří zapojení."]
+      gains:
+        use: project-kit/callout
+        concept: pkit/info
+        head: Co vám to dá
+        text: "Capability vyměníte v téže roli.\nInstalujete jen to, co potřebujete.\npkit validate ověří zapojení."
     footer: "V project-kitu: každou ze 3 rolí zatím hraje jedna capability, výměna je tedy navržená, ne vyzkoušená."

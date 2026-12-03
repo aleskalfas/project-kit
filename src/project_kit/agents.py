@@ -258,6 +258,36 @@ def carries_deploy_mark(path: Path) -> bool:
     return DEPLOY_MARK in head
 
 
+# The line beside the mark that records the mapping a copy's statement states
+# (ADR-110 point 4). The Claude Code resolver writes it with the same prefix, and a
+# test holds the two equal.
+MARK_OVERLAY = "# pkit-overlay: "
+
+# How many lines of a copy the mark and the lines beside it lie within: the front
+# matter's opening line, the mark, and its four lines (ADR-110 point 4).
+MARK_LINES = 6
+
+
+def deploy_mark_head(path: Path) -> list[str] | None:
+    """The first lines of the copy at *path* within which its mark and the lines
+    beside it lie, or None where it cannot be read or carries no mark."""
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            head = [line.rstrip("\n") for _, line in zip(range(MARK_LINES), f, strict=False)]
+    except (OSError, UnicodeDecodeError):
+        return None
+    return head if any(DEPLOY_MARK in line for line in head) else None
+
+
+def recorded_overlay_payload(head: list[str]) -> str | None:
+    """The payload of the mark's overlay line among *head*, or None where the copy
+    records none, as a copy deployed before the statement."""
+    for line in head:
+        if line.startswith(MARK_OVERLAY):
+            return line[len(MARK_OVERLAY) :].strip()
+    return None
+
+
 def _validate_name(name: str) -> None:
     if not _NAME_RE.match(name):
         raise click.ClickException(

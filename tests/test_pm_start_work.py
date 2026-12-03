@@ -486,6 +486,8 @@ def run_main(sw: Any, monkeypatch: pytest.MonkeyPatch, backbone: Any) -> Any:
             mutations.append(("move", target))
             if kw.get("bypass_owner"):
                 mutations.append(("move-bypass", kw["bypass_owner"]))
+            if kw.get("bypass_waits"):
+                mutations.append(("move-bypass-waits", kw["bypass_waits"]))
             return move_rc
 
         monkeypatch.setattr(sw, "_create_branch", create_branch)
@@ -524,6 +526,41 @@ def test_proceeds_from_backlog(run_main) -> None:
         ("assignee", "me"),
         ("move", "in-progress"),
     ]
+
+
+def test_a_task_its_waits_hold_back_is_refused_before_anything_is_written(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """The start gate (DEC-085 point 8) runs before the branch and the assignee."""
+    asked: list[tuple[int, str | None]] = []
+
+    def gate(_root, _config, number, *, verb, bypass, dry_run=False):
+        asked.append((number, bypass))
+        return sw.wait_gates.Start(refusal="[refused] start-work #42: its waits hold it back")
+
+    monkeypatch.setattr(sw.wait_gates, "start_gate", gate)
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]))
+    assert rc == 2 and mutations == [] and asked == [(42, None)]
+    err = capsys.readouterr().err
+    assert "its waits hold it back" in err and "Nothing was written." in err
+
+
+def test_a_bypass_of_the_start_gate_is_handed_to_the_move(run_main, sw, monkeypatch) -> None:
+    def gate(_root, _config, number, *, verb, bypass, dry_run=False):
+        return sw.wait_gates.Start(note="[warn] waits: let through", bypassed=True)
+
+    monkeypatch.setattr(sw.wait_gates, "start_gate", gate)
+    rc, mutations = run_main(
+        _task(["type:bug", "state:backlog"]), extra=("--bypass-waits", "built with #41")
+    )
+    assert rc == 0
+    assert ("move-bypass-waits", "built with #41") in mutations
+
+
+def test_a_task_already_in_progress_meets_no_start_gate(run_main, sw, monkeypatch) -> None:
+    monkeypatch.setattr(sw.wait_gates, "start_gate", lambda *a, **k: pytest.fail("gated"))
+    rc, _mutations = run_main(_task(["type:bug", "state:in-progress"]))
+    assert rc == 0
 
 
 def test_the_account_start_work_would_assign_github_answers_as_a_bot_is_refused(
@@ -1221,6 +1258,27 @@ def test_a_claim_whose_seat_cannot_be_read_refuses(run_main, sw, seats, capsys) 
     assert "whose claim could not be judged since its seat is not among the seats read" in (
         capsys.readouterr().err
     )
+
+
+def test_a_take_whose_clear_is_still_listed_starts_no_work(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """DEC-086 point 6: while a take's clear of its seat's summaries stays
+    listed, the clone takes no work, and nothing is written."""
+    claims = sw.instance_claims
+    ownership = claims.ownership
+    held = {"worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE)}
+    reading = claims.Topology(
+        claims.Seat("worker-2", 2, "worker"), held, summary=ownership.SUMMARY_SEAT_LABEL
+    )
+    topology_with(claims, monkeypatch, reading, key="k2")
+    monkeypatch.setattr(claims, "retry_summaries", lambda *_a, **_k: None)
+    monkeypatch.setattr(claims, "clears_pending", lambda _root: "the clear of #7 is listed.")
+    github = _assigned_42()
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), github=github)
+    assert (rc, mutations) == (2, [])
+    assert "[refused] start-work #42: the clear of #7 is listed." in capsys.readouterr().err
+    assert github.issues[42].comments == []
 
 
 def test_code_that_cannot_read_the_topology_in_full_makes_no_claim(

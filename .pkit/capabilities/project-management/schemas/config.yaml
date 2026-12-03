@@ -71,6 +71,8 @@ has_projects_v2_board: false
 # projects_v2_board_id: 12            # the board NUMBER from `gh project list`
 # projects_v2_node_id: PVT_xxx        # board→node-id cache; bootstrap populates it
 # pre_close_triage_lead_days: 3       # per DEC-016
+# waits_checks: true                  # per DEC-085 point 11 — read as the default branch holds it
+# example_paths: [/tests/]           # per DEC-085 point 9 — lines there cite no record; read as the default branch holds it
 #
 # gh:                                 # per DEC-023 — both fields optional
 #   host: github.example.com          #   target a non-`github.com` host

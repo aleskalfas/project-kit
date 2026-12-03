@@ -248,6 +248,13 @@ src = ["src", "tests"]
 # The probe of messaging between sessions is its own hook, so it runs under the
 # same bare `python3` in every session it starts.
 ".pkit/adapters/claude-code/probe-messaging.py" = "py39"
+# The floor of checks' scripts run under the bare `python3`, not `uv run --script`,
+# which would replace the project's active environment with its own, the one the
+# Python bundle's tools must run from (software-engineering DEC-005 point 5).
+".pkit/capabilities/software-engineering/scripts/check.py" = "py39"
+".pkit/capabilities/software-engineering/scripts/check-settings.py" = "py39"
+".pkit/capabilities/software-engineering/scripts/_lib/*.py" = "py39"
+".pkit/capabilities/software-engineering-python/scripts/*.py" = "py39"
 
 [tool.ruff.lint]
 select = [
