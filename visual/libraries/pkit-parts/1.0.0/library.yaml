@@ -1,0 +1,27 @@
+pkit_schema: visual-communication:library
+schema_version: 1
+
+# project-kit's component library (ADR-104 point 1): the forms of project-kit's own that
+# more than one page or more than one of its pieces draws, so that one change to such a
+# form reaches every page that draws it. project-kit keeps it and never ships it.
+#
+# What it holds: the callout, a note beside a page's point of one of the notation's three
+# kinds, which both decks draw; and the connect page's tree of a role, the wiring, with the
+# capability's block and the slot's box it draws, kept here since that page moved from one
+# deck to another.
+#
+# When a part moves into it: a piece's local component moves here once a second page or a
+# second piece needs it, and no copy of it stays behind. A form any project could use, such
+# as a shipped pattern with another spacing, is not project-kit's own: it stays a local
+# component, and reaches the shipped library as a request to its owner (ADR-104 point 3).
+#
+# It holds structure alone: no value and no role of its own, so every part takes the
+# shared roles and the starter's, which every brand that names the starter gives values
+# (visual-communication DEC-001 point 5, DEC-008 points 2 and 3).
+name: pkit-parts
+version: 1.0.0
+kind: components
+needs-release: 0.4.0
+builds-on:
+  - {name: foundations, major: 1}
+  - {name: starter, major: 1}

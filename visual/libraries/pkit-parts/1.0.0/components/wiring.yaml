@@ -92,12 +92,12 @@ values:
   name-edge: "=frame-width - tray - @space.3"
   # The evidence and what it gives you stand as one row under the diagram: both start the
   # third step under the lower of the bay and the filling blocks, so their tops stand on
-  # one line, and the evidence takes the callout's height, so their feet do too. The
-  # callout is the taller of the two in both languages; were the evidence ever to ask
-  # for more, the check reports it as getting less than it asks. Where the page lacks the
-  # room for the third step, as in Czech, whose fixers slot breaks onto two lines, the row
-  # stands as low as the page allows, still further under the bay than its own inset.
-  row: "=min(max(frame.bottom, fillers.bottom) + @space.3, :height - gains.height)"
+  # one line, and what it gives you takes the evidence's height, so their feet do too. The
+  # evidence, three lines of a terminal, is the taller of the two in both languages; were
+  # what it gives you ever to ask for more, the check reports it as getting less than it
+  # asks. Where the page lacks the room for the third step, the row stands as low as the
+  # page allows.
+  row: "=min(max(frame.bottom, fillers.bottom) + @space.3, :height - evidence.height)"
 
 parts:
   frame:
@@ -118,7 +118,7 @@ parts:
   # The capability that plays the role, a block as wide as the fillers'.
   opener:
     repeat: opener
-    draw: piece/capability
+    draw: pkit-parts/capability
     x: "=tray"
     y: "=role.bottom + tray"
     width: "=block-width"
@@ -139,7 +139,7 @@ parts:
     y2: "=slots:last.middle"
   slots:
     repeat: slots
-    draw: piece/slot
+    draw: pkit-parts/slot
     x: "=slot-x"
     y: "=opener.bottom + @space.1"
     width: "=frame-width - tray - slot-x"
@@ -149,7 +149,7 @@ parts:
   # last slot.
   fillers:
     repeat: fillers
-    draw: piece/capability
+    draw: pkit-parts/capability
     x: "=filler-x"
     y: "=slots:first.middle - block / 3"
     width: "=block-width"
@@ -160,12 +160,12 @@ parts:
     slot: evidence
     y: "=row"
     width: "=frame-width"
-    height: "=gains.height"
   gains:
     slot: gains
     x: "=filler-x"
     y: "=row"
     width: "=block-width"
+    height: "=evidence.height"
   ties:
     repeat: ties
     draw: starter/connector

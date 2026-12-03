@@ -1,0 +1,156 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# project-kit's callout: a note set beside a page's point, as Markdown's callouts set one
+# apart, of one of three kinds. The kind is the concept the content names, from project-kit's
+# notation: `pkit/info`, something to know; `pkit/tip`, a way to do better; `pkit/warning`, a
+# caution. The concept gives the callout its colour family and its sign, so the kind is
+# told by the sign as well as by its colour. Each page that sets a note apart draws it with
+# this one component, so a note of one kind looks the same on every page. A command it
+# gives is drawn as a terminal draws one, its prompt and its command apart, so it looks
+# as the starter's code block draws a command elsewhere on the page.
+status: experimental
+about: >-
+  A note beside a page's point, of the kind its concept names: a softly tinted box with
+  rounded corners on its colour family's fill, a bar of the family's line along its left
+  side, and the concept's sign at the start of its first row. A head, where the content
+  gives one, stands beside the sign, in the strong type, at the body's size, and what
+  follows it, a command in a code block and a text, stands under the head, flush with the
+  sign, a command on a code block's ground, its prompt and its command painted as a
+  terminal's. Where it has no head, the text starts beside the sign. Everything else takes
+  the family's text, the pair the foundations promise on the family's fill. It is as wide
+  as it is given, and as tall as what it holds.
+
+fields:
+  type: object
+  properties:
+    head:
+      type: string
+      description: What the note is about, in a few words, such as a question it answers.
+      x-pkit-prose: true
+    command:
+      type: string
+      description: >-
+        A command to run for it, shown as code on one line. It may be given as runs, each
+        plain, a prompt, a command or a comment, painted as the starter's code block paints
+        them.
+      x-pkit-runs: [plain, prompt, command, comment]
+    text:
+      type: string
+      description: >-
+        What to know, in a sentence or a few lines, a line feed between its lines. A
+        command named inside it may be given as a run in the code's type.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, code]
+
+colour: neutral
+
+values:
+  # Where what the callout holds starts, beside its bar and inside its edge, and how wide
+  # it is.
+  left: "=@starter.bar + @starter.inset"
+  inner: "=:width - left - @starter.inset"
+  # A note is a few lines set beside the point, so it sits closer in its box over and
+  # under than a panel does: the small step of space, where a panel takes its inset.
+  pad: "=@space.2"
+  # The gaps down: a command's block stands the small step under the head, and the text
+  # the small step under the block, or the smallest under the head alone, so a head reads
+  # with the lines it names.
+  # The command's block: its line, the starter's inset round it, as the starter's code
+  # block holds its lines; no height where the callout gives no command.
+  block: "=command.height + 2 * @starter.inset * min(command.height, @space.1) / @space.1"
+  command-gap: "=min(head.height, block, @space.2)"
+  text-gap: "=max(min(block, text.height, @space.2), min(head.height, text.height, @space.1))"
+  # How tall what the callout holds is, and where it starts: centred down the box, so a
+  # callout a row makes taller than it asks, beside a taller panel, keeps its words in its
+  # middle rather than over an empty foot.
+  body: "=max(head.height + command-gap + block + text-gap + text.height, first)"
+  top: "=max(pad, (:height - body) / 2)"
+  # The sign is a little larger than the deck's other signs, as it marks the whole note,
+  # and stands in a column of its own, the small step from what follows it.
+  mark: "=@starter.sign + @space.1"
+  step: "=mark + @space.2"
+  # 1 where the callout has a head, 0 where it has none: a part not drawn has no height.
+  has: "=min(head.height, @space.1) / @space.1"
+  # The first row the sign is centred on: the head's, or, with no head, the text's first
+  # line, taken as the largest step of space where the text runs to more lines.
+  first: "=max(head.height, min(text.height, @space.4))"
+  # What stands under the head starts flush with the sign; with no head, beside it.
+  under-x: "=left + (1 - has) * step"
+
+parts:
+  box:
+    box: {fill: ":colour.fill", rx: "=@starter.corner"}
+    width: "=:width"
+    height: "=:height"
+  # The bar, in the family's line, along the box's left edge: as round at its ends as it
+  # is wide, it runs down the straight of the edge and ends where the box's corners start
+  # to turn, each end touching the corner's curve, so it never stands outside the box.
+  bar:
+    box: {fill: ":colour.line", rx: "=@starter.bar / 2"}
+    y: "=@starter.corner - @starter.bar / 2"
+    width: "=@starter.bar"
+    height: "=:height - 2 * @starter.corner + @starter.bar"
+  # The concept's sign, in the family's text, at the start of the first row. A callout
+  # whose family comes from no concept with a sign draws none, and the sign then has no
+  # size.
+  sign:
+    sign: {fill: ":colour.text"}
+    x: "=left"
+    y: "=top + (first - sign.height) / 2"
+    width: "=mark"
+    height: "=mark"
+  # The head, in the strong type at the body's size: it names the note without standing
+  # above the page's own words.
+  head:
+    when: head
+    text:
+      content: head
+      style: type.strong
+      fill: ":colour.text"
+    x: "=left + step"
+    y: "=top"
+    width: "=inner - step"
+  # The command's block, drawn as the starter's code block draws its box, on the neutral
+  # family's fill and line, so it stands on the same ground as every code block of the
+  # page. The callout draws it itself, since a field of runs is not passed on to a
+  # component a part places (visual-communication DEC-012 point 2).
+  command-box:
+    when: command
+    box:
+      fill: family.neutral.fill
+      stroke: family.neutral.line
+      stroke-width: "=@starter.edge"
+      rx: "=@starter.corner"
+    x: "=under-x"
+    y: "=top + head.height + command-gap"
+    width: "=left + inner - under-x"
+    height: "=block"
+  # The command in the code type, painted by its runs as the starter's code block paints
+  # them: a plain run in the neutral family's text, a prompt and a comment in the
+  # secondary text, the command in the accent.
+  command:
+    when: command
+    text:
+      content: command
+      style: starter.type.code
+      fill:
+        by: command
+        plain: family.neutral.text
+        prompt: text-secondary
+        command: accent
+        comment: text-secondary
+    x: "=under-x + @starter.inset"
+    y: "=top + head.height + command-gap + @starter.inset"
+  text:
+    when: text
+    text:
+      content: text
+      style: {by: text, plain: type.body, code: type.code}
+      fill: ":colour.text"
+    x: "=under-x"
+    y: "=top + head.height + command-gap + block + text-gap"
+    width: "=left + inner - under-x"
+
+preferred:
+  height: "=body + 2 * pad"

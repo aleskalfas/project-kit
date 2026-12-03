@@ -76,10 +76,10 @@ slides:
             under:
               # A way to keep pkit out of the repository, beside the page's point: project-kit's
               # callout of the kind tip, as every note beside a point in the deck is drawn.
-              use: project-kit/callout
+              use: pkit-parts/callout
               concept: pkit/tip
               head: Don't want pkit in your repository?
-              command: $ pkit visibility private
+              command: [{text: "$ ", style: prompt}, {text: "pkit visibility private", style: command}]
               text: It stays in your clone, and your agent uses it all.
     footer: pkit status shows what pkit set up in a project. Optional parts, called capabilities, come later.
 
@@ -124,60 +124,3 @@ slides:
     # The caution about where a deny stops holding stands in the footer, the slide's line
     # for what lies beside its point, so the lanes keep the room their kinds' names take.
     footer: A deny stops the forms of a command pkit can tell. A command hidden behind another can slip past.
-
-  - id: connect
-    layout: slide
-    title: How capabilities work together
-    lead: "A capability in a role opens slots others fill via the role, so that capability can be swapped."
-    # The slots hang from the capability that plays the role, as a tree's children from
-    # their parent. The role is the bay, its job in plain words at its head and pkit's name
-    # for it at the head's right. project-management, which plays it now, stands in the bay
-    # as the same block as every other capability; each slot is a box of its own under it,
-    # tied to it by a thin branch off one spine; every tie ends at a slot's right side,
-    # never at a capability that plays a role. The wiring is project-kit's, as each capability's
-    # package.yaml declares it and pkit status prints it, cut to the slots of one role and
-    # to the fills of the two other capabilities: project-management fills doc-check
-    # itself, which the page leaves out.
-    # The lead is the asker's words, accepted word for word.
-    visual:
-      use: piece/wiring
-      role: [{text: "role: ", style: kind}, {text: tracking the work, style: name}]
-      role-id: "pkit::work-tracking"
-      plays: plays it, opens its slots
-      opener:
-        - id: project-management
-          concept: pkit/capability
-          name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
-      slots:
-        - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, the docs a change must update]}
-        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, which agent fixes each kind of doc], fill: tint, concept: pkit/proof}
-        - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, the use cases to plan from]}
-      fillers:
-        - id: living-docs
-          concept: pkit/capability
-          name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
-        - id: software-analysis
-          concept: pkit/capability
-          name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
-      tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
-      ties:
-        - {id: living-docs-doc-check, from: {item: "fillers[living-docs]"}, to: {item: "slots[doc-check]"}}
-        - {id: living-docs-fixers, from: {item: "fillers[living-docs]"}, to: {item: "slots[fixers]"}}
-        - {id: software-analysis-fixers, from: {item: "fillers[software-analysis]"}, to: {item: "slots[fixers]"}}
-        - {id: software-analysis-use-cases, from: {item: "fillers[software-analysis]"}, to: {item: "slots[use-cases]"}}
-      # What pkit status printed in project-kit, cut by whole lines to the slot fixers and
-      # the two capabilities bound to it.
-      evidence:
-        use: starter/code
-        text: [
-          {text: "pkit::work-tracking:fixers", concept: pkit/proof}, {text: "  # from pkit status\n", style: comment},
-          "    bound    software-analysis (contributes)\n",
-          "    bound    living-docs (contributes)"]
-      # What the page leaves the reader with, beside the evidence: project-kit's callout of
-      # the kind info, its head the box's first line before.
-      gains:
-        use: project-kit/callout
-        concept: pkit/info
-        head: What it gives you
-        text: "Swap a capability for one in its role.\nInstall only what you need.\npkit validate checks the wiring."
-    footer: "In project-kit: each of the 3 roles has one capability so far, so a swap is designed, not yet shown."

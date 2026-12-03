@@ -44,7 +44,51 @@ slides:
             - {id: core, text: cli/}
             - {id: capability, text: "scripts/  package.yaml"}
     limit: "V rámci závislostí: software-engineering se nainstaluje až po project-management."
-    footer: "Zdroj: .pkit/decisions/core/COR-017-capability-pattern.md"
+    documents: [.pkit/decisions/core/COR-017-capability-pattern.md, .pkit/capabilities/software-engineering/package.yaml]
+
+  - id: connect
+    layout: slide
+    title: Jak capability spolupracují
+    lead: "Capability v roli otevírá sloty; ostatní je plní přes roli, takže ji lze vyměnit."
+    visual:
+      use: pkit-parts/wiring
+      role: [{text: "role: ", style: kind}, {text: sledování práce, style: name}]
+      role-id: "pkit::work-tracking"
+      plays: hraje ji, otevírá její sloty
+      opener:
+        - id: project-management
+          concept: pkit/capability
+          name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
+      slots:
+        - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, které dokumenty změna musí upravit]}
+        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, který agent opraví jaký dokument], fill: tint, concept: pkit/proof}
+        - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, případy užití k plánování]}
+      fillers:
+        - id: living-docs
+          concept: pkit/capability
+          name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
+        - id: software-analysis
+          concept: pkit/capability
+          name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
+      tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
+      ties:
+        - {id: living-docs-doc-check, from: {item: "fillers[living-docs]"}, to: {item: "slots[doc-check]"}}
+        - {id: living-docs-fixers, from: {item: "fillers[living-docs]"}, to: {item: "slots[fixers]"}}
+        - {id: software-analysis-fixers, from: {item: "fillers[software-analysis]"}, to: {item: "slots[fixers]"}}
+        - {id: software-analysis-use-cases, from: {item: "fillers[software-analysis]"}, to: {item: "slots[use-cases]"}}
+      evidence:
+        use: starter/code
+        text: [
+          {text: "pkit::work-tracking:fixers", concept: pkit/proof}, {text: "  # z pkit status\n", style: comment},
+          "    bound    software-analysis (contributes)\n",
+          "    bound    living-docs (contributes)"]
+      gains:
+        use: pkit-parts/callout
+        concept: pkit/info
+        head: Co vám to dá
+        text: "Capability vyměníte v téže roli.\nInstalujete jen to, co potřebujete."
+    footer: "V project-kitu: každou ze 4 rolí zatím hraje jedna capability, výměna je tedy navržená, ne vyzkoušená."
+    documents: [.pkit/decisions/core/COR-053-connection-points.md]
 
   - id: pm
     layout: slide
@@ -54,7 +98,7 @@ slides:
       use: piece/network
       columns: three
       left:
-        - {id: you-plan, head: Vy, text: "Plán schválíte jednou.", concept: pkit/yours, fill: tint, bar: left}
+        - {id: you-plan, head: Vy, text: "Zadáte. Schválíte plán.", concept: pkit/yours, fill: tint, bar: left}
         - {id: manager, head: project-manager, text: "Plánuje a zakládá."}
       middle:
         - {id: builder-a, head: "Builder: Task A"}
@@ -73,7 +117,7 @@ slides:
         - {from: {item: "middle[builder-c]"}, to: {item: "right[reviewers]"}}
         - {from: {item: "right[reviewers]"}, to: {item: "right[you-merge]"}}
     limit: Funguje jen na GitHubu; souběžné buildery potřebují topologii seatů.
-    footer: "Zdroj: .pkit/capabilities/project-management/decisions/DEC-057-purpose.md"
+    documents: [.pkit/capabilities/project-management/decisions/DEC-057-purpose.md, .pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md]
 
   - id: se
     layout: slide
@@ -95,4 +139,4 @@ slides:
         - {from: {item: "middle[builder]"}, to: {item: "right[code]"}}
         - {from: {item: "middle[builder]"}, to: {item: "right[security]"}}
         - {from: {item: "middle[builder]"}, to: {item: "right[docs]"}}
-    footer: "Zdroj: .pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md"
+    documents: [.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md]

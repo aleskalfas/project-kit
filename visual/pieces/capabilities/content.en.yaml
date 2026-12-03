@@ -1,9 +1,10 @@
 pkit_schema: visual-communication:content
 schema_version: 1
 
-# The deck's pages: a cover and three of the talk's slides on what capabilities add, each
-# rewritten to be read alone, as a PDF or a web page. Each page's footer names the document
-# behind it by its path in the repository. The Czech file has the same ids.
+# The deck's pages: a cover and four of the talk's slides on what capabilities add, each
+# rewritten to be read alone, as a PDF or a web page. Each page names the document behind
+# it by its path in the repository, in the slide's documents line. The Czech file has the same ids. The page on how
+# capabilities work together, `connect`, came from the pkit deck, with its brief.
 slides:
   - id: cover
     layout: cover
@@ -46,7 +47,65 @@ slides:
             - {id: core, text: cli/}
             - {id: capability, text: "scripts/  package.yaml"}
     limit: "Within dependencies: software-engineering installs only after project-management."
-    footer: "Source: .pkit/decisions/core/COR-017-capability-pattern.md"
+    documents: [.pkit/decisions/core/COR-017-capability-pattern.md, .pkit/capabilities/software-engineering/package.yaml]
+
+  - id: connect
+    layout: slide
+    title: How capabilities work together
+    lead: "A capability in a role opens slots others fill via the role, so that capability can be swapped."
+    # The slots hang from the capability that plays the role, as a tree's children from
+    # their parent. The role is the bay, its job in plain words at its head and pkit's name
+    # for it at the head's right. project-management, which plays it now, stands in the bay
+    # as the same block as every other capability; each slot is a box of its own under it,
+    # tied to it by a thin branch off one spine; every tie ends at a slot's right side,
+    # never at a capability that plays a role. The wiring is project-kit's, as each capability's
+    # package.yaml declares it and pkit status prints it, cut to the slots of one role and
+    # to the fills of the two other capabilities: project-management fills doc-check
+    # itself, which the page leaves out.
+    # The lead is the asker's words, accepted word for word.
+    visual:
+      use: pkit-parts/wiring
+      role: [{text: "role: ", style: kind}, {text: tracking the work, style: name}]
+      role-id: "pkit::work-tracking"
+      plays: plays it, opens its slots
+      opener:
+        - id: project-management
+          concept: pkit/capability
+          name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
+      slots:
+        - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, the docs a change must update]}
+        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, which agent fixes each kind of doc], fill: tint, concept: pkit/proof}
+        - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, the use cases to plan from]}
+      fillers:
+        - id: living-docs
+          concept: pkit/capability
+          name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
+        - id: software-analysis
+          concept: pkit/capability
+          name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
+      tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
+      ties:
+        - {id: living-docs-doc-check, from: {item: "fillers[living-docs]"}, to: {item: "slots[doc-check]"}}
+        - {id: living-docs-fixers, from: {item: "fillers[living-docs]"}, to: {item: "slots[fixers]"}}
+        - {id: software-analysis-fixers, from: {item: "fillers[software-analysis]"}, to: {item: "slots[fixers]"}}
+        - {id: software-analysis-use-cases, from: {item: "fillers[software-analysis]"}, to: {item: "slots[use-cases]"}}
+      # What pkit status printed in project-kit, cut by whole lines to the slot fixers and
+      # the two capabilities bound to it.
+      evidence:
+        use: starter/code
+        text: [
+          {text: "pkit::work-tracking:fixers", concept: pkit/proof}, {text: "  # from pkit status\n", style: comment},
+          "    bound    software-analysis (contributes)\n",
+          "    bound    living-docs (contributes)"]
+      # What the page leaves the reader with, beside the evidence: project-kit's callout of
+      # the kind info, its head the box's first line before.
+      gains:
+        use: pkit-parts/callout
+        concept: pkit/info
+        head: What it gives you
+        text: "Swap a capability for one in its role.\nInstall only what you need."
+    footer: "In project-kit: each of the 4 roles has one capability so far, so a swap is designed, not yet shown."
+    documents: [.pkit/decisions/core/COR-053-connection-points.md]
 
   - id: pm
     layout: slide
@@ -57,7 +116,7 @@ slides:
       columns: three
       spread: to-middle
       left:
-        - {id: you-plan, head: You, text: "Approve the plan once.", concept: pkit/yours, fill: tint, bar: left}
+        - {id: you-plan, head: You, text: "Ask. Approve its plan.", concept: pkit/yours, fill: tint, bar: left}
         - {id: manager, head: project-manager, text: "Plans and files work."}
       middle:
         - {id: builder-a, head: "Builder: Task A"}
@@ -76,7 +135,7 @@ slides:
         - {from: {item: "middle[builder-c]"}, to: {item: "right[reviewers]"}}
         - {from: {item: "right[reviewers]"}, to: {item: "right[you-merge]"}}
     limit: It works on GitHub only; parallel builders need a topology of seats.
-    footer: "Source: .pkit/capabilities/project-management/decisions/DEC-057-purpose.md"
+    documents: [.pkit/capabilities/project-management/decisions/DEC-057-purpose.md, .pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md]
 
   - id: se
     layout: slide
@@ -98,4 +157,4 @@ slides:
         - {from: {item: "middle[builder]"}, to: {item: "right[code]"}}
         - {from: {item: "middle[builder]"}, to: {item: "right[security]"}}
         - {from: {item: "middle[builder]"}, to: {item: "right[docs]"}}
-    footer: "Source: .pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md"
+    documents: [.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md]

@@ -1647,7 +1647,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     held.add_argument("--browser", type=Path, help="the browser to draw with")
     held.set_defaults(run=planted)
     looked = commands.add_parser("deck", help="one look of a piece, with what the measure adds")
-    looked.add_argument("piece", nargs="?", default="showcase")
+    looked.add_argument("piece", nargs="?", default="pkit")
     looked.add_argument("--language", action="append", default=[])
     looked.set_defaults(run=deck)
     args = parser.parse_args(argv)

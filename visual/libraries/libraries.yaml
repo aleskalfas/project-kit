@@ -301,3 +301,9 @@ libraries:
               version: 1.0.0
               path: tokens/tablet.tokens.json
               sha256: 076cdfa4b154f2c12aa3bd5997936484d8ee325dfbc7aa02126cef6bfdd358f4
+  pkit-parts:
+    source:
+      kind: project
+    versions:
+      1.0.0:
+        released: false

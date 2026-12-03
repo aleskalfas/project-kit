@@ -72,10 +72,10 @@ slides:
             under:
               # A way to keep pkit out of the repository, beside the page's point: project-kit's
               # callout of the kind tip, as every note beside a point in the deck is drawn.
-              use: project-kit/callout
+              use: pkit-parts/callout
               concept: pkit/tip
               head: Nechcete mít pkit v repozitáři?
-              command: $ pkit visibility private
+              command: [{text: "$ ", style: prompt}, {text: "pkit visibility private", style: command}]
               text: Zůstane ve vašem klonu a agent ho používá celý.
     footer: pkit status ukáže, co pkit v projektu nastavil. Volitelné části, kterým pkit říká capabilities, přijdou později.
 
@@ -114,46 +114,3 @@ slides:
           tries: [{text: "gh issue edit …", style: code}]
           call: [{text: "Odmítnuto\n", style: result}, "použije ověřující příkaz pkitu"]
     footer: Zákaz zastaví jen ty podoby příkazu, které pkit pozná. Příkaz schovaný za jiným může proklouznout.
-
-  - id: connect
-    layout: slide
-    title: Jak capability spolupracují
-    lead: "Capability v roli otevírá sloty; ostatní je plní přes roli, takže ji lze vyměnit."
-    visual:
-      use: piece/wiring
-      role: [{text: "role: ", style: kind}, {text: sledování práce, style: name}]
-      role-id: "pkit::work-tracking"
-      plays: hraje ji, otevírá její sloty
-      opener:
-        - id: project-management
-          concept: pkit/capability
-          name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
-      slots:
-        - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, které dokumenty změna musí upravit]}
-        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, který agent opraví každý druh dokumentu], fill: tint, concept: pkit/proof}
-        - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, případy užití k plánování]}
-      fillers:
-        - id: living-docs
-          concept: pkit/capability
-          name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
-        - id: software-analysis
-          concept: pkit/capability
-          name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
-      tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
-      ties:
-        - {id: living-docs-doc-check, from: {item: "fillers[living-docs]"}, to: {item: "slots[doc-check]"}}
-        - {id: living-docs-fixers, from: {item: "fillers[living-docs]"}, to: {item: "slots[fixers]"}}
-        - {id: software-analysis-fixers, from: {item: "fillers[software-analysis]"}, to: {item: "slots[fixers]"}}
-        - {id: software-analysis-use-cases, from: {item: "fillers[software-analysis]"}, to: {item: "slots[use-cases]"}}
-      evidence:
-        use: starter/code
-        text: [
-          {text: "pkit::work-tracking:fixers", concept: pkit/proof}, {text: "  # z pkit status\n", style: comment},
-          "    bound    software-analysis (contributes)\n",
-          "    bound    living-docs (contributes)"]
-      gains:
-        use: project-kit/callout
-        concept: pkit/info
-        head: Co vám to dá
-        text: "Capability vyměníte v téže roli.\nInstalujete jen to, co potřebujete.\npkit validate ověří zapojení."
-    footer: "V project-kitu: každou ze 3 rolí zatím hraje jedna capability, výměna je tedy navržená, ne vyzkoušená."

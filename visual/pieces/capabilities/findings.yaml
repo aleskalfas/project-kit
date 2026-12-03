@@ -8,16 +8,16 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 20a979e3eed2535262794844ef5316d72d005b000703b0ae5d15107319ab07bb
+  value: 91827415adf35505221d774b95dc3d5c2d076b905d156627af94682ede799ceb
   inputs:
     - file: components/network.yaml
       sha256: 320e06b0ef951ff89e4bdcfcb9fd94f716fbea0315a5f6bbe34c546d9223b5d5
     - file: content.cs.yaml
-      sha256: 44360191f2607bfb8ea151948cb7472e83925b1cf61b22d47a46c90a498964eb
+      sha256: 490a190b8a01b7a0fba001a90169a44cd399df579bfac5fe80be35dc74d2f594
     - file: content.en.yaml
-      sha256: 0fa66e3bbbedaa91a465d26116771dbf22b7a148a248a7fca328e8c465446184
+      sha256: be8912fef8a128110ca57d4b9ae8973f67c7b2dbacdebb2f3b54f31ba375dc7a
     - file: piece.yaml
-      sha256: e2fd2f66fb91c4215bc60c614e0fd9ffef57b215b0cdcc4e2b10070d490588fc
+      sha256: e84be06a603af7981274b8da5af56fee3f7421c72a4b13368bfd3f1b72ef34b1
     - library: foundations
       version: 1.2.0
       path: components/deck.yaml
@@ -46,6 +46,26 @@ key:
       version: 1.1.0
       path: notation.yaml
       sha256: c4dc6bc74a7fedef6c6afdc4775842a543677d111c21d576e7ecc37415044aff
+    - library: pkit-parts
+      version: 1.0.0
+      path: components/callout.yaml
+      sha256: ffa28ea9d69bca9983507fdd7ba8937f31f631929bc892c74305abda1ebc6a71
+    - library: pkit-parts
+      version: 1.0.0
+      path: components/capability.yaml
+      sha256: b7750bc2978c73e30d7f51683cb6c2c5f6463ab791220a0d007d7d2a7e920a57
+    - library: pkit-parts
+      version: 1.0.0
+      path: components/slot.yaml
+      sha256: 04194f004e04ec8cd2c8553f0b06224818bda2423bb02cf9c91ae19ac993c901
+    - library: pkit-parts
+      version: 1.0.0
+      path: components/wiring.yaml
+      sha256: 080ca7fc7a43f10919e1d07019e02a03097692066dc1313dd6e4108dcead4245
+    - library: pkit-parts
+      version: 1.0.0
+      path: library.yaml
+      sha256: 85acff0a7b412fd006a113c18f5e0c977d468cd0c08ccd402f63c8ebdea5c244
     - library: project-kit
       version: 1.0.0
       path: components/callout.yaml
@@ -249,6 +269,78 @@ findings:
     where: deck
   - code: component-experimental
     level: fact
+    message: 'the piece uses `pkit-parts/wiring`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[connect]/visual` nearly agree: 12.75 px, between `deck/slides[connect]/visual/role-id` and `deck/slides[connect]/visual/plays`; and 16 px, between `deck/slides[connect]/visual/frame` and `deck/slides[connect]/visual/evidence`: 3.25 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[connect]/visual
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/code`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual/evidence
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[connect]/visual/evidence` and `deck/slides[connect]/visual/gains`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/evidence/text` and `deck/slides[connect]/visual/gains/sign`, their tops 2.25 px apart"
+    file: piece.yaml
+    where: deck/slides[connect]/visual/evidence
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/callout`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual/gains
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/capability`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual/opener[project-management]
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[connect]/visual/slots` and `deck/slides[connect]/visual/fillers`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/slots[doc-check]/box` and `deck/slides[connect]/visual/fillers[living-docs]/name`, their bottoms 2.83 px apart; `deck/slides[connect]/visual/slots[doc-check]/text` and `deck/slides[connect]/visual/fillers[living-docs]/box`, their tops 2.83 px apart; `deck/slides[connect]/visual/slots[doc-check]/text` and `deck/slides[connect]/visual/fillers[living-docs]/sign`, their bottoms 2.83 px apart; `deck/slides[connect]/visual/slots[doc-check]/name` and `deck/slides[connect]/visual/fillers[living-docs]/sign`, their bottoms 3.58 px apart"
+    file: piece.yaml
+    where: deck/slides[connect]/visual/slots
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[connect]/visual/slots` and `deck/slides[connect]/visual/fillers`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/slots[doc-check]/box` and `deck/slides[connect]/visual/fillers[living-docs]/sign`, their bottoms 1.17 px apart; `deck/slides[connect]/visual/slots[use-cases]/name` and `deck/slides[connect]/visual/fillers[software-analysis]/box`, their bottoms 2.09 px apart"
+    file: piece.yaml
+    where: deck/slides[connect]/visual/slots
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[connect]/visual/slots` and `deck/slides[connect]/visual/fillers`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/slots[use-cases]/box` and `deck/slides[connect]/visual/fillers[software-analysis]/name`, their tops 2.84 px apart; `deck/slides[connect]/visual/slots[use-cases]/text` and `deck/slides[connect]/visual/fillers[software-analysis]/box`, their bottoms 2.84 px apart; `deck/slides[connect]/visual/slots[use-cases]/text` and `deck/slides[connect]/visual/fillers[software-analysis]/sign`, their tops 2.84 px apart; `deck/slides[connect]/visual/slots[use-cases]/name` and `deck/slides[connect]/visual/fillers[software-analysis]/sign`, their tops 3.59 px apart"
+    file: piece.yaml
+    where: deck/slides[connect]/visual/slots
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[connect]/visual/slots` and `deck/slides[connect]/visual/fillers`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[connect]/visual/slots[use-cases]/box` and `deck/slides[connect]/visual/fillers[software-analysis]/sign`, their tops 1.16 px apart; `deck/slides[connect]/visual/slots[doc-check]/name` and `deck/slides[connect]/visual/fillers[living-docs]/box`, their tops 2.08 px apart"
+    file: piece.yaml
+    where: deck/slides[connect]/visual/slots
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `pkit-parts/slot`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual/slots[doc-check]
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/connector`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[connect]/visual/ties[living-docs-doc-check]
+  - code: component-experimental
+    level: fact
     message: 'the piece uses `piece/network`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[pm]/visual
@@ -299,11 +391,6 @@ findings:
     where: deck/slides[pm]/visual/middle
     fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
     who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
-  - code: component-experimental
-    level: fact
-    message: 'the piece uses `starter/connector`, which is experimental: its library may still change it in any release'
-    file: piece.yaml
-    where: deck/slides[pm]/visual/ties#1
   - code: component-experimental
     level: fact
     message: 'the piece uses `starter/table`, which is experimental: its library may still change it in any release'
