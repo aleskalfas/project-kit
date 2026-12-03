@@ -9,7 +9,7 @@ its ``## Deferred builds`` section, and a *watch issue* states a build's start t
 ## Deferred builds
 
 Builds: PRJ-NNN#4
-Builds: billing:DEC-004#2, the cache's read path
+Builds: <capability>:DEC-NNN#2, the cache's read path
 Watches: once measurements show the same reads repeating
 ```
 

@@ -353,7 +353,7 @@ The install asks whether to turn the checks on (DEC-085 point 11), as "3. Bootst
 ## Deferred builds
 
 Builds: PRJ-NNN#4
-Builds: billing:DEC-004#2, the cache's read path
+Builds: <capability>:DEC-NNN#2, the cache's read path
 ```
 
 ```
