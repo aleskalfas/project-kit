@@ -12,11 +12,12 @@ body: >
   holds the change until that one lands: `review-pr` exits 4, `review-work` 4
   with the issue still moved to Review, `done-work` 7, `merge-pr` 5 and
   `land-work` 10. A clash with the base stops it, naming the merge (exit 1, or
-  `review-pr` 5). A test that cannot be made lets a review go on with a
+  5 for `review-pr` and for `review-work` where it would request a person's
+  review). A test that cannot be made lets a review go on with a
   warning, and stops a merge (`done-work` 8, `merge-pr` 6, `land-work` 11). A
   third clash after two merges of the base that each resolved one stops and
-  asks the person (`review-pr` 6, `done-work` 9, `merge-pr` 7, `land-work`
-  12). `--bypass-clash "<reason>"` on each command lets a held change go first,
+  asks the person (`review-pr` 6, `review-work` 6, `done-work` 9, `merge-pr`
+  7, `land-work` 12). `--bypass-clash "<reason>"` on each command lets a held change go first,
   or a change stopped on a third clash go on, posted as an audit comment.
   `show-ladder` marks a running step whose change is held. The checks are on
   unless the project's configuration sets `clash_checks: false`, read as the
