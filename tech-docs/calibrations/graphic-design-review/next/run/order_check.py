@@ -46,7 +46,7 @@ from itertools import combinations
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE))  # noqa: TID251  # the calibration's scripts lie beside it, no installed package
 
 import analyse  # noqa: E402  (beside this file, and read after the path is set)
 

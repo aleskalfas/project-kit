@@ -89,7 +89,7 @@ def load(target_root: Path, *, release: Path | None = None) -> ModuleType:
     key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size)
     if key in _LOADED:
         return _LOADED[key]
-    spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", path)
+    spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", path)  # noqa: TID251  # the reader is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
         raise Unreachable(f"{shown} cannot be loaded; {fix}")
     module = importlib.util.module_from_spec(spec)

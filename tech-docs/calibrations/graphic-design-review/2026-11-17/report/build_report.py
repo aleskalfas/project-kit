@@ -52,7 +52,7 @@ PRO = 3
 
 
 def load(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
+    spec = importlib.util.spec_from_file_location(name, path)  # noqa: TID251  # the calibration's scripts lie beside it, no installed package
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

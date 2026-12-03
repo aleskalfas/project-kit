@@ -293,7 +293,7 @@ def load_module(path: Path, name: str) -> ModuleType:
     """
     if not path.is_file():
         raise FileNotFoundError(path)
-    spec = importlib.util.spec_from_file_location(name, path)
+    spec = importlib.util.spec_from_file_location(name, path)  # noqa: TID251  # the .pkit tree's modules are no installed package, so they load by path
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
@@ -338,7 +338,7 @@ def load_ownership():
     path = TARGET_ROOT / ".pkit" / "lifecycle" / "ownership.py"
     if not path.is_file():
         raise FileNotFoundError(path)
-    sys.path.insert(0, str(path.parent))
+    sys.path.insert(0, str(path.parent))  # noqa: TID251  # ownership.py lies in the .pkit tree, no installed package
     import ownership  # deliberately lazy; see above.
 
     return ownership

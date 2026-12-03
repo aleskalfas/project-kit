@@ -56,7 +56,7 @@ def load_reader(target_root: Path, functions: Sequence[str]) -> ModuleType:
             f"the project's tree holds no reader of an agent's tool access at {READER}, "
             f"so no definition's tool access can be read; {behind(target_root)}"
         )
-    spec = importlib.util.spec_from_file_location("pkit_agents_tool_access", path)
+    spec = importlib.util.spec_from_file_location("pkit_agents_tool_access", path)  # noqa: TID251  # the reader is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
         raise Unreachable(f"{READER} cannot be loaded; {behind(target_root)}")
     module = importlib.util.module_from_spec(spec)
