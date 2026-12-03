@@ -1,7 +1,7 @@
 ---
 id: DEC-091
 title: A reviewer may block on a judgement it names, and the builder may take it to the person
-status: proposed
+status: accepted
 date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
