@@ -1,0 +1,49 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One level of the stepped pyramid on the fits page. It is the starter's level kept to its
+# head, which stands centred, since the levels of a pyramid are centred one on another and
+# a head set to the left would follow the steps' ragged edge rather than the form's axis.
+# It is shallower than the level, its head a space in from its top and foot, so the five
+# levels stand close as one form. Its fill shows its family, or its place's step of the
+# order, as the level's does (visual-communication DEC-032 points 3 and 4).
+status: experimental
+about: >-
+  One level of a stepped pyramid: a box with rounded corners on its colour family's fill,
+  or on its place's step of an order, holding its head centred in the family's text. It is
+  as wide as it is given, and as tall as its head and the room above and below it.
+
+fields:
+  type: object
+  required: [head]
+  properties:
+    head:
+      type: string
+      description: What the level is, in a few words.
+      x-pkit-prose: true
+
+colour: neutral
+
+parts:
+  # Its fill shows its family, or its step, with no edge, so the fill alone sets the level
+  # apart from the page and the levels read as one form.
+  box:
+    box:
+      fill: ":colour.fill"
+      rx: "=@starter.corner"
+    width: "=:width"
+    height: "=:height"
+  # The head in the family's text on the family's fill, the pair the foundations declare,
+  # and on a step the order's text, which the brand keeps legible on both of its ends.
+  head:
+    text:
+      content: head
+      style: starter.type.head
+      fill: ":colour.text"
+      text-anchor: middle
+    x: "=@starter.inset"
+    y: "=@space.3"
+    width: "=:width - 2 * @starter.inset"
+
+preferred:
+  height: "=head.bottom + @space.3"
