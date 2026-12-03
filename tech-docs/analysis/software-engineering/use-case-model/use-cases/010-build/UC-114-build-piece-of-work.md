@@ -44,7 +44,7 @@ pkit:
 
 **Other actors:**
 
-- **AI agent** (`core:ACT-ai-agent`): the `software-engineer` agent, which builds the piece, and the `code-reviewer`, which reads its tests. Each follows the development process through its agent definition ([software-engineering DEC-006 point 10](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#10-how-the-process-reaches-the-builder-and-the-reviewers)).
+- **AI agent** (`core:ACT-ai-agent`): the `software-engineer` agent, which builds the piece of work, and the `code-reviewer`, which reads its tests. Each follows the development process through its agent definition ([software-engineering DEC-006 point 10](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#10-how-the-process-reaches-the-builder-and-the-reviewers)).
 - **Merge authoriser** (`core:ACT-merge-authoriser`): authorises the merge only once the change's required reviewers approved its head ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
 
 **Preconditions:** None.
