@@ -52,6 +52,16 @@ The counter counts each measure as the ruff rule that ships its default counts i
 
 A function is named by its qualified name, such as `Account.deposit`, and an accessor after its property, such as `Account.balance.setter`. A declaration under `typing.overload` is not measured. Other definitions of one name in one scope are one item, at the largest of their values. A stub file, `.pyi`, is linted and not measured. A test file and a test function are those pytest collects, by its defaults or by the `python_files` and `python_functions` its settings give. A fixture is a function its decorator names as one, under any name it is imported as.
 
+## A module loaded by its file path
+
+ruff's banned-api rule, `TID251`, refuses the calls that load or run a module from a file's path and those that add a folder to the import path, so a module is imported by its name, from a package the project installs:
+
+- `importlib.util.spec_from_file_location`, `importlib.machinery.SourceFileLoader` and `importlib.machinery.SourcelessFileLoader`
+- `runpy.run_path`
+- `sys.path.insert`, `sys.path.append` and `sys.path.extend`
+
+ruff matches a call by its name, also where it is imported under another, and prints why it is banned and what to do instead. A read of `sys.path` is not banned. Code whose job is to load a file by its path, such as a loader of plugins, excepts the line: `# noqa: TID251  # loads the plugins the project's folder holds`.
+
 ## Exceptions and loosenings in the code
 
 Each form names its rules and gives its reason after it, on its line. The floor's check reports each with its reason. One with no reason is a finding of the rule `reason-missing`, which fails where the change wrote it.
@@ -72,6 +82,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
   extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
   ```
 
+- **The capability's banned calls restated, where it bans calls of its own.** A project's own `[lint.flake8-tidy-imports.banned-api]` table replaces the capability's rather than adding to it. So a project that bans a call of its own copies each of the capability's entries into its table beside it. Each it leaves out is a loosening, named as `TID251[sys.path.insert]`, whose reason goes in software-engineering's floor's project file.
 - **Its own numbers, where it wants others.** The counter takes no line. A project sets a number in the `[tool.software-engineering-python]` table of the `pyproject.toml` at its root, under the measure's name. A higher number than the capability's is a loosening, whose reason goes in software-engineering's floor's project file. A key that names no measure, or a value that is not a whole number from 0, is a finding of the rule `unknown-number`, which fails the change that writes it.
 
   ```toml
@@ -83,7 +94,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
 
 ## The versions it is written for
 
-- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it, its `per-file-ignores` among them. It names the files to ruff with `--no-force-exclude`, so a path ruff's own settings leave out is checked all the same: the floor's exclusions are the floor's project file's.
+- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it, its `per-file-ignores` and its banned-api table among them. It names the files to ruff with `--no-force-exclude`, so a path ruff's own settings leave out is checked all the same: the floor's exclusions are the floor's project file's.
 - **pyright:** written for pyright 1.1.409, once project-kit#3636 builds it.
 - **Python:** the bundle's command and its counter run on Python 3.9 or newer, with the standard library alone. The counter runs on the project's own interpreter, so it reads the syntax of the Python the project writes. The tools run from the project's environment, whatever Python it holds.
 

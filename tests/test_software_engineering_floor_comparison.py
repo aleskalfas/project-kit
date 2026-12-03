@@ -12,8 +12,9 @@ Three layers:
   file.
 - **The check as a process** over an adopter with the Python capability installed: an old
   finding held, a new file over a limit, a file over its limit that grows and one that
-  shrinks, a moved file, a split file, code copied, an exclusion, an exception and a
-  loosened number, each with and without its reason; a number misspelt or not whole,
+  shrinks, a moved file, a split file, code copied, an exclusion, an exception, a
+  loosened number and a ban the project's own table leaves out, each with and without its
+  reason; a number misspelt or not whole,
   new where the change writes it and held where the base had it; and the check started as `pkit`
   starts it, keeping the active environment while it reads the floor's project file
   through `read-floor`, which a `uv` that stands for uv runs.
@@ -818,6 +819,51 @@ def test_a_loosened_number_needs_its_reason_and_is_reported_with_it(
     repo.write({"pyproject.toml": _pyproject(file_lines=800), FLOOR: "schema_version: 1\n"})
     code, document = _check(repo, environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+
+
+def _bundles_bans() -> list[str]:
+    """The entries of the bundle's own banned-api table, each as its line."""
+    text = (Path(__file__).resolve().parent.parent / RUFF_SETTINGS).read_text(encoding="utf-8")
+    table = text.split("[lint.flake8-tidy-imports.banned-api]\n", 1)[1]
+    return [line for line in table.splitlines() if line.startswith('"')]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path", "uv_on_path")
+def test_a_ban_the_projects_own_table_leaves_out_is_a_loosening_that_needs_its_reason(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    """DEC-005 point 10: a project's banned-api table replaces the bundle's, so the check
+    compares the bans in force with the bundle's, and a ban left out needs its reason."""
+    repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"})
+    own = '"os.system".msg = "run a process with subprocess."'
+    kept = [ban for ban in _bundles_bans() if not ban.startswith('"runpy.run_path"')]
+    table = "\n[tool.ruff.lint.flake8-tidy-imports.banned-api]\n" + "\n".join([own, *kept]) + "\n"
+    repo.write({"pyproject.toml": _pyproject() + table})
+    code, document = _check(repo, environment)
+    assert code == 1
+    (finding,) = [f for f in document["findings"] if f["standing"] == "new"]
+    assert finding["rule"] == "no-reason"
+    assert finding["message"].startswith("TID251[runpy.run_path] loosened")
+    reason = {
+        "bundle": "python",
+        "tool": "ruff",
+        "setting": "TID251[runpy.run_path]",
+        "reason": "the task runner runs its recipes by path",
+    }
+    repo.write({FLOOR: _yaml({"schema_version": 1, "loosenings": [reason]})})
+    code, document = _check(repo, environment)
+    assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+    (reported,) = [f for f in document["findings"] if f["rule"] == "loosening"]
+    assert reported["message"].endswith(": the task runner runs its recipes by path")
+    # Restating every ban beside its own asks nothing.
+    table = "\n[tool.ruff.lint.flake8-tidy-imports.banned-api]\n" + "\n".join(
+        [own, *_bundles_bans()]
+    )
+    repo.write({"pyproject.toml": _pyproject() + table + "\n", FLOOR: "schema_version: 1\n"})
+    code, document = _check(repo, environment)
+    assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+    assert not [f for f in document["findings"] if f["rule"] == "loosening"]
 
 
 @pytest.mark.process(PROCESS)

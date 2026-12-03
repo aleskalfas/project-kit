@@ -31,9 +31,11 @@ from its standard output, the schema's `answer`.
 - **The settings in force** (DEC-001 point 8). For each folder of the files to check, ruff
   shows the settings it applies; the command gives the rules enabled there, less those the
   configuration's `per-file-ignores` turn off for a file, and whether that configuration,
-  or one it extends, extends the bundle's `settings/ruff.toml`. Beside them it gives the
-  rules the bundle's own settings enable alone, and each number in force beside the
-  bundle's, which the floor's check compares.
+  or one it extends, extends the bundle's `settings/ruff.toml`. Each call the banned-api
+  table bans goes with the rules, as `TID251[<call>]`, since a project's table replaces the
+  bundle's rather than adding to it, so a ban it leaves out is a loosening as a rule turned
+  off is. Beside them it gives the rules and bans the bundle's own settings hold alone, and
+  each number in force beside the bundle's, which the floor's check compares.
 
 The project's `pyproject.toml` and pytest's settings are read in a plain form: a table's
 header and its `name = value` lines, each value a number, a string or a list of strings on
@@ -105,8 +107,13 @@ PYTEST_SETTINGS = (
     ("setup.cfg", "tool:pytest"),
 )
 
+#: ruff's rule that refuses a banned call; each call banned is the setting `TID251[<call>]`.
+BANNED_API = "TID251"
+
 _ENABLED_START = "linter.rules.enabled = ["
 _IGNORES_START = "linter.per_file_ignores = {"
+_BANNED_START = "linter.flake8_tidy_imports.banned_api = {"
+_BANNED_CALL = re.compile(r"^\s+(\S+) = ")
 _RULE_CODE = re.compile(r"\(([A-Z]+[0-9]+)\),?\s*$")
 _SETTINGS_PATH = re.compile(r'^Settings path: "?(.*?)"?\s*$', re.MULTILINE)
 _IGNORE_ENTRY = re.compile(
@@ -222,7 +229,7 @@ def check(data: Mapping[str, Any]) -> dict[str, Any]:
             [
                 {
                     "tool": RUFF,
-                    "rules": sorted(_enabled(_show_settings(ruff, tree, parsed[0], own=True))),
+                    "rules": sorted(_in_force(_show_settings(ruff, tree, parsed[0], own=True))),
                 }
             ]
             if parsed
@@ -482,6 +489,28 @@ def _enabled(shown: str) -> set[str]:
     return rules
 
 
+def _banned(shown: str) -> set[str]:
+    """Each call the dump's banned-api table bans, as the setting `TID251[<call>]`."""
+    calls: set[str] = set()
+    inside = False
+    for line in shown.splitlines():
+        if line.startswith(_BANNED_START):
+            inside = not line.rstrip().endswith("}")
+            continue
+        if inside:
+            if line.startswith("}"):
+                break
+            found = _BANNED_CALL.match(line)
+            if found:
+                calls.add(f"{BANNED_API}[{found.group(1)}]")
+    return calls
+
+
+def _in_force(shown: str) -> set[str]:
+    """The rules the dump lists as enabled, and the calls it bans."""
+    return _enabled(shown) | _banned(shown)
+
+
 def _ignored(shown: str, tree: Path, file: str) -> set[str]:
     """The rules the dump's `per-file-ignores` turn off for `file`. ruff matches each entry
     by a glob on the file's absolute path or on its name; `fnmatch` reads both, its `*`
@@ -539,10 +568,10 @@ def ruff_settings(ruff: Path, tree: Path, files: list[str], root: Path) -> list[
         found = _SETTINGS_PATH.search(shown)
         configuration = _relative(found.group(1), tree) if found else None
         extends = extends_bundle(Path(found.group(1)) if found else None, tree, root)
-        enabled = _enabled(shown)
+        in_force = _in_force(shown)
         groups: dict[tuple[str, ...], list[str]] = {}
         for file in by_folder[folder]:
-            rules = tuple(sorted(enabled - _ignored(shown, tree, file)))
+            rules = tuple(sorted(in_force - _ignored(shown, tree, file)))
             groups.setdefault(rules, []).append(file)
         for rules, group in groups.items():
             settings.append(
