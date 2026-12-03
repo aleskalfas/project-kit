@@ -182,7 +182,7 @@ def main() -> int:
         _debug(f"project root fault → abstain: {exc!r}")
         return 0
     try:
-        sys.path.insert(0, str(root / ".pkit" / "permissions"))
+        sys.path.insert(0, str(root / ".pkit" / "permissions"))  # noqa: TID251  # the decision core lies in the .pkit tree, and the hook runs on bare python3
         import decide  # the shared decision core
 
         catalog = decide.load_catalog(str(root))

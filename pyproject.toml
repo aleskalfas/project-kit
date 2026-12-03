@@ -265,6 +265,7 @@ select = [
     "B",     # flake8-bugbear
     "SIM",   # flake8-simplify
     "RUF",   # ruff-specific
+    "TID251",  # banned-api: a module loaded by its file path (the table below)
 ]
 ignore = [
     # A nested `if` here separates a precondition from the check it guards —
@@ -289,7 +290,25 @@ allowed-confusables = ["–", "×", "−", "∪", "ℹ"]
 # A capability script runs by path and puts its own folder on `sys.path` before
 # it imports its `_lib` package, so code ahead of those imports is the script's
 # shape rather than a stray import (E402, module-import-not-at-top-of-file).
-".pkit/capabilities/**/scripts/**/*.py" = ["E402"]
+".pkit/capabilities/**/scripts/**/*.py" = ["E402", "TID251"]
+# The tests load the capability scripts by path, since a script's hyphenated name
+# cannot be imported by name, and put a script's folder on `sys.path` so its
+# `_lib` package imports as it does when the script runs (TID251, banned-api).
+"tests/**/*.py" = ["TID251"]
+
+# The calls software-engineering-python's floor bans, restated as its settings
+# hold them, since project-kit's settings do not extend the bundle's: the calls
+# that load or run a module from a file's path, and those that add a folder to
+# the import path (software-engineering-python DEC-001 point 6). A line whose
+# job is to load a file by its path excepts itself with its reason.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"importlib.util.spec_from_file_location".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"importlib.machinery.SourceFileLoader".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"importlib.machinery.SourcelessFileLoader".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"runpy.run_path".msg = "it runs a module by its file path. Import the module by its name, or run it with `python -m`; where running a file is the code's job, except the line with its reason."
+"sys.path.insert".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+"sys.path.append".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+"sys.path.extend".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
 
 # Type checking is gated by `scripts/check.sh` (PRJ-010): the package in pyright's
 # strict mode through a ratchet, everything else pyright checks in standard mode,

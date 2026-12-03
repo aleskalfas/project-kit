@@ -129,7 +129,7 @@ class Capability:
     a rule's text."""
 
     def __init__(self, root: Path) -> None:
-        sys.path.insert(0, str(root / CAPABILITY / "scripts"))
+        sys.path.insert(0, str(root / CAPABILITY / "scripts"))  # noqa: TID251  # the capability's scripts are no installed package
         from _lib import bar, files, verdicts
 
         self._root = root

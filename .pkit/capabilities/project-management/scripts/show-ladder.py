@@ -25,6 +25,13 @@ requests that close it, and the status of the records it cites. A step whose
 waits cannot be told is shown as unknown, never as ready. A step ready now that
 touches no file another open step touches is marked side by side.
 
+A running step whose change is held behind a change ahead of it in line, which it
+clashes with, is marked held, and by which change, from the test the commands that
+start the reviewers or merge make, made as the view renders
+([project-management:DEC-090-clashes-caught-before-review] point 6, ``_lib/clashes``).
+It fetches the base and each change's head it lacks for that, and reads nothing of
+it where `clash_checks: false` turns the checks off.
+
 After the steps, and before the legend, it lists the project's deferred builds
 (``_lib/build_listing``, [project-management:DEC-087-deferred-builds-claimed] point
 6): each owed and claimed by no open issue, each closed as completed and not shown
@@ -74,6 +81,7 @@ from _lib import (
     build_listing,
     change_waits,
     claim_filing,
+    clashes,
     containment,
     decision_ids,
     ladder,
@@ -211,6 +219,9 @@ def main() -> int:
         number for number, row in rows.items() if str(row.get("state") or "").upper() == "OPEN"
     } | set(corpus.state_issues)
     root = sync_switch.repo_root(capability_root)
+    prs = change_waits.open_prs_of(config)()
+    held = _held(capability_root, config, prs)
+    notes.extend(held.reasons)
     view = ladder.build(
         epics,
         ladder.Facts(
@@ -218,8 +229,9 @@ def main() -> int:
             key=key.state,
             state_of=state_of,
             still_open=still_open,
-            prs=change_waits.open_prs_of(config)(),
+            prs=prs,
             records=_records_for(root),
+            held=_held_steps(held, prs),
         ),
     )
     builds = _deferred_builds(rows, root, reader)
@@ -232,6 +244,38 @@ def main() -> int:
         )
     )
     return 0
+
+
+def _held(
+    capability_root: Path, config: dict[str, Any], prs: Sequence[Mapping[str, Any]] | str
+) -> clashes.Holds:
+    """Each change held behind a change ahead of it in line, made by the commands'
+    own test (DEC-090 point 6); none where the checks are off, or no pull request is
+    open."""
+    if not prs or clashes.read_key(capability_root).state == waits_key.OFF:
+        return clashes.Holds()
+    return clashes.holds(config)
+
+
+def _held_steps(held: clashes.Holds, prs: Sequence[Mapping[str, Any]] | str) -> dict[int, str]:
+    """For each issue a held pull request closes, what holds it, in words."""
+    steps: dict[int, str] = {}
+    for pr in prs if not isinstance(prs, str) else ():
+        number = pr.get("number")
+        clash = held.held.get(number) if isinstance(number, int) else None
+        if clash is None or clash.ahead is None:
+            continue
+        ahead = clash.ahead
+        named = f"“{ahead.title}” (PR #{ahead.number})" if ahead.title else f"PR #{ahead.number}"
+        files = ", ".join(f"`{path}`" for path in clash.files)
+        words = (
+            f"its change waits behind {named}, ahead of it in line, which it clashes "
+            f"with in {files}"
+        )
+        for ref in pr.get("closingIssuesReferences") or ():
+            if isinstance(ref, dict) and isinstance(ref.get("number"), int):
+                steps[ref["number"]] = words
+    return steps
 
 
 def _deferred_builds(

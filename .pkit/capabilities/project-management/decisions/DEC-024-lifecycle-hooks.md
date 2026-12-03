@@ -30,7 +30,7 @@ The capability ships a **declarative lifecycle-hook mechanism**: adopters declar
 
 Hooks live in a dedicated `project/hooks.yaml` rather than inside `config.yaml`. Three reasons:
 
-1. **Bounded growth.** Adopters may declare many hooks; a separate file matches the same separation as `project/workstreams.yaml` ([project-management:DEC-018-workstream-taxonomy-and-lifecycle]) and `project/lanes.yaml` (forthcoming).
+1. **Bounded growth.** Adopters may declare many hooks; a separate file matches the same separation as `project/workstreams.yaml` ([project-management:DEC-018-workstream-taxonomy-and-lifecycle]).
 2. **Lifecycle separation.** Hooks change for different reasons than `gh:` / `default_branch:` / milestone categories; a separate file makes the diff easier to review.
 3. **Optional file.** Adopters with no hooks keep working with no `hooks.yaml` at all. Absence equals zero declared hooks.
 

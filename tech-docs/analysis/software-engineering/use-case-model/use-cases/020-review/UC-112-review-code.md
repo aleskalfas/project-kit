@@ -21,6 +21,9 @@ pkit:
         - software-engineering:DEC-002#4
         - software-engineering:DEC-005
         - software-engineering:DEC-003
+        - software-engineering:DEC-006#1
+        - software-engineering:DEC-006#5
+        - software-engineering:DEC-006#8
         - project-management:DEC-027
         - project-management:DEC-028
         - project-management:DEC-032#D1
@@ -79,6 +82,7 @@ pkit:
 1. The `code-reviewer` and the `security-reviewer` each read the pull request and its diff (`code-reviewer.md` and `security-reviewer.md`).
 2. Each reviewer reads the conventions corpus the project names, and notes which of the corpus's standards bear on the diff ([software-engineering DEC-002 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 3. The `code-reviewer` judges the diff's correctness, the quality of its code and the design of its interfaces ([software-engineering DEC-002 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#1-the-panel)).
+8. The `code-reviewer` reads the change's tests against the criteria of the Task the change closes and its short design ([software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed)). Each criterion that names a behaviour needs a test of its real path ([DEC-006 point 5](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#5-tests-one-for-each-promised-behaviour-of-its-real-path-seen-failing-at-the-base)). The pull request reports how each test the change adds ended at the change's base.
 4. The `security-reviewer` judges the diff for security defects (DEC-002 point 1). Two such defects are a secret on a command line and a shell command built from outside input. It judges the change's code against [REQ-060](../../../requirements/quality/REQ-060-secret-off-command-line.md): a secret never goes on a command line.
 5. Each reviewer tags each of its findings ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)):
    - `[block]`: an objective failure in its remit that the change owns, one the change introduces, exposes, moves, copies or widens ([software-engineering DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent))
@@ -97,6 +101,9 @@ pkit:
 - **5b.** The change claims to fix or guard against such a defect, in the pull request's title or body, or in text its diff adds. Where the defect survives in the reviewer's remit, the claim is false, so the finding is a `[block]` ([DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent)). It names the claim and the surviving defect.
 - **6a.** A verdict requests changes. The developer, or the agent making the change for them, fixes each `[block]` finding, as [UC-001](../010-build/UC-001-build-under-conventions.md) describes in its step 7. The reviewers judge the new head, as `project-management:UC-062` describes, and the path rejoins at step 1.
 - **6b.** A verdict requests changes, and the developer bypasses that reviewer on record, with a reason, as `project-management:UC-062` describes in its variant 13c. The merge then rests on code that reviewer did not approve ([project-management DEC-050](../../../../../../.pkit/capabilities/project-management/decisions/DEC-050-per-reviewer-override.md)).
+- **8a.** The tests fail the change as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) says. One such case is a criterion that names a behaviour with no test of its real path. Another is a stand-in on that path within the project's own code. The `code-reviewer` tags each such finding `[block]`, and the path goes on at step 4.
+- **8b.** Whether a criterion names a behaviour, or whether the diff changes one, is unclear. The `code-reviewer` tags the finding `[advisory]`, as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) resolves a judgement, and the path goes on at step 4.
+- **8c.** The change closes no Task. The `code-reviewer` takes as its criteria the behaviours the change's title and description claim ([software-engineering DEC-006 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)). It reads the tests against them as step 8 does. Whether the change meets its criteria is never the `code-reviewer`'s question.
 
 **Postconditions:** The `code-reviewer` and the `security-reviewer` each judged the change's code at the pull request's head. Each approves the change only where none of its findings is a `[block]`.
 

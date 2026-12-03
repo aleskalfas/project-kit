@@ -81,13 +81,13 @@ A record may leave a point to build later, once something outside the planned wo
 3. **Find, name or file the claim on each point.**
    - **Claimed already:** an open issue whose `## Deferred builds` section holds a `Builds:` line with the point: `gh issue list --state open --limit 10000 --json number,body --jq '.[] | select(.body | test("builds:"; "i")) | .number'` lists the candidates, every open issue up to its limit as step 2 says, and `pkit pm show-issue <N> --field body` shows each one's lines. Check that it records both waits below, and add one it lacks with `pkit pm edit-issue <N> --add-wait <M>`.
    - **Named:** an open issue whose work will build the part, and holds no such line. Add the section and its line with `pkit pm edit-issue <N> --body-file <file> --yes`, then its waits with `--add-wait`, which goes alone of any other edit.
-   - **Filed:** otherwise, file the issue that builds the part: a Task under the work it belongs to, or a Feature or an EPIC that gathers the work, its body given with `--body-file`. Its `## What` says what is built, and its section names the point, one line a point, words after the point explaining it:
+   - **Filed:** otherwise, file the issue that builds the part: a Task under the work it belongs to, or a Feature or an EPIC that gathers the work, its body given with `--body-file`. Its `## What` says what is built, and its section names the point, one plain line a point with no list marker, words after the point explaining it:
 
      ```
      ## Deferred builds
 
      Builds: PRJ-NNN#4
-     - Builds: <capability>:DEC-NNN#2, the cache's read path
+     Builds: <capability>:DEC-NNN#2, the cache's read path
      ```
 
    - **Never the record's own issue.** The issue whose change proposes the record closes when that change lands, so it claims nothing. The one exception is a name added to a record already accepted for a part already built: the issue whose change adds the name may claim the point itself (COR-076 point 4).

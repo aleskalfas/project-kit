@@ -115,10 +115,9 @@ validation-severity.yaml). The two overrides are independent deliberate
 acts: a merge blocked on both the approval gate and red CI needs both flags.
 
 Per-reviewer override (DEC-050): in agent mode, `--bypass-reviewer <name>`
-(repeatable, with a required `--bypass-reviewer-reason` — the bare
-`--bypass-reason` is still accepted as a DEPRECATED alias, since it shipped in
-project-management 0.54.0; same destination, warns, refuses if both are given,
-retires at the next major) satisfies ONE named
+(repeatable, with a required `--bypass-reviewer-reason`; the bare
+`--bypass-reason`, its deprecated alias from project-management 0.54.0, is
+refused, naming the current flag) satisfies ONE named
 required reviewer's slot as `satisfied-by-override` — a first-class state
 DISTINCT from a fresh APPROVED — while every other required reviewer still
 gates. It is a member of DEC-046's `--bypass` family (audited, reason-required),
@@ -282,6 +281,20 @@ Exit codes:
      any close that failed as well
   6  merged and the issue moved to Done, and the close of an issue the merge
      closed failed: running done-work again completes it
+  7  held: the change clashes with a change ahead of it in line, so nothing
+     was merged; run it again once that change lands (DEC-090 points 4 and 6)
+  8  not tested: the test of the change on its base and the changes ahead of
+     it could not be made, so nothing was merged (DEC-090 point 4)
+  9  the change clashes a third time, after two merges of the base that each
+     resolved a clash, so nothing was merged: ask the person (DEC-090 point 8)
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+before the merge, after the other gates, the change is tested again on its base and
+the changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false` turns
+the checks off. A clash with the base refuses the merge (exit 1), naming the merge of
+the base to make. `--bypass-clash "<reason>"` is a person's word: a held change goes
+ahead of the one that holds it, and a change past a third clash goes on, each posted
+on the PR as an audit comment. A dry run posts none.
 
 A step after the merge never exits 1, 2 or 3, which end a run that runs no
 step after a merge (#3207). The verbs it runs report a board that did not
@@ -324,6 +337,7 @@ from _lib import (
     bootstrap_gate,
     change_claims,
     claim_closes,
+    clashes,
     comment_log,
     instance_claims,
     issue_branch,
@@ -454,6 +468,10 @@ REVIEWER_OVERRIDE_AUDIT_WRITER = "done-work-reviewer-override"
 # spelling, used by every surface that reports a slot's status.
 STATE_SATISFIED_BY_OVERRIDE = "satisfied-by-override"
 
+# The spelling of --bypass-reviewer-reason that done-work took as an alias
+# until project-management's next major, and now refuses (DEC-050 point 1).
+RETIRED_REASON_FLAG = "--bypass-reason"
+
 # The exit of a run whose merge was accepted and not yet seen merged (#1011):
 # the merge queue holds the PR, or GitHub could not be read to confirm a merge
 # gh accepted. A re-run completes it.
@@ -468,6 +486,11 @@ EXIT_ACCEPTED = 4
 # docstring names, which can follow a merge.
 EXIT_MERGED_MOVE_OWED = 5
 EXIT_MERGED_CLOSE_OWED = 6
+# The exits of a merge the test of clashes stops (DEC-090 points 4 and 8): held
+# behind a change ahead, not tested, or a third clash. Nothing merged.
+EXIT_HELD = 7
+EXIT_UNTESTED = 8
+EXIT_CLASHED_TWICE = 9
 
 
 # ---- how a run ended, for a verb that composes done-work (#1203) ----------
@@ -507,6 +530,13 @@ REFUSED = "refused"
 #: reading that failed is the one just before the merge, what the run posted
 #: or moved ahead of it stands.
 UNREADABLE = "unreadable"
+#: Nothing merged: the change clashes with a change ahead of it in line, and
+#: waits until that change lands (DEC-090 point 4).
+HELD = "held"
+#: Nothing merged: the test of clashes could not be made (DEC-090 point 4).
+UNTESTED = "untested"
+#: Nothing merged: a third clash, which asks the person (DEC-090 point 8).
+CLASHED_TWICE = "clashed-twice"
 
 
 @dataclass(frozen=True)
@@ -585,6 +615,7 @@ def run(
     branch_reading: issue_branch.Reading | None = None,
     switch: sync_switch.Hold | None = None,
     builds: claim_closes.Hold | None = None,
+    again: str = "",
 ) -> DoneWorkRun:
     """Run done-work on `argv` (default: the command line), and say how it
     ended (`DoneWorkRun`) — for a verb that composes this one (`land-work`,
@@ -605,7 +636,8 @@ def run(
     (`_lib.sync_switch`), so the run does not read it from the host again, and
     `builds`, the deferred builds it found the closes held for and showed the
     person (`_lib.claim_closes`), so the run neither asks the backbone again nor
-    shows them twice.
+    shows them twice. `again` is the command a held merge names to run again, the
+    verb's own, by default `pkit pm done-work <N>` (DEC-090 point 6).
     """
     if pinned_head is not None and not pinned_head:
         raise ValueError("pinned_head names no head: pass the PR head to land, or None")
@@ -613,12 +645,8 @@ def run(
         raise ValueError("a pinned head lands an open PR; merged_only completes a merged one")
     composed = pinned_head is not None or merged_only
     parser = argparse.ArgumentParser(
-        # No prefix abbreviation: `--bypass-reason` and `--bypass-reviewer-reason`
-        # share one destination, so the deprecation notice and the both-spellings
-        # refusal below read argv literally. With abbreviation on, `--bypass-reviewer-reas`
-        # would bind the canonical flag while evading that scan, letting an
-        # abbreviation + the alias slip past the refusal into argparse's silent
-        # last-wins — the outcome the refusal exists to prevent.
+        # No prefix abbreviation: a flag is taken only as spelled, so a shortened
+        # flag never binds one the caller did not name in full.
         allow_abbrev=False,
         description=(
             "Squash-merge the PR for an issue + transition Review → Done. "
@@ -686,13 +714,6 @@ def run(
             "reviewer's state at override time, before merging."
         ),
     )
-    # ONE destination, two spellings (COR-007: an alias, never a second
-    # implementation). `--bypass-reviewer-reason` is canonical; the released
-    # `--bypass-reason` (shipped on done-work in project-management 0.54.0)
-    # stays accepted as a DEPRECATED alias so a caller written against that
-    # release keeps working — renaming a published flag outright would be a
-    # breaking CLI signature change owing a migration (COR-010). Both write
-    # `args.bypass_reviewer_reason`; nothing downstream knows which was typed.
     parser.add_argument(
         "--bypass-reviewer-reason",
         default=None,
@@ -706,19 +727,16 @@ def run(
             "--bypass-reason is the reason for the whole-gate --bypass."
         ),
     )
+    # The retired spelling is parsed, with or without a value, only so that a
+    # call passing it is refused naming the current flag, rather than told the
+    # flag is unknown.
     parser.add_argument(
-        "--bypass-reason",
-        dest="bypass_reviewer_reason",
+        RETIRED_REASON_FLAG,
+        dest="retired_reason",
+        nargs="?",
+        const="",
         default=None,
-        metavar="REASON",
-        help=(
-            "DEPRECATED alias for --bypass-reviewer-reason, kept because it "
-            "shipped in project-management 0.54.0. Prefer the canonical "
-            "spelling: on move-issue/promote-issue --bypass-reason is the "
-            "reason for the whole-gate --bypass, and that collision is what "
-            "the rename fixes. Warns when used; scheduled for removal at the "
-            "next major."
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--admin",
@@ -737,6 +755,16 @@ def run(
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+            "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+            "Posted on the PR as an audit comment; a dry run posts none."
+        ),
+    )
+    parser.add_argument(
         "--yes",
         action="store_true",
         help=(
@@ -752,6 +780,13 @@ def run(
     if branch_reading is not None and branch_reading.issue != args.issue_number:
         raise ValueError(
             f"branch_reading is #{branch_reading.issue}'s branch, not #{args.issue_number}'s"
+        )
+    if args.retired_reason is not None:
+        return _ended(
+            REFUSED,
+            1,
+            f"[refused] done-work no longer takes {RETIRED_REASON_FLAG}: give the reason "
+            "for --bypass-reviewer as --bypass-reviewer-reason (DEC-050 point 1).",
         )
 
     capability_root = resolve_capability_root(args.capability_root)
@@ -963,33 +998,6 @@ def run(
         name for name in (raw.strip() for raw in (args.bypass_reviewer or ())) if name
     )
     override_reason = (args.bypass_reviewer_reason or "").strip()
-    # The deprecated spelling shares `dest` with the canonical one (one code
-    # path), so argparse cannot report which was typed — argv can. Both given
-    # is ambiguous under argparse's last-wins, so refuse rather than silently
-    # pick; one deprecated spelling warns and proceeds.
-    _spellings = [
-        a
-        for a in (sys.argv[1:] if argv is None else argv)
-        if a.split("=", 1)[0] in ("--bypass-reason", "--bypass-reviewer-reason")
-    ]
-    if len({a.split("=", 1)[0] for a in _spellings}) > 1:
-        return _ended(
-            REFUSED,
-            1,
-            "[refused] --bypass-reason and --bypass-reviewer-reason are the "
-            "same option (the former is a deprecated alias). Supplying both is "
-            "ambiguous — pass only --bypass-reviewer-reason.",
-        )
-    if any(a.split("=", 1)[0] == "--bypass-reason" for a in _spellings):
-        print(
-            "[warn] --bypass-reason is a DEPRECATED alias on done-work; use "
-            "--bypass-reviewer-reason. The old spelling shipped in "
-            "project-management 0.54.0 and still works, but on "
-            "move-issue/promote-issue --bypass-reason means the reason for the "
-            "whole-gate --bypass — the collision the rename fixes. Scheduled "
-            "for removal at the next major.",
-            file=sys.stderr,
-        )
     if override_reviewers and not override_reason:
         return _ended(
             REFUSED,
@@ -1258,6 +1266,13 @@ def run(
         print(f"  ci-status: green (no check reported, and {base} requires none)")
     else:
         print("  ci-status: green")
+
+    # Last before the merge, the test of the change on its base and the changes
+    # ahead of it in line, made again: a clash holds or stops the merge, and a test
+    # that cannot be made stops it too (DEC-090 point 4).
+    clash = _clash(args, pr, again, capability_root, config)
+    if clash is not None:
+        return clash
 
     print(f"done-work: #{args.issue_number}")
     print(f"  PR:      #{pr_number}")
@@ -1557,6 +1572,34 @@ def _after_merge(
 
 
 # ---- merging through a queue (#1011) -----------------------------------
+
+
+def _clash(
+    args: argparse.Namespace, pr: dict, again: str, capability_root: Path, config: dict
+) -> DoneWorkRun | None:
+    """The test of clashes before the merge (DEC-090 point 4): how the run ends where
+    it stops the merge, None where the merge goes on. A dry run posts no bypass."""
+    asked = clashes.Asked(
+        pr,
+        clashes.MERGE,
+        again or f"pkit pm done-work {args.issue_number}",
+        None if args.dry_run else args.bypass_clash,
+    )
+    if args.dry_run and args.bypass_clash:
+        print(f"  (dry-run: {clashes.FLAG} would be posted where a clash needs it)")
+    outcome = clashes.check(asked, capability_root, config)
+    message = "\n".join(outcome.lines)
+    if outcome.kind == clashes.HELD:
+        return _ended(HELD, EXIT_HELD, message)
+    if outcome.kind == clashes.UNTESTED:
+        return _ended(UNTESTED, EXIT_UNTESTED, message)
+    if outcome.kind == clashes.ASK:
+        return _ended(CLASHED_TWICE, EXIT_CLASHED_TWICE, message)
+    if outcome.kind == clashes.BASE:
+        return _ended(REFUSED, 1, message)
+    for line in outcome.lines:
+        print(f"  {line}")
+    return None
 
 
 def _queue_unreadable(issue_number: int, reason: str) -> str:
