@@ -484,3 +484,116 @@ slides:
         text: pkit permissions setup autonomy přidá profil, hook a sandbox OS (kromě macOS) a výsledek ověří.
     limit: Bez hooku nejde pravidlo uplatnit jen na jednoho agenta. Nastavení platí pro všechny agenty stejně.
     documents: [.pkit/permissions/README.md]
+
+  - id: part-consistent
+    use: pkit-parts/part
+    label: Část 4
+    title: Udržet vše v souladu
+    summary: Co pkit kontroluje a dokumenty, které nezastarají.
+
+  - id: checks
+    layout: slide
+    title: Co pkit kontroluje a proč
+    lead: Celý projekt a každou změnu před mergem. Agent totiž slepě věří všemu, co najde v souborech.
+    visual:
+      use: starter/panels
+      panels:
+        - id: whole
+          use: starter/list
+          head: Celý projekt
+          items:
+            - id: validate
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit validate\n", style: command},
+                {text: "# každý soubor proti jeho schématu\n# a každé jméno ve skillech a agentech", style: comment}]
+        - id: change
+          use: starter/list
+          head: Každá změna před mergem
+          items:
+            - id: diff
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                {text: "# dokument navázaný na změněný\n# soubor, bez odpovědi", style: comment}]
+      under:
+        use: starter/table
+        inset: none
+        rows:
+          - id: why
+            cells:
+              - {id: forget, head: Lidé zapomínají, text: "Změna upraví jeden soubor. To, co na něm závisí, leží jinde."}
+              - {id: review, head: Review to nevidí, text: "Review čte změnu, ne soubor, který kvůli ní zastaral."}
+              - {id: trust, head: Agenti věří souborům, text: "Agent jedná podle toho, co v souboru stojí, a nepochybuje o tom."}
+    limit: Kontrola najde, co je rozbité nebo bez odpovědi. Jestli dokument stále platí, posoudí reviewer.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  - id: checked
+    layout: slide
+    title: Vazba pod kontrolou
+    lead: Přejmenujte soubor a dokumenty na něj navázané se dozvíte ještě před mergem.
+    visual:
+      use: starter/panels
+      panels:
+        - id: ties
+          use: starter/network
+          tie: {use: starter/connector, arrow: end}
+          left:
+            - {id: file, head: scripts/latest_tag.py, text: přejmenován na last_tag.py}
+          right:
+            - {id: guide, head: Příručka k vydávání, fill: tint}
+            - {id: use-case, head: Případ užití UC-008, fill: tint}
+            - {id: requirement, head: Požadavek REQ-031, fill: tint}
+          ties:
+            - {id: guide-file, from: {item: "right[guide]"}, to: {item: "left[file]"}}
+            - {id: use-case-file, from: {item: "right[use-case]"}, to: {item: "left[file]"}}
+            - {id: requirement-file, from: {item: "right[requirement]"}, to: {item: "left[file]"}}
+        - id: run
+          use: starter/code
+          text: [
+            {text: "$ ", style: prompt}, {text: "git mv scripts/latest_tag.py \\\n    scripts/last_tag.py\n", style: command},
+            {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+            "  .pkit/release/README.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/UC-008-release-backbone.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/REQ-031-cli-from-…-url.md\n    dead-anchor  …/latest_tag.py\n",
+            "Result: failed"]
+    limit: Kontrola ověří, že každá vazba někam vede. Jestli dokument stále platí, nepozná.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  - id: docs
+    layout: slide
+    title: Dokumentace, která pozná, že už neplatí
+    lead: "Když se změní to, na čem dokument závisí, musí se k tomu změna vyjádřit: upraveno, stále platí, nebo odloženo."
+    visual:
+      use: starter/panels
+      panels:
+        - id: check
+          use: starter/list
+          head: Kontrola na dokument upozorní
+          items:
+            - id: run
+              use: starter/code
+              text: [
+                {text: "# změna upraví .changie.yaml\n", style: comment},
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                "  .pkit/release/README.md\n    friction  path .changie.yaml\n      … carries no answer\n",
+                "Result: failed"]
+        - id: answers
+          use: starter/table
+          inset: none
+          head: Změna odpoví jedním ze tří způsobů
+          rows:
+            - id: updated
+              cells: [{head: Upraveno, span: narrow}, {text: Změna opravila i dokument., span: wide}]
+            - id: unchanged
+              cells: [{head: Stále platí, span: narrow}, {text: "V dokumentu nic nepřestalo platit. Odpověď řekne proč a reviewer ji ověří.", span: wide}]
+            - id: deferred
+              cells: [{head: Odloženo, span: narrow}, {text: "Odpověď uvede issue, které dokument opraví. Do té doby ji vypíše pkit friction debt.", span: wide}]
+    limit: Kontrola hlídá jen dokumenty, které vyjmenujete i s tím, na čem závisí. Ostatní zastarávají jako dřív.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  - id: questions
+    layout: cover
+    title: Otázky?
+    subtitle: Všechno, co jste viděli, je v repozitáři project-kitu. Ten se vyvíjí právě pomocí pkitu.
+    link: github.com/aleskalfas/project-kit

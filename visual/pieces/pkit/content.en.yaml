@@ -513,3 +513,129 @@ slides:
         text: pkit permissions setup autonomy adds a profile, the hook and the OS sandbox, except on macOS, and checks the result.
     limit: "Without the hook, a rule for one agent is not applied: the settings bind every agent alike."
     documents: [.pkit/permissions/README.md]
+
+  - id: part-consistent
+    use: pkit-parts/part
+    label: Part 4
+    title: Staying consistent
+    summary: What pkit checks, and documents that stay true.
+
+  # What pkit checks, and why: the two kinds of check side by side, each under its name,
+  # its command typed at its prompt and what it finds; under them, the three reasons, each
+  # led by its name.
+  - id: checks
+    layout: slide
+    title: What pkit checks, and why
+    lead: The whole project, and each change before it merges. An agent acts on what files say, and never doubts them.
+    visual:
+      use: starter/panels
+      panels:
+        - id: whole
+          use: starter/list
+          head: The whole project
+          items:
+            - id: validate
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit validate\n", style: command},
+                {text: "# each file against its schema, and\n# each name a skill or an agent cites", style: comment}]
+        - id: change
+          use: starter/list
+          head: Each change, before it merges
+          items:
+            - id: diff
+              use: starter/code
+              text: [
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                {text: "# a document tied to what changed,\n# with no answer", style: comment}]
+      under:
+        # The three reasons, in one row of a table: no box of their own, so they read as
+        # what stands behind the two checks.
+        use: starter/table
+        inset: none
+        rows:
+          - id: why
+            cells:
+              - {id: forget, head: People forget, text: "A change updates one file. What depends on it is somewhere else."}
+              - {id: review, head: Reviews miss it, text: "A review reads the change, not the file it left stale."}
+              - {id: trust, head: Agents trust files, text: "An agent acts on what a file says, and never doubts it."}
+    limit: "A check finds what is broken or unanswered. Whether a document is still right, a reviewer judges."
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  # One tie, checked: the file a change renames on the left, tied to the three documents
+  # that depend on it on the right, each tie a line from the document to the file; beside
+  # them, the rename and what the change check prints, the three documents named.
+  - id: checked
+    layout: slide
+    title: One tie, checked
+    lead: Rename a file, and the documents tied to it are named before the change merges.
+    visual:
+      use: starter/panels
+      panels:
+        - id: ties
+          use: starter/network
+          tie: {use: starter/connector, arrow: end}
+          left:
+            - {id: file, head: scripts/latest_tag.py, text: renamed to last_tag.py}
+          right:
+            - {id: guide, head: The release guide, fill: tint}
+            - {id: use-case, head: Use case UC-008, fill: tint}
+            - {id: requirement, head: Requirement REQ-031, fill: tint}
+          ties:
+            - {id: guide-file, from: {item: "right[guide]"}, to: {item: "left[file]"}}
+            - {id: use-case-file, from: {item: "right[use-case]"}, to: {item: "left[file]"}}
+            - {id: requirement-file, from: {item: "right[requirement]"}, to: {item: "left[file]"}}
+        - id: run
+          use: starter/code
+          text: [
+            {text: "$ ", style: prompt}, {text: "git mv scripts/latest_tag.py \\\n    scripts/last_tag.py\n", style: command},
+            {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+            "  .pkit/release/README.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/UC-008-release-backbone.md\n    dead-anchor  …/latest_tag.py\n",
+            "  …/REQ-031-cli-from-…-url.md\n    dead-anchor  …/latest_tag.py\n",
+            "Result: failed"]
+    limit: It checks that every tie leads somewhere, not that the document is still right.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  # Docs that know when they're wrong: what the change check prints for a document whose
+  # file changed, and beside it the three answers that clear it, each named in the strong
+  # type.
+  - id: docs
+    layout: slide
+    title: Docs that know when they're wrong
+    lead: "When something a document depends on changes, the change must answer for it: updated, still true, or fixed later."
+    visual:
+      use: starter/panels
+      panels:
+        - id: check
+          use: starter/list
+          head: The check names the document
+          items:
+            - id: run
+              use: starter/code
+              text: [
+                {text: "# the change edits .changie.yaml\n", style: comment},
+                {text: "$ ", style: prompt}, {text: "pkit friction check\n", style: command},
+                "  .pkit/release/README.md\n    friction  path .changie.yaml\n      … carries no answer\n",
+                "Result: failed"]
+        - id: answers
+          use: starter/table
+          inset: none
+          head: The change answers in one of three ways
+          rows:
+            - id: updated
+              cells: [{head: Updated, span: narrow}, {text: The change fixed the document too., span: wide}]
+            - id: unchanged
+              cells: [{head: Still true, span: narrow}, {text: "Nothing in it became wrong. The answer says why, and a reviewer checks it.", span: wide}]
+            - id: deferred
+              cells: [{head: Fixed later, span: narrow}, {text: "The answer names the issue that will fix it. Until then, pkit friction debt lists it.", span: wide}]
+    limit: Only documents you list, with what they depend on, are covered. The rest go stale as before.
+    documents: [.pkit/decisions/core/COR-050-anchors-and-friction.md]
+
+  # The closing page, drawn as the cover is: the talk ends where it began, on the deep
+  # indigo, with where to find everything it showed.
+  - id: questions
+    layout: cover
+    title: Questions?
+    subtitle: "Everything shown is in project-kit's own repository, built with pkit itself."
+    link: github.com/aleskalfas/project-kit

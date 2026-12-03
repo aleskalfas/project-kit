@@ -11,12 +11,16 @@ piece:
         every session is told, what schemas and processes look like, how a capability uses
         a process); Part 3, how the agent works (where skills come from, one skill step by
         step, where agents come from, one piece of work and who sees it, what every agent
-        comes with, where permissions come from, permissions on day one). The talk's parts
-        4 and 5 are not in this deck yet.
+        comes with, where permissions come from, permissions on day one); Part 4, staying
+        consistent (what pkit checks and why, one tie checked, docs that know when they're
+        wrong). The deck closes on the talk's questions page. The talk's part 5, what you
+        install, is told by the capabilities deck, not this one.
       relates:
         - slides[part-glance]
         - slides[part-rules]
         - slides[part-agent]
+        - slides[part-consistent]
+        - slides[questions]
   reasons:
     - aspect: structure
       text: >-
@@ -39,8 +43,9 @@ piece:
         person's word stands over them. The review will still report them, and no round of
         the designer's own mends them back. A talk's slides carry only what serves the
         speaker's point, and the facts are told by the speaker, who knows where each comes
-        from. The pages added for the talk's opening and its part from idea to rule each
-        name the one document behind them, by its path in the repository, in the slide's
+        from. The pages added for the talk's opening and each part after it, save the part
+        pages and the closing page, which make no point of their own, each name the one
+        document behind them, by its path in the repository, in the slide's
         line of documents under the page, as the task that added them asks, so a reader
         can find where each page's point is decided. Which of the two the deck should keep
         for every page is the person's to settle.
@@ -1369,3 +1374,216 @@ pages:
         principle:
           name: Show the thing itself where the audience has not seen it; the same meaning looks the same everywhere
           source: Edward Tufte, Visual Explanations; Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  part-consistent:
+    goals:
+      - The audience knows the talk is turning to how pkit keeps a project's files and documents true to each other.
+    reasons:
+      - aspect: form
+        about: title
+        text: >-
+          Drawn by the same part page as the first three parts', so every part opens alike.
+          Its name and what it covers are the talk's.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  checks:
+    goals:
+      - The audience knows the two kinds of check pkit runs, on the whole project and on each change before it merges, and the command for each.
+      - The audience knows why pkit checks at all - people forget, reviews miss it, and agents trust files.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: what pkit checks,
+          the whole project and each change before it merges, each with its command and
+          what it finds; then why, the three reasons, the last of which the lead's second
+          sentence states. The maintainer: "We have to explain mechanism behind the
+          validation. What does it mean how is something connected to validation and mainly
+          why we should do it?"
+        relates:
+          - visual.panels
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A comparison of two kinds of check, each a command and what it finds, and under
+          them a group of three parallel reasons, in no order among them.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two columns, each headed by its kind of check in the strong type over a code block
+          that types its command at its prompt, with what it finds as the command's comment,
+          as the deck shows a command elsewhere; under them, across the width, the three
+          reasons as one row of the starter's table, each led by its name. The talk drew
+          the reasons as three boxed cards and set a fourth box beside them, the tip that pkit
+          adds no git hook and no CI; at the deck's projector type the two code blocks, three
+          cards and the tip ran taller than the slide. The tip is dropped, and the change
+          check pkit decisions check-diff with it, which the talk listed under the change
+          check: the next two pages tell the change check through pkit friction check
+          alone. A table of checks by what each finds was weighed, and set aside, since the
+          audience has not seen the commands, and a code block shows them as typed. The
+          validate block's comment names what the check finds, not the twelve validators'
+          names the talk listed, since the names say little to an audience that has not met
+          them and their number has grown since the talk.
+        principle:
+          name: Show the thing itself where the audience has not seen it; leave out what does not serve the point
+          source: Edward Tufte, Visual Explanations; Richard Mayer, Multimedia Learning, coherence
+      - aspect: hierarchy
+        about: visual.under
+        text: >-
+          The two checks are the page's focal point, a group of two given as one: each is a
+          raised block of the code's ground under its head. The reasons step back, with no
+          box of their own and only a rule under their row, their names in the strong type
+          and their texts in the body type, so they read as what stands behind the two
+          checks, not as a third thing beside them.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+  checked:
+    goals:
+      - The audience sees what a tie is - a document naming a file it depends on - and that renaming the file makes the change check name every document tied to it, before the change merges.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: a file and the
+          documents tied to it; the file is renamed; the change check names each document
+          tied to it, and the change fails until the ties follow the file. The maintainer
+          asked of the talk's slide what it showed, and whether it was the best showcase:
+          "I'm not sure what this should show actually? … Is it the best showcase for
+          this?"; and, of its picture: "I understand that it is basically the same approach
+          but we should change visual to keep audience present".
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A network of one file and the three documents tied to it, and beside it the
+          sequence of a rename and the check that names the three.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual.panels[ties]
+        text: >-
+          The starter's network: the file on the left, the three documents on the right,
+          each tie an arrow from the document to the file it depends on. The talk drew the
+          release guide's whole web of ties, seven files and six records, and one dead tie
+          among them; the maintainer could not tell what it showed. This page draws only the
+          one file and every document tied to it, so the one thing the page shows is a
+          rename reaching each of them. The file is the one the talk renamed,
+          scripts/latest_tag.py; three documents name it today, where the talk counted two.
+          The tie is the file's path in each document's front matter; a picture of that
+          front matter was weighed, and set aside, since the pages on either side show code
+          blocks, and the maintainer asked for a change of picture to keep the audience
+          present.
+        principle:
+          name: A form a reader knows needs no key; leave out what does not serve the point
+          source: Gerald Lohse et al., A Classification of Visual Representations; Richard Mayer, Multimedia Learning, coherence
+      - aspect: form
+        about: visual.panels[run]
+        text: >-
+          Beside the network, the terminal: the rename, typed at its prompt, and what pkit
+          friction check prints of the three documents, each with its dead anchor, then the
+          result. The output is the check's as it ran on 3 December, in a throwaway copy of
+          the repository: each document's path, cut to its last name where it is long, and
+          the anchor's kind and path, cut to the file's name; the check's own explanation
+          after each, "matches no file; the diff removed or moved its target", and the
+          findings of the copy's other changes are left out. A line of the rename breaks at
+          the shell's backslash, since a code line is never broken.
+        principle:
+          name: Show the thing itself where the audience has not seen it; make every claim traceable to its source
+          source: Edward Tufte, Visual Explanations; Edward Tufte, Beautiful Evidence
+      - aspect: hierarchy
+        about: visual.panels[ties]
+        text: >-
+          The three documents are what the check names, so they stand on the tinted ground
+          of a card, and the file on the plain surface. The heads name each document by
+          its kind and its id, the path being the terminal's to give.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: colour
+        about: visual
+        text: >-
+          No hue: the file and the documents are all the project's own, and the ties of one
+          kind, so the network takes the neutral family and the arrows the connector's
+          text. The talk painted the dead tie red; the brand gives no colour of alarm
+          outside the notation's warning, and the terminal says the result in words.
+        principle:
+          name: Colour only the differences the content has
+          source: Jacques Bertin, Semiology of Graphics
+  docs:
+    goals:
+      - The audience knows that when something a document depends on changes, the change check names the document, and the change must answer for it in one of three ways - updated, still true with why, or fixed later with the issue that fixes it.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: a change touches
+          a file a document depends on; the check names the document; the change answers
+          for it, updated, still true or fixed later. Read left to right, the check first.
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A step, the check naming a document, and then three kinds of answer, in no order
+          among them.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two columns under their heads, in the strong type: on the left the terminal, a
+          comment that says what the change does, the check typed at its prompt and what
+          it prints of the release guide, then its result; on the right the three answers,
+          as rows of the starter's table, each its name and what it means. The output is
+          the check's as it ran on 3 December in a throwaway copy of the repository, where
+          .changie.yaml was edited; the check's words after the anchor are cut to "…
+          carries no answer". The talk ran the check a second time, after the answer, and
+          showed the answer's file; both are left out, since the slide's height holds one
+          run at the deck's type, and the answers say what clears it. The talk's three
+          reasons under them are folded into the answers they bear on, a reviewer
+          checking "still true" and pkit friction debt keeping "fixed later", and the
+          first, that not every change makes a document wrong, is what the answer "still
+          true" says. A row of three cards was weighed for the answers, and set aside: at
+          a third of the width each answer's sentence breaks into four lines.
+        principle:
+          name: Show the thing itself where the audience has not seen it; leave out what does not serve the point
+          source: Edward Tufte, Visual Explanations; Richard Mayer, Multimedia Learning, coherence
+      - aspect: hierarchy
+        about: visual.panels[answers]
+        text: >-
+          Each answer's name leads its row in the strong type, the lead's three words in its
+          order, so the eye finds them after the lead; what each means stands beside it in
+          the body type.
+        principle:
+          name: One focal point per page; rank by weight
+          source: Robin Williams, The Non-Designer's Design Book, contrast
+      - aspect: colour
+        about: visual.panels[answers]
+        text: >-
+          The talk gave each answer a hue, green, blue and yellow. The notation has no
+          concept for an answer, and the brand's hues each mean a concept elsewhere in the
+          deck, so the answers take none: their names tell them apart.
+        principle:
+          name: The same meaning looks the same everywhere; colour only the differences the content has
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards; Jacques Bertin, Semiology of Graphics
+  questions:
+    goals:
+      - The audience knows the talk is open for questions, and where to find everything it showed.
+    reasons:
+      - aspect: form
+        about: title
+        text: >-
+          Drawn by the deck's cover, on the brand's deep indigo, so the talk ends where it
+          began, and the repository's address stands at the foot where the cover gave it.
+          The part page was weighed, and set aside: its ground is the slides', and it
+          marks a turn inside the deck, where this page closes it. The page names no
+          document: it makes no point of its own, and the address it gives is where every
+          document the deck named lives.
+        principle:
+          name: Open and close a talk on the same frame
+          source: Nancy Duarte, Resonate; Garr Reynolds, Presentation Zen

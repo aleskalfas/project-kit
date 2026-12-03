@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: b329be9fa6805a82a4e13c13eea299fa59ce676a02dc97899d4b99524bde3c89
+  value: 9ccf35f562860a28c79b30e3b040292ceff042a27fb3f84023e017e756d982a4
   inputs:
     - file: components/beside.yaml
       sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
@@ -39,9 +39,9 @@ key:
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
-      sha256: 9aac5d60d5eaa53372fcfe1eb483a0f8875f9190eb87537714f20825f66c0029
+      sha256: 244b772e041f2f94227bd70e352f133f3549dd9814733429a9d6db422451f11e
     - file: content.en.yaml
-      sha256: 5538fb65b6f8f1cbfc83607552f417c89ef465a0f089b2b9d82810b503f7c99e
+      sha256: 853b2c46a104961c17856922d5556f810e7b88cc516fbf31e5d19ae41f5f6455
     - file: piece.yaml
       sha256: c165454b6cdc6d19c5bf14071ff0b3b2c559a0039e24c77e151e4a75d8cbad09
     - library: foundations
@@ -406,6 +406,45 @@ findings:
     where: deck/slides[agentswired]/visual
   - code: near-alignment
     level: attention
+    message: "the gaps down in `deck/slides[checked]` nearly agree: 32 px, between `deck/slides[checked]/lead` and `deck/slides[checked]/visual`, between `deck/slides[checked]/visual` and `deck/slides[checked]/limit-bar` and between `deck/slides[checked]/limit` and `deck/slides[checked]/number`; and 33.5 px, between `deck/slides[checked]/limit-bar` and `deck/slides[checked]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[checked]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/network`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checked]/visual/panels[ties]
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/connector`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checked]/visual/panels[ties]/ties[guide-file]
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[checks]` nearly agree: 32 px, between `deck/slides[checks]/lead` and `deck/slides[checks]/visual`, between `deck/slides[checks]/visual` and `deck/slides[checks]/limit-bar` and between `deck/slides[checks]/limit` and `deck/slides[checks]/number`; and 33.5 px, between `deck/slides[checks]/limit-bar` and `deck/slides[checks]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[checks]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/table`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checks]/visual/under
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/row`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checks]/visual/under/rows[why]
+  - code: component-experimental
+    level: fact
+    message: 'the piece uses `starter/cell`, which is experimental: its library may still change it in any release'
+    file: piece.yaml
+    where: deck/slides[checks]/visual/under/rows[why]/cells[forget]
+  - code: near-alignment
+    level: attention
     message: "the gaps down in `deck/slides[decisions]` nearly agree: 32 px, between `deck/slides[decisions]/lead` and `deck/slides[decisions]/visual`, between `deck/slides[decisions]/visual` and `deck/slides[decisions]/limit-bar` and between `deck/slides[decisions]/limit` and `deck/slides[decisions]/number`; and 33.5 px, between `deck/slides[decisions]/limit-bar` and `deck/slides[decisions]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
     file: piece.yaml
     where: deck/slides[decisions]
@@ -416,6 +455,20 @@ findings:
     message: 'the piece uses `starter/list`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: deck/slides[decisions]/visual/panels[work]
+  - code: near-alignment
+    level: attention
+    message: "the gaps down in `deck/slides[docs]` nearly agree: 32 px, between `deck/slides[docs]/lead` and `deck/slides[docs]/visual`, between `deck/slides[docs]/visual` and `deck/slides[docs]/limit-bar` and between `deck/slides[docs]/limit` and `deck/slides[docs]/number`; and 33.5 px, between `deck/slides[docs]/limit-bar` and `deck/slides[docs]/documents`: 1.5 px apart, more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px"
+    file: piece.yaml
+    where: deck/slides[docs]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `deck/slides[docs]/visual/panels[check]` and `deck/slides[docs]/visual/panels[answers]`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `deck/slides[docs]/visual/panels[check]/items[run]/text` and `deck/slides[docs]/visual/panels[answers]/rows[deferred]/cells#2/text`, their bottoms 2 px apart"
+    file: piece.yaml
+    where: deck/slides[docs]/visual/panels[check]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `piece/governance`, which is experimental: its library may still change it in any release'
