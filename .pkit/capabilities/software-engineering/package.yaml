@@ -3,7 +3,7 @@ component:
   kind: capability
   name: software-engineering
   version: 0.3.2
-description: Authoring code under a project's own conventions — ships the software-engineer producer agent and the code-review panel.
+description: Authoring code under a project's own conventions, in pieces of work each tested on its real paths — ships the software-engineer producer agent and the code-review panel.
 requires_backbone: ">=2.0.0,<2.3.0"
 # The code-review panel ([software-engineering:DEC-002]) registers its reviewers
 # through pm's reviewer-contribution socket and folds through pm's merge gate
