@@ -18,6 +18,6 @@ modes:
   device: [projector]
 lock:
   foundations: 1.2.0
-  pkit: 1.0.0
+  pkit: 1.1.0
   project-kit: 1.0.0
   starter: 1.1.0

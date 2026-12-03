@@ -1,130 +1,377 @@
 {
-  "$description": "The dark colour scheme: what each scheme paints with, redefined.",
   "scheme": {
-    "$description": "The dark scheme: the slate read from its other end, a deep slate page and a paper-white ink, each hue's fill a deep step and its text a pale one, so every pair the light scheme keeps legible stays legible, and the petrol accent a lighter step.",
     "$type": "color",
     "paper": {
-      "$value": "{palette.grey.850}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0784,
+          0.0706,
+          0.1137
+        ],
+        "hex": "#14121d"
+      }
     },
     "raised": {
-      "$value": "{palette.grey.750}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1294,
+          0.1176,
+          0.1882
+        ],
+        "hex": "#211e30"
+      }
     },
     "ink": {
-      "$value": "{palette.grey.50}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.949,
+          0.9412,
+          0.9765
+        ],
+        "hex": "#f2f0f9"
+      }
     },
     "ink-soft": {
-      "$value": "{palette.grey.400}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.6784,
+          0.6588,
+          0.7686
+        ],
+        "hex": "#ada8c4"
+      }
     },
     "rule": {
-      "$value": "{palette.grey.700}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.2196,
+          0.2,
+          0.3137
+        ],
+        "hex": "#383350"
+      }
     },
     "accent": {
-      "$value": "{palette.petrol.400}"
-    },
-    "strong-ink": {
-      "$value": "{palette.white}"
-    },
-    "strong-ink-soft": {
-      "$value": "{palette.grey.100}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.6471,
+          0.7059,
+          0.9882
+        ],
+        "hex": "#a5b4fc"
+      }
     },
     "strong-paper": {
-      "$value": "{palette.black}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hex": "#000000"
+      }
+    },
+    "strong-ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "strong-ink-soft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8627,
+          0.8471,
+          0.9176
+        ],
+        "hex": "#dcd8ea"
+      }
+    },
+    "strong-rule": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.6784,
+          0.6588,
+          0.7686
+        ],
+        "hex": "#ada8c4"
+      }
     },
     "strong-accent": {
-      "$value": "{palette.petrol.100}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7804,
+          0.8235,
+          0.9961
+        ],
+        "hex": "#c7d2fe"
+      }
     },
-    "order": {
-      "$description": "The two ends of an order's steps in dark: a slate lighter than the page that the paper-white text still holds 5.4 to 1 on, and a slate between the raised ground and a rule, about 1.5 to 1 off the page, so the last step stands apart from a surface beside it.",
-      "first": {
-        "$value": "{palette.grey.600}"
-      },
-      "last": {
-        "$value": "{palette.grey.725}"
+    "order-first": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4235,
+          0.4039,
+          0.5373
+        ],
+        "hex": "#6c6789"
+      }
+    },
+    "order-last": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1725,
+          0.1569,
+          0.251
+        ],
+        "hex": "#2c2840"
       }
     },
     "blue": {
       "fill": {
-        "$value": "{palette.blue.950}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.102,
+            0.1451,
+            0.3137
+          ],
+          "hex": "#1a2550"
+        }
       },
       "line": {
-        "$value": "{palette.blue.400}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4275,
+            0.5608,
+            0.9098
+          ],
+          "hex": "#6d8fe8"
+        }
       },
       "text": {
-        "$value": "{palette.blue.100}"
-      },
-      "strong-line": {
-        "$value": "{palette.blue.100}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7686,
+            0.8314,
+            0.9922
+          ],
+          "hex": "#c4d4fd"
+        }
       },
       "strong-text": {
-        "$value": "{palette.blue.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8902,
+            0.9176,
+            0.9961
+          ],
+          "hex": "#e3eafe"
+        }
       }
     },
     "green": {
       "fill": {
-        "$value": "{palette.green.950}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0706,
+            0.1922,
+            0.1216
+          ],
+          "hex": "#12311f"
+        }
       },
       "line": {
-        "$value": "{palette.green.400}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3098,
+            0.6824,
+            0.4549
+          ],
+          "hex": "#4fae74"
+        }
       },
       "text": {
-        "$value": "{palette.green.100}"
-      },
-      "strong-line": {
-        "$value": "{palette.green.100}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7412,
+            0.9216,
+            0.8039
+          ],
+          "hex": "#bdebcd"
+        }
       },
       "strong-text": {
-        "$value": "{palette.green.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8784,
+            0.9647,
+            0.9098
+          ],
+          "hex": "#e0f6e8"
+        }
       }
     },
     "orange": {
       "fill": {
-        "$value": "{palette.orange.950}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2275,
+            0.1137,
+            0.0471
+          ],
+          "hex": "#3a1d0c"
+        }
       },
       "line": {
-        "$value": "{palette.orange.400}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9255,
+            0.5412,
+            0.2706
+          ],
+          "hex": "#ec8a45"
+        }
       },
       "text": {
-        "$value": "{palette.orange.100}"
-      },
-      "strong-line": {
-        "$value": "{palette.orange.100}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9804,
+            0.8157,
+            0.6902
+          ],
+          "hex": "#fad0b0"
+        }
       },
       "strong-text": {
-        "$value": "{palette.orange.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9922,
+            0.902,
+            0.8314
+          ],
+          "hex": "#fde6d4"
+        }
       }
     },
     "purple": {
       "fill": {
-        "$value": "{palette.purple.950}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1725,
+            0.1059,
+            0.3216
+          ],
+          "hex": "#2c1b52"
+        }
       },
       "line": {
-        "$value": "{palette.purple.400}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6157,
+            0.4863,
+            0.9412
+          ],
+          "hex": "#9d7cf0"
+        }
       },
       "text": {
-        "$value": "{palette.purple.100}"
-      },
-      "strong-line": {
-        "$value": "{palette.purple.100}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8667,
+            0.8157,
+            0.9882
+          ],
+          "hex": "#ddd0fc"
+        }
       },
       "strong-text": {
-        "$value": "{palette.purple.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9373,
+            0.9137,
+            0.9961
+          ],
+          "hex": "#efe9fe"
+        }
       }
     },
     "red": {
       "fill": {
-        "$value": "{palette.red.950}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2392,
+            0.0706,
+            0.1255
+          ],
+          "hex": "#3d1220"
+        }
       },
       "line": {
-        "$value": "{palette.red.400}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9176,
+            0.4196,
+            0.4196
+          ],
+          "hex": "#ea6b6b"
+        }
       },
       "text": {
-        "$value": "{palette.red.100}"
-      },
-      "strong-line": {
-        "$value": "{palette.red.100}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9843,
+            0.7686,
+            0.8118
+          ],
+          "hex": "#fbc4cf"
+        }
       },
       "strong-text": {
-        "$value": "{palette.red.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9922,
+            0.8902,
+            0.9098
+          ],
+          "hex": "#fde3e8"
+        }
       }
     }
   }

@@ -1,172 +1,440 @@
 {
-  "$description": "project-kit's brand at its defaults: the light colour scheme, standard contrast, a desktop.",
   "scheme": {
-    "$description": "What the light scheme paints with; private. The dark scheme redefines it.",
     "$type": "color",
     "paper": {
-      "$value": "{palette.grey.0}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9882,
+          0.9843,
+          0.9725
+        ],
+        "hex": "#fcfbf8"
+      }
     },
     "raised": {
-      "$value": "{palette.grey.50}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9451,
+          0.9373,
+          0.9725
+        ],
+        "hex": "#f1eff8"
+      }
     },
     "ink": {
-      "$value": "{palette.grey.900}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1059,
+          0.098,
+          0.1569
+        ],
+        "hex": "#1b1928"
+      }
     },
     "ink-soft": {
-      "$value": "{palette.grey.600}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.3412,
+          0.3255,
+          0.4196
+        ],
+        "hex": "#57536b"
+      }
     },
     "rule": {
-      "$value": "{palette.grey.200}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8706,
+          0.8588,
+          0.9137
+        ],
+        "hex": "#dedbe9"
+      }
+    },
+    "indigo": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.2627,
+          0.2196,
+          0.7922
+        ],
+        "hex": "#4338ca"
+      }
+    },
+    "on-indigo": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9882,
+          0.9843,
+          0.9725
+        ],
+        "hex": "#fcfbf8"
+      }
     },
     "accent": {
-      "$value": "{palette.petrol.600}"
-    },
-    "strong-ink": {
-      "$value": "{palette.black}"
-    },
-    "strong-ink-soft": {
-      "$value": "{palette.grey.750}"
+      "$value": "{scheme.indigo}"
     },
     "strong-paper": {
-      "$value": "{palette.white}"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "strong-ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hex": "#000000"
+      }
+    },
+    "strong-ink-soft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1686,
+          0.1569,
+          0.2196
+        ],
+        "hex": "#2b2838"
+      }
+    },
+    "strong-rule": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1686,
+          0.1569,
+          0.2196
+        ],
+        "hex": "#2b2838"
+      }
+    },
+    "strong-indigo": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1922,
+          0.1804,
+          0.5059
+        ],
+        "hex": "#312e81"
+      }
+    },
+    "strong-on-indigo": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "hex": "#ffffff"
+      }
     },
     "strong-accent": {
-      "$value": "{palette.petrol.800}"
+      "$value": "{scheme.strong-indigo}"
     },
-    "order": {
-      "$description": "The two ends of an order's steps in light: a mid slate that the ink still holds 5.9 to 1 on, and the pale slate of a rule, 1.37 to 1 off the page.",
-      "first": {
-        "$value": "{palette.grey.500}"
-      },
-      "last": {
-        "$value": "{palette.grey.200}"
+    "order-first": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5843,
+          0.5647,
+          0.6784
+        ],
+        "hex": "#9590ad"
+      }
+    },
+    "order-last": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8941,
+          0.8824,
+          0.9333
+        ],
+        "hex": "#e4e1ee"
       }
     },
     "blue": {
       "fill": {
-        "$value": "{palette.blue.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8941,
+            0.9255,
+            0.9922
+          ],
+          "hex": "#e4ecfd"
+        }
       },
       "line": {
-        "$value": "{palette.blue.600}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4275,
+            0.5608,
+            0.9098
+          ],
+          "hex": "#6d8fe8"
+        }
       },
       "text": {
-        "$value": "{palette.blue.800}"
-      },
-      "strong-line": {
-        "$value": "{palette.blue.800}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1176,
+            0.2275,
+            0.5412
+          ],
+          "hex": "#1e3a8a"
+        }
       },
       "strong-text": {
-        "$value": "{palette.blue.900}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0902,
+            0.1725,
+            0.4
+          ],
+          "hex": "#172c66"
+        }
       }
     },
     "green": {
       "fill": {
-        "$value": "{palette.green.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8745,
+            0.9529,
+            0.902
+          ],
+          "hex": "#dff3e6"
+        }
       },
       "line": {
-        "$value": "{palette.green.600}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3098,
+            0.6824,
+            0.4549
+          ],
+          "hex": "#4fae74"
+        }
       },
       "text": {
-        "$value": "{palette.green.800}"
-      },
-      "strong-line": {
-        "$value": "{palette.green.800}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0784,
+            0.3255,
+            0.1765
+          ],
+          "hex": "#14532d"
+        }
       },
       "strong-text": {
-        "$value": "{palette.green.900}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.051,
+            0.2314,
+            0.1255
+          ],
+          "hex": "#0d3b20"
+        }
       }
     },
     "orange": {
       "fill": {
-        "$value": "{palette.orange.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9922,
+            0.9216,
+            0.8627
+          ],
+          "hex": "#fdebdc"
+        }
       },
       "line": {
-        "$value": "{palette.orange.600}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9255,
+            0.5412,
+            0.2706
+          ],
+          "hex": "#ec8a45"
+        }
       },
       "text": {
-        "$value": "{palette.orange.800}"
-      },
-      "strong-line": {
-        "$value": "{palette.orange.800}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4863,
+            0.1765,
+            0.0706
+          ],
+          "hex": "#7c2d12"
+        }
       },
       "strong-text": {
-        "$value": "{palette.orange.900}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3608,
+            0.1294,
+            0.051
+          ],
+          "hex": "#5c210d"
+        }
       }
     },
     "purple": {
       "fill": {
-        "$value": "{palette.purple.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9373,
+            0.9098,
+            0.9922
+          ],
+          "hex": "#efe8fd"
+        }
       },
       "line": {
-        "$value": "{palette.purple.600}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6157,
+            0.4863,
+            0.9412
+          ],
+          "hex": "#9d7cf0"
+        }
       },
       "text": {
-        "$value": "{palette.purple.800}"
-      },
-      "strong-line": {
-        "$value": "{palette.purple.800}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.298,
+            0.1137,
+            0.5843
+          ],
+          "hex": "#4c1d95"
+        }
       },
       "strong-text": {
-        "$value": "{palette.purple.900}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2314,
+            0.0824,
+            0.4549
+          ],
+          "hex": "#3b1574"
+        }
       }
     },
     "red": {
       "fill": {
-        "$value": "{palette.red.50}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9922,
+            0.8941,
+            0.8941
+          ],
+          "hex": "#fde4e4"
+        }
       },
       "line": {
-        "$value": "{palette.red.600}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9176,
+            0.4196,
+            0.4196
+          ],
+          "hex": "#ea6b6b"
+        }
       },
       "text": {
-        "$value": "{palette.red.800}"
-      },
-      "strong-line": {
-        "$value": "{palette.red.800}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.5333,
+            0.0745,
+            0.2157
+          ],
+          "hex": "#881337"
+        }
       },
       "strong-text": {
-        "$value": "{palette.red.900}"
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4196,
+            0.0588,
+            0.1686
+          ],
+          "hex": "#6b0f2b"
+        }
       }
     }
   },
   "background": {
     "$type": "color",
-    "$value": "{scheme.paper}",
-    "$description": "The ground of a page: a paper white a breath off pure white, toward the slate, so a projected slide does not glare and text still reaches more than 17 to 1 on it."
+    "$value": "{scheme.paper}"
   },
   "surface": {
     "$type": "color",
-    "$value": "{scheme.raised}",
-    "$description": "A quiet ground a step above the page, for a part that holds others, such as a frame or a terminal: a pale slate, set apart by its edge where a projector washes it out."
+    "$value": "{scheme.raised}"
   },
   "text-primary": {
     "$type": "color",
-    "$value": "{scheme.ink}",
-    "$description": "The text a reader reads first: an ink black leaning to the slate, more than 17 to 1 on the page, not pure black, so long text reads without glare (WCAG 2, 1.4.6)."
+    "$value": "{scheme.ink}"
   },
   "text-secondary": {
     "$type": "color",
-    "$value": "{scheme.ink-soft}",
-    "$description": "Text that steps back, such as a lead, a comment or a source line: a mid slate at 5.8 to 1 on the page and 5.4 on the surface, so stepping back never costs legibility (WCAG 2, 1.4.3)."
+    "$value": "{scheme.ink-soft}"
   },
   "accent": {
     "$type": "color",
-    "$value": "{scheme.accent}",
-    "$description": "The one hue the brand marks with by itself, a deep petrol: calm, technical and apart from the five families' hues, so a mark in it never reads as a concept. At 5.6 to 1 it holds as text."
+    "$value": "{scheme.accent}"
   },
   "line": {
     "$type": "color",
-    "$value": "{scheme.rule}",
-    "$description": "The edge of a part and a rule between rows: a pale slate, faint by design, since a line that only groups should never vie with the text it groups."
+    "$value": "{scheme.rule}"
   },
   "family": {
-    "$description": "The members of the foundations' colour families: the neutral family paints with the surface, the line and the primary text, and each hue with what the colour scheme gives it. Beside them lie an order's roles, which form no family.",
     "$type": "color",
     "neutral": {
       "fill": {
         "$value": "{surface}"
       },
       "line": {
-        "$value": "{line}"
+        "$value": "{surface}"
       },
       "text": {
         "$value": "{text-primary}"
@@ -228,12 +496,11 @@
       }
     },
     "order": {
-      "$description": "An order's two ends and the text on every step between them: slates, so the steps vary in lightness alone, which the eye reads as an order, and in no hue, which it would read as kinds (Jacques Bertin, the visual variables; Cynthia Brewer, a sequential scheme). The first end lies furthest from the page, so the order's source stands out most; the last stays at least 1.37 to 1 off it, so a level's shape shows with no edge. The text is the primary text, at least 5.3 to 1 on each end in either scheme.",
       "first": {
-        "$value": "{scheme.order.first}"
+        "$value": "{scheme.order-first}"
       },
       "last": {
-        "$value": "{scheme.order.last}"
+        "$value": "{scheme.order-last}"
       },
       "text": {
         "$value": "{text-primary}"
@@ -241,7 +508,6 @@
     }
   },
   "space": {
-    "$description": "Four steps that double, 4, 8, 16 and 32 px, on a grid of 4: few enough that every gap is one of them, so space inside a group stays visibly smaller than space between groups (Robin Williams, proximity; Josef Müller-Brockmann, one module that every distance repeats).",
     "$type": "dimension",
     "1": {
       "$value": {
@@ -269,39 +535,33 @@
     }
   },
   "size": {
-    "$description": "The widths a piece is laid out in.",
     "$type": "dimension",
     "figure": {
-      "$description": "The width of a figure's page.",
       "$value": {
         "value": 960,
         "unit": "px"
       }
     },
     "slide": {
-      "$description": "The width of a slide, 1,280 px, a 16:9 page whose height the deck takes as 720.",
       "$value": {
         "value": 1280,
         "unit": "px"
       }
     },
     "site": {
-      "$description": "The width of a site's page on a desktop.",
       "$value": {
         "value": 1280,
         "unit": "px"
       }
     },
     "line": {
-      "$description": "The length of a line of text, at most: 560 px, about 78 characters of the body at a desktop, within the measure Robert Bringhurst and Matthew Butterick give for one column.",
       "$value": {
-        "value": 560,
+        "value": 640,
         "unit": "px"
       }
     }
   },
   "stroke": {
-    "$description": "Two widths of line: a thin one for an edge, which only groups, and a thick one for a line drawn on its own, such as a connector, which a reader follows.",
     "$type": "dimension",
     "thin": {
       "$value": {
@@ -310,24 +570,22 @@
       }
     },
     "thick": {
-      "$description": "A line drawn on its own, such as a connector, whose arrowheads it sizes.",
       "$value": {
-        "value": 2,
+        "value": 3,
         "unit": "px"
       }
     }
   },
   "font": {
-    "$description": "IBM Plex Sans, an open grotesque drawn for the meeting of people and machines: even, upright and engineered, with a large x-height that holds at small sizes and across a room, and a semibold for heads. Licensed under the SIL Open Font License 1.1, committed unchanged in fonts/ beside its licence.",
     "$type": "fontFamily",
     "body": {
       "$value": [
-        "IBM Plex Sans"
+        "Red Hat Text"
       ],
       "$extensions": {
         "pkit.visual-communication": {
           "files": {
-            "IBM Plex Sans": "fonts/IBMPlexSans-Regular.otf"
+            "Red Hat Text": "fonts/RedHatText-Regular.otf"
           },
           "measure": "file"
         }
@@ -335,12 +593,12 @@
     },
     "heading": {
       "$value": [
-        "IBM Plex Sans SemiBold"
+        "Red Hat Text SemiBold"
       ],
       "$extensions": {
         "pkit.visual-communication": {
           "files": {
-            "IBM Plex Sans SemiBold": "fonts/IBMPlexSans-SemiBold.otf"
+            "Red Hat Text SemiBold": "fonts/RedHatText-SemiBold.otf"
           },
           "measure": "file"
         }
@@ -348,25 +606,35 @@
     }
   },
   "typeface": {
-    "$description": "The families the brand's types take beside the shared ones; private.",
     "$type": "fontFamily",
     "code": {
       "$value": [
-        "IBM Plex Mono"
+        "Cascadia Mono"
       ],
       "$extensions": {
         "pkit.visual-communication": {
           "files": {
-            "IBM Plex Mono": "fonts/IBMPlexMono-Regular.otf"
+            "Cascadia Mono": "fonts/CascadiaMono-Regular.ttf"
           },
           "measure": "file"
         }
-      },
-      "$description": "IBM Plex Mono, the monospace of the same superfamily, for the type of code: it shares the sans's skeleton, so a command on a page reads as the same voice as the words around it. SIL Open Font License 1.1."
+      }
+    },
+    "title": {
+      "$value": [
+        "Red Hat Display Bold"
+      ],
+      "$extensions": {
+        "pkit.visual-communication": {
+          "files": {
+            "Red Hat Display Bold": "fonts/RedHatDisplay-Bold.otf"
+          },
+          "measure": "file"
+        }
+      }
     }
   },
   "type": {
-    "$description": "The types at a desktop, from one scale of 1.25 on a body of 16 px, rounded to whole pixels: 16, 20, 25, 31 and 39 (Robert Bringhurst, a scale; Tim Brown, a modular scale). The body is set at 1.5, since Plex's large x-height wants open lines; the head differs from the body by size and weight; a strong run is the body in the semibold; code is a step under the body, since a monospace face sets wider.",
     "$type": "typography",
     "body": {
       "$value": {
@@ -383,23 +651,7 @@
         "lineHeight": 1.5
       }
     },
-    "heading": {
-      "$value": {
-        "fontFamily": "{font.heading}",
-        "fontSize": {
-          "value": 25,
-          "unit": "px"
-        },
-        "fontWeight": 600,
-        "letterSpacing": {
-          "value": 0,
-          "unit": "px"
-        },
-        "lineHeight": 1.2
-      }
-    },
     "strong": {
-      "$description": "A strong phrase in the body's text: the body's size and line height, in the semibold.",
       "$value": {
         "fontFamily": "{font.heading}",
         "fontSize": {
@@ -414,8 +666,22 @@
         "lineHeight": 1.5
       }
     },
+    "heading": {
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 21,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.25
+      }
+    },
     "code": {
-      "$description": "Code, as a terminal or a file shows it: IBM Plex Mono at 14 px.",
       "$value": {
         "fontFamily": "{typeface.code}",
         "fontSize": {
@@ -431,14 +697,13 @@
       }
     },
     "title": {
-      "$description": "A page's title, which names the whole page: the semibold at 39 px, two steps of the scale over the head, so it stands apart from the heads of the page's parts.",
       "$value": {
-        "fontFamily": "{font.heading}",
+        "fontFamily": "{typeface.title}",
         "fontSize": {
-          "value": 39,
+          "value": 40,
           "unit": "px"
         },
-        "fontWeight": 600,
+        "fontWeight": 700,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
@@ -447,11 +712,10 @@
       }
     },
     "lead": {
-      "$description": "Running text read before the body, such as a page's lead: the body's family and weight a step of 1.25 over it, at 20 px.",
       "$value": {
         "fontFamily": "{font.body}",
         "fontSize": {
-          "value": 20,
+          "value": 21,
           "unit": "px"
         },
         "fontWeight": 400,
@@ -464,23 +728,82 @@
     }
   },
   "starter": {
-    "$description": "The starter's roles the brand sets apart from their defaults.",
     "$type": "dimension",
     "corner": {
-      "$description": "The radius of a card's and a tag's corners: 2 px, nearly square, so a part reads as drawn to a rule rather than as a soft button.",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "inset": {
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      }
+    },
+    "gap": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "bar": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "edge": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "connector": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    },
+    "leader": {
       "$value": {
         "value": 2,
+        "unit": "px"
+      }
+    },
+    "turn": {
+      "$value": {
+        "value": 16,
         "unit": "px"
       }
     }
   },
   "component": {
-    "$description": "The tokens of the components of the libraries the brand names: the deck's title takes the shared type of a page's title at every size. The deck's lead takes the lead type, as its default does.",
-    "foundations": {
-      "deck": {
-        "$type": "typography",
-        "title": {
-          "$value": "{type.title}"
+    "project-kit": {
+      "cover": {
+        "fill": {
+          "$type": "color",
+          "$value": "{scheme.indigo}"
+        },
+        "ink": {
+          "$type": "color",
+          "$value": "{scheme.on-indigo}"
+        },
+        "display": {
+          "$type": "typography",
+          "$value": {
+            "fontFamily": "{typeface.title}",
+            "fontSize": {
+              "value": 72,
+              "unit": "px"
+            },
+            "fontWeight": 700,
+            "letterSpacing": {
+              "value": 0,
+              "unit": "px"
+            },
+            "lineHeight": 1.1
+          }
         }
       }
     }

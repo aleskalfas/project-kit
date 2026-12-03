@@ -1,15 +1,8 @@
 {
   "version": "2025.10",
   "name": "project-kit",
-  "description": "project-kit's brand's modes: the colour scheme and the contrast, the foundations' two value axes, and the four sizes of the size axis `device`, desktop, tablet, phone and projector.",
+  "description": "project-kit's brand's modes: the colour scheme, the contrast, and the four sizes of `device`.",
   "sets": {
-    "palette": {
-      "sources": [
-        {
-          "$ref": "tokens/palette.tokens.json"
-        }
-      ]
-    },
     "base": {
       "sources": [
         {
@@ -64,9 +57,6 @@
     }
   },
   "resolutionOrder": [
-    {
-      "$ref": "#/sets/palette"
-    },
     {
       "$ref": "#/sets/base"
     },

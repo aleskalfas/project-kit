@@ -1,7 +1,5 @@
 {
-  "$description": "The brand's values on a projector, where they differ from a desktop's: a slide read from across a room. The slide keeps a desktop's width, since a room's screen fills its image with the slide: its type, not its width, is what grows. Its text is set on one scale of 1.25 on a body of 22 px: the lead at 27, its step of 27.5 rounded down, and the title at 44, two steps over that. Plex's large x-height makes 22 px read as large as a face of a smaller x-height at 24, and keeps every text above the deck's smallest size for a room, a thirty-fifth of the slide's height, 20.57 px. A line drawn on its own, such as a connector, grows half again, so a reader follows it from the back of the room; an edge keeps its whole pixel, since it only groups.",
   "type": {
-    "$description": "The types on a projector: a body of 22 px, read from the back of a room.",
     "$type": "typography",
     "body": {
       "$value": {
@@ -15,23 +13,7 @@
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.4
-      }
-    },
-    "heading": {
-      "$description": "A head on a slide differs from the body by its weight alone, so a slide keeps three sizes: the title, the lead and the body.",
-      "$value": {
-        "fontFamily": "{font.heading}",
-        "fontSize": {
-          "value": 22,
-          "unit": "px"
-        },
-        "fontWeight": 600,
-        "letterSpacing": {
-          "value": 0,
-          "unit": "px"
-        },
-        "lineHeight": 1.4
+        "lineHeight": 1.5
       }
     },
     "strong": {
@@ -46,11 +28,25 @@
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.4
+        "lineHeight": 1.5
+      }
+    },
+    "heading": {
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 26,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.25
       }
     },
     "code": {
-      "$description": "Code at 21 px, the smallest whole size over a room's least, 20.57 px: the monospace sets wider than the sans, so it stands at the body's width a pixel under it.",
       "$value": {
         "fontFamily": "{typeface.code}",
         "fontSize": {
@@ -62,31 +58,29 @@
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.3
+        "lineHeight": 1.5
       }
     },
     "title": {
-      "$description": "A page's title at 44 px, as the deck's, about two steps of the scale over the lead.",
       "$value": {
-        "fontFamily": "{font.heading}",
+        "fontFamily": "{typeface.title}",
         "fontSize": {
-          "value": 44,
+          "value": 52,
           "unit": "px"
         },
-        "fontWeight": 600,
+        "fontWeight": 700,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.1
+        "lineHeight": 1.15
       }
     },
     "lead": {
-      "$description": "The lead at 27 px, a step of 1.25 over the body rounded down, which the deck's lead and the cover's subtitle take, so a slide's three levels of text stay clearly apart. Plex sets wide, and rounded down a slide's lead of about ninety characters still holds one line of the slide's measure.",
       "$value": {
         "fontFamily": "{font.body}",
         "fontSize": {
-          "value": 27,
+          "value": 28,
           "unit": "px"
         },
         "fontWeight": 400,
@@ -94,14 +88,13 @@
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.3
+        "lineHeight": 1.4
       }
     }
   },
   "stroke": {
     "$type": "dimension",
     "thick": {
-      "$description": "A connector at 3 px, which a reader follows from across the room.",
       "$value": {
         "value": 3,
         "unit": "px"
@@ -109,15 +102,32 @@
     }
   },
   "component": {
-    "$description": "The deck's title at 44 px, over the lead at 27.",
-    "foundations": {
-      "deck": {
+    "project-kit": {
+      "cover": {
         "$type": "typography",
-        "title": {
+        "display": {
+          "$value": {
+            "fontFamily": "{typeface.title}",
+            "fontSize": {
+              "value": 112,
+              "unit": "px"
+            },
+            "fontWeight": 700,
+            "letterSpacing": {
+              "value": 0,
+              "unit": "px"
+            },
+            "lineHeight": 1.1
+          }
+        }
+      },
+      "permission-gate": {
+        "$type": "typography",
+        "strong": {
           "$value": {
             "fontFamily": "{font.heading}",
             "fontSize": {
-              "value": 44,
+              "value": 19,
               "unit": "px"
             },
             "fontWeight": 600,
@@ -125,7 +135,55 @@
               "value": 0,
               "unit": "px"
             },
-            "lineHeight": 1.1
+            "lineHeight": 1.5
+          }
+        }
+      },
+      "permission-lane": {
+        "$type": "typography",
+        "text": {
+          "$value": {
+            "fontFamily": "{font.body}",
+            "fontSize": {
+              "value": 19,
+              "unit": "px"
+            },
+            "fontWeight": 400,
+            "letterSpacing": {
+              "value": 0,
+              "unit": "px"
+            },
+            "lineHeight": 1.5
+          }
+        },
+        "code": {
+          "$value": {
+            "fontFamily": "{typeface.code}",
+            "fontSize": {
+              "value": 18,
+              "unit": "px"
+            },
+            "fontWeight": 400,
+            "letterSpacing": {
+              "value": 0,
+              "unit": "px"
+            },
+            "lineHeight": 1.5
+          }
+        },
+        "strong": {
+          "$value": {
+            "fontFamily": "{font.heading}",
+            "fontSize": {
+              "value": 19,
+              "unit": "px"
+            },
+            "fontWeight": 600,
+            "letterSpacing": {
+              "value": 0,
+              "unit": "px"
+            },
+            "lineHeight": 1.5
           }
         }
       }

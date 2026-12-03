@@ -1,71 +1,62 @@
 {
-  "$description": "High contrast, in either colour scheme: the page, the text, the lines and the accent at the scheme's strongest, and the line and text of each family's hue too.",
   "background": {
     "$type": "color",
-    "$value": "{scheme.strong-paper}",
-    "$description": "The page at the scheme's strongest: pure white, or pure black in dark."
+    "$value": "{scheme.strong-paper}"
   },
   "text-primary": {
     "$type": "color",
-    "$value": "{scheme.strong-ink}",
-    "$description": "Text at the scheme's strongest against the page."
+    "$value": "{scheme.strong-ink}"
   },
   "text-secondary": {
     "$type": "color",
-    "$value": "{scheme.strong-ink-soft}",
-    "$description": "Text that steps back, still past 10 to 1, so stepping back never costs a reader who needs contrast (WCAG 2, 1.4.6)."
+    "$value": "{scheme.strong-ink-soft}"
   },
   "accent": {
     "$type": "color",
-    "$value": "{scheme.strong-accent}",
-    "$description": "The petrol a step deeper in light, and paler in dark."
+    "$value": "{scheme.strong-accent}"
   },
   "line": {
     "$type": "color",
-    "$value": "{scheme.strong-ink}",
-    "$description": "Every line as strong as the text, so a part's edge shows for a reader who cannot tell faint slates apart."
+    "$value": "{scheme.strong-rule}"
   },
   "family": {
-    "$description": "Each hue's line and text at their strongest steps, so a family's marks hold against its fill.",
     "$type": "color",
     "blue": {
-      "line": {
-        "$value": "{scheme.blue.strong-line}"
-      },
       "text": {
         "$value": "{scheme.blue.strong-text}"
       }
     },
     "green": {
-      "line": {
-        "$value": "{scheme.green.strong-line}"
-      },
       "text": {
         "$value": "{scheme.green.strong-text}"
       }
     },
     "orange": {
-      "line": {
-        "$value": "{scheme.orange.strong-line}"
-      },
       "text": {
         "$value": "{scheme.orange.strong-text}"
       }
     },
     "purple": {
-      "line": {
-        "$value": "{scheme.purple.strong-line}"
-      },
       "text": {
         "$value": "{scheme.purple.strong-text}"
       }
     },
     "red": {
-      "line": {
-        "$value": "{scheme.red.strong-line}"
-      },
       "text": {
         "$value": "{scheme.red.strong-text}"
+      }
+    }
+  },
+  "component": {
+    "project-kit": {
+      "cover": {
+        "$type": "color",
+        "fill": {
+          "$value": "{scheme.strong-indigo}"
+        },
+        "ink": {
+          "$value": "{scheme.strong-on-indigo}"
+        }
       }
     }
   }
