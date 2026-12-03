@@ -1,0 +1,13 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability ships its page of good practice, `good-practice.md`
+  (DEC-007): one statement of the bar code meets, then short rules on
+  structure, names, comments, explanations, tests and building a piece of
+  work. Each line is marked `[block]` or `[advisory]`, and a line that
+  entered with no evidence yet is marked as a trial naming the run that
+  judges it. No agent reads the page yet: the point of pages that brings it
+  to the software-engineer and the code-review panel lands with its own
+  changeset (ADR-113).
