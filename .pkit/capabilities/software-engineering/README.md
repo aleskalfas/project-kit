@@ -24,6 +24,7 @@ pkit:
         - ADR-113
         - "COR-052#2"
         - "COR-052#3"
+        - "COR-052#5"
         - "COR-052#6"
         - "COR-052#7"
         - "COR-052#8"
@@ -145,7 +146,7 @@ The *point of pages* lists the pages of good practice, and the software-engineer
 - **Its entries.** Each entry is `{id, page}`: the page's id, and its path from the repository's root. A shipped page's id is the name of the capability that ships it. A page of the project's own takes an id the project chooses. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
 - **The default.** This capability's own page, `{id: software-engineering, page: .pkit/capabilities/software-engineering/good-practice.md}`, always takes part.
 - **A language's page.** A capability for a language adds its page as a contribution, given as a value. Contributing names no dependency, so such a capability works with or without this one.
-- **Additive, inert `fail`.** While its capability is installed, a page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. `pkit validate` fails on either, naming it.
+- **Additive, inert `fail`.** While its capability is installed, a page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. As for any data point with inert `fail`, `pkit validate` fails on either, naming it ([the lifecycle reference, "How a data point resolves"](../../lifecycle/README.md#how-a-data-point-resolves)).
 - **How an agent reads it.** Each runs `pkit connections resolve pkit::good-practice:pages --json` when it runs, in the tree it works in, before it reads `<project-conventions>`. The command prints the *resolved list*. Where the resolved list's `outcome` is `resolved`, the agent reads each listed page, this capability's first, then the others in the order listed. It reads no page the resolved list does not hold.
 - **The order is the precedence.** An agent reads this capability's page, then each language's, then the project's conventions. Where two speak to one choice, the later one holds. Two languages' pages each hold only what their language adds, and where two do speak to one choice, the project's conventions settle it.
 - **Unresolved.** Any other outcome leaves the point unresolved, and so do a command that does not run and a listed page the agent cannot read. The software-engineer then changes nothing, and reports it with the fix `pkit validate` names. A reviewer requests changes, naming it, as for a diff it cannot read.
@@ -168,7 +169,7 @@ remove:
 - **From the next run on,** the resolved list leaves the page out, so no agent reads it. Nothing needs to be deployed or synced first.
 - **For the whole project.** The point resolves to one list, so a page dropped is dropped for the software-engineer and every reviewer alike.
 - **Any page,** this capability's included. A removal drops its own id only, so a language's capability installed later still reaches the agents.
-- **Shown with its reason.** `pkit status`, and `pkit connections resolve pkit::good-practice:pages`, show each removal with its reason. A removal that matches no installed page is reported as information, and stays: the page stays dropped if its capability comes back.
+- **Shown with its reason.** `pkit status`, and `pkit connections resolve pkit::good-practice:pages`, show each removal with its reason. A removal that matches no installed page is reported as information, as for any data point ([the lifecycle reference, "How a data point resolves"](../../lifecycle/README.md#how-a-data-point-resolves)). It stays: the page stays dropped if its capability comes back.
 - **To replace a page,** drop it, and write what the project wants in its own conventions.
 - **A page of the project's own** may be listed under `value`, with an id of its own. The agents read it as they read a shipped page, after this capability's.
 
