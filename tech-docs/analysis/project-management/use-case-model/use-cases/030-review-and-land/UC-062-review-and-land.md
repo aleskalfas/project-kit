@@ -63,6 +63,10 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/change_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/clashes.py
+        - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
+        - .pkit/capabilities/project-management/scripts/_lib/judged_block_verbs.py
+        - .pkit/capabilities/project-management/scripts/contest-block.py
+        - .pkit/capabilities/project-management/scripts/rule-contest.py
       record:
         - COR-004
         - project-management:DEC-007
@@ -91,6 +95,8 @@ pkit:
         - project-management:DEC-067#4
         - project-management:DEC-072#3
         - project-management:DEC-079#3
+        - project-management:DEC-091#4
+        - project-management:DEC-091#5
         - COR-013
         - COR-017
         - COR-021
@@ -246,7 +252,10 @@ pkit:
 - **6g.** The developer lets a held change go first, with `--bypass-clash "<reason>"`. The system posts the reason in an [audit comment](../../../glossary.md#term-audit-comment--audit-comment) on the pull request ([DEC-090 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#7-a-person-may-let-a-held-change-go-first)). From then on, the change's place in line is just before the pull request it clashed with. The path goes on at step 6.
 - **6h.** The branch holds two merges of the base, made since the change's place in line, that each resolved a clash. The change clashes a third time. The system stops, names each merge and the pull requests that brought its clash, and exits `12` ([DEC-090 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#8-a-third-clash-stops-and-asks-the-person)). The developer decides how to go on, and `--bypass-clash "<reason>"` lets the change go on.
 - **6i.** The project's settings set `clash_checks` to `false`. The system tests no change for a clash, and runs as before ([DEC-090 point 11](../../../../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#11-a-project-may-turn-the-checks-off)).
-- **7a.** A verdict requests changes. The system prints the first line of each `[block]` [finding](../../../../core/glossary.md#term-finding--finding), and starts no merge ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). Where other checks ran beside the review (4d), it also names each that has failed by then. The developer changes the work, and the path rejoins at step 1.
+- **7a.** A verdict requests changes, and holds a `[block]` [finding](../../../../core/glossary.md#term-finding--finding) the builder is to fix: one no ruling for the builder names (7b to 7d). The system prints the first line of each `[block]` finding, and starts no merge ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). Where other checks ran beside the review (4d), it also names each that has failed by then. The developer changes the work, and the path rejoins at step 1.
+- **7b.** The builder contests a judged block with `pkit pm contest-block <PR>` and its reason. A judged block is a `[block]` finding that judges the change against a line of the conventions. The system posts the contest on the pull request, naming the finding and the verdict's head ([DEC-091 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#4-the-contest-and-the-ruling-are-kept-on-the-pull-request)).
+- **7c.** No ruling names the contest. The system prints the contest beside the finding, starts no merge and exits `13`, waiting on the merge authoriser's ruling ([DEC-091 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#5-a-ruling-for-the-builder-lands-through-the-landing-command-alone)). At their word, the developer posts the ruling with `pkit pm rule-contest <PR>`, and the path rejoins at step 1. Upheld, the finding stops the run as in 7a.
+- **7d.** Each `[block]` finding of the verdict standing for the head is a judged block that a ruling, read at this run, rules for the builder. The system goes on, and at step 13 passes `done-work` its `--bypass-reviewer` for that reviewer, with each ruling's reason, as in 13c ([DEC-091 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#5-a-ruling-for-the-builder-lands-through-the-landing-command-alone)). A run authorised up front stops ready where it did not find a ruling when it started. So does one authorised for an earlier head that covers this one (12a).
 - **8a.** A `[person]` finding's verdict was posted while the run went on, or does not stand for the head. A run authorised up front stops ready, and merges nothing until the merge authoriser has seen the finding ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
 - **8b.** The review ran beside other checks (4d). The system takes step 8 before it waits for them, so no stop in that wait hides a finding. It takes the step again after the wait, for a verdict posted during it ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
 - **8c.** The review stops the run, as a verdict that requests changes does (7a). The system prints each `[person]` finding before it stops, and warns where it cannot read the verdicts ([DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
