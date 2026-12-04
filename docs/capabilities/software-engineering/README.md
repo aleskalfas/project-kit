@@ -18,6 +18,8 @@ pkit:
         - "software-engineering:DEC-004"
         - "software-engineering:DEC-005"
         - "software-engineering:DEC-006"
+        - "software-engineering:DEC-007"
+        - "software-engineering:DEC-008"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -220,7 +222,12 @@ flowchart TD
 ```
 
 - **The conventions corpus.** Your project's coding standards, in files you keep where you choose. One setting names them for every agent of the capability: the `project-conventions` category of the agent overlay ([the reference, "The conventions corpus"](../../../.pkit/capabilities/software-engineering/README.md#the-conventions-corpus)).
-- **The software-engineer.** It writes and edits code. It reads the corpus before it writes, applies it to each choice, and reads its diff again against the corpus. It carries no coding opinions of its own, so where your corpus speaks, the corpus decides.
+- **The software-engineer.** It writes and edits code, and works as a senior engineer would (software-engineering DEC-008):
+  - It reads the corpus and the code it changes before it writes, and looks for code it can reuse.
+  - It frames each piece's structure before it writes the code, and weighs what the change can break.
+  - It names each judgement call that nothing settles, and reads its diff again against the corpus.
+  - It carries no opinion of its own on how code is shaped. Where your corpus speaks, the corpus decides. Where the corpus is silent, its definition sends it to the pages of good practice that software-engineering DEC-007 decides.
+  - The reviewers of its change judge its design, and the `architect` agent judges it too where the change touches the big picture.
 - **The development process.** The software grows one piece of work at a time, one behaviour or several related ones, each working end to end when it lands. Each promised behaviour gets a test that runs it as a user or a caller would. The test fails, on what it checks, against the code as it stood before the piece. The piece is done once its tests pass on the code that lands and the change is reviewed ([the reference, "The development process"](../../../.pkit/capabilities/software-engineering/README.md#the-development-process)).
 - **The code-review panel.** Three reviewer agents, each with a remit of its own:
   - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces
@@ -261,13 +268,14 @@ $ pkit capabilities install software-engineering | grep -e Installed -e binds -e
 Ask the `software-engineer` agent to make the change, such as the code an issue asks for. It works in this order ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)):
 
 1. It reads your conventions corpus, before it writes any code. Where the corpus says nothing on a choice, it says so, such as "no project conventions found for X; proceeding as a careful generalist".
-2. It builds the code and its tests by the development process ([Build a piece of work](#build-a-piece-of-work)). It applies the corpus to each choice the change settles, such as naming, layout and error handling.
-3. Where a design fork arises that the corpus does not settle, it names the fork and its trade-off, and you decide.
-4. Where the change makes a document owe an answer, it writes the answers the change check asks of your change. Any other answer is yours to decide ([the next task](#decide-the-answers-your-change-was-not-asked-for)).
-5. It reads its diff again against the corpus, and corrects what does not conform.
-6. Where you installed a language's checks, it runs the floor's check on the change and mends what fails it ([The floor of checks](#the-floor-of-checks)).
-7. It commits only the files its change touched, each by name. A file it finds changed that its change did not touch stays out of the commit, as it was, and its hand-off names it.
-8. It hands the change back for review, and its hand-off says whether it wrote answers. It opens no pull request, invokes no reviewer, and merges nothing.
+2. It reads the code the change touches and the code around it, and looks for code it can reuse.
+3. It builds the code and its tests by the development process ([Build a piece of work](#build-a-piece-of-work)). It first frames the change's structure in a short design, and weighs what the change can break. It applies the corpus to each choice the change settles, such as naming, layout and error handling.
+4. Where a design fork arises that nothing settles, it names the fork and its trade-off, and you decide. It also names any restructuring the change did, or leaves for later.
+5. Where the change makes a document owe an answer, it writes the answers the change check asks of your change. Any other answer is yours to decide ([the next task](#decide-the-answers-your-change-was-not-asked-for)).
+6. It reads its diff again against the corpus, and corrects what does not conform. It checks the diff against the pages of good practice and the change's short design too.
+7. Where you installed a language's checks, it runs the floor's check on the change and mends what fails it ([The floor of checks](#the-floor-of-checks)).
+8. It commits only the files its change touched, each by name. A file it finds changed that its change did not touch stays out of the commit, as it was, and its hand-off names it.
+9. It hands the change back for review, and its hand-off says whether it wrote answers. The reviewers of the change judge its design. It opens no pull request, invokes no reviewer, and merges nothing.
 
 ### A walking skeleton
 

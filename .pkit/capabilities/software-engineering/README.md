@@ -135,11 +135,18 @@ The conventions corpus is the project's own coding standards, kept where the pro
 `software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for. It builds each piece of work by the development process ("The development process" below).
 
 - **Before it writes code,** it reads the corpus.
-- **While it writes,** it applies the corpus to each choice the change settles. Where the corpus says nothing, it keeps to cheap robustness, such as naming a value used twice, and adds no abstraction nobody asked for.
-- **A design fork** that the corpus does not settle, it names with its trade-off, rather than choose in silence.
-- **Before it hands off,** it reads its diff again against the corpus, and corrects what does not conform. No reviewer of the core's stack checks the corpus, since `convention-compliance-reviewer` checks only the methodology's own conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). At the merge, `code-reviewer` blocks on a violation of a rule the corpus declares.
+- **Its method.** Its definition has it work as a senior software engineer, by five steps ([software-engineering:DEC-008-senior-engineer-method] point 1):
+  - It reads the code a piece touches, and searches for what it can reuse, before it writes.
+  - It frames the piece's structure in the short design before it writes code.
+  - It weighs what the change can break, such as how errors reach a caller and the compatibility of public interfaces.
+  - It names each judgement call and each restructuring ("A design fork" below).
+  - It checks its diff before it hands the change over ("Before it hands off" below).
+- **The method asks, and others answer.** The method holds no answer on how code is shaped, such as when to extract a function. The corpus answers that, and where it says nothing, the pages of good practice ([software-engineering:DEC-007-page-of-good-practice]). The corpus wins wherever it speaks to what the method asks ([software-engineering:DEC-008-senior-engineer-method] point 2).
+- **While it writes,** it applies the corpus to each choice the change settles.
+- **A design fork** that no convention, page or pattern settles, it names with its trade-off, rather than choose in silence. It names any restructuring the piece did, or leaves as work of its own, too.
+- **Before it hands off,** it reads its diff again against the corpus, and corrects what does not conform. It checks the diff against the pages of good practice it reads and its short design too. No reviewer of the core's stack checks the corpus, since `convention-compliance-reviewer` checks only the methodology's own conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). At the merge, `code-reviewer` blocks on a violation of a rule the corpus declares.
 - **What it commits.** It stages and commits only the paths its change touched, each by name, the answer files it wrote among them. It never stages the whole working tree, so another repository cloned inside the tree, or a file someone else left there, stays out. It may find a path changed that its change did not touch. It leaves that path unaltered and out of the commit, and names it in its hand-off.
-- **Judgement of the design** is the `critic`'s and the `architect`'s (COR-024). The agent invokes no reviewer, and merges nothing.
+- **Judgement of the design** is its change's reviewers', and the `architect`'s where the work touches the big picture ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). They read the short design in the change's description. The agent invokes no reviewer, and merges nothing.
 - **Findings on its work.** It fixes each one its reviewer tags `[block]`. It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
 
@@ -179,7 +186,7 @@ The foundation comes first where the Tasks of new work would share a choice that
 
 The software grows in pieces of work, each working end to end when it lands, as [software-engineering:DEC-006-development-process] decides. A piece is sized by what a review can judge as a whole. The record is the one source, and what follows only points into it.
 
-- **The short design.** Each piece's description maps its criteria to tests of their real paths (the record's point 4).
+- **The short design.** Each piece's description maps its criteria to tests of their real paths, and frames the piece's structure (the record's point 4).
 - **A test, or a reason.** Each test a change adds for a behaviour it adds or changes fails at the change's base on an assertion of the promised effect. A change to code with no such test gives a reason that holds (the record's points 5 and 6). The loaded rule `software-engineering:RS-SWE-002` asks the same of every session that changes the behaviour of a project's code ("Its operational rules" below).
 - **The review of the tests.** `code-reviewer` reads them against the criteria of the work the change closes, and blocks as the record's point 8 says ("The code-review panel" below).
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
@@ -205,6 +212,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 | `security-reviewer` | Authentication and authorisation, secrets on a command line, `shell=True` and command injection, misused cryptography, and dependency hygiene. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
+- **The page's Security section.** `security-reviewer` judges the Security section of the general page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
 - **Owning a defect.** The change owns a defect it introduces, newly exposes, moves, copies or widens, or one it asserts away ("How a finding is tagged" below).
 - **A documentation obligation.** It is a code-to-doc mapping of project-management that covers the changed surface, or a documentation convention the corpus declares. With neither, missing documentation is advisory.
 
@@ -422,12 +430,12 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]` and `[software-engineering:DEC-007-page-of-good-practice]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]` and `[software-engineering:DEC-009-structure-lines-block]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
 - **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
-- **The reviewer stack** (COR-024). `critic`, `architect` and `convention-compliance-reviewer` check the producer's work, and `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All four ship in the core, with no install of their own.
+- **The reviewer stack** (COR-024). `architect` judges the producer's design where the work touches the big picture, and `convention-compliance-reviewer` checks its diff. `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All three ship in the core, with no install of their own.
 - **The project's own conventions** are out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).

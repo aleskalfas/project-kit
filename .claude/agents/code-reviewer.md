@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:0bf40615c68daaceb1c2ea32ed4a104509c813ad8cba16ba4dc04b29747d82f8
+# pkit-digest: sha256:0be198cec57199c1ebda3bcc82e9c5557d35989cce96334532fe8a528564fdf9
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: code-reviewer
@@ -26,6 +26,7 @@ reads:
     - .pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md
     - .pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md
     - .pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md
+    - .pkit/capabilities/software-engineering/decisions/DEC-008-senior-engineer-method.md
     - .pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md
     - .pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md
   patterns:
@@ -61,6 +62,8 @@ Three concentric lenses, correctness at the core:
 3. **API-surface / interface design.** A new public function/method/endpoint/CLI flag whose signature is inconsistent, leaks internals, has no obvious error contract, or breaks an existing caller's expectations.
 
 Security-specific defects (secrets in argv, `shell=True` injection, crypto, auth) are the **`security-reviewer`**'s remit, and documentation completeness is the **`docs-reviewer`**'s. Note them in passing if you see them, but do not treat their absence as your gap — the panel divides the work.
+
+**The general page of good practice's Security section is the `security-reviewer`'s too.** That reviewer judges it, and its definition decides which breaks block. Judge the change against no line of that section, and block on no defect it covers, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7, [software-engineering:DEC-008-senior-engineer-method] point 4). A defect you note in passing there stays `[advisory]`.
 
 ## Universal in this body; project-specific in the corpus
 
