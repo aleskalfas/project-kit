@@ -1,5 +1,5 @@
 ---
-id: DEC-010
+id: DEC-012
 title: The floor's comparison, not a bundle, tells a copy from the code it copied
 status: accepted
 date: 2026-12-04
@@ -122,7 +122,7 @@ The copy finding is part of the point's contract, which its companion schema ver
 ## Implications
 
 - **This record rests on [software-engineering:DEC-005-floor-of-checks] and [software-engineering:DEC-009-structure-lines-block],** and refines both.
-- **Edits to accepted records,** made in this change once a person accepts this record, their words shown first (COR-066 point 5), each with *(refinement per [software-engineering:DEC-010-copy-findings-by-origin])*:
+- **Edits to accepted records,** made in this change once a person accepts this record, their words shown first (COR-066 point 5), each with *(refinement per [software-engineering:DEC-012-copy-findings-by-origin])*:
   - **DEC-005 point 2, its bullets "Where each tool runs" and "What it writes",** say that, for copy findings, a bundle's duplicate-code check may also run, alone, on a second copy of the base, holding the base's touched files as the bundle's formatter writes them, and that the check writes that copy and removes it as it removes the first, as this record's point 3 says.
   - **DEC-005 point 3** says that a copy finding also gives its block's lines of code, each stretch alike a part of it, and whether an exception excepts it, as this record's point 1 lists. It also says that the check sets aside a copy finding whose block ends with no standing, and that the message of each new or grown block's finding alike it names its block, as this record's point 2 says.
   - **DEC-005 point 4, its paragraph on what the command takes and prints,** says that the command of a capability's bundle whose entry names a formatter answers two requests besides, which the check makes only where the bundle's answer at the head holds a copy finding, as this record's point 3 says: asked for the base's touched files as its formatter writes them, it prints those files, changing none, and no findings; asked for its copy findings alone, it runs its duplicate-code check alone and prints those findings. Its bullet on the point's version says that the contract covers both requests, which the check makes only of a capability's bundle that names a formatter and reported a copy finding. Its bullet on a project's bundle says that its findings may hold copy findings, each with no field for an exception, since it prints no exceptions, and that the check takes none of its blocks as excepted, with nothing more asked of it.

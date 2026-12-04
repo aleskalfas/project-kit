@@ -113,4 +113,4 @@ answers:
     revalidated:
       at: 2026-12-04T15:27:47Z
       outcome: unchanged
-      unchanged-because: The change adds DEC-010 as a proposed record, which decides nothing until a person accepts it. The README lists the accepted records and describes the floor's comparison as it is built, so it holds until DEC-010 is accepted and its Task builds copy findings.
+      unchanged-because: The change adds DEC-012 as a proposed record, which decides nothing until a person accepts it. The README lists the accepted records and describes the floor's comparison as it is built, so it holds until DEC-012 is accepted and its Task builds copy findings.
