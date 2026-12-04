@@ -1,0 +1,14 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The pages of good practice by kind of software are decided (DEC-010):
+  software-engineering names the kinds, such as a command-line tool or a web
+  service, and ships a page for each, and a language's capability may ship a
+  page for a kind in its language. A project declares once which kinds its
+  code is, and the files each covers, and only those kinds' pages reach the
+  builder and the reviewers, each binding on its kind's files. Where two
+  pages speak to one choice, the page covering fewer files holds. The
+  declaration, the command the agents read and the kinds' pages follow in
+  their own changes.
