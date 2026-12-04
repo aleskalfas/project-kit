@@ -394,11 +394,11 @@ slides:
     visual:
       use: piece/stops
       stops:
-        - {id: writer, head: "Agent, se kterým mluvíte", text: Napíše návrh., limit: povolené nástroje}
+        - {id: writer, head: Váš agent, text: Napíše návrh., limit: povolené nástroje}
         - {id: critic, head: Critic, text: "Oponuje návrhu, než ho uvidíte.", limit: jen čte, after: next}
         - {id: architect, head: Architect, text: "Když se návrh týká celého systému, ověří, že do něj zapadá.", limit: mění jen dokumenty architektury, after: next}
         - {id: you, head: Vy, text: Rozhodnete., concept: pkit-notation/yours, fill: tint, bar: left, after: next}
-        - {id: reviewers, head: Tři revieweři, text: "Kontrolují změnu: její text, konvence a pravidla.", limit: "nikdy nemění, co kontrolují", after: next}
+        - {id: reviewers, head: Revieweři, text: "Kontrolují změnu: její text, konvence a pravidla.", limit: "nikdy nemění, co kontrolují", after: next}
     limit: Každé kolo review stojí několik běhů agentů.
     documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
 

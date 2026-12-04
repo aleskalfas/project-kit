@@ -8,7 +8,7 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 0d3042983c596f3a7759541a6c3401eb77822a1505aee28b253f9ad0c7c2337c
+  value: 133bc5b7fbaaff7e8037363012fca9672ef8ceb491f1846b60280ffb1124dd2c
   inputs:
     - file: components/beside.yaml
       sha256: 19e351b2a1d127eaa94c52c4a25f6df63adc5f6327719b69adef520262dbdcc7
@@ -49,9 +49,9 @@ key:
     - file: components/tier.yaml
       sha256: a94185f961ecd8032f6a0c130ccc1e56240a9587b841678e112d7e27e04a7c24
     - file: content.cs.yaml
-      sha256: a63a4ec38ae0862043da5d878bdffa25e81def7bcefa9d9a17f837931d07fb60
+      sha256: a56623c886e0b8a17bbdc6029e0c35ca863c831bc58144346be02e4f9719cc82
     - file: content.en.yaml
-      sha256: d70342c5fd6ccb109239b26b32d2ea17ea9fb21a538cee8c44878dbb29a42275
+      sha256: f3d88c50fd6d53620fee4a9bf2b7c406afca785866511843ea160784fafa5931
     - file: piece.yaml
       sha256: 3d35787e4dcb6f384af33397ecda25f57e6f6baf11b8640cc117fbedfc518599
     - library: foundations

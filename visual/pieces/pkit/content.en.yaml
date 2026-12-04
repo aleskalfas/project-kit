@@ -411,11 +411,11 @@ slides:
     visual:
       use: piece/stops
       stops:
-        - {id: writer, head: The agent you talk to, text: Writes the draft., limit: the tools you allow}
+        - {id: writer, head: Your agent, text: Writes the draft., limit: the tools you allow}
         - {id: critic, head: Critic, text: Opposes the draft before you see it., limit: reads only, after: next}
         - {id: architect, head: Architect, text: "When the draft touches the whole system, checks that it fits.", limit: edits only architecture docs, after: next}
         - {id: you, head: You, text: Decide., concept: pkit-notation/yours, fill: tint, bar: left, after: next}
-        - {id: reviewers, head: Three reviewers, text: "Check the change: its writing, its conventions, its rules.", limit: never edit what they check, after: next}
+        - {id: reviewers, head: Reviewers, text: "Check the change: its writing, its conventions, its rules.", limit: never edit what they check, after: next}
     limit: Every review round costs several agent runs.
     documents: [.pkit/decisions/core/COR-024-critic-and-architect-agents.md]
 
