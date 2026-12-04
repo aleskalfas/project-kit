@@ -31,6 +31,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/intent.py
         - .pkit/capabilities/visual-communication/scripts/new.py
         - .pkit/capabilities/visual-communication/scripts/prune.py
+        - .pkit/capabilities/visual-communication/scripts/place-libraries.py
         - .pkit/capabilities/visual-communication/scripts/_lib/files.py
         - .pkit/capabilities/visual-communication/scripts/_lib/copies.py
         - .pkit/capabilities/visual-communication/scripts/_lib/stamping.py
@@ -115,6 +116,9 @@ pkit:
         - visual-communication:DEC-083#3
         - visual-communication:DEC-083#4
         - visual-communication:DEC-083#5
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#2
+        - visual-communication:DEC-084#7
         - COR-017
         - COR-070#1
         - COR-073#3
@@ -264,7 +268,7 @@ A library the capability ships reaches the location only through [`pkit visual a
 
 The skill `visual-author` walks steps 1 to 6 with you, or with the agent that draws for you, such as [the designer](#the-designer). `pkit sync` deploys it with the other skills, in Claude Code as `.claude/skills/visual-author/` ([the Claude Code adapter's README, `deploy-skills.sh`](../../adapters/claude-code/README.md#deploy-skillssh)). Its `piece.md` starts a piece, and its `build-loop.md` renders, checks, reads and mends it until it can stop.
 
-1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, and lists it in `libraries/libraries.yaml`. Put each other library version a piece uses there yourself, and list it ([The library folder](files.md#the-library-folder)). A piece needs a brand: bring the neutral brand, or write the project's own ([Brands](files.md#brands)).
+1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. Put each other library version a piece uses there yourself, at its library's place, `<owner>/<kind word>/<version>/`, and list it ([The library folder](files.md#the-library-folder)). A piece needs a brand: bring the neutral brand, or write the project's own ([Brands](files.md#brands)).
 2. **Write the piece.** A piece is a folder under `pieces/`: its `piece.yaml` names its libraries, languages, modes and exports, and its content names the components that draw it ([A piece](files.md#a-piece)). [`pkit visual new <piece>`](#pkit-visual-new-piece) stamps its first files from your choices, and you fill its content and its brief. A picture it shows, such as a photo, lies in its `pictures/` folder ([Picture files](files.md#picture-files)). Its brief, where it keeps one, says what each page must show and why its design is as it is ([The brief](files.md#the-brief)).
 3. **Draw it.** `pkit visual render <piece>` writes the piece's lock, computes its scenes, keeps their findings in `findings.yaml`, and draws an SVG preview of each scene. Open the previews under `.pkit/capabilities/visual-communication/project/local/previews/<piece>/` ([The clone's local folder](files.md#the-clones-local-folder)).
 4. **See it.** [`pkit visual look <piece>`](#pkit-visual-look-piece) draws each page as an image, with a report of what the images cannot show ([The viewing step](outputs.md#the-viewing-step)). [The reviewer](#the-reviewer) can read them for you.
@@ -276,7 +280,7 @@ A brand's values reach code the same way: a declaration under the location's `co
 
 ## Commands
 
-Every command runs from anywhere in the project: it finds the project root as the nearest folder, from where it runs upwards, that holds the installed capability. `add`, `new`, `render`, `produce`, `export`, `mark-final`, `take-up`, `upgrade` and `prune` write in the location, so where none is recorded they take `visual/` and record it, or the path `--location <path>` names ([How a command finds it](files.md#how-a-command-finds-it)). `release` writes in a location that holds the library already, and records none. With `--shipped` it writes in the capability's own folder and `.changes/unreleased/` instead. `look` and `before-after` write only in the clone's local folder, and record no location. A command prints `error: …` and exits 1 when it refuses, or when a write fails. Every check that can refuse runs before its first write, so a refused command has written nothing. Where a write fails, the error names the file the command could not write and why, and the command leaves every file as it was before the run: it removes each file the run made, writes back each file it changed, puts back each folder it replaced or removed, and takes back the location it recorded. It names each file it could not put back. Two commands write before they can refuse. `produce` hands the producer its inputs in the capability's local folder, outside the location, and that hand-over stays as it was written ([Produced pictures](outputs.md#produced-pictures)). `look` holds the fonts it hands its tool in a temporary folder there, which the run removes, and it may leave the local folder itself ([The viewing step](outputs.md#the-viewing-step)). Through a browser it holds the page files and the browser's profile there in the same way ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
+Every command runs from anywhere in the project: it finds the project root as the nearest folder, from where it runs upwards, that holds the installed capability. `add`, `new`, `render`, `produce`, `export`, `mark-final`, `take-up`, `upgrade` and `prune` write in the location, so where none is recorded they take `visual/` and record it, or the path `--location <path>` names ([How a command finds it](files.md#how-a-command-finds-it)). `release` writes in a location that holds the library already, and records none, and so does `place-libraries`. With `--shipped` it writes in the capability's own folder and `.changes/unreleased/` instead. `look` and `before-after` write only in the clone's local folder, and record no location. A command prints `error: …` and exits 1 when it refuses, or when a write fails. Every check that can refuse runs before its first write, so a refused command has written nothing. Where a write fails, the error names the file the command could not write and why, and the command leaves every file as it was before the run: it removes each file the run made, writes back each file it changed, puts back each folder it replaced or removed, and takes back the location it recorded. It names each file it could not put back. Two commands write before they can refuse. `produce` hands the producer its inputs in the capability's local folder, outside the location, and that hand-over stays as it was written ([Produced pictures](outputs.md#produced-pictures)). `look` holds the fonts it hands its tool in a temporary folder there, which the run removes, and it may leave the local folder itself ([The viewing step](outputs.md#the-viewing-step)). Through a browser it holds the page files and the browser's profile there in the same way ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
 
 ### `pkit visual status`
 
@@ -299,7 +303,7 @@ Answers the paths [the designer](#the-designer)'s grant takes by default. It is 
 Copies a library the capability ships into the location's library folder, lists it, and brings every copy of it up to date.
 
 - **Takes** the newest released version the capability ships ([The libraries the capability ships](files.md#the-libraries-the-capability-ships)). `pkit visual add <library>@<version>` names another released version, and `--being-built` asks for the version being built. Where the library has no released version, it takes the version being built. Asked for the version being built while it carries a released number, it takes that released version.
-- **Copies** the version whole into a folder of its own, beside the versions the location holds ([What the location holds](files.md#what-the-location-holds)).
+- **Copies** the version whole into a folder of its own, at the library's place, `standard/<kind word>`, as its record of releases names it, beside the versions the location holds ([The library folder](files.md#the-library-folder)). It refuses while the location holds a version of the library at no place: run [`pkit visual place-libraries`](#pkit-visual-place-libraries) first.
 - **Lists it** in `libraries/libraries.yaml`, released with its hash or not released ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)).
 - **Brings every copy of the library up to date** in the same run ([What the location holds](files.md#what-the-location-holds)):
   - A copy the list marks not released, of a number the capability ships, is replaced whole by what the capability ships under that number. Where that number is released, the list then marks the copy released ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)).
@@ -530,6 +534,14 @@ Removes each library version that lies behind, with its entry in the list, once 
 - **Says so** where no version lies behind.
 - **Stops,** removing nothing and naming the file, on a lock it cannot read, a record of exports it cannot read, or a fingerprint it cannot read of the version that wrote a current copy ([The record of exports](outputs.md#the-record-of-exports)). It stops on a list it cannot read, or whose text cannot lose an entry ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)).
 - **Exits** 0 when it removed what lies behind, found nothing to remove, ended a dry run, or was answered no; 1 when it stopped or refused, with nothing removed, or a removal failed ([Commands](#commands)); 2 on a usage error.
+
+### `pkit visual place-libraries`
+
+Moves each library folder of the earlier layout, `libraries/<name>/<version>/`, to its place by owner and kind ([The library folder](files.md#the-library-folder)). The capability's upgrade runs it once. Run it where such a folder comes in later, such as from a branch made before that upgrade: every command names a version folder at no place, and reads none of it.
+
+- **Acts** only on a folder at the top of the library folder that the list names as a library, and that holds version folders. How it moves them, and what it leaves where it lies, is the library folder's ([The library folder](files.md#the-library-folder)).
+- **Says so** where nothing is to move.
+- **Exits** 0 when it moved what it could place, or found nothing to move; 1 when the location cannot be read, or a move failed, naming the folder, every move before it kept ([Commands](#commands)).
 
 ### `pkit visual write-code <name>`
 

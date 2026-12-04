@@ -77,7 +77,7 @@ BARS = "Bars"
 #: The text the tests draw, in the figure.
 TRACE = "top/t"
 #: The test brand's file of typography, as findings name it, in the project.
-BRAND = "visual/libraries/test-brand/1.0.0"
+BRAND = "visual/libraries/test-brand/brand/1.0.0"
 BASE = f"{BRAND}/tokens/base.tokens.json"
 #: The word, in the capability's extension key.
 WORD = {"$extensions": {"pkit.visual-communication": {"tight-lines": True}}}

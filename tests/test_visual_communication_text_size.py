@@ -50,7 +50,7 @@ PIECE_FILE = f"visual/pieces/{PIECE}/piece.yaml"
 #: The version of the foundations being built the tests hold, which declares the shipped
 #: tops' smallest sizes.
 BUILT = "1.2.0"
-TOP_FILE = "visual/libraries/foundations/{version}/components/{top}.yaml"
+TOP_FILE = "visual/libraries/standard/foundations/{version}/components/{top}.yaml"
 
 #: The labels of the check, and the formula's findings a share of the page may give.
 TOO_SMALL = text_size.TEXT_TOO_SMALL
@@ -218,7 +218,7 @@ def computed(root: Path, name: str = PIECE) -> list[Any]:
     share of the page gives, as the render merges them, each file from the project root."""
     project_ = drawn(root, name)
     return [
-        checks.rooted(finding, project_.piece)
+        checks.rooted(finding, project_.piece, project_.held)
         for finding in checks.computed(project_)
         if finding.code in (TOO_SMALL, UNMEASURED, *SHARE_FAULTS)
     ]
@@ -656,7 +656,7 @@ def test_a_brand_s_drawing_that_declares_a_smallest_size_is_refused(tmp_path: Pa
     [refused] = [
         f for f, _ in report.judged if f.code == "component-shape" and f.where == "smallest-text"
     ]
-    assert refused.file.endswith("test-brand/1.1.0/components/poster.yaml")
+    assert refused.file.endswith("test-brand/brand/1.1.0/components/poster.yaml")
     assert "is a drawing: the piece's top alone declares it" in refused.message
 
 
@@ -664,7 +664,7 @@ def test_a_share_on_paper_reads_the_height_a_physical_size_gives_a_page(tmp_path
     """The poster prints at A1, so its page asks for a height, and a share of it is read
     where the brand's drawing draws the page (DEC-055 points 3 and 7)."""
     root = poster.poster_project(tmp_path)
-    path = root / "visual/libraries/test-print/1.0.0/components/poster.yaml"
+    path = root / "visual/libraries/test-print/parts/1.0.0/components/poster.yaml"
     top = dict(YAML(typ="safe").load(path.read_text(encoding="utf-8")))
     write(path, yaml_text({**top, "smallest-text": {"paper": "=:page-height / 10"}}))
     piece = root / poster.PIECE_FOLDER / "piece.yaml"

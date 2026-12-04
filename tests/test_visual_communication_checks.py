@@ -66,6 +66,7 @@ from tests.visual_communication_project import (
     bound,
     copy_library,
     hold_shipped,
+    place,
     taken,
     write,
     write_list,
@@ -332,7 +333,7 @@ def faulty_library(root: Path, *, released: bool) -> None:
     """The library `extra` at 1.0.0 too, whose `library.yaml` names another version, under
     the piece's lock."""
     lock = extra_library(root, released=False)
-    path = root / "visual/libraries/extra/1.0.0/library.yaml"
+    path = root / "visual/libraries/extra/parts/1.0.0/library.yaml"
     write(path, path.read_text(encoding="utf-8").replace("version: 1.0.0", "version: 1.0.1"))
     list_drawing_libraries(root, released=released, extra="project")
     locked(root, lock)
@@ -349,7 +350,7 @@ def test_a_fault_in_a_version_the_project_holds_as_released_is_a_fact_on_a_final
 def test_a_fault_in_a_released_version_that_changed_fails_on_a_final_piece(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, state="final", picture=False)
     faulty_library(root, released=True)
-    write(root / "visual/libraries/extra/1.0.0/notes.txt", "Added after the release.\n")
+    write(root / "visual/libraries/extra/parts/1.0.0/notes.txt", "Added after the release.\n")
     assert lock_found(root) == [
         ("lock-unreadable", "fails", "mend or restore the `library.yaml` of extra@1.0.0"),
     ]
@@ -518,7 +519,9 @@ def with_tests_at(root: Path, *versions: str, released: bool = True, needs: str 
     hash, but each of `versions` where `released` is false; `needs` is the release each needs,
     where given."""
     for version in versions:
-        library = changed_tests(root / "visual/libraries/tests" / version, version) / "library.yaml"
+        library = (
+            changed_tests(root / "visual/libraries/tests/parts" / version, version) / "library.yaml"
+        )
         if needs:
             text = library.read_text(encoding="utf-8")
             library.write_text(text.replace("needs-release: 0.1.0", f"needs-release: {needs}"))
@@ -733,7 +736,7 @@ def test_a_version_a_final_piece_locks_that_no_longer_matches_fails_once(
     tmp_path: Path, only: str | None
 ) -> None:
     root = drawing_project(tmp_path, state="final", picture=False)
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "Added after the release.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "Added after the release.\n")
     report = checks.check(root, only=only)
     [(finding, level)] = [(f, lv) for f, lv in report.judged if f.code == "library-changed"]
     assert level == "fails"
@@ -764,14 +767,14 @@ def test_two_final_pieces_on_a_version_that_no_longer_matches_report_it_once(
 ) -> None:
     root = drawing_project(tmp_path, state="final", picture=False)
     shutil.copytree(root / PIECE_FOLDER, root / "visual/pieces/also")
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "Added after the release.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "Added after the release.\n")
     report = checks.check(root)
     assert [f.code for f, _ in report.judged].count("library-changed") == 1
 
 
 def test_a_run_on_a_draft_alone_reads_no_version_against_what_was_released(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, picture=False, released=True)
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "Added after the release.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "Added after the release.\n")
     report = checks.check(root, only=PIECE)
     assert "library-changed" not in {f.code for f, _ in report.judged}
 
@@ -781,7 +784,7 @@ def test_a_shipped_copy_a_final_piece_locks_names_the_command_that_restores_it(
 ) -> None:
     root = drawing_project(tmp_path, state="final", picture=False)
     entry = release(capability)
-    copy = root / "visual/libraries/foundations/1.0.0"
+    copy = root / "visual/libraries/standard/foundations/1.0.0"
     shutil.rmtree(copy)
     shutil.copytree(RELEASED_FOUNDATIONS, copy)
     path = root / "visual/libraries/libraries.yaml"
@@ -846,8 +849,9 @@ def held_as(root: Path, name: str, *, released: bool = False, source: str = "pro
     """The drawing project without its picture, the `tests` library held, listed and used
     under `name` instead, from the source `source`, a repository's at a URL and a ref of its
     own; released where `released` says so."""
-    folder = root / "visual" / "libraries" / name
-    (root / "visual" / "libraries" / "tests").rename(folder)
+    folder = root / "visual" / "libraries" / place(name)
+    folder.parent.mkdir(parents=True)
+    (root / "visual" / "libraries" / "tests/parts").rename(folder)
     for path in folder.rglob("*.yaml"):
         text = path.read_text(encoding="utf-8")
         path.write_text(
@@ -886,7 +890,7 @@ def test_a_library_named_after_a_top_group_of_the_shared_roles_fails(tmp_path: P
     report = checks.check(root)
     [(finding, level)] = [(f, level) for f, level in report.judged if f.code == "library-name"]
     assert level == "fails"
-    assert checks.place(finding) == "visual/libraries/line/1.0.0/library.yaml#name"
+    assert checks.place(finding) == "visual/libraries/line/parts/1.0.0/library.yaml#name"
     assert finding.message == "`line` is a top group of the shared roles, so no library takes it"
     assert finding.library == "line@1.0.0"
 
@@ -909,7 +913,7 @@ def test_a_released_version_that_changed_fails_as_the_projects_to_restore(
     tmp_path: Path,
 ) -> None:
     root = held_as(drawing_project(tmp_path, picture=False), "line", released=True)
-    write(root / "visual/libraries/line/1.0.0/notes.txt", "Added after the release.\n")
+    write(root / "visual/libraries/line/parts/1.0.0/notes.txt", "Added after the release.\n")
     report = checks.check(root)
     levels = {f.code: (level, f.who) for f, level in report.judged}
     assert levels["library-changed"] == ("fails", "")
@@ -943,7 +947,7 @@ def test_a_stand_in_that_overflows_in_a_library_the_project_corrects_fails(
     [(finding, level)] = overflowing_stamp(root, "tests/stamp")
     assert level == "fails"
     assert finding.where == "figure/body/narrow"
-    assert finding.file == "visual/libraries/tests/1.0.0/components/stamp.yaml"
+    assert finding.file == "visual/libraries/tests/parts/1.0.0/components/stamp.yaml"
     assert finding.library == "tests@1.0.0"
     assert "fact:version in `tests/stamp`" in finding.message
 
@@ -969,7 +973,7 @@ def test_a_stand_in_that_overflows_in_another_repositorys_released_version_asks_
     [(finding, level)] = overflowing_stamp(root, "stamps/stamp")
     assert level == "attention"
     assert finding.where == "figure/body/narrow"
-    assert finding.file == "visual/libraries/stamps/1.0.0/components/stamp.yaml"
+    assert finding.file == "visual/libraries/stamps/parts/1.0.0/components/stamp.yaml"
     assert finding.who == "the owner of `stamps`, who corrects it in a new release"
 
 
@@ -1462,11 +1466,11 @@ def test_scene_findings_name_the_component_file_and_the_command_that_makes_a_pic
         ("produced-record-missing", f"{PIECE_FOLDER}/produced/square/record.yaml#produced.square"),
         (
             "missing-exposed",
-            "visual/libraries/tests/1.0.0/components/callout.yaml#figure/body/steps[note]",
+            "visual/libraries/tests/parts/1.0.0/components/callout.yaml#figure/body/steps[note]",
         ),
         (
             "missing-exposed",
-            "visual/libraries/tests/1.0.0/components/callout.yaml#figure/body/steps[note]",
+            "visual/libraries/tests/parts/1.0.0/components/callout.yaml#figure/body/steps[note]",
         ),
     ]
     [missing] = [f for f, _ in report.judged if f.code == "produced-record-missing"]
@@ -1562,10 +1566,11 @@ def test_the_deadline_is_read_from_the_environment(value: str, deadline: float |
     ("inside", "kind"),
     [
         ("libraries/libraries.yaml", "libraries"),
-        ("libraries/tests/1.0.0/library.yaml", "library"),
-        ("libraries/tests/1.0.0/components/card.yaml", "component"),
-        ("libraries/foundations/1.0.0/roles.yaml", "roles"),
-        ("libraries/test-notation/1.0.0/notation.yaml", "notation"),
+        ("libraries/tests/parts/1.0.0/library.yaml", "library"),
+        ("libraries/tests/parts/1.0.0/components/card.yaml", "component"),
+        ("libraries/standard/foundations/1.0.0/roles.yaml", "roles"),
+        ("libraries/test-notation/notation/1.0.0/notation.yaml", "notation"),
+        ("libraries/boardgame/chess/brand/1.0.0/components/cover.yaml", "component"),
         ("pieces/flow/piece.yaml", "piece"),
         ("pieces/flow/content.en.yaml", "content"),
         ("pieces/flow/findings.yaml", "findings"),
@@ -1574,7 +1579,9 @@ def test_the_deadline_is_read_from_the_environment(value: str, deadline: float |
         ("pieces/flow/produced/square/record.yaml", "produced-record"),
         ("code/brand-css.yaml", "code"),
         ("pieces/flow/notes.yaml", None),
-        ("libraries/test-brand/1.0.0/tokens/colour.tokens.json", None),
+        ("libraries/test-brand/brand/1.0.0/tokens/colour.tokens.json", None),
+        ("libraries/tests/1.0.0/library.yaml", None),
+        ("libraries/tests/1.0.0/components/card.yaml", None),
     ],
 )
 def test_a_files_kind_is_read_from_its_name_and_place(inside: str, kind: str | None) -> None:
@@ -1619,7 +1626,7 @@ def test_an_error_on_one_piece_of_two_fails_it_and_the_next_is_checked(
 
 def test_a_component_whose_file_cannot_be_read_is_reported_at_that_file(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, picture=False)
-    broken = "visual/libraries/tests/1.0.0/components/broken.yaml"
+    broken = "visual/libraries/tests/parts/1.0.0/components/broken.yaml"
     write(root / broken, UNPARSED)
     write_content(root, body={"use": "tests/broken"})
 
@@ -1655,7 +1662,7 @@ def test_a_top_that_names_no_component_is_reported_at_its_place_in_the_piece(
 
 # --- notations and concepts ---------------------------------------------------------------------
 
-NOTATION = "visual/libraries/test-notation/1.0.0"
+NOTATION = "visual/libraries/test-notation/notation/1.0.0"
 SYSTEM_CONTENT = "visual/pieces/system/content.en.yaml"
 
 
@@ -1851,8 +1858,8 @@ def test_an_item_of_a_list_passed_on_is_read_against_the_component_that_draws_it
 
 # --- a library's own roles, and the versions checked alone (DEC-008 points 1 and 9) ----------
 
-BRAND_FOLDER = "visual/libraries/test-brand/1.0.0"
-PARTS_FOLDER = "visual/libraries/test-parts"
+BRAND_FOLDER = "visual/libraries/test-brand/brand/1.0.0"
+PARTS_FOLDER = "visual/libraries/test-parts/parts"
 TAGS_FILE = "visual/pieces/tags/piece.yaml"
 
 #: The test library's warning, which has no default, at the brand's ink.
@@ -1928,13 +1935,13 @@ def test_the_foundations_components_tokens_are_checked_alone_their_findings_in_i
     tmp_path: Path,
 ) -> None:
     root = parts_project(tmp_path)
-    figure = root / "visual/libraries/foundations/1.0.0/components/figure.yaml"
+    figure = root / "visual/libraries/standard/foundations/1.0.0/components/figure.yaml"
     text = figure.read_text(encoding="utf-8")
     assert "\nparts:\n" in text
     edge = "tokens:\n  edge: {type: color, default: '{space.2}'}\n\nparts:\n"
     figure.write_text(text.replace("\nparts:\n", f"\n{edge}"), encoding="utf-8")
     report = checks.check(root)
-    place = "visual/libraries/foundations/1.0.0/components/figure.yaml#tokens.edge"
+    place = "visual/libraries/standard/foundations/1.0.0/components/figure.yaml#tokens.edge"
     for code in ("role-default", "component-token-unread"):
         [(finding, _)] = judged(report, code)
         assert (checks.place(finding), finding.library) == (place, "foundations@1.0.0")
@@ -3177,7 +3184,7 @@ def test_a_failing_finding_in_a_shipped_copy_that_changed_since_its_release_fail
 ) -> None:
     root = drawing_project(tmp_path, picture=False)
     root = held_as(root, "line", released=True, source="shipped")
-    write(root / "visual/libraries/line/1.0.0/notes.txt", "Added after the release.\n")
+    write(root / "visual/libraries/line/parts/1.0.0/notes.txt", "Added after the release.\n")
     report = checks.check(root)
     levels = {f.code: (level, f.who) for f, level in report.judged}
     assert levels["library-changed"] == ("fails", "")

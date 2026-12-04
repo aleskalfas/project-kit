@@ -172,7 +172,7 @@ def test_add_copies_the_starter_whole_and_lists_it_shipped(tmp_path: Path) -> No
     root = project(tmp_path)
     added = run_main(add, "starter", cwd=root)
     assert added.returncode == 0, added.stderr
-    copy = root / "visual" / "libraries" / "starter" / ships.version
+    copy = root / "visual" / "libraries" / "standard/parts" / ships.version
     assert files_of(copy) == files_of(ships.folder)
     listed = read(root / "visual" / "libraries" / "libraries.yaml")
     versions = {ships.version: ships.entry}
@@ -594,7 +594,12 @@ def test_every_reference_piece_passes_the_check_under_the_test_brand(location: P
         if finding.code not in APART
     ]
     assert found == [
-        ("fact", "picture-role-unvalued", "visual/libraries/test-brand/1.1.0/", "picture.logo")
+        (
+            "fact",
+            "picture-role-unvalued",
+            "visual/libraries/test-brand/brand/1.1.0/",
+            "picture.logo",
+        )
     ]
     assert on_signs(report.judged) == UNSIGNED
     assert unmeasured(report.judged) == no_medium(COMPONENTS)

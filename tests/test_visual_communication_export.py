@@ -54,6 +54,7 @@ from tests.visual_communication_project import (
     SCHEMAS,
     bound,
     importable,
+    place,
     write,
     write_piece,
     yaml_text,
@@ -239,7 +240,7 @@ def test_an_exports_inputs_name_its_whole_lock(tmp_path: Path) -> None:
 @pytest.mark.parametrize("library", sorted(LOCK))
 def test_an_export_refuses_a_lock_it_could_not_name_whole(tmp_path: Path, library: str) -> None:
     root = ready(tmp_path)
-    shutil.rmtree(root / "visual" / "libraries" / library / "1.0.0")
+    shutil.rmtree(root / "visual" / "libraries" / place(library) / "1.0.0")
     shown = run(root, PIECE)
     assert shown.returncode == 1
     assert f"{library}@1.0.0, which the project does not hold" in shown.stderr
