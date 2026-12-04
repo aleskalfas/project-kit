@@ -539,9 +539,8 @@ Removes each library version that lies behind, with its entry in the list, once 
 
 Moves each library folder of the earlier layout, `libraries/<name>/<version>/`, to its place by owner and kind ([The library folder](files.md#the-library-folder)). The capability's upgrade runs it once. Run it where such a folder comes in later, such as from a branch made before that upgrade: every command names a version folder at no place, and reads none of it.
 
-- **Moves** each version folder whole, by a rename, a brand's base first. It acts only on a folder at the top of the library folder that the list names as a library, and that holds version folders.
-- **Writes** no byte of a library, a piece, a lock or the list, and deletes nothing. A folder it cannot place stays where it lies, and it says why.
-- **Says so** where nothing is to move. A second run changes nothing, and a run cut short finishes on the next.
+- **Acts** only on a folder at the top of the library folder that the list names as a library, and that holds version folders. How it moves them, and what it leaves where it lies, is the library folder's ([The library folder](files.md#the-library-folder)).
+- **Says so** where nothing is to move.
 - **Exits** 0 when it moved what it could place, or found nothing to move; 1 when the location cannot be read, or a move failed, naming the folder, every move before it kept ([Commands](#commands)).
 
 ### `pkit visual write-code <name>`
