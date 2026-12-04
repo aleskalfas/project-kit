@@ -2694,6 +2694,11 @@ def land(
         # (project-management DEC-089).
         nothing = lw.landing_checks.Point(resolved=True)
         monkeypatch.setattr(lw.landing_checks, "read_point", lambda *args, **kwargs: nothing)
+        # The project never declares that its pull requests run no checks, so the run
+        # waits for them (project-management DEC-093 point 2).
+        held = lw.pull_request_checks.waits_key
+        undeclared = held.Key(held.ON, "`pull_request_checks` is absent in a scenario")
+        monkeypatch.setattr(lw.pull_request_checks, "read_key", lambda root: undeclared)
         monkeypatch.setattr(lw, "_sleep", clock.sleep)
         monkeypatch.setattr(lw, "_monotonic", clock)
 
