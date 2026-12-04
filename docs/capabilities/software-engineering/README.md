@@ -48,6 +48,7 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#the-producer-software-engineer
         - .pkit/capabilities/software-engineering/README.md#the-development-process
         - .pkit/capabilities/software-engineering/README.md#the-conventions-corpus
+        - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
         - .pkit/capabilities/software-engineering/README.md#the-answers-it-writes
         - .pkit/capabilities/software-engineering/README.md#a-foundation-fills-the-corpus
         - .pkit/capabilities/software-engineering/README.md#the-code-review-panel
@@ -267,7 +268,7 @@ $ pkit capabilities install software-engineering | grep -e Installed -e binds -e
 
 Ask the `software-engineer` agent to make the change, such as the code an issue asks for. It works in this order ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)):
 
-1. It reads your conventions corpus, before it writes any code. Where the corpus says nothing on a choice, it says so, such as "no project conventions found for X; proceeding as a careful generalist".
+1. It reads the pages of good practice ([The pages of good practice](#the-pages-of-good-practice)), then your conventions corpus, before it writes any code. Where the corpus is silent on a choice, it says so: "no project conventions found for X; proceeding by the pages of good practice".
 2. It reads the code the change touches and the code around it, and looks for code it can reuse.
 3. It builds the code and its tests by the development process ([Build a piece of work](#build-a-piece-of-work)). It first frames the change's structure in a short design, and weighs what the change can break. It applies the corpus to each choice the change settles, such as naming, layout and error handling.
 4. Where a design fork arises that nothing settles, it names the fork and its trade-off, and you decide. It also names any restructuring the change did, or leaves for later.
@@ -276,6 +277,35 @@ Ask the `software-engineer` agent to make the change, such as the code an issue 
 7. Where you installed a language's checks, it runs the floor's check on the change and mends what fails it ([The floor of checks](#the-floor-of-checks)).
 8. It commits only the files its change touched, each by name. A file it finds changed that its change did not touch stays out of the commit, as it was, and its hand-off names it.
 9. It hands the change back for review, and its hand-off says whether it wrote answers. The reviewers of the change judge its design. It opens no pull request, invokes no reviewer, and merges nothing.
+
+### The pages of good practice
+
+A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships one, and a capability for a language may add one for its language. The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
+
+- **Installing software-engineering puts its page on the list, with no step of yours.** Each agent asks the project for its list of pages each time it runs, and reads each page the list holds. The first `pkit connections resolve` in the fence below shows the list right after the install.
+- **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
+- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next run on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
+
+```console
+$ pkit capabilities install project-management >/dev/null 2>&1
+$ pkit capabilities install software-engineering >/dev/null 2>&1
+$ pkit connections resolve pkit::good-practice:pages
+    pkit::good-practice:pages
+                         additive · inert fail · default always — resolved
+                         entry    software-engineering — the default
+                         filler   default of software-engineering (always): taken
+$ mkdir -p docs/pkit/fillers/pkit/good-practice
+$ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
+$ pkit connections resolve pkit::good-practice:pages
+    pkit::good-practice:pages
+                         additive · inert fail · default always — resolved
+                         value    no entries
+                         removed  software-engineering — Our conventions hold the standard we build to. (from the default)
+                         filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
+                         filler   default of software-engineering (always): taken
+```
+
+The list first holds software-engineering's page. Once the page is dropped, the list holds none, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 
