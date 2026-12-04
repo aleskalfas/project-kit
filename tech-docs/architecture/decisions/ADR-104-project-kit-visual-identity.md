@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 ## Summary
 
-**In plain terms:** project-kit draws its pieces with the visual-communication capability, as any project does. Its own look and meaning live in libraries of its own, in the folder where it keeps its visual work. They are a brand, the notation it already has, and a component library once two of its pieces share a form of project-kit's own. project-kit owns them, and never ships them.
+**In plain terms:** project-kit draws its pieces with the visual-communication capability, as any project does. Its own look and meaning live in libraries of its own, in the folder where it keeps its visual work. They are a brand, the notation it already has, and a component library once two of its pieces share a form. project-kit owns them, and never ships them.
 
 Its brand is built on no other brand. So every value in it is project-kit's choice, not the fixed values of the neutral brand, which the capability ships to start from. The brand may also give a logo, and add axes of its own, ways for its look to vary beyond those every brand shares.
 
@@ -16,10 +16,11 @@ All the brand needs then lies in its own files, which the capability's designer 
 
 Nothing the capability ships takes anything from project-kit's identity. Any change a shipped library would need for project-kit's pieces, even one any project could use, reaches it only as a request. Whoever maintains the capability then shapes the change, and judges whether it serves every project.
 
-Three questions stay open for project-kit's maintainer, each with what holds until it is decided:
+A generic form that two of project-kit's pieces share is kept once, in project-kit's component library, while no shipped library holds one. So a fix is made once, and each piece takes it by moving its lock.
+
+Two questions stay open for project-kit's maintainer, each with what holds until it is decided:
 - the libraries' names
 - whether every piece of project-kit's moves onto the brand
-- where a generic form that two of its pieces share is kept, while no shipped library holds one
 
 What a brand built on the neutral brand may make its own is left to whoever maintains the capability.
 
@@ -59,8 +60,8 @@ No record says where project-kit's brand and component library lie, who owns the
 ### 1. Libraries project-kit owns, in its location
 
 - **Where:** each lies in the library folder of project-kit's location for visual work, listed there with the project as its source (DEC-003 point 4). None lies in the capability's folder (DEC-001 point 11).
-- **Which:** a brand, the notation project-kit already has, and a component library once a form of project-kit's identity needs one (Implications).
-- **What each holds:** the brand holds project-kit's values and the form that is the brand's own, such as its drawings of layouts. The notation holds project-kit's concepts. A component library of project-kit's holds the forms of its identity that several of its pieces share. Whether it may also hold a generic form for a time is left open (Implications).
+- **Which:** a brand, the notation project-kit already has, and a component library once a form two of its pieces share needs one (Implications).
+- **What each holds:** the brand holds project-kit's values and the form that is the brand's own, such as its drawings of layouts. The notation holds project-kit's concepts. A component library of project-kit's holds the forms of its identity that several of its pieces share. It also holds each generic form that two or more of its pieces share, while no shipped library holds one. Such a form names only roles a shipped library declares, and is built on no form of project-kit's identity, so it can go to a shipped library as it stands. It reaches a shipped library only as a request to whoever maintains the capability, and the change that brings it into project-kit's library sends that request (point 3). Once a shipped library holds it, a piece moves off project-kit's copy only in a change that moves its lock.
 - **Who owns them:** project-kit, as a project that installs the capability. Whoever maintains the capability owns none of them, though one person may hold both roles.
 - **How they are released:** as any project releases its own library ([visual-communication:DEC-014-own-library-needed-release] point 1). A final or published piece locks only released versions (DEC-003 point 8). So project-kit releases each version a piece locks before that piece becomes final or published.
 
@@ -80,6 +81,8 @@ No record says where project-kit's brand and component library lie, who owns the
 ## Rationale
 
 **Point 1, the location.** A project's work lies in its location (DEC-001 point 11, [visual-communication:DEC-002-files-and-validation] point 1). The designer's grant names that location in every project (DEC-030 point 5). Placed there, project-kit's libraries are work the designer reaches with an adopter's powers alone. Separate libraries keep values, meaning and structure apart, since each changes for its own reasons (DEC-001, Rationale).
+
+**Point 1, a generic form two pieces share.** The capability's records already put a reusable form in a component library, promoted from a local component once another piece needs it (DEC-030 points 2 and 3). Kept as a local component of each piece, the form is copied, and a fix made to one copy reaches no other. Kept once in project-kit's component library, one fix reaches every piece that locks the version holding it. The library is project-kit's and never shipped, so the form reaches no other project. It reaches a shipped library only as a request, so that library's owner shapes and judges it there (point 3). Naming only shipped roles, and building on no form of project-kit's identity, it can be handed over as it stands. The costs: the library is released before a piece that locks it becomes final; a breaking change to the form is a new major of a library that also holds identity forms; and a piece that wants the form otherwise draws a component of its own.
 
 **What a person does.** Judging a font's licence, making a logo's art and running a release are left to a person in every project. So project-kit's designer waits on a person only where any adopter's designer would.
 
@@ -131,16 +134,18 @@ The costs:
 - **project-kit's libraries in the capability's folder, kept out of what ships.** Rejected: a project's work never lies there (DEC-001 point 11), and the designer's grant names nothing there (DEC-030 point 5).
 - **A generic form drawn for project-kit's pieces, written into a shipped library's version being built.** Where the capability is authored, DEC-030 point 4 allows that change. Rejected: a designer working for one of project-kit's pieces would shape the form, and judge it generic. Sent as a request, the form is shaped and judged by the library's owner (Rationale, "Point 3, a generic form").
 - **Forms of project-kit's identity kept as parts of its brand, with no component library.** A brand's own parts are the few no shared component has (DEC-001 point 5). The designer puts a reusable form in a component library (DEC-030 point 3). If every piece of project-kit's moves onto the brand, though, a form that brand alone uses could be its part ([visual-communication:DEC-007-starter-library] point 4). So this is left to whether project-kit's pieces must move onto the brand (Implications).
+- **A generic form two pieces share kept as a local component of each.** Rejected: the copies drift apart, since a fix to one reaches no other (Rationale, "Point 1, a generic form two pieces share").
+- **A second component library of project-kit's for generic forms alone.** Not taken: it adds a library and its releases (COR-007), while point 1's terms, shipped roles only and no form of project-kit's identity beneath, keep each generic form ready to hand over from the one library.
 - **A command of the capability that starts a project's brand from neutral's values.** Not taken here: it is the capability's to build, and worth it only if projects show that setup recurs (COR-007).
 
 ## Implications
 
 - **No edit to an accepted record.** Read against this record, and left as they stand:
   - PRJ-012 points 2 and 3, which this record follows for project-kit's brand and component library
-  - DEC-030 points 4 and 5. Where the capability is authored, the designer may still change a shipped library's version being built for what serves every project. A change one of project-kit's pieces needs reaches that version only as a request (point 3).
+  - DEC-030 points 4 and 5. Where the capability is authored, the designer may still change a shipped library's version being built for what serves every project. A change one of project-kit's pieces needs reaches that version only as a request (point 3). Meanwhile a form two of project-kit's pieces share goes into project-kit's own component library, the first of point 4's ways and the place point 3 gives a reusable form (point 1).
   - DEC-004 point 6, and the neutral brand's open roles, which this record leaves as they are
   - [visual-communication:DEC-070-ship-call-and-one-round], since nothing here rests on the review. The bar point 3 names is the one a library's owner keeps for what the library takes (DEC-030 point 4), not a bar for the review's verdict, which DEC-070 removes.
-  - [visual-communication:DEC-071-sketch-and-rebuild] points 4 and 5. A rebuild of one of project-kit's pieces extends no shipped library, by point 3. What a shipped library lacks for it reaches that library's owner as a request, and the rebuild draws a local component or a stand-in meanwhile.
+  - [visual-communication:DEC-071-sketch-and-rebuild] points 4 and 5. A rebuild of one of project-kit's pieces extends no shipped library, by point 3. What a shipped library lacks for it reaches that library's owner as a request, and the rebuild meanwhile draws a local component, a form in project-kit's component library where a second piece shares it (point 1), or a stand-in.
   - [visual-communication:DEC-072-shared-type-roles], whose new shared type has a default. project-kit's brand gives it a value or draws it at the body, as Rationale point 2's upkeep has it.
 - **project-kit's own libraries need no more than an adopter's powers.** Every file of their versions not yet released lies within the designer's grant over the location (DEC-030 point 5). The brand's base needs no change to a shipped library, and no decision of whoever maintains the capability. As in any project, the designer leaves three things to a person:
   - each font a brand names, committed with its licence where the licence allows (DEC-004 point 9)
@@ -152,12 +157,11 @@ The costs:
 - **A piece names them as it names any library** (DEC-001 points 3, 5 and 7). It names project-kit's brand as its brand, and the notation among its notations. It names a component by its library's name, and each version in its lock. Nothing marks them as project-kit's.
 - **Their names** take the shape every library's name takes (DEC-004 point 4). Each is no other library's name in the location, since one name holds one library (DEC-003 point 4). Nor is it a name of a library the capability ships, or one it reserves (DEC-004 point 7, and the capability's reference of files).
 - **The brand's first version.** One change makes it, and later changes build on it. That change says whether the brand starts from a copy of neutral's values or from nothing (point 2).
-- **The component library comes with its first shared form of project-kit's identity.** It is made when a local component of one piece is needed by another (DEC-030 point 2). Where a generic form two pieces share is kept is left open below.
+- **The component library comes with the first form two of project-kit's pieces share.** It is made when a local component of one piece is needed by another (DEC-030 point 2), whether that form carries project-kit's identity or is generic (point 1).
 - **The brand's fonts** are only fonts whose licence lets a public repository hold them (PRJ-012, Implications).
 - **Left open for project-kit's maintainer,** each with what holds until it is decided:
   - **The libraries' names.** Until they are decided, the change that makes a library gives it a name that keeps to the rules on their names above. A person accepts each name before that library's first release (Rationale, "The names"). Before that release, renaming a library, the notation included, changes only project-kit's own files.
   - **Whether project-kit's pieces must move onto the brand.** Until it is decided, a piece moves onto the brand only in a change that moves its lock onto it (DEC-001 point 3). No piece moves because of this record. The answer also says whether a form of project-kit's identity may be a part of the brand (Alternatives considered).
-  - **Where a generic form that two of project-kit's pieces share is kept, while no shipped library holds one.** Two places are weighed: each piece's local component, or project-kit's component library. Held in either, the form stays generic, and reaches a shipped library only as a request to whoever maintains the capability (point 3). Until it is decided, each piece that needs the form goes on with a local component, or waits (DEC-030 point 4).
 - **Left open for whoever maintains the capability.** A follow-up issue, #3169, asks what a project's brand built on the neutral brand may make its own. Four questions decide it:
   - which roles neutral opens, `picture.logo` among them (DEC-004 point 6, DEC-025 point 4)
   - whether neutral names the starter, so that a brand built on it reaches the starter's roles. Every project that uses neutral would then hold and lock the starter (DEC-008 point 4).
