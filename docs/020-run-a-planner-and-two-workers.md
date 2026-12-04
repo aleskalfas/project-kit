@@ -18,6 +18,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/release-seat.py
         - .pkit/capabilities/project-management/scripts/review-pr.py
         - .pkit/capabilities/project-management/scripts/seats.py
+        - .pkit/capabilities/project-management/skills/pm/work-loop.md
       record:
         - COR-039
         - "project-management:DEC-016"
@@ -32,17 +33,23 @@ pkit:
         - .pkit/capabilities/project-management/README.md#taking-the-next-ready-task--next-task-per-project-managementdec-059-topology-of-seats-point-7
         - .pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
+        - .pkit/capabilities/project-management/README.md#closing-reopening-and-editing-an-issue--close-issue--reopen-issue--edit-issue
         - .pkit/cli/README.md#init
+        - .pkit/cli/README.md#surface
         - .pkit/permissions/README.md#the-read-only-text-filters-and-uv-run
         - docs/permissions/README.md#turning-it-on
         - docs/010-nobody-at-the-terminal.md#a-question-nobody-is-there-to-answer
+      source:
+        - seats-recorded-run
+        - claude-code-headless
+        - claude-code-permissions
 ---
 
 # Run a planner and two workers in their own clones
 
 Several Claude Code sessions can work one project at once, each in a clone of its own. Each clone takes a *seat*, a named place in the project's list of agents. The planner's seat files the work, and two workers' seats take its Tasks from one shared pool. You approve the plan, and you authorise each merge.
 
-This runbook takes one run from an empty repository to a drained backlog. It shows what each command printed in a run recorded on 4 December 2026, and what that run measured. What each command does, and how it fails, is in [project-management's reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats).
+This runbook takes one run from an empty repository to a drained backlog. It shows what each command printed in a run recorded on 4 December 2026, and what that run measured ([the run's record](https://github.com/aleskalfas/project-kit/issues/2144#issuecomment-7421536333)). What each command does, and how it fails, is in [project-management's reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats).
 
 ## Contents
 
@@ -96,7 +103,11 @@ Each seat names its *state issue*, the issue that records who holds the seat (pr
 
 ## How a run works
 
-Your intent reaches the planner, its Tasks reach the pool, and each worker takes one, builds it, and hands you a pull request to land:
+The work passes along in three steps:
+
+1. Your intent reaches the planner.
+2. The planner's Tasks reach the pool.
+3. Each worker takes one, builds it, and hands you a pull request to land.
 
 ```mermaid
 flowchart TD
@@ -163,7 +174,7 @@ $ pkit capabilities install living-docs >/dev/null 2>&1
 ```
 
 - **`pkit init` names lines for your `.gitignore`,** such as `.claude/settings.local.json` and `/.agent-workspace/`. Add them before you commit ([the CLI reference, `init`](../.pkit/cli/README.md#init)).
-- **`capabilities install` takes no `--yes`.** Run with no terminal, it asks nothing. It names each question it left, for you to run at a terminal ([Running pkit with nobody at the terminal](010-nobody-at-the-terminal.md#a-question-nobody-is-there-to-answer)).
+- **`capabilities install` takes no `--yes`** ([the CLI reference, "Surface"](../.pkit/cli/README.md#surface)). Run with no terminal, it asks nothing. It names each question it left, for you to run at a terminal ([Running pkit with nobody at the terminal](010-nobody-at-the-terminal.md#a-question-nobody-is-there-to-answer)).
 
 Then write project-management's configuration by hand, since its bootstrap refuses without it ([the reference, "Author the project-side config"](../.pkit/capabilities/project-management/README.md#2-author-the-project-side-config)). The recorded run's file, `project/config.yaml` in project-management's folder, has its pull requests reviewed by agents:
 
@@ -264,7 +275,7 @@ cd planner
 claude
 ```
 
-Until then, Claude Code ignores the project's allow rules, so every `pkit` call waits for an approval. The recorded run's first planner session, started before this step, stopped there after 88 seconds and took no seat. Claude Code printed this line:
+Until then, Claude Code ignores the project's allow rules ([Claude Code, "Project allow rules and workspace trust"](https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust)). So every `pkit` call waits for an approval. The recorded run's first planner session, started before this step, stopped there after 88 seconds and took no seat. Claude Code printed this line:
 
 ```text
 Ignoring 39 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["<path>/planner"].hasTrustDialogAccepted: true in <home>/.claude.json.
@@ -326,7 +337,7 @@ PKIT_AGENT=project-manager PKIT_SESSION_NAME=planner claude -p --agent project-m
 
 - **`PKIT_AGENT`** names the session's agent definition. A clone takes only a seat whose definition its session follows ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
 - **`PKIT_SESSION_NAME`** names the session that runs the seat's loop. Every reader of the issues sees it, so give the seat's name.
-- **`--output-format json`** ends the run with its session id, its time and its cost. "What a run measures" below adds them up.
+- **`--output-format json`** ends the run with its session id, its time and its cost ([Claude Code, "Run Claude Code programmatically"](https://code.claude.com/docs/en/headless)). "What a run measures" below adds them up.
 
 In the recorded run, the planner took its seat, had the critic review its slicing, and showed this plan:
 
@@ -349,7 +360,7 @@ The planner filed the four Tasks with no owner in the milestone, each waiting as
 ModuleNotFoundError: No module named 'pathspec'
 ```
 
-The Tasks could be taken all the same, since an open Task with a milestone and no state label reads as Backlog. Your approval is not recorded on them, though.
+The Tasks could be taken all the same. An open Task with a milestone and no state label reads as Backlog ([the reference, "Closing, reopening and editing an issue"](../.pkit/capabilities/project-management/README.md#closing-reopening-and-editing-an-issue--close-issue--reopen-issue--edit-issue)). Your approval is not recorded on them, though.
 
 ## 7. Start the workers
 
@@ -359,7 +370,7 @@ Start one session in each worker's clone, each in a terminal of its own, so that
 PKIT_AGENT=project-manager PKIT_SESSION_NAME=worker-1 claude -p --agent project-manager --output-format json "Take the seat worker-1 and run its loop."
 ```
 
-In worker-2's clone, run the same with worker-2's name. Each worker first goes on with what its clone has in flight. It then takes the next ready Task, builds it, and opens its pull request for review ([the reference, "A seat's agent and its loop"](../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A session ends once nothing is ready for it, so start it again when a merge makes more Tasks ready.
+In worker-2's clone, run the same with worker-2's name. Each worker first goes on with what its clone has in flight. It then takes the next ready Task, builds it, and opens its pull request for review ([the reference, "A seat's agent and its loop"](../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A session ends once nothing is ready for it, so start it again when a merge makes more Tasks ready ([the pm skill's work loop](../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
 
 In the recorded run, worker-1 took mass and time, and worker-2 took temperature, 20 seconds apart. Both changes added code at the end of one file. worker-1 later built the temperature Task too, and its report held that pull request behind the first:
 
@@ -426,7 +437,7 @@ pkit pm release-seat worker-2 --force --reason "worker-2's session died mid-buil
 
 - **Who may release by force:** the organizer seat's clone, or you in any clone. You authorise it at a terminal or with `--yes`, and an agent never passes `--yes` for itself ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
 - **What the release frees:** the dead clone's Task In Progress goes back to the pool, for the next free worker to take over. worker-1 took temperature once it had opened its first pull request. It started from `main`, since worker-2 had pushed nothing.
-- **What the release leaves:** the dead session's edits stay in its clone. The next session there takes the seat up, then stops before any Task, since its loop takes work only in a clean folder.
+- **What the release leaves:** the dead session's edits stay in its clone. The next session there takes the seat up, then stops before any Task. Its loop takes work only in a clean folder ([the pm skill's work loop](../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
 
 That next session asks you what to do with the edits. In the recorded run, worker-2's new session asked:
 
@@ -457,17 +468,18 @@ These measures let a run with seats be set against one agent and its subagents o
 | Dead workers | 1, whose seat one command freed, and whose Task the other worker took in the same round |
 | The person's acts | Approve the plan. Release the dead seat. Run the tests 3 times, and tick 1 criterion. Answer 1 question on leftover edits. Review and merge 4 pull requests |
 
-Each seat's sessions, from the JSON each `claude -p` run printed at its end:
+Each seat's runs of `claude -p`, from the JSON each printed at its end:
 
-| Seat | Sessions | Time in session | Cost | Output tokens | Cache read | Cache write |
+| Seat | Runs | Time in session | Cost | Output tokens | Cache read | Cache write |
 | --- | --- | --- | --- | --- | --- | --- |
-| planner | 3, one before its folder was trusted | 16 min 5 s | $4.83 | 23,426 | 3,856,021 | 123,530 |
-| worker-1 | 4 | 31 min 15 s | $3.59 | 30,449 | 6,465,581 | 139,311 |
-| worker-2 | 3 after its recovery | 10 min 1 s | $1.44 | 9,990 | 2,390,139 | 52,435 |
-| **Total** | 10 | 57 min 21 s | **$9.86** | 63,865 | 12,711,741 | 315,276 |
+| planner | 3, one before its folder was trusted | 16 min 5 s | $2.51 | 23,426 | 3,856,021 | 123,530 |
+| worker-1 | 4 | 31 min 15 s | $3.02 | 30,449 | 6,465,581 | 139,311 |
+| worker-2 | 3 after its recovery | 10 min 1 s | $1.10 | 9,990 | 2,390,139 | 52,435 |
+| **Total** | 10 | 57 min 21 s | **$6.63** | 63,865 | 12,711,741 | 315,276 |
 
 How each was measured:
 
 - **The elapsed time** runs from the time GitHub records for the first Task's creation to the last merge.
-- **Each session's time, cost and tokens** are the `duration_ms`, `total_cost_usd` and `usage` of its JSON, summed by seat.
+- **Each run's time and tokens** are the `duration_ms` and `usage` of its JSON, summed by seat.
+- **The cost** counts each session once. A run resumed with `--resume` reports the session's whole cost, its earlier runs' included ([Claude Code, "Run Claude Code programmatically"](https://code.claude.com/docs/en/headless)). So each session's cost is its last run's `total_cost_usd`, summed by seat.
 - **Not counted:** the reviewers that `review-pr` ran, and the killed session, which printed no JSON.
