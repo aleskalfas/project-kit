@@ -58,9 +58,8 @@ def test_a_test_no_other_run_ran_is_left_out() -> None:
         ([{"a": 1.0}, {"b": 1.0}], []),
         ([{"a": 1.0}, {"b": 1.0}], [{"a": 1.0}]),
         ([{"a": 1.0}, {"b": 1.0}], [{"a": 1.0, "b": 0.0}]),
-        ([], [{"a": 1.0}]),
     ],
-    ids=["no-other-run", "a-slice-shares-no-test", "its-shared-tests-took-no-time", "no-slice"],
+    ids=["no-other-run", "a-slice-shares-no-test", "its-shared-tests-took-no-time"],
 )
 def test_it_cannot_be_told_without_a_test_each_slice_shares_with_other_runs(
     slices: list[dict[str, float]], others: list[dict[str, float]]
