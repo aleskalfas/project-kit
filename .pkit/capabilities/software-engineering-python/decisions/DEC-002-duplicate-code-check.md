@@ -1,7 +1,7 @@
 ---
 id: DEC-002
 title: Python's copies are found on the syntax tree, with local names set aside
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---

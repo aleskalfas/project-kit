@@ -1,7 +1,7 @@
 ---
 id: DEC-010
 title: The floor's comparison, not a bundle, tells a copy from the code it copied
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
