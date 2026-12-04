@@ -103,6 +103,10 @@
       "type": "boolean",
       "description": "The key that turns off the checks of a clash between changes (per project-management:DEC-090 point 11): the line of open pull requests, the test of a change on its base and the changes ahead of it before its review and before its merge, the holds and the stop on a third clash. `false` turns them off, and the commands behave as before; `true`, or the key absent, leaves them on. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
     },
+    "pull_request_checks": {
+      "type": "boolean",
+      "description": "Whether the project runs checks on its pull requests (per project-management:DEC-093 points 2 and 3). `false` declares that it runs none: the landing command then confirms it, from the head's own files, the checks the base requires and one read of the head's checks, none of which waits, and goes on without waiting for checks where all three hold; where one fails, it warns, names which, and waits as without the key. `true`, or the key absent, leaves the landing command waiting for checks. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
+    },
     "example_paths": {
       "type": "array",
       "description": "The paths that hold tests or examples (per project-management:DEC-085 point 9): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A line a change adds to a file one matches cites no record, so a made-up record id there holds no merge in the check of what a change rests on. It counts as the default branch holds it, read from git objects, so no change widens it to let itself pass. Absent, the install's default, or empty: no path is left out. In a Markdown file, a line inside a fenced code block and the text of a code span cite nothing wherever the file lies.",

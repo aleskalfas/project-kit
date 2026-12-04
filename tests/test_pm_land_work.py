@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -191,6 +192,12 @@ class _FakeGitHub:
     required: list[str] = field(default_factory=list)
     #: The PR's author as GitHub returns it; None for one it returns as null.
     author: dict[str, Any] | None = field(default_factory=lambda: {"login": "author"})
+    #: The issue's assignees, and its comments, as `gh` returns them; the issue's
+    #: comment log is answered only where `issue_log` says, as a test of instance
+    #: ownership reads it.
+    assignees: list[str] = field(default_factory=list)
+    issue_comments: list[dict[str, Any]] = field(default_factory=list)
+    issue_log: bool = False
     _reads: dict[str, int] = field(default_factory=dict)
 
     # -- what the pm scripts ask (`_lib.gh.gh_run`) --
@@ -250,8 +257,27 @@ class _FakeGitHub:
                 "state": "CLOSED" if self.state == "MERGED" else "OPEN",
                 "closedAt": None,
                 "milestone": None,
+                "assignees": [{"login": login} for login in self.assignees],
+                "comments": self.issue_comments,
             }
             return _done(argv, json.dumps(issue))
+        if argv[:3] == ["issue", "comment", str(ISSUE)]:
+            self.issue_comments.append(
+                {
+                    "author": {"login": "octocat"},
+                    "body": _option(argv, "--body"),
+                    "viewerDidAuthor": True,
+                    "lastEditedAt": None,
+                }
+            )
+            return _done(argv)
+        if self.issue_log and argv[:2] == [
+            "api",
+            f"repos/{{owner}}/{{repo}}/issues/{ISSUE}/comments?per_page=100&page=1",
+        ]:
+            return _done(
+                argv, json.dumps([_rest_comment(n, c) for n, c in enumerate(self.issue_comments)])
+            )
         if argv[:2] == ["api", "user"]:
             # The membership library asks for the login and the account's type.
             typed = "[.login, .type] | @tsv" in argv
@@ -1066,11 +1092,253 @@ def test_the_wait_running_out_on_no_run_is_its_own_exit(world, capsys) -> None:
     )
     assert f"Run `land-work {ISSUE}` again to keep waiting" in last
     assert last.endswith(
-        f"review it with `review-pr {ISSUE}` and merge it, on the person's authorisation, "
-        f"with `done-work {ISSUE} --yes`: `done-work` does not wait for a check nobody "
-        "reported, and passes a head with none wherever the base requires no check"
+        "Only a project that runs no checks on pull requests — never because a wait ran "
+        "out — declares it with `pull_request_checks: false` in this capability's project "
+        "configuration, on its default branch: land-work then confirms it and does not wait"
     )
     assert run.invoked == []
+
+
+# ---- a project that runs no checks on its pull requests (DEC-093 points 2 and 3) ----
+
+_CONFIG = ".pkit/capabilities/project-management/project/config.yaml"
+
+
+def _git_in(
+    cwd: Path, *argv: str, stdin: str | None = None, env: dict[str, str] | None = None
+) -> str:
+    proc = subprocess.run(
+        ["git", *argv], cwd=cwd, input=stdin, capture_output=True, text=True, check=True, env=env
+    )
+    return proc.stdout.strip()
+
+
+def _default_branch_holds(run: _Run, monkeypatch: pytest.MonkeyPatch, line: str) -> str:
+    """The default branch, as the backbone resolves it, at a new commit on main whose
+    project configuration adds `line`: made from git objects alone, so the checkout and
+    its own copy of the configuration stay as they are."""
+    work = run.work
+    text = (work / _CONFIG).read_text(encoding="utf-8") + f"{line}\n"
+    blob = _git_in(work, "hash-object", "-w", "--stdin", stdin=text)
+    index = work.parent / "declared.index"
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    _git_in(work, "read-tree", "main", env=env)
+    _git_in(work, "update-index", "--add", "--cacheinfo", f"100644,{blob},{_CONFIG}", env=env)
+    tree = _git_in(work, "write-tree", env=env)
+    commit = _git_in(work, "commit-tree", tree, "-p", "main", "-m", "declare it")
+    for settled in {
+        id(module): module
+        for module in (
+            run.land.friction_answers.default_branch,
+            run.land.pull_request_checks.waits_key.default_branch,
+        )
+    }.values():
+        monkeypatch.setattr(settled, "_read", {})
+
+        def ask(explicit: str | None, _run: Any, settled: Any = settled) -> Any:
+            branch = settled.Branch("main", False, "origin/main", commit, None)
+            return settled.Reading(branch, settled.Base("origin/main", commit, None, None))
+
+        monkeypatch.setattr(settled, "_ask", ask)
+    return commit
+
+
+def _push_workflow(run: _Run, text: str) -> str:
+    """A push to the PR's branch that adds a workflow: the PR's head moves to it."""
+    workflows = run.work / ".github" / "workflows"
+    workflows.mkdir(parents=True, exist_ok=True)
+    (workflows / "checks.yml").write_text(text, encoding="utf-8")
+    _git(run.work, "add", ".github/workflows/checks.yml")
+    _git(run.work, "commit", "-q", "-m", "add a workflow")
+    _git(run.work, "push", "-q", "origin", BRANCH)
+    run.github.head = _git(run.work, "rev-parse", "HEAD")
+    return run.github.head
+
+
+_WHY_NONE = (
+    "`pull_request_checks: false` declares that pull requests here run no checks, and the "
+    "head holds no workflow that runs on one, main requires none and none is reported; the "
+    "run goes on"
+)
+
+
+def test_a_project_that_declares_no_checks_lands_without_waiting(
+    world, capsys, monkeypatch
+) -> None:
+    """The project declares that its pull requests run no checks, and the head's files,
+    the base and one reading confirm it: the run waits for nothing, reviews and merges
+    (DEC-093 point 3)."""
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[:3] == [
+        f"head: {_short(head)} (PR #{PR}, {BRANCH})",
+        f"ci: none on {_short(head)} — {_WHY_NONE}",
+        "review: 0 kept fresh, 2 re-run — all approved",
+    ]
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+    assert run.sleeps == []
+    assert "warn:" not in out + err
+    # done-work's gate passes a head with no check, since the base requires none.
+    assert "ci-status: green (no check reported, and main requires none)" in out
+
+
+def test_without_authorisation_the_ready_line_says_no_check_runs(
+    world, capsys, monkeypatch
+) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert out.splitlines()[-1].startswith(
+        f"ready: {_short(run.github.head)} — no checks run on pull requests here, all required "
+        "verdicts approved"
+    )
+    assert run.sleeps == []
+
+
+def test_a_workflow_at_the_head_that_runs_on_pull_requests_keeps_the_wait(
+    world, capsys, monkeypatch
+) -> None:
+    """A pull request that adds the project's first workflow does not pass the
+    declaration: the run warns, naming the workflow, and waits as without the key."""
+    run = world()
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = _push_workflow(run, "name: checks\non:\n  pull_request:\n    branches: [main]\n")
+    run.github.checks[head] = [[]]
+    rc, out, _err = run.authorised("--wait-minutes", "1", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert (
+        f"  warn: `pull_request_checks: false` declares that pull requests here run no checks, "
+        f"and it does not hold for {_short(head)}: the head holds a workflow the host runs on a "
+        "pull request: .github/workflows/checks.yml. The run waits for the checks as it would "
+        "without the key"
+    ) in out
+    assert sum(run.sleeps) == 60
+
+
+def test_a_workflow_that_runs_only_on_pushes_does_not_count(world, capsys, monkeypatch) -> None:
+    run = world()
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = _push_workflow(run, "name: release\non: [push, workflow_dispatch]\n")
+    run.github.checks[head] = [[]]
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[1] == f"ci: none on {_short(head)} — {_WHY_NONE}"
+
+
+def test_a_base_that_requires_checks_keeps_the_wait(world, capsys, monkeypatch) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    run.github.required = ["checks"]
+    rc, out, _err = run.authorised("--no-wait", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert (
+        "and it does not hold for "
+        f"{_short(run.github.head)}: main requires checks: checks. The run waits for the "
+        "checks as it would without the key"
+    ) in out
+
+
+def test_a_head_that_shows_a_check_is_waited_for(world, capsys, monkeypatch) -> None:
+    """A check no file defines, such as one a connected service reports, shows on the
+    head: the run warns, naming it, and waits for it as without the key."""
+    run = world(checks=[_RUNNING, _GREEN])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    head = _short(run.github.head)
+    assert (
+        "  warn: `pull_request_checks: false` declares that pull requests here run no checks, "
+        f"and {head} shows checks: checks (IN_PROGRESS). The run waits for them as it would "
+        "without the key"
+    ) in out
+    assert run.sleeps == [20.0]
+    assert _steps(out)[1].startswith(f"ci: passed on {head}")
+
+
+def test_with_the_key_true_the_run_waits_and_says_nothing_of_it(world, capsys, monkeypatch) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: true")
+    rc, out, _err = run.authorised("--no-wait", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert "pull_request_checks" not in out.replace(out.splitlines()[-1], "")
+
+
+# ---- landing another seat's Task (DEC-093 point 1) -----------------------------
+
+
+def _owned_by_instance_3(run: _Run, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict]]:
+    """This clone is instance 2, and #42, assigned to this clone's account, is claimed
+    by instance 3, another clone of it. Returns the moves done-work makes, each with
+    what it was handed."""
+    from _lib import instance_identity, instance_ownership
+
+    capability = run.work / ".pkit" / "capabilities" / "project-management"
+    instance_identity.write_instance_id(capability, 2)
+    run.github.assignees = ["octocat"]
+    run.github.issue_log = True
+    claim = instance_ownership.format_event_comment(event="claim", instance=3)
+    run.github.issue_comments.append({"author": {"login": "octocat"}, "body": claim})
+    monkeypatch.setattr(sys.modules["_lib.instance_ownership"], "gh_run", run.github.gh)
+    moves: list[tuple[str, dict]] = []
+
+    def move(issue_number: int, target: str, root: Any, **kwargs: Any) -> int:
+        moves.append((target, kwargs))
+        return 0
+
+    monkeypatch.setattr(run.land.done_work, "_invoke_move_issue", move)
+    return moves
+
+
+def test_the_person_lands_a_task_another_clone_owns(world, capsys, monkeypatch) -> None:
+    """The ownership guard refuses no step of the landing: the run reviews and merges a
+    Task another instance owns, the moves after the merge name the PR they land, and
+    the merge comment names the clone that landed it (DEC-093 point 1)."""
+    run = world()
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert "[refused]" not in out + err
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+    assert [(target, kwargs.get("for_merge")) for target, kwargs in moves] == [("done", PR)]
+    merge_comment = run.github.issue_comments[-1]["body"]
+    assert merge_comment.startswith(
+        f"[merge] PR #{PR} merged for #{ISSUE}, which instance 3 owns, from a clone that "
+        "holds no seat."
+    )
+
+
+def test_the_run_that_stops_ready_on_another_clone_s_task_names_the_head(
+    world, capsys, monkeypatch
+) -> None:
+    """The person needs that run's head to authorise the merge, so it is outside the
+    guard too; it posts nothing and moves nothing."""
+    run = world()
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert out.splitlines()[-1].startswith(f"ready: {_short(run.github.head)} — CI passed")
+    assert moves == []
+    assert len(run.github.issue_comments) == 1
+
+
+def test_an_in_progress_task_another_clone_owns_moves_ahead_of_the_merge(
+    world, capsys, monkeypatch
+) -> None:
+    """Under the landing command the move ahead of the merge is outside the guard too:
+    done-work names the PR it lands to move-issue."""
+    run = world()
+    run.github.labels = ["state:in-progress"]
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert [(target, kwargs.get("for_merge")) for target, kwargs in moves] == [
+        ("review", PR),
+        ("done", PR),
+    ]
 
 
 def test_no_wait_reads_the_checks_once(world, capsys) -> None:

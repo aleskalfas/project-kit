@@ -1112,6 +1112,19 @@ def test_the_clash_guard_refuses_a_move_of_another_instances_issue(monkeypatch, 
     assert 'pass --bypass-owner "<reason>"' in err
 
 
+def test_for_merge_names_only_a_move_that_lands_a_pr(monkeypatch, capsys) -> None:
+    """`--for-merge` takes a move out of the guard only where done-work lands a PR
+    with it, to Review or to Done (DEC-093 point 1): on any other move it is refused
+    before anything is read or written."""
+    github = _owned_by_instance_3()
+    assert _move_42(monkeypatch, github, "--for-merge", "496") == 2
+    assert github.calls == []
+    assert (
+        "error: --for-merge applies to --to review and --to done only (got --to in-progress)."
+        in capsys.readouterr().err
+    )
+
+
 def test_bypass_owner_posts_the_reason_and_moves(monkeypatch, capsys) -> None:
     github = _owned_by_instance_3()
     assert _move_42(monkeypatch, github, "--bypass-owner", "its session is gone") == 0

@@ -15,16 +15,31 @@ goes through Review first, #1162). Per DEC-026:
                   [--skip-checkbox-gate] [--bypass-owner "<reason>"]
                   [--bypass-reviewer <name> ... --bypass-reviewer-reason "<r>"]
 
-The clash guard (DEC-035 point 6) runs first, where this clone set an instance
-id or holds a seat of a topology: landing an issue another instance owns is
-refused at bypassable-with-audit (DEC-014), through `_lib/instance_claims`.
-`--bypass-owner "<reason>"` posts the reason on the issue as an audit comment
-before anything else, and hands it to the moves this run composes, whose own
-guard finds the comment posted. In a project with a topology, a claim whose
-clone no longer holds its seat is no claim, and one that cannot be judged
-refuses (DEC-059 point 9). Before the guard, a clone that took a seat confirms
-it on the seat's state issue, and the landing refuses where it cannot (DEC-059
-point 6).
+The clash guard (DEC-035 point 6) does not refuse the merge, nor the moves after
+it, on an issue another instance owns: the person's authorisation decides the
+merge ([project-management:DEC-093-landing-anywhere-without-ci] point 1). Each
+move after the merge names the PR with move-issue's `--for-merge`, which keeps it
+outside move-issue's guard too. A run `land-work` composes (`run(...,
+pinned_head=…)` or `merged_only=True`) is outside the guard whole, its move ahead
+of the merge included. The guard stays on what else a run of its own posts, where
+this clone set an instance id or holds a seat of a topology: a run that posts a
+bypass's audit comment (`--bypass`, `--bypass-ci`, `--bypass-reviewer`,
+`--bypass-clash`) on an issue another instance owns is refused at
+bypassable-with-audit (DEC-014), through `_lib/instance_claims`, before anything
+is posted, and so is its move ahead of the merge (#1162), by move-issue's own
+guard. `--bypass-owner "<reason>"` posts the reason on the issue as an audit
+comment, and hands it to that move, whose guard finds the comment posted. In a
+project with a topology, a claim whose clone no longer holds its seat is no
+claim, and one that cannot be judged refuses (DEC-059 point 9). Before the
+guard, a clone that took a seat confirms it on the seat's state issue, and the
+landing refuses where it cannot (DEC-059 point 6).
+
+The merge comment (DEC-093 point 1): where this clone takes part in instance
+ownership and another instance owns the issue, as read before the merge, the
+run posts on the issue, after the moves and closes, a comment that names that
+owner and the seat this clone holds, or that it holds none, never a path on its
+machine. It is keyed, so a run that completes the merge posts it once. One that
+cannot be posted is a warning, and changes how the run ended in nothing.
 
 Authorisation (#1760): the merge is the person's to authorise
 ([project-management:DEC-006-state-machine-and-cascade],
@@ -681,10 +696,12 @@ def run(
         default=None,
         metavar="REASON",
         help=(
-            "Bypass the clash guard, which refuses to land an issue another "
-            "instance owns (bypassable-with-audit per DEC-014, DEC-035 point 6): "
-            "the reason is posted on the issue as an audit comment before anything "
-            "else. Independent of --bypass and --bypass-ci."
+            "Bypass the clash guard on an issue another instance owns "
+            "(bypassable-with-audit per DEC-014, DEC-035 point 6). The guard leaves "
+            "the merge and the moves after it alone (DEC-093 point 1), and refuses a "
+            "run that posts another bypass's audit comment, and the move ahead of the "
+            "merge: the reason is posted on the issue as an audit comment first. "
+            "Independent of --bypass and --bypass-ci."
         ),
     )
     parser.add_argument(
@@ -818,10 +835,14 @@ def run(
         return _ended(REFUSED, 1, reason="the foreign-repository guard refused (see above)")
     confirmed = session_guard.confirmed(guard)
 
-    # The clash guard (DEC-035 point 6), before anything is posted or merged:
-    # landing an issue another instance owns is refused, unless a bypass posts
-    # its reason. The moves this run composes are handed the same reason. A seat
-    # is confirmed on its state issue first (DEC-059 point 6).
+    # The clash guard (DEC-035 point 6), before anything is posted or merged. The
+    # merge and the moves after it are outside it, since the person's authorisation
+    # decides the merge, and so is every step of a run land-work composes (DEC-093
+    # point 1). It stays on what else this run posts, a bypass's audit comment, and
+    # refuses it on an issue another instance owns unless a bypass of the guard
+    # posts its reason. The move ahead of the merge outside land-work is guarded by
+    # move-issue, handed the same reason. A seat is confirmed on its state issue
+    # first (DEC-059 point 6).
     try:
         clone = instance_claims.this_clone(
             capability_root,
@@ -835,7 +856,7 @@ def run(
         return _ended(
             REFUSED, 1, f"[refused] done-work #{args.issue_number}: {exc} Nothing was written."
         )
-    if clone is not None:
+    if clone is not None and not composed and _posts_a_bypass(args):
         owner_guard = instance_claims.guard(
             args.issue_number,
             clone,
@@ -848,6 +869,9 @@ def run(
         if owner_guard.refused:
             return _ended(REFUSED, 1, owner_guard.line)
         instance_claims.say_guard(owner_guard)
+    # Whose the issue is, where another instance owns it: the merge comment names
+    # the clone that landed it (DEC-093 point 1). A dry run reads nothing for it.
+    landed = None if clone is None or args.dry_run else _owned_elsewhere(args, clone, config)
 
     # The issue's local branch (#1608): of several, the one with its open PR. A
     # composing verb hands its reading on. With several and none open, the run
@@ -914,6 +938,7 @@ def run(
                 yaml_loader=yaml_loader,
                 config=config,
                 confirmed=confirmed,
+                landed=landed,
             )
         if composed and issue_merges.problem:
             return _ended(
@@ -1418,6 +1443,9 @@ def run(
             lead_in.to_state,
             args.capability_root,
             confirmed=confirmed,
+            # Under land-work the whole run is outside the clash guard; on its own
+            # the move ahead of the merge stays under it (DEC-093 point 1).
+            for_merge=pr_number if composed else None,
             **_owner_bypass(args),
         )
         if lead_in_rc != 0:
@@ -1466,6 +1494,7 @@ def run(
         config=config,
         confirmed=confirmed,
         went_ahead=builds.points,
+        landed=landed,
     )
 
 
@@ -1480,9 +1509,11 @@ def _after_merge(
     config: dict,
     confirmed: bool,
     went_ahead: tuple[str, ...] = (),
+    landed: _Landed | None = None,
 ) -> DoneWorkRun:
     """Everything that follows the merge: issue N to Done, each issue the
-    merge closed closed and cascaded, then the best-effort branch cleanup.
+    merge closed closed and cascaded, the merge comment where another instance
+    owned issue N (`landed`), then the best-effort branch cleanup.
 
     The merge is durable by now, so nothing here rolls it back: a failed step
     warns with the command that finishes it, and the run ends after the
@@ -1507,13 +1538,14 @@ def _after_merge(
     # ahead of this call would strand the pm state at Review (#878). The merged
     # PR is named, so the move is journaled with the reason close-issue gives the
     # other issues it closed (#1296).
+    # The move is the merge's, so it is outside the clash guard (DEC-093 point 1).
     move_rc = _invoke_move_issue(
         args.issue_number,
         "done",
         args.capability_root,
         confirmed=confirmed,
         merged_pr=pr_number,
-        **_owner_bypass(args),
+        for_merge=pr_number,
     )
     if move_rc != 0:
         owed = (
@@ -1548,6 +1580,19 @@ def _after_merge(
             print(warning, file=sys.stderr)
             owed = owed or warning
             close_failed = True
+
+    # The issue another instance owned says who landed it, since the clash guard did
+    # not refuse the merge (DEC-093 point 1). A comment that cannot be posted is a
+    # warning: the merge and the moves stand, and nothing waits on it.
+    if landed is not None and not instance_claims.post_merge_comment(
+        args.issue_number, pr_number, landed.owner, landed.clone, config
+    ):
+        print(
+            f"[warn] ownership: the merge comment on #{args.issue_number}, naming "
+            f"{instance_claims.landed_from(landed.clone)} as the one that landed it, could "
+            "not be posted.",
+            file=sys.stderr,
+        )
 
     # Branch cleanup — never fatal, after the steps above. The head branch on
     # GitHub is the backbone's to delete, only while its tip is the head that
@@ -1849,6 +1894,7 @@ def _complete_merged_pr(
     yaml_loader: YAML,
     config: dict,
     confirmed: bool,
+    landed: _Landed | None = None,
 ) -> DoneWorkRun:
     """What follows the merge, for a PR already merged (#1011).
 
@@ -1926,12 +1972,14 @@ def _complete_merged_pr(
         if reply not in ("y", "yes"):
             return _ended(DECLINED, 0, "aborted.")
     if lead_in is not None:
+        # After the merge, the move is the merge's, outside the clash guard (DEC-093
+        # point 1).
         lead_in_rc = _invoke_move_issue(
             issue_number,
             lead_in.to_state,
             args.capability_root,
             confirmed=confirmed,
-            **_owner_bypass(args),
+            for_merge=pr_number,
         )
         if lead_in_rc != 0:
             # The move ahead of the move to Done: that move is owed, as
@@ -1952,6 +2000,7 @@ def _complete_merged_pr(
         merged_head=str(merged_pr.get("headRefOid") or ""),
         config=config,
         confirmed=confirmed,
+        landed=landed,
     )
 
 
@@ -3994,6 +4043,37 @@ def _issue_list(numbers) -> str:
     return ", ".join(f"#{n}" for n in numbers)
 
 
+def _posts_a_bypass(args: argparse.Namespace) -> bool:
+    """Whether this run posts a bypass's audit comment: a write that is neither the
+    merge nor a move after it, so the clash guard stays on it (DEC-093 point 1)."""
+    return bool(args.bypass or args.bypass_ci or args.bypass_reviewer or args.bypass_clash)
+
+
+@dataclass(frozen=True)
+class _Landed:
+    """The clone that lands an issue another instance owns, and that owner as a line
+    names it: what the merge comment says (DEC-093 point 1)."""
+
+    clone: instance_claims.Clone
+    owner: str
+
+
+def _owned_elsewhere(
+    args: argparse.Namespace, clone: instance_claims.Clone, config: dict
+) -> _Landed | None:
+    """Whose the issue is, read before the merge, where another instance owns it;
+    None where none does, or where it cannot be told, which a note says."""
+    found = instance_claims.owned_elsewhere(args.issue_number, clone, config)
+    if found.unread:
+        print(
+            f"[note] ownership: {found.unread}, so whose it is cannot be told, and a merge "
+            "posts no comment naming who landed it.",
+            file=sys.stderr,
+        )
+        return None
+    return _Landed(clone, found.owner) if found.owner else None
+
+
 def _owner_bypass(args: argparse.Namespace) -> dict[str, str]:
     """The reason this run's clash guard was bypassed with, for a move it
     composes, where one was given (DEC-035 point 6)."""
@@ -4009,16 +4089,21 @@ def _invoke_move_issue(
     confirmed: bool,
     merged_pr: int | None = None,
     bypass_owner: str | None = None,
+    for_merge: int | None = None,
 ) -> int:
     """Move the issue to `target` through move-issue. `merged_pr` names the
     merged PR a move to done follows, so its journal entry carries the reason
     close-issue gives every other issue that PR closed. `bypass_owner` is the
     reason this run's clash guard was bypassed with: move-issue's guard finds
-    its audit comment posted, and posts none of its own."""
+    its audit comment posted, and posts none of its own. `for_merge` names the PR
+    a move outside the clash guard lands: one after the merge, or one before it
+    under land-work (DEC-093 point 1)."""
     argv = [str(issue_number), "--to", target]
     if merged_pr is not None:
         argv += ["--merged-pr", str(merged_pr)]
-    if bypass_owner:
+    if for_merge is not None:
+        argv += ["--for-merge", str(for_merge)]
+    elif bypass_owner:
         argv += ["--bypass-owner", bypass_owner]
     return _run_sibling("move-issue.py", argv, capability_root_arg, confirmed=confirmed)
 
