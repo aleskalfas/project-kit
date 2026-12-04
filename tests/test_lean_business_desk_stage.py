@@ -3,9 +3,9 @@ places a variant, and the gates on its moves into desirable, viable, feasible, s
 shelved, each asked in this process of a copy of the fixture idea with one thing changed. The
 fixture's `direct` variant has a yes on all three steps, none stale, and is shortlisted.
 
-Each gate's script hands the variant its subject names to `positions.desk_gate`, with its
-judgement: `passing` on its step, `shortlisting`, or `shelving`. So each test asks that pair,
-as the script does. A gate refuses with what the files show, and gives no answer
+Each gate's script hands the variant its subject names to `desk_stage_positions.desk_gate`,
+with its judgement: `passing` on its step, `shortlisting`, or `shelving`. So each test asks
+that pair, as the script does. A gate refuses with what the files show, and gives no answer
 (`Unreadable`) where they cannot tell; the engine reads no answer as indeterminate."""
 
 from __future__ import annotations
@@ -22,7 +22,9 @@ from ruamel.yaml import YAML
 
 from tests.in_process import load
 
-(positions, gates) = load("lean-business", "positions", "gates")
+(positions, desk_stage_positions, position_answers, gates) = load(
+    "lean-business", "positions", "desk_stage_positions", "position_answers", "gates"
+)
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures/lean-business/.repo"
 
@@ -122,20 +124,22 @@ def editing(rel: str, *changes: Change) -> Callable[[Path], None]:
 
 def stage(root: Path) -> Any:
     """Where the variant stands, as `desk_stage_detect.py` answers."""
-    return positions.desk_stage_of(root, SUBJECT)
+    return desk_stage_positions.desk_stage_of(root, SUBJECT)
 
 
 def _passing(step: str) -> Gate:
-    return positions.desk_gate(lambda variant: positions.passing(variant, step))
+    return desk_stage_positions.desk_gate(
+        lambda variant: desk_stage_positions.passing(variant, step)
+    )
 
 
 PASS_DESIRABILITY = _passing("desirability")
 PASS_VIABILITY = _passing("viability")
 PASS_FEASIBILITY = _passing("feasibility")
 #: The gate on `shortlist`, from feasible and from shortlisted itself.
-SHORTLIST = positions.desk_gate(positions.shortlisting)
+SHORTLIST = desk_stage_positions.desk_gate(desk_stage_positions.shortlisting)
 #: The gate on `shelve`, from each state it leaves.
-SHELVE = positions.desk_gate(positions.shelving)
+SHELVE = desk_stage_positions.desk_gate(desk_stage_positions.shelving)
 
 
 def ask(gate: Gate, root: Path) -> Any:
@@ -595,22 +599,27 @@ def test_the_engine_reads_one_json_object_or_no_answer(
     root = project(tmp_path)
     monkeypatch.chdir(root)
     argv = [SUBJECT, "--json"]
-    assert positions.answer_detection(argv, "detect", "", positions.desk_stage_of) == 0
+    assert (
+        position_answers.answer_detection(argv, "detect", "", desk_stage_positions.desk_stage_of)
+        == 0
+    )
     assert json.loads(capsys.readouterr().out) == {
         "state": "shortlisted",
         "reason": "the person shortlisted the variant on 2026-10-08, which outranks its verdicts",
     }
-    assert positions.answer_gate(argv, "shelve", "", SHELVE) == 0
+    assert position_answers.answer_gate(argv, "shelve", "", SHELVE) == 0
     answer = json.loads(capsys.readouterr().out)
     assert answer["result"] is True
     unread_canvas(root)
-    assert positions.answer_gate(argv, "shelve", "", SHELVE) == positions.NO_ANSWER
+    assert position_answers.answer_gate(argv, "shelve", "", SHELVE) == positions.NO_ANSWER
     said = capsys.readouterr()
     assert said.out == ""
     assert said.err.startswith(f"shelve: the canvas at `{DIRECT}` cannot be read")
     no_variant = ["meal-plan", "--json"]
     assert (
-        positions.answer_detection(no_variant, "detect", "", positions.desk_stage_of)
+        position_answers.answer_detection(
+            no_variant, "detect", "", desk_stage_positions.desk_stage_of
+        )
         == positions.NO_ANSWER
     )
     assert "`meal-plan` is no variant's id" in capsys.readouterr().err

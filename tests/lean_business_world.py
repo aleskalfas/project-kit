@@ -7,10 +7,12 @@ that answers in this process.
   Every `pkit` call of the capability's goes to the in-process `pkit` (`route_pkit`).
 - **The engine** (`InProcessEngine`). The engine itself runs each predicate in a process of
   its own, which reads the real day. This one asks the same predicates in this process, on
-  the test's day: each state's detection through `positions`, and each gate through its
-  script's `judge`. It keeps each move it took (`moves`), as the engine's journal
-  would, and each operation asked of it (`asked`). A test may make it refuse the move after
-  the write (`refuse_move`), as the engine refuses one whose gate the write left closed.
+  the test's day: each state's detection through its process's module
+  (`desk_stage_positions`, `cycle_positions`, `experiment_positions`), and each gate
+  through its script's `judge`. It keeps each move it took (`moves`), as the engine's
+  journal would, and each operation asked of it (`asked`). A test may make it refuse the
+  move after the write (`refuse_move`), as the engine refuses one whose gate the write left
+  closed.
 - **A run** (`World.run`): a command run through its parser, in a context on the world's
   day, with a person at a terminal or not and their answers, and git's user. It returns
   the exit code, what the command printed, and each question it asked.
@@ -51,10 +53,13 @@ LIB_NAMES = (
     "acting",
     "backbone",
     "briefing",
+    "cycle_positions",
     "cycles",
+    "desk_stage_positions",
     "editing",
     "engine",
     "estimates",
+    "experiment_positions",
     "fingerprint",
     "grid",
     "naming",
@@ -121,6 +126,9 @@ acting = LIB["acting"]
 backbone = LIB["backbone"]
 engine = LIB["engine"]
 positions = LIB["positions"]
+desk_stage_positions = LIB["desk_stage_positions"]
+cycle_positions = LIB["cycle_positions"]
+experiment_positions = LIB["experiment_positions"]
 
 
 # --- the project ------------------------------------------------------------------------------
@@ -171,9 +179,9 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 #: How each process places a subject, as its detection predicate answers.
 DETECT: dict[str, Callable[[Path, str, date], Any]] = {
-    "desk-stage": lambda root, subject, _on: positions.desk_stage_of(root, subject),
-    "cycle-lifecycle": positions.cycle_lifecycle_of,
-    "experiment-lifecycle": positions.experiment_lifecycle_of,
+    "desk-stage": lambda root, subject, _on: desk_stage_positions.desk_stage_of(root, subject),
+    "cycle-lifecycle": cycle_positions.cycle_lifecycle_of,
+    "experiment-lifecycle": experiment_positions.experiment_lifecycle_of,
 }
 
 

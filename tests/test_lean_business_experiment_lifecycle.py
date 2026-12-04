@@ -33,6 +33,7 @@ from tests.in_process import load
 
 (
     positions,
+    position_answers,
     fingerprint,
     detect,
     declare_declared,
@@ -46,6 +47,7 @@ from tests.in_process import load
 ) = load(
     "lean-business",
     "positions",
+    "position_answers",
     "fingerprint",
     "experiment_lifecycle_detect.py",
     "experiment_lifecycle_gate_drafted_declared_declare.py",
@@ -1431,17 +1433,22 @@ def test_the_engine_reads_one_json_object_or_no_answer(
     root = scene(tmp_path, *UNDECIDED)
     monkeypatch.chdir(root)
     argv = [SUBJECT, "--json"]
-    classify = positions.as_of(detect.classify, DECIDED_ON)
-    assert positions.answer_detection(argv, "detect", "", classify) == 0
+    classify = position_answers.as_of(detect.classify, DECIDED_ON)
+    assert position_answers.answer_detection(argv, "detect", "", classify) == 0
     assert json.loads(capsys.readouterr().out) == {
         "state": "due",
         "reason": due_reason(DECIDED_ON),
     }
-    assert positions.answer_gate(argv, "come-due", "", positions.as_of(COME_DUE, DECIDED_ON)) == 0
+    assert (
+        position_answers.answer_gate(
+            argv, "come-due", "", position_answers.as_of(COME_DUE, DECIDED_ON)
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["result"] is True
     unread(INTERVIEWS)(root)
-    gate = positions.as_of(COME_DUE, DECIDED_ON)
-    assert positions.answer_gate(argv, "come-due", "", gate) == positions.NO_ANSWER
+    gate = position_answers.as_of(COME_DUE, DECIDED_ON)
+    assert position_answers.answer_gate(argv, "come-due", "", gate) == positions.NO_ANSWER
     said = capsys.readouterr()
     assert said.out == ""
     assert said.err.startswith(f"come-due: the experiment's file at `{INTERVIEWS}` cannot be read")

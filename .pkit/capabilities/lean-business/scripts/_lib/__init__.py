@@ -30,9 +30,14 @@ module, so the check, the process's detections, the commands and the status neve
   DEC-003 point 8);
 - `checks` and `findings`: the capability's check, a member of validation, and the findings
   it gives, each with its severity and its label (point 14);
-- `positions`: where each subject of the capability's processes stands, read from its files
-  whenever a process predicate asks, and what the predicates answer the engine (DEC-003
-  points 1 to 4 and 7).
+- `positions`: what the capability's processes share where a subject's position is worked
+  out: their states, a position and a gate's answer, and an idea's files read (DEC-003
+  points 1 to 4 and 7);
+- `desk_stage_positions`, `cycle_positions` and `experiment_positions`: where a variant, a
+  cycle and an experiment stand, read from their files whenever a process predicate asks,
+  and the gates of their moves, each process in its own module (DEC-003 points 1 to 4
+  and 7);
+- `position_answers`: what the predicates answer the engine (DEC-003 point 1).
 
 What the commands write and read through (DEC-001 point 3; DEC-003 point 5):
 

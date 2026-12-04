@@ -27,6 +27,7 @@ from tests.in_process import load
 
 (
     positions,
+    position_answers,
     detect,
     start,
     end,
@@ -38,6 +39,7 @@ from tests.in_process import load
 ) = load(
     "lean-business",
     "positions",
+    "position_answers",
     "cycle_lifecycle_detect.py",
     "cycle_lifecycle_gate_planned_running_start.py",
     "cycle_lifecycle_gate_running_in_review_end.py",
@@ -576,16 +578,19 @@ def test_the_engine_reads_one_json_object_or_no_answer(
     monkeypatch.chdir(root)
     argv = [SUBJECT, "--json"]
     on = LAST_DAY + ONE_DAY
-    classify = positions.as_of(detect.classify, on)
-    assert positions.answer_detection(argv, "detect", "", classify) == 0
+    classify = position_answers.as_of(detect.classify, on)
+    assert position_answers.answer_detection(argv, "detect", "", classify) == 0
     assert json.loads(capsys.readouterr().out) == {
         "state": "in-review",
         "reason": in_review_reason(on),
     }
-    assert positions.answer_gate(argv, "end", "", positions.as_of(END, on)) == 0
+    assert position_answers.answer_gate(argv, "end", "", position_answers.as_of(END, on)) == 0
     assert json.loads(capsys.readouterr().out)["result"] is True
     unread_cycle(root)
-    assert positions.answer_gate(argv, "end", "", positions.as_of(END, on)) == positions.NO_ANSWER
+    assert (
+        position_answers.answer_gate(argv, "end", "", position_answers.as_of(END, on))
+        == positions.NO_ANSWER
+    )
     said = capsys.readouterr()
     assert said.out == ""
     assert said.err.startswith(f"end: the cycle's file at `{CYCLE}` cannot be read")
