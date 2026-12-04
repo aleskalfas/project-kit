@@ -9,6 +9,10 @@ The reach is read from the source, module by module: what a script imports, from
 `_lib` or by name of a sibling script it loads by file, and what each of those
 imports in turn. An import inside a function counts as well as one at the top, so
 the reach errs toward more: a function that may run needs what it imports.
+
+A sibling script a script starts in a child under its own interpreter,
+`sys.executable`, is in the reach too: the child runs where only the starting
+script's header was installed, so that header lists what the child imports (#3794).
 """
 
 from __future__ import annotations
@@ -16,7 +20,9 @@ from __future__ import annotations
 import ast
 import functools
 import importlib.metadata
+import os
 import re
+import subprocess
 import sys
 import tomllib
 from collections.abc import Iterator
@@ -92,12 +98,23 @@ class Folder:
                 yield node.module
                 yield from (f"{node.module}.{alias.name}" for alias in node.names)
 
-    def loaded_scripts(self, path: Path) -> Iterator[Path]:
-        """Each sibling script `path` loads by file into its own process, which it does by
-        `spec_from_file_location` with the script's file name as a string."""
+    def run_scripts(self, path: Path) -> Iterator[Path]:
+        """Each sibling script `path` runs under its own interpreter, naming the script's
+        file name as a string: loaded by file into its own process, by
+        `spec_from_file_location`, or started in a child by `sys.executable`."""
         tree = _tree(path)
-        names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
-        if "spec_from_file_location" not in names:
+        loads = any(
+            isinstance(node, ast.Attribute) and node.attr == "spec_from_file_location"
+            for node in ast.walk(tree)
+        )
+        starts = any(
+            isinstance(node, ast.Attribute)
+            and node.attr == "executable"
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "sys"
+            for node in ast.walk(tree)
+        )
+        if not (loads or starts):
             return
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -114,7 +131,7 @@ class Folder:
             if path in seen:
                 continue
             seen.add(path)
-            todo.extend(self.loaded_scripts(path))
+            todo.extend(self.run_scripts(path))
             for dotted in self.imports(path):
                 module = self.library_module(dotted)
                 top = dotted.partition(".")[0]
@@ -177,3 +194,140 @@ def test_a_library_a_shared_module_needs_is_found_through_each_way_it_is_reached
     assert undeclared(folder, folder.scripts["direct.py"]) == {"pathspec": {"_lib/check.py"}}
     assert undeclared(folder, folder.scripts["lands.py"]) == {"pathspec": {"_lib/check.py"}}
     assert undeclared(folder, folder.scripts["declares.py"]) == {}
+
+
+def test_a_script_started_in_a_child_under_the_same_interpreter_is_in_the_reach(
+    tmp_path: Path,
+) -> None:
+    """A sibling started by `sys.executable`, from the script itself or from a library
+    module it imports, needs its libraries from the starting script's header (#3794)."""
+    start = "import subprocess, sys\nsubprocess.run([sys.executable, 'moves.py'])\n"
+    _write(tmp_path / LIBRARY / "__init__.py", "")
+    _write(tmp_path / LIBRARY / "composed.py", "def move():\n    " + start.replace("\n", "\n    "))
+    _write(tmp_path / "moves.py", _header("pathspec>=0.12") + "import pathspec\n")
+    _write(tmp_path / "starts.py", _header("ruamel.yaml>=0.18") + start)
+    _write(tmp_path / "composes.py", _header("ruamel.yaml>=0.18") + "from _lib import composed\n")
+    _write(tmp_path / "covers.py", _header("ruamel.yaml>=0.18", "pathspec>=0.12") + start)
+    folder = Folder(tmp_path)
+
+    assert undeclared(folder, folder.scripts["starts.py"]) == {"pathspec": {"moves.py"}}
+    assert undeclared(folder, folder.scripts["composes.py"]) == {"pathspec": {"moves.py"}}
+    assert undeclared(folder, folder.scripts["covers.py"]) == {}
+
+
+# --- the real path: a sibling started where only the caller's header is installed ---
+
+#: Put first on a child's path, it lets the child import, of the distributions installed
+#: here, only those named in `PM_TEST_DISTRIBUTIONS`, as `uv run --script` installs only
+#: those the header lists and what they require. Every process started under it inherits it.
+_ONLY_DECLARED = """\
+import importlib.abc
+import importlib.metadata
+import os
+import re
+import sys
+
+
+def _normalised(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+_ALLOWED = set(os.environ["PM_TEST_DISTRIBUTIONS"].split())
+_PROVIDERS = importlib.metadata.packages_distributions()
+
+
+class _OnlyDeclared(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if "." in name:
+            return None
+        providers = {_normalised(each) for each in _PROVIDERS.get(name, [])}
+        if providers and not providers & _ALLOWED:
+            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+        return None
+
+
+sys.meta_path.insert(0, _OnlyDeclared())
+"""
+
+#: Load the caller by file, as `uv run --script` runs it, and call the function that
+#: starts its sibling, at a capability root that does not exist. The sibling, once it
+#: has imported everything it needs, refuses the root and exits 2.
+_CALL = """\
+import importlib.util
+import sys
+from pathlib import Path
+
+scripts, caller, absent = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+sys.path.insert(0, str(scripts))
+spec = importlib.util.spec_from_file_location("caller", scripts / caller)
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+sys.exit({call})
+"""
+
+_STARTS = {
+    "promote-issue.py": "module._invoke_move_issue(42, 'backlog', 'a reason', absent, False)",
+    "close-issue.py": (
+        "module.composed_move.invoke_move_issue("
+        "42, 'done', capability_root_arg=absent, allow_foreign_repo=False)"
+    ),
+    "close-milestone.py": (
+        "module._run_edit_issue("
+        "42, 8, 'a reason', capability_root=absent, allow_foreign_repo=False)"
+    ),
+}
+
+
+def _with_requirements(distributions: set[str]) -> set[str]:
+    """`distributions` and every distribution they require, as installed here; a
+    requirement only an extra asks for is left out."""
+    found, todo = set[str](), list(distributions)
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        found.add(name)
+        try:
+            requires = importlib.metadata.requires(name) or []
+        except importlib.metadata.PackageNotFoundError:
+            continue
+        for requirement in requires:
+            matched = _NAME.match(requirement)
+            if matched and "extra" not in requirement.partition(";")[2]:
+                todo.append(_normalised(matched[0]))
+    return found
+
+
+@pytest.mark.process(
+    "the sibling is started in a child under the caller's interpreter, which sees only "
+    "the distributions the caller's header lists"
+)
+@pytest.mark.parametrize("caller", sorted(_STARTS), ids=str)
+def test_a_caller_starts_its_sibling_where_only_its_own_header_is_installed(
+    caller: str, tmp_path: Path
+) -> None:
+    """promote-issue and close-issue start move-issue, and close-milestone starts
+    edit-issue, under their own interpreter. The sibling gets past its imports and
+    reaches its own first refusal, with no module missing (#3794)."""
+    site = tmp_path / "site"
+    _write(site / "sitecustomize.py", _ONLY_DECLARED)
+    environment = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(filter(None, [str(site), os.environ.get("PYTHONPATH")])),
+        "PM_TEST_DISTRIBUTIONS": " ".join(sorted(_with_requirements(declared(PM.scripts[caller])))),
+    }
+    code = _CALL.format(call=_STARTS[caller])
+
+    run = subprocess.run(
+        [sys.executable, "-c", code, str(SCRIPTS_DIR), caller, str(tmp_path / "absent")],
+        capture_output=True,
+        text=True,
+        env=environment,
+        cwd=tmp_path,
+        check=False,
+    )
+
+    assert "No module named" not in run.stderr, run.stderr
+    assert "error: project-management capability not found." in run.stderr, run.stderr
+    assert run.returncode == 2, run.stderr
