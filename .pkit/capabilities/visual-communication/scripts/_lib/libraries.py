@@ -288,7 +288,9 @@ class Held:
     (`file_fault`). A version folder that lies at no place, such as one of the earlier
     layout, `<name>/<version>/`, is read by no command, and named in a finding
     (`unplaced`); so is a library that lies at two places, read at the first alone, and a
-    place whose versions name libraries none of which is its owner's name."""
+    place whose versions name libraries none of which is its owner's name. The libraries the
+    versions at each place name are kept (`named_at`), and so is every file of the library
+    folder (`every_file`), for the check of the layout (`library_folder`)."""
 
     def __init__(
         self,
@@ -313,6 +315,9 @@ class Held:
         self.twice: dict[str, list[places.Place]] = {}
         #: Each version folder whose library no file names, relative to the project root.
         self.unnamed: list[str] = []
+        #: The libraries the versions at each place name, in name order: more than one is a
+        #: second library of one kind in an owner (DEC-084 point 1).
+        self.named_at: dict[places.Place, list[str]] = {}
         prefix = f"{location}/{FOLDER}/"
         self._files = (walked_files if walked else listed_files)(root, f"{location}/{FOLDER}")
         at_places: dict[places.Place, list[tuple[Version, str | None]]] = {}
@@ -334,7 +339,9 @@ class Held:
             name = _name_in(root / folder)
             at_places.setdefault(lies.place, []).append((version, name))
         for place in sorted(at_places):
-            name = _library_at(place, {name for _, name in at_places[place] if name})
+            given = {name for _, name in at_places[place] if name}
+            self.named_at[place] = sorted(given)
+            name = _library_at(place, given)
             for version, _ in at_places[place]:
                 folder = places.version_path(location, place, version)
                 if name is None:
@@ -361,6 +368,12 @@ class Held:
             except ValueError:
                 continue
             self.unplaced[folder] = _label_in(root / folder)
+
+    @property
+    def every_file(self) -> list[str]:
+        """Every file of the library folder, relative to the project root, as the location
+        lists them, in path order."""
+        return list(self._files)
 
     @property
     def list_path(self) -> str:
@@ -648,12 +661,17 @@ class Held:
     def unplaced_findings(self) -> list[Finding]:
         """What the location holds that no command reads, since it lies at no library's place
         (DEC-084 point 1): a version folder of the earlier layout or of none, which asks the
-        project for attention, as a folder the migration leaves does (point 7); a library
-        that lies at a second place; and a version folder whose library no file names. Each
-        command that reads the libraries names them, so a person learns why a version they
-        see is not drawn."""
+        project for attention, as a folder the migration leaves does (point 7), and is
+        `library-both` where its library's place holds that version too (`both_places`); a
+        library that lies at a second place; and a version folder whose library no file
+        names. Each command that reads the libraries names them, so a person learns why a
+        version they see is not drawn."""
         found = []
         for folder, label in self.unplaced.items():
+            both = self._held_too(label)
+            if both is not None:
+                found.append(both_places(folder, *both))
+                continue
             named = f", {label[0]}@{label[1]}," if label is not None else ""
             found.append(
                 Finding(
@@ -693,6 +711,21 @@ class Held:
             )
         return found
 
+    def _held_too(self, label: tuple[str, str] | None) -> tuple[str, str, str] | None:
+        """For a version folder at no place that the library and version `label` names, where
+        the location holds that version at the library's place too: the library, the version
+        and its place; else None."""
+        if label is None:
+            return None
+        name, text = label
+        try:
+            version = Version.parse(text)
+        except ValueError:
+            return None
+        if version not in self.folders.get(name, {}):
+            return None
+        return name, text, str(self.places[name])
+
     def _places_listed(self, listed: Mapping[str, Any]) -> list[Finding]:
         """Each library the list gives a place, which only the record of releases of a
         library the capability ships names: the folders give a library's place in a
@@ -710,6 +743,21 @@ class Held:
             for name, library in listed.items()
             if isinstance(library, Mapping) and "place" in library
         ]
+
+
+def both_places(folder: str, name: str, version: str, place: str) -> Finding:
+    """A version found both at no place, at `folder`, and at its library's place, as a run of
+    the migration leaves one it would move onto a version already there (DEC-084 point 7):
+    it asks the project for attention, since only a person tells which to keep."""
+    return Finding(
+        "library-both",
+        ATTENTION,
+        f"{name}@{version} lies both at `{folder}`, which no command reads, and at its "
+        f"library's place `{place}` (`{name}`), which the commands read",
+        file=folder,
+        fix=f"keep the version at `{place}` once it holds what you mean, and take `{folder}` out",
+        who=PROJECT,
+    )
 
 
 def unplaced_said(held: Held) -> list[str]:
