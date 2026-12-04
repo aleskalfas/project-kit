@@ -762,7 +762,7 @@ Each version is a folder at its library's place, `libraries/<place>/<version>/`,
 - **It leaves a folder where it lies, and says why,** where it cannot place it, such as: a project's library whose name is a reserved word, and every brand built on it; a brand whose versions name different bases, or whose base the location lacks; a shipped library the installed capability no longer ships; and a version found both at the top and at its place.
 - **A run cut short finishes on the next,** and a second run changes nothing.
 
-What a run leaves asks the project for attention in the check: a folder it could not place, `library-unplaced`; a version found both at the top and at its place, `library-both`; and a top folder it emptied, `library-emptied`.
+The check names what a run leaves for a person's attention, as DEC-084 point 7 decides ([Libraries and locks](checks.md#libraries-and-locks)).
 
 ### The list, `libraries.yaml`
 
