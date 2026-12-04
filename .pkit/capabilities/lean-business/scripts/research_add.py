@@ -185,7 +185,7 @@ def _save(
     try:
         acting.content(ctx, files, f"Saved the research note `{note_id}`, at `{note_rel}`.")
     except Refused:
-        _put_back(evidence, before)
+        writes.write_whole(evidence, before)
         raise
     return True
 
@@ -276,18 +276,6 @@ def _add_records(root: Path, folder: str, document: research.Document) -> None:
     if done.returncode != 0:
         said = (str(done.stderr or "") or str(done.stdout or "")).strip()
         raise Refused(f"the evidence capability's add refused the records: {said}")
-
-
-def _put_back(path: Path, before: bytes) -> None:
-    """Put the file `path` back as `before`, whole, as a write would."""
-    handle, staged = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(handle, "wb") as out:
-            out.write(before)
-        os.replace(staged, path)
-    except BaseException:
-        Path(staged).unlink(missing_ok=True)
-        raise
 
 
 @contextlib.contextmanager

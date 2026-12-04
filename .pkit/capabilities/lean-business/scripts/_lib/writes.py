@@ -361,7 +361,7 @@ class Undo:
                 if before is None:
                     path.unlink(missing_ok=True)
                 else:
-                    _write(path, before)
+                    write_whole(path, before)
             except OSError:
                 left.append(path.relative_to(self.root).as_posix())
         for folder in reversed(self.made):
@@ -401,7 +401,7 @@ def commit(root: Path, written: Mapping[str, str | None]) -> Undo:
                 continue
             _make_folders(root, path.parent, undo)
             undo.saved.append((path, before))
-            _write(path, text.encode("utf-8"))
+            write_whole(path, text.encode("utf-8"))
     except OSError as exc:
         left = undo()
         unrestored = f"; these could not be put back: {', '.join(left)}" if left else ""
@@ -438,7 +438,7 @@ def _make_folders(root: Path, folder: Path, undo: Undo) -> None:
         undo.made.append(each)
 
 
-def _write(path: Path, data: bytes) -> None:
+def write_whole(path: Path, data: bytes) -> None:
     """Write `data` to `path` whole: to a file beside it first, then moved into place."""
     handle, staged = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
