@@ -35,6 +35,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/review-work.py
         - .pkit/capabilities/project-management/scripts/land-work.py
         - .pkit/capabilities/project-management/scripts/done-work.py
+        - .pkit/capabilities/project-management/scripts/move-issue.py
         - .pkit/capabilities/project-management/scripts/merge-pr.py
         - .pkit/capabilities/project-management/scripts/_lib/pr_review.py
         - .pkit/capabilities/project-management/scripts/_lib/review_mode.py
