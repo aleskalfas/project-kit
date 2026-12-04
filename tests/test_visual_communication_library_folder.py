@@ -328,7 +328,11 @@ def test_a_folder_the_migration_could_not_place_asks_for_attention(tmp_path: Pat
 
 def test_a_version_at_both_places_asks_for_attention(tmp_path: Path) -> None:
     root = laid_out(tmp_path)
-    shutil.copytree(root / TOP / "acme/brand/1.0.0", root / TOP / "acme-brand/1.0.0")
+    shutil.copytree(
+        root / TOP / "acme/brand/1.0.0",
+        root / TOP / "acme-brand/1.0.0",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     listed(root)
     placed(root)
     assert (root / TOP / "acme-brand/1.0.0/library.yaml").is_file()
