@@ -97,7 +97,7 @@ The commands:
   must leave unnamed, or the dot plant without `island`, or the háček plant under the sliver
   (DEC-054 point 4); of the file in a dark key, which no start's first read draws, it prints
   each entry the read as built names of those plants.
-- **deck.** One look of `PIECE` (the showcase deck, `showcase`, by default) through the HTML
+- **deck.** One look of `PIECE` (the pkit deck, `pkit`, by default) through the HTML
   renderer, in each of its keys and its forced palettes, in its source language or each
   `--language`, the reads as built. For each file and palette it prints the spans the read
   tallied, the entries of cut and cover the sliver names, and those the measure would add, each
