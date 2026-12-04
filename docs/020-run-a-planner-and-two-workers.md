@@ -29,6 +29,8 @@ pkit:
       artefact:
         - .pkit/capabilities/project-management/README.md#adopter-setup
         - .pkit/capabilities/project-management/README.md#2-author-the-project-side-config
+        - .pkit/capabilities/project-management/README.md#3-bootstrap
+        - .pkit/capabilities/project-management/README.md#4-verify-with-pre-check
         - .pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats
         - .pkit/capabilities/project-management/README.md#taking-the-next-ready-task--next-task-per-project-managementdec-059-topology-of-seats-point-7
         - .pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8
@@ -199,7 +201,7 @@ workstreams:
   - docs
 ```
 
-Bootstrap creates the labels on GitHub, and `pre-check` checks the setup. Then commit and push to `main`:
+Bootstrap creates the labels on GitHub, and `pre-check` checks the setup ([the reference, "3. Bootstrap"](../.pkit/capabilities/project-management/README.md#3-bootstrap) and ["4. Verify with pre-check"](../.pkit/capabilities/project-management/README.md#4-verify-with-pre-check)). Then commit and push to `main`:
 
 ```sh
 pkit pm bootstrap --yes --waits-checks
@@ -217,7 +219,7 @@ The checks of waits: on, as --waits-checks answers.
 0 fail(s), 5 skip, 16 ok — pre-check passed.
 ```
 
-`--waits-checks` turns on the checks of a Task's waits. A worker then takes only a Task whose waits hold it back nowhere ([the reference, "Taking the next ready Task"](../.pkit/capabilities/project-management/README.md#taking-the-next-ready-task--next-task-per-project-managementdec-059-topology-of-seats-point-7)).
+`--waits-checks` turns on the checks of a Task's waits ([the reference, "3. Bootstrap"](../.pkit/capabilities/project-management/README.md#3-bootstrap)). A worker then takes only a Task whose waits hold it back nowhere ([the reference, "Taking the next ready Task"](../.pkit/capabilities/project-management/README.md#taking-the-next-ready-task--next-task-per-project-managementdec-059-topology-of-seats-point-7)).
 
 ## 3. Declare the seats
 
@@ -240,7 +242,7 @@ seats:
 - **The organizer seat** may release another seat by force, as "Recover a dead worker's seat" below does.
 - **`tolerant`** is the one release mode built. A seat stays taken until it is released.
 
-`create-seats` creates each seat's state issue, and writes its number into the file. `check-topology` checks the file against the default branch:
+`create-seats` creates each seat's state issue, and writes its number into the file. `check-topology` checks the file against the default branch ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)):
 
 ```sh
 git checkout -b chore/seats
@@ -336,7 +338,7 @@ PKIT_AGENT=project-manager PKIT_SESSION_NAME=planner claude -p --agent project-m
 ```
 
 - **`PKIT_AGENT`** names the session's agent definition. A clone takes only a seat whose definition its session follows ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
-- **`PKIT_SESSION_NAME`** names the session that runs the seat's loop. Every reader of the issues sees it, so give the seat's name.
+- **`PKIT_SESSION_NAME`** names the session that runs the seat's loop. Every reader of the issues sees it, so give the seat's name ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
 - **`--output-format json`** ends the run with its session id, its time and its cost ([Claude Code, "Run Claude Code programmatically"](https://code.claude.com/docs/en/headless)). "What a run measures" below adds them up.
 
 In the recorded run, the planner took its seat, had the critic review its slicing, and showed this plan:
