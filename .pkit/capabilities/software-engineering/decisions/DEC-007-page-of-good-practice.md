@@ -8,6 +8,8 @@ nothing-to-carry-out:
   "8": "It guides whoever writes a project's own page, and no artefact the capability ships carries it."
 ---
 
+*Partially superseded by [software-engineering:DEC-009-structure-lines-block].*
+
 **In plain terms:** software-engineering ships one page of good practice, and a capability for a language may ship one for its language. The software-engineer builds to them and the reviewers judge by them where the project's own conventions say nothing. Each agent reads them, when it runs, from the *point of pages*: a list software-engineering keeps of the shipped pages, to which each installed language's capability adds its page ([ADR-113](../../../../tech-docs/architecture/decisions/ADR-113-shipped-conventions-pages.md)). A project drops a page with its reason. Each line says whether a reviewer blocks on it. An established practice enters as an advisory line on its standing, because it is widely established, and any other line on evidence or as a trial. A comment gives only what the code cannot show.
 
 ## Decision

@@ -12,10 +12,11 @@ pkit:
         - .pkit/capabilities/software-engineering/schemas/**
         - .pkit/capabilities/software-engineering/skills/**
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
+        - .pkit/capabilities/software-engineering/good-practice.md
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", "project-management:DEC-089"]
+      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "software-engineering:DEC-007", ADR-113, "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", "project-management:DEC-089"]
       artefact:
         - RS-SWE-001
         - RS-SWE-002
@@ -55,6 +56,7 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 <!-- pkit:contents -->
 - [Installing it](#installing-it)
 - [The conventions corpus](#the-conventions-corpus)
+- [The page of good practice](#the-page-of-good-practice)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
 - [The development process](#the-development-process)
 - [The code-review panel](#the-code-review-panel)
@@ -74,7 +76,7 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
-- **What it writes.** Nothing of the project's configuration. It ships no conventions either, since the corpus is the project's own ("The conventions corpus" below).
+- **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its page of good practice stays in its own folder ("The page of good practice" below).
 
 ## The conventions corpus
 
@@ -87,6 +89,16 @@ The conventions corpus is the project's own coding standards, kept where the pro
 - **Growing.** Each agent reads the corpus when it runs, so a convention added later applies with no new install. A path added to the category applies from the next `pkit sync`.
 - **Owned by the project.** The corpus lives where the project's overlay points, so uninstalling the capability removes none of it ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).
 - **Read by the reviewers too** ("Knowledge split" below).
+
+## The page of good practice
+
+[`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
+
+- **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
+- **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
+  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. The builder may contest such a block, and the person who authorises the merge then decides ([project-management:DEC-091-judged-blocks]). No change adds work to code already doing several jobs.
+  - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
+- **How it reaches the agents.** Through the point of pages, a list of the shipped pages that each agent reads when it runs. That point is not built yet, so no agent reads the page today.
 
 ## The producer: `software-engineer`
 
@@ -159,7 +171,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, subjective structure and optional refactors. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A break of a `[block]` line of a page of good practice, outside its Security section, once the pages reach it. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line, `shell=True` and command injection, misused cryptography, and dependency hygiene. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
@@ -380,7 +392,7 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]` and `[software-engineering:DEC-006-development-process]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]` and `[software-engineering:DEC-007-page-of-good-practice]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 
@@ -388,4 +400,4 @@ Cite a decision of this capability by its filename stem, in its own content and 
 - **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
 - **The reviewer stack** (COR-024). `critic`, `architect` and `convention-compliance-reviewer` check the producer's work, and `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All four ship in the core, with no install of their own.
-- **Conventions content** is out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).
+- **The project's own conventions** are out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).
