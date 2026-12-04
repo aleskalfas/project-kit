@@ -53,7 +53,7 @@ pkit:
         - .pkit/cli/README.md#init
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#workspace-remove-path---dry-run
-        - .pkit/cli/README.md#agents-run-agent---folder-dir----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
         - .pkit/cli/README.md#schemas-validate-path
         - .pkit/cli/README.md#standard-flags
         - .pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy

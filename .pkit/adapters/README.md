@@ -272,8 +272,7 @@ An unconfined request may also hold this key:
 - `seat_permissions`: for a run in a reviewer's clone, an object of two absolute folders.
   - `seat_clone`: the seat's clone, the checkout the review command runs in.
   - `settings_folder`: a folder beside the reviewer's clone that the run does not work in.
-  - The runner reads the allow, ask and deny rules of the settings file the seat's clone keeps in git. It passes them to the harness as the run's settings, and nothing else of that file: no mode, sandbox setting, added folder, hook or server. It writes them in `settings_folder`.
-  - It refuses the run where it cannot read that file, or where `settings_folder` is a link or lies in or around `folder`.
+  - The runner passes as the run's settings only the allow, ask and deny rules of the settings file the seat's clone keeps in git. A seat's clone with no such file gives no rules, and a file the runner cannot read refuses the run. [The Claude Code adapter's README, "The unconfined form"](claude-code/README.md#the-unconfined-form) says in full what that adapter's runner reads, writes and passes, and when it refuses.
   - Where a snapshot of a realized model binds the seat's clone, the runner also registers the hook from the copy. The runner names that snapshot as the hook's bound. Realizing keeps no snapshot yet, so none binds. The runner names none, and the reviewer is held as it would be in the seat's clone.
 
 When the drift command starts a fixer, and in which form, is project-management's ([its README, "Starting the fixers"](../capabilities/project-management/README.md#starting-the-fixers--fix-drift)).
@@ -306,12 +305,13 @@ What else a runner takes from a confined request:
 | `timed-out` | the harness was ended at the limit, as "The limit" below says | `null` |
 | `refused` | the run was refused, with the reason, as the list below says | `null` |
 
-A run is `refused` for one of these reasons. The first four refuse it before it starts:
+A run is `refused` for one of these reasons. The first five refuse it before it starts:
 
 - the harness or the agent is not found
 - the request is one the runner does not run
 - the marker of a run is set
 - the harness cannot confine a confined run
+- in a reviewer's clone, the runner cannot read the seat's settings file (`seat_permissions` above)
 - the harness's start report did not match the run's settings
 
 What the answer's three texts hold, in either form of request unless an item names one:
