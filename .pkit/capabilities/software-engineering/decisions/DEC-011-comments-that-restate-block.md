@@ -1,7 +1,7 @@
 ---
 id: DEC-011
 title: A review blocks on a comment a change adds that restates the code or tells its history
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
