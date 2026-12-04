@@ -1,7 +1,7 @@
 ---
 id: DEC-085
 title: A series lists pieces in reading order, and each one's position in it numbers its exported files
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
