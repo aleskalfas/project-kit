@@ -22,6 +22,10 @@ How origins are found (`trace`):
 Lines are compared with their indentation and trailing space set aside, so a block moved
 into or out of a class or a condition keeps its origins. A line moved and edited in one
 change has none.
+
+What a trace reads, its paths (`Scope`) and their lines (`Texts`), is kept, so a second
+trace against the base as a formatter writes it reads the same
+([software-engineering:DEC-012-copy-findings-by-origin] point 3).
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from __future__ import annotations
 import difflib
 from collections import Counter
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 
 #: A head line's origin: the base file and the line in it, from 1.
@@ -62,6 +67,37 @@ class Origins:
         if origin is not None:
             return origin[0]
         return self.of_file(path) or path
+
+    def of_any_line(self, path: str, line: int, touched: AbstractSet[str]) -> Origin | None:
+        """The origin of the line `line` of the head file `path`, as `of_line` gives it. A
+        file `trace` did not see, which the change did not touch, was the base's file at its
+        path, so each of its lines is its own origin: the per-line form of `of_file`
+        ([software-engineering:DEC-012-copy-findings-by-origin] point 3)."""
+        if path in self.files or path in touched:
+            return self.of_line(path, line)
+        return (path, line)
+
+
+@dataclass(frozen=True)
+class Scope:
+    """The paths a trace reads at the head and at the base, the base path git names as each
+    renamed head path's source, and every path the change touched."""
+
+    head: list[str]
+    base: list[str]
+    renamed: dict[str, str]
+    touched: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Texts:
+    """The lines of the scope's files at each side, as read before the base's copy took the
+    head's environment; `replaced` is the base paths that copy then took from the head or
+    lost, whose base text only `base` still holds."""
+
+    head: dict[str, list[str]]
+    base: dict[str, list[str]]
+    replaced: frozenset[str]
 
 
 def _normal(lines: list[str]) -> list[str]:

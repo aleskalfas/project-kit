@@ -30,7 +30,9 @@ The check's own findings name no tool, and take these rules:
 - `bound`: a longer time bound the project set for a bundle, reported.
 
 A bundle's own findings are `new` or `held`, as the comparison with the base judges them
-(`_lib.compare`), and so are its items over their limits, whose rule is their measure.
+(`_lib.compare`), and so are its items over their limits, whose rule is their measure. Its
+copy findings take `new` or `held` block by block, or are set aside and not reported
+(`_lib.copy_step`; [software-engineering:DEC-012-copy-findings-by-origin] point 2).
 """
 
 from __future__ import annotations
@@ -115,6 +117,12 @@ def from_bundle(bundle: str, finding: Mapping[str, Any], standing: str = NEW) ->
 def restand(finding: Finding, standing: str) -> Finding:
     """The finding with another standing."""
     return dataclasses.replace(finding, standing=standing)
+
+
+def no_answer(bundle: str, why: str, side: str) -> Finding:
+    """The failing finding of a call of the bundle's command that gave no answer, `side`
+    saying in words which call it was (DEC-005 point 6)."""
+    return Finding(NEW, NO_ANSWER, f"its command gave no answer {side}: {why}", bundle=bundle)
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,8 @@ runs in an environment of its own, reads the YAML itself (`_lib.floor_yaml`). Bo
 are read here alike (`from_answer`).
 
 - **An exclusion** leaves the paths it names out of a bundle, or out of one of its tools,
-  with its reason. It is known by its bundle, its tool and its paths.
+  with its reason (`Exclusion.leaves_out`). It is known by its bundle, its tool and its
+  paths, which it names in the patterns of a bundle's entry (`_lib.patterns`).
 - **A loosening's reason** names the bundle, the tool and the setting the project loosened:
   a rule of the bundle's it turned off, or a number it raised.
 - **A bound** lengthens one call of a bundle's command.
@@ -31,7 +32,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from _lib import backbone
+from _lib import backbone, patterns
 
 #: The floor's project file, relative to the repository's root.
 PATH = ".pkit/capabilities/software-engineering/project/floor.yaml"
@@ -56,6 +57,11 @@ class Exclusion:
     @property
     def key(self) -> tuple[str, str | None, tuple[str, ...]]:
         return (self.bundle, self.tool, self.paths)
+
+    def leaves_out(self, tool: str | None, path: str) -> bool:
+        """Whether it leaves `path` out of the bundle's tool `tool`: one of its paths names
+        it, and it leaves them out of every tool or out of that one."""
+        return (self.tool is None or self.tool == tool) and patterns.matches_any(path, self.paths)
 
 
 @dataclass(frozen=True)

@@ -7,20 +7,20 @@ means ([software-engineering:DEC-005-floor-of-checks] points 4 to 6; COR-052 poi
 - **A bundle runs** only through `pkit connections run <point> <id>`, with the input
   document on standard input (`run_bundle`). The means answers one envelope; only an
   envelope that `answered` carries what the command printed.
-- **Its answer** is read against the companion schema's `answer` form (`read_answer`).
-  Anything else is no answer, which fails the check (DEC-005 point 6). A project's bundle
-  answers with its findings alone (DEC-005 point 4).
+- **A call** (`call`, `call_formatted`) is a run through the means, its input composed
+  and its answer read as the companion schema's contract has it (`_lib.contract`).
+  Anything else is no answer, which fails the check (DEC-005 point 6).
 """
 
 from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from _lib import backbone
+from _lib import backbone, contract
 
 POINT = "pkit::code-checks:bundles"
 
@@ -33,10 +33,6 @@ PROJECT_PREFIX = "project."
 
 #: How a resolution ends where no filler is declared and the point has no default.
 UNFILLED = "unfilled"
-
-#: The keys a finding may carry, beyond the four it must (the companion schema).
-_FINDING_KEYS = ("tool", "rule", "file", "message")
-_FINDING_OPTIONAL = ("line", "measure", "limit", "value", "item")
 
 Runner = Callable[..., "subprocess.CompletedProcess[Any]"]
 
@@ -184,147 +180,28 @@ def run_bundle(
     return envelope
 
 
-@dataclass(frozen=True)
-class Answer:
-    """What a bundle's command printed, read against the companion schema's `answer`."""
-
-    findings: list[Mapping[str, Any]]
-    missing: list[Mapping[str, Any]] = field(default_factory=list)
-    settings: list[Mapping[str, Any]] = field(default_factory=list)
-    bundle_settings: list[Mapping[str, Any]] = field(default_factory=list)
-    environment: str | None = None
-    measures: list[Mapping[str, Any]] = field(default_factory=list)
-    numbers: list[Mapping[str, Any]] = field(default_factory=list)
-    exceptions: list[Mapping[str, Any]] = field(default_factory=list)
-
-
-def read_answer(envelope: Mapping[str, Any], *, project: bool) -> Answer | str:
-    """The answer the envelope carries, or why there is none: the run ended any other way
-    than `answered`, or it printed something the schema does not admit."""
-    if envelope.get("ending") != "answered":
-        why = envelope.get("why") or f"the run ended {envelope.get('ending')!r}"
-        tail = str(envelope.get("stderr_tail") or "").strip()
-        return f"{why}" + (f" (it said: {tail.splitlines()[-1]})" if tail else "")
-    output = envelope.get("output")
-    try:
-        document = json.loads(output) if isinstance(output, str) else None
-    except ValueError:
-        document = None
-    if not isinstance(document, Mapping):
-        return "it printed something other than one JSON document"
-    allowed = (
-        {"findings"}
-        if project
-        else {
-            "findings",
-            "missing",
-            "settings",
-            "bundle_settings",
-            "environment",
-            "measures",
-            "numbers",
-            "exceptions",
-        }
-    )
-    extra = sorted(set(document) - allowed)
-    if extra:
-        return f"it printed {', '.join(map(repr, extra))}, which its answer does not hold"
-    findings = document.get("findings")
-    if not isinstance(findings, list):
-        return "it printed no list of findings"
-    for finding in findings:
-        problem = _finding_problem(finding)
-        if problem is not None:
-            return f"it printed a finding {problem}"
-    missing = document.get("missing", [])
-    if not _list_of(missing, ("tool", "install")):
-        return "its `missing` is not a list of {tool, install}"
-    settings = document.get("settings", [])
-    if not _list_of(settings, ("tool",)) or not all(_settings_entry(s) for s in settings):
-        return "its `settings` is not a list of {tool, files, configuration, rules}"
-    bundle_settings = document.get("bundle_settings", [])
-    if not _list_of(bundle_settings, ("tool",)) or not all(
-        _texts(s.get("rules")) for s in bundle_settings
-    ):
-        return "its `bundle_settings` is not a list of {tool, rules}"
-    environment = document.get("environment")
-    if environment is not None and not isinstance(environment, str):
-        return "its `environment` is neither a path nor null"
-    measures = document.get("measures", [])
-    if not _list_of(measures, ("tool", "measure", "file")) or not all(
-        _measured(m) for m in measures
-    ):
-        return (
-            "its `measures` is not a list of {tool, measure, file, item, value, limit, start, end}"
-        )
-    numbers = document.get("numbers", [])
-    if not _list_of(numbers, ("tool", "measure")) or not all(
-        _number(n.get("value")) and _number(n.get("bundle")) for n in numbers
-    ):
-        return "its `numbers` is not a list of {tool, measure, value, bundle}"
-    exceptions = document.get("exceptions", [])
-    if not _list_of(exceptions, ("tool", "file", "kind", "form")) or not all(
-        _texts(e.get("names")) for e in exceptions
-    ):
-        return "its `exceptions` is not a list of {tool, file, line, kind, form, names, reason}"
-    return Answer(
-        list(findings),
-        list(missing),
-        list(settings),
-        list(bundle_settings),
-        environment,
-        list(measures),
-        list(numbers),
-        list(exceptions),
+def call(
+    bundle: Bundle,
+    request: contract.Request,
+    bound: float | None,
+    *,
+    exceptions_reported: bool = False,
+) -> contract.Answer | str:
+    """One call of the bundle's command through the means, and its answer read, or why there
+    is none. `exceptions_reported` is the head's full run's alone (`contract.read_answer`)."""
+    envelope = run_bundle(bundle.id, request.document(), bound=bound)
+    return contract.read_answer(
+        envelope,
+        project=bundle.is_project,
+        ask=request.ask,
+        exceptions_reported=exceptions_reported,
     )
 
 
-def _number(value: Any) -> bool:
-    return type(value) in (int, float)
-
-
-def _measured(entry: Mapping[str, Any]) -> bool:
-    item = entry.get("item")
-    return (
-        (item is None or isinstance(item, str))
-        and _number(entry.get("value"))
-        and _number(entry.get("limit"))
-        and type(entry.get("start")) is int
-        and type(entry.get("end")) is int
-    )
-
-
-def _finding_problem(finding: Any) -> str | None:
-    if not isinstance(finding, Mapping):
-        return "that is not an object"
-    for key in _FINDING_KEYS:
-        if not isinstance(finding.get(key), str) or not finding[key]:
-            return f"without its {key}"
-    unknown = sorted(set(finding) - set(_FINDING_KEYS) - set(_FINDING_OPTIONAL))
-    if unknown:
-        return f"with {', '.join(map(repr, unknown))}, which a finding does not hold"
-    line = finding.get("line")
-    if line is not None and (type(line) is not int or line < 1):
-        return "whose line is not a number from 1"
-    return None
-
-
-def _list_of(value: Any, keys: Sequence[str]) -> bool:
-    return isinstance(value, list) and all(
-        isinstance(item, Mapping) and all(isinstance(item.get(k), str) for k in keys)
-        for item in value
-    )
-
-
-def _texts(value: Any) -> bool:
-    return isinstance(value, list) and all(isinstance(item, str) for item in value)
-
-
-def _settings_entry(entry: Mapping[str, Any]) -> bool:
-    configuration = entry.get("configuration")
-    return (
-        _texts(entry.get("files"))
-        and bool(entry.get("files"))
-        and (configuration is None or isinstance(configuration, str))
-        and _texts(entry.get("rules"))
-    )
+def call_formatted(
+    bundle: Bundle, request: contract.Request, bound: float | None
+) -> dict[str, list[str]] | str:
+    """The files `request` names, as the bundle's formatter writes them, through one call
+    of its command, or why there is none (`contract.read_formatted`)."""
+    envelope = run_bundle(bundle.id, request.document(), bound=bound)
+    return contract.read_formatted(envelope, request.files)
