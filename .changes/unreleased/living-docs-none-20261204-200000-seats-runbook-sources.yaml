@@ -1,0 +1,6 @@
+component: living-docs
+kind: none
+body: >
+  Internal. project-kit's own captured sources gain three entries for the
+  runbook of a planner and two workers: the recorded run, and Claude Code's
+  pages on workspace trust and on scripted runs. Nothing you run changes.
