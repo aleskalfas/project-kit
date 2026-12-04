@@ -18,7 +18,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 ### 1. The floor refuses duplicated code
 
-A duplicate-code check joins the floor ([software-engineering:DEC-005-floor-of-checks] point 1). Each language's capability decides its tool and the smallest block it counts. The check reports its finding on the lines of the copy the change added, so the comparison with the base sets it on the change that wrote the copy (DEC-005 point 7).
+A duplicate-code check joins the floor ([software-engineering:DEC-005-floor-of-checks] point 1). Each language's capability decides its tool and the smallest *stretch* it counts, a piece of code alike other code. The check reports every block of code alike other code at the head and at the base, and the floor's comparison gives each block its standing from where its lines came, so a change fails on each copy it wrote or wrote into and never on the code it copied (refinement per [software-engineering:DEC-012-copy-findings-by-origin]).
 
 ### 2. A review blocks only on what it names
 
@@ -46,7 +46,7 @@ No change adds work to a function, module or file that already does several jobs
 
 **Why new work never goes into code doing several jobs.** Each job added to such a place is how project-kit#2658's large files grew, one reviewed diff at a time. A rule that let work in under a job the place already does would leave the reviewer to judge where one job ends, the reading this layer keeps out. Fixes and edits pass, so the rule never makes a change repair what it found.
 
-**Why the copy's lines carry the finding.** A finding counts under its line's file (DEC-005 point 7). On the copy's lines it fails the change that wrote the copy and names the code that change can mend.
+**Why the copy's lines carry the finding.** The floor's comparison gives each block of code alike other code its standing from where its lines came (refinement per [software-engineering:DEC-012-copy-findings-by-origin]). So the change that wrote the copy, or wrote into it, fails on the copy's lines and never on the code it copied, and the finding names the code that change can mend.
 
 **Why mark the Security lines.** Unmarked, the section reads as advice to the builder, who cannot tell which lines a reviewer blocks on. The mark is for the builder: the security-reviewer's definition still sets which breaks block, so one defect still draws one block. A judged block on a Security line would let a reviewer block on a reading the definition does not settle, so the mark carries none.
 
