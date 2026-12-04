@@ -1740,7 +1740,7 @@ def test_a_library_that_is_no_notation_or_holds_none_fails_once_where_it_lies(
             f"{NOTATION}/library.yaml#kind",
             "test-notation@1.0.0 is not a notation (`kind: components`), yet a piece names it "
             "under `notations`",
-        )
+        ),
     ]
     assert failing(checks.check(absent)) == [
         (
