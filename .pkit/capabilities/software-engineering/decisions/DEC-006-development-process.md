@@ -6,6 +6,8 @@ date: 2026-12-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+*Partially superseded by [software-engineering:DEC-010-design-before-code].* DEC-010 overturns point 10's "no process definition on the process substrate" and its "no command", for the design steps, which a process definition, the command that starts a participant and posts its verdict, and the build command's design run carry, its "no skill" standing; point 2's "All else is designed piece by piece (point 4)" and the bold decision's "nothing is designed up front beyond a foundation", for a parent's sketch; the Rationale's "a process on the substrate would track a second position for work the tracker already tracks", for the design steps; and the Alternatives' "a gate that waits for a screen's design", not taken there, for the design step.
+
 ## Context
 
 software-engineering makes an agent write a project's code to the project's conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam]), reviews it before it merges ([software-engineering:DEC-002-code-review-panel]), and holds it to a floor of checks ([software-engineering:DEC-005-floor-of-checks]). Nothing says how a piece of work goes from its first idea to its merge: how big it is, what its tests must show, and when it is done. An adopting project that wrote about 13,500 lines through 202 builder runs showed the cost: each builder saw one issue, each review read one diff, and nothing looked past either (project-kit#2658).
@@ -48,7 +50,7 @@ project-management tracks the work, opens, gates and lands a change, and has a p
 ### 4. Frame: a short design, and one home for each choice
 
 - **The short design** holds what the piece adds or changes, and for whom; for each criterion that names a behaviour, its test and the path it runs; and its structure: where the new behaviour goes among the parts the architecture records name, the code it extends and the existing code it reuses, any new shared building block, the modules it adds or changes, the boundary each sits behind, which way the dependencies between them point, each pattern the code uses and why, "none" being a full answer, and the trade-offs weighed, each with why (refinement per [software-engineering:DEC-008-senior-engineer-method]). The records of project-kit#3711 and project-kit#3712 build on this structure.
-- **It is written in the change's description,** so the reviewers read it beside the diff and it lands with the change.
+- **It is written in the change's description,** so the reviewers read it beside the diff and it lands with the change. Where a piece triggers the design step, the structure part of its short design is approved before code, and the description carries the approved text (refinement per [software-engineering:DEC-010-design-before-code]).
 - **It holds only what binds nothing beyond its piece.** A choice that later work builds on starts with its record, and no work rests on it until a person accepts the record (COR-065 point 3). An architectural choice goes to an architecture record (COR-025). A convention goes to the conventions corpus, which the software-engineer writes to only for a walking skeleton (DEC-004), and otherwise names as missing in its hand-off (DEC-001 point 5). No design document of the piece's own, file beside the code or comment decides such a choice.
 
 ### 5. Tests: one for each promised behaviour, of its real path, seen failing at the base
