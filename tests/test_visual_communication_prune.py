@@ -54,7 +54,7 @@ script, export_script, render_script, check_script, svg, pruning, reading = load
 LIST = "visual/libraries/libraries.yaml"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
 PIECE_FILE = f"{PIECE_FOLDER}/piece.yaml"
-TESTS = "visual/libraries/tests"
+TESTS = "visual/libraries/tests/parts"
 #: A source of another repository, which the list names with its place.
 ELSEWHERE = {"kind": "repository", "url": "https://example.org/parts.git", "ref": "main"}
 SHA = "0" * 64
@@ -374,7 +374,7 @@ def test_in_a_repository_it_removes_from_the_working_tree_and_stages_nothing(
     shown = git(root, "status", "--porcelain", "--untracked-files=no").splitlines()
     assert {line[:3] for line in shown} == {" D ", " M "}
     assert {line[3:] for line in shown if line.startswith(" M ")} == {LIST}
-    removed = {line[3:].split("/")[3] for line in shown if line.startswith(" D ")}
+    removed = {line[3:].split("/")[4] for line in shown if line.startswith(" D ")}
     assert removed == {"1.0.0", "1.1.0"}
 
 

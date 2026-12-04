@@ -1140,8 +1140,10 @@ def _pin_head(
         )
         return None
     if branch is None:
+        _refuse_open_elsewhere(issue, config)
         _say(
-            f"head: no local branch */{issue}-* — done-work completes a PR that has merged already"
+            f"head: no local branch */{issue}-*, and no open PR closes #{issue} — done-work "
+            "completes a PR that has merged already"
         )
         return None
     lookup = done_work._lookup_prs(branch, "open", done_work._OPEN_PR_FIELDS, config)
@@ -1187,6 +1189,45 @@ def _pin_head(
         notes.insert(0, head.covered)
     _say(f"head: {short_sha(oid)} (PR #{number}, {branch})" + "".join(f"; {n}" for n in notes))
     return head
+
+
+def _refuse_open_elsewhere(issue: int, config: dict[str, Any]) -> None:
+    """Stops the run where the host links an open PR to the issue as closing it, though
+    this clone has no local branch to find it through: the PR is open, so no merged one
+    is completed in its place (#3795). Where the PR's branch is the issue's by its
+    shape, the line names the fetch that makes it here, after which a run lands it. A
+    reading gh does not answer stops the run too, and is never read as "none open"."""
+    found = done_work._read_issue_merges(issue, config)
+    if found.problem:
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"head: no local branch */{issue}-*, and whether an open PR closes #{issue} "
+            f"could not be read: {found.problem}. Nothing was done; run `land-work {issue}` "
+            "again once gh answers",
+        )
+    if not found.open_prs:
+        return
+    named = ", ".join(f"#{pr['number']} ({pr.get('headRefName') or '?'})" for pr in found.open_prs)
+    one = len(found.open_prs) == 1
+    line = (
+        f"head: stopped — {'PR' if one else 'PRs'} {named} {'closes' if one else 'close'} "
+        f"#{issue} and {'is' if one else 'are'} open, and this clone has no local branch "
+        f"*/{issue}-* to land {'it' if one else 'them'} through."
+    )
+    pr = found.open_prs[0]
+    branch = str(pr.get("headRefName") or "")
+    if one and issue_branch.is_issue_branch(branch, issue):
+        source = pr_head.pull_request_source(
+            branch,
+            int(pr["number"]),
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        )
+        line += (
+            f" Make it here with no checkout (`git fetch {source.remote} "
+            f"{source.ref}:refs/heads/{branch}`), then run `land-work {issue}` again."
+        )
+    raise _Stop(EXIT_UNREADABLE, line + " Nothing was done")
 
 
 def _take_test(

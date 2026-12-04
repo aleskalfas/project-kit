@@ -639,8 +639,8 @@ def test_a_brand_rounds_its_buttons_through_a_role_with_no_part_changed(
             if str(element.get("id", "")).endswith("]/box") and "/buttons" in element["id"]
         ]
         assert all(box["rx"] != BUTTON_CORNER for box in earlier), key
-    assert starter.files_of(root / "visual/libraries/starter") == starter.files_of(
-        location / "visual/libraries/starter"
+    assert starter.files_of(root / "visual/libraries/standard/parts") == starter.files_of(
+        location / "visual/libraries/standard/parts"
     )
 
 

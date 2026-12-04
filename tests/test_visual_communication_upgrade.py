@@ -128,7 +128,7 @@ def released(root: Path) -> None:
 def newer(root: Path, version: str = "1.1.0") -> None:
     """The `tests` library at `version` too, which draws a step's head otherwise, listed
     released."""
-    changed_tests(root / "visual/libraries/tests" / version, version)
+    changed_tests(root / "visual/libraries/tests/parts" / version, version)
     released(root)
 
 
@@ -608,9 +608,9 @@ def test_a_lock_moved_by_hand_and_a_new_version_gone_are_no_edit(tmp_path: Path)
 def test_a_library_version_gone_from_the_project_stops_nothing(tmp_path: Path) -> None:
     """The version the copy's lock named left the project: its files are left out."""
     root = published(tmp_path)
-    for path in sorted((root / "visual/libraries/tests/1.0.0").rglob("*"), reverse=True):
+    for path in sorted((root / "visual/libraries/tests/parts/1.0.0").rglob("*"), reverse=True):
         path.rmdir() if path.is_dir() else path.unlink()
-    (root / "visual/libraries/tests/1.0.0").rmdir()
+    (root / "visual/libraries/tests/parts/1.0.0").rmdir()
     released(root)
     said = lines(root)
     assert f"lock: {NEW}" in said and "no before: " in "\n".join(said)
@@ -885,7 +885,7 @@ def test_a_version_not_released_refuses(tmp_path: Path) -> None:
 
 def test_a_library_the_piece_does_not_use_refuses(tmp_path: Path) -> None:
     root = published(tmp_path)
-    folder = root / "visual/libraries/other/1.0.0"
+    folder = root / "visual/libraries/other/brand/1.0.0"
     copy_library(root, TEST_BRAND, "other", "1.0.0")
     edit(root, f"{folder.relative_to(root)}/library.yaml", "name: test-brand", "name: other")
     list_drawing_libraries(root, released=True, other="project")
@@ -897,8 +897,8 @@ def test_a_library_the_piece_does_not_use_refuses(tmp_path: Path) -> None:
 
 def renamed(root: Path) -> None:
     """The `tests` library at 2.0.0, whose card calls its head `title`, listed released."""
-    changed_tests(root / "visual/libraries/tests/2.0.0", "2.0.0")
-    card = "visual/libraries/tests/2.0.0/components/card.yaml"
+    changed_tests(root / "visual/libraries/tests/parts/2.0.0", "2.0.0")
+    card = "visual/libraries/tests/parts/2.0.0/components/card.yaml"
     edit(root, card, "required: [head]", "required: [title]")
     edit(root, card, "    head:\n      type: string", "    title:\n      type: string")
     edit(root, card, "content: head", "content: title")

@@ -67,8 +67,8 @@ script, svg, seam, framing, files, reading, pl, checks, libraries = load(
 
 PREVIEWS = ".pkit/capabilities/visual-communication/project/local/previews/flow"
 FINDINGS = f"{PIECE_FOLDER}/findings.yaml"
-TESTS_FOLDER = "visual/libraries/tests/1.0.0"
-BRAND_FONT = "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf"
+TESTS_FOLDER = "visual/libraries/tests/parts/1.0.0"
+BRAND_FONT = "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf"
 LOCATION = RECORDED_DEFAULT
 
 
@@ -232,7 +232,7 @@ def _texts(element: dict[str, Any]) -> Iterator[dict[str, Any]]:
 
 def newer_tests(root: Path, *, released: bool = False) -> None:
     """The `tests` library at 1.1.0 too, every version listed as `released` says."""
-    folder = root / "visual" / "libraries" / "tests" / "1.1.0"
+    folder = root / "visual" / "libraries" / "tests/parts" / "1.1.0"
     shutil.copytree(TESTS, folder)
     library = folder / "library.yaml"
     library.write_text(

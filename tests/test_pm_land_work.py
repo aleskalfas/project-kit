@@ -287,9 +287,9 @@ class _FakeGitHub:
         if argv[:2] == ["api", "graphql"] and any(
             "closedByPullRequestsReferences" in a for a in argv
         ):
-            merged = [dict(self._view(), state="MERGED")] if self.state == "MERGED" else []
+            # The PR closes the issue in each state: the reading asks for closed ones too.
             issue = {
-                "closedByPullRequestsReferences": {"nodes": merged},
+                "closedByPullRequestsReferences": {"nodes": [self._view()]},
                 "timelineItems": {"nodes": []},
             }
             return _done(argv, json.dumps({"data": {"repository": {"issue": issue}}}))
@@ -1800,6 +1800,82 @@ def test_a_rerun_after_the_queue_merged_completes_the_issue(world, capsys) -> No
         f"merge: #{ISSUE} completed through its merged PR",
     ]
     assert run.after_merge == [f"move-issue #{ISSUE}", f"close-issue #{ISSUE}"]
+
+
+# ---- a clone with no local branch for the issue (#3795) -----------------------
+
+
+def _without_the_branch(run: _Run) -> None:
+    """This clone keeps no branch of the issue's, as another clone than the one the PR
+    was pushed from."""
+    _git(run.work, "switch", "-q", "main")
+    _git(run.work, "branch", "-q", "-D", BRANCH)
+
+
+def _is_issue_reading(argv: list[str]) -> bool:
+    return argv[:2] == ["api", "graphql"] and any(
+        "closedByPullRequestsReferences" in a for a in argv
+    )
+
+
+def test_no_local_branch_treats_an_open_pr_as_open(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert "merged already" not in out
+    assert out.splitlines()[-1] == (
+        f"head: stopped — PR #{PR} ({BRANCH}) closes #{ISSUE} and is open, and this clone "
+        f"has no local branch */{ISSUE}-* to land it through. Make it here with no checkout "
+        f"(`git fetch origin refs/heads/{BRANCH}:refs/heads/{BRANCH}`), then run "
+        f"`land-work {ISSUE}` again. Nothing was done"
+    )
+    assert rc == 2
+    assert run.invoked == []
+    assert run.github.merges == []
+    assert run.after_merge == []
+
+
+def test_no_local_branch_lands_the_open_pr_once_its_branch_is_fetched(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    assert run.authorised(capsys=capsys)[0] == 2
+    _git(run.work, "fetch", "-q", "origin", f"refs/heads/{BRANCH}:refs/heads/{BRANCH}")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[0] == (
+        f"head: {_short(run.github.head)} (PR #{PR}, {BRANCH}); this checkout is on main, "
+        f"not {BRANCH}"
+    )
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+def test_no_local_branch_completes_a_merged_pr(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    run.github.state = "MERGED"
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out) == [
+        f"head: no local branch */{ISSUE}-*, and no open PR closes #{ISSUE} — done-work "
+        "completes a PR that has merged already",
+        f"merge: #{ISSUE} completed through its merged PR",
+    ]
+    assert run.after_merge == [f"move-issue #{ISSUE}", f"close-issue #{ISSUE}"]
+
+
+def test_no_local_branch_and_gh_unanswered_stops_before_anything(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    run.github.fails.append(_is_issue_reading)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == 2
+    assert out.splitlines()[-1] == (
+        f"head: no local branch */{ISSUE}-*, and whether an open PR closes #{ISSUE} could "
+        f"not be read: HTTP 502: Bad Gateway. Nothing was done; run `land-work {ISSUE}` "
+        "again once gh answers"
+    )
+    assert run.github.merges == []
+    assert run.after_merge == []
 
 
 # ---- the issue's branch among several (#1608) --------------------------------

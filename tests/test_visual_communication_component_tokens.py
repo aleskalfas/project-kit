@@ -203,7 +203,7 @@ def test_a_library_with_no_roles_of_its_own_declares_tokens_still(tmp_path: Path
     scope = lab_scope(tmp_path, {"box": box({"fill": {"type": "color", "default": "{surface}"}})})
     assert (
         scope.tokens["component.lab.box.fill"].file
-        == "visual/libraries/lab/1.0.0/components/box.yaml"
+        == "visual/libraries/lab/parts/1.0.0/components/box.yaml"
     )
     assert scope.default_of("component.lab.box.fill") == "surface"
     assert scope.findings == []
@@ -254,7 +254,7 @@ def test_a_token_that_cannot_be_read_is_left_out_and_found_in_its_components_fil
     scope = lab_scope(tmp_path, {"box": {**box({}), "tokens": declared}})
     (finding,) = scope.findings
     assert (finding.code, finding.level, finding.where) == (code, findings.FAILS, where)
-    assert finding.file == "visual/libraries/lab/1.0.0/components/box.yaml"
+    assert finding.file == "visual/libraries/lab/parts/1.0.0/components/box.yaml"
     assert finding.library == "lab@1.0.0"
     assert not [path for path in scope.tokens if path.startswith("component.lab.")]
 
@@ -302,7 +302,7 @@ def test_a_token_whose_chain_ends_at_no_shared_role_is_stated_as_a_fact(tmp_path
     facts = {finding.where: finding for finding in scope.findings}
     fact = facts["tokens.fill"]
     assert (fact.code, fact.level) == ("role-brand-only", findings.FACT)
-    assert fact.file == "visual/libraries/test-parts/1.0.0/components/tag.yaml"
+    assert fact.file == "visual/libraries/test-parts/parts/1.0.0/components/tag.yaml"
     assert "ends at `test-parts.warning`" in fact.message
 
 
@@ -928,7 +928,7 @@ def tags_project(
         figure_token(shared)
     shutil.copytree(
         brand or TEST_BRAND,
-        root / "visual" / "libraries" / "test-brand" / "1.0.0",
+        root / "visual" / "libraries" / "test-brand/brand" / "1.0.0",
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     folder = copy_library(root, TEST_PARTS, "test-parts", "1.0.0")

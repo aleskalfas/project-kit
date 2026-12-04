@@ -125,7 +125,7 @@ def test_add_copies_it_whole_and_lists_it_shipped(tmp_path: Path) -> None:
     root = project(tmp_path)
     added = run_main(add, "neutral", cwd=root)
     assert added.returncode == 0, added.stderr
-    copy = root / "visual" / "libraries" / "neutral" / ships.version
+    copy = root / "visual" / "libraries" / "standard/brand" / ships.version
     assert files_of(copy) == files_of(ships.folder)
     listed = read(root / "visual" / "libraries" / "libraries.yaml")
     versions = {ships.version: ships.entry}
@@ -430,7 +430,12 @@ def test_every_reference_render_passes_the_check_under_it(location: Path) -> Non
     ]
     built = taken("neutral", being_built=True).version
     assert found == [
-        ("fact", "picture-role-unvalued", f"visual/libraries/neutral/{built}/", "picture.logo")
+        (
+            "fact",
+            "picture-role-unvalued",
+            f"visual/libraries/standard/brand/{built}/",
+            "picture.logo",
+        )
     ]
     assert starter.on_signs(report.judged) == starter.UNSIGNED
     assert starter.unmeasured(report.judged) == starter.no_medium(starter.COMPONENTS)

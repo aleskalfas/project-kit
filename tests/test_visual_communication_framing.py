@@ -31,7 +31,7 @@ framing, seam, location, files, findings_module = load(
 PIECE_FOLDER = f"visual/pieces/{PIECE}"
 PRODUCED = f"{PIECE_FOLDER}/produced/{OUTPUT}"
 RECORD = f"{PRODUCED}/record.yaml"
-PALETTE = "visual/libraries/test-brand/1.0.0/tokens/palette.tokens.json"
+PALETTE = "visual/libraries/test-brand/brand/1.0.0/tokens/palette.tokens.json"
 
 #: The test brand's `accent`, 8-bit, in each colour scheme (`palette.blue.600`, `.400`).
 LIGHT_ACCENT = (9, 105, 218, 255)

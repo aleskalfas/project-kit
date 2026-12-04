@@ -1,0 +1,12 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A worker that mends a conflict of its pull request with the default branch
+  runs again, once it has pushed, the command it last ran for the pull
+  request: `review-work`, or the landing command the person had it run,
+  without its `--yes`. So the review of the mended pull request goes on
+  without the person, and the merge still waits for their word on the new
+  head. The pm skill's work loop and the capability README say so, and the
+  project-manager's storyboard walks it (#3796).

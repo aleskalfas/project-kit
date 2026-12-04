@@ -1,0 +1,21 @@
+answers:
+  - artefact: .pkit/capabilities/software-engineering-python/README.md
+    read:
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T233638Z-a223c265.yaml
+    revalidated:
+      at: 2026-12-04T15:03:07Z
+      outcome: unchanged
+      unchanged-because: The change adds DEC-002 as a proposed record, which decides nothing until a person accepts it. The README lists the accepted records and describes the checks built today, so it holds until DEC-002 is accepted and its finder built; the kept deferral on DEC-005 names that gap.
+      deferred:
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-005
+          reason: DEC-009 adds a check for duplicated blocks of code to the floor in DEC-005 point 1 and its summary. The README lists ruff, the counter and pyright as the tools the floor's check runs on Python files, and names no duplicate-code check. The Tasks DEC-009 names under the open Feature project-kit#3628, software-engineering-python's record of that check and its build in the Python bundle, bring it up to date.

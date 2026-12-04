@@ -673,7 +673,7 @@ def test_the_reference_names_the_fields_an_export_leaves_out() -> None:
 
 def test_a_versions_lock_is_read_from_its_fingerprint(tmp_path: Path) -> None:
     sources = lay_piece(tmp_path / "visual")
-    folder = tmp_path / "visual" / "libraries" / "foundations" / "2.1.0"
+    folder = tmp_path / "visual" / "libraries" / "standard/foundations" / "2.1.0"
     held = [write(folder / "library.yaml", "name: foundations\n"), write(folder / "a.yaml", "a\n")]
     sources["versions"]["foundations"] = ("2.1.0", folder, held)
     recorded = fingerprint.fingerprint(fingerprint.export_inputs(**sources))

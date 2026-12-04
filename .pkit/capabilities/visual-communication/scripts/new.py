@@ -51,7 +51,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import files, location, stamping
+from _lib import files, libraries, location, stamping
 from _lib import pipeline as pl
 from _lib.root import project_root
 
@@ -152,6 +152,8 @@ def main() -> int:
 
 def _new(root: Path, name: str, chosen: stamping.Chosen, given: str | None) -> int:
     where = location.for_writing(root, given)
+    for line in libraries.unplaced_said(libraries.Held(root, where.path)):
+        print(line)
     planned = stamping.plan(root, where.path, name, chosen)
     change = files.Change(root)
     said = location.record(change, where)

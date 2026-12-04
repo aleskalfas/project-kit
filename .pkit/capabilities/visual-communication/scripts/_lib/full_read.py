@@ -91,7 +91,7 @@ class FullRead:
 def read(held: libraries.Held, name: str, version: libraries.Version) -> FullRead:
     """The version `name@version` the location `held` holds, read in full: each of its files
     against its schema, then read by the engine with the versions it is checked with."""
-    folder = held.root / held.location / libraries.FOLDER / name / str(version)
+    folder = held.root / held.where(name, version)
     found = file_findings(folder, held.files(name, version), f"{name}@{version}", held.root)
     engine = _engine(held, name, version)
     return replace(engine, findings=(*found, *engine.findings))
@@ -135,7 +135,7 @@ def shape_findings(path: Path, kind: str, label: str, root: Path) -> list[Findin
 def _engine(held: libraries.Held, name: str, version: libraries.Version) -> FullRead:
     """What the engine reads of the version, and finds in it."""
     label = f"{name}@{version}"
-    file = f"{held.location}/{libraries.FOLDER}/{name}/{version}/library.yaml"
+    file = f"{held.where(name, version)}/library.yaml"
     unreadable = FullRead(name, version)
     why = held.unreadable(name, version)
     if why is not None:
@@ -172,7 +172,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         fonts = held.root / held.location / pl.FONTS
         try:
             brand = tokens.read_brand(
-                library.folder, scope, fonts=fonts, root=held.root, locked=folders
+                library.folder, scope, fonts=fonts, root=held.root, locked=folders, name=name
             )
         except tokens.TokenError as exc:
             refused = exc.findings
@@ -211,7 +211,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
     found.extend(ctx.findings)
     if library.kind == "notation":
         notation = notations.read_notation(
-            library.folder, scope.families, shapes=scope.shapes, root=held.root
+            library.folder, scope.families, shapes=scope.shapes, root=held.root, name=name
         )
         found.extend(notation.findings)
     found.extend(_picture_findings(held, library, reader))
