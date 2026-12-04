@@ -36,8 +36,9 @@ project-conventions:
 # project-kit ships the process substrate and its definitions, so the
 # definitions of the capabilities it ships are not named here. The one grant is
 # lean-business's (#3426, the person's decision 15 in its design note): its three
-# process definitions, their predicate scripts and the module that works out
-# each subject's position. The capability is registered here with origin
+# process definitions, their predicate scripts and the modules that work out
+# each subject's position, one for each process beside a shared one and the
+# one that answers the engine (#3810, the person's ruling of 2026-12-04). The capability is registered here with origin
 # `incubated-in-repo`, so its folder is the project's, and the grant holds
 # only while it stays so: registered `kit-shipped` or `externally-sourced`,
 # its files outside `project/` would be the methodology's or the pinned
@@ -49,6 +50,10 @@ process-authoring-targets:
   - .pkit/capabilities/lean-business/schemas/experiment-lifecycle.yaml
   - .pkit/capabilities/lean-business/schemas/cycle-lifecycle.yaml
   - .pkit/capabilities/lean-business/scripts/_lib/positions.py
+  - .pkit/capabilities/lean-business/scripts/_lib/desk_stage_positions.py
+  - .pkit/capabilities/lean-business/scripts/_lib/cycle_positions.py
+  - .pkit/capabilities/lean-business/scripts/_lib/experiment_positions.py
+  - .pkit/capabilities/lean-business/scripts/_lib/position_answers.py
   - .pkit/capabilities/lean-business/scripts/cycle_lifecycle_detect.py
   - .pkit/capabilities/lean-business/scripts/cycle_lifecycle_gate_in_review_decided_decide.py
   - .pkit/capabilities/lean-business/scripts/cycle_lifecycle_gate_in_review_running_shift_window.py
