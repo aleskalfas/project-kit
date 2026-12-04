@@ -449,7 +449,7 @@ def test_it_states_each_newer_version_it_held_back_with_why(tmp_path: Path) -> N
     newer(root, "2.0.0")
     said = lines(root)
     assert f"after: what a run would propose: {NEW}" in said
-    assert any(line.startswith("held back: tests@2.0.0: ") for line in said)
+    assert any(line.startswith("held back: `tests@2.0.0` (at `tests/parts`): ") for line in said)
 
 
 def test_no_library_version_travels_in_it(tmp_path: Path) -> None:
@@ -512,7 +512,7 @@ def test_nothing_to_move_still_states_what_it_held_back(tmp_path: Path) -> None:
     root = exported(tmp_path)
     newer(root, "2.0.0")
     said = lines(root)
-    assert said[0].startswith("held back: tests@2.0.0: ")
+    assert said[0].startswith("held back: `tests@2.0.0` (at `tests/parts`): ")
     assert said[-1].startswith("nothing to move: ")
 
 
@@ -871,7 +871,7 @@ def test_a_name_of_another_form_refuses(tmp_path: Path) -> None:
 
 def test_a_version_the_project_does_not_hold_refuses(tmp_path: Path) -> None:
     said = refused(published(tmp_path), "tests@9.0.0")
-    assert "the project does not hold tests@9.0.0: bring it in" in said
+    assert "the project does not hold `tests@9.0.0` (at `tests/parts`): bring it in" in said
 
 
 def test_a_version_not_released_refuses(tmp_path: Path) -> None:
@@ -880,7 +880,7 @@ def test_a_version_not_released_refuses(tmp_path: Path) -> None:
     data = reading.read_yaml(path)
     data["libraries"]["tests"]["versions"]["1.1.0"] = {"released": False}
     write(path, yaml_text(data))
-    assert "tests@1.1.0 is not released" in refused(root, "tests@1.1.0")
+    assert "`tests@1.1.0` (at `tests/parts`) is not released" in refused(root, "tests@1.1.0")
 
 
 def test_a_library_the_piece_does_not_use_refuses(tmp_path: Path) -> None:

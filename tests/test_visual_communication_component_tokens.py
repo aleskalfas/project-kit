@@ -1070,10 +1070,11 @@ def test_a_part_of_a_brand_outside_the_pieces_brands_chain_draws_its_defaults_an
     )
     assert (finding.file, finding.where) == ("visual/pieces/tags/piece.yaml", "brand")
     assert finding.message == (
-        f"the part `{OTHER}/stamp` is a component of the brand {OTHER}@1.0.0, which gives "
-        f"`{OTHER_STAMP}` a value, and the piece's brand test-brand@1.0.0 is neither that brand "
-        "nor built on it: the part draws each of its tokens at its default, in the values of "
-        "test-brand@1.0.0"
+        f"the part `{OTHER}/stamp` is a component of the brand `{OTHER}@1.0.0` (at "
+        f"`{OTHER}/brand`), which gives `{OTHER_STAMP}` a value, and the piece's brand "
+        "`test-brand@1.0.0` (at `test-brand/brand`) is neither that brand nor built on it: the "
+        "part draws each of its tokens at its default, in the values of `test-brand@1.0.0` (at "
+        "`test-brand/brand`)"
     )
     # The check finds it at the piece, and it fails nothing.
     judged = checks.check(project_.root).judged

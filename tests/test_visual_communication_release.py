@@ -169,11 +169,13 @@ def test_a_version_of_the_projects_own_library_is_released(tmp_path: Path) -> No
 
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines() == [
-        "checked parts@1.0.0 on foundations@1.0.0: no finding fails",
-        "parts@1.0.0 is the library's first release, so it is compared with none",
+        "checked `parts@1.0.0` (at `ours/parts`) on `foundations@1.0.0` (at "
+        "`standard/foundations`): no finding fails",
+        "`parts@1.0.0` (at `ours/parts`) is the library's first release, so it is compared with "
+        "none",
         f"wrote the release it needs, {installed()}, in "
         "visual/libraries/ours/parts/1.0.0/library.yaml",
-        f"listed parts@1.0.0 released in {LIST}, with its hash",
+        f"listed `parts@1.0.0` (at `ours/parts`) released in {LIST}, with its hash",
     ]
     assert (folder / "library.yaml").read_text(encoding="utf-8") == library_before.replace(
         f"needs-release: {BEFORE}", f"needs-release: {installed()}"
@@ -256,7 +258,8 @@ def test_a_break_of_a_stable_component_in_a_minor_is_refused_and_released_in_a_m
 
     assert minor.returncode == 1
     assert minor.stderr.splitlines() == [
-        "error: parts@1.1.0 keeps the major of its previous release, parts@1.0.0, and breaks "
+        "error: `parts@1.1.0` (at `ours/parts`) keeps the major of its previous release, "
+        "`parts@1.0.0` (at `ours/parts`), and breaks "
         "what it promises: raise its number to 2.0.0, or take each break back:",
         "parts 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
         "  break: `parts/label`, field `note`: is removed (DEC-003 point 6)",
@@ -289,7 +292,8 @@ def test_a_component_no_piece_places_that_cannot_be_read_is_refused(tmp_path: Pa
 
     assert done.returncode == 1
     assert done.stderr.splitlines() == [
-        "error: parts@1.0.0 is not released: 1 finding that fails where it is read in full, "
+        "error: `parts@1.0.0` (at `ours/parts`) is not released: 1 finding that fails where it is "
+        "read in full, "
         "each to mend in the version first:",
         "  visual/libraries/ours/parts/1.0.0/components/unfinished.yaml#parts.box.width "
         "[formula-unreadable] (fails): parts/unfinished: "
@@ -320,7 +324,8 @@ def test_each_picture_file_the_version_holds_is_read_and_one_refused_refuses_the
 
     assert done.returncode == 1
     assert done.stderr.splitlines() == [
-        "error: parts@1.0.0 is not released: 1 finding that fails where it is read in full, "
+        "error: `parts@1.0.0` (at `ours/parts`) is not released: 1 finding that fails where it is "
+        "read in full, "
         "each to mend in the version first:",
         "  visual/libraries/ours/parts/1.0.0/pictures/deep.png [picture-encoding] (fails): "
         "`deep.png` is a PNG of 16 bits for each sample, which the capability does not read "
@@ -335,10 +340,18 @@ def test_each_picture_file_the_version_holds_is_read_and_one_refused_refuses_the
 @pytest.mark.parametrize(
     ("change", "said"),
     [
-        ("released", "parts@1.0.0, the newest version the library folder holds, is released"),
-        ("shipped", "`foundations` is a library the capability ships, which the project does not"),
-        ("repository", f"{LIST} names `parts` from the source `repository`"),
-        ("unlisted", f"{LIST} does not list parts@1.1.0"),
+        (
+            "released",
+            "`parts@1.0.0` (at `ours/parts`), the newest version the library folder holds, is "
+            "released",
+        ),
+        (
+            "shipped",
+            "`foundations` (at `standard/foundations`) is a library the capability ships, which "
+            "the project does not",
+        ),
+        ("repository", f"{LIST} names `parts` (at `ours/parts`) from the source `repository`"),
+        ("unlisted", f"{LIST} does not list `parts@1.1.0` (at `ours/parts`)"),
         ("unnamed", f"{LIST} names no library `tools`"),
     ],
 )
@@ -505,9 +518,11 @@ def test_a_first_release_writes_exactly_the_released_place_the_record_and_the_ch
     [changeset] = [path for path in repository.written() if path.startswith(".changes/")]
     place = f"{CAPABILITY_DIR}/releases/foundations/1.0.0"
     assert done.stdout.splitlines() == [
-        "checked foundations@1.0.0: no finding fails",
-        "foundations@1.0.0 is the library's first release, so it is compared with none",
-        f"released foundations@1.0.0, 4 files, to {place}/, needing release 0.1.0",
+        "checked `foundations@1.0.0` (at `standard/foundations`): no finding fails",
+        "`foundations@1.0.0` (at `standard/foundations`) is the library's first release, so it is "
+        "compared with none",
+        f"released `foundations@1.0.0` (at `standard/foundations`), 4 files, to {place}/, needing "
+        "release 0.1.0",
         f"recorded its hash in {CAPABILITY_DIR}/releases/foundations/releases.yaml",
         f"wrote {changeset}, a patch of visual-communication: raise its kind where the "
         f"release needs more",
@@ -569,7 +584,8 @@ def test_a_capability_version_no_release_wrote_is_refused(repository: Repository
     said = refused(repository.run("foundations"), repository)
 
     assert said.startswith(
-        "foundations@1.0.0 is not released: the history records no release of "
+        "`foundations@1.0.0` (at `standard/foundations`) is not released: the history records no "
+        "release of "
         "visual-communication 0.1.0"
     )
 
@@ -586,7 +602,8 @@ def test_a_history_not_at_hand_is_refused(repository: Repository, tmp_path: Path
 
     assert done.returncode == 1
     assert done.stderr == (
-        "error: foundations@1.0.0 is not released: the clone is shallow, so the history is not "
+        "error: `foundations@1.0.0` (at `standard/foundations`) is not released: the clone is "
+        "shallow, so the history is not "
         "at hand: fetch it whole, as a checkout with `fetch-depth: 0` does\n"
     )
 
@@ -597,7 +614,8 @@ def test_a_release_step_change_without_the_checks_is_refused(repository: Reposit
     said = refused(repository.run("foundations"), repository)
 
     assert said == (
-        f"foundations@1.0.0 is not released: the tree at the release step's change that wrote "
+        "`foundations@1.0.0` (at `standard/foundations`) is not released: the tree at the "
+        "release step's change that wrote "
         f"visual-communication 0.1.0, {step[:12]}, holds no {CHECKS}, so no check read the "
         f"version as that release carried it: release it after the next release that moves "
         f"the capability's version"
@@ -658,7 +676,8 @@ def test_a_number_already_released_is_refused(repository: Repository) -> None:
     said = refused(repository.run("foundations"), repository)
 
     assert said == (
-        "foundations@1.0.0 is released already, and a released number never names other files: "
+        "`foundations@1.0.0` (at `standard/foundations`) is released already, and a released "
+        "number never names other files: "
         "raise the number in its library.yaml first"
     )
 
@@ -676,7 +695,8 @@ def test_a_number_below_one_carried_at_an_earlier_release_is_refused(
     said = refused(repository.run("foundations"), repository)
 
     assert said == (
-        f"foundations@1.0.1 is below 1.1.0, which the version being built carried at the "
+        "`foundations@1.0.1` (at `standard/foundations`) is below 1.1.0, which the version being "
+        "built carried at the "
         f"release {step[:12]}, and a project's copy may carry: raise its number to 1.1.0 or "
         f"above first"
     )
@@ -696,14 +716,17 @@ def test_a_base_and_a_library_built_on_it_are_released_in_one_change(
     library = repository.run("parts")
 
     assert first == (
-        "parts@1.0.0 builds on `foundations` 1, of which no version is released: release "
+        "`parts@1.0.0` (at `standard/parts`) builds on `foundations` (at `standard/foundations`) "
+        "1, of which no version is released: release "
         "`foundations` first"
     )
     assert base.returncode == 0, base.stderr
     assert library.returncode == 0, library.stderr
     assert library.stdout.splitlines()[:2] == [
-        "checked parts@1.0.0 on foundations@1.0.0: no finding fails",
-        "parts@1.0.0 is the library's first release, so it is compared with none",
+        "checked `parts@1.0.0` (at `standard/parts`) on `foundations@1.0.0` (at "
+        "`standard/foundations`): no finding fails",
+        "`parts@1.0.0` (at `standard/parts`) is the library's first release, so it is compared "
+        "with none",
     ]
     assert len([path for path in repository.written() if path.startswith(".changes/")]) == 2
     the_checks_pass(tmp_path, repository)
@@ -734,7 +757,8 @@ def test_a_finding_on_the_released_bases_is_refused(repository: Repository) -> N
     said = refused(repository.run("parts"), repository)
 
     assert said.splitlines() == [
-        "parts@1.0.0 is not released: 1 finding that fails where it is read in full, each to "
+        "`parts@1.0.0` (at `standard/parts`) is not released: 1 finding that fails where it is "
+        "read in full, each to "
         "mend in the version first:",
         f"  {CAPABILITY_DIR}/libraries/parts/components/wide.yaml#@space.9 [unknown-role] "
         "(fails): parts/wide: a formula reading `@space.9` names a role the brand gives no "
@@ -756,7 +780,8 @@ def test_a_break_in_a_minor_is_refused(repository: Repository) -> None:
     said = refused(repository.run("foundations"), repository)
 
     assert said.splitlines() == [
-        "foundations@1.1.0 keeps the major of its previous release, foundations@1.0.0, and "
+        "`foundations@1.1.0` (at `standard/foundations`) keeps the major of its previous release, "
+        "`foundations@1.0.0` (at `standard/foundations`), and "
         "breaks what it promises: raise its number to 2.0.0, or take each break back:",
         "foundations 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
         "  break: `foundations/label`, field `note`: is removed (DEC-003 point 6)",
@@ -768,4 +793,7 @@ def test_a_library_the_capability_does_not_ship_is_refused(repository: Repositor
 
     said = refused(repository.run("starter"), repository)
 
-    assert said == "the capability ships no library `starter`; it ships `foundations`"
+    assert said == (
+        "the capability ships no library `starter`; it ships `foundations` (at "
+        "`standard/foundations`)"
+    )

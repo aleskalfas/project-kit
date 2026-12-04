@@ -66,7 +66,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -77,6 +77,7 @@ from _lib.files import FORMAT, Change, schema_of
 from _lib.libraries import (
     SHIPPED_LIBRARIES,
     Library,
+    LibraryError,
     Version,
     read_library,
     release_of,
@@ -329,6 +330,34 @@ def read(folder: Path = SHIPPED) -> list[Shipped]:
     """Each library the capability whose folder is `folder` ships, in name order: each with
     a version being built (`libraries.shipped_names`)."""
     return [Shipped(folder, name) for name in shipped_names(folder / BEING_BUILT)]
+
+
+def named(every: Sequence[Shipped], text: str) -> Shipped | None:
+    """The library of `every` that `text` names, by its name or by its place in a project's
+    library folder (DEC-084 point 4), or None. Raises places.Unresolved where `text` is no
+    library's name or place."""
+    reference = places.library_reference(text)
+    for library in every:
+        if reference.name == library.name:
+            return library
+        if reference.place is not None and _place_or_none(library) == reference.place:
+            return library
+    return None
+
+
+def said(library: Shipped, version: object = None) -> str:
+    """The shipped library, or its version `version`, as a message names it: by its name and
+    the place a copy of it lies at in a project's library folder, where that can be read
+    (`places.said`, DEC-084 point 4)."""
+    label = library.name if version is None else f"{library.name}@{version}"
+    return places.said(label, _place_or_none(library))
+
+
+def _place_or_none(library: Shipped) -> places.Place | None:
+    try:
+        return library.project_place()
+    except (ShippedError, LibraryError):
+        return None
 
 
 def strays(folder: Path = SHIPPED) -> list[str]:

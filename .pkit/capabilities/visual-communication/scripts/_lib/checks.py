@@ -17,6 +17,9 @@ and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
 - the library folder and its list (`libraries.Held.findings`), and each copy of a library
   the capability ships against what the installed capability ships under its number
   (`copies.compare`, DEC-013 point 6);
+- each reference a piece's files give, by a library's name or its place: a place that holds
+  no library, or a component named with a kind word, fails, and the piece is not checked
+  further (`reference-unresolved`, DEC-084 point 4);
 - each piece's lock: a version the project does not hold or the capability cannot read,
   a library the piece uses that the lock does not name, libraries that build on another
   major than the one locked; a piece with no lock yet; a version not yet released under a
@@ -292,6 +295,10 @@ COPY_STANDING = "current-copy-standing"
 
 #: The finding on the designer's grant against the recorded location (DEC-030 point 5).
 GRANT = "grant"
+
+#: The finding on a reference in a piece's files that names no library or no component: a
+#: place that holds none, or a component named with a kind word (DEC-084 point 4).
+REFERENCE_UNRESOLVED = "reference-unresolved"
 
 #: The findings on formats a piece cannot take (DEC-018 points 2 and 4): two that write files
 #: of one name, and a format of switching files whose file cannot hold the piece's modes.
@@ -681,11 +688,24 @@ class _Run:
     def _piece(self, name: str) -> None:
         rel = f"{self.location}/{pl.PIECES}/{name}"
         try:
-            piece = pl.read_piece_file(self.root, self.location, name)
+            piece = pl.read_piece_file(self.root, self.location, name, held=self.held)
             if piece.final:
                 self._final(piece)
                 return
-            piece = pl.read_piece(self.root, self.location, name)
+            piece = pl.read_piece(self.root, self.location, name, held=self.held)
+        except pl.Unresolved as exc:
+            self.add(
+                Finding(
+                    REFERENCE_UNRESOLVED,
+                    FAILS,
+                    exc.said,
+                    file=exc.file,
+                    where=exc.where,
+                    fix=exc.fix,
+                )
+            )
+            self.counts["unchecked"] += 1
+            return
         except pl.Refused as exc:
             if not any(path.startswith(f"{rel}/") for path in self.unbound):
                 self.add(
@@ -803,7 +823,8 @@ class _Run:
                         Finding(
                             "unexpected-error",
                             FAILS,
-                            f"the check of {name}@{version} alone stopped on an error it does "
+                            f"the check of {self.held.said(name, version)} alone stopped on an "
+                            f"error it does "
                             f"not expect: {said}",
                             file=f"{self.held.where(name, version)}/library.yaml",
                             library=f"{name}@{version}",
@@ -838,6 +859,7 @@ class _Run:
         if self.held.unreadable(name, version) is not None:
             return []
         file = f"{self.held.where(name, version)}/library.yaml"
+        said = self.held.said(name, version)
         try:
             chosen = newest_of_majors(self.held, library)
         except MajorsConflict as exc:
@@ -845,7 +867,7 @@ class _Run:
                 Finding(
                     "alone-majors",
                     FAILS,
-                    f"{label} cannot be checked alone: {exc}",
+                    f"{said} cannot be checked alone: {exc}",
                     file=file,
                     where="builds-on",
                     fix="name in `builds-on`, in a version of its own, majors that fit together",
@@ -858,10 +880,10 @@ class _Run:
                 Finding(
                     "alone-missing",
                     FAILS,
-                    f"{label} cannot be checked alone: {exc}",
+                    f"{said} cannot be checked alone: {exc}",
                     file=self.held.list_path,
                     where=f"libraries.{name}",
-                    fix=f"bring in a version of each major {label} names, or take {label} out",
+                    fix=f"bring in a version of each major {said} names, or take it out",
                 )
             ]
             return self.alone[label]
@@ -1415,10 +1437,10 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
         try:
             version = Version.parse(text)
         except ValueError:
-            said = f"the lock names `{name}: {text}`, which is no version"
+            said = f"the lock names `{name}: {text}` of {held.said(name)}, which is no version"
             found.append(fails("lock-version", said, copies.WRITE_BACK))
             continue
-        label = f"{name}@{text}"
+        label = held.said(name, text)
         if version not in held.folders.get(name, {}):
             said = f"the lock names {label}, which the project does not hold"
             found.append(fails("lock-not-held", said, f"restore {label} in the library folder"))
@@ -1441,15 +1463,19 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
     for name in pl.needed(piece):
         if name not in lock:
             found.append(
-                moved("lock-incomplete", f"the lock does not name `{name}`, which the piece uses")
+                moved(
+                    "lock-incomplete",
+                    f"the lock does not name {held.said(name)}, which the piece uses",
+                )
             )
     for library in read.values():
+        by = held.said(library.name, library.version)
         for need in library.builds_on:
             if need.name not in lock:
                 found.append(
                     moved(
                         "lock-incomplete",
-                        f"{library.label} builds on `{need.name}`, which the lock does not name",
+                        f"{by} builds on {held.said(need.name)}, which the lock does not name",
                     )
                 )
                 continue
@@ -1461,9 +1487,9 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
                 found.append(
                     moved(
                         "lock-majors",
-                        f"{library.label} builds on `{need.name}` {need.major}, but the lock "
-                        f"names {need.name}@{lock[need.name]}: a piece locks one version of each "
-                        f"library",
+                        f"{by} builds on {held.said(need.name)} {need.major}, but the lock "
+                        f"names {held.said(need.name, lock[need.name])}: a piece locks one "
+                        f"version of each library",
                     )
                 )
     return found
@@ -1500,7 +1526,7 @@ def _not_released(held: Held, piece: pl.Piece, name: str, version: Version) -> F
       piece it asks for attention;
     - a copy of a number the capability does not ship: no release, so on a final piece it
       states a fact, and `copy-not-shipped` keeps asking (DEC-013 point 5)."""
-    label = f"{name}@{version}"
+    label = held.said(name, version)
     final = piece.final
     finding = Finding(
         LOCK_NOT_RELEASED,
@@ -1559,13 +1585,18 @@ def behind_findings(held: Held, piece: pl.Piece) -> list[Finding]:
     upgrade = f"pkit visual upgrade {piece.name}"
     found = []
     for newer in newer_than(held, piece.lock):
-        lead = f"the published piece `{piece.name}` locks {newer.name}@{newer.locked}, behind"
+        lead = (
+            f"the published piece `{piece.name}` locks {held.said(newer.name, newer.locked)}, "
+            f"behind"
+        )
         if newer.within is not None:
-            said = f"{lead} {newer.name}@{newer.within}, a released version of its major"
+            said = f"{lead} {held.said(newer.name, newer.within)}, a released version of its major"
             fix = f"run `{upgrade}`, which proposes the move; {OUTDATED}"
             found.append(Finding(LOCK_BEHIND, FACT, said, file=file, where="lock", fix=fix))
         if newer.later is not None:
-            said = f"{lead} {newer.name}@{newer.later}, a released version of a later major"
+            said = (
+                f"{lead} {held.said(newer.name, newer.later)}, a released version of a later major"
+            )
             fix = (
                 f"a later major is taken on purpose, by naming it: "
                 f"`{upgrade} {newer.name}@{newer.later}`; {OUTDATED}"
@@ -3399,7 +3430,7 @@ def _widths(
         default = _top_width(project, keys.DEFAULT_KEY)
     if default is None or default <= 0:
         return []
-    brand = project.label(project.piece.brand)
+    brand = project.said(project.piece.brand)
     return [
         (
             key,
@@ -3451,7 +3482,7 @@ def _brand_forms(project: pl.Project) -> list[Finding]:
     holder = top.partition("/")[0]
     chain = {brand.name for brand in pl.chain_of(project.brand)}
     if holder not in chain and project.kind(holder) == "brand":
-        held, brand = project.label(holder), project.label(project.piece.brand)
+        held, brand = project.said(holder), project.said(project.piece.brand)
         found.append(
             Finding(
                 TOP_OF_OTHER_BRAND,
@@ -3461,7 +3492,7 @@ def _brand_forms(project: pl.Project) -> list[Finding]:
                 f"drawing, in the values of {brand}",
                 file=pl.PIECE_FILE,
                 where="top",
-                fix=f"draw the piece under `{holder}` or a brand built on it; where its form is "
+                fix=f"draw the piece under {held} or a brand built on it; where its form is "
                 f"meant to be {held}'s in the values of {brand}, leave it",
                 who=AUTHOR,
             )
@@ -3508,7 +3539,7 @@ def other_brand_parts(project: pl.Project) -> list[Finding]:
         )
         if not given:
             continue
-        held, brand = project.label(holder), project.label(project.piece.brand)
+        held, brand = project.said(holder), project.said(project.piece.brand)
         tokens_said = ", ".join(f"`{path}`" for path in given)
         found.append(
             Finding(
@@ -3520,7 +3551,7 @@ def other_brand_parts(project: pl.Project) -> list[Finding]:
                 f"values of {brand}",
                 file=project.piece.file(pl.PIECE_FILE),
                 where="brand",
-                fix=f"draw the piece under `{holder}` or a brand built on it; where the part is "
+                fix=f"draw the piece under {held} or a brand built on it; where the part is "
                 f"meant in the values of {brand}, leave it",
                 who=AUTHOR,
             )

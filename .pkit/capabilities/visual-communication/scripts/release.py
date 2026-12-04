@@ -160,19 +160,21 @@ def _read_in_full(
     if read.library is not None and read.scope is not None and read.library.kind in kinds:
         env = pl.LibraryEnv(read.versions, read.scope)
         found.extend(checks.default_clashes(held, read.library, env))
-    _judge(read.label, [(finding, finding.level) for finding in found], "read in full", shown)
+    judged = [(finding, finding.level) for finding in found]
+    _judge(held, read.label, judged, "read in full", shown)
     return read
 
 
 def _judge(
+    held: libraries.Held,
     label: str,
     judged: Sequence[tuple[Finding, str]],
     step: str,
     shown: Mapping[str, tuple[str, str]],
 ) -> None:
-    """Refuse the release of `label` where a finding fails, naming each; print each other
-    finding that lies in the version, or in none, each named where the tree holds it
-    (`_in_tree`)."""
+    """Refuse the release of `label` where a finding fails, naming each, and the library by
+    its place too, as `held` holds it; print each other finding that lies in the version, or
+    in none, each named where the tree holds it (`_in_tree`)."""
     failing, noted, said = [], [], set()
     for finding, level in judged:
         finding = _in_tree(finding, shown)
@@ -188,8 +190,9 @@ def _judge(
         print(line.strip())
     if failing:
         count = f"{len(failing)} finding{'s' if len(failing) != 1 else ''}"
+        fail = "fails" if len(failing) == 1 else "fail"
         raise ReleaseRefused(
-            f"{label} is not released: {count} that fail{'s' if len(failing) == 1 else ''} "
+            f"{_said(held, label)} is not released: {count} that {fail} "
             f"where it is {step}, each to mend in the version first:\n" + "\n".join(failing)
         )
 
@@ -209,23 +212,28 @@ def _in_tree(finding: Finding, shown: Mapping[str, tuple[str, str]]) -> Finding:
     return finding
 
 
-def _compared(previous: full_read.FullRead | None, read: full_read.FullRead) -> None:
+def _compared(
+    held: libraries.Held, previous: full_read.FullRead | None, read: full_read.FullRead
+) -> None:
     """The comparison of `read` with the library's previous release, shown; refused where
     it finds a break and the number keeps the previous release's major (DEC-003 point 7,
-    DEC-004 point 5). A first release is compared with none, and says so."""
+    DEC-004 point 5). A first release is compared with none, and says so. Each message names
+    the library by its place too, as `held` holds it."""
+    said = _said(held, read.label)
     if previous is None:
-        print(f"{read.label} is the library's first release, so it is compared with none")
+        print(f"{said} is the library's first release, so it is compared with none")
         return
+    before = _said(held, previous.label)
     try:
         found = comparison.compare(previous, read)
     except comparison.ComparisonError as exc:
         raise ReleaseRefused(
-            f"{read.label} cannot be compared with its previous release, {previous.label}: {exc}"
+            f"{said} cannot be compared with its previous release, {before}: {exc}"
         ) from exc
     if not found.allowed:
         major = previous.version.major
         raise ReleaseRefused(
-            f"{read.label} keeps the major of its previous release, {previous.label}, and "
+            f"{said} keeps the major of its previous release, {before}, and "
             f"breaks what it promises: raise its number to {major + 1}.0.0, or take each "
             f"break back:\n" + "\n".join(found.lines())
         )
@@ -233,10 +241,29 @@ def _compared(previous: full_read.FullRead | None, read: full_read.FullRead) -> 
         print(line)
 
 
-def _checked_on(read: full_read.FullRead) -> str:
-    """The versions `read` was read with, but itself, in words."""
-    others = [library.label for name, library in read.versions.items() if name != read.name]
+def _checked_on(held: libraries.Held, read: full_read.FullRead) -> str:
+    """The versions `read` was read with, but itself, in words, each by its place too."""
+    others = [
+        held.said(name, library.version)
+        for name, library in read.versions.items()
+        if name != read.name
+    ]
     return f" on {', '.join(others)}" if others else ""
+
+
+def _said(held: libraries.Held, label: str) -> str:
+    """The version `label`, `<name>@<version>`, as a message names it: by its place too."""
+    name, _, version = label.partition("@")
+    return held.said(name, version or None)
+
+
+def _named(held: libraries.Held, text: str) -> str:
+    """The library a person names to the command, by its name or its place (DEC-084 point
+    4). Raises ReleaseRefused where no library lies at the place it names."""
+    try:
+        return held.name_of(places.library_reference(text))
+    except places.Unresolved as exc:
+        raise ReleaseRefused(f"{exc}: {exc.fix}") from exc
 
 
 # --- a project's own library --------------------------------------------------------------------
@@ -254,6 +281,7 @@ def _release_own(root: Path, name: str) -> int:
     held = libraries.Held(root, where.path)
     for line in libraries.unplaced_said(held):
         print(line)
+    name = _named(held, name)
     try:
         listed = held.listed
     except libraries.LibraryError as exc:
@@ -265,54 +293,55 @@ def _release_own(root: Path, name: str) -> int:
         )
     entry = listed.get(name)
     if not isinstance(entry, Mapping):
-        raise ReleaseRefused(f"{held.list_path} names no library `{name}`")
+        raise ReleaseRefused(f"{held.list_path} names no library {held.said(name)}")
     source = entry.get("source")
     kind = source.get("kind") if isinstance(source, Mapping) else None
     if kind == "shipped":
         raise ReleaseRefused(
-            f"`{name}` is a library the capability ships, which the project does not own: "
+            f"{held.said(name)} is a library the capability ships, which the project does not own: "
             f"whoever maintains the capability releases it where the capability is "
             f"authored, with `--shipped`"
         )
     if kind != "project":
         raise ReleaseRefused(
-            f"{held.list_path} names `{name}` from the source `{kind}`, a library another "
+            f"{held.list_path} names {held.said(name)} from the source `{kind}`, a library another "
             f"repository shares and releases: the project releases only a library of its "
             f"own, from the source `project`"
         )
     versions = held.versions(name)
     if not versions:
-        raise ReleaseRefused(f"the library folder holds no version of `{name}`")
+        raise ReleaseRefused(f"the library folder holds no version of {held.said(name)}")
     version = versions[0]
     label = f"{name}@{version}"
+    said = held.said(name, version)
     listed_versions = entry.get("versions")
     if not isinstance(listed_versions, Mapping) or str(version) not in listed_versions:
         raise ReleaseRefused(
-            f"{held.list_path} does not list {label}, the newest version the library folder "
+            f"{held.list_path} does not list {said}, the newest version the library folder "
             f"holds: list it `released: false` first"
         )
     if held.released(name, version):
         raise ReleaseRefused(
-            f"{label}, the newest version the library folder holds, is released already, and "
+            f"{said}, the newest version the library folder holds, is released already, and "
             f"a released version never changes: put the next version in a folder of its "
             f"own at its library's place, `{held.where(name, '<version>')}/`, and list it "
             f"`released: false`"
         )
     lies = held.folders[name][version].relative_to(root).as_posix()
     read = _read_in_full(held, name, version, {label: (lies, lies)})
-    print(f"checked {label}{_checked_on(read)}: no finding fails")
+    print(f"checked {said}{_checked_on(held, read)}: no finding fails")
     previous = next((each for each in versions[1:] if held.released(name, each)), None)
     if previous is not None:
         changes = held.hash_changes(name, previous)
         if changes:
             raise ReleaseRefused(
-                f"{name}@{previous}, the previous release, no longer matches what was "
-                f"released, so {label} cannot be compared with it: restore its folder as it "
+                f"{held.said(name, previous)}, the previous release, no longer matches what was "
+                f"released, so {said} cannot be compared with it: restore its folder as it "
                 f"was released first: " + "; ".join(changes)
             )
-        _compared(full_read.read(held, name, previous), read)
+        _compared(held, full_read.read(held, name, previous), read)
     else:
-        _compared(None, read)
+        _compared(held, None, read)
     needs = ".".join(map(str, held.release))
     folder = held.folders[name][version]
     file = folder / "library.yaml"
@@ -344,14 +373,14 @@ def _release_own(root: Path, name: str) -> int:
         )
     except (OSError, UnicodeDecodeError, records.RecordError) as exc:
         raise ReleaseRefused(
-            f"{held.list_path} cannot mark {label} released as text: {exc}"
+            f"{held.list_path} cannot mark {said} released as text: {exc}"
         ) from exc
     change = files.Change(root)
     change.write(file, written)
     change.write(list_file, text.encode("utf-8"))
     change.commit()
     print(f"wrote the release it needs, {needs}, in {file.relative_to(root).as_posix()}")
-    print(f"listed {label} released in {held.list_path}, with its hash")
+    print(f"listed {said} released in {held.list_path}, with its hash")
     return 0
 
 
@@ -373,22 +402,27 @@ def _release_shipped(root: Path, name: str) -> int:
             f"capability is authored"
         )
     every = shipped.read(folder)
-    library = next((each for each in every if each.name == name), None)
+    try:
+        library = shipped.named(every, name)
+    except places.Unresolved as exc:
+        raise ReleaseRefused(f"{exc}: {exc.fix}") from exc
     if library is None:
-        ships = ", ".join(f"`{each.name}`" for each in every) or "none"
+        ships = ", ".join(shipped.said(each) for each in every) or "none"
         raise ReleaseRefused(f"the capability ships no library `{name}`; it ships {ships}")
+    name = library.name
     try:
         built = library.being_built()
         released = library.released
         current = shipped.current_version(folder)
     except (libraries.LibraryError, shipped.ShippedError) as exc:
-        raise ReleaseRefused(f"`{name}` cannot be released: {exc}") from exc
+        raise ReleaseRefused(f"{shipped.said(library)} cannot be released: {exc}") from exc
     label = built.label
+    said = shipped.said(library, built.version)
     place = library.built.relative_to(root).as_posix()
-    since = _release_change(root, current, label)
+    since = _release_change(root, current, said)
     _untouched(root, place, since, current)
     _numbers(root, library, built, released, place)
-    bases = _bases(every, built)
+    bases = _bases(every, built, said)
     try:
         planned = shipped.plan_release(library, built, current)
     except shipped.ShippedError as exc:
@@ -396,12 +430,13 @@ def _release_shipped(root: Path, name: str) -> int:
     with _scratch(root) as work:
         held, shown = _work_location(root, work, every, planned)
         report = checks.check(work)
-        _judge(label, report.judged, "checked on released bases", shown)
+        _judge(held, label, report.judged, "checked on released bases", shown)
         read = _read_in_full(held, name, built.version, shown)
         on = f" on {', '.join(bases)}" if bases else ""
-        print(f"checked {label}{on}: no finding fails")
+        print(f"checked {said}{on}: no finding fails")
         previous = library.newest()
-        _compared(full_read.read(held, name, previous.version) if previous else None, read)
+        before = full_read.read(held, name, previous.version) if previous else None
+        _compared(held, before, read)
     changeset, text = _changeset(root, name, built.version)
     change = files.Change(root)
     shipped.write_release(planned, change)
@@ -409,7 +444,7 @@ def _release_shipped(root: Path, name: str) -> int:
     change.commit()
     count = len(planned.files)
     print(
-        f"released {label}, {count} file{'s' if count != 1 else ''}, to "
+        f"released {said}, {count} file{'s' if count != 1 else ''}, to "
         f"{planned.place.relative_to(root).as_posix()}/, needing release {current}"
     )
     print(f"recorded its hash in {library.record.relative_to(root).as_posix()}")
@@ -478,15 +513,16 @@ def _numbers(
     """Step 4: the version being built carries no released number, none below the newest
     released one, and none below a number it carried at an earlier release."""
     raise_first = "raise the number in its library.yaml first"
+    said = shipped.said(library, built.version)
     if any(each.version == built.version for each in released):
         raise ReleaseRefused(
-            f"{built.label} is released already, and a released number never names other "
+            f"{said} is released already, and a released number never names other "
             f"files: {raise_first}"
         )
     newest = library.newest()
     if newest is not None and built.version < newest.version:
         raise ReleaseRefused(
-            f"{built.label} is below the newest released version of `{library.name}`, "
+            f"{said} is below the newest released version of {shipped.said(library)}, "
             f"{newest.version}: {raise_first}"
         )
     try:
@@ -497,34 +533,34 @@ def _numbers(
     if above:
         change, version = max(above, key=lambda each: each[1])
         raise ReleaseRefused(
-            f"{built.label} is below {version}, which the version being built carried at "
+            f"{said} is below {version}, which the version being built carried at "
             f"the release {change[:12]}, and a project's copy may carry: raise its number to "
             f"{version} or above first"
         )
 
 
-def _bases(every: Sequence[shipped.Shipped], built: libraries.Library) -> list[str]:
-    """The newest released version of each major `built` builds on, in words; refused
-    where a base is no library the capability ships, or has no released version of the
-    major the library names."""
+def _bases(every: Sequence[shipped.Shipped], built: libraries.Library, said: str) -> list[str]:
+    """The newest released version of each major `built`, which a message names as `said`,
+    builds on, in words; refused where a base is no library the capability ships, or has no
+    released version of the major the library names."""
     by_name = {each.name: each for each in every}
     found = []
     for need in built.builds_on:
         base = by_name.get(need.name)
         if base is None:
             raise ReleaseRefused(
-                f"{built.label} builds on `{need.name}`, which the capability does not ship"
+                f"{said} builds on `{need.name}`, which the capability does not ship"
             )
         try:
             newest = base.newest_of_majors().get(need.major)
         except shipped.ShippedError as exc:
-            raise ReleaseRefused(f"`{need.name}`, which {built.label} builds on: {exc}") from exc
+            raise ReleaseRefused(f"{shipped.said(base)}, which {said} builds on: {exc}") from exc
         if newest is None:
             raise ReleaseRefused(
-                f"{built.label} builds on `{need.name}` {need.major}, of which no version is "
-                f"released: release `{need.name}` first"
+                f"{said} builds on {shipped.said(base)} {need.major}, of which no "
+                f"version is released: release `{need.name}` first"
             )
-        found.append(newest.label)
+        found.append(shipped.said(base, newest.version))
     return found
 
 

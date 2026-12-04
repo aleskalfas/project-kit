@@ -266,7 +266,7 @@ def _stated(moved: libraries.Moved) -> tuple[str, ...]:
     clash or lost end versions named go past (DEC-019 point 7)."""
     return (
         *(
-            f"held back: {held.label}: {'; '.join(reason.said for reason in held.reasons)}"
+            f"held back: {held.shown}: {'; '.join(reason.said for reason in held.reasons)}"
             for held in moved.held_back
         ),
         *moved.below,

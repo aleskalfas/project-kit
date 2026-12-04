@@ -1150,9 +1150,11 @@ def test_a_top_a_brand_holds_under_another_brand_asks_its_author_for_attention(
         "the piece's author",
     )
     assert finding.message == (
-        "the top `test-edition/poster` is the form of the brand test-edition@1.0.0, and the "
-        "piece's brand test-brand@1.1.0 is neither that brand nor built on it: the top is "
-        "drawn by its own drawing, in the values of test-brand@1.1.0"
+        "the top `test-edition/poster` is the form of the brand `test-edition@1.0.0` (at "
+        "`test-brand/test-edition/brand`), and the "
+        "piece's brand `test-brand@1.1.0` (at `test-brand/brand`) is neither that brand nor built "
+        "on it: the top is "
+        "drawn by its own drawing, in the values of `test-brand@1.1.0` (at `test-brand/brand`)"
     )
 
 

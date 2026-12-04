@@ -188,11 +188,13 @@ pkit:
         - visual-communication:DEC-075#3
         - visual-communication:DEC-079#4
         - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#4
         - visual-communication:DEC-084#5
         - visual-communication:DEC-084#7
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
         - .pkit/capabilities/visual-communication/components.md#a-components-file
+        - .pkit/capabilities/visual-communication/components.md#a-part-by-its-place
         - .pkit/capabilities/visual-communication/components.md#breaking-lines
         - .pkit/capabilities/visual-communication/components.md#errors
         - .pkit/capabilities/visual-communication/components.md#exposes
@@ -343,6 +345,7 @@ In the tables, `<piece>/` is the piece's folder, `<location>/pieces/<piece>/`, a
 | `schema-refused` | A file of a library version breaks its schema at the key path the message names. Only a release, which reads the version in full, reports it ([What each run judges](#what-each-run-judges)). In the location, `pkit validate`'s data validation reports the same fault. | fails | the file | Mend the file. |
 | `piece-missing` | `pkit visual check <piece>` names a piece the location does not hold. | fails | `<location>/pieces` | Name a piece of the location. |
 | `piece-unreadable` | `piece.yaml` or a content file cannot be read as a piece: a field of the wrong shape, a language with no content file, or a mode the brand lacks. So is a `media` that names no medium, a word the capability does not name as a medium, a word its list names twice, or in its mapping a medium that names no size, a size named twice under one medium, or a size the piece is not drawn at (DEC-055 point 7). A medium a mapping names twice is a key written twice, `file-unreadable`. Not reported where a `binding` finding names one of the piece's files. | fails | `<piece>/piece.yaml` | The message names the file and the field. |
+| `reference-unresolved` | A reference in `piece.yaml` or a content file names no library or no component: a place that holds no library, a place of another kind word than a brand's or a notation's, a component named with a kind word, or a place whose owners do not end at its first kind word (visual-communication DEC-084 point 4). The piece is checked no further. | fails | `<piece>/piece.yaml` or `<piece>/content.<language>.yaml`, at the field | Name a place that holds a library, which the message lists, or the library by its name; name the component after the place ([A part by its place](components.md#a-part-by-its-place)). |
 | `unexpected-error` | The check of a piece stopped on an error it does not expect, such as one the engine raises on data it does not guard against. The message names the error. | fails | `<piece>/piece.yaml` | Mend what the error names in the piece's files or the components they use. Where none is at fault, report the error as a fault of the capability. |
 
 ### Libraries and locks

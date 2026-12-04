@@ -210,13 +210,15 @@ class Left:
 @dataclass(frozen=True)
 class Plan:
     """A run, checked and not yet written: each copy of the library, newest first, written
-    or left; each line the list takes, in words; and the list's path with its text once it
-    takes them, None where it takes none."""
+    or left; each line the list takes, in words; the list's path with its text once it
+    takes them, None where it takes none; and the library's place, by which each line names
+    it beside its name (DEC-084 point 4)."""
 
     copies: tuple[Written | Left, ...]
     listed: tuple[str, ...]
     list_file: Path
     list_text: str | None
+    place: places.Place | None = None
 
 
 def plan(
@@ -228,7 +230,8 @@ def plan(
     being_built: bool = False,
     named: Collection[tuple[str, str]] = (),
 ) -> Plan:
-    """The run of the command for the library `name` in `location`: the version it takes,
+    """The run of the command for the library `name`, by its name or its place (DEC-084
+    point 4), in `location`: the version it takes,
     the released `version` where one is named, or the version being built where
     `being_built` asks for it; and each copy of the library brought up to date, `named`
     giving each lock the person names, by its `Lock.key`. Raises CopyRefused, before anything
@@ -240,6 +243,7 @@ def plan(
     be copied, a lock named that locks no copy the run would replace, a path reached through
     a link, and a list that cannot take what changes as text."""
     library = _library(name)
+    name = library.name
     taken = _taken(library, version, being_built)
     held = Held(root, location)
     listed = _listed(held, name)
@@ -298,9 +302,10 @@ def plan(
     list_file = root / shown
     return Plan(
         tuple(copies),
-        tuple(_listed_line(name, each, entry, new, shown) for each, entry, new in entries),
+        tuple(_listed_line(name, each, entry, new, shown, place) for each, entry, new in entries),
         list_file,
         _list_text(root, list_file, name, entries),
+        place,
     )
 
 
@@ -329,7 +334,8 @@ def report(planned: Plan, root: Path, shown: Mapping[tuple[str, str], Sequence[s
     said = []
     for each in planned.copies:
         if isinstance(each, Left):
-            said.append(f"left {each.label} as it is: {each.why}")
+            left = places.said(each.label, planned.place)
+            said.append(f"left {left} as it is: {each.why}")
             for lock in each.locks:
                 said.append(f"  {lock.described}")
                 said.extend(f"    {line}" for line in shown.get(lock.key, ()))
@@ -337,8 +343,9 @@ def report(planned: Plan, root: Path, shown: Mapping[tuple[str, str], Sequence[s
             continue
         count = len(each.source.files)
         where = "to" if each.how == "copied" else "in"
+        files = f"{count} file{'s' if count != 1 else ''}"
         said.append(
-            f"{each.how} {each.source.label}, {count} file{'s' if count != 1 else ''}, {where} "
+            f"{each.how} {places.said(each.source.label, planned.place)}, {files}, {where} "
             f"{_rel(root, each.folder)}/{each.said}"
         )
         said.extend(f"  locked by {lock.described}" for lock in each.locks)
@@ -358,11 +365,15 @@ def _way_to_replace(left: Left) -> list[str]:
 
 
 def _library(name: str) -> shipped.Shipped:
-    """The library `name` the capability ships. Raises CopyRefused."""
+    """The library the capability ships that `name` names, by its name or by its place in a
+    project's library folder (DEC-084 point 4). Raises CopyRefused."""
     ships = shipped.read(SHIPPED)
-    found = next((each for each in ships if each.name == name), None)
+    try:
+        found = shipped.named(ships, name)
+    except places.Unresolved as exc:
+        raise CopyRefused(f"{exc}: {exc.fix}") from exc
     if found is None:
-        named = ", ".join(f"`{each.name}`" for each in ships) or "none"
+        named = ", ".join(shipped.said(each) for each in ships) or "none"
         raise CopyRefused(f"the capability ships no library `{name}`; it ships {named}")
     return found
 
@@ -948,14 +959,20 @@ def _list_text(
 
 
 def _listed_line(
-    name: str, version: Version, entry: Mapping[str, Any], new: bool, shown: str
+    name: str,
+    version: Version,
+    entry: Mapping[str, Any],
+    new: bool,
+    shown: str,
+    place: places.Place | None,
 ) -> str:
-    """What the list takes for a version, in words."""
+    """What the list takes for a version, in words, the library named by its place too."""
     released = entry.get("released") is True
     state = "released, with the hash the capability records" if released else "not released"
+    said = places.said(f"{name}@{version}", place)
     if new:
-        return f"listed {name}@{version} in {shown}, from the source `shipped`, {state}"
-    return f"listed {name}@{version} in {shown} as {state}"
+        return f"listed {said} in {shown}, from the source `shipped`, {state}"
+    return f"listed {said} in {shown} as {state}"
 
 
 def _rel(root: Path, path: Path) -> str:

@@ -803,7 +803,10 @@ def test_released_versions_that_do_not_read_together_fail(tmp_path: Path) -> Non
     failures = together_outcome(tmp_path, folder).failures
 
     assert [failure.split(" (")[0] for failure in failures] == ["`alone-missing`"]
-    assert "parts@1.0.0 builds on `foundations` 2" in failures[0]
+    assert (
+        "`parts@1.0.0` (at `standard/parts`) builds on `foundations` (at `standard/foundations`) 2"
+        in failures[0]
+    )
 
 
 def test_a_finding_in_a_version_being_built_fails(tmp_path: Path) -> None:

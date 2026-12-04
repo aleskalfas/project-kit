@@ -452,7 +452,8 @@ def test_a_version_gone_refuses_nothing_and_the_run_says_so(tmp_path: Path) -> N
     said = marked(root)
     assert any(
         line.startswith(
-            f"fails: {PIECE_FILE}#lock: the lock names tests@1.0.0, which the project does not hold"
+            f"fails: {PIECE_FILE}#lock: the lock names `tests@1.0.0` (at `tests/parts`), which the "
+            "project does not hold"
         )
         for line in said
     )
@@ -466,7 +467,10 @@ def test_a_version_changed_since_its_release_refuses_nothing_and_the_run_says_so
     root = exported(tmp_path)
     write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "A note.\n")
     assert any(
-        line.startswith("fails: visual/libraries/tests/parts/1.0.0: tests@1.0.0 no longer matches")
+        line.startswith(
+            "fails: visual/libraries/tests/parts/1.0.0: `tests@1.0.0` (at `tests/parts`) no "
+            "longer matches"
+        )
         for line in marked(root)
     )
 
@@ -475,7 +479,8 @@ def test_a_version_not_released_refuses_nothing_and_the_run_says_so(tmp_path: Pa
     root = drawing_project(tmp_path, picture=False)
     export(root)
     assert any(
-        "the final piece `flow` locks tests@1.0.0, which is not yet released" in line
+        "the final piece `flow` locks `tests@1.0.0` (at `tests/parts`), which is not yet released"
+        in line
         for line in marked(root)
     )
 

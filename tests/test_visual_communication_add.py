@@ -114,7 +114,7 @@ def test_the_shipped_version_is_copied_whole_and_listed(tmp_path: Path) -> None:
     """What the capability ships by default, as the tree holds it: the newest released
     version, with its record's entry, or the version being built where none is released."""
     ships = taken("foundations")
-    label = f"foundations@{ships.version}"
+    label = f"`foundations@{ships.version}` (at `standard/foundations`)"
     copy = f"visual/libraries/standard/foundations/{ships.version}"
     state = "released, with the hash the capability records"
     if not ships.entry["released"]:
@@ -253,7 +253,8 @@ def test_a_version_the_list_names_without_its_folder_is_brought_in(
     assert tree(root / COPY) == tree(folder / "libraries" / "foundations")
     assert (root / LIST).read_bytes() == listed
     assert added.stdout.splitlines()[1:] == [
-        f"replaced foundations@1.0.0, {len(tree(RELEASED_FOUNDATIONS))} files, in {COPY}/, "
+        "replaced `foundations@1.0.0` (at `standard/foundations`), "
+        f"{len(tree(RELEASED_FOUNDATIONS))} files, in {COPY}/, "
         f"with the version being built, its folder missing before"
     ]
 
@@ -336,14 +337,18 @@ def test_a_library_the_capability_does_not_ship_is_refused_naming_the_ones_it_sh
     added = run(root, "charts")
     assert added.returncode == 1
     assert added.stderr == (
-        "error: the capability ships no library `charts`; it ships `foundations`, `neutral`, "
-        "`starter`\n"
+        "error: the capability ships no library `charts`; it ships `foundations` (at "
+        "`standard/foundations`), `neutral` (at `standard/brand`), `starter` (at "
+        "`standard/parts`)\n"
     )
     folder = capability(tmp_path, monkeypatch)
     shutil.copytree(FOUNDATIONS, folder / "libraries" / "neutral")
-    assert run(root, "../foundations").stderr == (
-        "error: the capability ships no library `../foundations`; it ships `foundations`, "
-        "`neutral`\n"
+    assert run(root, "../foundations").stderr.startswith(
+        "error: `../foundations` is no library's place"
+    )
+    assert run(root, "acme").stderr == (
+        "error: the capability ships no library `acme`; it ships `foundations` (at "
+        "`standard/foundations`), `neutral` (at `standard/parts`)\n"
     )
     assert not (root / "visual").exists()
 
@@ -579,8 +584,10 @@ def test_the_newest_released_version_is_copied_and_listed_with_its_hash(
     assert tree(root / COPY) == tree(place(folder))
     assert listed(root) == {"1.0.0": entry}
     assert added.stdout.splitlines()[1:] == [
-        f"copied foundations@1.0.0, {len(tree(place(folder)))} files, to {COPY}/",
-        f"listed foundations@1.0.0 in {LIST}, from the source `shipped`, released, with the "
+        f"copied `foundations@1.0.0` (at `standard/foundations`), {len(tree(place(folder)))} "
+        f"files, to {COPY}/",
+        f"listed `foundations@1.0.0` (at `standard/foundations`) in {LIST}, from the source "
+        "`shipped`, released, with the "
         f"hash the capability records",
     ]
     assert libraries.Held(root, "visual").findings() == []
@@ -596,7 +603,8 @@ def test_the_version_being_built_is_copied_when_asked_not_released(
     assert tree(root / NEXT) == tree(folder / "libraries" / "foundations")
     assert listed(root) == {"1.1.0": {"released": False}}
     assert added.stdout.splitlines()[-1] == (
-        f"listed foundations@1.1.0 in {LIST}, from the source `shipped`, not released"
+        f"listed `foundations@1.1.0` (at `standard/foundations`) in {LIST}, from the source "
+        "`shipped`, not released"
     )
 
 
@@ -681,10 +689,12 @@ def test_a_copy_not_released_under_an_unpinned_draft_is_replaced_and_listed_rele
     assert tree(root / COPY) == tree(place(folder))
     assert listed(root) == {"1.0.0": entry}
     assert added.stdout.splitlines()[1:] == [
-        f"replaced foundations@1.0.0, {len(tree(place(folder)))} files, in {COPY}/, with the "
+        f"replaced `foundations@1.0.0` (at `standard/foundations`), {len(tree(place(folder)))} "
+        f"files, in {COPY}/, with the "
         f"released version",
         "  locked by the draft `flow`",
-        f"listed foundations@1.0.0 in {LIST} as released, with the hash the capability records",
+        f"listed `foundations@1.0.0` (at `standard/foundations`) in {LIST} as released, with the "
+        "hash the capability records",
     ]
     assert libraries.Held(root, "visual").findings() == []
 
@@ -704,10 +714,12 @@ def test_a_copy_not_released_under_a_final_pieces_lock_is_replaced_with_no_piece
     assert tree(root / COPY) == tree(place(folder))
     assert listed(root) == {"1.0.0": entry}
     assert added.stdout.splitlines()[1:] == [
-        f"replaced foundations@1.0.0, {len(tree(place(folder)))} files, in {COPY}/, with the "
+        f"replaced `foundations@1.0.0` (at `standard/foundations`), {len(tree(place(folder)))} "
+        f"files, in {COPY}/, with the "
         f"released version",
         "  locked by the final piece `poster`",
-        f"listed foundations@1.0.0 in {LIST} as released, with the hash the capability records",
+        f"listed `foundations@1.0.0` (at `standard/foundations`) in {LIST} as released, with the "
+        "hash the capability records",
     ]
 
 
@@ -750,15 +762,19 @@ def test_a_copy_not_released_under_a_lock_that_moves_on_purpose_stays_and_the_ru
     assert tree(root / NEXT) == tree(folder / "libraries" / "foundations")
     assert listed(root) == {"1.0.0": {"released": False}, "1.1.0": {"released": False}}
     lines = added.stdout.splitlines()
-    assert lines[1] == f"copied foundations@1.1.0, {len(tree(root / NEXT))} files, to {NEXT}/"
+    assert lines[1] == (
+        f"copied `foundations@1.1.0` (at `standard/foundations`), {len(tree(root / NEXT))} "
+        f"files, to {NEXT}/"
+    )
     assert lines[2] == (
-        "left foundations@1.0.0 as it is: a lock that moves only on purpose names it"
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: a lock that moves only on "
+        "purpose names it"
     )
     assert lines[3].startswith(named)
     assert lines[4:-1] == (
         [next(line for line in lines if "no before-and-after: " in line), *way] if way else []
     )
-    assert lines[-1].startswith("listed foundations@1.1.0 in ")
+    assert lines[-1].startswith("listed `foundations@1.1.0` (at `standard/foundations`) in ")
 
 
 def test_a_released_copy_changed_is_restored_and_one_intact_is_not_written(
@@ -777,14 +793,16 @@ def test_a_released_copy_changed_is_restored_and_one_intact_is_not_written(
     assert (root / LIST).read_bytes() == list_before
     lines = added.stdout.splitlines()
     assert lines[1].startswith(
-        f"restored foundations@1.0.0, {len(tree(place(folder)))} files, in {COPY}/, as released: "
+        f"restored `foundations@1.0.0` (at `standard/foundations`), {len(tree(place(folder)))} "
+        f"files, in {COPY}/, as released: "
     )
     assert lines[2:] == ["  locked by the pinned draft `poster`"]
     assert not [path for path in copy.parent.iterdir() if path.name != "1.0.0"]
     again = run(root, "foundations")
     assert again.returncode == 0, again.stderr
     assert again.stdout.splitlines() == [
-        "left foundations@1.0.0 as it is: released, and its files match its hash"
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: released, and its files "
+        "match its hash"
     ]
     assert tree(copy) == tree(place(folder))
 
@@ -833,9 +851,12 @@ def test_a_new_number_is_copied_beside_the_others_and_replaces_none(
     assert tree(root / NEXT) == tree(folder / "libraries" / "foundations")
     assert listed(root) == {"1.0.0": entry, "1.1.0": {"released": False}}
     assert added.stdout.splitlines()[1:] == [
-        f"copied foundations@1.1.0, {len(tree(root / NEXT))} files, to {NEXT}/",
-        "left foundations@1.0.0 as it is: released, and its files match its hash",
-        f"listed foundations@1.1.0 in {LIST}, from the source `shipped`, not released",
+        f"copied `foundations@1.1.0` (at `standard/foundations`), {len(tree(root / NEXT))} files, "
+        f"to {NEXT}/",
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: released, and its files "
+        "match its hash",
+        f"listed `foundations@1.1.0` (at `standard/foundations`) in {LIST}, from the source "
+        "`shipped`, not released",
     ]
 
 
@@ -855,9 +876,11 @@ def test_a_copy_of_a_number_the_capability_does_not_ship_stays_as_it_is(
     assert added.returncode == 0, added.stderr
     assert {"old": tree(old), "unlisted": tree(unlisted)} == before
     assert added.stdout.splitlines()[1:] == [
-        "left foundations@2.0.0 as it is: the installed capability ships no foundations@2.0.0",
-        f"left foundations@1.5.0 as it is: {LIST} does not name it",
-        "left foundations@1.0.0 as it is: released, and its files match its hash",
+        "left `foundations@2.0.0` (at `standard/foundations`) as it is: the installed capability "
+        "ships no foundations@2.0.0",
+        f"left `foundations@1.5.0` (at `standard/foundations`) as it is: {LIST} does not name it",
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: released, and its files "
+        "match its hash",
     ]
 
 
@@ -881,7 +904,8 @@ def test_a_copy_not_released_that_holds_what_the_capability_ships_is_not_written
     assert added.returncode == 0, added.stderr
     assert (root / LIST).read_bytes() == list_before
     assert added.stdout.splitlines()[1:] == [
-        "left foundations@1.1.0 as it is: it holds the version being built of its number already"
+        "left `foundations@1.1.0` (at `standard/foundations`) as it is: it holds the version "
+        "being built of its number already"
     ]
 
 
@@ -1012,17 +1036,20 @@ def test_a_pinned_draft_named_beside_an_unpinned_one_lets_the_copy_be_replaced(
         assert tree(copy) == tree(place(folder))
         assert listed(root) == {"1.0.0": entry}
         assert lines == [
-            f"replaced foundations@1.0.0, {len(tree(copy))} files, in {COPY}/, with the released "
+            f"replaced `foundations@1.0.0` (at `standard/foundations`), {len(tree(copy))} files, "
+            f"in {COPY}/, with the released "
             f"version",
             "  locked by the draft `flow`",
             "  locked by the pinned draft `poster`",
-            f"listed foundations@1.0.0 in {LIST} as released, with the hash the capability records",
+            f"listed `foundations@1.0.0` (at `standard/foundations`) in {LIST} as released, with "
+            "the hash the capability records",
         ]
     else:
         assert tree(copy) == before
         assert listed(root) == {"1.0.0": {"released": False}}
         assert lines[:2] == [
-            "left foundations@1.0.0 as it is: a lock that moves only on purpose names it",
+            "left `foundations@1.0.0` (at `standard/foundations`) as it is: a lock that moves "
+            "only on purpose names it",
             "  the pinned draft `poster`",
         ]
         assert lines[-1] == "  to replace it, run `pkit visual add foundations --piece poster`"
@@ -1178,7 +1205,8 @@ def test_a_pinned_drafts_before_and_after_is_drawn_both_ways_and_writes_nothing_
     assert added.returncode == 0, added.stderr
     assert tree(pinned / "visual") == before
     assert added.stdout.splitlines()[1:] == [
-        "left foundations@1.0.0 as it is: a lock that moves only on purpose names it",
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: a lock that moves only on "
+        "purpose names it",
         "  the pinned draft `flow`",
         f"    drawn both ways in {FLOW}/: 2 of 2 files differ",
         "  to replace it, run `pkit visual add foundations --piece flow`",
@@ -1205,7 +1233,8 @@ def test_a_published_pieces_copy_stays_with_its_before_and_after_until_it_is_nam
     assert left.returncode == 0, left.stderr
     assert tree(published / COPY) == copy
     assert left.stdout.splitlines()[1:] == [
-        "left foundations@1.0.0 as it is: a lock that moves only on purpose names it",
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: a lock that moves only on "
+        "purpose names it",
         "  the published piece `flow`",
         f"    drawn both ways in {FLOW}/: 2 of 2 files differ",
         "  to replace it, run `pkit visual add foundations --piece flow`",
@@ -1274,7 +1303,8 @@ def test_a_top_the_shipped_copy_no_longer_holds_is_said_and_the_run_goes_on(
     added = run(pinned, "foundations")
     assert added.returncode == 0, added.stderr
     assert added.stdout.splitlines()[1:] == [
-        "left foundations@1.0.0 as it is: a lock that moves only on purpose names it",
+        "left `foundations@1.0.0` (at `standard/foundations`) as it is: a lock that moves only on "
+        "purpose names it",
         "  the pinned draft `flow`",
         "    no before-and-after: with what the capability ships, the piece draws no page in "
         "`en`: the piece's top names no component `foundations/figure`",
@@ -1365,7 +1395,8 @@ def test_written_codes_before_and_after_shows_the_difference_in_the_code(written
     assert not (written / "styles").exists()
     lines = added.stdout.splitlines()[1:]
     assert lines[:5] == [
-        "left test-parts@1.0.0 as it is: a lock that moves only on purpose names it",
+        "left `test-parts@1.0.0` (at `test-parts/parts`) as it is: a lock that moves only on "
+        "purpose names it",
         "  the declaration `brand-css` of written code",
         "    its writer writes other code with what the capability ships:",
         "    --- styles/brand-css.css, with the copy as it is",

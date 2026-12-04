@@ -317,11 +317,13 @@ def test_a_version_that_needs_a_newer_release_fails_released_or_not_and_names_th
     assert finding.file == "visual/libraries/charts/parts/1.0.0/library.yaml"
     said = checks.said(finding)
     assert said.startswith(
-        "the installed capability cannot read charts@1.0.0: it needs release 9.0.0 of the "
+        "the installed capability cannot read `charts@1.0.0` (at `charts/parts`): it needs "
+        "release 9.0.0 of the "
         "capability, and "
     )
     assert said.endswith(
-        " is installed — for the project — upgrade the capability, or take charts@1.0.0 out "
+        " is installed — for the project — upgrade the capability, or take `charts@1.0.0` (at "
+        "`charts/parts`) out "
         "of the library folder and off the list once no lock names it"
     )
 
@@ -382,7 +384,10 @@ def test_a_brands_lock_names_its_base(tmp_path: Path) -> None:
     lock = libraries.move_lock(held(root, INSTALLED), roots).lock
     assert lock == {"foundations": "1.0.0", "test-brand": "1.0.0", "test-edition": "1.0.0"}
     without_base = {"foundations": "1.0.0", "test-edition": "1.0.0"}
-    with pytest.raises(libraries.LockRefused, match="needs `test-brand`, which the lock"):
+    with pytest.raises(
+        libraries.LockRefused,
+        match=re.escape("needs `test-brand` (at `test-brand/brand`), which the lock"),
+    ):
         libraries.move_lock(held(root, INSTALLED), roots, without_base, pinned=True)
 
 
@@ -393,7 +398,10 @@ def test_the_check_finds_a_lock_that_leaves_out_a_brands_base(tmp_path: Path) ->
     write(root / "visual/pieces/card/content.en.yaml", yaml_text(bound("content", caption="x")))
     (finding,) = checks.lock_findings(held(root, INSTALLED), pl.read_piece(root, "visual", "card"))
     assert finding.code == "lock-incomplete"
-    assert "test-edition@1.0.0 builds on `test-brand`" in finding.message
+    assert (
+        "`test-edition@1.0.0` (at `test-brand/test-edition/brand`) builds on `test-brand` (at "
+        "`test-brand/brand`)" in finding.message
+    )
 
 
 def test_a_first_lock_takes_the_newest_of_each_with_what_it_builds_on(tmp_path: Path) -> None:
@@ -444,8 +452,8 @@ def test_no_lock_fits_where_two_libraries_need_two_majors_of_a_third(tmp_path: P
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.move_lock(held(root), ["a", "b"])
     said = str(refused.value)
-    assert "a@2.0.0 builds on `base` 2" in said
-    assert "b@1.0.0 builds on `base` 1" in said
+    assert "`a@2.0.0` (at `a/parts`) builds on `base` (at `base/parts`) 2" in said
+    assert "`b@1.0.0` (at `b/parts`) builds on `base` (at `base/parts`) 1" in said
 
 
 @pytest.mark.parametrize(
@@ -502,8 +510,10 @@ def test_a_search_past_its_bound_stops_naming_the_libraries_it_was_choosing(
         libraries.move_lock(held(root), ["a", "b", "c"])
     assert str(refused.value) == (
         f"the search for versions that fit together stopped at its bound, "
-        f"{libraries.SEARCH_STEPS} versions tried, choosing among those of `a`, `b`, `base`, "
-        f"`c`: name the line of each in the lock, or take the versions no piece needs out of "
+        f"{libraries.SEARCH_STEPS} versions tried, choosing among those of `a` (at `a/parts`), "
+        "`b` (at `b/parts`), `base` (at `base/parts`), "
+        "`c` (at `c/parts`): name the line of each in the lock, or take the versions no piece "
+        "needs out of "
         f"the library folder"
     )
 
@@ -511,7 +521,10 @@ def test_a_search_past_its_bound_stops_naming_the_libraries_it_was_choosing(
 def test_the_bound_leaves_room_for_a_search_of_many_versions(tmp_path: Path) -> None:
     """60 versions each: some 7 300 tried, within the bound, to find that none fits."""
     root = backtracking_project(tmp_path, 60)
-    with pytest.raises(libraries.LockRefused, match=re.escape("c@1.0.0 builds on `base` 2")):
+    with pytest.raises(
+        libraries.LockRefused,
+        match=re.escape("`c@1.0.0` (at `c/parts`) builds on `base` (at `base/parts`) 2"),
+    ):
         libraries.move_lock(held(root), ["a", "b", "c"])
 
 
@@ -536,16 +549,19 @@ def test_a_pinned_lock_that_fits_never_moves(tmp_path: Path) -> None:
     ("lock", "said"),
     [
         (None, "has no lock yet"),
-        ({"charts": "1.0.0"}, "needs `base`, which the lock does not name"),
+        ({"charts": "1.0.0"}, "needs `base` (at `base/parts`), which the lock does not name"),
         (
             {"base": "1.0.0", "charts": "1.1.0"},
-            "the lock names charts@1.1.0, which the project does not hold",
+            "the lock names `charts@1.1.0` (at `charts/parts`), which the project does not hold",
         ),
         (
             {"base": "2.0.0", "charts": "1.0.0"},
-            "the lock names base@2.0.0, which the project does not hold",
+            "the lock names `base@2.0.0` (at `base/parts`), which the project does not hold",
         ),
-        ({"base": "x", "charts": "1.0.0"}, "`base: x`, which is no version"),
+        (
+            {"base": "x", "charts": "1.0.0"},
+            "`base: x` of `base` (at `base/parts`), which is no version",
+        ),
     ],
 )
 def test_a_pinned_lock_that_does_not_fit_is_refused(
@@ -565,7 +581,8 @@ def test_a_pinned_lock_whose_libraries_do_not_build_on_each_other_is_refused(
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.move_lock(held(root), ["charts"], lock, pinned=True)
     assert str(refused.value) == (
-        "the lock does not fit: charts@1.0.0 builds on `base` 1, but the lock names base@2.0.0"
+        "the lock does not fit: `charts@1.0.0` (at `charts/parts`) builds on `base` (at "
+        "`base/parts`) 1, but the lock names `base@2.0.0` (at `base/parts`)"
     )
 
 
@@ -576,7 +593,8 @@ def test_a_lock_on_a_version_it_cannot_read_is_refused_as_the_lock(tmp_path: Pat
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.move_lock(held(root), ["charts"], lock, pinned=True)
     assert str(refused.value) == (
-        "the lock names base@1.6.0, which cannot be read: it needs release 9.0.0 of the "
+        "the lock names `base@1.6.0` (at `base/parts`), which cannot be read: it needs release "
+        "9.0.0 of the "
         "capability, and 0.1.0 is installed: upgrade the capability"
     )
 
@@ -620,8 +638,8 @@ def test_two_majors_of_one_library_conflict_naming_both(tmp_path: Path) -> None:
     with pytest.raises(libraries.MajorsConflict) as refused:
         libraries.newest_of_majors(held(root), held(root).library("brand", V("1.0.0")))
     said = str(refused.value)
-    assert "brand@1.0.0 builds on `base` 1" in said
-    assert "parts@1.0.0 builds on `base` 2" in said
+    assert "`brand@1.0.0` (at `ours/brand`) builds on `base` (at `base/parts`) 1" in said
+    assert "`parts@1.0.0` (at `ours/parts`) builds on `base` (at `base/parts`) 2" in said
     assert isinstance(refused.value, libraries.LockRefused)
 
 
@@ -831,7 +849,8 @@ def test_a_library_moves_below_its_lock_only_where_nothing_at_or_above_fits_and_
 
     assert moved.lock == {"a": "1.0.0", "b": "1.2.0"}
     assert moved.below == (
-        "`a` moves below 1.1.0, the version the lock named, to 1.0.0: no versions at or "
+        "`a` (at `a/parts`) moves below 1.1.0, the version the lock named, to 1.0.0: no versions "
+        "at or "
         "above those the lock names fit together",
     )
     assert [each.label for each in moved.held_back] == ["a@1.2.0", "a@1.1.0"]
@@ -839,7 +858,8 @@ def test_a_library_moves_below_its_lock_only_where_nothing_at_or_above_fits_and_
     missing = libraries.move_lock(held(root), ["a"], {"a": "1.4.0"})
     assert missing.lock == {"a": "1.2.0"}
     assert missing.below == (
-        "`a` moves below 1.4.0, the version the lock named, to 1.2.0: the project holds no "
+        "`a` (at `a/parts`) moves below 1.4.0, the version the lock named, to 1.2.0: the project "
+        "holds no "
         "version 1.4.0 that the installed capability reads",
     )
 
@@ -912,7 +932,8 @@ def test_past_its_bound_of_combinations_judged_the_search_keeps_the_lock_and_say
     assert len(judge.judged) == 2
     assert moved.kept == (
         "the search for versions that fit together stopped at its bound, 2 combinations "
-        "judged, choosing among those of `a`, `extra`: the lock is kept, with the newest version "
+        "judged, choosing among those of `a` (at `a/parts`), `extra` (at `extra/parts`): the lock "
+        "is kept, with the newest version "
         "that fits of each library it does not name yet; move the lock by hand, or take the "
         "versions no piece needs out of the library folder"
     )
@@ -1032,7 +1053,8 @@ def test_a_version_of_the_locks_major_that_needs_a_later_major_of_another_is_hel
         assert moved.lock == lock
         assert reasons(moved) == {"base@2.0.0": ["later-major"], "charts@1.1.0": ["later-major"]}
         assert said(moved, "charts@1.1.0") == [
-            "charts@1.1.0 builds on `base` 2, and the lock names base@1.0.0: only a name moves a "
+            "`charts@1.1.0` (at `charts/parts`) builds on `base` (at `base/parts`) 2, and the "
+            "lock names `base@1.0.0` (at `base/parts`): only a name moves a "
             "lock to another major"
         ]
 
@@ -1064,7 +1086,8 @@ def test_a_lock_on_a_version_not_released_moves_to_a_released_one_and_says_why(
 
     assert moved.lock == {"base": "1.0.0"}
     assert moved.below == (
-        "`base` moves below 1.1.0, the version the lock named, to 1.0.0: 1.1.0 is not released",
+        "`base` (at `base/parts`) moves below 1.1.0, the version the lock named, to 1.0.0: 1.1.0 "
+        "is not released",
     )
 
 
@@ -1075,7 +1098,8 @@ def test_a_move_refuses_a_line_with_no_released_version(tmp_path: Path) -> None:
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.propose_lock(held(root), ["base"], {"base": "1.0.0"})
     assert str(refused.value) == (
-        "the project holds no released version of `base` of major 1, the line the lock names "
+        "the project holds no released version of `base` (at `base/parts`) of major 1, the line "
+        "the lock names "
         "that the installed capability reads"
     )
 
@@ -1091,8 +1115,8 @@ def test_a_move_refuses_libraries_that_build_on_two_majors_of_one_library(tmp_pa
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.propose_lock(held(root), ["a", "b"], lock)
     said = str(refused.value)
-    assert "a@1.0.0 builds on `base` 2" in said
-    assert "b@1.0.0 builds on `base` 1" in said
+    assert "`a@1.0.0` (at `a/parts`) builds on `base` (at `base/parts`) 2" in said
+    assert "`b@1.0.0` (at `b/parts`) builds on `base` (at `base/parts`) 1" in said
 
 
 def test_a_move_refuses_a_list_it_cannot_read(tmp_path: Path) -> None:
@@ -1190,7 +1214,8 @@ def test_a_name_that_needs_a_new_major_of_another_library_refuses_naming_it(
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.propose_lock(held(root), roots, MAJORS_LOCK, names=["charts@2.0.0"])
     assert str(refused.value) == (
-        "charts@2.0.0 builds on `base` 2, and the lock names base@1.0.0: only a name moves a "
+        "`charts@2.0.0` (at `charts/parts`) builds on `base` (at `base/parts`) 2, and the lock "
+        "names `base@1.0.0` (at `base/parts`): only a name moves a "
         "lock to another major"
     )
 
@@ -1209,7 +1234,10 @@ def test_a_name_that_leaves_two_majors_of_a_library_refuses_naming_both(
     root = majors_project(tmp_path)
     with pytest.raises(libraries.LockRefused) as refused:
         libraries.propose_lock(held(root), roots, MAJORS_LOCK, names=["base@2.0.0"])
-    assert str(refused.value) == "charts@1.0.0 builds on `base` 1, and base@2.0.0 is named"
+    assert str(refused.value) == (
+        "`charts@1.0.0` (at `charts/parts`) builds on `base` (at `base/parts`) 1, and "
+        "`base@2.0.0` (at `base/parts`) is named"
+    )
 
 
 def test_a_library_a_name_leaves_on_another_major_moves_within_its_own(tmp_path: Path) -> None:
@@ -1232,7 +1260,8 @@ def test_a_library_a_name_leaves_on_another_major_moves_within_its_own(tmp_path:
     moved = libraries.propose_lock(held(root), ["charts"], down, names=["base@2.0.0"])
     assert moved.lock == {"base": "2.0.0", "charts": "1.2.0"}
     assert moved.below == (
-        "`charts` moves below 1.3.0, the version the lock named, to 1.2.0: no versions at or "
+        "`charts` (at `charts/parts`) moves below 1.3.0, the version the lock named, to 1.2.0: no "
+        "versions at or "
         "above those the lock names fit together",
     )
 
@@ -1283,16 +1312,22 @@ def test_a_name_goes_past_a_clash_or_a_lost_end_and_the_result_names_it(
     [
         (["a"], "`a` is no `<library>@<version>`"),
         (["a@latest"], "`a@latest` is no `<library>@<version>`"),
-        (["a@1.1.0", "a@1.0.0"], "`a` is named at 1.1.0 and at 1.0.0"),
-        (["a@1.9.0"], "the project does not hold a@1.9.0: bring it in"),
-        (["missing@1.0.0"], "the project does not hold missing@1.0.0: bring it in"),
+        (["a@1.1.0", "a@1.0.0"], "`a` (at `a/parts`) is named at 1.1.0 and at 1.0.0"),
+        (["a@1.9.0"], "the project does not hold `a@1.9.0` (at `a/parts`): bring it in"),
+        (["missing@1.0.0"], "the project does not hold `missing@1.0.0`: bring it in"),
         (
             ["a@1.2.0"],
-            "a@1.2.0 cannot be read: it needs release 9.0.0 of the capability, and 0.1.0 is "
-            "installed: upgrade the capability",
+            "`a@1.2.0` (at `a/parts`) cannot be read: it needs release 9.0.0 of the capability, "
+            "and 0.1.0 is installed: upgrade the capability",
         ),
-        (["a@1.3.0"], "a@1.3.0 is not released, and this move takes released versions"),
-        (["other@1.0.0"], "the piece does not use `other`, so no lock of it names one"),
+        (
+            ["a@1.3.0"],
+            "`a@1.3.0` (at `a/parts`) is not released, and this move takes released versions",
+        ),
+        (
+            ["other@1.0.0"],
+            "the piece does not use `other` (at `other/parts`), so no lock of it names one",
+        ),
     ],
 )
 def test_a_name_goes_past_nothing_else(tmp_path: Path, names: list[str], refusal: str) -> None:

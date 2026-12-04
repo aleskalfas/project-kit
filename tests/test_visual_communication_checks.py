@@ -146,19 +146,19 @@ def codes(found: list[Any]) -> list[str]:
         pytest.param(
             {"foundations": "1.0.0", "test-brand": "1.0.0"},
             "lock-incomplete",
-            "the lock does not name `tests`, which the piece uses",
+            "the lock does not name `tests` (at `tests/parts`), which the piece uses",
             id="incomplete",
         ),
         pytest.param(
             {**LOCK, "tests": "1.2.0"},
             "lock-not-held",
-            "the lock names tests@1.2.0, which the project does not hold",
+            "the lock names `tests@1.2.0` (at `tests/parts`), which the project does not hold",
             id="not-held",
         ),
         pytest.param(
             {**LOCK, "tests": "one"},
             "lock-version",
-            "the lock names `tests: one`, which is no version",
+            "the lock names `tests: one` of `tests` (at `tests/parts`), which is no version",
             id="no-version",
         ),
     ],
@@ -247,7 +247,7 @@ def test_a_lock_finding_fails_on_a_piece_that_is_not_final_and_names_its_states_
             {**LOCK, "tests": "1.2.0"},
             "lock-not-held",
             "fails",
-            "restore tests@1.2.0 in the library folder",
+            "restore `tests@1.2.0` (at `tests/parts`) in the library folder",
             id="not-held",
         ),
         pytest.param(
@@ -352,7 +352,11 @@ def test_a_fault_in_a_released_version_that_changed_fails_on_a_final_piece(tmp_p
     faulty_library(root, released=True)
     write(root / "visual/libraries/extra/parts/1.0.0/notes.txt", "Added after the release.\n")
     assert lock_found(root) == [
-        ("lock-unreadable", "fails", "mend or restore the `library.yaml` of extra@1.0.0"),
+        (
+            "lock-unreadable",
+            "fails",
+            "mend or restore the `library.yaml` of `extra@1.0.0` (at `extra/parts`)",
+        ),
     ]
 
 
@@ -361,7 +365,11 @@ def test_a_fault_in_a_version_not_yet_released_fails_on_a_final_piece(tmp_path: 
     faulty_library(root, released=True)
     not_released(root, "extra", extra="project")
     assert lock_found(root) == [
-        ("lock-unreadable", "fails", "mend or restore the `library.yaml` of extra@1.0.0"),
+        (
+            "lock-unreadable",
+            "fails",
+            "mend or restore the `library.yaml` of `extra@1.0.0` (at `extra/parts`)",
+        ),
     ]
 
 
@@ -421,7 +429,8 @@ def test_a_version_of_the_projects_own_not_yet_released_fails_and_its_release_me
     [(finding, level)] = [(f, lv) for f, lv in report.judged if f.where == "lock"]
     assert (finding.code, level) == ("lock-not-released", "fails")
     assert finding.message == (
-        f"the {state} piece `flow` locks tests@1.0.0, which is not yet released"
+        f"the {state} piece `flow` locks `tests@1.0.0` (at `tests/parts`), which is not yet "
+        "released"
     )
     assert (finding.file, finding.fix) == (PIECE_FILE, "release it: `pkit visual release tests`")
     assert report.failed()
@@ -465,9 +474,13 @@ def test_a_shipped_copy_of_a_number_being_built_asks_for_attention_on_a_final_pi
     report = checks.check(root, only=PIECE)
     [(finding, level)] = [(f, lv) for f, lv in report.judged if f.where == "lock"]
     assert (finding.code, level) == ("lock-not-released", "attention")
-    assert finding.who == "whoever maintains the capability, who releases foundations@1.0.0"
+    assert finding.who == (
+        "whoever maintains the capability, who releases `foundations@1.0.0` (at "
+        "`standard/foundations`)"
+    )
     assert finding.fix == (
-        "once the capability releases foundations@1.0.0, run `pkit visual add foundations`"
+        "once the capability releases `foundations@1.0.0` (at `standard/foundations`), run "
+        "`pkit visual add foundations`"
     )
     assert [f.code for f, lv in report.judged if lv == "fails"] == [checks.HANDED_OUT_NONE]
 
@@ -502,12 +515,14 @@ def test_a_version_the_project_does_not_list_is_not_yet_released(tmp_path: Path)
 
 OUTDATED = "`pkit visual outdated` says whether a move takes it, and why not"
 WITHIN = (
-    "the published piece `flow` locks tests@1.0.0, behind tests@1.1.0, a released version of "
+    "the published piece `flow` locks `tests@1.0.0` (at `tests/parts`), behind `tests@1.1.0` "
+    "(at `tests/parts`), a released version of "
     "its major",
     f"run `pkit visual upgrade flow`, which proposes the move; {OUTDATED}",
 )
 LATER = (
-    "the published piece `flow` locks tests@1.0.0, behind tests@2.0.0, a released version of a "
+    "the published piece `flow` locks `tests@1.0.0` (at `tests/parts`), behind `tests@2.0.0` "
+    "(at `tests/parts`), a released version of a "
     "later major",
     f"a later major is taken on purpose, by naming it: `pkit visual upgrade flow tests@2.0.0`; "
     f"{OUTDATED}",
@@ -741,7 +756,9 @@ def test_a_version_a_final_piece_locks_that_no_longer_matches_fails_once(
     [(finding, level)] = [(f, lv) for f, lv in report.judged if f.code == "library-changed"]
     assert level == "fails"
     assert finding.library == "tests@1.0.0"
-    assert finding.message.startswith("tests@1.0.0 no longer matches what was released: ")
+    assert finding.message.startswith(
+        "`tests@1.0.0` (at `tests/parts`) no longer matches what was released: "
+    )
     assert finding.fix == "restore the version folder as it was released"
 
 
@@ -814,7 +831,7 @@ def test_the_summary_counts_a_final_piece_so_its_numbers_add_up(tmp_path: Path) 
 def test_a_final_pieces_own_file_that_cannot_be_read_counts_as_not_checked(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, state="final", picture=False, top="figure")
     report = checks.check(root, only=PIECE)
-    assert "piece-unreadable" in {f.code for f, _ in report.judged}
+    assert "reference-unresolved" in {f.code for f, _ in report.judged}
     assert report.summary == [
         "the piece `flow` in `visual`: the scenes of 0 read from their findings record, of 0 "
         "computed now, of 1 not checked."
@@ -1731,7 +1748,8 @@ def test_a_library_that_is_no_notation_or_holds_none_fails_once_where_it_lies(
         (
             "notation-kind",
             f"{NOTATION}/library.yaml#kind",
-            "test-notation@1.0.0 is not a notation (`kind: components`), yet a piece names it "
+            "`test-notation@1.0.0` (at `test-notation/notation`) is not a notation (`kind: "
+            "components`), yet a piece names it "
             "under `notations`",
         )
     ]
@@ -1739,7 +1757,7 @@ def test_a_library_that_is_no_notation_or_holds_none_fails_once_where_it_lies(
         (
             "notation-unreadable",
             f"{NOTATION}/notation.yaml",
-            "test-notation@1.0.0 holds no `notation.yaml`",
+            "`test-notation@1.0.0` (at `test-notation/notation`) holds no `notation.yaml`",
         )
     ]
     # The binding pass reads the file, and reports it once.
@@ -1772,7 +1790,8 @@ def test_a_concept_the_piece_s_notations_do_not_hold_fails_in_the_content(
         (
             "unknown-concept",
             f"{SYSTEM_CONTENT}#figure/body/items[user]",
-            "figure/body/items[user]: the notation test-notation@1.0.0 holds no concept `actor`",
+            "figure/body/items[user]: the notation `test-notation@1.0.0` (at "
+            "`test-notation/notation`) holds no concept `actor`",
         ),
     ]
 
@@ -1788,7 +1807,8 @@ def test_a_lock_that_lacks_a_notation_the_piece_names_is_incomplete(tmp_path: Pa
 
     assert (finding.code, finding.message) == (
         "lock-incomplete",
-        "the lock does not name `test-notation`, which the piece uses",
+        "the lock does not name `test-notation` (at `test-notation/notation`), which the piece "
+        "uses",
     )
 
 
@@ -2038,7 +2058,10 @@ def test_a_version_that_names_majors_no_versions_fit_cannot_be_checked_alone(
     [(majors, level)] = judged(report, "alone-majors")
     assert level == "fails"
     assert checks.place(majors) == f"{BRAND_FOLDER}/library.yaml#builds-on"
-    assert "test-parts@1.0.0 builds on `foundations` 2" in majors.message
+    assert (
+        "`test-parts@1.0.0` (at `test-parts/parts`) builds on `foundations` (at "
+        "`standard/foundations`) 2" in majors.message
+    )
     [(missing, level)] = judged(report, "alone-missing")
     assert (level, missing.library) == ("fails", "")
     assert checks.place(missing) == "visual/libraries/libraries.yaml#libraries.test-parts"

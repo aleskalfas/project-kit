@@ -97,15 +97,18 @@ def read_notation(
     shapes: Mapping[str, Outline],
     root: Path | None = None,
     name: str | None = None,
+    said: str | None = None,
 ) -> Notation:
     """The notation `name` whose version folder is `folder`, read against the colour
     families and the shapes the foundations declare. A version folder at its place in a
     location, `<place>/<version>/`, does not give the library's name, so a reader of a
     location names it; without one, it is the name of the folder above `folder`, as in a
     folder named for its library. Findings name its files relative to `root` when given,
-    else to the version folder. Never raises: what cannot be read is a finding."""
+    else to the version folder, and the version as `said` gives it, by its place too (DEC-084
+    point 4), else by its label. Never raises: what cannot be read is a finding."""
     name = folder.parent.name if name is None else name
     label = f"{name}@{folder.name}"
+    said = label if said is None else said
     shown = folder.relative_to(root).as_posix() + "/" if root is not None else ""
 
     def finding(
@@ -124,19 +127,19 @@ def read_notation(
         return unreadable("notation-unreadable", _said(exc, folder, "library.yaml"), "library.yaml")
     if library.get("kind") != KIND:
         message = (
-            f"{label} is not a notation (`kind: {library.get('kind')}`), yet a piece names it "
+            f"{said} is not a notation (`kind: {library.get('kind')}`), yet a piece names it "
             f"under `notations`"
         )
         return unreadable("notation-kind", message, "library.yaml", "kind")
     if not (folder / FILE).is_file():
-        return unreadable("notation-unreadable", f"{label} holds no `{FILE}`", FILE)
+        return unreadable("notation-unreadable", f"{said} holds no `{FILE}`", FILE)
     try:
         data = read_bound(folder / FILE, KIND)
     except (ReadError, FileError) as exc:
         return unreadable("notation-unreadable", _said(exc, folder, FILE), FILE)
     raw = data.get("concepts")
     if not isinstance(raw, Mapping):
-        message = f"`concepts` of {label} is not a mapping of concepts"
+        message = f"`concepts` of {said} is not a mapping of concepts"
         return unreadable("notation-unreadable", message, FILE, "concepts")
     concepts: dict[str, str] = {}
     unread: set[str] = set()

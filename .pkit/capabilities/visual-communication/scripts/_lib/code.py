@@ -490,22 +490,26 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
         seen.add(name)
         if name not in lock:
             raise CodeRefused(
-                f"{file}: the lock names no version of `{name}`, which the code needs: add "
+                f"{file}: the lock names no version of {held.said(name)}, which the code needs: "
+                f"add "
                 f"it, at the version the code should hold"
             )
         try:
             version = libraries.Version.parse(lock[name])
         except ValueError as exc:
-            raise CodeRefused(f"{file}: the lock names `{name}: {lock[name]}`: {exc}") from exc
+            raise CodeRefused(
+                f"{file}: the lock names `{name}: {lock[name]}` of {held.said(name)}: {exc}"
+            ) from exc
         if version not in held.folders.get(name, {}):
             raise CodeRefused(
-                f"{file}: the lock names {name}@{version}, which the project does not hold: "
+                f"{file}: the lock names {held.said(name, version)}, which the project does not "
+                f"hold: "
                 f"bring it in, or move the lock"
             )
         why = held.unreadable(name, version)
         if why is not None:
             raise CodeRefused(
-                f"{file}: the lock names {name}@{version}, which cannot be read: {why}"
+                f"{file}: the lock names {held.said(name, version)}, which cannot be read: {why}"
             )
         library = found[name] = held.library(name, version)
         for need in library.builds_on:
@@ -515,8 +519,9 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
         locked = libraries.Version.parse(lock[need.name])
         if locked.major != need.major:
             raise CodeRefused(
-                f"{file}: the lock does not fit: {library.label} builds on `{need.name}` "
-                f"{need.major}, but the lock names {need.name}@{locked}"
+                f"{file}: the lock does not fit: {held.said(library.name, library.version)} builds "
+                f"on {held.said(need.name)} {need.major}, but the lock names "
+                f"{held.said(need.name, locked)}"
             )
     reached, todo = set(), [declaration.brand]
     while todo:

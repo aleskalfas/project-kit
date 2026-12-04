@@ -160,7 +160,7 @@ def release_tests(root: Path) -> None:
     """`pkit visual release tests`, which refuses nothing."""
     done = run_main(release_script, "tests", cwd=root)
     assert done.returncode == 0, done.stderr
-    assert f"checked {VERSION}" in done.stdout
+    assert f"checked `{VERSION}` (at `tests/parts`)" in done.stdout
 
 
 def at_the_lock(fault: Fault, message: str) -> str:

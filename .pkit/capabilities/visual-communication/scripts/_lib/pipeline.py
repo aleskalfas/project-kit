@@ -57,7 +57,18 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from _lib import colour_steps, copies, keys, layout, notations, pictures, records, tokens, values
+from _lib import (
+    colour_steps,
+    copies,
+    keys,
+    layout,
+    notations,
+    pictures,
+    places,
+    records,
+    tokens,
+    values,
+)
 from _lib.copies import DRAFT
 from _lib.env import MissingFont, PictureInfo, UnknownConcept, UnreadableComponent
 from _lib.files import FileError, read_bound, refuse_links, without_binding
@@ -261,10 +272,91 @@ def pieces_in(location: str, listed: Iterable[str]) -> list[str]:
     return sorted({rel[len(prefix) :].split("/")[0] for rel in listed})
 
 
-def read_piece_file(root: Path, location: str, name: str) -> Piece:
+class Unresolved(Refused):
+    """A reference in a piece's files that names no library or no component (DEC-084 point
+    4): `file` and `where` say where it is written, `said` what is wrong with it, and `fix`
+    how to correct it."""
+
+    def __init__(self, file: str, where: str, said: str, fix: str) -> None:
+        super().__init__(f"{file}: `{where}`: {said} — {fix}")
+        self.file = file
+        self.where = where
+        self.said = said
+        self.fix = fix
+
+
+class _References:
+    """How a piece's references read (DEC-084 point 4): each by the library's name, where it
+    names a library by its place too. The location's versions, which say which library lies
+    at a place, are read once a reference names a place, or as `held` gives them."""
+
+    def __init__(self, root: Path, location: str, held: Held | None) -> None:
+        self.root = root
+        self.location = location
+        self._held = held
+
+    @property
+    def held(self) -> Held:
+        if self._held is None:
+            self._held = Held(self.root, self.location)
+        return self._held
+
+    def library(self, text: Any, words: Sequence[str], file: str, where: str) -> str:
+        """The library a brand or a notation names alone, by its name."""
+        try:
+            reference = places.library_reference(text, words)
+            return self.held.name_of(reference) if reference.place else str(reference.name)
+        except places.Unresolved as exc:
+            raise Unresolved(file, where, str(exc), exc.fix) from exc
+
+    def use(self, text: Any, file: str, where: str) -> str:
+        """The component a `use` names, as `<library>/<component>` by the library's name."""
+        try:
+            reference, component = places.component_reference(text)
+            if reference.place is None:
+                return str(text)
+            return f"{self.held.name_of(reference)}/{component}"
+        except places.Unresolved as exc:
+            raise Unresolved(file, where, str(exc), exc.fix) from exc
+
+    def content(self, value: Any, file: str, path: str = "") -> Any:
+        """A content value with each `use` it holds, at any depth, by the library's name: the
+        value itself where none names a place. A `use` of two segments that names no kind
+        word is left as written, and the content's check judges it as before."""
+        if isinstance(value, Mapping):
+            changed = {}
+            for key, item in value.items():
+                at = f"{path}.{key}" if path else str(key)
+                if key == "use" and isinstance(item, str) and _by_place(item):
+                    found = self.use(item, file, at)
+                else:
+                    found = self.content(item, file, at)
+                if found is not item:
+                    changed[key] = found
+            return {**value, **changed} if changed else value
+        if isinstance(value, list):
+            items = [self.content(item, file, f"{path}#{at}") for at, item in enumerate(value, 1)]
+            return items if any(a is not b for a, b in zip(items, value, strict=True)) else value
+        return value
+
+
+def _by_place(use: str) -> bool:
+    """Whether a `use` names its library by its place, three segments or more, or names a
+    component with a kind word, which `_References.use` refuses."""
+    return use.count("/") >= 2 or use.rpartition("/")[2] in places.KIND_WORDS
+
+
+def read_piece_file(root: Path, location: str, name: str, *, held: Held | None = None) -> Piece:
     """The piece `name` of the location as its `piece.yaml` alone gives it, with no contents:
-    no content file is read, so a fault in one refuses nothing (DEC-017 point 4). Raises
-    Refused, naming the file and what to change, when that file cannot be read as a piece's."""
+    no content file is read, so a fault in one refuses nothing (DEC-017 point 4). Its top, its
+    brand and its notations read by their libraries' names, where it names a library by its
+    place (DEC-084 point 4), the location's versions read from `held` where it is given. Raises
+    Refused, naming the file and what to change, when that file cannot be read as a piece's,
+    and Unresolved where a reference names no library or no component."""
+    return _read_piece_file(root, location, name, _References(root, location, held))
+
+
+def _read_piece_file(root: Path, location: str, name: str, references: _References) -> Piece:
     if not is_name(name):
         raise Refused(f"`{name}` is not a piece's name: lower-case words joined by hyphens")
     rel = f"{location}/{PIECES}/{name}"
@@ -276,15 +368,21 @@ def read_piece_file(root: Path, location: str, name: str) -> Piece:
     except (ReadError, FileError) as exc:
         raise Refused(str(exc)) from exc
     shown = f"{rel}/{PIECE_FILE}"
-    _require(isinstance(data.get("top"), str) and _is_use(data["top"]), shown, "top", "a use")
-    _require(is_name(data.get("brand")), shown, "brand", "a library's name")
+    _require(isinstance(data.get("top"), str), shown, "top", "a use")
+    _require(isinstance(data.get("brand"), str), shown, "brand", "a library's name or place")
     named = data.get("notations", [])
     _require(
-        isinstance(named, list) and all(map(is_name, named)),
+        isinstance(named, list) and all(isinstance(each, str) for each in named),
         shown,
         "notations",
-        "a list of libraries' names",
+        "a list of libraries' names or places",
     )
+    data["top"] = references.use(data["top"], shown, "top")
+    data["brand"] = references.library(data["brand"], (places.BRAND,), shown, "brand")
+    if "notations" in data:
+        data["notations"] = [
+            references.library(each, (places.NOTATION,), shown, "notations") for each in named
+        ]
     languages = data.get("languages")
     _require(
         isinstance(languages, list) and bool(languages) and all(map(is_language, languages)),
@@ -337,11 +435,13 @@ def media_problem(value: Any) -> str | None:
     return None
 
 
-def read_piece(root: Path, location: str, name: str) -> Piece:
+def read_piece(root: Path, location: str, name: str, *, held: Held | None = None) -> Piece:
     """The piece `name` of the location, read: its `piece.yaml` and its content in each
-    language. Raises Refused, naming the file and what to change, when it cannot be read as a
-    piece."""
-    piece = read_piece_file(root, location, name)
+    language, each reference by its library's name (`read_piece_file`, DEC-084 point 4).
+    Raises Refused, naming the file and what to change, when it cannot be read as a piece,
+    and Unresolved where a reference names no library or no component."""
+    references = _References(root, location, held)
+    piece = _read_piece_file(root, location, name, references)
     contents = {}
     for language in piece.languages:
         content = piece.folder / content_file(language)
@@ -351,9 +451,10 @@ def read_piece(root: Path, location: str, name: str) -> Piece:
                 f"language `{language}`, so write its content there"
             )
         try:
-            contents[language] = without_binding(read_bound(content, "content"))
+            read = without_binding(read_bound(content, "content"))
         except (ReadError, FileError) as exc:
             raise Refused(str(exc)) from exc
+        contents[language] = references.content(read, piece.file(content_file(language)))
     return Piece(root, location, name, piece.data, contents)
 
 
@@ -493,6 +594,7 @@ class Project:
                 shapes=self.foundations.shapes,
                 root=self.root,
                 name=name,
+                said=self.said(name),
             )
             for name in piece.notations
         }
@@ -557,6 +659,11 @@ class Project:
         """`<library>@<version>` of a locked library."""
         return f"{library}@{self.lock[library]}"
 
+    def said(self, library: str) -> str:
+        """A locked library's version as a message names it: by its name and its place
+        (`Held.said`, DEC-084 point 4)."""
+        return self.held.said(library, self.lock[library])
+
     def kind(self, library: str) -> str | None:
         """The kind of the version of `library` the lock names; None where it names none, or
         the version's `library.yaml` cannot be read, which the lock's findings report."""
@@ -571,14 +678,15 @@ class Project:
         version = self.lock.get(library)
         if version is None:
             raise Refused(
-                f"the lock of {self.piece.file(PIECE_FILE)} names no `{library}`: run "
+                f"the lock of {self.piece.file(PIECE_FILE)} names no {self.held.said(library)}: "
+                f"run "
                 f"{render_command(self.piece.name)}"
             )
         folder = self._locked.get(library)
         if folder is None or not (folder / "library.yaml").is_file():
             raise Refused(
-                f"the lock of {self.piece.file(PIECE_FILE)} names {library}@{version}, which "
-                f"the project does not hold"
+                f"the lock of {self.piece.file(PIECE_FILE)} names "
+                f"{self.held.said(library, version)}, which the project does not hold"
             )
         return folder
 
@@ -958,7 +1066,7 @@ class ProjectEnv:
                 folders[holder] = pictures.Folder(
                     folder,
                     "",
-                    f"the version {label}",
+                    f"the version {self._project.said(holder)}",
                     label,
                     walked=walked,
                 )
@@ -1034,7 +1142,8 @@ class ProjectEnv:
             return notation.family(concept)
         except KeyError:
             raise UnknownConcept(
-                name, f"the notation {notation.label} holds no concept `{concept}`"
+                name,
+                f"the notation {self._project.said(notation.name)} holds no concept `{concept}`",
             ) from None
 
     def sign(self, name: str) -> Outline | None:
@@ -1043,7 +1152,8 @@ class ProjectEnv:
             return notation.sign(concept)
         except KeyError:
             raise UnknownConcept(
-                name, f"the notation {notation.label} holds no concept `{concept}`"
+                name,
+                f"the notation {self._project.said(notation.name)} holds no concept `{concept}`",
             ) from None
 
     def _notation(self, name: str) -> tuple[notations.Notation, str]:

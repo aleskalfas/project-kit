@@ -24,12 +24,22 @@ writes is worked out here, so no other module computes one again.
 A place is found by the folders alone: the location's list records none, so a command
 finds a library by the name in each version's `library.yaml` (DEC-084 point 5).
 
+- **A reference** (`Reference`, DEC-084 point 4) is how a person names a library in a piece
+  or to a command: by its name or by its place, told apart by its segments. A component
+  is `<library>/<component>`, two segments, by the library's name, or `<place>/<component>`,
+  three or more, by its place, whose owners end at its first kind word (`component_reference`).
+  A brand, a notation or a library named alone is a name where it is one segment, and a
+  place where it holds a `/` (`library_reference`). No component takes a kind word as its
+  name. Which library a place holds the location's versions say (`libraries.Held.name_of`).
+- **A message names a library by both** (`said`): its name, and its place where it lies at
+  one.
+
 Standard library only.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
 from _lib.names import PIECE, is_name
@@ -149,3 +159,113 @@ def folder_bases(place: Place, brands: Iterable[Place]) -> tuple[Place | None, .
         if above in held:
             return (above,)
     return (STANDARD_BRAND, None)
+
+
+# --- references ---------------------------------------------------------------------------------
+
+
+def said(label: str, place: Place | None) -> str:
+    """A library as a message names it (DEC-084 point 4): `label`, its name or
+    `<name>@<version>`, then its place where it lies at one."""
+    return f"`{label}` (at `{place}`)" if place is not None else f"`{label}`"
+
+
+class Unresolved(ValueError):
+    """A reference that names no library: the message says why, and `fix` how to correct it."""
+
+    def __init__(self, message: str, fix: str) -> None:
+        super().__init__(message)
+        self.fix = fix
+
+
+@dataclass(frozen=True)
+class Reference:
+    """A library as a person names it (DEC-084 point 4): by its name, or by its place.
+    `text` is the reference as written, a component's whole `use` where it names one;
+    `name` is the library's name where it names one, and `place` its place where it names
+    one."""
+
+    text: str
+    name: str | None = None
+    place: Place | None = None
+
+
+def library_reference(text: object, words: Collection[str] = tuple(KIND_WORDS)) -> Reference:
+    """The library `text` names alone, such as a piece's brand or a notation, or a library a
+    person types to a command: by its name where it is one segment, by its place where it
+    holds a `/`, the place's kind word one of `words`. Raises Unresolved for another shape."""
+    if not isinstance(text, str):
+        raise Unresolved(f"`{text}` names no library", "name a library by its name or its place")
+    if "/" not in text:
+        if not is_name(text):
+            raise Unresolved(
+                f"`{text}` is no library's name: lower-case words of letters and digits joined "
+                f"by hyphens",
+                "name a library by its name, such as `starter`, or by its place, such as "
+                "`standard/parts`",
+            )
+        return Reference(text, name=text)
+    place = Place.parse(text)
+    if place is None:
+        raise Unresolved(
+            f"`{text}` is no library's place: a place is its owners, then a kind word, "
+            f"{_words(KIND_WORDS)}, such as `standard/parts` or `boardgame/chess/brand`",
+            "name the library's place, or its name",
+        )
+    if place.word not in words:
+        raise Unresolved(
+            f"`{text}` is a place under the kind word `{place.word}`, and what it names lies "
+            f"under {_words(words)}",
+            f"name the place under the same owners with that word, such as "
+            f"`{Place(place.owners, sorted(words)[0])}`",
+        )
+    return Reference(text, place=place)
+
+
+def component_reference(text: object) -> tuple[Reference, str]:
+    """The library and the component a `use` names (DEC-084 point 4): `<library>/<component>`,
+    two segments, by the library's name, or `piece/<component>` for a component of the piece
+    itself; else `<place>/<component>`, three segments or more, by the library's place, whose
+    owners end at its first kind word. Raises Unresolved for another shape, and for a
+    component named with a kind word, which no component takes."""
+    if not isinstance(text, str):
+        raise Unresolved(f"`{text}` names no component", "name it as `<library>/<component>`")
+    parts = text.split("/")
+    if len(parts) < 2:
+        raise Unresolved(
+            f"`{text}` is no component: it is `<library>/<component>` or `<place>/<component>`",
+            "name the component's library, or its place, before it",
+        )
+    component = parts[-1]
+    if component in KIND_WORDS:
+        raise Unresolved(
+            f"`{text}` ends in the kind word `{component}`, and no component takes a kind word "
+            f"as its name",
+            f"name the component after the place, as `{text}/<component>`",
+        )
+    if not is_name(component):
+        raise Unresolved(
+            f"`{text}` names the component `{component}`, which is no name of lower-case words",
+            "name the component by its name",
+        )
+    if len(parts) == 2:
+        if not is_name(parts[0]):
+            raise Unresolved(
+                f"`{text}` is not `<library>/<component>`: `{parts[0]}` is no library's name",
+                "name the library by its name, or by its place",
+            )
+        return Reference(text, name=parts[0]), component
+    place = _place(parts[:-1])
+    if place is None:
+        shown = "/".join(parts[:-1])
+        raise Unresolved(
+            f"`{text}` names `{shown}`, which is no library's place: a place is its owners, "
+            f"then a kind word, {_words(KIND_WORDS)}, and its owners end at its first kind word",
+            "name the component as `<owners>/<kind word>/<component>`, such as "
+            "`standard/parts/card`, or as `<library>/<component>`",
+        )
+    return Reference(text, place=place), component
+
+
+def _words(words: Iterable[str]) -> str:
+    return ", ".join(f"`{word}`" for word in words)
