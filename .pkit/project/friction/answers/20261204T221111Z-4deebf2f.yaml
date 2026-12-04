@@ -1,0 +1,9 @@
+answers:
+  - artefact: docs/020-run-a-planner-and-two-workers.md
+    read:
+      - 20261204T205721Z-221db5b1.yaml
+      - 20261204T211049Z-6b0df881.yaml
+    revalidated:
+      at: 2026-12-04T22:11:11Z
+      outcome: unchanged
+      unchanged-because: "Read with main's answer that the landing stop for a clone with no local branch leaves the runbook's steps true: the reference now quotes review-pr's line in a seat's clone whole, names the diff read past 300 files, and words the Review claim as DEC-059 does, none of which the runbook states."

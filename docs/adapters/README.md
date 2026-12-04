@@ -57,7 +57,7 @@ pkit:
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#new-adapter-name
         - .pkit/cli/README.md#harness-report---adapter-name---json
-        - .pkit/cli/README.md#agents-run-agent---folder-dir----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
         - docs/010-nobody-at-the-terminal.md#nothing-pkit-ships-is-keyed-to-a-host
         - docs/rules/README.md#add-your-own-rules
         - docs/skills/README.md#write-your-projects-own-skill
