@@ -1,0 +1,5 @@
+component: project-management
+kind: none
+body: >
+  Internal. The anchor lists in its documents' front matter are written one
+  item per line (#3734). The anchors are unchanged, and nothing you run changes.
