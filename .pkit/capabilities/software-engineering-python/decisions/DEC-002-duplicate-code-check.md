@@ -6,7 +6,7 @@ date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** `software-engineering-python` finds duplicated code with a script of its own, which reads Python's syntax tree as its counter does. Two pieces of code are copies where they are the same once layout, comments and docstrings are set aside, even where the copy renamed its local variables. It counts a run of eight statements or more, and a function copied whole from two statements in its body. It reports each block of code alike other code, and the floor's check tells the copy a change wrote from the code it copied, from where each block's lines came. Say a change copies a block of twelve statements from `orders.py` into `report.py`. The check fails on one finding, on the first line of the copy in `report.py`, naming the lines in `orders.py` it matches. `orders.py` carries no finding, since the change did not write it. Copies already in the code before the change are reported as held, and fail nothing.
+**In plain terms:** `software-engineering-python` finds duplicated code with a script of its own, which reads Python's syntax tree as its counter does. Two pieces of code are copies where they are the same once layout, comments and docstrings are set aside, even where the copy renamed its local variables. It counts a run of eight statements or more, and a function copied whole from two statements in its body. It reports each block of code alike other code, and the floor's check tells the copy a change wrote from the code it copied, from where each block's lines came. Say a change copies a block of twelve statements from `orders.py` into `report.py`. The check fails on one finding, on the first line of the copy in `report.py`, naming the lines in `orders.py` it matches. `orders.py` carries no finding, since the change did not write it. Copies already in the code before the change are reported as held, and fail nothing while a change writes nothing into them.
 
 ## Context
 
@@ -60,7 +60,9 @@ A *stretch* is a piece of code alike other code (DEC-010 point 1). Its size is i
 
 ### 4. The floor's check sets the finding on the copy
 
-The finder reports every block at the head and at the base, from the code alone, and takes nothing from the change. The floor's check gives each block its standing from where its lines of code came at the base ([software-engineering:DEC-010-copy-findings-by-origin] point 2). So a change that copies a block fails on the copy alone, also where the code it copied was already a copy at the base, in whole or in part, and also where the copy runs past it. Copies the base already held stay held, also where the change moves them or edits a few of their lines. DEC-010 point 4 traces each case.
+The finder reports every block at the head and at the base, from the code alone, and takes nothing from the change. The floor's check gives each block its standing from where its lines of code came at the base ([software-engineering:DEC-010-copy-findings-by-origin] point 2). So a change that copies a block fails on the copy alone, also where the code it copied was already a copy at the base, in whole or in part, and also where the copy runs past it. Copies the base already held stay held, also where the change moves them, edits a few of their lines or formats them, and fail where the change writes code into them. DEC-010 point 5 traces each case.
+
+The floor traces those origins against the base as the bundle's formatter writes it (DEC-010 point 3). Asked by the floor's check for the base's touched files so, the command prints each as ruff's formatter writes it under the settings in force, and a file that does not parse as it stands.
 
 ### 5. Exceptions, and the numbers a project owns
 
@@ -92,8 +94,8 @@ Test code is held as other code ([software-engineering:DEC-005-floor-of-checks] 
 **The costs.**
 
 - **Many changes fail at first.** Together, the two sizes would have failed between 56 and 74 of project-kit's 300 commits, in code agents wrote under no such check. Each failure asks the change to share the code it copied.
-- **The whole program read twice.** The finder reads every covered file at the head and at the base. The probe read project-kit's 1,232 files at eight sizes in about 25 seconds, so one size fits well within the command's bound.
-- **The costs of telling the copy by its lines,** such as an old copy whose local names a change renames failing, are DEC-010's, as its costs say.
+- **The whole program read three times.** The finder reads every covered file at the head and at the base, and, where the head holds a copy, again at the base as ruff's formatter writes it (DEC-010 point 3). The probe read project-kit's 1,232 files at eight sizes in about 25 seconds, so three reads at one size fit well within the command's bound.
+- **The costs of telling the copy by its lines,** such as an old copy whose local names a change renames failing, or a statement added to both copies of an old pair, are DEC-010's, as its costs say.
 
 ### Alternatives considered
 
@@ -114,11 +116,11 @@ Test code is held as other code ([software-engineering:DEC-005-floor-of-checks] 
 - **Edits to [software-engineering-python:DEC-001-python-floor],** made in this change once a person accepts this record, their words shown first (COR-066 point 5), each with *(refinement per [software-engineering-python:DEC-002-duplicate-code-check])*:
   - **Its summary and its Decision's top line** name a finder of copies of the bundle's own beside the counter.
   - **Point 1** says that a stub file is also not read for copies.
-  - **Point 2** adds the finder as a tool that reads the whole program.
+  - **Point 2** adds the finder as a tool that reads the whole program, and says that the command, asked by the floor's check, prints the base's touched files as ruff's formatter writes them.
   - **Point 7** adds `duplicate-code` to the names the form `# floor: allow[...]` takes, on a copy's first line.
   - **Point 8** says the numbers in force include the finder's.
   - **Point 9** says the bundle's numbers file holds the finder's numbers, and the project's table takes `duplicate-run` and `duplicate-function`, which the bundle keeps for good.
 - **The software-engineering-python README** lists this record under its decisions once it is accepted. It describes the finder in the Task that builds it.
-- **A Task the coordinator files under project-kit#3628,** citing this record: the finder's build in the Python bundle, which DEC-009 names: its comparison, its stretches and blocks, its numbers, its exception and its tests on the cases of DEC-010 point 4 in Python, a function copied whole with a long body and a run inside a branch among them. It is built with or after DEC-010's Task, which gives the floor copy findings.
+- **A Task the coordinator files under project-kit#3628,** citing this record: the finder's build in the Python bundle, which DEC-009 names: its comparison, its stretches and blocks, its numbers, its exception, its answer with the base as ruff's formatter writes it, and its tests on the cases of DEC-010 point 5 in Python, a function copied whole with a long body, a run inside a branch, code written into an old copy and an old copy reformatted among them. It is built with or after DEC-010's Task, which gives the floor copy findings.
 - **Surface change:** declared by the Task that builds it. This record ships nothing.
 - **No migration:** no file a project owns changes.

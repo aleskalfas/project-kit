@@ -6,7 +6,7 @@ date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** a check for duplicated code finds code that is alike other code, but cannot tell which piece a change wrote. So each language's bundle reports every block of code alike another, the same way at the change and at its base, and the floor's check decides which block is a new copy from where each block's lines came at the base. Say a change copies twelve statements from `orders.py` into `report.py`. The bundle reports both blocks. The lines in `report.py` came from nowhere at the base, so that block is new, and the change fails on it. The block in `orders.py` was alike nothing at the base, so it is the code the change copied, and carries no finding. Two blocks already alike at the base stay held, also where a change copies part of one of them into a third file: only the third file fails.
+**In plain terms:** a check for duplicated code finds code that is alike other code, but cannot tell which piece a change wrote. So each language's bundle reports every block of code alike another, the same way at the change and at its base, and the floor's check decides which block is a new copy from where each block's lines came at the base. Say a change copies twelve statements from `orders.py` into `report.py`. The bundle reports both blocks. The lines in `report.py` came from nowhere at the base, so that block is new, and the change fails on it. The block in `orders.py` was alike nothing at the base, so it is the code the change copied, and carries no finding. Two blocks already alike at the base stay held, also where a change copies part of one of them into a third file, or the formatter reflows them: only the third file fails. A change that makes an old copy longer by writing into it fails on it, as a function over its limit may not grow.
 
 ## Context
 
@@ -18,7 +18,7 @@ Only the floor's comparison knows where each line came from. A bundle that was g
 
 ## Decision
 
-**A bundle reports each block of code alike other code as a copy finding that names the block's lines, from the code alone, at the change and at its base; the floor's check gives each copy finding its standing block by block, from where the block's lines came at the base, so a change fails on each copy it wrote and never on the code it copied.**
+**A bundle reports each block of code alike other code as a copy finding that names the block's lines, from the code alone, at the change and at its base; the floor's check gives each copy finding its standing block by block, from where the block's lines came at the base as the head's formatter writes it, so a change fails on each copy it wrote or wrote into, and never on the code it copied.**
 
 ### 1. A copy finding names its block
 
@@ -33,30 +33,41 @@ A bundle's duplicate-code check finds *stretches*: pieces of code alike other co
 
 ### 2. The floor's check gives each block its standing
 
-A copy finding takes no count under DEC-005 point 7. The check gives each block at the head a standing from the origins of its lines of code, as DEC-005 point 7 traces them:
+A copy finding takes no count under DEC-005 point 7. The check gives each block at the head a standing from the origins of its lines of code, traced as point 3 says. A block's *base blocks* are the blocks the bundle reported at the base that hold the origin of one of its lines of code.
 
 - **New,** where more than half its lines of code have no origin: the change wrote it, so its finding is new and fails the check.
-- **Held,** where it is not new and more than half its lines of code have their origin among the lines of code of a block the bundle reported at the base: the code was already a copy, so its finding is held.
-- **The code copied,** where it is neither, and a stretch alike a part of it lies in a new block: the change copied it, so it carries no finding, and the new block's finding names it.
+- **Grown,** where more than half its lines of code have their origin among the lines of code of its base blocks, it holds more lines of code than its base blocks held together, and one of its lines of code has no origin: the change wrote code into a copy, so its finding is new, as an item over its limit may not grow (DEC-005 point 7).
+- **Held,** where more than half its lines of code have their origin among the lines of code of its base blocks, and it is not grown: the code was already a copy, so its finding is held. A block that grew only by lines already there is held, since the copy the change wrote of those lines lies elsewhere, and is new or grown there.
+- **The code copied,** where it is none of those, and a stretch alike a part of it lies in a new or grown block: the change copied it, so it carries no finding, and the other block's finding names it.
 - **Made alike by an edit,** where it is none of those: the change made code already there alike other code by editing it. Its finding is new where one of its lines of code has no origin, and it carries none otherwise.
 
 An excepted block takes its standing as any other, so the blocks alike it keep theirs, and carries no finding. The check reports its exception with its reason (DEC-005 point 8).
 
-### 3. A floor that predates the copy finding never counts one
+### 3. Origins are traced against the base as the head's formatter writes it
 
-The copy finding is part of the point's contract, which its companion schema versions (DEC-005 point 4). Its fields are ones the earlier form of a finding does not admit. So a floor that predates it reads a bundle's answer that holds one as no answer, a failing finding that names the bundle (DEC-005 point 6), and never counts a copy under the file of the code it copied. Adding the form breaks no bundle that reports none, so it leaves the point's version as it is (COR-053 point 5).
+- **The base formatted.** For copy findings, the check traces each head line's origin as DEC-005 point 7 does, but against the base's touched files as the bundle's formatter writes them under the head's environment, and takes the base's copy findings from that base. So a line the formatter reflows keeps its origin, whether the change formats a file it first touches or every file after a change to the environment, such as a tightened line length or an upgraded formatter (DEC-005 points 7 and 11). The base's other findings, and the origins they count under, stay as DEC-005 point 7 decides.
+- **How the check gets it.** Where a bundle's answer at the head holds a copy finding, the check asks the bundle for each touched file of the base's copy as its formatter writes it, writes them into a second copy of the base in the agent workspace (DEC-005 point 2), and runs the bundle there for its copy findings. The request takes the form the point's companion schema gives, and the bundle answers it as a query, changing nothing. A bundle with no formatter, or whose formatter cannot read a file, gives the file as it stands.
+- **The head as it stands.** A touched file the formatter would change fails on that alone (DEC-005 point 7), and its lines are traced as they stand.
+- **A file the change did not touch is its own origin.** Each of its lines has its origin at the same line of the same file at the base, which neither copy of the base formats. So a block in such a file takes its standing by the same rules as any other, held where the base reported it and the code copied where it did not.
 
-### 4. The cases it serves
+### 4. A floor that predates the copy finding never counts one
+
+The copy finding is part of the point's contract, which its companion schema versions (DEC-005 point 4). Its fields are ones the earlier form of a finding does not admit. So a floor that predates it reads a bundle's answer that holds one as no answer, a failing finding that names the bundle (DEC-005 point 6), and never counts a copy under the file of the code it copied. Adding the form breaks no bundle that reports none, and the check asks for the base formatted only of a bundle that reported a copy finding, so it leaves the point's version as it is (COR-053 point 5).
+
+### 5. The cases it serves
 
 - **A block copied into another file.** The copy's lines have no origin, so it is new and fails. The code it copied was alike nothing at the base, so it carries no finding.
 - **A whole copy of code already copied.** Where `a.py` and `b.py` held twelve statements alike at the base, and a change copies them from `a.py` into `c.py`, the block in `c.py` is new, and those in `a.py` and `b.py` are held. Only `c.py` fails.
-- **A part of code already copied.** The change copies nine of the twelve statements into `c.py`. The nine-statement stretch in `a.py` lies inside the twelve, so `a.py` holds one block, and `b.py` one. Both have their lines' origins in the blocks the base reported, so both are held, and only `c.py` fails.
-- **A copy longer than the code already copied.** The change copies the twelve statements of `a.py` with the four after them into `c.py`. The block in `a.py` is the sixteen statements, twelve of which lay in a block at the base, so it is held. Had `a.py` and `b.py` shared only eight statements, and the change copied them with the ten after them, the block in `a.py` would hold eight statements of eighteen from a block at the base, too few to be held, so it would carry no finding as the code copied. Either way, only `c.py` fails.
+- **A part of code already copied.** The change copies nine of the twelve statements into `c.py`. The nine-statement stretch in `a.py` lies inside the twelve, so `a.py` holds one block, and `b.py` one. Both have their lines' origins in the blocks the base reported, and neither grew, so both are held, and only `c.py` fails.
+- **A copy longer than the code already copied.** The change copies the twelve statements of `a.py` with the four after them into `c.py`. The block in `a.py` is the sixteen statements, twelve of which lay in a block at the base, and it grew only by lines already there, so it is held. Had `a.py` and `b.py` shared only eight statements, and the change copied them with the ten after them, the block in `a.py` would hold eight statements of eighteen from a block at the base, too few to be held, so it would carry no finding as the code copied. Either way, only `c.py` fails.
+- **Code written into code already copied.** Where `a.py` lines 10 to 21 and `b.py` lines 50 to 61 were alike at the base, and the change copies the eight statements after the block in `b.py` to the end of the block in `a.py`, the run joins the old pair: twenty statements on each side. The block in `a.py` holds twenty lines of code where its base block held twelve, eight of them with no origin, so it is grown, and fails. The block in `b.py` grew only by lines already there, so it stays held. Copied anywhere else, the same eight statements would fail too.
+- **The same lines added to both copies of an old pair.** Each block grew by lines with no origin, so both are grown, and the change fails on each.
 - **A whole function whose body is also a stretch.** The function and its body share lines, so each side holds one block. The copy is new, and the function it copied carries no finding.
 - **Two blocks written alike in one change.** Both are new, and the change fails on each, since it wrote each.
-- **Code already copied, moved, renamed or edited in a few lines.** Most of its lines keep their origins in a block the base reported, so it stays held.
-- **Code already copied, rewritten in most of its lines,** such as by renaming its local names or reflowing it. Most of its lines have no origin, so it is new and fails.
-- **A near copy made exact by an edit.** The block the change edited holds a line with no origin, so its finding is new. The block left as it was carries none.
+- **Code already copied, moved, renamed or edited in a few lines, and no longer than it was.** Most of its lines keep their origins in a block the base reported, and it did not grow, so it stays held.
+- **Code already copied, rewritten in most of its lines,** such as by renaming its local names or by a sweep that rewrites its text. Most of its lines have no origin, so it is new and fails.
+- **A file first formatted, or a formatter upgraded.** The change formats the file, or every file under a changed environment, and reflows an old copy in it. Its lines are traced against the base formatted the same way, so they keep their origins, and it stays held.
+- **A near copy made exact by an edit.** The block the change edited holds a line with no origin, so its finding is new. The block left as it was carries none. Where the edit lengthens a copy already there, as by editing its twin's near-alike tail until it matches, the block edited is grown and the one left is held.
 - **A copy the change excepts.** The copy carries no finding and its exception is reported with its reason. The code it copied carries none.
 - **A change to the environment,** such as a smaller block counted. The base is measured under the head's environment, so what the change newly finds in old code is found at the base too, and held (DEC-005 point 7).
 
@@ -70,16 +81,24 @@ The copy finding is part of the point's contract, which its companion schema ver
 
 **Why code already copied stays held.** The floor fails a change on what it added, and holds what the base had (DEC-005 point 3). A block whose code mostly lay in a copy at the base is that debt, whatever else the change copied from it.
 
+**Why a copy may not grow.** A copy the change lengthens by writing into it holds a copy the change wrote, joined to an old one. Judged only by the share of its lines the base held, an old copy could gain nearly as many lines as it had in each change and pass, and a copy written beside an old one would pass where the same copy written elsewhere fails. So a copy is judged as a size is: an item over its limit may not grow (DEC-005 point 7), and a held block may not hold more lines of code than its base blocks did. Growth by lines already there is the code copied, and the copy written of it is judged where it lies, so the change fails on what it wrote and not on what it copied.
+
+**Why origins are traced against the base as the formatter writes it.** The floor itself makes a change format each file it touches, and every covered file after a change to the environment (DEC-005 point 7). Origins match lines by their text, so a reflowed line has none, and an old copy reflowed would fail on a format the floor demanded. Other findings survive a reflow, since each falls back to its file's origin and counts under that file. A copy finding takes no count, so for it the origins alone decide. The base is already measured under the head's environment (DEC-005 point 7), and the formatter is part of it, so tracing against the base as that formatter writes it holds what the change did not write, and a project can take a tighter line length or a formatter's upgrade without its old copies failing, as DEC-005's "Why one environment for both sides" asks.
+
+**Why a file the change did not touch is its own origin.** A copy finder reads the whole program, so it reports blocks in files the change never touched, while origins are traced for the files it touched. A line the change left as it was has its origin (DEC-005 point 7), and each line of an untouched file is such a line.
+
 **Why the code copied carries no finding.** Code alike nothing at the base, which the change left mostly as it was, gained a copy elsewhere, and the copy is what the change wrote. Its finding names the code copied, so the change can import it or move both into a place they share.
 
 **Why code made alike by an edit is new.** A change can make a copy without writing one, by editing near copies until they match. The block it edited is the change's; the one it left is not.
 
-**Why no raised version.** A version of the point rises only on a change that breaks the bundles that fill it (COR-053 point 5), and a bundle that reports no copy finding reads and answers as before. An older floor still never judges a copy wrongly: it admits no copy finding, so it fails the bundle that prints one, which shows the project that the floor is older than the bundle.
+**Why no raised version.** A version of the point rises only on a change that breaks the bundles that fill it (COR-053 point 5). A bundle that reports no copy finding reads and answers as before, and is never asked for the base formatted. An older floor still never judges a copy wrongly: it admits no copy finding, so it fails the bundle that prints one, which shows the project that the floor is older than the bundle.
 
 **The costs.**
 
-- **Old copies rewritten fail.** A change that rewrites most lines of code already copied, a rename of its local names or a reflow among them, fails on it, since most of its lines are the change's. It shares the code, or excepts it with its reason.
+- **Old copies rewritten fail.** A change that rewrites most lines of code already copied, such as a rename of its local names or a sweep that rewrites its text, fails on it, since most of its lines are the change's. It shares the code, or excepts it with its reason. A reflow alone does not fail, since origins are traced against the base formatted.
+- **A line added to both copies of an old pair fails.** Each copy grew by a line the change wrote, so the change fails on both. It shares the code first, or excepts it with its reason, the way new work in a unit already doing several jobs fails under [software-engineering:DEC-009-structure-lines-block] point 3. An edit that replaces lines in both copies, and makes neither longer, passes.
 - **A copy made by deletion passes.** Two blocks made alike only by deleting the lines between their parts hold no line without an origin, so neither carries a new finding.
+- **The base read once more.** A bundle whose answer at the head holds a copy finding runs again at the base formatted, the whole program among it where it reads the whole program.
 - **A bundle newer than the floor fails whole.** Where a project upgrades a bundle that reports copy findings and not software-engineering, every run fails the bundle until it does.
 - **Every copy in the program is reported.** A bundle reads the whole program for copies, so each run lists every copy the code already holds, held.
 
@@ -88,7 +107,10 @@ The copy finding is part of the point's contract, which its companion schema ver
 - **The bundle told the lines the change added, picking the copy itself.** Rejected: its findings would depend on the change, which DEC-005 point 1 does not admit, every language's bundle would carry the same rule, and a floor that gave no lines would leave a finding on the code copied.
 - **Copy findings counted by file, as every other finding.** Rejected: a copy raises the count of the copied code's file, and code already copied, copied again in part, raises it in files the change did not touch.
 - **A finding for each set of alike code, rather than each block.** Rejected: a set spans files, so it has no one file to count under and no one standing, and sets of one code at two lengths report it twice.
-- **Blocks matched to the base by a fingerprint of the code they compare.** Not taken: part of an old copy copied again has a fingerprint the base never held, so the fingerprint cannot tell the copy from the code copied, and the origins are needed still.
+- **A held block judged by the share of its lines the base held alone.** Rejected: an old copy could grow by nearly its own size in each change, as "Why a copy may not grow" says.
+- **A held block new only where its lines with no origin would form a stretch on their own.** Not taken: it lets a copy grow in each change by up to one statement fewer than the smallest stretch counted, and lets the same lines added to both copies pass below that size. It is kinder to a fix written into both copies of an old pair, a cost this record names.
+- **Blocks matched to the base by a fingerprint of the code they compare.** Not taken, as the main test or as a fallback where a reflow took the origins: part of an old copy copied again has a fingerprint the base never held, so the fingerprint cannot tell the copy from the code copied, and the origins are needed still. Tracing against the base formatted keeps a reflowed line's origin, so no second rule is needed beside them.
+- **Every finding at the base measured on the base formatted.** Not taken: it would change what DEC-005 point 7 decides for findings and sizes, which fall back to their file's origin and are no copy's question.
 - **The code copied picked by path and line.** Rejected: it picks the copy wherever the copy's path sorts first, and a rename that reorders two files makes a held copy new.
 - **A raised version of the point, so a bundle's mandatory mark refuses it on an older floor at install.** Not taken, as "Why no raised version" says.
 
@@ -97,10 +119,11 @@ The copy finding is part of the point's contract, which its companion schema ver
 - **This record rests on [software-engineering:DEC-005-floor-of-checks] and [software-engineering:DEC-009-structure-lines-block],** and refines both.
 - **Edits to accepted records,** made in this change once a person accepts this record, their words shown first (COR-066 point 5), each with *(refinement per [software-engineering:DEC-010-copy-findings-by-origin])*:
   - **DEC-005 point 3** says that a copy finding also gives its block's lines of code, each stretch alike a part of it, and whether an exception excepts it, as this record's point 1 lists.
-  - **DEC-005 point 7, its bullet on counting findings,** says that a copy finding takes no count, and that the check gives it its standing block by block from its lines' origins, as this record's point 2 decides.
-  - **DEC-005 point 11, its case "Code copied",** says that the code a copy was copied from carries no finding, and that code already copied at the base stays held.
-  - **DEC-009 point 1's last sentence** says that the check reports every block of code alike other code at the head and at the base, and that the floor's comparison gives each block its standing from where its lines came, so a change fails on each copy it wrote and never on the code it copied. Its Rationale, "Why the copy's lines carry the finding", says the same, citing this record in place of DEC-005 point 7.
+  - **DEC-005 point 4, its bullet on the point's version,** says that the contract covers the request for the base's touched files as a bundle's formatter writes them, which the check makes only of a bundle that reported a copy finding, as this record's point 3 says.
+  - **DEC-005 point 7, its bullet on counting findings,** says that a copy finding takes no count, and that the check gives it its standing block by block from its lines' origins, traced against the base as the head's formatter writes it, as this record's points 2 and 3 decide.
+  - **DEC-005 point 11, its case "Code copied",** says that the code a copy was copied from carries no finding, and that code already copied at the base stays held while the change writes nothing into it, a reflow among what it writes nothing by.
+  - **DEC-009 point 1's last sentence** says that the check reports every block of code alike other code at the head and at the base, and that the floor's comparison gives each block its standing from where its lines came, so a change fails on each copy it wrote or wrote into and never on the code it copied. Its Rationale, "Why the copy's lines carry the finding", says the same, citing this record in place of DEC-005 point 7.
 - **The software-engineering README** lists this record under its decisions once it is accepted. It describes copy findings in the Task that builds them.
-- **A Task the coordinator files under project-kit#3628,** citing this record: the copy finding in the point's companion schema, and the floor's check giving each its standing, with tests on point 4's cases. It is built before or with the first bundle's duplicate-code check.
+- **A Task the coordinator files under project-kit#3628,** citing this record: the copy finding and the request for the base formatted in the point's companion schema, and the floor's check giving each block its standing, with tests on point 5's cases. Its trace of origins gives each line of a file the change did not touch its own line at the base as its origin, which the trace built so far leaves without one. It is built before or with the first bundle's duplicate-code check.
 - **Surface change:** declared by the Task that builds it. This record ships nothing.
 - **No migration:** the point's version stays as it is, and no file a project owns changes.
