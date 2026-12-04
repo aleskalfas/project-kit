@@ -256,7 +256,11 @@ def test_a_library_at_two_places_is_read_at_the_first_and_named(tmp_path: Path) 
     root = project(tmp_path)
     add_library(root, "charts", "1.0.0")
     folder = root / "visual" / "libraries" / "acme" / "parts" / "2.0.0"
-    shutil.copytree(version_folder(root, "charts", "1.0.0"), folder)
+    shutil.copytree(
+        version_folder(root, "charts", "1.0.0"),
+        folder,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     library = reading.read_yaml(folder / "library.yaml")
     write(folder / "library.yaml", yaml_text({**library, "version": "2.0.0"}))
     found = held(root)
@@ -327,8 +331,16 @@ def shipped_foundations(tmp_path: Path, place: object) -> Any:
     """A capability's folder that ships the foundations, their record naming `place`, or no
     place where it is None."""
     folder = tmp_path / "capability"
-    shutil.copytree(CAPABILITY / "libraries" / "foundations", folder / "libraries" / "foundations")
-    shutil.copytree(CAPABILITY / "releases" / "foundations", folder / "releases" / "foundations")
+    shutil.copytree(
+        CAPABILITY / "libraries" / "foundations",
+        folder / "libraries" / "foundations",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copytree(
+        CAPABILITY / "releases" / "foundations",
+        folder / "releases" / "foundations",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     record = folder / "releases" / "foundations" / "releases.yaml"
     data = reading.read_yaml(record)
     if place is None:
@@ -393,7 +405,7 @@ def flat_drawing(tmp_path: Path) -> Path:
     flat place of the earlier layout and listed, as an upgrade that has not moved it leaves
     it."""
     root = drawing_project(tmp_path, picture=False)
-    shutil.copytree(TESTS, root / FLAT)
+    shutil.copytree(TESTS, root / FLAT, ignore=shutil.ignore_patterns("__pycache__"))
     library = reading.read_yaml(root / FLAT / "library.yaml")
     write(root / FLAT / "library.yaml", yaml_text({**library, "version": "1.1.0"}))
     path = root / "visual" / "libraries" / "libraries.yaml"

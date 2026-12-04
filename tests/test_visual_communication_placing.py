@@ -301,7 +301,11 @@ def test_a_brand_whose_base_the_location_lacks_is_left(tmp_path: Path) -> None:
 def test_a_shipped_library_the_capability_no_longer_ships_is_left(tmp_path: Path) -> None:
     root = project(tmp_path)
     library(root, "retired")
-    shutil.copytree(RELEASED_FOUNDATIONS, root / TOP / "foundations" / "1.0.0")
+    shutil.copytree(
+        RELEASED_FOUNDATIONS,
+        root / TOP / "foundations" / "1.0.0",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     listed(root, shipped=("foundations", "retired"))
 
     planned = plan(root)
@@ -320,7 +324,9 @@ def test_a_version_found_both_at_the_top_and_at_its_place_is_left_at_both(
     library(root, "charts", "1.1.0")
     listed(root, "charts")
     placed = root / TOP / "charts" / "parts" / "1.0.0"
-    shutil.copytree(root / TOP / "charts" / "1.0.0", placed)
+    shutil.copytree(
+        root / TOP / "charts" / "1.0.0", placed, ignore=shutil.ignore_patterns("__pycache__")
+    )
 
     ran = run(root)
 
