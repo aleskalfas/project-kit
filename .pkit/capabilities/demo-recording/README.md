@@ -9,7 +9,13 @@ pkit:
         - .pkit/capabilities/demo-recording/schemas/**
         - .pkit/capabilities/demo-recording/skills/**
         - .pkit/capabilities/demo-recording/decisions/**
-      record: [COR-007, COR-016, COR-017, COR-020, COR-021, COR-023]
+      record:
+        - COR-007
+        - COR-016
+        - COR-017
+        - COR-020
+        - COR-021
+        - COR-023
 ---
 
 # demo-recording capability

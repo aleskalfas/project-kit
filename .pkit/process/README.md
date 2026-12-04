@@ -18,7 +18,25 @@ pkit:
         - src/project_kit/command_runner.py
         - src/project_kit/visibility.py
         - .pkit/migrations/backbone/1.150.0/001-keep-process-journal-logging.sh
-      record: [COR-023, COR-032, COR-033, COR-034, COR-035, COR-036, COR-038, COR-042, COR-044, COR-048, COR-053, "project-management:DEC-049", "ADR-009#7", ADR-020, ADR-051, "ADR-057#5", ADR-062, ADR-098]
+      record:
+        - COR-023
+        - COR-032
+        - COR-033
+        - COR-034
+        - COR-035
+        - COR-036
+        - COR-038
+        - COR-042
+        - COR-044
+        - COR-048
+        - COR-053
+        - "project-management:DEC-049"
+        - "ADR-009#7"
+        - ADR-020
+        - ADR-051
+        - "ADR-057#5"
+        - ADR-062
+        - ADR-098
       artefact:
         - .pkit/process/shape.md
         - .pkit/process/engine.md

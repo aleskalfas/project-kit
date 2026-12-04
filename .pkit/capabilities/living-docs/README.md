@@ -14,7 +14,21 @@ pkit:
         - .pkit/capabilities/living-docs/schemas/config.schema.json
         - .pkit/capabilities/living-docs/schemas/reading-evidence.schema.json
         - .pkit/capabilities/living-docs/skills/**
-      record: ["living-docs:DEC-001", COR-005, COR-030, COR-049, COR-050, COR-051, "COR-052#4", "COR-052#6", COR-053, "project-management:DEC-053", "project-management:DEC-056", "living-docs:DEC-002", "living-docs:DEC-003", "ADR-079#2"]
+      record:
+        - "living-docs:DEC-001"
+        - COR-005
+        - COR-030
+        - COR-049
+        - COR-050
+        - COR-051
+        - "COR-052#4"
+        - "COR-052#6"
+        - COR-053
+        - "project-management:DEC-053"
+        - "project-management:DEC-056"
+        - "living-docs:DEC-002"
+        - "living-docs:DEC-003"
+        - "ADR-079#2"
       artefact:
         - RS-LDOC-003
         - .pkit/capabilities/living-docs/pages.md#

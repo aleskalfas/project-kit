@@ -11,7 +11,28 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/docs-reviewer.md
         - .pkit/capabilities/software-engineering/review-contributions.yaml
         - .pkit/capabilities/software-engineering/package.yaml
-      record: ["software-engineering:DEC-001", "software-engineering:DEC-002", "software-engineering:DEC-003", "software-engineering:DEC-004", "software-engineering:DEC-005", "software-engineering:DEC-006", "software-engineering:DEC-007", "software-engineering:DEC-008", "software-engineering-python:DEC-001", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", COR-024, COR-050, COR-064, COR-070, ADR-052]
+      record:
+        - "software-engineering:DEC-001"
+        - "software-engineering:DEC-002"
+        - "software-engineering:DEC-003"
+        - "software-engineering:DEC-004"
+        - "software-engineering:DEC-005"
+        - "software-engineering:DEC-006"
+        - "software-engineering:DEC-007"
+        - "software-engineering:DEC-008"
+        - "software-engineering-python:DEC-001"
+        - "project-management:DEC-027"
+        - "project-management:DEC-028"
+        - "project-management:DEC-032"
+        - "project-management:DEC-050"
+        - "project-management:DEC-055"
+        - "project-management:DEC-060"
+        - "project-management:DEC-065"
+        - COR-024
+        - COR-050
+        - COR-064
+        - COR-070
+        - ADR-052
       artefact:
         - ACT-developer
         - ACT-merge-authoriser
