@@ -419,7 +419,12 @@ The check measures the head and the base, and judges only the difference (DEC-00
 - **Sizes.** Each item at the head over its limit is matched to the base's item of the same measure, file at its origin and name. Where there is none, it is matched to the base item of that measure that held more than half its lines. The items matched to one base item are new where together they exceed their limit by more than that item exceeded its own. An item that matches nothing is new.
 - **A file the base does not hold** had no finding there, whatever a bundle's command printed for it.
 - **A finding on a file of a bundle's environment** is compared with the base as it was, where the change touches that environment. One such finding is a key of the project's settings that names nothing. The base's copy holds the head's files of the environment, so the base's run on that copy would find there what the head's run does. The check reads the base's findings on them from the run on the base's own settings, which reads its loosenings ("A missing reason", below).
-- **Copy findings** ([software-engineering:DEC-012-copy-findings-by-origin]). A bundle reports each block of code alike other code as a copy finding, at the head and at the base. The finding names the block's lines of code, each stretch alike a part of it, and whether an exception excepts the block. The check counts none, and judges each head block by where its lines came at the base, an untouched file's lines being their own.
+- **Copy findings** ([software-engineering:DEC-012-copy-findings-by-origin]). A bundle reports each block of code alike other code as a copy finding, at the head and at the base. The finding names:
+  - the block's lines of code
+  - each stretch alike a part of it
+  - whether an exception excepts the block
+
+  The check counts none, and judges each head block by where its lines came at the base, an untouched file's lines being their own.
   - **New,** where most of its lines have no origin. An old copy the change wrote into and lengthened is new too. Either fails.
   - **Held,** where most of its lines lay in a block the base reported, and it did not grow by lines the change wrote.
   - **Set aside,** with no finding: the code a new block copied, which that block's message names. A block the change made alike only by deleting lines is set aside too. One made alike by an edit that wrote a line is new.
