@@ -63,14 +63,14 @@ Two changes that merge cleanly but no longer work together are no clash. [projec
 
 Before reviewers run on a change, the command that starts them makes the test.
 
-- **A clash with a change ahead** holds the review: no reviewer runs, and the command names the change ahead and each file the two clash in.
+- **A clash with a change ahead** holds the review, save where that change is idle, which the command returns to draft before it tests again (refinement per [project-management:DEC-092-idle-changes-leave-line]): no reviewer runs, and the command names the change ahead and each file the two clash in.
 - **A clash with the base** stops the review, naming the files and the merge to make (DEC-064 point 1, "A conflict").
 - **Neither clash** starts the review as before. The base is not merged in only because it moved on (DEC-064 point 4).
 - **A test that errors** lets the review go on. The command names the change ahead, or the base, it could not test, and why.
 
 ### 4. A merge waits too
 
-Before a command of the capability merges a change, it makes the test again. A clash with a change ahead holds the merge, and a clash with the base stops it, as in point 3. A test that errors stops the merge with an exit code of its own, *not tested*, apart from the held one, naming the reason: a merge made untested is the one the test exists to prevent. So a change marked ready later cannot land on top of a change ahead it clashes with, whether that change ahead is in the stack or left out of it, though either may have pushed since its review started.
+Before a command of the capability merges a change, it makes the test again. A clash with a change ahead holds the merge, save where that change is idle, as in point 3, and a clash with the base stops it, as in point 3. A test that errors stops the merge with an exit code of its own, *not tested*, apart from the held one, naming the reason: a merge made untested is the one the test exists to prevent. So a change marked ready later cannot land on top of a change ahead it clashes with, whether that change ahead is in the stack or left out of it, though either may have pushed since its review started.
 
 ### 5. The change takes in the base once, at its next step
 
@@ -80,15 +80,15 @@ Before a command of the capability merges a change, it makes the test again. A c
 
 ### 6. A hold is read afresh each run
 
-Nothing records a hold. Each run of a command that makes the test reads the line and the heads again, so a hold ends when the change ahead lands or closes, with no step of anyone's.
+Nothing records a hold. Each run of a command that makes the test reads the line and the heads again, so a hold ends when the change ahead lands, closes or goes back to draft, which the test makes it do where it is idle (refinement per [project-management:DEC-092-idle-changes-leave-line]).
 
 - **The stop.** A held review or merge ends the command with an exit code of its own, which no other stop uses, naming the change ahead, how long it has been ready, and the command to run again once it lands. The landing command does not wait through a hold, since a change ahead may stay in review for days.
 - **Who runs it again.** In a project with a topology, the worker's round runs again the command of each change of its own that is held. Without one, whoever runs the change's commands runs them again, as the output says.
-- **The view of the work** shows a held change as held, and by which change, from the same test made when it renders.
+- **The view of the work** shows a held change as held, and by which change, and marks a holding change that is idle, from the same test made when it renders.
 
 ### 7. A person may let a held change go first
 
-A person may let a held change go ahead of the change that holds it, with a reason, posted on the held change's pull request as any bypass is ([project-management:DEC-014-validation-severity-model]). The audit names the change it goes ahead of, and from then on the line reads the held change's place as just before that change's. The order stays total: the change it went ahead of is now behind it, and is held by it where they clash. It is the one thing this record posts.
+A person may let a held change go ahead of the change that holds it, with a reason, posted on the held change's pull request as any bypass is ([project-management:DEC-014-validation-severity-model]). The audit names the change it goes ahead of, and from then on the line reads the held change's place as just before that change's. It keeps that place where the change it went ahead of leaves the line and comes back with a new place (refinement per [project-management:DEC-092-idle-changes-leave-line]). The order stays total: the change it went ahead of is now behind it, and is held by it where they clash. It is the one thing this record posts.
 
 ### 8. A third clash stops and asks the person
 
@@ -120,7 +120,7 @@ A key in the capability's project configuration, `clash_checks: false`, turns of
 
 **The day's case.** #3660 was marked ready while #3659 was in review, and both changed the same functions. Point 3 would have held #3660's review until #3659 landed, and #3660 would have been reviewed once, after taking #3659 in. The change from another session would have been held behind #3660, or held it, by its place.
 
-**What it costs.** A hold saves the reviewers' second round, not the first run of the checks, which in some projects runs before reviewers start. A document nearly every change edits will chain holds, one change after another. Splitting such a document into parts that changes add to apart is the cure for that, and is left to its own decision. A merge made outside the commands, such as on the host's page or through a queue, is not held; the base test catches what it brought at the next run. A change ahead that stays open and ready holds every change behind it that clashes with it, for as long as it stays so: an abandoned pull request, or a Task sent back to work for days. A person turns such a change back into a draft, which takes it out of the line (point 1), rather than letting each held change go first one by one (point 7).
+**What it costs.** A hold saves the reviewers' second round, not the first run of the checks, which in some projects runs before reviewers start. A document nearly every change edits will chain holds, one change after another. Splitting such a document into parts that changes add to apart is the cure for that, and is left to its own decision. A merge made outside the commands, such as on the host's page or through a queue, is not held; the base test catches what it brought at the next run. A change ahead that stays open and ready holds every change behind it that clashes with it, for as long as it stays so: an abandoned pull request, or a Task sent back to work for days. Where such a change has gone idle and holds another, the test returns it to draft, which takes it out of the line; otherwise a person turns it back into a draft, rather than letting each held change go first one by one (point 7) (refinement per [project-management:DEC-092-idle-changes-leave-line]).
 
 **Why a hold and not a lock.** A lock acts before the work, so it must know what the work will change, and that is known only in part before a Task starts. Reading a Task's files from its notes is a reading of prose, and no refusal rests on such a reading (DEC-085, "Why a hint is flagged, not refused"). A hold acts on heads that exist, so it guesses nothing.
 
