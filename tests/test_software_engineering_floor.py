@@ -94,7 +94,7 @@ def _python_bundle() -> dict[str, Any]:
 def test_software_engineering_provides_the_role_and_defines_the_floors_slot() -> None:
     package = _package(SE)
     connections = package["connections"]
-    assert connections["roles"] == ["pkit::code-checks"]
+    assert connections["roles"] == ["pkit::code-checks", "pkit::good-practice"]
     point = connections["extension-points"]["accepts"][POINT]
     assert {k: point[k] for k in ("schema_version", "schema", "combination", "inert")} == {
         "schema_version": 1,

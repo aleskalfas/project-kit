@@ -61,7 +61,7 @@ from typing import Any
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import briefs, drafts, location
+from _lib import briefs, drafts, libraries, location
 from _lib import pipeline as pl
 from _lib.files import FileError, read_bound, without_binding
 from _lib.fingerprint import BRIEF
@@ -109,6 +109,8 @@ def main() -> int:
         if found is None:
             raise pl.Refused(f"the project holds no visual work, so no piece `{args.piece}`")
         piece = pl.read_piece(root, found.path, args.piece)
+        for line in libraries.unplaced_said(libraries.Held(root, found.path)):
+            print(line)
         brief = brief_of(piece)
         text = drafts.text_of(
             piece, brief, args.page, args.kind, args.language, args.at, from_top=args.from_top

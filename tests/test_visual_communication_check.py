@@ -78,7 +78,7 @@ MISSING = f"{PIECE_FOLDER}/produced/square/record.yaml#produced.square"
 # A word with no place to break, wider than the figure: its text overflows its box.
 LONG_WORD = "Unbreakable" * 40
 
-BRAND_FONT = "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf"
+BRAND_FONT = "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf"
 
 
 @pytest.fixture(autouse=True)
@@ -198,7 +198,7 @@ def test_past_the_validations_bound_a_piece_without_a_record_fails_as_not_checke
     write_picture(root, framing)
     found = document(root, PKIT_COMMAND_DEADLINE=str(time.time()))
     assert [(f["severity"], f["location"], f["label"]) for f in found["findings"]] == [
-        ("info", "visual/libraries/test-brand/1.0.0/#picture.logo", "picture-role-unvalued"),
+        ("info", "visual/libraries/test-brand/brand/1.0.0/#picture.logo", "picture-role-unvalued"),
         ("error", f"{PIECE_FOLDER}/findings.yaml", "not-checked"),
     ]
     # A record that verifies is read whatever the bound.
@@ -209,7 +209,7 @@ def test_past_the_validations_bound_a_piece_without_a_record_fails_as_not_checke
 
 def test_a_final_piece_with_only_a_fact_at_its_lock_exits_0(tmp_path: Path) -> None:
     root = marked(tmp_path)
-    path = root / "visual/libraries/tests/1.0.0/library.yaml"
+    path = root / "visual/libraries/tests/parts/1.0.0/library.yaml"
     path.write_text(
         path.read_text(encoding="utf-8").replace("version: 1.0.0", "version: 1.0.1"),
         encoding="utf-8",
@@ -971,7 +971,7 @@ def test_a_published_piece_exported_as_html_owes_nothing_of_its_copy(tmp_path: P
 # --- a piece exported as switching files (DEC-018 points 1, 2, 4 and 5) --------------------------
 
 MODES = "svg-modes"
-BRAND_TOKENS = "visual/libraries/test-brand/1.0.0/tokens/base.tokens.json"
+BRAND_TOKENS = "visual/libraries/test-brand/brand/1.0.0/tokens/base.tokens.json"
 BOTH_SCHEMES_AND_CONTRAST = {"colour-scheme": ["light", "dark"], "contrast": ["standard", "high"]}
 
 
@@ -1368,7 +1368,7 @@ def test_a_version_that_names_no_file_fails_at_the_record(tmp_path: Path) -> Non
     ("spoil", "label"),
     [
         pytest.param(
-            lambda root: shutil.rmtree(root / "visual/libraries/tests/1.0.0"),
+            lambda root: shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0"),
             "lock-not-held",
             id="not-held",
         ),

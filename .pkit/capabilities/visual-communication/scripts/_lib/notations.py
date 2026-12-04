@@ -96,12 +96,16 @@ def read_notation(
     *,
     shapes: Mapping[str, Outline],
     root: Path | None = None,
+    name: str | None = None,
 ) -> Notation:
-    """The notation whose version folder is `folder`, `<name>/<version>/`, read against the
-    colour families and the shapes the foundations declare. Findings name its files
-    relative to `root` when given, else to the version folder. Never raises: what cannot be
-    read is a finding."""
-    name, label = folder.parent.name, f"{folder.parent.name}@{folder.name}"
+    """The notation `name` whose version folder is `folder`, read against the colour
+    families and the shapes the foundations declare. A version folder at its place in a
+    location, `<place>/<version>/`, does not give the library's name, so a reader of a
+    location names it; without one, it is the name of the folder above `folder`, as in a
+    folder named for its library. Findings name its files relative to `root` when given,
+    else to the version folder. Never raises: what cannot be read is a finding."""
+    name = folder.parent.name if name is None else name
+    label = f"{name}@{folder.name}"
     shown = folder.relative_to(root).as_posix() + "/" if root is not None else ""
 
     def finding(

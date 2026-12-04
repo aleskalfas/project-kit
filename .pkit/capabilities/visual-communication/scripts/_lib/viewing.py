@@ -1233,7 +1233,7 @@ def _said_found(
     key; and its page, None where its place lies on no page."""
     piece = project.piece
     finding, level = reading.read(
-        checks.rooted(found.finding, piece), validation=False, piece=piece
+        checks.rooted(found.finding, piece, project.held), validation=False, piece=piece
     )
     return {
         "check": found.check.id or None,
