@@ -161,8 +161,7 @@ In the planner's clone, install project-kit and the four capabilities the run us
 
 ```console
 $ cd "$TMPDIR" && git init -q planner && cd planner
-$ pkit init --here --yes | grep -A4 "Add to your .gitignore"
-  3. Add to your .gitignore (if not already):
+$ pkit init --here --yes | grep -A4 "Add to your .gitignore" | tail -n 4
        .claude/settings.local.json
        .claude/worktrees/
        !.claude/skills/
