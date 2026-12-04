@@ -8,7 +8,10 @@ pkit:
         - .pkit/schemas/_defs/refs.schema.json
         - src/project_kit/schemas_validate.py
         - src/project_kit/schemas_authoring.py
-      record: [COR-018, COR-019, COR-053]
+      record:
+        - COR-018
+        - COR-019
+        - COR-053
       artefact:
         - .pkit/cli/README.md#schemas-validate-path
         - .pkit/cli/README.md#new-schema-owner-name---collection-form-form---collection-name-key---no-namespace

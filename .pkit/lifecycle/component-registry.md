@@ -19,7 +19,25 @@ pkit:
         - .pkit/lifecycle/capability_records.py
         - .pkit/agents/definition_source.py
         - .pkit/adapters/claude-code/undeploy-capability.sh
-      record: [COR-001, COR-005, COR-007, COR-010, COR-013, COR-017, COR-030, COR-031, COR-041, "COR-051#3", "COR-053#6", COR-061, "ADR-059", "ADR-065#7", "ADR-065#11", ADR-087, "ADR-088#5", ADR-040]
+      record:
+        - COR-001
+        - COR-005
+        - COR-007
+        - COR-010
+        - COR-013
+        - COR-017
+        - COR-030
+        - COR-031
+        - COR-041
+        - "COR-051#3"
+        - "COR-053#6"
+        - COR-061
+        - "ADR-059"
+        - "ADR-065#7"
+        - "ADR-065#11"
+        - ADR-087
+        - "ADR-088#5"
+        - ADR-040
       artefact:
         - .pkit/lifecycle/manifest.md#discovery-what-a-capability-would-connect-to
         - .pkit/lifecycle/manifest.md#a-data-points-question

@@ -8,7 +8,16 @@ pkit:
         - .pkit/capabilities/living-docs/agents/**
         - .pkit/capabilities/living-docs/review-contributions.yaml
         - .pkit/capabilities/living-docs/scripts/new.py
-      record: ["living-docs:DEC-001", "living-docs:DEC-002", "COR-050", COR-057, "COR-062#1", "COR-062#7", "software-analysis:DEC-001#10", "project-management:DEC-032", "project-management:DEC-056"]
+      record:
+        - "living-docs:DEC-001"
+        - "living-docs:DEC-002"
+        - "COR-050"
+        - COR-057
+        - "COR-062#1"
+        - "COR-062#7"
+        - "software-analysis:DEC-001#10"
+        - "project-management:DEC-032"
+        - "project-management:DEC-056"
       artefact:
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#friction-explain-artefact---json

@@ -10,7 +10,11 @@ pkit:
         - .pkit/capabilities/evidence/skills/**
         - .pkit/capabilities/evidence/decisions/**
         - .pkit/capabilities/evidence/package.yaml
-      record: [COR-007, COR-017, COR-020, COR-021]
+      record:
+        - COR-007
+        - COR-017
+        - COR-020
+        - COR-021
       artefact: [.pkit/cli/README.md#validate]
 ---
 

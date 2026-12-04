@@ -18,7 +18,18 @@ pkit:
         - src/project_kit/scaffolds.py
         - src/project_kit/sync.py
         - tests/test_area_name_clash.py
-      record: [COR-001, COR-002, COR-005, COR-006, COR-013, COR-028, COR-047, COR-070, "ADR-065#13", ADR-086, ADR-091]
+      record:
+        - COR-001
+        - COR-002
+        - COR-005
+        - COR-006
+        - COR-013
+        - COR-028
+        - COR-047
+        - COR-070
+        - "ADR-065#13"
+        - ADR-086
+        - ADR-091
       artefact:
         - ACT-component-author
         - ACT-ai-agent

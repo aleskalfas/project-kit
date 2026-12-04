@@ -19,8 +19,22 @@ pkit:
         - src/project_kit/validate.py
         - src/project_kit/friction_check.py
         - src/project_kit/default_branch.py
-      record: [COR-030, COR-050, COR-053, COR-054, ADR-009, ADR-049]
-      artefact: [UC-xx1, UC-xx2, UC-xx3, UC-xx4, UC-xx5, ACT-adopter, ACT-developer, ACT-ci-pipeline]
+      record:
+        - COR-030
+        - COR-050
+        - COR-053
+        - COR-054
+        - ADR-009
+        - ADR-049
+      artefact:
+        - UC-xx1
+        - UC-xx2
+        - UC-xx3
+        - UC-xx4
+        - UC-xx5
+        - ACT-adopter
+        - ACT-developer
+        - ACT-ci-pipeline
 ---
 
 # JRN-xxx — Adopt the methodology in a project

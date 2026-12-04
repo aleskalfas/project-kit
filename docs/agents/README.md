@@ -15,7 +15,17 @@ pkit:
         - src/project_kit/agents_overlay.py
         - src/project_kit/refs.py
         - src/project_kit/storyboards.py
-      record: [COR-006, COR-007, COR-013, COR-016, COR-024, COR-026, COR-047, COR-057, "project-management:DEC-029", ADR-085]
+      record:
+        - COR-006
+        - COR-007
+        - COR-013
+        - COR-016
+        - COR-024
+        - COR-026
+        - COR-047
+        - COR-057
+        - "project-management:DEC-029"
+        - ADR-085
       artefact:
         - ACT-developer
         - ACT-ai-agent

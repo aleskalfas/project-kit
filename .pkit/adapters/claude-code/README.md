@@ -24,11 +24,57 @@ pkit:
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
         - .pkit/cli/install-pkit.sh
-      record: [COR-002, COR-004, COR-005, COR-007, "COR-013#7", "COR-013#8", COR-016, COR-017, COR-020, COR-026, COR-028, COR-047, COR-070, COR-074, COR-075, ADR-002, ADR-004, ADR-005, ADR-009, ADR-014, ADR-025, "ADR-027#8", ADR-034, ADR-052, ADR-060, ADR-066, ADR-073, ADR-076, ADR-085, ADR-086, ADR-087, "ADR-090#3", "ADR-090#4", ADR-095, ADR-099, ADR-102, ADR-103, ADR-110, "project-management:DEC-029", "project-management:DEC-030", "project-management:DEC-068", "project-management:DEC-081", "project-management:DEC-084"]
+      record:
+        - COR-002
+        - COR-004
+        - COR-005
+        - COR-007
+        - "COR-013#7"
+        - "COR-013#8"
+        - COR-016
+        - COR-017
+        - COR-020
+        - COR-026
+        - COR-028
+        - COR-047
+        - COR-070
+        - COR-074
+        - COR-075
+        - ADR-002
+        - ADR-004
+        - ADR-005
+        - ADR-009
+        - ADR-014
+        - ADR-025
+        - "ADR-027#8"
+        - ADR-034
+        - ADR-052
+        - ADR-060
+        - ADR-066
+        - ADR-073
+        - ADR-076
+        - ADR-085
+        - ADR-086
+        - ADR-087
+        - "ADR-090#3"
+        - "ADR-090#4"
+        - ADR-095
+        - ADR-099
+        - ADR-102
+        - ADR-103
+        - ADR-110
+        - "project-management:DEC-029"
+        - "project-management:DEC-030"
+        - "project-management:DEC-068"
+        - "project-management:DEC-081"
+        - "project-management:DEC-084"
       artefact:
         - .pkit/lifecycle/component-registry.md#uninstall-origin-aware-removal-cor-031-d4
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
-      source: [claude-code-hooks, working-run-probe, agent-receives-trial]
+      source:
+        - claude-code-hooks
+        - working-run-probe
+        - agent-receives-trial
 ---
 
 # Claude Code adapter

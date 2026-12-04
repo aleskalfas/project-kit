@@ -21,7 +21,45 @@ pkit:
         - src/project_kit/validate.py
         - .pkit/skills/core/decision-author.md
         - .pkit/agents/core/architect.md
-      record: [COR-001, COR-002, COR-003, COR-012, COR-014, COR-019, COR-025, COR-041, COR-046, "COR-050#1", "COR-050#2", "COR-050#7", COR-051, COR-053, COR-055, COR-058, "COR-059#3", "COR-063#5", "COR-064#6", COR-065, COR-066, "COR-067#2", COR-068, "COR-076#1", "COR-076#2", "COR-076#3", "COR-076#4", "COR-076#6", "ADR-081#1", "ADR-081#2", "ADR-081#3", "ADR-081#4", "ADR-081#5", "ADR-081#6", "ADR-081#7", "ADR-112#2", "ADR-112#3", "ADR-112#4"]
+      record:
+        - COR-001
+        - COR-002
+        - COR-003
+        - COR-012
+        - COR-014
+        - COR-019
+        - COR-025
+        - COR-041
+        - COR-046
+        - "COR-050#1"
+        - "COR-050#2"
+        - "COR-050#7"
+        - COR-051
+        - COR-053
+        - COR-055
+        - COR-058
+        - "COR-059#3"
+        - "COR-063#5"
+        - "COR-064#6"
+        - COR-065
+        - COR-066
+        - "COR-067#2"
+        - COR-068
+        - "COR-076#1"
+        - "COR-076#2"
+        - "COR-076#3"
+        - "COR-076#4"
+        - "COR-076#6"
+        - "ADR-081#1"
+        - "ADR-081#2"
+        - "ADR-081#3"
+        - "ADR-081#4"
+        - "ADR-081#5"
+        - "ADR-081#6"
+        - "ADR-081#7"
+        - "ADR-112#2"
+        - "ADR-112#3"
+        - "ADR-112#4"
       artefact:
         - RS-OPS-019
         - RS-LDOC-003

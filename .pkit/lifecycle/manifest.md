@@ -50,7 +50,44 @@ pkit:
         - src/project_kit/router.py
         - .pkit/capabilities/living-docs/scripts/validate.py
         - .pkit/capabilities/living-docs/scripts/resolve-source.py
-      record: [COR-010, COR-013, COR-017, COR-019, COR-021, COR-030, COR-031, "COR-033#P7", COR-036, COR-038, COR-041, COR-049, COR-050, COR-051, COR-052, COR-053, "COR-054#2", COR-055, COR-056, COR-061, "COR-062#2", "COR-070#2", COR-073, ADR-009, ADR-050, ADR-056, ADR-057, ADR-058, ADR-059, ADR-065, ADR-066, ADR-076, ADR-088, ADR-040, "ADR-097#2", "ADR-097#3", ADR-111]
+      record:
+        - COR-010
+        - COR-013
+        - COR-017
+        - COR-019
+        - COR-021
+        - COR-030
+        - COR-031
+        - "COR-033#P7"
+        - COR-036
+        - COR-038
+        - COR-041
+        - COR-049
+        - COR-050
+        - COR-051
+        - COR-052
+        - COR-053
+        - "COR-054#2"
+        - COR-055
+        - COR-056
+        - COR-061
+        - "COR-062#2"
+        - "COR-070#2"
+        - COR-073
+        - ADR-009
+        - ADR-050
+        - ADR-056
+        - ADR-057
+        - ADR-058
+        - ADR-059
+        - ADR-065
+        - ADR-066
+        - ADR-076
+        - ADR-088
+        - ADR-040
+        - "ADR-097#2"
+        - "ADR-097#3"
+        - ADR-111
 ---
 
 # Manifest schema
