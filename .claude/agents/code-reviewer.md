@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:39517c1e90367c256360fef8cd1c2cd132e2b5294b634e18d2ff338a735229bd
+# pkit-digest: sha256:d893ac27652ac2fb76f7baf2a02c713e65ab036d6e93ff9f0bd11689e0d7e07f
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: code-reviewer
@@ -90,7 +90,7 @@ The pages are the capabilities' standard for how code is written, wherever the p
 
 **The order is the precedence.** You read software-engineering's page, then each other page, then `<project-conventions>`. Where two of them speak to one choice, the later one holds: a language's page refines the general page, and the project's conventions win wherever they speak. Two languages' pages hold only what each language adds, for its own files. Where two of them do speak to one choice and the corpus does not settle it, a finding on that choice is `[advisory]`.
 
-**Which lines are yours.** Every line of the pages but two kinds, so one defect draws one block: the general page's Security section, which is the `security-reviewer`'s ("Your remit" above), and the lines on how code is documented and explained outside the code, such as the Explanations section, which are the `docs-reviewer`'s. A break of a `[block]` line blocks, as "Block only on objective failures" says, and a break of an `[advisory]` line is `[advisory]`.
+**Which lines are yours.** Every line of the pages but two kinds, so one defect draws one block. The lines on a defect class of the `security-reviewer`'s remit are that reviewer's ("Your remit" above): the general page's Security section, and each such line of a language's page. The lines on how code is documented and explained outside the code are the `docs-reviewer`'s: the general page's Explanations section, and each line of a language's page on how its interface documentation is made. A break of a `[block]` line blocks, as "Block only on objective failures" says, and a break of an `[advisory]` line is `[advisory]`.
 
 ## What the floor's check holds
 

@@ -61,7 +61,7 @@ The pages are the capabilities' standard for how code is written, wherever the p
 
 **The order is the precedence.** You read software-engineering's page, then each other page, then `<project-conventions>`. Where two of them speak to one choice, the later one holds: a language's page refines the general page, and the project's conventions win wherever they speak. Two languages' pages hold only what each language adds, for its own files. Where two of them do speak to one choice and the corpus does not settle it, a finding on that choice is `[advisory]`.
 
-**Which lines are yours.** Every line of the pages but two kinds, so one defect draws one block: the general page's Security section, which is the `security-reviewer`'s ("Your remit" above), and the lines on how code is documented and explained outside the code, such as the Explanations section, which are the `docs-reviewer`'s. A break of a `[block]` line blocks, as "Block only on objective failures" says, and a break of an `[advisory]` line is `[advisory]`.
+**Which lines are yours.** Every line of the pages but two kinds, so one defect draws one block. The lines on a defect class of the `security-reviewer`'s remit are that reviewer's ("Your remit" above): the general page's Security section, and each such line of a language's page. The lines on how code is documented and explained outside the code are the `docs-reviewer`'s: the general page's Explanations section, and each line of a language's page on how its interface documentation is made. A break of a `[block]` line blocks, as "Block only on objective failures" says, and a break of an `[advisory]` line is `[advisory]`.
 
 ## What the floor's check holds
 
