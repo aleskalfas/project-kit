@@ -450,7 +450,8 @@ def _brand(
         )
     if FOUNDATIONS not in reached:
         raise CodeRefused(
-            f"{declaration.file}: the brand {declaration.brand} builds on no `{FOUNDATIONS}`, "
+            f"{declaration.file}: the brand {held.said(declaration.brand)} builds on no "
+            f"`{FOUNDATIONS}`, "
             f"which declares the roles it gives values"
         )
     folders = {
@@ -458,7 +459,7 @@ def _brand(
         for name, version in declaration.lock.items()
     }
     try:
-        scope = tokens.read_scope(folders, root=root)
+        scope = tokens.read_scope(folders, root=root, placed=held.places)
         return tokens.read_brand(
             folders[declaration.brand],
             scope,
@@ -469,7 +470,7 @@ def _brand(
         )
     except tokens.TokenError as exc:
         raise CodeRefused(
-            f"the brand {declaration.brand} {brand_version} cannot be resolved: {exc}"
+            f"the brand {held.said(declaration.brand, brand_version)} cannot be resolved: {exc}"
         ) from exc
 
 

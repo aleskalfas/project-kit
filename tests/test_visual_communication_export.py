@@ -404,7 +404,7 @@ def test_a_published_pieces_lock_refused_is_told_of_its_state_and_of_no_pin(
     assert shown.returncode == 1
     assert shown.stderr == (
         "error: the lock of visual/pieces/flow/piece.yaml cannot be exported: the lock names "
-        "`tests@1.2.0` (at `tests/parts`), which the project does not hold — the piece is "
+        "`tests@1.2.0`, which the project does not hold — the piece is "
         "published, so no render "
         "moves its lock: set it back to a draft and run `pkit visual render flow`\n"
     )

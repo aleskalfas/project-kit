@@ -274,7 +274,7 @@ def _changed(
     fonts = pl.recorded_fonts(piece.root, piece.location, kept)
     sources = pl.findings_key_sources(piece.root, held, piece, lock, fonts)
     written = {piece.folder / pl.PIECE_FILE: locked}
-    return fingerprint.verify(kept, "export", **sources, written=written)
+    return fingerprint.verify(kept, "export", said=held.said, **sources, written=written)
 
 
 def _lock_faults(piece: pl.Piece, held: Held, lock: Mapping[str, str]) -> list[str]:

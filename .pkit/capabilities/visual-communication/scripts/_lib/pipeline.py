@@ -584,6 +584,7 @@ class Project:
                 FOUNDATIONS: self.version_folder(FOUNDATIONS),
             },
             root=self.root,
+            placed=held.places,
         )
         self.foundations = self.scope.foundations
         self.brand = self.locked_brand(piece.brand)

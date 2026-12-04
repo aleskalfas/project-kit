@@ -714,8 +714,7 @@ def test_a_library_version_gone_stops_nothing(tmp_path: Path) -> None:
     shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     said = lines(run(root, PIECE, "--ahead"))
     assert said[2:] == [
-        "no before: the lock names `tests@1.0.0` (at `tests/parts`), which the project does not "
-        "hold: restore it",
+        "no before: the lock names `tests@1.0.0`, which the project does not hold: restore it",
         f"drawn in {FOLDER}/after/: 2 files, and nothing to compare them with",
     ]
     assert sorted(drawn(root, "after")) == FILES

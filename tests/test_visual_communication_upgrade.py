@@ -871,7 +871,7 @@ def test_a_name_of_another_form_refuses(tmp_path: Path) -> None:
 
 def test_a_version_the_project_does_not_hold_refuses(tmp_path: Path) -> None:
     said = refused(published(tmp_path), "tests@9.0.0")
-    assert "the project does not hold `tests@9.0.0` (at `tests/parts`): bring it in" in said
+    assert "the project does not hold `tests@9.0.0`: bring it in" in said
 
 
 def test_a_version_not_released_refuses(tmp_path: Path) -> None:

@@ -2151,7 +2151,7 @@ def test_a_published_lock_that_does_not_hold_still_stops_the_drawing(tmp_path: P
     root = drawing_project(tmp_path, state="published", released=False, picture=False, lock=lock)
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
-    assert "`tests@1.2.0` (at `tests/parts`), which the project does not hold" in shown.stderr
+    assert "`tests@1.2.0`, which the project does not hold" in shown.stderr
     assert "not yet released" not in shown.stderr
 
 

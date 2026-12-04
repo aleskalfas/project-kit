@@ -24,9 +24,15 @@ from tests.test_visual_communication_pipeline import (
     drawing_project,
     write_content,
 )
-from tests.visual_communication_project import importable, version_folder, write, yaml_text
+from tests.visual_communication_project import (
+    bound,
+    importable,
+    version_folder,
+    write,
+    yaml_text,
+)
 
-(places, libraries, reading, render, check, release, new, add, svg, seam) = load(
+(places, libraries, reading, render, check, release, new, add, code, svg, css, seam) = load(
     "visual-communication",
     "places",
     "libraries",
@@ -36,7 +42,9 @@ from tests.visual_communication_project import importable, version_folder, write
     "release.py",
     "new.py",
     "add.py",
+    "code",
     "plugins.svg",
+    "plugins.css",
     "plugins.seam",
 )
 
@@ -242,6 +250,25 @@ def test_a_library_released_by_its_place_keeps_its_name_in_the_list_and_its_file
     assert "listed `tests@1.0.0` (at `tests/parts`) released" in ran.stdout
 
 
+def test_a_declaration_of_written_code_keeps_its_names_once_a_piece_by_place_is_released(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    importable(monkeypatch, css)
+    root = drawn(tmp_path, "tests/parts/steps", **BY_PLACE)
+    lock = {name: LOCK[name] for name in ("foundations", "test-brand")}
+    declared = bound("code", writer="css", form=1, brand="test-brand", lock=lock, out="web/b.css")
+    declaration = write(root / "visual" / "code" / "brand-css.yaml", yaml_text(declared))
+    before = declaration.read_bytes()
+
+    for ran in (run_main(render, PIECE, cwd=root), run_main(release, "tests/parts", cwd=root)):
+        assert ran.returncode == 0, ran.stderr
+    written = code.write(root, "visual", "brand-css")
+
+    assert written.changed
+    assert declaration.read_bytes() == before
+    assert [each.code for each in code.findings(root, "visual") if each.code != "code-loss"] == []
+
+
 def test_a_move_named_by_place_resolves_to_the_librarys_name(tmp_path: Path) -> None:
     """`pkit visual upgrade` and `before-after` hand the versions a person names to the
     search as `<library>@<version>`."""
@@ -301,7 +328,11 @@ def test_add_takes_a_shipped_library_by_its_place(tmp_path: Path) -> None:
 # --- messages name both -------------------------------------------------------------------------
 
 
-def test_a_lock_finding_names_the_library_by_its_place_and_its_name(tmp_path: Path) -> None:
+def test_a_lock_finding_names_a_version_the_project_does_not_hold_by_its_name_alone(
+    tmp_path: Path,
+) -> None:
+    """A version the project does not hold lies at no place, even where another version of its
+    library does."""
     root = drawn(tmp_path, "tests/steps")
     write(
         root / PIECE_FOLDER / "piece.yaml",
@@ -310,4 +341,37 @@ def test_a_lock_finding_names_the_library_by_its_place_and_its_name(tmp_path: Pa
 
     [found] = [each for each in checked(root) if each["label"] == "lock-not-held"]
 
-    assert "the lock names `tests@2.0.0` (at `tests/parts`)" in found["message"]
+    assert "the lock names `tests@2.0.0`, which the project does not hold" in found["message"]
+
+
+def test_a_released_version_that_changed_names_each_changed_file_of_it_by_its_place(
+    tmp_path: Path,
+) -> None:
+    root = drawn(tmp_path, "tests/parts/steps", **BY_PLACE)
+    for ran in (run_main(render, PIECE, cwd=root), run_main(release, "tests/parts", cwd=root)):
+        assert ran.returncode == 0, ran.stderr
+    write(version_folder(root, "tests", "1.0.0") / "notes.txt", "A file added after release.\n")
+
+    [found] = [each for each in checked(root) if each["label"] == "library-changed"]
+
+    assert found["message"].startswith(
+        "`tests@1.0.0` (at `tests/parts`) no longer matches what was released: "
+        "`notes.txt` of `tests@1.0.0` (at `tests/parts`) is read now"
+    )
+
+
+def test_a_brands_finding_names_each_library_by_its_place(tmp_path: Path) -> None:
+    root = drawn(tmp_path, "tests/steps")
+    path = version_folder(root, "test-brand", "1.0.0") / "tokens" / "base.tokens.json"
+    tokens = json.loads(path.read_text(encoding="utf-8"))
+    tokens["tests"] = {"ink": {"$type": "color", "$value": "{scheme.ink}"}}
+    path.write_text(json.dumps(tokens, indent=2), encoding="utf-8")
+    rendered = run_main(render, PIECE, cwd=root)
+    assert rendered.returncode == 0, rendered.stderr
+
+    found = [each for each in checked(root) if each["label"] == "library-token-private"]
+
+    assert found
+    for each in found:
+        assert "the major of `tests@1.0.0` (at `tests/parts`)" in each["message"]
+        assert "gives `tests` (at `tests/parts`) nothing" in each["message"]

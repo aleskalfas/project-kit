@@ -300,8 +300,7 @@ def test_a_final_or_a_published_lock_that_cannot_be_drawn_refuses_and_says_the_s
     assert shown.stdout == ""
     assert shown.stderr == (
         f"error: visual/pieces/flow/piece.yaml: the piece is {state}, so no render moves its "
-        "lock: the lock names `test-brand@2.0.0` (at `test-brand/brand`), which the project does "
-        "not hold: "
+        "lock: the lock names `test-brand@2.0.0`, which the project does not hold: "
         f"restore it\n"
     )
     assert (root / PIECE_FOLDER / "piece.yaml").read_bytes() == before
@@ -389,8 +388,7 @@ def test_the_previews_of_before_are_replaced(tmp_path: Path) -> None:
     [
         pytest.param(
             {"lock": {"foundations": "1.0.0", "test-brand": "2.0.0", "tests": "1.0.0"}},
-            "visual/pieces/flow/piece.yaml: the lock names `test-brand@2.0.0` (at "
-            "`test-brand/brand`), which the "
+            "visual/pieces/flow/piece.yaml: the lock names `test-brand@2.0.0`, which the "
             "project does not hold",
             id="brand-not-held",
         ),

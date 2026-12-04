@@ -419,8 +419,11 @@ def test_a_copy_stale_by_its_lock_names_the_lock_and_both_ways_past_the_export_s
     [finding] = owed(root)
     assert finding["label"] == "current-copy-stale"
     assert "`piece.yaml` changed" in finding["message"]
-    assert "`library.yaml` of tests@1.0.0 is no longer read" in finding["message"]
-    assert "`library.yaml` of tests@1.1.0 is read now" in finding["message"]
+    assert (
+        "`library.yaml` of `tests@1.0.0` (at `tests/parts`) is no longer read"
+        in (finding["message"])
+    )
+    assert "`library.yaml` of `tests@1.1.0` (at `tests/parts`) is read now" in finding["message"]
     assert finding["message"].endswith(f" — {WAYS_PAST_THE_GATE}")
     assert run_main(export, PIECE, cwd=root).returncode == 1
     move_lock(root, "1.0.0")

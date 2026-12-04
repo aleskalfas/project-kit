@@ -347,7 +347,9 @@ def test_a_released_version_that_changed_is_a_finding(tmp_path: Path) -> None:
     roles.write_text(roles.read_text(encoding="utf-8").replace("space.4", "space.5"))
     (finding,) = held(root, INSTALLED).findings()
     assert finding.code == "library-changed"
-    assert "`roles.yaml` of foundations@1.0.0 changed" in finding.message
+    assert "`roles.yaml` of `foundations@1.0.0` (at `standard/foundations`) changed" in (
+        finding.message
+    )
 
 
 def test_a_released_version_with_no_fingerprint_is_a_finding(tmp_path: Path) -> None:
@@ -552,11 +554,11 @@ def test_a_pinned_lock_that_fits_never_moves(tmp_path: Path) -> None:
         ({"charts": "1.0.0"}, "needs `base` (at `base/parts`), which the lock does not name"),
         (
             {"base": "1.0.0", "charts": "1.1.0"},
-            "the lock names `charts@1.1.0` (at `charts/parts`), which the project does not hold",
+            "the lock names `charts@1.1.0`, which the project does not hold",
         ),
         (
             {"base": "2.0.0", "charts": "1.0.0"},
-            "the lock names `base@2.0.0` (at `base/parts`), which the project does not hold",
+            "the lock names `base@2.0.0`, which the project does not hold",
         ),
         (
             {"base": "x", "charts": "1.0.0"},
@@ -1313,7 +1315,7 @@ def test_a_name_goes_past_a_clash_or_a_lost_end_and_the_result_names_it(
         (["a"], "`a` is no `<library>@<version>`"),
         (["a@latest"], "`a@latest` is no `<library>@<version>`"),
         (["a@1.1.0", "a@1.0.0"], "`a` (at `a/parts`) is named at 1.1.0 and at 1.0.0"),
-        (["a@1.9.0"], "the project does not hold `a@1.9.0` (at `a/parts`): bring it in"),
+        (["a@1.9.0"], "the project does not hold `a@1.9.0`: bring it in"),
         (["missing@1.0.0"], "the project does not hold `missing@1.0.0`: bring it in"),
         (
             ["a@1.2.0"],

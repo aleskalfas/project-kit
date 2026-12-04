@@ -152,7 +152,7 @@ def codes(found: list[Any]) -> list[str]:
         pytest.param(
             {**LOCK, "tests": "1.2.0"},
             "lock-not-held",
-            "the lock names `tests@1.2.0` (at `tests/parts`), which the project does not hold",
+            "the lock names `tests@1.2.0`, which the project does not hold",
             id="not-held",
         ),
         pytest.param(
@@ -247,7 +247,7 @@ def test_a_lock_finding_fails_on_a_piece_that_is_not_final_and_names_its_states_
             {**LOCK, "tests": "1.2.0"},
             "lock-not-held",
             "fails",
-            "restore `tests@1.2.0` (at `tests/parts`) in the library folder",
+            "restore `tests@1.2.0` in the library folder",
             id="not-held",
         ),
         pytest.param(
@@ -2039,7 +2039,7 @@ def test_a_token_under_a_library_a_piece_locks_that_the_brand_does_not_name_asks
     [(finding, level)] = judged(report, "library-token-private")
     assert level == "attention"
     assert (finding.file, finding.where, finding.library) == (TAGS_FILE, "lock", "")
-    assert finding.who == "the owner of the brand test-brand"
+    assert finding.who == "the owner of the brand `test-brand` (at `test-brand/brand`)"
 
 
 def test_a_version_that_names_majors_no_versions_fit_cannot_be_checked_alone(

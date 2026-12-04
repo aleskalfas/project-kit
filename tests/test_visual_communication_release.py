@@ -202,7 +202,7 @@ def test_the_hash_covers_the_release_the_version_needs(tmp_path: Path) -> None:
 
     changes = libraries.Held(root, "visual").hash_changes("parts", libraries.Version(1, 0, 0))
 
-    assert changes == ["`library.yaml` of parts@1.0.0 changed"]
+    assert changes == ["`library.yaml` of `parts@1.0.0` (at `ours/parts`) changed"]
 
 
 def test_a_flow_list_takes_the_release_in_flow_every_other_byte_kept(tmp_path: Path) -> None:

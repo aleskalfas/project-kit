@@ -526,9 +526,7 @@ def test_a_project_has_a_scene_per_language_and_a_key_per_combination(tmp_path: 
 
 def test_a_lock_naming_a_version_not_held_is_refused(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, lock={**LOCK, "test-brand": "2.0.0"})
-    with pytest.raises(
-        pl.Refused, match=r"names `test-brand@2\.0\.0` \(at `test-brand/brand`\), which the project"
-    ):
+    with pytest.raises(pl.Refused, match=r"names `test-brand@2\.0\.0`, which the project"):
         project_of(root)
 
 

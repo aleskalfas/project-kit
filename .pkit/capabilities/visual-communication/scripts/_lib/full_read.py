@@ -152,7 +152,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         return replace(unreadable, findings=(finding,))
     folders = {other.name: other.folder for other in chosen.values()}
     try:
-        scope = tokens.read_scope(folders, root=held.root)
+        scope = tokens.read_scope(folders, root=held.root, placed=held.places)
     except tokens.TokenError as exc:
         own = tuple(finding for finding in exc.findings if finding.library == label)
         return replace(unreadable, findings=own)

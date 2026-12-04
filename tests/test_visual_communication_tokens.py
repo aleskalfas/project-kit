@@ -421,7 +421,7 @@ def test_a_translucent_ground_asks_for_attention(tmp_path: Path, foundations: An
     found = tokens.read_brand(folder, foundations).findings
     assert codes(found) == {"pair-translucent"}
     assert {f.level for f in found} == {findings.ATTENTION}
-    assert {f.who for f in found} == {"the owner of the brand test-brand"}
+    assert {f.who for f in found} == {"the owner of the brand `test-brand`"}
 
 
 # --- a brand built on another (DEC-004 point 6) -------------------------------------------------
@@ -545,7 +545,7 @@ def test_an_alias_to_a_token_its_base_keeps_private_fails(tmp_path: Path, founda
     assert finding.code == "alias-private"
     assert finding.library == "test-edition@1.0.0"
     assert finding.file == "test-edition/1.0.0/tokens/dark.tokens.json"
-    assert "which test-brand@1.0.0 keeps private" in finding.message
+    assert "which `test-brand@1.0.0` keeps private" in finding.message
 
 
 @pytest.mark.parametrize(
@@ -906,8 +906,8 @@ def test_a_piece_names_only_a_size_its_brand_gives(tmp_path: Path) -> None:
         pl.Project(piece, lock, held)
     assert str(refused.value) == (
         "visual/pieces/card/piece.yaml: `modes`: `device` is a size axis that the brand "
-        "test-brand@1.0.0 does not give: leave it out to draw the piece at its default, "
-        "`desktop`, or draw it in a brand that gives the axis"
+        "`test-brand@1.0.0` (at `test-brand/brand`) does not give: leave it out to draw the "
+        "piece at its default, `desktop`, or draw it in a brand that gives the axis"
     )
 
     given = giving_device(brand_copy(tmp_path))
@@ -916,7 +916,8 @@ def test_a_piece_names_only_a_size_its_brand_gives(tmp_path: Path) -> None:
         pl.Project(piece, lock, held)
     assert str(refused.value) == (
         "visual/pieces/card/piece.yaml: `modes`: `tablet` is a size of `device` that the brand "
-        "test-brand@1.0.0 does not give (the brand's sizes: desktop, phone)"
+        "`test-brand@1.0.0` (at `test-brand/brand`) does not give (the brand's sizes: desktop, "
+        "phone)"
     )
 
     piece, lock, held = piece_on_device(tmp_path / "phone", given, {"device": ["desktop", "phone"]})
@@ -934,8 +935,8 @@ def test_a_size_a_brand_lacks_names_its_base_where_it_builds_on_one(
     with pytest.raises(keys.BadKey) as refused:
         edition.combinations_of({"device": ["phone"]})
     assert str(refused.value).startswith(
-        "`device` is a size axis that neither the brand test-edition@1.0.0 nor its base "
-        "test-brand@1.0.0 gives: "
+        "`device` is a size axis that neither the brand `test-edition@1.0.0` nor its base "
+        "`test-brand@1.0.0` gives: "
     )
 
     base, folder = chain_copy(tmp_path)
@@ -944,8 +945,8 @@ def test_a_size_a_brand_lacks_names_its_base_where_it_builds_on_one(
     with pytest.raises(keys.BadKey) as refused:
         edition.combinations_of({"device": ["tablet"]})
     assert str(refused.value) == (
-        "`tablet` is a size of `device` that neither the brand test-edition@1.0.0 nor its base "
-        "test-brand@1.0.0 gives (the brand's sizes: desktop, phone)"
+        "`tablet` is a size of `device` that neither the brand `test-edition@1.0.0` nor its "
+        "base `test-brand@1.0.0` gives (the brand's sizes: desktop, phone)"
     )
 
 
@@ -1219,7 +1220,7 @@ def test_a_token_under_a_library_the_brand_does_not_name_stays_private_and_asks_
     brand = tokens.read_brand(folder, parts)
     (finding,) = brand.findings
     assert (finding.code, finding.level) == ("library-token-private", findings.ATTENTION)
-    assert finding.who == "the owner of the brand test-brand"
+    assert finding.who == "the owner of the brand `test-brand`"
     assert brand.resolve("test-parts.ink", {}) == brand.resolve("text-primary", {})
     assert tokens.read_brand(folder, tokens.read_declarations(ROLES)).findings == ()
 
@@ -1291,7 +1292,7 @@ def test_an_alias_to_a_role_of_a_library_the_brand_does_not_name_fails(
         tokens.read_brand(folder, parts)
     (finding,) = raised.value.findings
     assert finding.code == "alias-dangling"
-    assert "which test-brand@1.0.0 does not name among the libraries" in finding.message
+    assert "which `test-brand@1.0.0` does not name among the libraries" in finding.message
 
 
 def test_a_librarys_pair_is_judged_where_the_brands_values_reach_it(
@@ -2142,7 +2143,7 @@ def test_a_brand_built_on_another_declares_no_axis_of_its_own(
         tokens.read_brand(folder, foundations, locked={"test-brand": base})
     (finding,) = [f for f in raised.value.findings if f.code == "base-axis"]
     assert "declares an axis of the brand's own" in finding.message
-    assert "test-brand@1.0.0 adds no axis" in finding.message
+    assert "`test-brand@1.0.0` adds no axis" in finding.message
 
     bare, again = chain_copy(tmp_path / "again")
     giving_own_axis(bare)
@@ -2194,7 +2195,7 @@ def test_a_brand_built_on_neutral_keeps_its_axes_and_adds_none(
         tokens.read_brand(folder, released, locked={"neutral": RELEASED_NEUTRAL})
     (finding,) = raised.value.findings
     assert finding.code == "base-axis"
-    assert "a brand built on neutral@1.0.0 adds no axis" in finding.message
+    assert "a brand built on `neutral@1.0.0` adds no axis" in finding.message
 
 
 # --- an order's roles (DEC-032 points 1, 2 and 6, DEC-004 points 8 and 10) -----------------------

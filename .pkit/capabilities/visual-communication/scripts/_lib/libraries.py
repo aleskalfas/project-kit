@@ -383,8 +383,12 @@ class Held:
     def said(self, name: str, version: Version | str | None = None) -> str:
         """The library `name`, or its version `version`, as a message names it: by its name
         and its place, where it lies at one (`places.said`, DEC-084 point 4)."""
-        label = name if version is None else f"{name}@{version}"
-        return places.said(label, self.places.get(name))
+        if version is None:
+            return places.said(name, self.places.get(name))
+        # A version the location does not hold lies at no place, even where another
+        # version of its library does, so a message names it by its name alone.
+        held = any(str(each) == str(version) for each in self.folders.get(name, {}))
+        return places.said(f"{name}@{version}", self.places.get(name) if held else None)
 
     def name_of(self, reference: places.Reference) -> str:
         """The library `reference` names, by its name: the name it gives, or the name of the
@@ -533,8 +537,9 @@ class Held:
         return entry if isinstance(entry, Mapping) else None
 
     def hash_changes(self, name: str, version: Version) -> list[str]:
-        """What no longer matches a released version's fingerprint in the list; empty when
-        it verifies, or the version is not released."""
+        """What no longer matches a released version's fingerprint in the list, each line
+        naming a library's version by its place too (`said`); empty when it verifies, or
+        the version is not released."""
         entry = self._listed_version(name, version)
         if not entry or entry.get("released") is not True:
             return []
@@ -547,6 +552,7 @@ class Held:
         return fingerprint.verify(
             recorded,
             "library-version",
+            said=self.said,
             library=name,
             version=str(version),
             folder=folder,

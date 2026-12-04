@@ -890,7 +890,7 @@ class _Run:
         folders = {other.name: other.folder for other in chosen.values()}
         try:
             if name == FOUNDATIONS:
-                scope = tokens.read_scope(folders, root=self.root)
+                scope = tokens.read_scope(folders, root=self.root, placed=self.held.places)
                 env = pl.LibraryEnv(chosen, scope)
                 found: Sequence[Finding] = [
                     *scope.findings_of(name),
@@ -898,7 +898,7 @@ class _Run:
                     *drawing_findings(self.held, library, env),
                 ]
             elif library.kind == "components":
-                scope = tokens.read_scope(folders, root=self.root)
+                scope = tokens.read_scope(folders, root=self.root, placed=self.held.places)
                 env = pl.LibraryEnv(chosen, scope)
                 found = [
                     *scope.findings_of(name),
@@ -907,7 +907,7 @@ class _Run:
                     *drawing_findings(self.held, library, env),
                 ]
             elif library.kind == "brand" and FOUNDATIONS in folders:
-                scope = tokens.read_scope(folders, root=self.root)
+                scope = tokens.read_scope(folders, root=self.root, placed=self.held.places)
                 brand = tokens.read_brand(
                     library.folder,
                     scope,
@@ -1698,7 +1698,7 @@ def published_findings(
         kept = current_copy.written_fingerprint(entry, versions)
         fonts = pl.recorded_fonts(piece.root, piece.location, kept)
         sources = pl.findings_key_sources(piece.root, held, piece, piece.lock, fonts)
-        changes = fingerprint.verify(kept, "export", **sources)
+        changes = fingerprint.verify(kept, "export", said=held.said, **sources)
         if changes:
             said = (
                 f"the current copy of `{piece.name}`, which version {number} wrote, is stale: "

@@ -563,7 +563,7 @@ def test_tight_lines_on_a_group_says_nothing_and_asks_for_attention(
         findings.ATTENTION,
         "type",
     )
-    assert refused.who == "the owner of the brand test-brand"
+    assert refused.who == "the owner of the brand `test-brand`"
     assert "token of each role" in refused.fix
     assert held.step_of("type.body", {}).word is False
 

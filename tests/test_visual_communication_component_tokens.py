@@ -706,7 +706,7 @@ def test_an_alias_to_a_token_of_a_brand_along_the_chain_its_base_does_not_export
         "test-edition@1.0.0",
         "mine.x",
     )
-    assert f"aliases `{NOTE}`, a token of the brand test-brand along its chain" in finding.message
+    assert f"aliases `{NOTE}`, a token of the brand `test-brand` along its chain" in finding.message
     assert "that its base does not export" in finding.message
 
 
@@ -733,7 +733,7 @@ def test_a_brand_built_on_a_base_opens_its_own_components_tokens_and_no_wider_th
         findings.FAILS,
         "test-edition@1.0.0",
     )
-    assert f"opens `{NOTE}`, which its base test-brand@1.0.0 does not open" in finding.message
+    assert f"opens `{NOTE}`, which its base `test-brand@1.0.0` does not open" in finding.message
     assert STAMP in read.opened
     assert NOTE not in read.opened
 
@@ -781,10 +781,10 @@ def test_a_token_under_a_brand_outside_the_chain_stays_private_and_asks_for_atte
         findings.ATTENTION,
         where,
     )
-    assert "of the brand test-edition@1.0.0, which is neither this brand nor one" in (
+    assert "of the brand `test-edition@1.0.0`, which is neither this brand nor one" in (
         finding.message
     )
-    assert finding.who == "the owner of the brand test-brand"
+    assert finding.who == "the owner of the brand `test-brand`"
     assert brand.resolve(STAMP, {}) == brand.resolve("background", {})
     assert STAMP not in brand.roles
     # Checked alone, with no scope that holds the edition, it asks nothing.

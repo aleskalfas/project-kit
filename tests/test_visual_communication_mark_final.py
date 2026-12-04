@@ -245,7 +245,7 @@ def test_a_piece_changed_after_the_version_is_named_and_stops_nothing(tmp_path: 
         "changed since version 1: `content.en.yaml` changed",
         "changed since version 1: `piece.yaml` at `exports` changed",
         "changed since version 1: `piece.yaml` changed",
-        "changed since version 1: `notes.txt` of tests@1.0.0 is read now",
+        "changed since version 1: `notes.txt` of `tests@1.0.0` (at `tests/parts`) is read now",
     ]
     assert piece_of(root)["state"] == "final"
 
@@ -452,7 +452,7 @@ def test_a_version_gone_refuses_nothing_and_the_run_says_so(tmp_path: Path) -> N
     said = marked(root)
     assert any(
         line.startswith(
-            f"fails: {PIECE_FILE}#lock: the lock names `tests@1.0.0` (at `tests/parts`), which the "
+            f"fails: {PIECE_FILE}#lock: the lock names `tests@1.0.0`, which the "
             "project does not hold"
         )
         for line in said
