@@ -271,7 +271,7 @@ An unconfined request may also hold this key:
 - `local_settings_from`: the absolute path of the person's checkout. The runner then copies the file its harness keeps for one checkout, out of git, from there into `folder` before the harness starts. It copies nothing where `folder` already holds that file, and refuses the run where a link lies on the way. Only the runner knows which file it is, so no capability names a harness's file.
 - `seat_permissions`: for a run in a reviewer's clone, an object of two absolute folders.
   - `seat_clone`: the seat's clone, the checkout the review command runs in.
-  - `settings_folder`: a folder beside the reviewer's clone that the run does not work in.
+  - `settings_folder`: a folder beside the reviewer's clone that the run does not work in. The runner writes the run's settings there, and refuses the run where it is a link or lies in or around `folder`.
   - The runner passes as the run's settings only the allow, ask and deny rules of the settings file the seat's clone keeps in git. A seat's clone with no such file gives no rules, and a file the runner cannot read refuses the run. [The Claude Code adapter's README, "The unconfined form"](claude-code/README.md#the-unconfined-form) says in full what that adapter's runner reads, writes and passes, and when it refuses.
   - Where a snapshot of a realized model binds the seat's clone, the runner also registers the hook from the copy. The runner names that snapshot as the hook's bound. Realizing keeps no snapshot yet, so none binds. The runner names none, and the reviewer is held as it would be in the seat's clone.
 
