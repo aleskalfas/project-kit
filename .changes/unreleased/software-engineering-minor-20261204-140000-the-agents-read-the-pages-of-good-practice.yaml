@@ -1,0 +1,18 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The software-engineer and the three reviewers now read the pages of good
+  practice. software-engineering provides the role `pkit::good-practice` and
+  defines the point of pages, `pkit::good-practice:pages`: additive, inert
+  `fail`, its own page the default, and a capability for a language adds its
+  page. Each agent reads what the point resolves to through `pkit connections
+  resolve`, the general page first, then each other page, then the project's
+  conventions, which win where they speak. Where the point does not resolve,
+  the builder stops and each reviewer requests changes. The code-reviewer
+  judges how code is written by the pages, and blocks on a structural line
+  only by a judged block that names what it sees. A project drops a page by a
+  removal override with its reason in
+  `docs/pkit/fillers/pkit/good-practice/pages.yaml`, and the page then
+  reaches no agent; uninstalling a capability takes its page out.

@@ -186,6 +186,7 @@ from _lib import (
     names,
     outlines,
     paragraph_ends,
+    places,
     records,
     signs,
     text_size,
@@ -654,7 +655,8 @@ class _Run:
             kind = kind_of(inside)
             if kind is None:
                 continue
-            library = _library_of(inside)
+            held = self.held.holding(rel)
+            library = f"{held[0]}@{held[1]}" if held is not None else ""
             try:
                 data = read_yaml(self.root / rel)
             except ReadError as exc:
@@ -691,8 +693,8 @@ class _Run:
                 )
             self.counts["unchecked"] += 1
             return
-        self.found.extend(id_findings(piece))
-        self.found.extend(brief_findings(piece))
+        self.found.extend(id_findings(piece, self.held))
+        self.found.extend(brief_findings(piece, self.held))
         lock = lock_findings(self.held, piece)
         self.found.extend(lock)
         self._copy(piece)
@@ -803,7 +805,7 @@ class _Run:
                             FAILS,
                             f"the check of {name}@{version} alone stopped on an error it does "
                             f"not expect: {said}",
-                            file=f"{self.location}/{FOLDER}/{name}/{version}/library.yaml",
+                            file=f"{self.held.where(name, version)}/library.yaml",
                             library=f"{name}@{version}",
                         )
                     ]
@@ -835,7 +837,7 @@ class _Run:
             return []
         if self.held.unreadable(name, version) is not None:
             return []
-        file = f"{self.location}/{FOLDER}/{name}/{version}/library.yaml"
+        file = f"{self.held.where(name, version)}/library.yaml"
         try:
             chosen = newest_of_majors(self.held, library)
         except MajorsConflict as exc:
@@ -890,6 +892,7 @@ class _Run:
                     fonts=self.root / self.location / pl.FONTS,
                     root=self.root,
                     locked=folders,
+                    name=name,
                 )
                 # Each component it holds is judged as a component library's is, its tokens
                 # and their defaults by the scope, a drawing as a drawing, and the forms it
@@ -930,7 +933,7 @@ class _Run:
                         "library-name",
                         FAILS,
                         problem,
-                        file=f"{self.location}/{FOLDER}/{name}/{version}/library.yaml",
+                        file=f"{self.held.where(name, version)}/library.yaml",
                         where="name",
                         fix="rename the library, in a version of its own, and lock that version",
                         library=label,
@@ -980,7 +983,7 @@ class _Run:
         only repeats another finding of the run left out (`_said`). Each is read with the
         piece (`scene_of`)."""
         for finding in found:
-            placed = rooted(finding, piece)
+            placed = rooted(finding, piece, self.held)
             if not _said(placed, unmade, self.unbound):
                 self.scene_of[len(self.found)] = piece
                 self.add(placed)
@@ -1269,14 +1272,16 @@ def _declared_as(component: layout.Component, name: str) -> str:
 
 def kind_of(inside: str) -> str | None:
     """The kind of file of the capability's format a path within the location names, by
-    its name and place; None for a file no name makes one."""
+    its name and place; None for a file no name makes one, such as a file of a version
+    folder that lies at no library's place, which no command reads (DEC-084 point 1)."""
     parts = inside.split("/")
     if not inside.endswith(".yaml"):
         return None
     if parts == [FOLDER, "libraries.yaml"]:
         return "libraries"
-    if parts[0] == FOLDER and len(parts) >= 4:
-        return kind_within(parts[3:])
+    if parts[0] == FOLDER:
+        lies = places.lies(parts[1:])
+        return kind_within(lies.within) if lies is not None else None
     if parts[0] == pl.PIECES and len(parts) >= 3:
         within = parts[2:]
         single = {
@@ -1297,16 +1302,6 @@ def kind_of(inside: str) -> str | None:
     if parts[0] == "code" and len(parts) == 2:
         return "code"
     return None
-
-
-def _library_of(inside: str) -> str:
-    parts = inside.split("/")
-    if parts[0] == FOLDER and len(parts) >= 4:
-        try:
-            return f"{parts[1]}@{Version.parse(parts[2])}"
-        except ValueError:
-            return ""
-    return ""
 
 
 def _produced_findings(root: Path, location_path: str, piece: pl.Piece) -> list[Finding]:
@@ -1934,7 +1929,7 @@ def _handed_out_files(piece: pl.Piece, number: int, files: Mapping[str, Any]) ->
 # --- content ------------------------------------------------------------------------------------
 
 
-def id_findings(piece: pl.Piece) -> list[Finding]:
+def id_findings(piece: pl.Piece, held: Held | None = None) -> list[Finding]:
     """The ids of a piece's content (DEC-002 point 4): each of the id shape, unique in its
     list, and the same in every language. A translation may order a list's items its own
     way, so each list's ids are compared as a set with those of the source language. A list
@@ -1943,7 +1938,7 @@ def id_findings(piece: pl.Piece) -> list[Finding]:
     lock is checked (DEC-012 point 1, DEC-056 point 1)."""
     found: list[Finding] = []
     lists: dict[str, dict[str, list[Any]]] = {}
-    locked = _Locked(piece)
+    locked = _Locked(piece, held=held)
     for language, content in piece.contents.items():
         file = piece.file(pl.content_file(language))
         reader = _Fields(locked, file, [])
@@ -2000,19 +1995,21 @@ def id_findings(piece: pl.Piece) -> list[Finding]:
     return found
 
 
-def brief_findings(piece: pl.Piece) -> list[Finding]:
+def brief_findings(piece: pl.Piece, held: Held | None = None) -> list[Finding]:
     """What the piece's brief names that its content lacks (DEC-029 point 5), its pages
     found through its top's declaration, read as the check of ids reads a component, before
     the lock is checked (`briefs.findings`)."""
-    return briefs.findings(piece, top_of(piece))
+    return briefs.findings(piece, top_of(piece, held=held))
 
 
-def top_of(piece: pl.Piece, lock: Mapping[str, str] | None = None) -> Mapping[str, Any] | None:
+def top_of(
+    piece: pl.Piece, lock: Mapping[str, str] | None = None, held: Held | None = None
+) -> Mapping[str, Any] | None:
     """The data of the piece's top component, read as the check of ids reads a component,
     under `lock`, or under the piece's own lock where it is None; None where it cannot be
-    read."""
+    read. `held` is the versions the location holds, read where it is None."""
     try:
-        return _Locked(piece, lock).component(piece.top)
+        return _Locked(piece, lock, held).component(piece.top)
     except KeyError:
         return None
 
@@ -2050,10 +2047,20 @@ class _Locked:
     mapping, is none, and the lock's check and the scene report why. `lock` stands in for
     the piece's own, where given."""
 
-    def __init__(self, piece: pl.Piece, lock: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, piece: pl.Piece, lock: Mapping[str, str] | None = None, held: Held | None = None
+    ) -> None:
         self.piece = piece
         self.lock = piece.lock if lock is None else lock
         self.read: dict[str, Mapping[str, Any] | None] = {}
+        self._held = held
+
+    @property
+    def held(self) -> Held:
+        """The versions the piece's location holds, read once a library's component is."""
+        if self._held is None:
+            self._held = Held(self.piece.root, self.piece.location)
+        return self._held
 
     def component(self, use: str) -> Mapping[str, Any]:
         if use not in self.read:
@@ -2076,7 +2083,9 @@ class _Locked:
                 version = Version.parse(self.lock.get(library))
             except ValueError:
                 return None
-            folder = piece.root / piece.location / FOLDER / library / str(version)
+            folder = self.held.folders.get(library, {}).get(version)
+            if folder is None:
+                return None
             path = folder / pl.COMPONENTS / f"{name}.yaml"
         if not path.is_file():
             return None
@@ -2872,12 +2881,13 @@ def record_entry(finding: Finding) -> dict[str, Any]:
     return entry
 
 
-def rooted(finding: Finding, piece: pl.Piece) -> Finding:
+def rooted(finding: Finding, piece: pl.Piece, held: Held) -> Finding:
     """A scene finding with its file relative to the project root: from a library
-    version's folder where it lies in one, else from the piece's folder."""
+    version's folder where it lies in one, at its place in the location `held`, else from
+    the piece's folder."""
     name, _, version = finding.library.partition("@")
     if version:
-        base = f"{piece.location}/{FOLDER}/{name}/{version}"
+        base = held.where(name, version)
         file = f"{base}/{finding.file}" if finding.file else base
     else:
         file = piece.file(finding.file)

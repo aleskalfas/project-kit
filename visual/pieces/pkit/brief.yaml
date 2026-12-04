@@ -1,0 +1,1638 @@
+pkit_schema: visual-communication:brief
+schema_version: 1
+
+piece:
+  relations:
+    - text: >-
+        The pages follow the talk's order, and each of the talk's parts opens with a page of
+        its own that gives its number, its name and what it covers, as the talk did: Part 1,
+        pkit at a glance (why pkit, how it fits together, installing it); Part 2, from idea
+        to rule (where ideas start, decision records, decided once and found later, what
+        every session is told, what schemas and processes look like, how a capability uses
+        a process); Part 3, how the agent works (where skills come from, one skill step by
+        step, where agents come from, one piece of work and who sees it, what every agent
+        comes with, where permissions come from, permissions on day one); Part 4, staying
+        consistent (what pkit checks and why, one tie checked, docs that know when they're
+        wrong). The deck closes on the talk's questions page. The talk's part 5, what you
+        install, is told by the capabilities deck, not this one.
+      relates:
+        - slides[part-glance]
+        - slides[part-rules]
+        - slides[part-agent]
+        - slides[part-consistent]
+        - slides[questions]
+  reasons:
+    - aspect: structure
+      text: >-
+        The talk's parts are told by pages of their own, not by a mark on every slide: a
+        page that opens a part makes the turn from one subject to the next a moment of its
+        own, as the talk made it, and leaves each slide's room to its point. The opening
+        pages are drawn by project-kit's part page, in its component library pkit-parts,
+        since three pages draw it and a later deck of project-kit's parts would too.
+      principle:
+        name: Chunk a long message into parts the audience can hold, and mark where each begins
+        source: Nancy Duarte, slide:ology; Garr Reynolds, Presentation Zen
+    - aspect: structure
+      text: >-
+        The four pages the deck held before, the cover, fits, install and permissions, name
+        no sources: no foot line, no sources slide, and no source beside a fact. A page names
+        a file in its own words only where the file matters to what the page says. This is
+        the person's decision, as the coordinator relayed it, on the review's settled
+        findings under RS-COMM-005 (no source named on the fits, install and permissions
+        pages), which are the person's to settle; no rule binds on the piece's files, so the
+        person's word stands over them. The review will still report them, and no round of
+        the designer's own mends them back. A talk's slides carry only what serves the
+        speaker's point, and the facts are told by the speaker, who knows where each comes
+        from. The pages added for the talk's opening and each part after it, save the part
+        pages and the closing page, which make no point of their own, each name the one
+        document behind them, by its path in the repository, in the slide's
+        line of documents under the page, as the task that added them asks, so a reader
+        can find where each page's point is decided. Which of the two the deck should keep
+        for every page is the person's to settle.
+      principle:
+        name: Leave out what does not serve the point (the coherence principle); make every claim traceable to its source
+        source: Richard Mayer, Multimedia Learning; Edward Tufte, Beautiful Evidence
+    - aspect: form
+      text: >-
+        Every note the deck sets beside a page's point is drawn by one component,
+        project-kit's callout, of one of three kinds, as Markdown's callouts tell them apart:
+        info for what the connect page gives you, tip for keeping pkit out of the
+        repository on the install page, and warning for where a deny stops holding on the
+        permissions page. The person asked for it: "I think that these two are some kind of
+        infobox. I think that we should use same component to render them like infoboxes in
+        markdown (info, warning, error)", and accepted the three kinds and the three places.
+        The caution on the permissions page has since left its callout for that slide's
+        footer, since the room the callout took under the lanes went to the names of the
+        lanes' kinds, on the person's word "do what you need to make the slide
+        understandable". The connect page, with its info, has since moved to the
+        capabilities deck, whose brief keeps that page's reasons; so this deck now draws the
+        kind tip alone, and the capabilities deck the kind info.
+        Each kind is a concept of project-kit's notation, pkit-notation/info,
+        pkit-notation/tip and pkit-notation/warning, which gives the callout its colour
+        family and its sign: a disc with an i cut out of it, a light bulb, and a triangle
+        with an exclamation mark cut out of it. The callout is a softly tinted box with
+        round corners, the shape of the brand's panels, a bar on its left edge, following the edge's corners from top to bottom, as
+        Markdown's callouts mark a note, the sign at the start of its first row and the head beside it; what follows
+        the head starts flush with the sign, and where a note has no head its text starts
+        beside the sign. It lives in project-kit's component library, pkit-parts, from which
+        both of project-kit's decks draw it, so every piece project-kit draws sets a note
+        apart the same way, and one change to it reaches every note. It first lay in the
+        brand's version 1.0.0, beside the brand's drawings of the cover and the slide; once
+        a second deck drew it, it moved to the component library, which holds the forms of
+        project-kit's own that more than one piece draws (ADR-104 point 1), and which any
+        brand reaches, where a brand's part reaches only the pieces drawn in that brand.
+        The released brand still holds its first copy, which no piece draws. The starter, which serves every
+        project, could draw the box but not the kinds: a kind needs a sign, a sign comes
+        only from a notation's concept, and no notation ships with the capability; and a
+        change to the starter is its maintainer's to release.
+      principle:
+        name: The same meaning looks the same everywhere; a form a reader knows needs no key
+        source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards; Edward Tufte, Envisioning Information
+    - aspect: colour
+      text: >-
+        Each kind takes its concept's colour family: blue for info, green for tip and
+        orange for warning, the colours Markdown's callouts give a note, a tip and a
+        caution, so a reader knows each kind before reading it. Info first took purple, to
+        keep it apart from the blue capability blocks on the page where it stands; the
+        person asked for the standard colour instead: "I would pick more standard color for
+        the info boxes." So info takes the blue family the capability takes too, and the
+        two read apart by how much of the family each shows: a capability is a solid block
+        of the family's deep text colour, the darkest shape on the page in light, and the
+        note a pale tint of the family's fill with a brighter bar of its line, as well as by
+        their signs, a hexagon and a disc with an i. The family's fill, muted, tints the box's large area, and the
+        family's line and text, the stronger colours, go to the small marks, the bar and
+        the sign. Every word set on the callout's fill takes the family's text, the
+        pair the brand keeps legible on that fill, a command named inside the text among
+        them. A command given as a block of its own, as the tip's is on the install page,
+        stands on the code block's raised ground, its prompt in the secondary text and the
+        command in the accent, as the install terminal draws its commands, so a command
+        typed at a prompt looks the same wherever it stands. The callout draws that block
+        itself, from the runs its command is given as; it once passed the command to the
+        starter's code block as one plain run, and the first reading of this change found
+        the two blocks in two paints. The
+        sign tells the kind under forced colours and without colour vision.
+      principle:
+        name: Strong colour on small areas, muted colour on large ones; colour never the only signal; the same meaning looks the same everywhere
+        source: Edward Tufte, Envisioning Information, after Eduard Imhof; W3C, WCAG 2, success criterion 1.4.1; Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+    - aspect: type
+      text: >-
+        A callout's head takes the strong type at the body's size, 22 px on a projector,
+        where the starter's aside set its head in the heading type, 26 px, in the primary
+        text. The plan the person accepted asks for it: the note's head is calmer than the aside's bold head,
+        so the note is no longer the loudest text under the title, and the page's own
+        point reads first. It still stands apart from the text under it by its weight, not
+        by its paint alone.
+      principle:
+        name: Emphasise by de-emphasising what competes
+        source: Adam Wathan and Steve Schoger, Refactoring UI
+    - aspect: type
+      text: >-
+        A command takes one of two looks across the deck, by what it is there. A command
+        named inside a sentence, as pkit status in the install page's footer, takes the type
+        of the words around it. A
+        command given to be typed, at its prompt, as in the install page's terminal and the
+        tip's command block, takes the code type, as a terminal prints it. A file's path
+        and its lines, shown as the file holds them, as on the permissions page, take the
+        code type too, as an editor shows them, and so does an entry of a file quoted
+        among words, as the deny Bash(rm -r:*) of the AI tool's settings there: each is
+        text of a file, not a command named in a sentence. The reading after the nineteenth round found
+        pkit validate alone in the code type among the commands named in sentences, and
+        the person asked that commands take one style. The deck's footer and the starter's
+        table cells take no styled run, so the code type cannot reach every command named
+        in a sentence; the body type does, and the callout's command keeps the words of
+        its sentence. Setting them all in the code type would need runs in the deck's
+        footer and the starter's cells, the capability's libraries to change.
+      principle:
+        name: The same meaning looks the same everywhere
+        source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards; Robin Williams, The Non-Designer's Design Book, repetition
+    - aspect: space
+      text: >-
+        A note sits closer in its box than a panel does: the small step of space over and
+        under what it holds, the starter's inset at its sides, the smallest step between a
+        head and its text and the small step round a command's block. Where a row makes a
+        callout taller than it asks, as beside the tree on the install page, what it holds
+        stands in its middle, so the box shares the row's foot without an empty foot of
+        its own.
+      principle:
+        name: Space inside a group smaller than between groups
+        source: Robin Williams, The Non-Designer's Design Book
+pages:
+  cover:
+    # The deck's cover, its title drafted by the designer and not yet seen by the asker.
+    drafts:
+      - kind: title
+        language: en
+        digest: sha256:657fa1a7200cd44c094bdffcd1b4416e54f5ff1bb167ba4d3196f6c342696a28
+      - kind: title
+        language: cs
+        digest: sha256:657fa1a7200cd44c094bdffcd1b4416e54f5ff1bb167ba4d3196f6c342696a28
+  part-glance:
+    goals:
+      - The audience knows the talk is turning to its first part, and what that part covers.
+    reasons:
+      - aspect: hierarchy
+        about: title
+        text: >-
+          The part's name is the largest text, in the title type, so it is what the room
+          reads first; its number stands over it in the accent, small and strong, as a label
+          that places the part in the talk, and what the part covers stands under it in the
+          lead's type and the secondary text, read last. A short bar in the accent over the
+          number repeats the mark the slides' titles carry, so the opening page reads as
+          one of the deck's. The page holds nothing else, so the turn to a new part is the
+          only thing on it.
+        principle:
+          name: Rank what is read first by size and weight; one focal point per page
+          source: Adam Wathan and Steve Schoger, Refactoring UI; Robin Williams, The Non-Designer's Design Book
+      - aspect: space
+        about: title
+        text: >-
+          The words start at three tenths of the slide's height, on the slide's margin, and
+          what the part covers runs two thirds of the measure, so it breaks into short lines
+          a room reads at a glance, with the rest of the slide left open.
+        principle:
+          name: Open space gives the one thing on a page its weight
+          source: Garr Reynolds, Presentation Zen
+  why:
+    goals:
+      - The audience recognises the four ways an AI agent left alone loses what their project decided, and sees that pkit's answer to each is to write it down where every session reads it.
+      - The audience knows which part of the talk tells each answer.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: the agent
+          forgets what the project decided; each of four problems shows how, and beside each
+          stands what pkit has the project do instead. A row is read from the problem to its
+          answer, and the rows are of one kind, in no order among them.
+        relates:
+          - visual.pairs
+      - text: >-
+          pkit's answer is an opinion, not a fix for a fault every project has: decisions,
+          conventions, documents and permissions should be written down. The maintainer:
+          "the asset of pkit is that it has an opinion that the decisions should be catched
+          we should apply same thinking on others."
+        relates:
+          - visual.pairs
+      - text: Each answer names the part of the talk that tells it.
+        relates:
+          - visual.pairs
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Four pairs, each a problem and its answer: a comparison read across a row, the rows
+          parallel and unordered.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two columns, the problems on the left and the answers on the right, an arrow
+          between the two of each row, under the heads "Left alone" and "With pkit". The
+          talk drew the same pairs with a pictogram on each side; the maintainer had found
+          squares whose relations he could not read, and chose pairs read across. A table
+          of two columns was weighed: it carries the comparison too, but its rules weigh as
+          much as the words and say nothing of the turn from problem to answer, which the
+          arrow says. The pictograms are left out: the brand holds none, and the words
+          carry each row. The pair is a local component, since only this page draws it.
+        principle:
+          name: Parallel content in parallel form; a form shows the relation the content has
+          source: Robin Williams, The Non-Designer's Design Book, alignment and repetition; Edward Tufte, Envisioning Information, small multiples
+      - aspect: hierarchy
+        about: visual.pairs
+        text: >-
+          The answers are what the page is about, so each stands on a raised block, the
+          column that reads as one solid shape, while the problems stand on the page's own
+          ground. In each, the head is in the strong type and what follows in the body type
+          and the secondary text, so a reader skims the heads down a column and reads across
+          for the cause. The part each answer belongs to stands at the end of its head's row,
+          in the secondary text, as a quiet pointer.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: colour
+        about: visual.pairs
+        text: >-
+          The arrows alone take the accent, the one mark of the turn from a problem to its
+          answer; the blocks take the neutral fill the deck's panels take, and no hue tells
+          a problem from an answer, since their place and their ground already do.
+        principle:
+          name: Strong colour on small areas, muted colour on large ones
+          source: Edward Tufte, Envisioning Information, after Eduard Imhof
+      - aspect: space
+        about: visual.pairs
+        text: >-
+          Each row's block holds its words the small step of space (space.2) over and under
+          them, so four rows of two lines fit the slide under a lead of one line; the rows
+          stand a block's step (space.3) apart, more than the step inside a block, so each
+          row reads as a group.
+        principle:
+          name: Space inside a group smaller than between groups
+          source: Robin Williams, The Non-Designer's Design Book
+  # Each slide states its point in its lead, so no part holds a takeaway. The goals of the
+  # first three pages are the asker's to give, and the brief holds none for them yet.
+  fits:
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: decisions
+          at the top, each layer under it carrying out the decisions above it, down to
+          your code. The talk's notes add where decisions come from, tied into the top
+          level, and then what runs down and what runs back up. So the page opens on the
+          top of the steps and where ideas start above it, joined by one tie as one
+          step, runs down the levels, and the notes beside them then tell what runs down
+          and what runs back up.
+        relates:
+          - visual.start
+          - visual.levels
+          - visual.down
+          - visual.up
+      - text: >-
+          The levels are in order, the decisions on top and your code at the foot. The
+          decisions govern every level under them (COR-065). The second level names the
+          working rules by what most of them do. A rule whose origin states its own
+          choice counts as a decision too (COR-065 point 1), which the talk leaves out
+          for simplicity. The order among the four
+          lower levels, from the working rules down to your code, is the talk's framing,
+          from the general to the specific, and no source states it. The order is told by
+          place and by width, the top narrowest, and by shade, the top furthest from the
+          page. The levels name no concept, so no hue tells them apart as kinds.
+        relates:
+          - visual.levels
+      - text: >-
+          Ideas become decisions: where ideas start leads into the top level, and into no
+          other.
+        relates:
+          - visual.start
+          - visual.levels[decisions]
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Five levels in a fixed order: the decisions on top govern the rest, which carry
+          them out (COR-065). Two flows run between the ends: decisions carried out down to
+          your code, and what is done checked back up to the decisions. A note says where
+          decisions come from. So the content is an order of rank with a cycle through it,
+          and the decisions are what the lead's point is about.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          A stepped pyramid, drawn by a component of the piece's own: the levels centred
+          one on another, each a step narrower than the one under it, the decisions at the
+          narrow top and your code at the wide foot. Place tells the order, top to foot, and
+          width tells it again, each level resting on a broader one, as the decisions govern
+          every level under them and each level carries out those above it. Value tells it
+          a third time (the aspect of colour). The two flows
+          run along the pyramid's sides, each parallel to the line its steps' sides make: down
+          the left, from the top level to the foot, and back up the right, so the arrows
+          hug the form and say they run between its ends. Two other forms were weighed: the
+          stack of one width, the last round's, whose place alone told the order and whose
+          equal widths said the levels were of one breadth, which the content does not say;
+          and the starter's layers as steps, which draws the same steps but stands its notes
+          in boxes in columns beside it, apart from the flows they explain.
+        principle:
+          name: Map an order to position, size and value; every difference a reader sees is one the content has
+          source: Jacques Bertin, Semiology of Graphics; Nancy Duarte, slide:ology, chapter 3
+      - aspect: form
+        about: visual.start
+        text: >-
+          Where ideas start stands centred above the top level, and one arrow runs down from
+          it toward the top level alone, so the eye reads it and the decisions as one step
+          and enters the pyramid at its top. Above the top level is the one place that leads
+          into it and into no other. The arrow stops a small space (space.2) above the top
+          level, on the person's word that it "should not touch" Decisions: it points at the
+          level, and its head reads apart from the level's edge.
+        principle:
+          name: An arrow shows what leads to what; the eye enters where the path starts
+          source: Julie Heiser and Barbara Tversky, Arrows in Comprehending and Producing Mechanical Diagrams; Colin Ware, Visual Thinking for Design
+      - aspect: form
+        about: visual.down
+        text: >-
+          Each flow's note stands beside its own arrow, with no box and no leader: nearer its
+          arrow than anything else, so it is read as that arrow's. The two start on one
+          line, so their heads stand level, and the taller is centred on the pyramid's
+          middle, where its arrow passes halfway along its run, on the person's word that
+          the two notes "should be placed in middle of the pyramid"; the shorter hangs
+          from the same line. Each was once centred on its own, so the longer note's head
+          stood higher, about 20 px in English and 61 in Czech, and a reader scanning down
+          met the note on what runs back up first; the reading after the nineteenth round
+          found it, and the person asked that the heads stand level. So the two stand
+          level, and a reader meets them after the top of the pyramid, beside the
+          levels they tell of, as the order of explanation has them follow the levels. Each
+          stands 48 px (space.4 and space.3) from its arrow at the middle. What runs down
+          stands on the left, so it is read first, and what runs back up on the right; so
+          the flow down takes the left side and the flow up the right, and the cycle runs
+          from the decisions down the left and back up the right. The notes are running
+          text, so each line should hold several words rather than two or three: the
+          reading after the twelfth round found their lines held two or three words in
+          columns too narrow, stepping in as a wedge. A round then narrowed the foot to a
+          little over half the width with steps half as deep, and the person found it "too
+          narrow now. There is no clear that it is pyramid", and asked for a "mid-variant
+          between current state and A", A being the first pyramid, whose foot spanned two
+          thirds. So the foot spans a little over three fifths of the width (61 in a
+          hundred), about midway, and each step takes a twentieth of the width on the two
+          sides together, nearer the first pyramid's depth than the narrowed one's, so each
+          step reads as a step and the five levels as a pyramid; the second level is still
+          wide enough for its name on one line in both languages. Each arrow stands a
+          space.4 off the levels' sides, clearing the deeper steps' corners. The two notes
+          share one measure, the room between the arrow at the pyramid's middle and the
+          page's edge, the same on both sides, so they stand in columns of one width:
+          "An agent reads the / reasons before it / acts." and "By default, only a /
+          person, never your / AI tool, changes a / decision.". Each ends on one word
+          alone on its last line, which breaks the rag (Ellen Lupton, Thinking with Type,
+          on the rag). A round tried narrower measures of each note's own, set so each
+          last line held a phrase, at the cost of lines of two or three words, which the
+          reading after it found too few under RS-GRAPHIC-008. Offered the fuller lines
+          with their lone last words against the five short lines, the person answered
+          "ok" to the fuller lines and had that round undone. So the notes keep the fuller lines, and the lone last words
+          stand on the person's word. The measure is set to the English words; the Czech
+          notes take the same measure.
+          Each note's head
+          stands on a line of its own, so it reads as the note's name and no word of what
+          follows is torn from its phrase onto the head's line.
+        principle:
+          name: Words belong near what they describe; a page is read from the left; a line of running text holds enough words that the eye does not return after every phrase
+          source: Richard Mayer, Multimedia Learning, spatial contiguity; Eduard Imhof, Positioning Names on Maps; Robert Bringhurst, The Elements of Typographic Style, on the measure
+      - aspect: hierarchy
+        about: visual
+        text: >-
+          The decisions are the focal point: the one level on the accent, its name in the
+          page's ground, the strongest difference under the head, and the narrowest level,
+          where the arrow from where ideas start lands. The other levels step back by their
+          shade, each a step further toward the page than the one above it, so the eye runs
+          down the pyramid from its top. Where ideas start, the pyramid's entry, ranks next:
+          on the person's word that it "should be bigger or maybe in different style than
+          `Carried out` and `Checked` because it is much important, it is entry point to the
+          pyramid", its head takes the levels' head type (starter.type.head, the brand's
+          heading) and the rest the brand's regular lead type (type.lead), both larger than
+          the flows' notes in the body type, its head in the primary text and the rest in
+          the secondary. The rest took the head type too until the seventh round, so the head
+          stood apart by paint alone and merged with the rest under forced colours
+          (RS-GRAPHIC-006); with the person's agreement, the rest takes a regular weight while
+          the note stays larger than the flows' notes, so the head is told apart by weight as
+          well as by paint, as the flows' heads are. Its arrow takes the primary text, on the
+          person's word that it "should have slightly different colour than arrows go from
+          down to up on right side of pyramid": so the three flows take three paints, the
+          arrow in the primary text, the arrow down the accent, as it carries the decisions
+          down, and the arrow up the secondary text. The flows' notes rank last, their text
+          in the secondary and only their heads in the primary. The footer is cut, so
+          nothing under the pyramid competes.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: colour
+        about: visual.levels
+        text: >-
+          No hue for the levels as kinds: they name no concept. Their order is told by value,
+          a sequential scheme of one hue: each level below the top takes its place's step of
+          the order the brand gives, from its first end, furthest from the page, toward its
+          last, nearest it, and the top level takes the accent, further from the page still,
+          darkest in light and lightest in dark. So the top stands out as the focal point and
+          the order still runs one way from it.
+        principle:
+          name: A sequential scheme of one hue shows an order by lightness; colour used sparingly draws attention
+          source: Cynthia Brewer, Designing Better Maps; Cole Nussbaumer Knaflic, Storytelling with Data
+  install:
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: the tool is
+          installed once, then pkit is added to each project with one command, and what
+          that leaves in a project is pkit's files beside yours, of which an upgrade
+          replaces only pkit's.
+        relates:
+          - visual.panels
+          - visual.under
+      - text: >-
+          Each file in the tree is pkit's or yours, and the two are told apart by more
+          than colour.
+        relates:
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Two steps in time, then the state they leave: a short sequence, and a tree whose
+          files fall into two kinds.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual.panels
+        text: >-
+          The two commands stand in one terminal across the page, each with a comment
+          saying when it runs, since the install command's address is a line that only the
+          whole width holds. Checking the version and changing into the project were left
+          out: neither is in the lead's order, and the comment says where pkit init runs.
+          The two panels side by side the page had before needed one and a half times its
+          height.
+        principle:
+          name: Words that cue what is essential, and nothing extraneous
+          source: Richard Mayer, Multimedia Learning, the coherence principle
+      - aspect: form
+        about: visual.under
+        text: >-
+          Under the commands, the tree of a new project, cut to seven lines: two of
+          pkit's folders, each split into pkit's part and yours, a line for more of pkit's,
+          and two of your files. Each file opens with its concept's sign, a full circle for
+          pkit's and a ring for yours, and the legend beside the tree's top says which is
+          which, so the two kinds read without their colours. The note on keeping pkit out
+          of the repository stands last, under the legend, with its command and one line,
+          drawn as the deck's callout of the kind tip.
+        principle:
+          name: A real artefact is the best evidence; a legend beside what it explains
+          source: Michael Alley, The Craft of Scientific Presentations; Edward Tufte, Envisioning Information
+      - aspect: hierarchy
+        about: visual
+        text: >-
+          The page reads top to bottom in the lead's order: the commands first, across the
+          whole width, then the tree, then the legend that explains it, and the tip last,
+          under the legend. The tip is the deck's callout of its kind, a green tint with a
+          light bulb and a bar down its left edge, the mark of something beside the point.
+          Its head takes the strong type at the body's size, no longer the heading type, by
+          the plan the person accepted, that the aside "must no longer be the loudest text
+          under the title" and that the install commands read first: so the commands, first, across
+          the whole width and on their own panel, keep the page's first place, and the tip's
+          question reads as a note's head.
+        principle:
+          name: Without other cues the eye starts at the top left and reads in the direction of writing
+          source: Cole Nussbaumer Knaflic, Storytelling with Data
+      - aspect: type
+        about: visual
+        text: >-
+          Commands and the tree in the code type, as a terminal prints them, at the
+          projector's 21 px; the legend and the tip's text in the body type, and the tip's
+          question in the strong type at the body's size, as the head of what follows it. The code
+          type is the brand's monospace, Cascadia Mono, a pixel under the body's Red Hat Text,
+          so a command keeps each character's even width, as a terminal prints it, and still
+          sits at the size of the words beside it.
+        principle:
+          name: Texts of one kind share face, size and weight
+          source: Robert Bringhurst, The Elements of Typographic Style
+      - aspect: colour
+        about: visual.under
+        text: >-
+          pkit's files take the notation's colour for pkit's part and yours its colour for
+          yours, as wherever the project draws them, and each also has its sign, so a
+          reader without colour, or under forced colours, still tells them apart.
+        principle:
+          name: Colour never the only signal; the same meaning looks the same everywhere
+          source: W3C, WCAG 2, success criterion 1.4.1; Jakob Nielsen, 10 Usability Heuristics
+      - aspect: space
+        about: visual
+        text: >-
+          The terminal, the tree and the right column stand the starter's gap apart, the
+          tree and the right column share a top and a foot, the tip's box reaching the
+          tree's foot with its words in its middle, and the tree's comments start on one
+          column, so the page keeps few edges.
+        principle:
+          name: Few alignment edges shared across the page
+          source: Josef Müller-Brockmann, Grid Systems in Graphic Design
+  part-rules:
+    goals:
+      - The audience knows the talk is turning to how an idea becomes a rule every session follows.
+    reasons:
+      - aspect: form
+        about: title
+        text: >-
+          Drawn by the same part page as the first part's, so every part opens alike.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  ideas:
+    goals:
+      - The audience knows that a scratchpad note keeps what they agreed with an agent past the session, with no deadline, and where to find one.
+      - The audience sees what done notes became, in project-kit itself, and that a note may be dropped with its reason.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: an idea starts
+          in conversation, a scratchpad note keeps what was agreed, and the note becomes
+          records, issues or documents, or is dropped. A flow read in one direction, left to
+          right, as the maintainer asked: "I would like to move it on the left side, because
+          it is how reader expect that things flow".
+        relates:
+          - visual.start
+          - visual.keep
+          - visual.becomes
+      - text: >-
+          The note is the page's subject, and the reader meets where one lies in the
+          repository. The maintainer: "Important is the final transformation from scratchpad
+          to decisions, code, etc. … Next is important to show where audience can find them."
+        relates:
+          - visual.keep
+          - visual.becomes
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Three stages in one direction: where an idea starts, what keeps it, and what it
+          becomes, the last a short list of outcomes.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Three blocks in a row, an arrow from each to the next, all centred on one line so
+          the arrows run straight. The note's block carries the path of a real note under
+          it, in the code type. The starter's network draws such a flow, and was tried
+          first: its lanes take a third of the width, which left each column too narrow for
+          the note and its path at a projector's size, so the cards ran taller than the
+          slide. So the flow is a local component that gives each column a share fitted to
+          what it holds and the lanes only the arrows' room. A ladder down the page was
+          weighed, and set aside, since the maintainer asked for a flow read left to right.
+        principle:
+          name: A flow reads in the direction the reader's eye already moves
+          source: Colin Ware, Visual Thinking for Design
+      - aspect: hierarchy
+        about: visual.keep
+        text: >-
+          The note alone carries a bar on its left edge and a tint, the marks the deck gives
+          the one block a page is about, so the eye lands on it between the conversation it
+          keeps and what it becomes. The bar first stood on a neutral card, where the brand's
+          neutral line is the card's own paint, so it did not show; the first reading found
+          it blank. The bar lies on the card's edge and follows its corners from top to bottom,
+          drawn by the bar of project-kit's component library, pkit-parts, the one form
+          every side bar of both decks is drawn with, so it reads as the card's own edge, not as a stroke laid beside it:
+          of the starter's bar, whose ends stood outside the card's corners, the person said
+          "The vertical blue line looks broken". The outcomes lead with their kind in the strong type, so a
+          reader scans the kinds first.
+        principle:
+          name: One focal point per page
+          source: Robin Williams, The Non-Designer's Design Book, contrast
+      - aspect: colour
+        about: visual
+        text: >-
+          The note takes your concept, its blue tint, its line for the bar and its ring: a
+          note is your project's file, which no upgrade writes, as the install page marks your
+          files. The other blocks take the neutral fill of the deck's panels and the arrows
+          the primary text, since a conversation and its outcomes are steps of one flow, not
+          kinds a hue should tell apart.
+        principle:
+          name: Colour only the differences the content has
+          source: Jacques Bertin, Semiology of Graphics
+  decisions:
+    goals:
+      - "The audience knows the three places a decision record lives, and why each is where it is: what it is about, and who may change it."
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: a record keeps
+          one choice and why; where it lives tells two things, what it is about and who may
+          change it. COR and PRJ stand close together, then ADR, as the maintainer asked:
+          "`COR` and `PRJ` should be close together then `ADR`". The capabilities' own
+          records are left for the capabilities deck, as he asked too.
+        relates:
+          - visual.panels
+      - text: >-
+          The paths stand out, since a record's place is what the page explains. The
+          maintainer: "can you a little emphasize the paths like `.pkit/decisions/` and
+          `docs/architecture/decisions/`?"
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Three kinds of record, placed by two questions: what it is about, how work is done
+          or what you build; and whose it is, pkit's or yours.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two groups side by side, one for each answer to what a record is about, its head
+          over it; in them, one card for each kind of record, its path as a tag under its
+          head. Whose it is takes the card's concept: pkit's core for COR, yours for PRJ and
+          ADR, so the second question is told by the colour and the sign every pkit page
+          gives pkit's files and yours. The cards of the row take one height, so their
+          boxes end on one line: the person named the ADR card's shorter box a fault, "These
+          tree cells should have some height". Their widths still differ, the ADR card a third
+          wider than the other two, since the starter's panels share a row only by a normal
+          and a wide span, three shares to two, which leave the group of two narrower per
+          card than the group of one. The
+          group of one, what you build, sets its card under its head through the piece's
+          headed group, whose card a row makes as tall as the row; the starter's list, which
+          drew it first, makes its group as tall as the row but leaves its card at its own
+          height. A list of several cards still gives none of them the row's height, a tool
+          the engine lacks, so the group of two keeps the starter's list. A table of kinds by place was weighed: it carries
+          the two questions as its axes, but puts four empty cells where no record lives,
+          and the maintainer asked that no fourth place be implied.
+        principle:
+          name: Encode each difference by a variable that carries it; group what belongs together
+          source: Jacques Bertin, Semiology of Graphics; Robin Williams, The Non-Designer's Design Book, proximity
+      - aspect: colour
+        about: visual
+        text: >-
+          The cards take their concept's tint, purple for pkit's and blue for yours, as the
+          fits and install pages give pkit's files and yours; the sign, a disc or a ring,
+          tells them apart without colour.
+        principle:
+          name: The same meaning looks the same everywhere; colour never the only signal
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards; W3C, WCAG 2, success criterion 1.4.1
+  found:
+    goals:
+      - The audience follows one record from its draft to a later session finding it, and knows that the person accepts it before any work builds on it.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: the agent
+          drafts a record and ties the release guide to it, you accept it in the pull
+          request, and a later session finds it before it changes the guide. Three steps in
+          time, read left to right, each with what it leaves in the files under it. The
+          maintainer asked at which moment the guide is tied to the record, by whom and why;
+          the first step answers it.
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: A short sequence of three steps, each with its evidence.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Three numbered panels in a row, each a card over a code block of what the step
+          writes or prints. Numbers rather than arrows tell the order, since the three are
+          moments apart in time, not a flow between things. A timeline was weighed: it says
+          the same order, but leaves no room under each moment for its code.
+        principle:
+          name: A sequence read in one direction, its steps numbered
+          source: Edward Tufte, Visual Explanations
+      - aspect: hierarchy
+        about: visual.panels[accept]
+        text: >-
+          Your step, accepting, takes your concept's tint and the bar, as your steps do on the
+          capabilities deck, so the one step that is yours stands out among the agent's.
+        principle:
+          name: The same meaning looks the same everywhere; one focal point per page
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards; Robin Williams, The Non-Designer's Design Book, contrast
+  sessions:
+    goals:
+      - The audience knows what every session loads, pkit's rules and the project's, and that records are looked up when needed instead of loaded.
+      - The audience sees one rule between the record it carries out and what the agent then does.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: a few short
+          rules are loaded in every session, pkit's and yours, and each names the record
+          behind it, which is looked up when needed. One rule is followed down from the
+          record it carries out to what the agent does.
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          An order of three levels, a decision over a rule over an act, and beside it two
+          lists: what is loaded and what is looked up.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          The three levels stand stacked on the left, by the starter's layers, each a step
+          lighter than the one above, as the fits page shades its levels; beside them a code
+          block lists the two loaded files and the two commands that look up the rest. The
+          starter's level sets its head in the heading type and a block's step around it,
+          which left the three levels taller than the slide; so each level is a local
+          component, the rung, which sets its head in the strong type and holds it the small
+          step. The talk drew the levels as a pyramid, which the fits page already is; a
+          stack of equal widths keeps the order without saying the levels widen.
+        principle:
+          name: An order told by place and by lightness
+          source: Jacques Bertin, Semiology of Graphics
+      - aspect: colour
+        about: visual.panels[loaded]
+        text: >-
+          The loaded files take their concept, pkit's core and yours, with its sign, as on
+          the install page; the commands take the accent, as every command typed at a prompt
+          does in the deck.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  schemaslook:
+    goals:
+      - The audience sees what a schema and a process look like as files, and knows that core pkit brings the commands for both, so no capability builds its own.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: a schema's two
+          files, the rule as data and the shape it must have; then a process, a schema of
+          stages and moves, which comes from a capability; then the commands for both. The
+          maintainer: "audience need to see how they really look like, where they are".
+        relates:
+          - visual.panels
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: Three files side by side, two of one schema and one of a process, and a list of commands under them.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Three code blocks in a row, each opened by a comment that names its file, or, for
+          the process, says it is a capability's, in the lead's order, then the commands
+          across the width under them, opened by a comment that says core pkit brings them,
+          so no capability builds its own, in two rows, one for schemas and one for
+          processes. Showing the files as they are answers the
+          maintainer's ask to see them; a diagram of a schema was weighed, and set aside,
+          since what the audience lacks is the files themselves. The talk's heads over the
+          blocks gave way to the files' names, since the lead names each block in its order
+          and the slide's height holds one comment line over each.
+        principle:
+          name: Show the thing itself where the audience has not seen it
+          source: Edward Tufte, Visual Explanations
+  schemas:
+    goals:
+      - The audience sees a process at work, the issue workflow, and that pkit's engine refuses a move whose check fails, so no capability writes an engine of its own.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: the workflow's
+          states and the moves between them, who makes each, a Feature in progress that tries
+          to close, and the engine's refusal. The notes: "a gate never passes on the agent's
+          own word".
+        relates:
+          - visual.states
+          - visual.work
+          - visual.answer
+    reasons:
+      - aspect: structure
+        about: visual
+        text: A sequence of five states, each reached by a move someone makes, and one attempted move that fails.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          A task board of five columns, each headed by its state and the move that brings
+          work there; the Feature's card stands under In Progress, and a long arrow runs from
+          it to the refusal under Done. A board is the form the audience knows issues in;
+          a state diagram was weighed, and set aside, since its circles and loops would need
+          a key the board does not. The board and its column heads are local components.
+        principle:
+          name: A form a reader knows needs no key
+          source: Jakob Nielsen, 10 Usability Heuristics, match between system and the real world
+      - aspect: colour
+        about: visual.states
+        text: >-
+          Your moves, scheduling and merging, take your concept and its ring; the agent's
+          moves take the secondary text. The refusal is told by its words in the strong
+          type, not by a colour of alarm, since the brand gives none outside the notation's
+          warning.
+        principle:
+          name: Colour only the differences the content has; colour never the only signal
+          source: Jacques Bertin, Semiology of Graphics; W3C, WCAG 2, success criterion 1.4.1
+  part-agent:
+    goals:
+      - The audience knows the talk is turning to how the agent works.
+    reasons:
+      - aspect: form
+        about: title
+        text: >-
+          Drawn by the same part page as the first two parts', so every part opens alike.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  skillsfrom:
+    goals:
+      - The audience knows that pkit's skills are not written at random. Each follows from a decision that defines a kind of file, and comes with a command for the part that must be exact.
+      - The audience knows why pkit splits the work that way, step by step.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: a decision defines a
+          kind of file; a skill writes one as the decision says; a command creates the file;
+          you get a new file, ready to fill in. Each step is told with one example, decision
+          records, and with why pkit has the step. The maintainer: "I would expect that there
+          will be some explanation why pkit do it this way", and "the pkit create them in
+          context and not alone without supporting scripts". The order is a chain read from
+          the top down, each step coming from the one above it.
+        relates:
+          - visual.steps
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A chain of four steps, a decision down to the file you get, and for each step two
+          things the step holds: an example and a reason. Its main structure is the chain;
+          the example and the reason are attributes of each step.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          A table of four rows read from the top down, one row a step: its name and what it
+          does, the example, and why pkit has it, under two column heads, "For example" and
+          the question the reasons answer. The talk drew the chain across the slide, its
+          steps as boxes with arrows, and under each three examples and the reason; at the
+          deck's projector type, 22 px for the body where the talk used about 14, the boxes
+          and three examples do not fit, and a reason set under a step would sit far from its
+          step's name. A row keeps each step's name, its example and its reason on one line of
+          sight, so the reason is read with its step, which is the maintainer's point. A
+          sequence drawn across was weighed, and set aside: five columns of two-sentence
+          reasons at 22 px break into six lines each. The order needs no arrows: the rows'
+          top-to-bottom order is the chain's, and the step's names say it ("The decision",
+          "The skill", "The command", "What you get"). The table is drawn by project-kit's
+          chain and its link, in pkit-parts, since the page of where agents come from draws
+          the same chain.
+        principle:
+          name: Put what is compared or read together side by side, in the eye's span
+          source: Edward Tufte, Envisioning Information, small multiples; Richard Mayer, Multimedia Learning, spatial contiguity
+      - aspect: form
+        about: visual.steps
+        text: >-
+          One example, decision records, where the talk gave three (decision records,
+          scratchpad notes, agents). One example followed down every step tells the chain
+          whole; three examples at the deck's type would not fit, and the second and third
+          repeat the first's shape. The talk's line "show" under the chain, the skills'
+          front lines checked by pkit validate and where a project's own skills go, is
+          dropped, as the deck drops part 2's show lines; the limit keeps that a project
+          writes its own skills.
+        principle:
+          name: Leave out what does not serve the point (the coherence principle)
+          source: Richard Mayer, Multimedia Learning
+      - aspect: hierarchy
+        about: visual.steps
+        text: >-
+          Each step's name is the strong type and the first thing on its row; what it does
+          steps back to the secondary text under it. The example and the reason stand in the
+          primary text, since they are what the audience reads. The column heads take the
+          strong type in the secondary text, so they label without competing with the steps'
+          names. A command given to be typed takes the code type at its prompt and a name of
+          pkit's, decision-author or COR-006, the strong type, as across the deck.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: space
+        about: visual.steps
+        text: >-
+          A thin rule of the line's colour over each row parts the rows, as a table's rows
+          are parted, the first parting the rows from the column heads; the rows hold half
+          the smallest step over and under their words, since four rows of two lines and the
+          heads fill the slide's height under a lead of two lines. The columns stand a step
+          and a half apart (space.3 plus space.1), the step's name a little over a fifth of
+          the width, the example a little over a quarter, and the reason the rest, wide
+          enough that a reason of two sentences breaks into two lines.
+        principle:
+          name: Space inside a group smaller than between groups
+          source: Robin Williams, The Non-Designer's Design Book
+  skills:
+    goals:
+      - The audience sees a skill as a written list of steps an agent follows in order, and the one step where it runs the command, so the file's number and layout are always right.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: the skill's steps in
+          order, the sixth marked as where it runs the command, and then the command as it is
+          typed. The talk's notes: "A skill is a written procedure whose command does the
+          exact steps".
+        relates:
+          - visual.first
+          - visual.then
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          An order of twelve steps, one of them set apart, and the command that step runs.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          A numbered list under the skill's name, in two columns read one after the other,
+          the first six, ending on the marked step, and the last six, since twelve lines of
+          the body's type with the command under them stand taller than the slide holds in
+          one column. Under them the command the marked step runs, typed at its prompt. The
+          talk drew the steps as a numbered list too; a flow of twelve boxes was weighed, and
+          set aside, since the order needs only its numbers and twelve boxes at the deck's
+          type do not fit one row. The steps are drawn by the deck's local checklist and
+          step, which only this page draws.
+        principle:
+          name: Show the thing itself where the audience has not seen it; a form a reader knows needs no key
+          source: Edward Tufte, Visual Explanations; Jakob Nielsen, 10 Usability Heuristics, match between system and the real world
+      - aspect: hierarchy
+        about: visual.first[create]
+        text: >-
+          The sixth step, the one the lead names, stands on the accent, its words in the
+          page's ground and the strong type, with "its command" at its line's end: the one
+          bold shape in the list, so the eye goes there after the head. The other steps take
+          the body type, their numbers in the secondary text.
+        principle:
+          name: One focal point per page, by contrast
+          source: Robin Williams, The Non-Designer's Design Book, contrast; Garr Reynolds, Presentation Zen
+      - aspect: form
+        about: visual
+        text: >-
+          The talk's line "show", that every session holds only each skill's short
+          description and the steps load when the task comes up, is dropped, as the deck
+          drops part 2's show lines. The talk listed ten steps; the skill decision-author now
+          holds an acceptance gate and eleven steps, its stamp the fifth. The page follows the
+          skill as it stands, its gate counted as the first step, so the stamp stays the
+          sixth, as the lead says, and the two steps added since the talk, naming the edits to
+          other records and having the record accepted, are the ninth and the twelfth. The
+          first reading found the ten steps short of the skill (RS-COMM-005). With twelve
+          steps the slide holds no line under the command, so the line the talk showed the
+          command printing, the file it stamped, is dropped: it was made up for a project
+          that is not shown, and the lead says what the command guarantees.
+        principle:
+          name: Leave out what does not serve the point (the coherence principle)
+          source: Richard Mayer, Multimedia Learning
+  agentsfrom:
+    goals:
+      - The audience knows why pkit has agents, and where each comes from - a decision that names a role, with one job and only the tools it needs.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: a decision names a
+          role; the agent does one job; its limit, only the tools it needs; what it catches,
+          so you do not have to. Each step with one example, the critic, and why pkit has the
+          step. The maintainer: "Why pkit has agents? Where are they came from and why?" The
+          same chain as the page of where skills come from, read from the top down.
+        relates:
+          - visual.steps
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A chain of four steps, each with an example and a reason, the same structure as
+          where skills come from.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Drawn by the same chain as where skills come from, its rows, columns and heads
+          alike, so the audience reads the second chain by the first. One example, the
+          critic, where the talk gave three (critic, architect, project-manager), for the
+          reasons that page gives. The talk's show line is dropped, as on that page.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  agents:
+    goals:
+      - The audience sees the roles a piece of work passes through, in order, each seeing it at its own moment, and that you decide between the critic's and the reviewers' readings.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: the agent you talk to
+          writes the draft; the critic opposes it before you see it; the architect checks
+          that it fits, when it touches the whole system; you decide; three reviewers check
+          the change. Each role with what it may do. A flow read in one direction, left to
+          right.
+        relates:
+          - visual.stops
+    reasons:
+      - aspect: structure
+        about: visual
+        text: A sequence of five roles, each with what it does and its limit; one of them is you.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Five cards in a row joined by arrows, read left to right, each its role's name,
+          what it does, and at its foot its limit, so the limits stand on one line across the
+          row and read as a set. The talk drew the same flow; a table was weighed, and set
+          aside, since the point is the moment each role sees the work, which an order across
+          says and a table's rows do not. The cards are the deck's local stops and stop, which
+          only this page draws.
+        principle:
+          name: A sequence read in the direction of reading
+          source: Colin Ware, Visual Thinking for Design
+      - aspect: colour
+        about: visual.stops[you]
+        text: >-
+          Your card takes your concept's tint, its bar down the left edge and its ring at its
+          head's end, as your step does across the deck; the bar lies on the card's edge and
+          follows its corners from top to bottom, drawn by pkit-parts' bar as every side bar of
+          the deck is, where it first stood inside the edge and stopped short of both ends, of
+          which the person said "Here it looks broken also but different way"; the other cards stand on the
+          surface, with no colour of their own, since the roles differ by their moment and
+          not by a kind. It is the page's focal point: the one role that is a person.
+        principle:
+          name: Colour only the differences the content has; colour never the only signal
+          source: Jacques Bertin, Semiology of Graphics; W3C, WCAG 2, success criterion 1.4.1
+      - aspect: form
+        about: visual
+        text: >-
+          The talk's line "show", that pkit's own agents advise and never block while
+          capabilities bring agents that can block a merge, is dropped, as the deck drops
+          the show lines, and since the cards with the limit fill the slide's height.
+        principle:
+          name: Leave out what does not serve the point (the coherence principle)
+          source: Richard Mayer, Multimedia Learning
+  agentswired:
+    goals:
+      - The audience sees that an agent arrives wired for them - tied to its decisions, pointed at their folders, checked and kept current - with nothing to wire by hand.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: pkit's agent, with a
+          name in place of a folder; plus your paths, from the overlay; gives the agent your AI
+          tool gets, your folder filled in. Then the three ties: its decisions, checked, kept
+          current. The maintainer: "I don't want to miss any opportuninty to highlight what
+          pkit ekosystem provide 'for free'".
+        relates:
+          - visual.first
+          - visual.plus
+          - visual.gives
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A sum: two files whose sum is a third, then three facts about the result.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Three code blocks in a row, a plus between the first two and an arrow to the
+          third, each headed by what it is, and under them a card of the three ties, each led
+          by its name in the strong type. Showing the three files as they are lets the
+          audience see the name become their folder. Each excerpt marks what it cuts with an
+          ellipsis, the other decisions on gates and the other folder on owns, so no line
+          reads as the whole of the file's, and your folder is shortened to its last name,
+          …/decisions/, so the three blocks leave the plus and the arrow room between them.
+          Each block is as wide as its widest line, and the lanes between them share the rest
+          of the row. The talk closed with a
+          callout that a project writes its own agent in .pkit/agents/project/; the limit
+          says it, and the callout is dropped. The row is the deck's local sum, which only
+          this page draws.
+        principle:
+          name: Show the thing itself where the audience has not seen it
+          source: Edward Tufte, Visual Explanations
+      - aspect: colour
+        about: visual
+        text: >-
+          The name pkit's agent holds, <adr-records>, takes pkit's core concept and its disc;
+          your folder takes your concept and its ring, in your paths and in the agent your
+          tool gets, so the eye follows your folder from the overlay into the agent.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  permissions:
+    # The leads are the designer's drafts after the person asked for the lead to say that
+    # three kinds of limit share one path; the asker has not seen them yet.
+    drafts:
+      - kind: lead
+        language: en
+        digest: sha256:ec5d46a714c65f4bc6c8a7f6aba3eaabdb9831bb94f724526539251b37cfc812
+      - kind: lead
+        language: cs
+        digest: sha256:71819aeaeeb5fb915fa9d0e09e11076055e2a768b945d96a45d5458eb539455e
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the maintainer's: what the
+          project writes in its files, what the AI tool gets from it, and what happens when
+          an agent tries something outside its permissions: the attempt, and the output it
+          meets. The column heads number the three steps, left to right. The person: "First
+          two shows where and how it is stored and column 3 what happen when someone try to
+          do something out of permissions and the output".
+        relates:
+          - visual.data-head
+      - text: >-
+          Each row ends in a small story of before and after: what an agent tries, as it
+          would issue it, and the output it meets. The person: "Actually what I really
+          missing there is maybe some column 0 which will do the `Request` which will be
+          `Refused` at the end."
+        relates:
+          - visual.kinds
+      - text: >-
+          Each of the three places an agent's limits come from runs through the same three
+          steps, so a reader compares them along a row and across a column.
+        relates:
+          - visual.kinds
+      - text: >-
+          A reader meets where each limit is written: the file's path in the repository and
+          the lines of it that write the limit, as the file holds them. The person asked for
+          it: "reader should met where in files these data are located this is very
+          abstract."
+        relates:
+          - visual.kinds
+      - text: >-
+          The three rows are three separate kinds of limit, each its own example, not steps
+          of one process: a guardrail for all agents, one agent's own toolbox, and one
+          agent's rule. What they share is the path, left to right: a file in your project,
+          your AI tool, and what an agent's attempt meets; that shared path is the page's one
+          story. The
+          person, as the coordinator relayed it: "I'm not sure whether each row tell own
+          story or whether they are connected and build one big story of the page".
+        relates:
+          - visual.kinds
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Three kinds of limit, each run through the same three steps in order: a file of
+          the project, the AI tool, and an agent's attempt with the output it meets. One
+          tool stands in the middle of all three, so the structure is three parallel flows
+          through one shared stage. The flows are three examples side by side, not stages
+          of one another, so each is named by its kind, and the steps alone are numbered.
+          The last step is itself a pair, before and after: the attempt, then its output.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Lanes through one gate, the variant the person chose: each kind a lane read left
+          to right, an arrow into the tool and one out of it, the tool one frame round every
+          lane. The matrix the page had before showed the steps but not that one tool
+          stands between every file and every call; the lanes show it by drawing the tool
+          once. The steps are numbered in their heads, so the order holds without the
+          arrows, in either language. The caution about where a deny stops holding stands in
+          the slide's footer, the slide's line for what lies beside its point: under the
+          lanes, as the deck's callout of a caution, it would need about a fifth of the
+          visual's height, and the lanes fill it, since the files' lines and each attempt
+          over its output set each lane's height and the slide's height is fixed. The
+          person asked to make room as needed: "do what you need to make the slide
+          understandable", and later to bring the caution's box back where room allows.
+        principle:
+          name: A shape inside another reads as a part of it, and a line between two as a relation; number the steps of an order
+          source: Stephen Palmer, "Common Region"; Julie Heiser and Barbara Tversky, "Arrows in Comprehending and Producing Mechanical Diagrams"; Richard Mayer, Multimedia Learning, the signalling principle
+      - aspect: form
+        about: visual.kinds
+        text: >-
+          What the project writes stands as the file shows it: the file's path, then the
+          lines of it that write the limit, cut to those lines. The person found the words
+          the cells held before too abstract: "I'm not sure that anyone can understand where
+          and what exactly was ment by it". The paths and lines are the repository's:
+          destructive-fs with guardrail true in the privilege catalog, the critic's tools in
+          its definition's front matter, and project-manager's deny of issue-tracker-write
+          in project-management's grants. An ellipsis marks what a path or a line leaves
+          out where the lane cannot hold it whole: the catalog's folder, the grants file's
+          folders above the capability's and below it, the catalog's name inside the
+          privilege, and the deployed agent's folder; each path keeps the name a developer
+          finds it by. The grant's three lines stand without the list's dash and indent,
+          which only say that the file holds more grants. What the tool gets names the
+          tool's own file in the same way, with a few words of what the tool does with it:
+          the deny in its settings, the deployed copy of the agent, and the hook, by its
+          file's name alone, since its path is longer than the frame. A real file is
+          concrete evidence a developer recognises, where a summary in words asks the
+          reader to trust it.
+        principle:
+          name: A real artefact is the best evidence
+          source: Michael Alley, The Craft of Scientific Presentations
+      - aspect: form
+        about: visual.kinds
+        text: >-
+          Each lane ends in a small story of before and after, on a card of its own, on the
+          same raised ground and with the same corners as the file's block that starts it,
+          and as tall as the lane, so the two ends of each lane mirror each other round the
+          tool's frame. The card holds first what an agent tries, as it would issue it, in
+          the code type: a shell command, rm -r build/ and gh issue edit, or a call of a
+          tool, Edit(notes.md). Under it stands the output it meets, its result in a word,
+          then a few words of detail. The person asked for it: "column 3 what happen when
+          someone try to do something out of permissions and the output". Each attempt
+          answers the limit before it in its own words: rm -r build/ is a form of the deny
+          Bash(rm -r:*), Edit is none of the critic's four tools, and gh issue edit is one of
+          the raw writes issue-tracker-write names. Two of the three results are the same
+          word, so the reader sees at once that the first and the third lanes end alike,
+          refused, and the second otherwise: the critic cannot, since it only reads. The
+          third's detail says what the refusal leaves the agent: pkit's own command, which
+          validates the issue first. The brand and the notation hold no sign for a refusal,
+          and the caution's sign is a warning, not a result, so the card marks the result
+          by its weight alone, with no mark of colour.
+        principle:
+          name: A shape round a group reads as one thing; parts that repeat in one place and form read as of one kind
+          source: Stephen Palmer, "Common Region"; Robin Williams, The Non-Designer's Design Book, repetition and alignment
+      - aspect: form
+        about: visual.kinds
+        text: >-
+          Each lane is named by its kind, in a few words, All agents, One agent's tools and
+          One agent's rule, so a reader sees three examples and not three steps. The name
+          stands at the lane's left, with no head, where a reader meets it first, before the
+          file. The person asked for it: each kind's name at the left of its row, not in the
+          middle column. Each name stands on one line, flush on one edge down the rows,
+          rather than as words that broke by accident. Of the names broken one word to a
+          line, the person said: "This seems quite poor. It seems like a mistake not a
+          column." Each name stands inside its row's first card, as the key of what the card
+          holds, left of the file's path and lines, so the lane's own ground holds its name
+          and the name reads as its row's, not as a head of the columns. Standing bare on the
+          page's ground, as the columns' heads do, the names read as heads of the same kind
+          as those, and floated apart from their rows; the person: "This still look
+          unanchored somehow. The problem is that it has same style as column headers
+          probably." Of three ways drawn for the names, a bar beside the name, a dark tag
+          joined to its row by a thin leader, and the name inside the card, the person chose
+          the last: "I like the 3 at the end". The names' column inside the card is as wide
+          as the longest name, One agent's tools, at the table's size.
+        principle:
+          name: Label what a reader must tell apart; a shape round a group reads as one thing; a mark repeated in one place and form reads as one of a kind
+          source: Richard Mayer, Multimedia Learning, the signalling principle; Stephen Palmer, "Common Region"; Robin Williams, The Non-Designer's Design Book, repetition
+      - aspect: form
+        about: visual
+        text: >-
+          The page reads from the top left, in the direction of writing: the heads, then
+          each lane from its name, to its file, along its arrow into the tool's frame, and
+          out to what an agent tries, then down to the output it meets. Every cell's first
+          line stands on the lane's top, and the arrows run along it, so the name, the two
+          files and the attempt read across as one line. The content gives the heads, then
+          the lanes in their order, each its name first, so a reader who does not see the
+          page meets each lane's kind before its file.
+        principle:
+          name: Without other cues the eye starts at the top left and reads in the direction of writing; a flush edge holds parts together more firmly than a centred one
+          source: Cole Nussbaumer Knaflic, Storytelling with Data; W3C, WCAG 2, success criterion 1.3.2; Robin Williams, The Non-Designer's Design Book, alignment
+      - aspect: hierarchy
+        about: visual
+        text: >-
+          The tool's frame is the page's focal point: the one outline of the accent, its
+          head in the accent, round all three lanes. The files' lines in the primary text
+          come next, each path over them in the secondary text as a caption, and the
+          numbered heads frame the columns in the strong type. Each lane's name heads its
+          row from inside the row's first card, in the table's text and the primary text,
+          the variant the person chose ("I like the 3 at the end"): its place, first in its
+          row, marks it as the row's head, and its weight sets it below the columns' heads,
+          which stand on the page's ground. Each lane ends in its result, the word of it in the strong type
+          under the attempt in the code type, so the column of results carries weight
+          beside the files' blocks without competing with the frame, which alone takes the
+          accent. The
+          caution, in the footer, is the last thing read, in the secondary text.
+        principle:
+          name: A mark that differs in one feature pops out; emphasise by de-emphasising what competes
+          source: Colin Ware, Information Visualization; Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: type
+        about: visual
+        text: >-
+          The table is set a step below the deck's text, at 19 px for its words and 18 px
+          for its code on the projector, where the deck's text is 22 and its code 21, so a
+          table of three columns of files holds its words with room round them. The person
+          found the table "very pressed" and asked for a smaller size. The size is the
+          brand's: project-kit's brand gives it to the table's own type, which the table
+          declares as tokens, and the table is a component of the brand for that reason
+          alone, since a piece's own component may read only the shared type. The step
+          trades distance: the deck's smallest text for a room, a thirty-fifth of the
+          slide's height, assumes its farthest viewer no more than four screen heights
+          away; at 18 px the code reads to about three and a half. Within the table, a
+          file's path and its lines take the code, as an editor shows them, and so does
+          what an agent tries, since it is typed as a command is; what the tool does takes
+          the table's text, and so does a result's detail, under the result in the strong
+          type; the heads take the strong type at the same size, and the lanes' names the
+          table's text, as the person chose them drawn ("I like the 3 at the end"). A
+          path takes the secondary text wherever it stands, in a lane's block and on the
+          tool's frame, and what a file holds the primary, so a path reads as the same kind
+          of text on both sides of the arrow.
+        principle:
+          name: Texts of one kind share face, size and weight, and texts of different kinds differ clearly
+          source: Robert Bringhurst, The Elements of Typographic Style; Robin Williams, The Non-Designer's Design Book
+      - aspect: colour
+        about: visual
+        text: >-
+          The tool is drawn as a frame of the accent on the page's own ground, no longer a
+          block filled with it. The person found the block "has too intense color": a
+          strong colour over the page's largest shape outweighed the files beside it. The
+          outline keeps the accent on a thin line round the frame and on its head, so the
+          frame still reads as the one place all three lanes pass through, and its words
+          take the same text as the lanes'. The files stand on the raised ground the deck's
+          code blocks take, and the results on the same ground, with no hue of their own.
+          The page has no hue but the accent: the caution, in the footer, takes the
+          footer's secondary text.
+        principle:
+          name: Strong colour on small areas, muted colour on large ones
+          source: Edward Tufte, Envisioning Information, after Eduard Imhof
+      - aspect: space
+        about: visual
+        text: >-
+          Each lane's first card starts on the slide's margin and holds its name a block's
+          inset (space.3) in from its edge, then the file's path and lines a block's inset
+          past the names' column, under the first head, so a name and its file read as one
+          card while the arrows' gaps part the columns after it. Each column's head stands
+          on the line its column's words start on: the first over the files' words, the
+          second over the frame's, the third over the attempts', so the first stands a
+          block's inset past the names' column and the second and third a block's inset in
+          from the frame's and the results' cards' edges. To make room for the names, the results' card is a
+          step (space.2) narrower, still wider than its longest attempt and detail. Each block and card holds its words a block's inset in from its
+          sides and three times the smallest step from its top, and at least that from its
+          foot, a file's block a little more where its lane takes its result card's height, so no line
+          runs close to a card's edge, and the lanes stand as far apart, each lane's cards
+          grounds of their own; that is the most the slide's height holds under a lead of
+          one line once each lane carries an attempt over its output. The arrows stand in
+          the gaps between the columns, along each lane's first line.
+        principle:
+          name: Space inside a group smaller than between groups, and few alignment edges shared across the page
+          source: Robin Williams, The Non-Designer's Design Book; Josef Müller-Brockmann, Grid Systems in Graphic Design
+  permday1:
+    goals:
+      - The audience knows that a fresh install already refuses destructive commands and allows routine ones, and that one command adds what agents left unwatched need.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: what a fresh install
+          writes into the AI tool's settings, deny and allow; what pkit says of it; then the
+          tip for agents with nobody watching, and in the limit why the hook matters.
+        relates:
+          - visual.left
+          - visual.right
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: Two views of one state side by side, the file and pkit's account of it, and a tip.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two code blocks side by side, the settings file as it stands after install and the
+          command that explains it with its output, then the tip across the width, drawn by
+          project-kit's callout of the kind tip, as the install page's tip is. The settings'
+          block is as wide as its longest line, which is never broken, and the second takes
+          the rest of the row: the deck's local beside, since the starter's panels share a row
+          by fixed spans that leave one block narrower than its line. The talk gave the tip's
+          command its own block; here it is named in the tip's sentence, in the type of the
+          words around it, since a block of its own does not fit the slide's height, where
+          the install page's tip, with the room for it, sets its command in a block of its
+          own. The talk's three ties are dropped; the limit says why the hook
+          matters.
+        principle:
+          name: Show the thing itself where the audience has not seen it; the same meaning looks the same everywhere
+          source: Edward Tufte, Visual Explanations; Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  part-consistent:
+    goals:
+      - The audience knows the talk is turning to how pkit keeps a project's files and documents true to each other.
+    reasons:
+      - aspect: form
+        about: title
+        text: >-
+          Drawn by the same part page as the first three parts', so every part opens alike.
+          Its name and what it covers are the talk's.
+        principle:
+          name: The same meaning looks the same everywhere
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+  checks:
+    goals:
+      - The audience knows the two kinds of check pkit runs, on the whole project and on each change before it merges, and the command for each.
+      - The audience knows why pkit checks at all - people forget, reviews miss it, and agents trust files.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: what pkit checks,
+          the whole project and each change before it merges, each with its command and
+          what it finds; then why, the three reasons, the last of which the lead's second
+          sentence states. The maintainer: "We have to explain mechanism behind the
+          validation. What does it mean how is something connected to validation and mainly
+          why we should do it?"
+        relates:
+          - visual.panels
+          - visual.under
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A comparison of two kinds of check, each a command and what it finds, and under
+          them a group of three parallel reasons, in no order among them.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two columns, each headed by its kind of check in the strong type over a code block
+          that types its command at its prompt, with what it finds as the command's comment,
+          as the deck shows a command elsewhere; under them, across the width, the three
+          reasons as one row of the starter's table, each led by its name. The talk drew
+          the reasons as three boxed cards and set a fourth box beside them, the tip that pkit
+          adds no git hook and no CI; at the deck's projector type the two code blocks, three
+          cards and the tip ran taller than the slide. The tip is dropped, and the change
+          check pkit decisions check-diff with it, which the talk listed under the change
+          check: the next two pages tell the change check through pkit friction check
+          alone. A table of checks by what each finds was weighed, and set aside, since the
+          audience has not seen the commands, and a code block shows them as typed. The
+          validate block's comment names what the check finds, not the twelve validators'
+          names the talk listed, since the names say little to an audience that has not met
+          them and their number has grown since the talk.
+        principle:
+          name: Show the thing itself where the audience has not seen it; leave out what does not serve the point
+          source: Edward Tufte, Visual Explanations; Richard Mayer, Multimedia Learning, coherence
+      - aspect: hierarchy
+        about: visual.under
+        text: >-
+          The two checks are the page's focal point, a group of two given as one: each is a
+          raised block of the code's ground under its head. The reasons step back, with no
+          box of their own and only a rule under their row, their names in the strong type
+          and their texts in the body type, so they read as what stands behind the two
+          checks, not as a third thing beside them.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+  checked:
+    goals:
+      - The audience sees what a tie is - a document naming a file it depends on - and that renaming the file makes the change check name every document tied to it, before the change merges.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: a file and the
+          documents tied to it; the file is renamed; the change check names each document
+          tied to it, and the change fails until the ties follow the file. The maintainer
+          asked of the talk's slide what it showed, and whether it was the best showcase:
+          "I'm not sure what this should show actually? … Is it the best showcase for
+          this?"; and, of its picture: "I understand that it is basically the same approach
+          but we should change visual to keep audience present".
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A network of one file and the three documents tied to it, and beside it the
+          sequence of a rename and the check that names the three.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual.panels[ties]
+        text: >-
+          The piece's dependents, the starter's network with its right column under a head:
+          the file on the left, and on the right, under the head "Documents that name it",
+          the three documents, each tie an arrow from the document to the file it depends
+          on, drawn broken: halfway along its shaft a gap cuts it, a cross stands in the gap,
+          and the whole tie is red, so the reader sees at a glance that each document's tie
+          to the renamed file no longer leads anywhere, before reading the terminal that says
+          so. A cut line with a cross is the drawing's sign of a link that no longer holds,
+          and it says so where the colours are the reader's. The person asked for it of the
+          three arrows: "Only thing is that I would like to somehow visualise that the links
+          are broken". The lane between the columns is widened, so the cut stands clear of
+          each arrowhead, and the file's column narrowed to keep the documents' paths on one
+          line each; the file's path breaks after scripts/, as it did before. The file is the
+          piece's file, its path in the code type over what became of it, the
+          new name in the code type too. Each document is the piece's document, its name
+          over its path in the code type, so the reader matches each drawn document, and the
+          file, to the line the terminal prints for it. The right column takes the wider share of the panel, since its paths
+          never break, and the network spans the wide share of the row. Three variants of
+          this page were drawn: this one; one that wrote the check's finding, dead-anchor, on
+          each tie from a document to the file; and one that drew the terminal alone, each
+          document's name as a note beside the line that prints it. The
+          person chose this one: "The first version is best". The talk drew the
+          release guide's whole web of ties, seven files and six records, and one dead tie
+          among them; the maintainer could not tell what it showed. This page draws only the
+          one file and every document tied to it, so the one thing the page shows is a
+          rename reaching each of them. The file is the one the talk renamed,
+          scripts/latest_tag.py; three documents name it today, where the talk counted two.
+          The tie is the file's path in each document's front matter; a picture of that
+          front matter was weighed, and set aside, since the pages on either side show code
+          blocks, and the maintainer asked for a change of picture to keep the audience
+          present.
+        principle:
+          name: A form a reader knows needs no key; leave out what does not serve the point
+          source: Gerald Lohse et al., A Classification of Visual Representations; Richard Mayer, Multimedia Learning, coherence
+      - aspect: form
+        about: visual.panels[run]
+        text: >-
+          Beside the network, the terminal: the rename, typed at its prompt, and what pkit
+          friction check prints of the three documents, each with its dead anchor, then the
+          result. The output is the check's as it ran on 3 December, in a throwaway copy of
+          the repository: each document's path, cut to its last name where it is long, and
+          the anchor's kind and path, cut to the file's name; the check's own explanation
+          after each, "matches no file; the diff removed or moved its target", and the
+          findings of the copy's other changes are left out. A line of the rename breaks at
+          the shell's backslash, since a code line is never broken.
+        principle:
+          name: Show the thing itself where the audience has not seen it; make every claim traceable to its source
+          source: Edward Tufte, Visual Explanations; Edward Tufte, Beautiful Evidence
+      - aspect: hierarchy
+        about: visual.panels[ties]
+        text: >-
+          The file and the three documents stand on one ground, the surface, which the
+          brand gives the neutral family's fill too, since all four are the project's own
+          files; the file's box alone is edged in the
+          line, so it reads as the one thing the three depend on, its path in the primary
+          text and what became of it in the secondary. The column's head, in the head type,
+          says what the three have in common, so the reader knows them as one group before
+          reading any. In each box the name, in the strong type, leads, and the path, in the
+          code type and the secondary text, steps back under it: the name says what the
+          document is, the path where it lies and which line of the terminal is its.
+        principle:
+          name: Emphasise by de-emphasising what competes
+          source: Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: colour
+        about: visual
+        text: >-
+          In the network, one hue, for the one difference it draws: the file and the
+          documents are all the project's own, so they take the neutral family, and the
+          three ties are broken, so they take the red family's text, as a broken tie turns
+          red. The terminal keeps the indigo the starter's code block gives a typed command,
+          as every terminal of the deck does, so the reader tells what was typed from what
+          the check printed. Red here
+          is a state of the ties, not the notation's concept of a skill, which no part of
+          this page shows; the cut and the cross say the same without the colour, and the
+          terminal says the result in words.
+        principle:
+          name: Colour only the differences the content has
+          source: Jacques Bertin, Semiology of Graphics
+  docs:
+    goals:
+      - The audience knows that when something a document depends on changes, the change check names the document, and the change must answer for it in one of three ways - updated, still true with why, or fixed later with the issue that fixes it.
+    relations:
+      - text: >-
+          The order of explanation, from the lead, which is the talk's: a change touches
+          a file a document depends on; the check names the document; the change answers
+          for it, updated, still true or fixed later. Read left to right, the check first.
+        relates:
+          - visual.panels
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          A step, the check naming a document, and then three kinds of answer, in no order
+          among them.
+        principle:
+          name: Name the content's structure before choosing its form
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          Two columns under their heads, in the strong type: on the left the terminal, a
+          comment that says what the change does, the check typed at its prompt and what
+          it prints of the release guide, then its result; on the right the three answers,
+          as rows of the starter's table, each its name and what it means. The output is
+          the check's as it ran on 3 December in a throwaway copy of the repository, where
+          .changie.yaml was edited; the check's words after the anchor are cut to "…
+          carries no answer". The talk ran the check a second time, after the answer, and
+          showed the answer's file; both are left out, since the slide's height holds one
+          run at the deck's type, and the answers say what clears it. The talk's three
+          reasons under them are folded into the answers they bear on, a reviewer
+          checking "still true" and pkit friction debt keeping "fixed later", and the
+          first, that not every change makes a document wrong, is what the answer "still
+          true" says. A row of three cards was weighed for the answers, and set aside: at
+          a third of the width each answer's sentence breaks into four lines.
+        principle:
+          name: Show the thing itself where the audience has not seen it; leave out what does not serve the point
+          source: Edward Tufte, Visual Explanations; Richard Mayer, Multimedia Learning, coherence
+      - aspect: hierarchy
+        about: visual.panels[answers]
+        text: >-
+          Each answer's name leads its row in the strong type, the lead's three words in its
+          order, so the eye finds them after the lead; what each means stands beside it in
+          the body type.
+        principle:
+          name: One focal point per page; rank by weight
+          source: Robin Williams, The Non-Designer's Design Book, contrast
+      - aspect: colour
+        about: visual.panels[answers]
+        text: >-
+          The talk gave each answer a hue, green, blue and yellow. The notation has no
+          concept for an answer, and the brand's hues each mean a concept elsewhere in the
+          deck, so the answers take none: their names tell them apart.
+        principle:
+          name: The same meaning looks the same everywhere; colour only the differences the content has
+          source: Jakob Nielsen, 10 Usability Heuristics, consistency and standards; Jacques Bertin, Semiology of Graphics
+  questions:
+    goals:
+      - The audience knows the talk is open for questions, and where to find everything it showed.
+    reasons:
+      - aspect: form
+        about: title
+        text: >-
+          Drawn by the deck's cover, on the brand's deep indigo, so the talk ends where it
+          began, and the repository's address stands at the foot where the cover gave it.
+          The part page was weighed, and set aside: its ground is the slides', and it
+          marks a turn inside the deck, where this page closes it. The page names no
+          document: it makes no point of its own, and the address it gives is where every
+          document the deck named lives.
+        principle:
+          name: Open and close a talk on the same frame
+          source: Nancy Duarte, Resonate; Garr Reynolds, Presentation Zen

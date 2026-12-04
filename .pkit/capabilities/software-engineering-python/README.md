@@ -114,6 +114,7 @@ A change to one of these files changes the environment, so the check runs the bu
 ## Its decisions
 
 - [software-engineering-python:DEC-001-python-floor]: the files it covers, its tools, the project's environment, its numbers and how each is counted, how it names a function, its settings, the forms of suppression and where each reason goes.
+- [software-engineering-python:DEC-002-duplicate-code-check]: its finder of copies, on Python's syntax tree with local names set aside, the stretches it counts and the blocks it reports, its exception for one copy, and its numbers.
 
 ## Dependencies
 

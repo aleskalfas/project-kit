@@ -1651,6 +1651,7 @@ def read_brand(
     root: Path | None = None,
     locked: Mapping[str, Path] | None = None,
     walked: bool = False,
+    name: str | None = None,
 ) -> Brand:
     """The brand whose version folder is `folder`, read and checked against `scope`, or
     against the foundations' declarations alone, over its base when it marks one. `fonts`
@@ -1659,12 +1660,13 @@ def read_brand(
     name files relative to `root` when given, else to the version folder they lie in.
     `walked` finds each picture file as it lies, not as git lists it, for a location a
     command built in the clone's local folder, which git ignores (`pictures.Folder`).
-    Raises TokenError."""
+    `name` is the brand's, which a version folder at its place does not give, for a
+    `library.yaml` that cannot be read (`_unreadable`). Raises TokenError."""
     shown = _shown(folder, root)
     try:
         library = read_bound(folder / "library.yaml", "library")
     except (ReadError, FileError) as exc:
-        raise TokenError([_unreadable(exc, folder, shown)]) from exc
+        raise TokenError([_unreadable(exc, folder, shown, name)]) from exc
     if isinstance(scope, Declarations):
         scope = Scope(scope)
     reader = _BrandReader(folder, scope, library, shown, fonts, root, locked or {}, (), walked)
@@ -1676,15 +1678,17 @@ def _shown(folder: Path, root: Path | None) -> str:
     return folder.relative_to(root).as_posix() + "/" if root is not None else ""
 
 
-def _unreadable(exc: Exception, folder: Path, shown: str) -> Finding:
+def _unreadable(exc: Exception, folder: Path, shown: str, name: str | None) -> Finding:
     """A brand whose `library.yaml` cannot be read, naming the version its folder holds,
-    `libraries/<name>/<version>/`, so its level is read where it lies."""
+    so its level is read where it lies: the brand `name`, or, where none is given, the one
+    the folder above `folder` is named for, as in a folder named for its library."""
+    name = folder.parent.name if name is None else name
     return Finding(
         "brand-unreadable",
         FAILS,
         str(exc),
         file=f"{shown}library.yaml",
-        library=f"{folder.parent.name}@{folder.name}",
+        library=f"{name}@{folder.name}",
     )
 
 
@@ -1959,7 +1963,7 @@ class _BrandReader:
         try:
             data = read_bound(folder / "library.yaml", "library")
         except (ReadError, FileError) as exc:
-            self.fatal.append(_unreadable(exc, folder, shown))
+            self.fatal.append(_unreadable(exc, folder, shown, name))
             return None
         if data.get("kind") != "brand":
             self._fail(

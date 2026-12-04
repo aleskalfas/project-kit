@@ -152,7 +152,7 @@ No command changes what the brief says, and nothing that draws the piece reads i
 
 Fill `pieces/<piece>/content.<language>.yaml` for each language. The command wrote each with the top's fields, empty. The content says what the piece shows, and names no position, size, colour or font ([Content files](../../files.md#content-files)).
 
-- **What it may hold.** Open the top's file in the location, under `libraries/foundations/<version>/components/`. A figure takes the fields `body` and `caption`. A deck takes `slides`, and a site takes `pages`. Each slide or page names a `layout`, whose `slots` are what it may fill, or the component that draws it, with `use`.
+- **What it may hold.** Open the top's file in the location, at the foundations' place, under `libraries/standard/foundations/<version>/components/`. A figure takes the fields `body` and `caption`. A deck takes `slides`, and a site takes `pages`. Each slide or page names a `layout`, whose `slots` are what it may fill, or the component that draws it, with `use`.
 - **What draws a visual.** A mapping with `use` places a component. Choose a pattern by the question the visual answers, never by its look ([The patterns, by the question they answer](../../libraries/starter/README.md#the-patterns-by-the-question-they-answer)). Its page says which fields and options it takes.
 - **Ids.** Give each slide and each item an `id`, unique in its list. A second language is a second file of the same shape, with the same ids.
 - **Concepts.** Where the piece names a notation, `concept: <notation>/<concept>` gives a component its colour family.

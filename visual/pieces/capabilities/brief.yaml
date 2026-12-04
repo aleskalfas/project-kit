@@ -2,20 +2,22 @@ pkit_schema: visual-communication:brief
 schema_version: 1
 
 # The second deck of project-kit's showcase (PRJ-012): what pkit's capabilities add, for a
-# developer who knows pkit's core and chooses what to install. The three pages are three
+# developer who knows pkit's core and chooses what to install. The four pages are four
 # slides of the Friday talk of 30 October, each rewritten to be read alone, as a PDF or a
 # web page, and checked against the repository as it stands now. The goals and relations
 # below are proposed from the talk's notes and the maintainer's guidance, and are the
 # maintainer's to confirm.
 #
 # Where each claim is sourced: the first page's limit, in software-engineering's
-# package.yaml (requires_capabilities) and COR-030; the second page's limit, in
-# project-management DEC-059 and DEC-063.
-# Each page names the document behind it by its path, in its footer, as the content's own
-# text: the deck's layout has a footer for it, and no field that says "source".
+# package.yaml (requires_capabilities) and COR-030; the connect page's limit, in each
+# capability's package.yaml and pkit status in project-kit; the project-management page's
+# limit, in project-management DEC-059 and DEC-063.
+# Each page names the document behind it by its path, in the slide's documents line,
+# the field the check reads, so a renamed document fails the check until its path follows.
+# The connect page's footer holds its limit, and the path stands under it.
 #
-# The deck is drawn in project-kit's own brand, `project-kit`, as every project-kit deck is,
-# with its notation `pkit`: the brand's indigo cover, its slide with the accent's tab over
+# The deck is drawn in project-kit's own brand, `pkit-brand`, as every project-kit deck is,
+# with its notation `pkit-notation`: the brand's indigo cover, its slide with the accent's tab over
 # the title, and its type and tinted panels. The reasons below name the brand's roles, which
 # that brand fills.
 piece:
@@ -102,8 +104,9 @@ pages:
         text: >-
           The path starts at the column heads, at the left of the two, where the eye
           enters a page written left to right, and core stands first because the lead
-          explains core first. The heads are the table's strongest text, so the eye starts
-          there and reads core, then the capability, then down the rows.
+          explains core first. The heads share the strong type with the layers' names, so
+          they lead by their place, the table's first row, and the eye starts there and
+          reads core, then the capability, then down the rows.
         principle:
           name: Without other cues the eye starts at the top left and reads in the direction of writing
           source: Cole Nussbaumer Knaflic, Storytelling with Data
@@ -144,6 +147,343 @@ pages:
           name: Few alignment edges shared across the page
           source: Josef Müller-Brockmann, Grid Systems in Graphic Design
 
+  connect:
+    # The en lead is the person's, accepted word for word; the cs lead stays the designer's draft.
+    drafts:
+      - kind: lead
+        language: cs
+        digest: sha256:93c6490726ee96c33130b5ad9bead8febb17218d083715f6349ed6529eec5728
+    relations:
+      - text: >-
+          The order of explanation, in the maintainer's words: capability 1 opens slots,
+          and capabilities 2 and 3 connect to it. So the page opens on the capability that
+          opens the slots, under the role it plays, and then on the two capabilities that
+          connect to it. Each of their arrows leads back to one of its slots, which stand
+          under it as its parts.
+        relates:
+          - visual.opener[project-management]
+          - visual.slots
+          - visual.fillers
+          - visual.ties
+      - text: >-
+          Capabilities are wired only through a role. Each link from a capability that
+          fills a slot ends at a slot of the role pkit::work-tracking, not at
+          project-management, which is shown as the capability that plays that role now.
+          So a reader sees that another capability in the same role would keep every link.
+        relates:
+          - visual.fillers
+          - visual.ties
+          - visual.slots
+          - visual.opener[project-management]
+      - text: >-
+          The slots belong to the side that needs something. The three slots are opened
+          by the capability that plays pkit::work-tracking, and read as its parts, not as
+          things of their own.
+        relates:
+          - visual.slots
+          - visual.opener[project-management]
+      - text: >-
+          Filling runs one way, from the capability that fills to the slot it fills. Any
+          capability may fill a slot: one slot takes more than one filler, as fixers takes
+          both, and one capability fills more than one slot.
+        relates:
+          - visual.ties
+          - visual.fillers
+          - visual.slots
+      - text: >-
+          The status output is the evidence for what the diagram shows, not a second
+          point: the slot fixers of pkit::work-tracking with the same two capabilities
+          bound to it, as pkit reports them in project-kit.
+        relates:
+          - visual.slots[fixers]
+          - visual.fillers
+          - visual.evidence
+    goals:
+      - >-
+        A developer who has never used pkit can say how one capability gets what it
+        needs from another: the one that needs it opens a slot under its role, and any
+        other fills that slot, naming only the role.
+      - >-
+        They can tell a role from a capability at first sight. A role is a job, such as
+        tracking the work; a capability is a package they install, such as
+        project-management, which does that job now. Each label says which of the two it
+        names, and the role's job reads in plain words, not only as pkit's id for it.
+      - >-
+        They know what each slot asks for without knowing its name: doc-check, the
+        documents a change must update; fixers, which agent mends each kind of document
+        a merge left out of date; use-cases, the use cases to plan work from. The slot's
+        name stays, as the label pkit prints.
+      - >-
+        They can say what follows for their own project: they install only the
+        capabilities they need, and a capability can be swapped for another that plays
+        the same role without changing those connected to it.
+      - >-
+        Projected, the point reads at a glance while the speaker talks. On the PDF and
+        the web page, a reader can follow each link from the capability that fills to the
+        slot it fills, and find the same wiring in what pkit status shows.
+    reasons:
+      - aspect: structure
+        about: visual
+        text: >-
+          Four roles, each played now by one capability, as each capability's package.yaml
+          declares them: pkit::work-tracking, pkit::code-checks, pkit::documentation and
+          pkit::analysis. The page draws one of them. pkit::work-tracking, played by
+          project-management, opens four slots, and the page draws the three that living-docs
+          and software-analysis fill; the fourth, landing-checks, which software-engineering
+          fills, is left out. living-docs fills doc-check and fixers,
+          and software-analysis fills fixers and use-cases, as each capability's
+          package.yaml declares it and pkit status prints it in project-kit. So the content
+          is a network of fills, each from a capability to a slot, over two relations of
+          belonging: the capability is plugged into the role, and the slots belong to the
+          capability that plays it, which opens them. The person asked for that second
+          relation to show: "I would expect that here would be much clearer that
+          capability provided the slots". Of the design that showed it as containment, the
+          slots as rows of the capability's own body, the person said: "I think that this
+          is pure ux. I would not extend the capability box, I would instead add link to
+          the slot boxes". So the first relation stays a containment, the capability inside
+          the role's bay, and the second is drawn as a link: each slot a thing of its own,
+          tied to the capability that opens it, a parent and its children in a tree.
+          project-management also fills doc-check itself,
+          with its own mapping; the page leaves that fill out, since it is no meeting of two
+          capabilities, the page's point.
+        principle:
+          name: A graphic is objects in a structured space, contained in one another or linked by a connector
+          source: Yuri Engelhardt, The Language of Graphics
+      - aspect: form
+        about: visual
+        text: >-
+          The role is a bay on the left, its head naming its job in plain words and pkit's
+          name for it on the same row. The capability that plays it stands in the bay under
+          the head, as a block of the same shape as every other capability. Its slots hang
+          under it as a tree's children hang from their parent: each slot is a box of its
+          own, outlined, indented one large step, and tied to the block by a thin branch off
+          one spine that drops from the block's hexagon. So a slot reads as a thing of its
+          own, and the branch says whose it is, as the person asked: "I would not extend the
+          capability box, I would instead add link to the slot boxes". A tree read top
+          down, with its children indented under a line from their parent, is a form a
+          reader knows from a file browser or a contents page, so it needs no key. The
+          capabilities that fill slots stand in a column on the right, and each fill is a
+          thick arrow from one of them into a slot's right side, never into the block that
+          plays the role. The arrows point left, from the filler to the slot, as filling
+          runs, and stand apart from the branches by their weight and their heads: a branch
+          says a slot belongs to a capability, an arrow that a capability fills it. The path
+          starts where the eye enters, at the top left: the role, then the capability in it,
+          then down the spine to its slots, then the two capabilities on the right, whose
+          arrows lead the eye back to the slots, so they point along the path's last step.
+          Three variants of the page's form were drawn, and the person chose this one, the
+          first shown: "Great, the A is exactly what I wanted". The second set the block at
+          the bay's left and its three slots in a column at its right, each on a branch of
+          a bracket: the slots then stand between their capability and their fillers, so a
+          slot reads as much the fillers' as its opener's, and the slots' words broke onto
+          two lines. The third set the block over a row of three slots across the bay, the
+          fillers under it with their arrows rising: each slot took three lines, its
+          words two and its name a third, and the arrows climbed into the bay against the path, which runs down.
+          The earlier rounds' forms stay set aside. The slots as rows of the capability's
+          own body, with an opening cut into its right edge for each, answered the person's
+          "I would visually expect something like USB ports on PC but not literally", and
+          the person then asked for the link in place of the body, above. Nested frames for
+          each role spent the hues on kinds, a matrix shows neither which way filling runs
+          nor whose the slots are, and the starter's network cannot hold one part inside
+          another. So the page draws the bay, the slots and the blocks with project-kit's
+          component library, pkit-parts, from the shared roles and the starter's alone, and
+          the arrows and the terminal with the starter's. They came there from the pkit
+          deck, with the page, so the page is drawn as it was.
+        principle:
+          name: A closed outline reads as a thing, a shape inside another as a part of it, and a line between two as a relation; a form a reader knows needs no key; an arrow's direction is not the explanation's path
+          source: Colin Ware, Information Visualization, Perception for Design; Yuri Engelhardt, The Language of Graphics; Gerald Lohse et al., A Classification of Visual Representations; Julie Heiser and Barbara Tversky, Arrows in Comprehending and Producing Mechanical Diagrams
+      - aspect: form
+        about: visual.fillers
+        text: >-
+          Each of the three kinds is named by its own word at the start of its label:
+          role, capability, slot. The person said of an earlier round that a "reader will
+          be lost in it … isn't clear what is the capability, what slot and what role", so
+          each kind takes one word, one shape and one place: a role is the bay, a
+          capability a solid block with its hexagon, a slot an outlined box hanging from
+          the capability that opens it. The page keeps one name for each thing, slot and
+          never port. Every capability, whether it fills a slot or plays the role, is the
+          same block, as wide and as tall, its sign, its word and its name on one row, so a
+          reader learns it once and reads three of a kind; the one that plays the role
+          differs only in where it stands, in the bay, and in the branches that leave it.
+          The person also found that role: tracking the work and
+          pkit::work-tracking read as two things, so the role's job and pkit's name for it
+          stand on one row of the bay's head, as each slot's words and its name stand on
+          one row, plain words first and pkit's name at the row's right. pkit's name for a
+          role stands once on the page, since the status output under the bay names that
+          role and no other.
+        principle:
+          name: One design learned once, and a reader never left to wonder whether two looks mean the same thing
+          source: Edward Tufte, Envisioning Information, small multiples; Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+      - aspect: form
+        about: visual.ties
+        text: >-
+          The arrows run with rounded turns, and none crosses another or a branch. Each
+          filling block's two arrows leave it at a third and at two thirds of its height, so
+          the upper block's first arrow runs level into doc-check and the lower block's
+          last arrow level into use-cases, and the two arrows into fixers each turn twice
+          in the lane between, one from above and one from below, apart from each other
+          until they land. A rounded turn lets the eye follow a line as one path. Two
+          arrows end on fixers and two leave each block, so a reader sees both that a slot
+          takes more than one filler and that a capability fills more than one slot.
+        principle:
+          name: Crossings cost a reader the most, and fewer and smoother bends help
+          source: Helen Purchase, Which Aesthetic Has the Greatest Effect on Human Understanding?; Colin Ware, Information Visualization, good continuation
+      - aspect: form
+        about: visual.slots
+        text: >-
+          Each slot says what it asks for in plain words first, opened by the word slot, so
+          a reader who has never seen pkit knows what each is for, and meets the name pkit
+          prints after it, at the box's right, where its arrows land. The words are short
+          enough that every slot
+          holds one line in both languages: fixers reads which agent fixes each kind of doc, the
+          brief's words cut to what one line holds, and in Czech který agent opraví jaký
+          dokument, which once broke onto two lines as každý druh dokumentu; on this deck's
+          page, which names its document under its footer, the second line left the
+          terminal no room under the bay.
+        principle:
+          name: Words that cue what is essential, and nothing extraneous
+          source: Richard Mayer, Multimedia Learning, the signalling and coherence principles
+      - aspect: form
+        about: visual.plays
+        text: >-
+          Beside the block that plays the role, words say what the tree shows: the
+          capability plays the role whose bay it stands in, and opens the slots that hang
+          under it. The words stand on the block's row, at the bay's right, over the slots
+          they name, so a newcomer who does not yet read a shape inside another as its part,
+          or a branch as belonging, is told it once.
+        principle:
+          name: Words and picture together, each placed next to what it explains
+          source: Richard Mayer, Multimedia Learning, the multimedia and spatial contiguity principles
+      - aspect: form
+        about: visual.evidence
+        text: >-
+          The evidence is what pkit status printed in project-kit, cut by whole lines to
+          the slot fixers and the two capabilities bound to it, the bound lines hanging
+          under the slot's line as pkit prints them. The page holds three lines under the
+          bay, so the terminal opens on pkit's output rather than on the command, and a
+          comment on its first line names the command, as the install page's comments say
+          what its tree shows. It stands right under the bay whose slot it reports, so the
+          reader finds the drawing's two arrows into fixers in pkit's own words.
+        principle:
+          name: A headline asserts, and the body is its evidence
+          source: Michael Alley, The Craft of Scientific Presentations
+      - aspect: form
+        about: footer
+        text: >-
+          The limit of the page's claim is a fact of project-kit, that each of its 4 roles
+          has one capability so far, so a swap is designed and not yet shown. The page
+          states it in its footer, not on the deck's limit line, which the deck's other
+          pages take: the limit line stands a large step over the foot, and with it the
+          terminal under the bay would cover the bay's last slot. The document behind the
+          page, .pkit/decisions/core/COR-053-connection-points.md, stands under the footer in
+          the slide's documents line, the field the check reads, as every page of the deck
+          names its document there, so the path looks the same on every page.
+        principle:
+          name: Leave out what repeats; every mark earns its ink
+          source: Edward Tufte, The Visual Display of Quantitative Information
+      - aspect: hierarchy
+        about: visual
+        text: >-
+          Under the title and the lead, the capability that plays the role is seen first,
+          a solid block at the top left, where the eye enters, and the two that fill slots
+          read as the same kind, on the right. The spine leads the eye down from it to the
+          slots, the page's outlined boxes, where the arrows land. Among them the slot fixers
+          pops out, the one shape in the page's bright hue, with two arrows running into it.
+          The branches are thin and the arrows thick, so the links of belonging step back
+          behind the fills the page is about. The bay of the role and the terminal are quiet
+          grounds, and what it gives you and the source line come last. A capability's name
+          takes the strong type over the slots' words, and inside each label the word for
+          what it names stays regular, so the names read first.
+        principle:
+          name: A mark that differs in one feature pops out; emphasise by de-emphasising what competes
+          source: Colin Ware, Information Visualization, Perception for Design; Adam Wathan and Steve Schoger, Refactoring UI
+      - aspect: type
+        about: visual
+        text: >-
+          The page takes the brand's projector type, read from across a room: the body at
+          22 px, the code a pixel under it, the lead at 28. pkit's names, a slot's and the
+          role's, are set in the code type, as pkit prints them, so the terminal's words
+          look like the drawing's. A role's job and a slot's words are set in the body
+          type, as the plain words they are. A capability's name is set in the strong type,
+          the one bold level under the lead, and the head of what it gives you takes it
+          too. The document's path under the footer takes the code type, as a path the
+          slide names does.
+        principle:
+          name: Texts of one kind share face, size and weight, and texts of different kinds differ clearly
+          source: Robert Bringhurst, The Elements of Typographic Style; Robin Williams, The Non-Designer's Design Book
+      - aspect: colour
+        about: visual
+        text: >-
+          The page's diagram has one bright hue, and it marks the proof. What it gives you,
+          beside the evidence under the diagram, is the deck's callout of the kind info, a
+          pale blue tint with a brighter blue bar and a disc and an i, the blue a reader knows
+          for a note, as the person asked: "I would pick more standard color for the info
+          boxes." It reads as a note on what the page leaves the reader with, set apart as
+          every note in the deck is, and apart from the capabilities, whose blocks are solid
+          in the same family's deep colour and carry a hexagon. The slot fixers takes the
+          notation's proof, its box's fill, its outline and its name in green, and so
+          does the slot's name in the line pkit prints for it, so the eye joins the drawing
+          to its evidence. Each capability keeps the colour family and the sign the
+          notation gives its concept, as it does wherever the project draws one: its block
+          takes the family's text colour, deep blue in light and pale blue in dark, and its
+          first row's words and its hexagon the family's fill, the pair the brand keeps
+          legible, turned over. So a block stays the darkest shape in light and the
+          lightest in dark, and its hue stays deep and quiet beside the green. The notation
+          gives a capability the blue family, on the brand's cool side with its indigo, so
+          the blocks and the page read as one scheme. A plain slot lies on the page's
+          ground, which stands off the bay's surface, inside an outline in the secondary text,
+          which holds 3:1 against the bay, so each slot reads as a thing set on the bay;
+          its words and its name take the primary text, and the word slot the secondary.
+          The spine, the branches and the arrows take the secondary text too, so they step
+          back behind the blocks. The proof
+          is told without its colour by the word fixers in both places, by the two arrows
+          that land on it, and by the notation's sign for proof, a tick, which stands
+          before the slot's name in its box as it stands before the slot's line in
+          pkit's output, so pkit's printed name stays whole. So the two places still meet
+          where the colours are the reader's. A capability is told without its colour by
+          its hexagon and the word capability.
+        principle:
+          name: Colour used sparingly draws attention, and never the only signal; the same meaning looks the same everywhere
+          source: Cole Nussbaumer Knaflic, Storytelling with Data; W3C, WCAG 2, success criteria 1.4.1 and 1.4.11; Jakob Nielsen, 10 Usability Heuristics, consistency and standards
+      - aspect: space
+        about: visual
+        text: >-
+          The bay holds its capability and its slots by its ground and by space: the brand's
+          second step in, and the slots stand the smallest step under the block and apart
+          from one another, so they read as one column of children, held closer than
+          anything else on the page holds two parts. Every block and every slot holds its
+          one line with the smallest step over and under it, so all of them are as tall,
+          and the page fits under a lead of two lines. The spine drops from the
+          middle of the block's hexagon, and each slot stands the large step right of it,
+          the length of its branch, so the indent is the tree's own and every slot starts on
+          one edge. The slots end on the bay's right, the second step in, where the arrows
+          arrive. pkit's names end on one edge, the third step in from the slots' right: the
+          role's name at the bay's head, the slots' names in their boxes, and between them
+          the words beside the block, so the column of pkit's names and the words that
+          explain them read as one. The terminal and what it gives you stand as one row
+          under the diagram: both start the third step under the lower of the bay and the
+          filling blocks, so their tops stand on one line, and what it gives you takes the
+          terminal's height, its lines in its middle, so their feet stand on one line too.
+          What it gives you holds two lines, what to do with a role, swap and install only
+          what you need, so the terminal's three lines set the row's height and the page
+          keeps the room for its document's line; the third line, that pkit validate checks
+          the wiring, went, since no goal of the page asks for it. The terminal so stands further under the bay than
+          anything inside the bay stands apart, and reads as the bay's report and not as
+          one more slot. Each once started the third step under its own column and the two
+          ended together, so their tops missed by 17.5 px; the reading after the
+          nineteenth round found it under RS-GRAPHIC-002, and the person asked that their
+          tops line up. The bay takes three
+          fifths of the width and every block a little
+          over a third, so the block that plays the role is as wide as the fillers' and the
+          lane between the bay and the fillers holds the arrows' turns. The filling blocks
+          stand so that each arrow that can run level does. What it gives you keeps the
+          lines spaced as every callout's. The bay takes an edge, as the deck's
+          cards do: the brand's line at its thin width, since
+          a projector washes the surface out, and the edge keeps the bay's outline there,
+          while it stays far fainter than the slots' 3:1 outlines, so it does not vie with
+          the slots it holds.
+        principle:
+          name: Space inside a group smaller than between groups, and few alignment edges shared across the page
+          source: Robin Williams, The Non-Designer's Design Book; Josef Müller-Brockmann, Grid Systems in Graphic Design
   pm:
     relations:
       - text: >-
@@ -235,12 +575,14 @@ pages:
         text: >-
           Under the title and the lead, the person's two steps mark the ends the page's
           point is about. They are the only cards tinted in a hue, with a bar of the hue's
-          line along their left side and the ring of the notation's concept `yours` at the
-          end of their head, and their text in the hue's dark text, so they stand apart from
+          line on their left edge, following its corners from top to bottom, drawn by the
+          bar of project-kit's component library, pkit-parts, as both decks draw every side bar, and the ring of the notation's concept
+          `yours` at the end of their head, and their text in the hue's dark text, so they stand apart from
           the agents' cards, which lie on the brand's plain panel with its thin outline. The
           label `You` carries the same difference in words. The heads of all cards stand in
-          the strong type and the arrows are thin, so the flow leads the eye without
-          competing.
+          the strong type, and every arrow takes the connector's one thick line, a line
+          drawn on its own, so the arrows carry the flow and no card but the person's two
+          is marked above the rest.
         principle:
           name: Emphasise by de-emphasising what competes
           source: Adam Wathan and Steve Schoger, Refactoring UI
@@ -351,7 +693,7 @@ pages:
         about: visual
         text: >-
           The cards share one rank, as the content has one: the heads in the strong type,
-          the arrows thin, one fill and one width. The card of the conventions is taller
+          every arrow the connector's one thick line, one fill and one width. The card of the conventions is taller
           than the others, since it holds two sentences, what the reader writes and what
           happens without it, where each other card holds a short question or a phrase; its
           size sets the reader's input a little apart, where the explanation starts, and no
