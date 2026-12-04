@@ -6,6 +6,8 @@ date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+*Partially superseded by [software-engineering:DEC-009-structure-lines-block].*
+
 **In plain terms:** the software-engineer reads before it writes, designs before it codes, weighs what a change can break, names its judgement calls and checks its work. How code is shaped stays on the pages of good practice, where the general page becomes a checklist of well-known principles, each an advisory line entering on its standing: because it is widely established, with no evidence asked.
 
 Say a builder adds a CSV export to a Python tool. It reads the JSON exporter first and reuses its file helper. Its short design puts the new module beside the JSON one, behind the interface the command already calls. The exporters there subclass a base exporter where the page's advisory line would compose small parts, so the builder follows the codebase and names the clash in its hand-off.

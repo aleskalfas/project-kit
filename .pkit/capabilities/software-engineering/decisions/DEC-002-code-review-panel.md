@@ -6,6 +6,8 @@ date: 2026-08-19
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+*Partially superseded by [software-engineering:DEC-009-structure-lines-block].*
+
 > Ship a **code-review panel** from the `software-engineering` capability — a generalist **`code-reviewer`** (the headline: a general "review this PR"), plus **`security-reviewer`** and **`docs-reviewer`** — registered through the reviewer-contribution socket ([project-management:DEC-032]) so it gates code-carrying PRs through the *existing* binary all-must-approve gate ([project-management:DEC-028]). This closes bug #715: today the merge gate assesses conventions but nothing reviews the code. Each agent **blocks only on objective failures of the change** (softer findings, and defects the change merely sits beside, are advisory comments), and the panel lives in `software-engineering` to share one knowledge base with the producer. Wherever `docs-reviewer` reviews a change, it also checks the answers the change wrote, its revisits of the targets of a link included ([COR-050] points 3 and 16). The gate *mechanics* this relies on — activation on code-carrying diffs, a per-reviewer override, and an honest gate summary — are **pm-owned companion decisions** cited here, not decided here.
 
 ## Context
