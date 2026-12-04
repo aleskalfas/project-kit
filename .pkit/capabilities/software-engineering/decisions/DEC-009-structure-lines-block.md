@@ -6,6 +6,8 @@ date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+*Partially superseded by [software-engineering:DEC-010-design-before-code] and [software-engineering:DEC-011-comments-that-restate-block].* DEC-010 overturns point 2's "A line enters as blocking only on evidence" and its "A finding on a structural `[block]` line that names no job or copy is advisory", for the line of its point 7, whose block names the building block and the modules that call it, or the dependency. DEC-011 overturns point 2's "The page's other lines keep their marks", for the comment line of its point 1, which becomes `[block]` under point 2's own test.
+
 **In plain terms:** badly organised code builds up one change at a time. So the floor's tools refuse duplicated code, a reviewer blocks on a structural line only where it names what it sees, and new work never goes into code that already does several jobs. Say a module loads orders and prints reports, and a change adds a CSV export to it. The reviewer names the export as new work in a module doing two jobs, and the export moves into a module of its own. A fix to the loading code there passes. Where the builder holds that the module does one job, it says why, and the person decides.
 
 ## Context
