@@ -297,7 +297,7 @@ def test_a_site_of_one_page_and_one_of_three_pass_the_check_under_neutral(locati
     ]
     assert sorted(found) == [
         ("fact", "picture-role-unvalued", f"visual/libraries/{name}/", "picture.logo")
-        for name in (f"neutral/{built}", "test-brand/1.1.0")
+        for name in (f"standard/brand/{built}", "test-brand/brand/1.1.0")
     ]
     assert {
         (level, finding.file, finding.where)
@@ -431,7 +431,7 @@ def sized_location(root: Path, devices: tuple[str, ...] = ("desktop", "phone")) 
     """The site location with the test brand that gives sizes, its phone giving no site's
     width, and a site `wide` in it, the portal drawn on `devices`."""
     site_location(root)
-    narrowing_nothing(root / "visual" / "libraries" / "test-brand" / "1.1.0")
+    narrowing_nothing(root / "visual" / "libraries" / "test-brand/brand" / "1.1.0")
     portal = pl.read_piece(root, "visual", "portal")
     write_piece(
         root,

@@ -465,6 +465,7 @@ def _brand(
             fonts=root / location / "fonts",
             root=root,
             locked=folders,
+            name=declaration.brand,
         )
     except tokens.TokenError as exc:
         raise CodeRefused(

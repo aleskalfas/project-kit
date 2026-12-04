@@ -11,12 +11,14 @@ versions and its record, and the history that says when a release could be made
   `releases/<library>/<version>/`. Its release adds the place, and nothing later
   renames, removes or changes a file of it.
 - **The library's record,** `releases/<library>/releases.yaml`, a file of the format
-  `libraries` that holds the one library: `source: {kind: shipped}`, and each released
-  version as the location's list keeps one, `{released: true, hash: <fingerprint>}`
-  (DEC-003 point 4). So the command that brings the library in copies the entry as it
-  is. The hash is the fingerprint, form 1, over every file of the released place, the
-  `library.yaml` that names the release it needs included (`entry_of`). A library with
-  no released version has no record.
+  `libraries` that holds the one library: the place it lies at in a project's library
+  folder, under `standard` (`place`, DEC-084 point 2), written once, at its first release,
+  from its kind (`first_place`); `source: {kind: shipped}`; and each released version as
+  the location's list keeps one, `{released: true, hash: <fingerprint>}` (DEC-003 point
+  4). So the command that brings the library in copies the entry as it is. The hash is
+  the fingerprint, form 1, over every file of the released place, the `library.yaml` that
+  names the release it needs included (`entry_of`). A library with no released version
+  has no record.
 
 The released places and the record lie outside the place of the version being built, and
 each library's apart from every other's, under its own name. So a release touches no file
@@ -70,7 +72,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from _lib import fingerprint, location, records
+from _lib import fingerprint, location, places, records
 from _lib.files import FORMAT, Change, schema_of
 from _lib.libraries import (
     SHIPPED_LIBRARIES,
@@ -194,12 +196,11 @@ class Shipped:
         return read_library(self.built)
 
     @cached_property
-    def released(self) -> tuple[Released, ...]:
-        """Each released version the record lists, the newest first; none where it has no
-        record. Raises ShippedError where the record cannot be read as the record of this
-        library's released versions."""
+    def _entry(self) -> Mapping[str, Any] | None:
+        """The library's entry in its record, or None where it has no record. Raises
+        ShippedError where the record cannot be read as the record of this library."""
         if not self.record.is_file():
-            return ()
+            return None
         shown = self.record.relative_to(self.folder).as_posix()
         try:
             data = records.read(self.record, "libraries")
@@ -209,7 +210,48 @@ class Shipped:
         if not isinstance(libraries, Mapping) or list(libraries) != [self.name]:
             raise ShippedError(f"{shown} does not hold `{self.name}` alone under `libraries`")
         library = libraries[self.name]
-        source = library.get("source") if isinstance(library, Mapping) else None
+        if not isinstance(library, Mapping):
+            raise ShippedError(f"{shown} gives `{self.name}` no entry")
+        return library
+
+    @cached_property
+    def place(self) -> places.Place | None:
+        """The place it lies at in a project's library folder, under `standard`, as its record
+        names it (DEC-084 point 2); None where it has no record yet, or a record that names
+        none, an optional field, so the place its first release names holds
+        (`project_place`). Raises ShippedError where the record cannot be read, or names a
+        place not under `standard`."""
+        library = self._entry
+        if library is None or "place" not in library:
+            return None
+        place = places.Place.parse(library.get("place"))
+        if place is None or place.owners != (places.STANDARD,):
+            shown = self.record.relative_to(self.folder).as_posix()
+            raise ShippedError(
+                f"{shown} names a place of `{self.name}` that is not under "
+                f"`{places.STANDARD}`, such as `{places.STANDARD}/{places.PARTS}`"
+            )
+        return place
+
+    def project_place(self) -> places.Place:
+        """The place a copy of it lies at in a project's library folder: the one its record
+        names, or, where it names none, as with no release yet, the one its first release
+        names (`first_place`).
+        Raises ShippedError where the record cannot be read, and LibraryError where the
+        version being built cannot."""
+        named = self.place
+        return named if named is not None else first_place(self.name, self.being_built().kind)
+
+    @cached_property
+    def released(self) -> tuple[Released, ...]:
+        """Each released version the record lists, the newest first; none where it has no
+        record. Raises ShippedError where the record cannot be read as the record of this
+        library's released versions."""
+        library = self._entry
+        if library is None:
+            return ()
+        shown = self.record.relative_to(self.folder).as_posix()
+        source = library.get("source")
         if source != {"kind": "shipped"}:
             raise ShippedError(f"{shown} does not name `{self.name}`'s source `shipped`")
         versions = library.get("versions")
@@ -257,11 +299,12 @@ class Shipped:
         return [each[len(rel) + 1 :] for each in location.files(self.folder, rel)]
 
     def problems(self) -> list[str]:
-        """What does not match the layout: a record that cannot be read, a version it lists
-        whose place is missing, a place it does not list, and a file beside them that is
-        neither."""
+        """What does not match the layout: a record that cannot be read, or names a place
+        not under `standard`, a version it lists whose place is missing, a place it does not
+        list, and a file beside them that is neither."""
         try:
             listed = {str(each.version) for each in self.released}
+            _ = self.place
         except ShippedError as exc:
             return [str(exc)]
         found = []
@@ -298,6 +341,12 @@ def strays(folder: Path = SHIPPED) -> list[str]:
         f"beside its library's version being built"
         for name in sorted(named - shipped)
     ]
+
+
+def first_place(name: str, kind: str) -> places.Place:
+    """The place the first release of the shipped library `name`, of `kind`, names in its
+    record: under `standard`, at the word of its kind (DEC-084 point 2)."""
+    return places.Place((places.STANDARD,), places.word_of(kind, name))
 
 
 def place_of(folder: Path, name: str, version: Version) -> Path:
@@ -398,10 +447,17 @@ def plan_release(library: Shipped, built: Library, needs: str) -> Release:
             shown = library.record.relative_to(library.folder).as_posix()
             raise ShippedError(f"{shown} cannot take {name}@{version} as text: {exc}") from exc
     else:
+        place = first_place(name, built.kind)
         whole = {
             "pkit_schema": schema_of("libraries"),
             "schema_version": FORMAT,
-            "libraries": {name: {"source": {"kind": "shipped"}, "versions": {str(version): entry}}},
+            "libraries": {
+                name: {
+                    "place": str(place),
+                    "source": {"kind": "shipped"},
+                    "versions": {str(version): entry},
+                }
+            },
         }
         text = records.text(whole, RECORD_HEADER)
     return Release(library, version, sources, entry, text)

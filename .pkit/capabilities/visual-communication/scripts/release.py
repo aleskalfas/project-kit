@@ -89,6 +89,7 @@ from _lib import (
     full_read,
     libraries,
     location,
+    places,
     records,
     shipped,
 )
@@ -251,6 +252,8 @@ def _release_own(root: Path, name: str) -> int:
             f"`{location.DEFAULT}/` holds none"
         )
     held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
     try:
         listed = held.listed
     except libraries.LibraryError as exc:
@@ -292,7 +295,7 @@ def _release_own(root: Path, name: str) -> int:
         raise ReleaseRefused(
             f"{label}, the newest version the library folder holds, is released already, and "
             f"a released version never changes: put the next version in a folder of its "
-            f"own, `{held.location}/{libraries.FOLDER}/{name}/<version>/`, and list it "
+            f"own at its library's place, `{held.where(name, '<version>')}/`, and list it "
             f"`released: false`"
         )
     lies = held.folders[name][version].relative_to(root).as_posix()
@@ -562,8 +565,15 @@ def _work_location(
     listed: dict[str, dict[str, object]] = {}
     shown: dict[str, tuple[str, str]] = {}
 
+    placed: dict[str, places.Place] = {}
+    for library in every:
+        try:
+            placed[library.name] = library.project_place()
+        except (shipped.ShippedError, libraries.LibraryError) as exc:
+            raise ReleaseRefused(f"the place of `{library.name}`: {exc}") from exc
+
     def hold(name: str, version: libraries.Version, sources: Mapping[str, Path | bytes]) -> None:
-        target = folder / name / str(version)
+        target = work / places.version_path(WORK, placed[name], version)
         for rel, source in sources.items():
             copy = target / rel
             copy.parent.mkdir(parents=True, exist_ok=True)
@@ -585,7 +595,7 @@ def _work_location(
             assert isinstance(versions, dict)
             versions[str(each.version)] = dict(each.entry)
             shown[each.label] = (
-                f"{WORK}/{libraries.FOLDER}/{each.name}/{each.version}",
+                places.version_path(WORK, placed[each.name], each.version),
                 each.place.relative_to(root).as_posix(),
             )
     hold(planned.library.name, planned.version, planned.files)
@@ -593,7 +603,7 @@ def _work_location(
     assert isinstance(versions, dict)
     versions[str(planned.version)] = {"released": False}
     shown[f"{planned.library.name}@{planned.version}"] = (
-        f"{WORK}/{libraries.FOLDER}/{planned.library.name}/{planned.version}",
+        places.version_path(WORK, placed[planned.library.name], planned.version),
         planned.library.built.relative_to(root).as_posix(),
     )
     record = {

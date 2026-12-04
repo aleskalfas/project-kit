@@ -60,6 +60,7 @@ from tests.visual_communication_project import (
     TEST_PICTURES,
     bound,
     built_as_released,
+    kind_in,
     project,
     write,
     yaml_text,
@@ -259,12 +260,15 @@ class Copied:
 
 def location_of(tmp: Path, versions: Sequence[Copied], kind: str) -> Any:
     """The library versions of a project's location that holds `versions`, each copied
-    whole, and lists them with the source `kind`."""
+    whole at the place the capability's first release of it names, and lists them with the
+    source `kind`."""
     root = project(tmp)
     folder = root / LOCATION / libraries.FOLDER
     entries: dict[str, Any] = {}
     for each in versions:
-        target = folder / each.name / str(each.version)
+        target = (
+            folder / str(shipped.first_place(each.name, kind_in(each.source))) / str(each.version)
+        )
         for path in each.files:
             copy = target / path.relative_to(each.source)
             copy.parent.mkdir(parents=True, exist_ok=True)
@@ -639,7 +643,10 @@ def rewrite_entry(folder: Path, name: str, version: Any) -> None:
     if record.is_file():
         data = reading.read_yaml(record)
     else:
-        library = {"source": {"kind": "shipped"}, "versions": {}}
+        # The first release writes the library's place, at the word of its kind.
+        kind = libraries.read_library(shipped.place_of(folder, name, version)).kind
+        place = str(shipped.first_place(name, kind))
+        library = {"place": place, "source": {"kind": "shipped"}, "versions": {}}
         data = bound("libraries", libraries={name: library})
     data["libraries"][name]["versions"][str(version)] = shipped.entry_of(folder, name, version)
     write(record, yaml_text(data))
@@ -672,7 +679,11 @@ def test_a_released_version_as_its_record_keeps_it_passes(tmp_path: Path) -> Non
     assert (str(released.version), released.place) == ("1.0.0", place(folder))
     assert library.newest_of_majors() == {1: released}
     assert reading.read_yaml(library.record)["libraries"] == {
-        "foundations": {"source": {"kind": "shipped"}, "versions": {"1.0.0": released.entry}}
+        "foundations": {
+            "place": "standard/foundations",
+            "source": {"kind": "shipped"},
+            "versions": {"1.0.0": released.entry},
+        }
     }
     assert released_outcome(tmp_path / "1", folder) == Outcome()
     assert together_outcome(tmp_path / "2", folder) == Outcome()
@@ -718,8 +729,9 @@ def test_a_released_file_its_schema_refuses_fails(tmp_path: Path) -> None:
     [failure] = released_outcome(tmp_path, folder).failures
 
     assert failure.startswith(
-        "`schema-refused` (attention) at visual/libraries/foundations/1.0.0/library.yaml in "
-        "foundations@1.0.0: the schema `library` refuses it at /: Additional properties"
+        "`schema-refused` (attention) at "
+        "visual/libraries/standard/foundations/1.0.0/library.yaml in foundations@1.0.0: "
+        "the schema `library` refuses it at /: Additional properties"
     )
 
 
@@ -770,7 +782,7 @@ def test_a_picture_file_the_engine_does_not_read_fails_released_or_being_built(
     picture.parent.mkdir()
     shutil.copyfile(TEST_PICTURES / "deep.png", picture)
     said = (
-        "at visual/libraries/foundations/1.0.0/pictures/deep.png in foundations@1.0.0: "
+        "at visual/libraries/standard/foundations/1.0.0/pictures/deep.png in foundations@1.0.0: "
         "`deep.png` is a PNG of 16 bits for each sample, which the capability does not read"
     )
 

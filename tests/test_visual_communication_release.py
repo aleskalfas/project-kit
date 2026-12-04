@@ -129,7 +129,7 @@ def own_project(tmp: Path, listed: str = OWN_LIST) -> Path:
 def parts_version(root: Path, version: str, **components: Any) -> Path:
     """A version of `parts` in the library folder, built on the foundations 1, holding
     `components`, by name."""
-    folder = root / "visual" / "libraries" / "parts" / version
+    folder = root / "visual" / "libraries" / "ours/parts" / version
     library = bound(
         "library",
         name="parts",
@@ -162,7 +162,7 @@ def installed() -> str:
 
 def test_a_version_of_the_projects_own_library_is_released(tmp_path: Path) -> None:
     root = own_project(tmp_path)
-    folder = root / "visual" / "libraries" / "parts" / "1.0.0"
+    folder = root / "visual" / "libraries" / "ours/parts" / "1.0.0"
     library_before = (folder / "library.yaml").read_text(encoding="utf-8")
 
     done = own(root, "parts")
@@ -171,7 +171,8 @@ def test_a_version_of_the_projects_own_library_is_released(tmp_path: Path) -> No
     assert done.stdout.splitlines() == [
         "checked parts@1.0.0 on foundations@1.0.0: no finding fails",
         "parts@1.0.0 is the library's first release, so it is compared with none",
-        f"wrote the release it needs, {installed()}, in visual/libraries/parts/1.0.0/library.yaml",
+        f"wrote the release it needs, {installed()}, in "
+        "visual/libraries/ours/parts/1.0.0/library.yaml",
         f"listed parts@1.0.0 released in {LIST}, with its hash",
     ]
     assert (folder / "library.yaml").read_text(encoding="utf-8") == library_before.replace(
@@ -189,7 +190,7 @@ def test_a_version_of_the_projects_own_library_is_released(tmp_path: Path) -> No
 def test_the_hash_covers_the_release_the_version_needs(tmp_path: Path) -> None:
     root = own_project(tmp_path)
     assert own(root, "parts").returncode == 0
-    path = root / "visual" / "libraries" / "parts" / "1.0.0" / "library.yaml"
+    path = root / "visual" / "libraries" / "ours/parts" / "1.0.0" / "library.yaml"
     path.write_text(
         path.read_text(encoding="utf-8").replace(
             f"needs-release: {installed()}", "needs-release: 0.0.1"
@@ -262,7 +263,7 @@ def test_a_break_of_a_stable_component_in_a_minor_is_refused_and_released_in_a_m
     ]
     assert files_under(root / "visual") == before
 
-    parts = root / "visual" / "libraries" / "parts"
+    parts = root / "visual" / "libraries" / "ours/parts"
     shutil.move(parts / "1.1.0", parts / "2.0.0")
     set_fields(parts / "2.0.0" / "library.yaml", version="2.0.0")
     (root / LIST).write_text(
@@ -279,7 +280,7 @@ def test_a_break_of_a_stable_component_in_a_minor_is_refused_and_released_in_a_m
 def test_a_component_no_piece_places_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
     root = own_project(tmp_path)
     write(
-        root / "visual" / "libraries" / "parts" / "1.0.0" / "components" / "unfinished.yaml",
+        root / "visual" / "libraries" / "ours/parts" / "1.0.0" / "components" / "unfinished.yaml",
         yaml_text(UNFINISHED),
     )
     before = files_under(root / "visual")
@@ -290,7 +291,7 @@ def test_a_component_no_piece_places_that_cannot_be_read_is_refused(tmp_path: Pa
     assert done.stderr.splitlines() == [
         "error: parts@1.0.0 is not released: 1 finding that fails where it is read in full, "
         "each to mend in the version first:",
-        "  visual/libraries/parts/1.0.0/components/unfinished.yaml#parts.box.width "
+        "  visual/libraries/ours/parts/1.0.0/components/unfinished.yaml#parts.box.width "
         "[formula-unreadable] (fails): parts/unfinished: "
         "the formula `=:width +` ends too early",
     ]
@@ -303,7 +304,7 @@ def test_each_picture_file_the_version_holds_is_read_and_one_refused_refuses_the
     """Each file of its `pictures/` under a bare name, whether or not anything names it, as
     the engine reads it (DEC-014 point 1, DEC-025 point 9). A file of another name is none."""
     root = own_project(tmp_path)
-    folder = root / "visual" / "libraries" / "parts" / "1.0.0" / "pictures"
+    folder = root / "visual" / "libraries" / "ours/parts" / "1.0.0" / "pictures"
     folder.mkdir()
     for name, source in (
         ("mark.png", "palette.png"),
@@ -321,7 +322,7 @@ def test_each_picture_file_the_version_holds_is_read_and_one_refused_refuses_the
     assert done.stderr.splitlines() == [
         "error: parts@1.0.0 is not released: 1 finding that fails where it is read in full, "
         "each to mend in the version first:",
-        "  visual/libraries/parts/1.0.0/pictures/deep.png [picture-encoding] (fails): "
+        "  visual/libraries/ours/parts/1.0.0/pictures/deep.png [picture-encoding] (fails): "
         "`deep.png` is a PNG of 16 bits for each sample, which the capability does not read "
         "— save it at 8 bits for each sample, not interlaced",
     ]

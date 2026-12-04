@@ -59,7 +59,7 @@ POSTER = FIXTURES / "poster"
 #: The test brand that gives sizes, built on the foundations being built: the project's own
 #: brand, as the project holds it before it adds the poster.
 SIZED_BRAND = FIXTURES / "libraries" / "test-brand" / "1.1.0"
-BRAND = "visual/libraries/test-brand/1.1.0"
+BRAND = "visual/libraries/test-brand/brand/1.1.0"
 PIECE = "conference"
 PIECE_FOLDER = f"visual/pieces/{PIECE}"
 #: Where the capability keeps what a render and an export make, local to the clone.
@@ -235,5 +235,5 @@ def test_what_the_project_adds_and_makes_lies_in_its_own_folders(tmp_path: Path)
         if not path.is_relative_to(location) and not path.is_relative_to(own) and path not in synced
     ] == []
     shipped = taken("foundations", being_built=True)
-    held = location / "libraries" / "foundations" / shipped.version
+    held = location / "libraries" / "standard" / "foundations" / shipped.version
     assert contents(held) == contents(shipped.folder)

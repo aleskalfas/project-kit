@@ -163,7 +163,10 @@ def _export(
             f"run {copies.take_up_command(name)} to take it up again as a new draft"
         )
     _refuse_a_lock_that_differs(piece)
-    project = rendering.exportable(piece, libraries.Held(root, where.path))
+    held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
+    project = rendering.exportable(piece, held)
     planned = exports.plan(
         project,
         use_stale=use_stale,
