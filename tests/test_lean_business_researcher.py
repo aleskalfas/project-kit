@@ -214,4 +214,6 @@ def test_the_deny_binds_on_no_other_subject(
     decide_mod: ModuleType, model: dict[str, Any], catalog: dict[str, Any], command: str
 ) -> None:
     decision, reason = _decided(decide_mod, model, catalog, command, "agent:lean-coach")
-    assert PRIVILEGE not in reason, (decision, reason)
+    # An allow's reason lists every privilege the command matches, this one
+    # included, so only a deny that names it would show it binding here.
+    assert not (decision == "deny" and PRIVILEGE in reason), (decision, reason)
