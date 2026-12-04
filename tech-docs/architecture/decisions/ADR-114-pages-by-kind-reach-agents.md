@@ -59,7 +59,8 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 - **A page with `covers` and no kind,** a language's page, binds on the files its patterns match.
 - **A page with a kind** binds on the files the declaration gives that kind, and where it also has `covers`, only on those its own patterns match too. So a language's page for a kind binds on its language's files among its kind's (DEC-010 point 4).
 - **So code of no declared kind** is bound by the pages written for no kind alone, and a file two kinds cover is bound by both kinds' pages.
-- **A language's page written before `covers`** has neither field, so it is read as a page with neither: it binds on every file, at the third place beside the general page, as ADR-113 read it before. Its lines speak to its language alone, so on other files they find nothing to bind; what it loses is its place over the general page, and a clash between the two is settled as between peers. The answer reports such a page as information, naming its capability as older than `covers` and the fix, upgrading it (point 6). An entry with neither field whose id is not software-engineering's is such a page.
+- **A language's page written before `covers`** has neither field, so it is read as a page with neither: it binds on every file, at the third place beside the general page, as ADR-113 read it before. Its lines speak to its language alone, so on other files they find nothing to bind; what it loses is its place over the general page, and a clash between the two is settled as between peers. The answer reports such a page as information, naming its capability as older than `covers` and the fix, upgrading it (point 6).
+- **Such a page is told by its origin,** which the backbone's resolution gives each entry of the point: an entry with neither field that a capability contributes. The general page, from software-engineering's default, is none, and nor is a page the project lists in its own file for the point, whose origin is the project's. The project's page binds as its fields say, as a shipped page with the same fields would (ADR-113 point 1), and the answer reports nothing of it.
 - **The answer matches the patterns,** not the agent: an agent gives the answer its files and takes, for each, the pages that bind on it.
 
 ### 5. A page's place in the order follows from what it is written for
@@ -118,7 +119,7 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 
 - **ADR-113 is overturned in part.** Its points 2 and 3 are named in `overturns`. Its top line then reads *Partially superseded by ADR-114*, with one sentence saying that pages for kinds of software reach the agents through one answer joining the point of pages with the project's point of kinds, that a fixed order of the kinds of page decides which holds, that points 2 and 3 are overturned, and that points 1, 4 and 5 stand. Its points stay as they stood.
 - **ADR-113 point 1 is refined in place,** with a pointer `(refinement per ADR-114)`, in its first two bullets:
-  - its first bullet's second sentence reads: *Its companion schema gives each entry an `id`, the name of the capability that ships the page for a page written for no kind and the capability's name and the kind's for a page written for one, a `page`, the page's path in the repository, and optionally a `kind` and `covers`.*
+  - its first bullet's second sentence is replaced by two: *Its companion schema gives each entry an `id`, a `page`, the page's path in the repository, and optionally a `kind` and `covers`. A page's `id` is the name of the capability that ships it, and for a page written for a kind, `<capability>.<kind>`.*
   - its second bullet's first two sentences read: *software-engineering's pages are the default, its general page and a page for each kind of software, taking part always. A language's capability adds its page and its pages for kinds as a contribution.* Its third sentence reads *Each gives its entries as values, never through a command, so what the point lists depends on the tree's files alone.*
 - **ADR-113's opening words that repeat point 1 are refined to match,** and no others:
   - in its plain-terms summary, *its own page is the point's default, and each language's capability adds its page to it* reads *its own pages are the point's default, and each language's capability adds its pages to it*;
@@ -131,7 +132,7 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
   - a file naming a kind not on the list fails validation and leaves the answer unresolved;
   - a contribution to the point of kinds leaves the answer unresolved;
   - a page whose kind is not on the list is set aside, as information;
-  - a contribution with neither `kind` nor `covers` binds on every file at the third place, reported as information;
+  - a contribution with neither `kind` nor `covers` binds on every file at the third place, reported as information, and an entry of the project's file with neither binds the same way, unreported;
   - a language's page for a kind binds on its language's files among its kind's, and the places follow point 5;
   - the list and the default's pages for kinds are in step.
 - **Changesets:** software-engineering declares a `minor` change, and a language's capability a `minor` change for its `covers` and its pages for kinds.
