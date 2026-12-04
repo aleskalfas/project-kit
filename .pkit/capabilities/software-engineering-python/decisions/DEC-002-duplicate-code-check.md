@@ -6,26 +6,26 @@ date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** `software-engineering-python` finds duplicated code with a script of its own, which reads Python's syntax tree as its counter does. Two pieces of code are copies where they are the same once layout, comments and docstrings are set aside, even where the copy renamed its local variables. It counts a run of eight statements or more, and a function copied whole from two statements in its body. It reports each block of code alike other code, and the floor's check tells the copy a change wrote from the code it copied, from where each block's lines came. Say a change copies a block of twelve statements from `orders.py` into `report.py`. The check fails on one finding, on the first line of the copy in `report.py`, naming the lines in `orders.py` it matches. `orders.py` carries no finding, since the change did not write it. Copies already in the code before the change are reported as held, and fail nothing while a change writes nothing into them.
+**In plain terms:** `software-engineering-python` finds duplicated code with a script of its own, which reads Python's syntax tree as its counter does. Two pieces of code are copies where they are the same once layout, comments and docstrings are set aside, even where the copy renamed its local variables. It counts a run of eight statements or more, and a function copied whole from two statements in its body. It reports each block of code alike other code, and the floor's check tells the copy a change wrote from the code it copied, from where each block's lines came. Say a change copies twelve statements from `orders.py` into `report.py`. The check fails on one finding, on the first line of the copy in `report.py`, naming the lines in `orders.py` it matches. `orders.py` carries no finding, since the change did not write it. Copies already in the code before the change are reported as held, and fail nothing while a change writes nothing into them.
 
 ## Context
 
-[software-engineering:DEC-009-structure-lines-block] point 1 adds a check for duplicated code to the floor of checks ([software-engineering:DEC-005-floor-of-checks] point 1). Each language's capability decides its tool and the smallest block of code it counts. The general page of good practice leaves the copied helper to this check: a function is never copied whole from one module into another, and where the language's floor holds a check for duplicated code, that case is the floor's (DEC-009 point 2).
+[software-engineering:DEC-009-structure-lines-block] point 1 adds a check for duplicated code to the floor of checks ([software-engineering:DEC-005-floor-of-checks] point 1). Each language's capability decides its tool and the smallest *stretch* it counts, a piece of code alike other code ([software-engineering:DEC-010-copy-findings-by-origin] point 1). The general page of good practice leaves the copied helper to this check: a function is never copied whole from one module into another, and where the language's floor holds a check for duplicated code, that case is the floor's (DEC-009 point 2).
 
-[software-engineering:DEC-010-copy-findings-by-origin] decides how the floor tells a copy from the code it copied, for every language. A bundle reports, from the code alone, each block of code alike other code as a copy finding that names the block's lines. The floor's check gives each block its standing from where its lines came at the base, so a change fails on the copy it wrote and never on the code it copied. Each language's record decides what makes two pieces of code alike and the smallest piece counted.
+[software-engineering:DEC-010-copy-findings-by-origin] decides how the floor tells a copy from the code it copied, for every language. A bundle reports, from the code alone, each block of code alike other code as a copy finding that names the block's lines. The floor's check gives each block its standing from where its lines came at the base, so a change fails on the copy it wrote and never on the code it copied. Each language's record decides what makes two pieces of code alike and the smallest stretch counted.
 
 [software-engineering-python:DEC-001-python-floor] decides Python's bundle for the floor: ruff, pyright, and a counter of the bundle's own that reads Python's syntax tree. This record adds the duplicate-code check to it.
 
 No Python linter reports copies as DEC-010 asks. ruff has no rule on duplicated code. pylint's `duplicate-code` compares lines of text, not syntax, and reports each set of alike lines as one message that lists every place in its text, not as a finding on a block's lines.
 
-A probe on project-kit's own Python, on 4 December 2026, read its 1,232 files and its last 300 commits that changed Python, from 5 November to 3 December 2026. It compared blocks as point 2 does, but with names kept, and counted a commit's added lines as git's diff gives them, so a moved block counted as added. For each smallest size, it counted the commits that would have failed because they added a line to a block alike another:
+A probe on project-kit's own Python, on 4 December 2026, read its 1,232 files and its last 300 commits that changed Python, from 5 November to 3 December 2026. It compared code as point 2 does, but with names kept, and counted a commit's added lines as git's diff gives them, so moved code counted as added. For each smallest size, it counted the commits that would have failed because they added a line to a stretch alike another:
 
 | Smallest size, in statements | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 | 12 |
 |---|---|---|---|---|---|---|---|---|---|
 | A run of statements: commits failed, of 300 | | | | 124 | | 47 | 18 | 7 | 2 |
 | A function copied whole: commits failed, of 300 | 85 | 56 | 41 | 26 | 13 | | | | |
 
-Each failure sampled was a real copy: a test's set-up copied into another test file, a whole test copied into another, a fixture, a helper copied between two packages, a block copied within one file. Comparing local names by their first appearance, in a form a little looser than point 2's, found between 7 and 18 per cent more copies in the tree, and those sampled were copies adapted by a rename.
+Each failure sampled was a real copy: a test's set-up copied into another test file, a whole test copied into another, a fixture, a helper copied between two packages, code copied within one file. Comparing local names by their first appearance, in a form a little looser than point 2's, found between 7 and 18 per cent more copies in the tree, and those sampled were copies adapted by a rename.
 
 ## Decision
 
@@ -34,7 +34,7 @@ Each failure sampled was a real copy: a test's set-up copied into another test f
 ### 1. A finder of the bundle's own, reading the whole program
 
 - **A script of the bundle's.** The finder is run by the project's interpreter, with the standard library alone, as the counter is ([software-engineering-python:DEC-001-python-floor] point 3), so it parses the syntax of the Python the project writes.
-- **The whole program.** A copy's original may lie in any file, so the finder reads every file the bundle covers in the tree under check, and the bundle's entry declares it a tool that reads the whole program. It runs over the program at the head and at the base, as [software-engineering:DEC-005-floor-of-checks] point 2 runs such a tool, within the command's time bound.
+- **The whole program.** A copy's original may lie in any file, so the finder reads every file the bundle covers in the tree under check, and the bundle's entry declares it a tool that reads the whole program. It runs over the program at the head and at the base, as [software-engineering:DEC-005-floor-of-checks] point 2 runs such a tool, and, where DEC-010 point 3 asks, once more on the base as ruff's formatter writes it, each run within the command's time bound.
 - **Stub files are not read,** neither for copies nor as originals. A stub mirrors an interface written elsewhere, as DEC-001 point 1 says in leaving it unmeasured, and stubs repeat one shape by design.
 - **A file that does not parse** gives ruff's finding alone, as DEC-001 point 1 decides for the counter, and is read as no original.
 
@@ -60,7 +60,7 @@ A *stretch* is a piece of code alike other code (DEC-010 point 1). Its size is i
 
 ### 4. The floor's check sets the finding on the copy
 
-The finder reports every block at the head and at the base, from the code alone, and takes nothing from the change. The floor's check gives each block its standing from where its lines of code came at the base ([software-engineering:DEC-010-copy-findings-by-origin] point 2). So a change that copies a block fails on the copy alone, also where the code it copied was already a copy at the base, in whole or in part, and also where the copy runs past it. Copies the base already held stay held, also where the change moves them, edits a few of their lines or formats them, and fail where the change writes code into them. DEC-010 point 5 traces each case.
+The finder reports every block at the head and at the base, from the code alone, as [software-engineering:DEC-010-copy-findings-by-origin] point 1 asks. The floor's check gives each block its standing as DEC-010 point 2 decides, and point 5 there traces each case.
 
 The floor traces those origins against the base as the bundle's formatter writes it (DEC-010 point 3). Asked by the floor's check for the base's touched files so, the command prints each as ruff's formatter writes it under the settings in force, and a file that does not parse as it stands. Asked for its copy findings alone, on the base formatted, it runs only its finder: neither ruff's checks, nor pyright, nor the counter.
 
@@ -83,7 +83,7 @@ Test code is held as other code ([software-engineering:DEC-005-floor-of-checks] 
 
 **Why a run is taken as far as it stays alike.** A run cut at a fixed size would report one copy as several, and a copy longer than its smallest size would carry a finding for each window of it. Taken as far as both sides stay alike, one copy is one stretch. Where code is alike other code at two lengths, the stretches of one file join into one block (point 3), so no line is reported twice.
 
-**Why eight statements.** No Python linter ships a size counted in statements. A run of four statements would have failed 124 of project-kit's last 300 commits that changed Python, and pylint's default of four lines catches at least as many, since each statement takes a line or more. Six statements would have failed 47. Eight failed 18, each of those sampled a real copy, and ten missed copies between packages and within one file. The probe is an upper bound, since it counted moved blocks as added and kept names, and the number is the project's to change (DEC-005 point 10).
+**Why eight statements.** No Python linter ships a size counted in statements. A run of four statements would have failed 124 of project-kit's last 300 commits that changed Python, and pylint's default of four lines catches at least as many, since each statement takes a line or more. Six statements would have failed 47. Eight failed 18, each of those sampled a real copy, and ten missed copies between packages and within one file. The probe is an upper bound, since it counted moved code as added and kept names, and the number is the project's to change (DEC-005 point 10).
 
 **Why a function copied whole from two statements.** The general page leaves the copied helper to the floor (DEC-009 point 2), and the helpers project-kit#2658 found copied between scripts were short. A function whose parameters and body are both alike another's is a copy whatever its size, so it needs no run's margin against shapes repeated by chance. Two statements would have failed 56 of the 300 commits, 19 of them outside tests, and every one sampled was a copy, from a helper that walks nested keys to a whole test copied into another file. A body that counts fewer than two is left out, since a one-line wrapper repeated is rarely a helper worth sharing, and a declaration under `typing.overload` holds no body.
 
@@ -115,9 +115,10 @@ Test code is held as other code ([software-engineering:DEC-005-floor-of-checks] 
 - **This record rests on [software-engineering:DEC-009-structure-lines-block] and [software-engineering:DEC-010-copy-findings-by-origin],** is accepted no earlier than DEC-010, and refines [software-engineering-python:DEC-001-python-floor].
 - **Edits to [software-engineering-python:DEC-001-python-floor],** made in this change once a person accepts this record, their words shown first (COR-066 point 5), each with *(refinement per [software-engineering-python:DEC-002-duplicate-code-check])*:
   - **Its summary and its Decision's top line** name a finder of copies of the bundle's own beside the counter.
-  - **Point 1** says that a stub file is also not read for copies.
+  - **Point 1** says that, of a file that does not parse, the command drops what the finder reports too, and the finder reads it as no original, and that a stub file is also not read for copies.
   - **Point 2** adds the finder as a tool that reads the whole program, and says that the command, asked by the floor's check, prints the base's touched files as ruff's formatter writes them, and, asked for copy findings alone, runs only the finder.
-  - **Point 7** adds `duplicate-code` to the names the form `# floor: allow[...]` takes, on any line of a copy's block.
+  - **Point 3** names the finder among the tools the command runs from the project's environment, and says that the finder, as the counter, is a script of the bundle's that the environment's interpreter runs with the standard library alone.
+  - **Point 7** adds `duplicate-code` to the names the form `# floor: allow[...]` takes, on any line of a copy's block or, for a whole file, on a line of its own before the file's first statement.
   - **Point 8** says the numbers in force include the finder's.
   - **Point 9** says the bundle's numbers file holds the finder's numbers, and the project's table takes `duplicate-run` and `duplicate-function`, which the bundle keeps for good.
 - **The software-engineering-python README** lists this record under its decisions once it is accepted. It describes the finder in the Task that builds it.
