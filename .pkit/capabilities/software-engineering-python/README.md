@@ -14,7 +14,9 @@ pkit:
         - tests/test_software_engineering_floor.py
         - tests/test_software_engineering_floor_comparison.py
         - pyproject.toml
-      record: ["software-engineering-python:DEC-001", "software-engineering:DEC-005"]
+      record:
+        - "software-engineering-python:DEC-001"
+        - "software-engineering:DEC-005"
       artefact:
         - .pkit/capabilities/software-engineering/README.md#not-built-yet
 ---

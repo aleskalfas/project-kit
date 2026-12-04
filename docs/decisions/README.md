@@ -13,7 +13,19 @@ pkit:
         - .pkit/skills/core/decision-author.md
         - .pkit/agents/core/architect.md
         - .pkit/rules/core.md
-      record: [COR-001, COR-012, COR-025, "COR-049#5", COR-058, "COR-064#6", COR-065, COR-066, COR-067, COR-068, "COR-076#2", "COR-076#6"]
+      record:
+        - COR-001
+        - COR-012
+        - COR-025
+        - "COR-049#5"
+        - COR-058
+        - "COR-064#6"
+        - COR-065
+        - COR-066
+        - COR-067
+        - COR-068
+        - "COR-076#2"
+        - "COR-076#6"
       artefact:
         - ACT-developer
         - ACT-merge-authoriser

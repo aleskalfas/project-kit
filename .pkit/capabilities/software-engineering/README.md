@@ -15,7 +15,35 @@ pkit:
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", "software-engineering:DEC-005", "COR-052#8", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", COR-075, ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065", "project-management:DEC-089"]
+      record:
+        - "software-engineering:DEC-003"
+        - "software-engineering:DEC-005"
+        - "COR-052#8"
+        - COR-070
+        - ADR-076
+        - COR-013
+        - COR-024
+        - COR-026
+        - COR-030
+        - COR-050
+        - COR-057
+        - "COR-062#1"
+        - "COR-062#7"
+        - "COR-064#1"
+        - "COR-064#2"
+        - "COR-064#4"
+        - COR-075
+        - ADR-013
+        - ADR-052
+        - "project-management:DEC-015"
+        - "project-management:DEC-027"
+        - "project-management:DEC-028"
+        - "project-management:DEC-032"
+        - "project-management:DEC-050"
+        - "project-management:DEC-055"
+        - "project-management:DEC-060"
+        - "project-management:DEC-065"
+        - "project-management:DEC-089"
       artefact:
         - RS-SWE-001
         - RS-SWE-002

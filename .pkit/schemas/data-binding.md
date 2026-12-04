@@ -11,7 +11,15 @@ pkit:
         - .pkit/skills/core/schema/schema.md
         - .pkit/skills/core/schema/author.md
         - .pkit/skills/core/schema/extend.md
-      record: [COR-010, COR-017, COR-019, COR-020, COR-022, COR-023, COR-029, "COR-062#2"]
+      record:
+        - COR-010
+        - COR-017
+        - COR-019
+        - COR-020
+        - COR-022
+        - COR-023
+        - COR-029
+        - "COR-062#2"
       artefact:
         - .pkit/cli/README.md#data-validate-path
         - .pkit/cli/README.md#schemas-validate-path
