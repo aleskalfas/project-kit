@@ -1934,7 +1934,7 @@ answers:
     revalidated:
       at: 2026-12-04T17:13:18Z
       outcome: unchanged
-      unchanged-because: "#3775 changes where a library's versions lie; a brand's modes are read as before; only the message naming an unreadable brand takes its name from its file."
+      unchanged-because: "Judged against both earlier answers. Since 12fd2aaa, the tokens code handles a brand's own components' tokens, and #3775 changes only where a library's versions lie, so a brand's modes are read as before and only the message naming an unreadable brand takes its name from its file. Since 27954a45, DEC-074 narrows DEC-018 point 5's promise of the reach to Chrome; the entry's definition, one setting on one axis of a brand with the values that differ in it, names no browser and promises no reach, so it holds in the combined state."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-draft
     read:
       - 20261103T053645Z-9b958b41.yaml
