@@ -134,6 +134,8 @@ Clashes between changes ([project-management:DEC-090-clashes-caught-before-revie
   the review go on, and says so. `--bypass-clash "<reason>"` is a person's word: on a
   held change it lets the change go ahead of the one that holds it, and past a third
   clash it lets the change go on, each posted on the PR as an audit comment.
+  A change ahead that clashes and is idle goes back to draft, with a comment, and the
+  test runs again without it (DEC-092); a dry run says which it would return.
 """
 
 from __future__ import annotations
@@ -866,6 +868,7 @@ def _clash(
         clashes.REVIEW,
         again or f"pkit pm review-pr {args.issue_number}",
         None if args.dry_run else args.bypass_clash,
+        dry_run=bool(args.dry_run),
     )
     outcome = clashes.check(asked, capability_root, config)
     loud = outcome.stops or outcome.kind == clashes.UNTESTED

@@ -111,30 +111,16 @@ def read_held(
     holds it, such as the one that turns off the checks of clashes between changes
     ([project-management:DEC-090-clashes-caught-before-review] point 11), reads
     here."""
-    try:
-        branch = default_branch.read(
-            cwd=sync_switch.repo_root(capability_root), run=run
-        ).default_branch
-    except default_branch.Unanswered as exc:
-        return Key(UNREAD, f"`{key}` could not be read: {exc}")
-    if branch.commit is None:
-        if branch.unborn:
-            return Key(
-                absent,
-                f"the default branch `{branch.name}` has no commit yet, so it holds no "
-                f"`{key}`, and the checks are {absent}",
-            )
-        problem = f": {branch.problem}" if branch.problem else ""
+    found = held_config(capability_root, key, run=run, git=git)
+    if found.config is None:
+        return Key(UNREAD, found.said)
+    if found.unborn:
         return Key(
-            UNREAD,
-            f"`{key}` could not be read: the default branch `{branch.name}` resolves to no "
-            f"commit{problem}; {FIXES} (COR-054 point 4)",
+            absent,
+            f"the default branch `{found.unborn}` has no commit yet, so it holds no "
+            f"`{key}`, and the checks are {absent}",
         )
-    at = f"{branch.ref or branch.name} at {branch.commit[:7]}"
-    try:
-        held = sync_switch.config_of(sync_switch.text_at(capability_root, branch.commit, git=git))
-    except sync_switch.Unread as exc:
-        return Key(UNREAD, f"`{key}` could not be read at {at}: {exc}")
+    held, at = found.config, found.said
     state = state_in(held, key, absent=absent)
     if state == UNREAD:
         return Key(
@@ -143,3 +129,51 @@ def read_held(
             "nor `false`",
         )
     return Key(state, f"`{key}` is {state}, as {at} holds it")
+
+
+@dataclass(frozen=True)
+class Held:
+    """This capability's project configuration as the default branch holds it.
+
+    ``config`` is None where it could not be read, and ``said`` then says why, naming
+    ``key``. Read, ``said`` names where: the branch and its commit. ``unborn`` names
+    the default branch where it has no commit yet, which holds nothing, so
+    ``config`` is empty."""
+
+    config: Mapping[str, Any] | None
+    said: str
+    unborn: str = ""
+
+
+def held_config(
+    capability_root: Path,
+    key: str,
+    *,
+    run: Callable[..., Any] = backbone.run,
+    git: sync_switch.Git | None = None,
+) -> Held:
+    """The configuration as the default branch holds it, read from git objects at the
+    commit the backbone resolves that branch to, for a reader of ``key``, which a
+    problem names. A key that is no switch, such as a number of days
+    ([project-management:DEC-092-idle-changes-leave-line] point 1), reads here."""
+    try:
+        branch = default_branch.read(
+            cwd=sync_switch.repo_root(capability_root), run=run
+        ).default_branch
+    except default_branch.Unanswered as exc:
+        return Held(None, f"`{key}` could not be read: {exc}")
+    if branch.commit is None:
+        if branch.unborn:
+            return Held({}, "", unborn=branch.name)
+        problem = f": {branch.problem}" if branch.problem else ""
+        return Held(
+            None,
+            f"`{key}` could not be read: the default branch `{branch.name}` resolves to no "
+            f"commit{problem}; {FIXES} (COR-054 point 4)",
+        )
+    at = f"{branch.ref or branch.name} at {branch.commit[:7]}"
+    try:
+        held = sync_switch.config_of(sync_switch.text_at(capability_root, branch.commit, git=git))
+    except sync_switch.Unread as exc:
+        return Held(None, f"`{key}` could not be read at {at}: {exc}")
+    return Held(held, at)
