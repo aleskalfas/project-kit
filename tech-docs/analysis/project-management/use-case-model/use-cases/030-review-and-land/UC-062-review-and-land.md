@@ -63,6 +63,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/change_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/clashes.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
       record:
         - COR-004
         - project-management:DEC-007
@@ -142,6 +143,7 @@ pkit:
         - project-management:DEC-090#11
         - project-management:DEC-092#1
         - project-management:DEC-092#2
+        - project-management:DEC-092#3
         - COR-076#4
         - COR-076#5
       artefact:

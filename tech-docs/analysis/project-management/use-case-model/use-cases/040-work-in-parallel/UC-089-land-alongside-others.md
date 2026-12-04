@@ -36,6 +36,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/pr_merge.py
         - .pkit/capabilities/project-management/scripts/_lib/merge_queue.py
         - .pkit/capabilities/project-management/scripts/_lib/clashes.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
         - .pkit/capabilities/project-management/skills/pm/transition-state.md
       record:
         - project-management:DEC-013
@@ -48,7 +49,9 @@ pkit:
         - project-management:DEC-090#4
         - project-management:DEC-090#5
         - project-management:DEC-090#6
+        - project-management:DEC-092#1
         - project-management:DEC-092#2
+        - project-management:DEC-092#3
         - project-management:DEC-056#3
         - project-management:DEC-069#1
         - project-management:DEC-056#4
