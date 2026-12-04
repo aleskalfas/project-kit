@@ -20,7 +20,11 @@ pkit:
         - "software-engineering:DEC-003"
         - "software-engineering:DEC-005"
         - "software-engineering:DEC-007"
+        - "software-engineering:DEC-009"
         - ADR-113
+        - "COR-052#2"
+        - "COR-052#3"
+        - "COR-052#6"
         - "COR-052#8"
         - COR-070
         - ADR-076
@@ -47,6 +51,7 @@ pkit:
         - "project-management:DEC-060"
         - "project-management:DEC-065"
         - "project-management:DEC-089"
+        - "project-management:DEC-091"
       artefact:
         - RS-SWE-001
         - RS-SWE-002
@@ -59,6 +64,7 @@ pkit:
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
+        - .pkit/lifecycle/manifest.md#where-a-project-filler-file-lives-the-address-to-path-mapping
         - .pkit/cli/README.md#capabilities--two-ways-in
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#friction-check---base-ref---head-rev---json
@@ -128,13 +134,49 @@ The conventions corpus is the project's own coding standards, kept where the pro
 - **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
   - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. The builder may contest such a block, and the person who authorises the merge then decides ([project-management:DEC-091-judged-blocks]). No change adds work to code already doing several jobs.
   - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
-- **How it reaches the agents.** Through the point of pages, a list of the shipped pages that each agent reads when it runs. That point is not built yet, so no agent reads the page today.
+- **How it reaches the agents.** Through the point of pages, a list of the shipped pages that each agent reads when it runs ("The point of pages" below).
+
+### The point of pages
+
+The capability provides the role `pkit::good-practice`, and defines under it the *point of pages*, `pkit::good-practice:pages`, a data point (COR-052, and [software-engineering:DEC-007-page-of-good-practice] point 6). The point lists the pages of good practice, and the software-engineer and the three reviewers read each page it lists. No agent's definition names a page.
+
+- **Its entries.** Each entry is `{id, page}`: the name of the capability that ships the page, and the page's path from the repository's root. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
+- **The default.** This capability's own page, `{id: software-engineering, page: .pkit/capabilities/software-engineering/good-practice.md}`, always takes part.
+- **A language's page.** A capability for a language adds its page as a contribution, given as a value. Contributing names no dependency, so such a capability works with or without this one.
+- **Additive, inert `fail`.** A page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. `pkit validate` fails on either, naming it.
+- **How an agent reads it.** Each runs `pkit connections resolve pkit::good-practice:pages --json` when it runs, in the tree it works in, before it reads `<project-conventions>`. Where the document's `outcome` is `resolved`, it reads each listed page, this capability's first, then the others in the order listed. It reads no page the answer does not list.
+- **The order is the precedence.** An agent reads this capability's page, then each language's, then the project's conventions. Where two speak to one choice, the later one holds. Two languages' pages each hold only what their language adds, and where two do speak to one choice, the project's conventions settle it.
+- **Unresolved.** Any other outcome leaves the point unresolved, and so do a command that does not run and a listed page the agent cannot read. The software-engineer then changes nothing, and reports it with the fix `pkit validate` names. A reviewer requests changes, naming it, as for a diff it cannot read.
+- **Which lines each reviewer judges.** Each line has one reviewer, so one defect draws one block:
+  - `security-reviewer`: the general page's Security section.
+  - `docs-reviewer`: the lines on how code is documented and explained outside the code, such as the Explanations section.
+  - `code-reviewer`: every other line.
+- **What a break does.** A break of a `[block]` line blocks, and a break of an `[advisory]` line advises. `code-reviewer` blocks on a structural line only by a judged block, `[block] (judged: <the line>)`, naming the job or the copies it sees ([software-engineering:DEC-009-structure-lines-block] point 2, [project-management:DEC-091-judged-blocks]).
+
+**Dropping a page.** The project writes the page's id and its reason in its file for the point. The file is `<internal-root>/pkit/fillers/pkit/good-practice/pages.yaml`, under `docs/` by default ([the lifecycle reference, "Where a project filler file lives"](../../lifecycle/README.md#where-a-project-filler-file-lives-the-address-to-path-mapping)):
+
+```yaml
+schema_version: 1
+value: []
+remove:
+  - id: software-engineering
+    reason: Our conventions corpus holds the standard we build to.
+```
+
+- **From the next run on,** no answer lists the page, so no agent reads it. Nothing needs to be deployed or synced first.
+- **For the whole project.** The point holds one answer, so a page dropped is dropped for the builder and every reviewer alike.
+- **Any page,** this capability's included. A removal drops its own id only, so a language's capability installed later still reaches the agents.
+- **Shown with its reason.** `pkit status`, and `pkit connections resolve pkit::good-practice:pages`, show each removal with its reason. A removal that matches no installed page is reported as information, and stays: the page stays dropped if its capability comes back.
+- **To replace a page,** drop it, and write what the project wants in its own conventions.
+- **A page of the project's own** may be listed under `value`, with an id of its own. The agents read it as they read a shipped page, after this capability's.
+
+**Uninstall leaves nothing.** An uninstalled capability's contribution leaves with its package, so the point lists its page nowhere. Uninstalling this capability leaves the point undefined. The project's file names only the ids it drops, never a page's path, and stays the project's.
 
 ## The producer: `software-engineer`
 
 `software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for. It builds each piece of work by the development process ("The development process" below).
 
-- **Before it writes code,** it reads the corpus.
+- **Before it writes code,** it reads the pages the point of pages lists, then the corpus, which wins where it speaks. Where the point does not resolve, it stops and changes nothing ("The point of pages" above).
 - **Its method.** Its definition has it work as a senior software engineer, by five steps ([software-engineering:DEC-008-senior-engineer-method] point 1):
   - It reads the code a piece touches, and searches for what it can reuse, before it writes.
   - It frames the piece's structure in the short design before it writes code.
@@ -208,7 +250,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A break of a `[block]` line of a page of good practice, outside its Security section, once the pages reach it. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A break of a `[block]` line of a page of good practice, outside its Security section. A structural one only as a judged block, naming the job or the copies it sees. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line, `shell=True` and command injection, misused cryptography, and dependency hygiene. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
@@ -247,7 +289,7 @@ Each reviewer's definition tags its findings alike. A pre-existing defect blocks
 - **The remedy** is to fix the defect, or to retract the assertion.
 - **Any other pre-existing defect** is advisory, however severe.
 
-**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews as a careful generalist, and says so.
+**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer judges how code is written by the pages the point of pages lists, the text the builder followed ("The point of pages" above). It reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against, and they win where they speak ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews by the pages and as a careful generalist, and says so.
 
 ### The reviewer of a change's answers
 
@@ -436,6 +478,7 @@ Cite a decision of this capability by its filename stem, in its own content and 
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
 - **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
+- **The backbone's data points** (COR-052). The backbone resolves the point of pages, and each agent reads its answer through `pkit connections resolve` ("The point of pages" above).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
 - **The reviewer stack** (COR-024). `architect` judges the producer's design where the work touches the big picture, and `convention-compliance-reviewer` checks its diff. `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All three ship in the core, with no install of their own.
 - **The project's own conventions** are out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).

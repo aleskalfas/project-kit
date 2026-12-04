@@ -37,12 +37,37 @@ validators:
   settings:
     command: check-settings
 
-# Connection points (COR-053): the role this capability provides and the floor's
-# slot it defines under it (DEC-005 point 4). See the README, "The floor of checks".
+# Connection points (COR-053): the roles this capability provides, the floor's slot
+# it defines under the first (DEC-005 point 4) and the point of pages under the second
+# (DEC-007 point 6). See the README, "The floor of checks" and "The point of pages".
 connections:
-  roles: [pkit::code-checks]
+  roles: [pkit::code-checks, pkit::good-practice]
   extension-points:
     accepts:
+      pkit::good-practice:pages:
+        schema_version: 1
+        schema: good-practice-pages.schema.json
+        description: >-
+          The pages of good practice the software-engineer and the code-review
+          panel read when they run (DEC-007 point 6), each entry the id of the
+          capability that ships a page and the page's path in the repository.
+          Each agent reads what the point resolves to through `pkit connections
+          resolve`, this capability's page first, then each other page listed,
+          then the project's own conventions, which win where they speak.
+          This capability's page is the default and always takes part, and a
+          capability for a language adds its own. Additive, so a page leaves
+          only through the project's removal override with its reason, and an
+          agent reads no page the point does not list; a filler that cannot
+          answer, or a project file that does not validate, leaves the whole
+          point unresolved, and the agents then read no page: the builder
+          stops and a reviewer withholds its approval.
+        combination: additive
+        default:
+          participation: always
+          value:
+            - id: software-engineering
+              page: .pkit/capabilities/software-engineering/good-practice.md
+        inert: fail
       pkit::code-checks:bundles:
         schema_version: 1
         schema: code-checks-bundles.schema.json
