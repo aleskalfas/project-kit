@@ -71,7 +71,7 @@ from _lib import suspensions as rules
 from _lib.engine import Engine, EngineFailed
 from _lib.fingerprint import STEPS
 from _lib.model import Cycle, IdeaModel
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 from _lib.timeline import Span, span_text
 
 #: The version of the structured form.
@@ -134,10 +134,6 @@ PLAN = (
 
 def _iso(when: date | None) -> str | None:
     return when.isoformat() if when is not None else None
-
-
-def _m(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def _list(value: object) -> list[Any]:
@@ -326,7 +322,7 @@ class CycleStatus:
 
     @property
     def days(self) -> int | None:
-        held = _m(_m(self.data).get("window")).get("days")
+        held = as_mapping(as_mapping(self.data).get("window")).get("days")
         return held if isinstance(held, int) and not isinstance(held, bool) else None
 
     def counted(self) -> int | None:
@@ -338,7 +334,7 @@ class CycleStatus:
         if window.start is None or window.start > self.on:
             return 0
         last = self.on if window.end is None else min(self.on, window.end)
-        covered = timeline.covered_by(_m(self.data).get("suspensions"))
+        covered = timeline.covered_by(as_mapping(self.data).get("suspensions"))
         return sum(
             1
             for offset in range((last - window.start).days + 1)
@@ -349,14 +345,14 @@ class CycleStatus:
         """The key results of the cycle's objective, each value None where it does not read,
         an entry that does not read listed all the same; None where the list does not read,
         since an empty one would say the cycle holds none."""
-        data = _m(self.data)
-        listed = _m(data.get("objective")).get("key-results")
+        data = as_mapping(self.data)
+        listed = as_mapping(data.get("objective")).get("key-results")
         if not isinstance(listed, list):
             return None
-        reached = _list(_m(data.get("review")).get("reached"))
+        reached = _list(as_mapping(data.get("review")).get("reached"))
         found: list[dict[str, Any]] = []
         for index, result in enumerate(listed):
-            held = _m(result)
+            held = as_mapping(result)
             named = ids.parse_ref(held.get("variant"), ids.CANVAS)
             found.append(
                 {
@@ -372,7 +368,7 @@ class CycleStatus:
         """The cycle's constraint, its step and its evidence, each None where it does not
         read; None where the constraint does not read, as where the file gives none, since
         every cycle holds one."""
-        held = _m(self.data).get("constraint")
+        held = as_mapping(self.data).get("constraint")
         if not isinstance(held, Mapping):
             return None
         return {
@@ -394,8 +390,8 @@ class CycleStatus:
         where it does not read itself, since an empty one would say the cycle holds none."""
         data = self.data
         window = self.window
-        review = _m(data).get("review")
-        winning = ids.parse_ref(_m(review).get("winning"), ids.CANVAS)
+        review = as_mapping(data).get("review")
+        winning = ids.parse_ref(as_mapping(review).get("winning"), ids.CANVAS)
         suspensions = self.suspensions()
         return {
             **self.at.as_data(),
@@ -404,7 +400,7 @@ class CycleStatus:
                 if window is not None
                 else None
             ),
-            "objective": _text(_m(_m(data).get("objective")).get("statement")),
+            "objective": _text(as_mapping(as_mapping(data).get("objective")).get("statement")),
             "key_results": self.key_results(),
             "constraint": self.constraint(),
             "suspensions": (
@@ -412,9 +408,9 @@ class CycleStatus:
             ),
             "review": (
                 {
-                    "decision": _among(_m(review).get("decision"), positions.DECISIONS),
+                    "decision": _among(as_mapping(review).get("decision"), positions.DECISIONS),
                     "winning": winning.id if winning is not None else None,
-                    "when": _iso(day(_m(review).get("when"))),
+                    "when": _iso(day(as_mapping(review).get("when"))),
                 }
                 if isinstance(review, Mapping)
                 else None
@@ -428,7 +424,7 @@ class CycleStatus:
         window = self.window
         falls = span_text(window) if window is not None else "a window that does not read"
         if self.at.state == positions.DECIDED:
-            review = _m(data.get("review"))
+            review = as_mapping(data.get("review"))
             decision = _among(review.get("decision"), positions.DECISIONS)
             winning = ids.parse_ref(review.get("winning"), ids.CANVAS)
             decided = decision or "a decision that cannot be read"
@@ -438,7 +434,7 @@ class CycleStatus:
         # A window not yet started has no day of it gone to show.
         gone = f", day {counted} of {days}" if counted and days is not None else ""
         out = [f"    {self.at.id}: {self.at.where}{gone}; window {falls}"]
-        objective = _text(_m(data.get("objective")).get("statement"))
+        objective = _text(as_mapping(data.get("objective")).get("statement"))
         out.append(
             f"      objective: {objective}"
             if objective is not None
@@ -473,11 +469,11 @@ def _suspension(entry: object) -> dict[str, Any]:
     """A suspension of a cycle's list as the structured form gives it, each value None where
     it does not read, all of them where the entry does not. `resumed` is None while the
     suspension is ongoing too, so a None there does not alone say that it is."""
-    held = _m(entry)
+    held = as_mapping(entry)
     return {
         "reason": _text(held.get("reason")),
         "first_day": _iso(day(held.get("first-day"))),
-        "resumed": _iso(day(_m(held.get("resumed")).get("day"))),
+        "resumed": _iso(day(as_mapping(held.get("resumed")).get("day"))),
         "recorded": _iso(day(held.get("when"))),
     }
 
@@ -518,7 +514,7 @@ class Expectation:
 def _fit(fit: object) -> Expectation:
     """A generative experiment's fit: the count its result is held against, and what it
     counts."""
-    held = _m(fit)
+    held = as_mapping(fit)
     count, counts = _number(held.get("count")), _text(held.get("of"))
     return Expectation.of(
         f"a fit of {count} {counts}", ("its fit's count", count), ("what its fit counts", counts)
@@ -530,7 +526,7 @@ def _evaluated(metric: object, expected: object) -> Expectation:
     its result is held against, or the 90% range whose bound in that direction it is held
     against. A threshold that does not read gives way to a range, as the result's reading
     does (`readings.experiment_outcome`)."""
-    held = _m(expected)
+    held = as_mapping(expected)
     step = _among(metric, canvas_words.FACTORY_STEPS)
     direction = _among(held.get("direction"), tuple(DIRECTIONS))
     named = (("its metric", step), ("its direction", direction))
@@ -539,7 +535,7 @@ def _evaluated(metric: object, expected: object) -> Expectation:
     if threshold is not None or "range" not in held:
         bound = "its threshold" if "threshold" in held else "its threshold or range"
         return Expectation.of(f"{going} {threshold}", *named, (bound, threshold))
-    span = _m(held.get("range"))
+    span = as_mapping(held.get("range"))
     low, high = _number(span.get("low")), _number(span.get("high"))
     reached = low if direction == "at-least" else high
     return Expectation.of(
@@ -556,7 +552,7 @@ def _measured(experiment: Mapping[str, Any]) -> str:
     measurement that is not a number is no number to compare, so the result works out to
     neither, as where nothing was measured (`readings.experiment_outcome`), and it is said
     not to read."""
-    result = _m(experiment.get("result"))
+    result = as_mapping(experiment.get("result"))
     if result.get("spoiled") is True:
         return "spoiled"
     if "measured" not in result:
@@ -584,7 +580,7 @@ class ExperimentStatus:
         """What it declared it expects, or None where its file gives no expectation and it
         is not declared, as a draft may give none. A declared experiment holds one, so one
         it does not give does not read."""
-        held = _m(self.data)
+        held = as_mapping(self.data)
         kind = _among(held.get("kind"), positions.KINDS)
         keys = (EXPECTATION_KEY[kind],) if kind is not None else tuple(EXPECTATION_KEY.values())
         if not any(key in held for key in keys) and not model.declared(held):
@@ -609,15 +605,15 @@ class ExperimentStatus:
         """Whether its file holds a result that does not read as one. The outcome, the engine
         and the commands read such a result as none recorded, so its outcome is None, and the
         plain form says it cannot be read rather than that it waits for one."""
-        held = _m(self.data)
+        held = as_mapping(self.data)
         return "result" in held and not isinstance(held["result"], Mapping)
 
     def as_data(self) -> dict[str, Any]:
-        cycle = ids.parse_ref(_m(self.data).get("cycle"), ids.CYCLE)
-        assumption = ids.parse_ref(_m(self.data).get("assumption"), ids.ASSUMPTIONS)
+        cycle = ids.parse_ref(as_mapping(self.data).get("cycle"), ids.CYCLE)
+        assumption = ids.parse_ref(as_mapping(self.data).get("assumption"), ids.ASSUMPTIONS)
         return {
             **self.at.as_data(),
-            "kind": _among(_m(self.data).get("kind"), positions.KINDS),
+            "kind": _among(as_mapping(self.data).get("kind"), positions.KINDS),
             "assumption": assumption.id if assumption is not None else None,
             "cycle": cycle.id if cycle is not None else None,
             "time_box": _span(self.time_box),
@@ -630,7 +626,7 @@ class ExperimentStatus:
         if data is None:
             return [f"    {self.at.id}: {self.at.where}"]
         outcome = self.outcome()
-        decision = _m(data.get("decision"))
+        decision = as_mapping(data.get("decision"))
         if self.at.state == positions.DECIDED:
             following = _among(decision.get("next"), tuple(positions.NEXT_ACTIONS))
             next_action = (
@@ -674,11 +670,11 @@ class NoteStatus:
 
     @property
     def question(self) -> str | None:
-        return _text(_m(self.data).get("question"))
+        return _text(as_mapping(self.data).get("question"))
 
     @property
     def when(self) -> str | None:
-        return _iso(day(_m(self.data).get("when")))
+        return _iso(day(as_mapping(self.data).get("when")))
 
     def as_data(self) -> dict[str, Any]:
         return {"id": self.id, "question": self.question, "when": self.when}
@@ -737,7 +733,7 @@ def _goal_data(goal: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """The goal's values, each None where it does not read as the value it is."""
     if goal is None:
         return None
-    revenue = _m(goal.get("revenue"))
+    revenue = as_mapping(goal.get("revenue"))
     return {
         "revenue": _number(revenue.get("amount")),
         "per": _among(revenue.get("per"), estimates.PERIODS),
@@ -784,7 +780,7 @@ def of_idea(engine: Engine, idea: IdeaModel, on: date) -> IdeaStatus:
     by_id = {c.at.id: c.data for c in found.cycles if c.data is not None}
     for own, file in sorted(idea.idea.experiments.items()):
         at = _standing(engine, engines.EXPERIMENT, idea.qualified(own))
-        named = ids.parse_ref(_m(file.data).get("cycle"), ids.CYCLE)
+        named = ids.parse_ref(as_mapping(file.data).get("cycle"), ids.CYCLE)
         cycle = by_id.get(named.id) if named is not None else None
         found.experiments.append(ExperimentStatus(at, file.data, cycle))
     for own, file in sorted(idea.idea.research.items()):
@@ -800,7 +796,7 @@ def _stale(canvas: Mapping[str, Any], idea: IdeaModel) -> tuple[str, ...]:
     shortlisting, none where its outcome is final. Where the idea's goal file does not
     read, whether a verdict judged against the goal, or the shortlisting, is stale cannot
     be told, so neither is marked, as the check marks neither."""
-    outcome = _m(canvas.get("outcome"))
+    outcome = as_mapping(canvas.get("outcome"))
     if outcome.get("kind") in positions.FINAL:
         return ()
     unread = idea.goal_unread
@@ -830,7 +826,7 @@ def _assumptions(
     does not look whole without it. `told` is whether every experiment's file reads. Where
     one does not, it may test any assumption, so an outcome is told only where it is being
     tested, which no other experiment can change, and is otherwise None."""
-    held = _m(listed).get("assumptions")
+    held = as_mapping(listed).get("assumptions")
     if not isinstance(held, list):
         return None
     found: list[AssumptionStatus] = []
@@ -878,9 +874,9 @@ def _acts(idea: IdeaModel) -> Iterator[tuple[date, str]]:
     for own, _, canvas in idea.canvases():
         variant = idea.qualified(own)
         for step in STEPS:
-            verdict = _m(_m(canvas.get("verdicts")).get(step))
+            verdict = as_mapping(as_mapping(canvas.get("verdicts")).get(step))
             yield from at(verdict.get("when"), f"the verdict on {step} of `{variant}`")
-        outcome = _m(canvas.get("outcome"))
+        outcome = as_mapping(canvas.get("outcome"))
         kind = _among(outcome.get("kind"), tuple(positions.BY_OUTCOME))
         given = (
             f"`{variant}` {kind}"
@@ -892,7 +888,9 @@ def _acts(idea: IdeaModel) -> Iterator[tuple[date, str]]:
         named = idea.qualified(cycle.own)
         for entry in cycle_words.suspensions_of(cycle.data):
             yield from at(entry.get("when"), f"a suspension of `{named}`")
-            yield from at(_m(entry.get("resumed")).get("when"), f"the resumption of `{named}`")
+            yield from at(
+                as_mapping(entry.get("resumed")).get("when"), f"the resumption of `{named}`"
+            )
 
 
 def last_act(idea: IdeaModel) -> LastAct | None:
@@ -946,7 +944,7 @@ def _last_work(cycle: Cycle, bearing: Sequence[acts.Act]) -> date | None:
     suspension recorded, or a day it resumed or its resumption was recorded."""
     days = [act.day for act in bearing]
     for entry in cycle_words.suspensions_of(cycle.data):
-        resumed = _m(entry.get("resumed"))
+        resumed = as_mapping(entry.get("resumed"))
         for value in (entry.get("when"), resumed.get("day"), resumed.get("when")):
             when = day(value)
             if when is not None:
@@ -1012,7 +1010,7 @@ def _waiting(idea: IdeaModel, status: IdeaStatus) -> Iterator[Waiting]:
             )
     states = {cycle.at.id: cycle.at.state for cycle in status.cycles}
     for experiment in status.experiments:
-        named = ids.parse_ref(_m(experiment.data).get("cycle"), ids.CYCLE)
+        named = ids.parse_ref(as_mapping(experiment.data).get("cycle"), ids.CYCLE)
         if (
             experiment.at.state == positions.DRAFTED
             and named is not None
@@ -1066,9 +1064,9 @@ def _planning(idea: IdeaModel, status: IdeaStatus) -> Waiting | None:
         return None
     reviewed = sorted(
         (
-            (when, _m(_m(c.data).get("review")).get("decision"))
+            (when, as_mapping(as_mapping(c.data).get("review")).get("decision"))
             for c in status.cycles
-            if (when := day(_m(_m(c.data).get("review")).get("when"))) is not None
+            if (when := day(as_mapping(as_mapping(c.data).get("review")).get("when"))) is not None
         ),
         key=lambda pair: pair[0],
     )

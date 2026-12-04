@@ -100,7 +100,7 @@ from _lib.gates import Refusal
 from _lib.model import Cycle as CycleFile
 from _lib.model import Experiment as ExperimentFile
 from _lib.model import IdeaModel, Pools
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 from _lib.root import project_root
 from _lib.timeline import Span, Suspension
 
@@ -226,10 +226,6 @@ class Answer:
 
     result: bool
     reason: str
-
-
-def _m(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def _list(value: object) -> list[Any]:
@@ -402,18 +398,20 @@ def _outcome(subject: Variant) -> Position | None:
             f"shelved and split, so where the variant stands cannot be told: an outcome "
             f"outranks the verdicts"
         )
-    when = day(_m(recorded).get("when"))
+    when = day(as_mapping(recorded).get("when"))
     on = f" on {when}" if when is not None else ""
     if kind == "shortlisted":
         why = f"the person shortlisted the variant{on}, which outranks its verdicts"
     elif kind == "shelved":
-        reason = _m(recorded).get("reason")
+        reason = as_mapping(recorded).get("reason")
         said = f": {_quoted(reason)}" if isinstance(reason, str) and reason.strip() else ""
         why = f"the person shelved the variant{on}{said}"
     else:
         into = [
             ref.id
-            for ref in (ids.parse_ref(v, ids.CANVAS) for v in _list(_m(recorded).get("into")))
+            for ref in (
+                ids.parse_ref(v, ids.CANVAS) for v in _list(as_mapping(recorded).get("into"))
+            )
             if ref is not None
         ]
         named = f" into {joined([f'`{v}`' for v in into])}" if into else ""
@@ -594,7 +592,7 @@ def shelving(subject: Variant) -> Answer:
             f"the canvas at `{subject.rel}` records an outcome that is none of shortlisted, "
             f"shelved and split, so whether the variant may be shelved cannot be told"
         )
-    reason = _m(recorded).get("reason")
+    reason = as_mapping(recorded).get("reason")
     if isinstance(reason, str) and reason.strip():
         return Answer(True, "the canvas records the variant shelved, with its reason")
     return Answer(
@@ -635,7 +633,7 @@ def splitting(subject: Variant) -> Answer:
             f"the canvas at `{subject.rel}` records an outcome that is none of shortlisted, "
             f"shelved and split, so whether the variant may be split cannot be told"
         )
-    written = _m(recorded).get("into")
+    written = as_mapping(recorded).get("into")
     if written is not None and not isinstance(written, list):
         return Answer(
             False,
@@ -866,7 +864,7 @@ def window(subject: Cycle) -> Span:
     assert subject.data is not None
     suspensions_of(subject)
     span = timeline.cycle_window(subject.data)
-    days = _m(subject.data.get("window")).get("days")
+    days = as_mapping(subject.data.get("window")).get("days")
     if span is None or not isinstance(days, int) or days < 1:
         raise Unreadable(
             f"the cycle's file at `{subject.rel}` declares no window that reads as one, a first "
@@ -1643,7 +1641,7 @@ def _experiment_decided(subject: Experiment) -> Position | None:
             f"none of correct-course, double-down and stop, so whether the experiment is "
             f"decided cannot be told: a decision outranks its dates"
         )
-    when = day(_m(decision).get("when"))
+    when = day(as_mapping(decision).get("when"))
     on = f" on {when}" if when is not None else ""
     return Position(
         DECIDED,
@@ -1770,7 +1768,7 @@ def coming_due(subject: Experiment, on: date) -> Answer:
     for act in acts.of_experiment(subject.idea, subject.held):
         if act.pointer == "/stopped":
             found.refusals.extend(acts.as_stood(act))
-    when = day(_m(subject.data.get("stopped")).get("when"))
+    when = day(as_mapping(subject.data.get("stopped")).get("when"))
     if when is None:
         found.refusals.append(
             Refusal(
@@ -1882,7 +1880,7 @@ def declaring_experiment(subject: Experiment, on: date, target: str) -> Answer:
         rests_on = None
         if variant is not None and variant.canvas is not None:
             rests_on = fingerprint.shortlisting(variant.canvas)
-            if day(_m(variant.canvas.get("outcome")).get("when")) is None:
+            if day(as_mapping(variant.canvas.get("outcome")).get("when")) is None:
                 found.untold.append(
                     f"the shortlisting of `{variant.id}` records no day that reads as one, which "
                     f"a declaration records as the day of the shortlisting it rested on"
@@ -2209,10 +2207,11 @@ def deciding_experiment(subject: Experiment, on: date) -> Answer:
     works_out = f", which works out to {OUTCOME_WORDS[outcome]}" if outcome is not None else ""
     generative = data.get("kind") == "generative"
     early = ", or its stopping rule was reached within it" if generative else ""
+    recorded = day(as_mapping(data.get("result")).get("when"))
     return found.answer(
         f"the person decided on {day(decision.get('when'))} to "
         f"{NEXT_ACTIONS.get(str(following), following)}, with its result recorded on "
-        f"{day(_m(data.get('result')).get('when'))}{works_out}, and its gate lets it through: "
+        f"{recorded}{works_out}, and its gate lets it through: "
         f"the experiment was declared, its time box ended before the decision{early}, and its "
         f"cycle, `{cycle.id if cycle else ''}`, is not suspended"
     )

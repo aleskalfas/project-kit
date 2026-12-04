@@ -27,7 +27,7 @@ from datetime import date
 from typing import Any
 
 from _lib import fingerprint, ids, layout
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 
 #: The goal the gates are given where the goal's file lies in its place but does not read,
 #: which is an error of its own: a goal set, whose content cannot be read, so no gate reads
@@ -262,17 +262,13 @@ def declared(experiment: Mapping[str, Any]) -> bool:
 def first_planned(cycle: Mapping[str, Any]) -> date | None:
     """The day a cycle was first planned, or the day of its plan's last change where its
     file records no first planning, which the shape reports."""
-    planned = _mapping(cycle.get("planned"))
-    return day(_mapping(planned.get("first")).get("when")) or day(planned.get("when"))
+    planned = as_mapping(cycle.get("planned"))
+    return day(as_mapping(planned.get("first")).get("when")) or day(planned.get("when"))
 
 
 def _names(value: object, namespace: str, qualified: str) -> bool:
     reference = ids.parse_ref(value, namespace)
     return reference is not None and reference.id == qualified
-
-
-def _mapping(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def _list(value: object) -> list[Any]:
@@ -303,12 +299,12 @@ def retaken(model: IdeaModel) -> list[Retaken]:
     standing: dict[str, fingerprint.Shortlisting] = {}
     for _, file, canvas in model.canvases():
         for step in fingerprint.STEPS:
-            if not isinstance(_mapping(canvas.get("verdicts")).get(step), Mapping):
+            if not isinstance(as_mapping(canvas.get("verdicts")).get(step), Mapping):
                 continue
             taken = _taken(fingerprint.of_verdict, step, canvas, model.goal)
             if taken is not None:
                 found.append(Retaken(file.rel, ("verdicts", step, "fingerprint"), taken.as_data()))
-        outcome = _mapping(canvas.get("outcome"))
+        outcome = as_mapping(canvas.get("outcome"))
         when = day(outcome.get("when"))
         if outcome.get("kind") != "shortlisted":
             continue
@@ -321,7 +317,7 @@ def retaken(model: IdeaModel) -> list[Retaken]:
     for experiment in model.experiments:
         if not declared(experiment.data):
             continue
-        record = dict(_mapping(experiment.data.get("declared")))
+        record = dict(as_mapping(experiment.data.get("declared")))
         rests = standing.get(model.variant_tested(experiment) or "")
         if rests is not None:
             record["rested-on"] = rests.as_data()

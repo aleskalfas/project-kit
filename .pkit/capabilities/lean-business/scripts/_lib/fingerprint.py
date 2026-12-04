@@ -69,7 +69,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 
 #: The canonical form this version takes fingerprints with.
 FORM = 1
@@ -207,10 +207,6 @@ def take(covered: Any, form: int = FORM) -> Fingerprint:
 # --- what each kind covers --------------------------------------------------------------------
 
 
-def _mapping(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
-
-
 def goal_content(goal: object) -> dict[str, Any] | None:
     """What a goal counts by in a fingerprint: its revenue, its currency and its years, or
     None where the idea has no goal."""
@@ -221,12 +217,12 @@ def goal_content(goal: object) -> dict[str, Any] | None:
 
 def model_of(canvas: object) -> dict[str, Any]:
     """A variant's model as a fingerprint covers it: its archetype and its sides."""
-    data = _mapping(canvas)
+    data = as_mapping(canvas)
     return {key: data.get(key) for key in MODEL}
 
 
 def _boxes(canvas: object, names: tuple[str, ...]) -> dict[str, Any]:
-    boxes = _mapping(_mapping(canvas).get("boxes"))
+    boxes = as_mapping(as_mapping(canvas).get("boxes"))
     return {name: boxes.get(name) for name in names}
 
 
@@ -242,7 +238,7 @@ def verdict_covers(step: str, canvas: object, goal: object, form: int = FORM) ->
         "boxes": _boxes(canvas, STEP_BOXES[step]),
     }
     if step == "viability":
-        covered["viability"] = _mapping(canvas).get("viability")
+        covered["viability"] = as_mapping(canvas).get("viability")
     if step == "feasibility":
         covered["traction"] = traction(canvas)
     if step != "desirability":
@@ -257,7 +253,7 @@ def shortlisting_covers(canvas: object, goal: object, form: int = FORM) -> dict[
         "of": "shortlisting",
         "model": model_of(canvas),
         "boxes": _boxes(canvas, BOXES),
-        "viability": _mapping(canvas).get("viability"),
+        "viability": as_mapping(canvas).get("viability"),
         "traction": traction(canvas),
         "goal": goal_content(goal),
     }
@@ -266,7 +262,7 @@ def shortlisting_covers(canvas: object, goal: object, form: int = FORM) -> dict[
 def traction(canvas: object) -> dict[str, Any]:
     """A canvas's traction target as a fingerprint covers it: its first stage, and its
     multiplier, ten where the canvas leaves it out."""
-    target = _mapping(_mapping(canvas).get("traction"))
+    target = as_mapping(as_mapping(canvas).get("traction"))
     multiplier = target.get("multiplier")
     return {**target, "multiplier": MULTIPLIER if multiplier is None else multiplier}
 
@@ -276,7 +272,7 @@ def declaration_covers(experiment: object, form: int = FORM) -> dict[str, Any]:
     record `declared` but for its own fingerprint."""
     _known(form)
     skipped = (*BINDING, *RECORDED_AFTER)
-    fields = {key: value for key, value in _mapping(experiment).items() if key not in skipped}
+    fields = {key: value for key, value in as_mapping(experiment).items() if key not in skipped}
     record = fields.get(DECLARED)
     if isinstance(record, Mapping):
         fields[DECLARED] = {key: value for key, value in record.items() if key != "fingerprint"}
@@ -287,8 +283,8 @@ def plan_covers(cycle: object, form: int = FORM) -> dict[str, Any]:
     """What a cycle's plan covers under `form`: the plan, and its record `planned` but for
     the plan's own fingerprint."""
     _known(form)
-    data = _mapping(cycle)
-    record = {k: v for k, v in _mapping(data.get(PLANNED)).items() if k != "fingerprint"}
+    data = as_mapping(cycle)
+    record = {k: v for k, v in as_mapping(data.get(PLANNED)).items() if k != "fingerprint"}
     return {"of": "plan", **{key: data.get(key) for key in PLAN}, PLANNED: record}
 
 
@@ -384,30 +380,30 @@ def check(stored: object, taken: Callable[[int], Fingerprint]) -> Checked:
         outcome = compare(stored, taken)
     except FingerprintError as exc:
         return Checked(NO_TEXT, why=str(exc))
-    return Checked(outcome, form=_mapping(stored).get("form"))
+    return Checked(outcome, form=as_mapping(stored).get("form"))
 
 
 def check_verdict(step: str, canvas: Mapping[str, Any], goal: object) -> Checked:
     """Whether the verdict on `step` a canvas keeps still matches what it judged."""
-    kept = _mapping(_mapping(canvas.get("verdicts")).get(step)).get("fingerprint")
+    kept = as_mapping(as_mapping(canvas.get("verdicts")).get(step)).get("fingerprint")
     return check(kept, lambda form: of_verdict(step, canvas, goal, form))
 
 
 def check_shortlisting(canvas: Mapping[str, Any], goal: object) -> Checked:
     """Whether the shortlisting a canvas keeps still matches the canvas and the goal."""
-    kept = _mapping(canvas.get("outcome")).get("fingerprint")
+    kept = as_mapping(canvas.get("outcome")).get("fingerprint")
     return check(kept, lambda form: of_shortlisting(canvas, goal, form))
 
 
 def check_declaration(experiment: Mapping[str, Any]) -> Checked:
     """Whether an experiment's declaration still matches what it declared."""
-    kept = _mapping(experiment.get(DECLARED)).get("fingerprint")
+    kept = as_mapping(experiment.get(DECLARED)).get("fingerprint")
     return check(kept, lambda form: of_declaration(experiment, form))
 
 
 def check_plan(cycle: Mapping[str, Any]) -> Checked:
     """Whether a cycle's plan still matches its fingerprint."""
-    kept = _mapping(cycle.get("planned")).get("fingerprint")
+    kept = as_mapping(cycle.get("planned")).get("fingerprint")
     return check(kept, lambda form: of_plan(cycle, form))
 
 
@@ -430,7 +426,7 @@ class Shortlisting:
 
 def shortlisting(canvas: Mapping[str, Any]) -> Shortlisting | None:
     """The shortlisting a canvas keeps, where its outcome is one that reads whole."""
-    outcome = _mapping(canvas.get("outcome"))
+    outcome = as_mapping(canvas.get("outcome"))
     kept, when = read(outcome.get("fingerprint")), day(outcome.get("when"))
     if outcome.get("kind") != "shortlisted" or kept is None or when is None:
         return None
@@ -440,7 +436,7 @@ def shortlisting(canvas: Mapping[str, Any]) -> Shortlisting | None:
 def rested_on(stored: object) -> Shortlisting | None:
     """The shortlisting a declaration's `rested-on` names, or None where it names none that
     reads whole, which the shape reports."""
-    record = _mapping(stored)
+    record = as_mapping(stored)
     kept, when = read(record.get("fingerprint")), day(record.get("when"))
     if kept is None or when is None:
         return None

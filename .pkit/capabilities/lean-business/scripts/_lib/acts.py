@@ -30,7 +30,7 @@ from _lib import fingerprint, gates, ids, model, timeline
 from _lib.findings import at
 from _lib.gates import Refusal
 from _lib.model import Cycle, Experiment, IdeaModel, found
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 
 #: A cycle's data as a reader gives it to a gate: as it stands, or as its suspensions
 #: stood on a day.
@@ -151,7 +151,7 @@ def of_cycle(idea: IdeaModel, cycle: Cycle) -> list[Act]:
                 plan,
             )
         )
-    last = day(_m(data.get("planned")).get("when"))
+    last = day(as_mapping(data.get("planned")).get("when"))
     if last is not None and last != first:
 
         def change(view: View) -> list[Refusal]:
@@ -167,7 +167,7 @@ def of_cycle(idea: IdeaModel, cycle: Cycle) -> list[Act]:
                 change,
             )
         )
-    review = _m(data.get("review"))
+    review = as_mapping(data.get("review"))
     decided = day(review.get("when"))
     if decided is not None:
         winning = found(idea.resolve(review.get("winning"), ids.CANVAS))
@@ -194,7 +194,7 @@ def of_experiment(idea: IdeaModel, experiment: Experiment) -> list[Act]:
     cycle = found(idea.cycle_of(experiment))
     declared = model.declared(data)
     found_acts: list[Act] = []
-    on = day(_m(data.get("declared")).get("when"))
+    on = day(as_mapping(data.get("declared")).get("when"))
     if declared and on is not None:
         found_acts.append(
             Act(
@@ -207,7 +207,7 @@ def of_experiment(idea: IdeaModel, experiment: Experiment) -> list[Act]:
             )
         )
     for key, what, gate, label in AFTER_DECLARED:
-        when = day(_m(data.get(key)).get("when"))
+        when = day(as_mapping(data.get(key)).get("when"))
         if when is None:
             continue
         ask = _after(gate, data, when, cycle) if declared else None
@@ -225,7 +225,7 @@ def _declaring(
     data = experiment.data
     variant = idea.variant_tested(experiment)
     canvas = found(idea.canvas_of(variant)) if variant else None
-    written = _m(data.get("declared")).get("rested-on")
+    written = as_mapping(data.get("declared")).get("rested-on")
     rests_on = fingerprint.rested_on(written)
     if written is not None and rests_on is None:
         canvas = None
@@ -250,10 +250,6 @@ def _after(
         return gate(experiment, on, view(cycle) if cycle is not None else None)
 
     return ask
-
-
-def _m(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def _list(value: object) -> list[Any]:

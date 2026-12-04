@@ -24,7 +24,7 @@ from typing import Any
 
 from _lib import ids
 from _lib.fingerprint import STEPS
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 
 #: What an experiment's result works out to.
 PASS = "pass"
@@ -42,10 +42,6 @@ INCONCLUSIVE = "inconclusive"
 _FROM_RESULT = {PASS: SUPPORTED, FAIL: REFUTED, NEITHER: INCONCLUSIVE}
 
 
-def _mapping(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
-
-
 def _number(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -54,7 +50,7 @@ def _number(value: object) -> float | None:
 
 def entries(canvas: Mapping[str, Any], box: str) -> list[Mapping[str, Any]]:
     """The entries a canvas's `box` holds that read as entries."""
-    found = _mapping(canvas.get("boxes")).get(box)
+    found = as_mapping(canvas.get("boxes")).get(box)
     return (
         [entry for entry in found if isinstance(entry, Mapping)] if isinstance(found, list) else []
     )
@@ -67,7 +63,7 @@ def priced(canvas: Mapping[str, Any]) -> bool:
 
 def answer(canvas: Mapping[str, Any], step: str) -> str | None:
     """The person's answer on `step`, `yes` or `no`, or None where no verdict stands."""
-    verdict = _mapping(_mapping(canvas.get("verdicts")).get(step))
+    verdict = as_mapping(as_mapping(canvas.get("verdicts")).get(step))
     found = verdict.get("answer")
     return found if found in ("yes", "no") else None
 
@@ -104,21 +100,21 @@ def experiment_outcome(experiment: Mapping[str, Any]) -> str | None:
     if measured is None or result.get("spoiled") is True:
         return NEITHER
     if experiment.get("kind") == "generative":
-        fit = _number(_mapping(experiment.get("fit")).get("count"))
+        fit = _number(as_mapping(experiment.get("fit")).get("count"))
         if fit is None:
             return NEITHER
         if measured >= fit:
             return PASS
         return FAIL if isinstance(experiment.get("stopped"), Mapping) else NEITHER
     if experiment.get("kind") == "evaluative":
-        return _evaluative(_mapping(experiment.get("expected")), measured)
+        return _evaluative(as_mapping(experiment.get("expected")), measured)
     return NEITHER
 
 
 def _evaluative(expected: Mapping[str, Any], measured: float) -> str:
     direction = expected.get("direction")
     threshold = _number(expected.get("threshold"))
-    span = _mapping(expected.get("range"))
+    span = as_mapping(expected.get("range"))
     if direction == "at-least":
         bound = threshold if threshold is not None else _number(span.get("low"))
         if bound is None:
@@ -135,7 +131,7 @@ def _evaluative(expected: Mapping[str, Any], measured: float) -> str:
 def key_results_of(cycle: Mapping[str, Any], variant: str) -> list[tuple[int, Mapping[str, Any]]]:
     """The key results of a cycle's objective that name `variant`, a variant's id, each with
     its place in the objective's list."""
-    found = _mapping(cycle.get("objective")).get("key-results")
+    found = as_mapping(cycle.get("objective")).get("key-results")
     if not isinstance(found, list):
         return []
     named: list[tuple[int, Mapping[str, Any]]] = []
@@ -205,5 +201,5 @@ def dropped(canvases: Iterable[Mapping[str, Any]]) -> bool:
     """Whether an idea is dropped, from its variants' canvases: it has a variant, and every
     variant that was not split is shelved (DEC-003 point 8). Dropping is no move of its own,
     but what shelving its last variant leaves."""
-    kinds = [_mapping(canvas.get("outcome")).get("kind") for canvas in canvases]
+    kinds = [as_mapping(canvas.get("outcome")).get("kind") for canvas in canvases]
     return bool(kinds) and all(kind == "shelved" for kind in kinds if kind != "split")

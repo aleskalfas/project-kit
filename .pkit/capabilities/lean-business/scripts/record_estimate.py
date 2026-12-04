@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
@@ -47,6 +46,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import acting, editing, experiments, gates, writes
 from _lib.acting import Context
 from _lib.experiments import ORDER
+from _lib.reading import as_mapping
 from _lib.writes import Refused
 
 #: The flag by which the person says they have no guess to give.
@@ -83,7 +83,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     given = gates.estimates_of(experiment.plain(), who)
     if given:
         earlier = experiment.plain()["estimates"][given[0]]
-        what = "a deliberate skip" if "skipped" in _m(earlier) else "a guess"
+        what = "a deliberate skip" if "skipped" in as_mapping(earlier) else "a guess"
         raise Refused(
             f"{who} gave an estimate for `{experiment.id}` already, {what}: each person gives "
             f"one, a guess or a deliberate skip, and it is final"
@@ -108,10 +108,6 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     editing.place(experiment.data, "estimates", estimates, ORDER)
     files.put(experiment.rel, experiment.doc)
     acting.act(ctx, files, done, question=question, decided=args.person_decided)
-
-
-def _m(value: object) -> Mapping[str, object]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def main() -> int:

@@ -41,6 +41,7 @@ from _lib import location as locations
 from _lib import suspensions as rules
 from _lib.findings import ERROR, WARNING, Finding, at, ordered
 from _lib.model import Found, IdeaModel, Lookup, Subject
+from _lib.reading import as_mapping
 from _lib.root import CONFIG
 from _lib.timeline import Span, cycle_window, experiment_time_box, span_text
 
@@ -72,10 +73,6 @@ class Report:
 
     summary: list[str]
     findings: list[Finding] = field(default_factory=list)
-
-
-def _m(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def _list(value: object) -> list[Any]:
@@ -293,7 +290,7 @@ class IdeaCheck:
                     f"the id `{qualified}` is not qualified by its variant, `{qualifier}`",
                     "id",
                 )
-            source = _m(entry.get("source")).get("entry")
+            source = as_mapping(entry.get("source")).get("entry")
             if (
                 canvas is not None
                 and isinstance(source, str)
@@ -395,7 +392,7 @@ class CanvasCheck:
     def _entries(self) -> None:
         seen: dict[str, str] = {}
         for box in fingerprint.BOXES:
-            for index, entry in enumerate(_list(_m(self.data.get("boxes")).get(box))):
+            for index, entry in enumerate(_list(as_mapping(self.data.get("boxes")).get(box))):
                 if not isinstance(entry, Mapping):
                     continue
                 qualified = entry.get("id")
@@ -490,7 +487,7 @@ class CanvasCheck:
                 self._refused(gates.yes_content(step, self.data))
 
     def _outcome(self) -> None:
-        outcome = _m(self.data.get("outcome"))
+        outcome = as_mapping(self.data.get("outcome"))
         kind = outcome.get("kind")
         if kind == "shortlisted":
             self._refused(gates.shortlisting(self.data))
@@ -510,9 +507,9 @@ class CanvasCheck:
             self.idea.refused(self.rel, gates.split(self.id, named), "split")
 
     def _stale(self) -> None:
-        kind = _m(self.data.get("outcome")).get("kind")
+        kind = as_mapping(self.data.get("outcome")).get("kind")
         for step in fingerprint.STEPS:
-            if not _m(_m(self.data.get("verdicts")).get(step)):
+            if not as_mapping(as_mapping(self.data.get("verdicts")).get(step)):
                 continue
             pointer = f"/verdicts/{step}/fingerprint"
             checked = self._verdict(step)
@@ -627,7 +624,7 @@ class CanvasCheck:
         origin = self.idea.reference(lookup, self.rel, "/comes-from")
         if origin is None:
             return
-        outcome = _m(origin.data.get("outcome"))
+        outcome = as_mapping(origin.data.get("outcome"))
         kind, named = outcome.get("kind"), origin.data.get("id")
         if kind not in ("split", "shelved"):
             self.idea.error(
@@ -761,7 +758,7 @@ class CycleCheck:
 
     def _key_results(self, explored: list[str]) -> None:
         named: set[str] = set()
-        results = _list(_m(self.data.get("objective")).get("key-results"))
+        results = _list(as_mapping(self.data.get("objective")).get("key-results"))
         for index, result in enumerate(results):
             if not isinstance(result, Mapping):
                 continue
@@ -799,7 +796,7 @@ class CycleCheck:
             )
 
     def _review(self) -> None:
-        review = _m(self.data.get("review"))
+        review = as_mapping(self.data.get("review"))
         if not review:
             return
         lookup = self.idea.model.resolve(review.get("winning"), ids.CANVAS)

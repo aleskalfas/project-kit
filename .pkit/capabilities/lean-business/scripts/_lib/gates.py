@@ -42,7 +42,7 @@ from typing import Any
 from _lib import fingerprint, ids, readings, timeline
 from _lib.fingerprint import STEP_BOXES, STEPS, Shortlisting
 from _lib.model import first_planned
-from _lib.reading import day
+from _lib.reading import as_mapping, day
 from _lib.timeline import span_text
 
 #: The most days a time box holds, counting its first and its last (DEC-002 point 9).
@@ -67,10 +67,6 @@ class Refusal:
 
     pointer: str
     message: str
-
-
-def _m(value: object) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
 
 
 def _list(value: object) -> list[Any]:
@@ -129,7 +125,7 @@ def yes_content(step: str, canvas: Mapping[str, Any]) -> list[Refusal]:
         if not inputs_given(canvas):
             missing.append("the estimate's inputs, `viability`")
     elif step == "feasibility":
-        if _m(_m(canvas.get("traction")).get("first-stage")).get("target") is None:
+        if as_mapping(as_mapping(canvas.get("traction")).get("first-stage")).get("target") is None:
             missing.append("the first stage's target, `traction`")
     if not missing:
         return []
@@ -320,7 +316,7 @@ def declaring(
             found.append(f"its time box holds {held} days, more than {TIME_BOX_DAYS}")
     if start is not None and start < on:
         found.append(f"its time box starts on {start}, before the day it was declared, {on}")
-    span = _m(_m(experiment.get("expected")).get("range"))
+    span = as_mapping(as_mapping(experiment.get("expected")).get("range"))
     low, high = span.get("low"), span.get("high")
     if _number(low) and _number(high) and low > high:
         found.append(f"its expected range runs from {low} to {high}, its low above its high")
@@ -338,7 +334,7 @@ def declaring(
 
 def _rests_on(on: date, canvas: Mapping[str, Any], rests_on: Shortlisting | None) -> list[str]:
     variant = canvas.get("id")
-    outcome = _m(canvas.get("outcome"))
+    outcome = as_mapping(canvas.get("outcome"))
     kind, settled = outcome.get("kind"), day(outcome.get("when"))
     if kind in ("shelved", "split") and settled is not None and settled < on:
         return [
@@ -375,7 +371,7 @@ def _rests_on(on: date, canvas: Mapping[str, Any], rests_on: Shortlisting | None
 def stale_shortlisting(canvas: Mapping[str, Any], goal: object) -> list[Refusal]:
     """What the declaring gate needs, which only the declaration's own day can judge: the
     variant's shortlisting stands and is not stale (DEC-003 point 7)."""
-    if _m(canvas.get("outcome")).get("kind") != "shortlisted":
+    if as_mapping(canvas.get("outcome")).get("kind") != "shortlisted":
         return [
             Refusal(
                 "/declared",
@@ -458,7 +454,7 @@ def result(
     reference's to report, nothing tells."""
     if not isinstance(experiment.get("declared"), Mapping):
         return [Refusal("/result", "its result is recorded, but it was never declared")]
-    if _m(experiment.get("result")).get("spoiled") is not True or cycle is None:
+    if as_mapping(experiment.get("result")).get("spoiled") is not True or cycle is None:
         return []
     box = timeline.experiment_time_box(experiment, cycle)
     if box is None or timeline.ran_through(box, cycle):
@@ -505,7 +501,7 @@ def deciding(
     if box is None:
         return found
     ended = box.end is not None and on > box.end
-    stopped = day(_m(experiment.get("stopped")).get("when"))
+    stopped = day(as_mapping(experiment.get("stopped")).get("when"))
     early = (
         experiment.get("kind") == "generative"
         and stopped is not None
@@ -573,7 +569,7 @@ def planning(
         planned = first_planned(other)
         if planned is None or planned > on:
             continue
-        decided = day(_m(other.get("review")).get("when"))
+        decided = day(as_mapping(other.get("review")).get("when"))
         if decided is not None and decided <= on:
             continue
         still = "is undecided" if decided is None else f"was decided only on {decided}"
@@ -618,7 +614,7 @@ def deciding_cycle(
     experiment decided by `on`; and its window ended before `on`, under the suspensions
     `cycle` holds."""
     found: list[Refusal] = []
-    review = _m(cycle.get("review"))
+    review = as_mapping(cycle.get("review"))
     named = ids.parse_ref(review.get("winning"), ids.CANVAS)
     winner = named.id if named is not None else None
     decision = review.get("decision")
@@ -628,7 +624,7 @@ def deciding_cycle(
                 "/review/winning", f"the winning variant, `{winner}`, is not one the cycle explored"
             )
         )
-    results = _list(_m(cycle.get("objective")).get("key-results"))
+    results = _list(as_mapping(cycle.get("objective")).get("key-results"))
     reached = _list(review.get("reached"))
     if len(reached) != len(results):
         found.append(
@@ -639,7 +635,7 @@ def deciding_cycle(
             )
         )
     if winning is not None and decision in ("persevere", "pivot"):
-        outcome = _m(winning.get("outcome"))
+        outcome = as_mapping(winning.get("outcome"))
         settled = day(outcome.get("when"))
         if outcome.get("kind") in ("shelved", "split") and settled is not None and settled < on:
             found.append(
@@ -650,7 +646,7 @@ def deciding_cycle(
                     f"pause is open",
                 )
             )
-    decided = [day(_m(e.get("decision")).get("when")) for e in evidence]
+    decided = [day(as_mapping(e.get("decision")).get("when")) for e in evidence]
     if decision == "pivot" and not any(d is not None and d <= on for d in decided):
         found.append(
             Refusal(
@@ -710,8 +706,8 @@ def setting_goal(
         undecided = [
             f"`{e.get('id')}`"
             for e in experiments
-            if _on_or_before(_m(e.get("declared")).get("when"), on)
-            and not _on_or_before(_m(e.get("decision")).get("when"), on)
+            if _on_or_before(as_mapping(e.get("declared")).get("when"), on)
+            and not _on_or_before(as_mapping(e.get("decision")).get("when"), on)
         ]
         if undecided:
             found.append(

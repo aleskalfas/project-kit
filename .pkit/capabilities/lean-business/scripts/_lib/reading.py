@@ -3,12 +3,14 @@
 A file is read as its value, never its bytes, so its layout, its key order and its
 comments mean nothing (lean-business DEC-002 point 13). A timestamp is read as the text it
 is written as, so a day written `2026-11-19` and one quoted `"2026-11-19"` read alike, and
-`day` turns either into a date. A key given twice is refused.
+`day` turns either into a date. A key given twice is refused. Where a mapping belongs and
+something else is written, `as_mapping` reads it as an empty one.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -57,6 +59,12 @@ def read_yaml(path: Path) -> Any:
     except UnicodeDecodeError as exc:
         raise ReadError(f"{path}: is not UTF-8: {exc}") from exc
     return load_yaml(text, str(path))
+
+
+def as_mapping(value: object) -> Mapping[str, Any]:
+    """`value` where it is a mapping, else an empty one, so a file that holds something
+    else where a mapping belongs reads as holding nothing there."""
+    return value if isinstance(value, Mapping) else {}
 
 
 def written_as_day(value: object) -> bool:
