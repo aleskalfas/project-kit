@@ -13,7 +13,7 @@ A suspension of the experiment's cycle, recorded late with its first day and the
 cycle resumed, moves a time box that had not started by its first day later by the days it
 covers, and may so make a due experiment run again. The move is the script's, as the moves
 the dates make are. The gate reads the facts the detection reads, and the rules through
-the predicate the check shares (`_lib.positions.shifting_time_box`):
+the predicate the check shares (`_lib.experiment_positions.shifting_time_box`):
 
 - the detection places the experiment in `running`: its time box, as its cycle's
   suspensions now move it, holds today, no stopping rule makes it due, and no decision is
@@ -54,24 +54,26 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import experiment_positions, position_answers, positions
 
 PROG = "experiment-lifecycle-gate-due-running-shift-time-box"
 WHAT = "Did a suspension recorded late move the experiment's time box, so that it runs again?"
 
 
-def _shifting(subject: positions.Experiment, on: date) -> positions.Answer:
-    return positions.shifting_time_box(subject, on, positions.RUNNING)
+def _shifting(subject: experiment_positions.Experiment, on: date) -> positions.Answer:
+    return experiment_positions.shifting_time_box(subject, on, positions.RUNNING)
 
 
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the experiment `subject` on the day `on`, read from the project at
     `root`."""
-    return positions.experiment_gate(_shifting)(root, subject, on)
+    return experiment_positions.experiment_gate(_shifting)(root, subject, on)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

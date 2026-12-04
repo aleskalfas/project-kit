@@ -11,7 +11,7 @@
 Every state of the definition names it under `mode: classified`, so the engine runs it once
 each time it reads a variant's position (the process area's shape page, "Detection
 modes"). It reads the variant's canvas, at the place the layout gives it, and answers from
-its outcome and its verdicts alone (`_lib.positions.desk_stage`):
+its outcome and its verdicts alone (`_lib.desk_stage_positions.desk_stage`):
 
 - an outcome places the variant in `shortlisted`, `shelved` or `split`, whatever its
   verdicts say;
@@ -48,7 +48,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import desk_stage_positions, position_answers, positions
 
 PROG = "desk-stage-detect"
 WHAT = "Classify which state of its desk stage a variant is in, for the process engine."
@@ -57,12 +57,12 @@ WHAT = "Classify which state of its desk stage a variant is in, for the process 
 def classify(root: Path, subject: str, on: date) -> positions.Position:
     """Where the variant `subject` stands, read from the project at `root`. The desk stage
     reads no day, so `on` goes unread."""
-    return positions.desk_stage_of(root, subject)
+    return desk_stage_positions.desk_stage_of(root, subject)
 
 
 def main() -> int:
-    return positions.answer_detection(
-        sys.argv[1:], PROG, WHAT, positions.as_of(classify, date.today())
+    return position_answers.answer_detection(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(classify, date.today())
     )
 
 

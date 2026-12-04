@@ -15,7 +15,7 @@ suspension covered. Where it so ended before the day the resumption is recorded,
 resumption goes into review: the person worked from the day of resuming on, and time that
 ran out while they were working is never given back. Where it still holds that day, it
 goes to running, by the other move of `resume`. The two moves are one predicate
-(`_lib.positions.resuming_cycle`), asked by `can-move` before the command writes the
+(`_lib.cycle_positions.resuming_cycle`), asked by `can-move` before the command writes the
 resumption, and by `move` after, so it holds on both sides of the write:
 
 - before, the cycle is suspended, with no decision recorded and one suspension ongoing,
@@ -54,23 +54,25 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import cycle_positions, position_answers, positions
 
 PROG = "cycle-lifecycle-gate-suspended-in-review-resume"
 WHAT = "May the person's resumption move the cycle from suspended into review?"
 
 
-def _resuming(subject: positions.Cycle, on: date) -> positions.Answer:
-    return positions.resuming_cycle(subject, on, positions.IN_REVIEW)
+def _resuming(subject: cycle_positions.Cycle, on: date) -> positions.Answer:
+    return cycle_positions.resuming_cycle(subject, on, positions.IN_REVIEW)
 
 
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the cycle `subject` on the day `on`, read from the project at `root`."""
-    return positions.cycle_gate(_resuming)(root, subject, on)
+    return cycle_positions.cycle_gate(_resuming)(root, subject, on)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

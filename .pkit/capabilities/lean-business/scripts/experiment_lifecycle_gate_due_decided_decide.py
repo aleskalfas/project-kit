@@ -10,7 +10,7 @@ person's decision close the experiment? (lean-business DEC-003 point 3; DEC-002 
 
 Deciding is the person's move, from due. The engine asks the gate by `can-move` before the
 command writes the decision, and by `move` after, so it holds on both sides of the write
-(`_lib.positions.deciding_experiment`):
+(`_lib.experiment_positions.deciding_experiment`):
 
 - on both sides, the cycle it names is not suspended, as the cycle's detection places it:
   nothing is recorded on a suspended cycle's experiments until the person resumes the
@@ -55,7 +55,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import experiment_positions, position_answers, positions
 
 PROG = "experiment-lifecycle-gate-due-decided-decide"
 WHAT = "May the person's decision move the experiment from due to decided?"
@@ -64,11 +64,15 @@ WHAT = "May the person's decision move the experiment from due to decided?"
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the experiment `subject` on the day `on`, read from the project at
     `root`."""
-    return positions.experiment_gate(positions.deciding_experiment)(root, subject, on)
+    return experiment_positions.experiment_gate(experiment_positions.deciding_experiment)(
+        root, subject, on
+    )
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

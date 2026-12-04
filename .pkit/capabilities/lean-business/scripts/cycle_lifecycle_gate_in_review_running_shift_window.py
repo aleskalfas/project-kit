@@ -14,7 +14,7 @@ the window's end later by the days it covers, and may so take a cycle from its r
 to running. The move is the script's, and the command that records the suspension takes it
 after the write, naming the origin it read before (the process area's README, "Seam-ordering
 contract"). The gate reads the facts the detection reads, and the rules through the
-predicate the check shares (`_lib.positions.shifting_window`): the window, as the
+predicate the check shares (`_lib.cycle_positions.shifting_window`): the window, as the
 suspensions now work it out, holds today, no suspension is ongoing, no decision is
 recorded, and no break of DEC-002 point 12's rules names the suspension recorded last. So
 it takes the cycle back only where nothing recorded since needed the window ended, such as
@@ -50,7 +50,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import cycle_positions, position_answers, positions
 
 PROG = "cycle-lifecycle-gate-in-review-running-shift-window"
 WHAT = "Did an absence already over, recorded late, take the cycle from review back to running?"
@@ -58,11 +58,13 @@ WHAT = "Did an absence already over, recorded late, take the cycle from review b
 
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the cycle `subject` on the day `on`, read from the project at `root`."""
-    return positions.cycle_gate(positions.shifting_window)(root, subject, on)
+    return cycle_positions.cycle_gate(cycle_positions.shifting_window)(root, subject, on)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

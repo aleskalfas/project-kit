@@ -12,7 +12,7 @@ the experiment's time box ended, or a generative experiment's stopping rule been
 The move is the script's. The dates make it, or the stopping rule the person records as
 reached, which makes a generative experiment due early; an evaluative one runs its whole
 time box. The gate reads the facts the detection reads, the early stopping rule included
-(`_lib.positions.coming_due`):
+(`_lib.experiment_positions.coming_due`):
 
 - the detection places the experiment in `due`: its time box, as its cycle's suspensions
   move it, ended before today, or its stopping rule is recorded as reached, and no
@@ -54,7 +54,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import experiment_positions, position_answers, positions
 
 PROG = "experiment-lifecycle-gate-running-due-come-due"
 WHAT = "Has the experiment come due, by its dates or its stopping rule, so it moves from running?"
@@ -63,11 +63,13 @@ WHAT = "Has the experiment come due, by its dates or its stopping rule, so it mo
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the experiment `subject` on the day `on`, read from the project at
     `root`."""
-    return positions.experiment_gate(positions.coming_due)(root, subject, on)
+    return experiment_positions.experiment_gate(experiment_positions.coming_due)(root, subject, on)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

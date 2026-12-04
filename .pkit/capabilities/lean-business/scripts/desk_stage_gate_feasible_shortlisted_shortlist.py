@@ -10,8 +10,8 @@ the person shortlist the variant, to test it in a cycle? (lean-business DEC-003 
 
 A shortlisting needs a yes on all three steps (`gates.shortlisting`), none stale
 (`gates.stale_verdicts`), the predicates the check holds a recorded shortlisting to
-(`_lib.positions.shortlisting`). The person's shortlisting, which records its fingerprint,
-is the move itself.
+(`_lib.desk_stage_positions.shortlisting`). The person's shortlisting, which records its
+fingerprint, is the move itself.
 
 The engine asks it by `can-move` before the command writes the shortlisting, and by `move`
 after. The write adds the outcome and leaves the verdicts as they were, so both read one
@@ -45,7 +45,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import desk_stage_positions, position_answers, positions
 
 PROG = "desk-stage-gate-feasible-shortlisted-shortlist"
 WHAT = "May the person shortlist the variant, moving it from feasible to shortlisted?"
@@ -54,11 +54,13 @@ WHAT = "May the person shortlist the variant, moving it from feasible to shortli
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the variant `subject`, read from the project at `root`. The desk stage
     reads no day, so `on` goes unread."""
-    return positions.desk_gate(positions.shortlisting)(root, subject)
+    return desk_stage_positions.desk_gate(desk_stage_positions.shortlisting)(root, subject)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

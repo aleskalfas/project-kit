@@ -10,7 +10,7 @@ the person's yes on feasibility move the variant on? (lean-business DEC-003 poin
 
 Feasibility judges whether the first stage's traction target can be reached, against the
 idea's goal, so a yes on it needs, through the predicates the check shares
-(`_lib.positions.passing`):
+(`_lib.desk_stage_positions.passing`):
 
 - the idea's goal set (`gates.judging`; DEC-002 point 3);
 - the first stage's target given (`gates.yes_content`);
@@ -49,24 +49,26 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import desk_stage_positions, position_answers, positions
 
 PROG = "desk-stage-gate-viable-feasible-pass-feasibility"
 WHAT = "May the person's yes on feasibility move the variant from viable to feasible?"
 
 
-def _passing(subject: positions.Variant) -> positions.Answer:
-    return positions.passing(subject, "feasibility")
+def _passing(subject: desk_stage_positions.Variant) -> positions.Answer:
+    return desk_stage_positions.passing(subject, "feasibility")
 
 
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the variant `subject`, read from the project at `root`. The desk stage
     reads no day, so `on` goes unread."""
-    return positions.desk_gate(_passing)(root, subject)
+    return desk_stage_positions.desk_gate(_passing)(root, subject)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

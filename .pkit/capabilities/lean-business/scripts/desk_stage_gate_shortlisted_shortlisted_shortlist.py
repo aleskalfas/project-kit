@@ -13,8 +13,8 @@ Shortlisting again takes the shortlisting's fingerprint anew, so a variant whose
 goal changed is tested again only once the person has judged it again. It needs what the
 first shortlisting needs: a yes on all three steps (`gates.shortlisting`), none stale
 (`gates.stale_verdicts`), through the same predicate as the move into shortlisted
-(`_lib.positions.shortlisting`). A stale shortlisting is what the move renews, so the gate
-does not read it.
+(`_lib.desk_stage_positions.shortlisting`). A stale shortlisting is what the move renews, so
+the gate does not read it.
 
 The engine asks it by `can-move` before the command writes the new shortlisting, and by
 `move` after. The write replaces the outcome and leaves the verdicts as they were, so both
@@ -48,7 +48,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import desk_stage_positions, position_answers, positions
 
 PROG = "desk-stage-gate-shortlisted-shortlisted-shortlist"
 WHAT = "May the person shortlist the variant again, on its canvas and the goal as they stand?"
@@ -57,11 +57,13 @@ WHAT = "May the person shortlist the variant again, on its canvas and the goal a
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the variant `subject`, read from the project at `root`. The desk stage
     reads no day, so `on` goes unread."""
-    return positions.desk_gate(positions.shortlisting)(root, subject)
+    return desk_stage_positions.desk_gate(desk_stage_positions.shortlisting)(root, subject)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

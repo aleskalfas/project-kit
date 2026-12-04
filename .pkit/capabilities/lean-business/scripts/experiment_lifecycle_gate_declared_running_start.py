@@ -10,7 +10,7 @@ the experiment's time box started? (lean-business DEC-003 point 3).
 
 The move is the script's, and the dates make it: no command takes it, and the journal shows
 no entry for it (DEC-003 point 6). The gate reads the facts the detection reads
-(`_lib.positions.starting_experiment`): the experiment's time box, as its cycle's
+(`_lib.experiment_positions.starting_experiment`): the experiment's time box, as its cycle's
 suspensions move it, has started and not ended by today, no stopping rule makes it due,
 and no decision is recorded. So it is closed while the experiment is declared, and a
 declared experiment shows no legal move: it waits only on a date, or on its cycle's
@@ -43,7 +43,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import experiment_positions, position_answers, positions
 
 PROG = "experiment-lifecycle-gate-declared-running-start"
 WHAT = "Has the experiment's time box started, so that the dates move it from declared to running?"
@@ -52,11 +52,15 @@ WHAT = "Has the experiment's time box started, so that the dates move it from de
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the experiment `subject` on the day `on`, read from the project at
     `root`."""
-    return positions.experiment_gate(positions.starting_experiment)(root, subject, on)
+    return experiment_positions.experiment_gate(experiment_positions.starting_experiment)(
+        root, subject, on
+    )
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

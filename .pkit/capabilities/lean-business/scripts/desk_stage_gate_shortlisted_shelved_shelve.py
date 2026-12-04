@@ -9,7 +9,7 @@
 person shelve the variant? (lean-business DEC-003 point 2).
 
 A shortlisted variant may be shelved, and a shelving records its reason
-(`_lib.positions.shelving`). The engine asks the gate by `can-move` before the command
+(`_lib.desk_stage_positions.shelving`). The engine asks the gate by `can-move` before the command
 writes the shelving, when the canvas still records the shortlisting, and by `move` after,
 when it records the variant shelved with a reason that is not blank (the process area's
 README, "Seam-ordering contract"). Every shelve move of the desk stage reads this one
@@ -42,7 +42,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import desk_stage_positions, position_answers, positions
 
 PROG = "desk-stage-gate-shortlisted-shelved-shelve"
 WHAT = "May the person shelve the variant, moving it from shortlisted to shelved?"
@@ -51,11 +51,13 @@ WHAT = "May the person shelve the variant, moving it from shortlisted to shelved
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the variant `subject`, read from the project at `root`. The desk stage
     reads no day, so `on` goes unread."""
-    return positions.desk_gate(positions.shelving)(root, subject)
+    return desk_stage_positions.desk_gate(desk_stage_positions.shelving)(root, subject)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

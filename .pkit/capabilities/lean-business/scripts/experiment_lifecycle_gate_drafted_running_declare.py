@@ -12,7 +12,7 @@ may the person's declaration freeze the experiment, its time box starting today?
 Declaring is the person's move, and a time box that starts on the day it is declared is
 running as soon as the declaration is recorded, so the definition gives the declaring move
 this target too (DEC-003, "Why a declaration may move straight to running"). The gate is
-the one predicate both moves of `declare` carry (`_lib.positions.declaring_experiment`),
+the one predicate both moves of `declare` carry (`_lib.experiment_positions.declaring_experiment`),
 asked by `can-move` before the command writes and by `move` after:
 
 - on both sides, the experiment tests an assumption of a variant whose shortlisting stands,
@@ -56,24 +56,26 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import experiment_positions, position_answers, positions
 
 PROG = "experiment-lifecycle-gate-drafted-running-declare"
 WHAT = "May the person's declaration move the experiment from drafted straight to running?"
 
 
-def _declaring(subject: positions.Experiment, on: date) -> positions.Answer:
-    return positions.declaring_experiment(subject, on, positions.RUNNING)
+def _declaring(subject: experiment_positions.Experiment, on: date) -> positions.Answer:
+    return experiment_positions.declaring_experiment(subject, on, positions.RUNNING)
 
 
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the experiment `subject` on the day `on`, read from the project at
     `root`."""
-    return positions.experiment_gate(_declaring)(root, subject, on)
+    return experiment_positions.experiment_gate(_declaring)(root, subject, on)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":

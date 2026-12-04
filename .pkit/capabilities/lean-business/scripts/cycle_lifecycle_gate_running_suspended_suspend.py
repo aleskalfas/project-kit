@@ -12,7 +12,7 @@ Suspending is the person's act, and the move it brings is the script's. The comm
 records the suspension refuses one that breaks DEC-002 point 12's rules, writes it, and then
 asks the engine to move, naming the origin it read before the write (the process area's
 README, "Seam-ordering contract"). The gate reads the facts the detection reads, and the
-rules through the predicate the check shares (`_lib.positions.suspending_cycle`): a
+rules through the predicate the check shares (`_lib.cycle_positions.suspending_cycle`): a
 suspension is ongoing, no decision is recorded, and no break of the rules names the ongoing
 suspension. So the gate is closed before the command writes, and `can-move` refuses then:
 the command judges the suspension by the rules' predicate instead.
@@ -45,7 +45,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 
-from _lib import positions
+from _lib import cycle_positions, position_answers, positions
 
 PROG = "cycle-lifecycle-gate-running-suspended-suspend"
 WHAT = "Is a suspension the person recorded ongoing, so that the running cycle is suspended?"
@@ -53,11 +53,13 @@ WHAT = "Is a suspension the person recorded ongoing, so that the running cycle i
 
 def judge(root: Path, subject: str, on: date) -> positions.Answer:
     """The gate on the cycle `subject` on the day `on`, read from the project at `root`."""
-    return positions.cycle_gate(positions.suspending_cycle)(root, subject, on)
+    return cycle_positions.cycle_gate(cycle_positions.suspending_cycle)(root, subject, on)
 
 
 def main() -> int:
-    return positions.answer_gate(sys.argv[1:], PROG, WHAT, positions.as_of(judge, date.today()))
+    return position_answers.answer_gate(
+        sys.argv[1:], PROG, WHAT, position_answers.as_of(judge, date.today())
+    )
 
 
 if __name__ == "__main__":
