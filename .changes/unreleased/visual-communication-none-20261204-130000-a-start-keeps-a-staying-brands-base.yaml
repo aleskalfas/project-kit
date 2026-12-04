@@ -1,0 +1,7 @@
+component: visual-communication
+kind: none
+body: >
+  Internal. The libraries-layout record, DEC-084, now says what a start or a
+  move does to a brand that stays where it lies when the brand above it
+  changes: an unreleased one has its base rewritten in the command's diff, and
+  a released one makes the command refuse. Nothing is built yet.
