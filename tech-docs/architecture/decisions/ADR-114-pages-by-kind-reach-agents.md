@@ -50,7 +50,7 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 
 - **`unfilled` is no kind.** The project has no file for the point, so the answer gives the pages written for no kind, and no agent stops or withholds approval for the absence (DEC-010 point 2).
 - **`resolved`, with the value from the project's file,** is the declaration, whose kinds select the pages.
-- **Anything else leaves the answer unresolved:** every other outcome, `inert-fail` and `undefined` among them, and a value any filler but the project's file gave. A file that exists and cannot be read is inert, so it never ends `unfilled` (Context), and a misspelt kind stops the agents at their next run, whether or not validation ran first. `undefined` means the role's provider defines the point of pages and not the point of kinds, which no provider meeting this record does. A capability's contribution to the point is no declaration of the project's (DEC-010 point 2), so the answer names it rather than take it.
+- **Anything else leaves the answer unresolved:** every other outcome, `inert-fail` and `undefined` among them, and a value any filler but the project's file gave. A file that exists and cannot be read is inert, so it never ends `unfilled` (Context), and a misspelt kind stops the agents at their next run, whether or not validation ran first. `undefined` means the role's provider defines the point of pages and not the point of kinds, which no provider meeting this record does. A capability's contribution to the point is no declaration of the project's (DEC-010 point 2), so the answer names it as the reason, rather than taking it.
 - **One case stays outside.** A file written where the backbone looks for no point is no filler: validation warns of it, the point ends `unfilled`, and the answer gives no kind. That warning is how the project learns of it.
 
 ### 4. Which files each page binds on
@@ -59,6 +59,7 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 - **A page with `covers` and no kind,** a language's page, binds on the files its patterns match.
 - **A page with a kind** binds on the files the declaration gives that kind, and where it also has `covers`, only on those its own patterns match too. So a language's page for a kind binds on its language's files among its kind's (DEC-010 point 4).
 - **So code of no declared kind** is bound by the pages written for no kind alone, and a file two kinds cover is bound by both kinds' pages.
+- **A language's page written before `covers`** has neither field, so it is read as a page with neither: it binds on every file, at the third place beside the general page, as ADR-113 read it before. Its lines speak to its language alone, so on other files they find nothing to bind; what it loses is its place over the general page, and a clash between the two is settled as between peers. The answer reports such a page as information, naming its capability as older than `covers` and the fix, upgrading it (point 6). An entry with neither field whose id is not software-engineering's is such a page.
 - **The answer matches the patterns,** not the agent: an agent gives the answer its files and takes, for each, the pages that bind on it.
 
 ### 5. A page's place in the order follows from what it is written for
@@ -66,17 +67,16 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 - **The places,** from the one that holds over the others: first, a page with a kind and `covers`, a language's page for a kind; second, a page with one of the two, a kind's page or a language's page; third, a page with neither, the general page. The project's conventions, read through `<project-conventions>`, hold over every page wherever they speak (DEC-010 point 6).
 - **Where two pages speak to one choice on one file,** the page at the higher place holds. The number of files a page binds on moves it nowhere.
 - **Pages at one place are peers,** whatever puts them there, and the answer gives them one place, ranking neither over the other.
-- **The answer ranks pages, not lines.** It reads no line's mark. How a clash between peers is settled, that a blocking line stays blocking under a page higher in the order, and where the lines [software-engineering:DEC-009-structure-lines-block] decides and the codebase's own patterns stand, are DEC-010 point 6's, and the agents apply them to the pages they read.
+- **The answer ranks pages, not lines.** It reads no line's mark. How a clash between peers is settled, that a blocking line stays blocking under a page higher in the order, where the lines [software-engineering:DEC-009-structure-lines-block] decides and the codebase's own patterns stand, and that what an accepted record asks binds above the pages and the conventions alike, are DEC-010 point 6's, and the agents apply them to the pages they read.
 - **Reading carries no precedence.** The answer lists the pages from the third place to the first, and the agent reads them in that order and then the project's conventions. A page read later holds nothing for being read later.
-- **The order holds among the pages.** What an accepted record asks binds above the pages and the conventions alike ([software-engineering:DEC-008-senior-engineer-method] point 2).
 
 ### 6. One answer, which every agent takes when it runs
 
 - **A query software-engineering registers** (COR-021), read-only and offline, resolves both points through the backbone and answers in one document. The query's name and the document's form are software-engineering's README's.
 - **Resolved,** it lists each page to read, in the reading order of point 5, with its id, its path, its kind, its place and the patterns of the files it binds on. Given the paths of files, it also names, for each path, the pages that bind on it, by place.
-- **Set aside:** a page whose kind is not on the list reaches no agent. The answer lists it apart, with the reason, as information (DEC-010 point 3).
+- **Set aside:** a page whose kind is not on the list reaches no agent. The answer lists it apart, with the reason, as information (DEC-010 point 3). It lists as information too each page written before `covers` (point 4), which it still lists to read.
 - **Unresolved,** with the reason and the fix validation names, where the point of pages is not `resolved` (ADR-113 point 1), where point 3 leaves it so, or where a page it would list is not in the tree.
-- **The four definitions** run the query before they read `<project-conventions>`, in place of the backbone's command for reading one point on the point of pages, and say point 5's order, with DEC-010 point 6's rules for peers and for blocking lines, in place of "the later one holds".
+- **The builder's and each reviewer's definitions** run the query before they read `<project-conventions>`, in place of the backbone's command for reading one point on the point of pages, and say point 5's order, with DEC-010 point 6's rules for peers and for blocking lines, in place of "the later one holds".
 - **Resolved, the agent reads** each page listed and holds each to the files the answer gives it.
 - **Unresolved, or a query that cannot run, or a listed page the agent cannot read:** the software-engineer reports it, with the fix, and changes nothing. A reviewer withholds approval, naming it, as it does for a diff it cannot read. Neither reads a page the answer does not list.
 - **Taken when the agent runs, in the tree it works in.** A declaration changed reaches the next run with no step between. A run in a clone at a pinned commit reads that commit's points, so a reviewer judges by the pages and the kinds of the tree it reviews.
@@ -89,11 +89,13 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 
 **Why a page's kind is not checked against the list.** The point of pages fails closed whole (ADR-113 point 1). A language's capability can be newer than the installed software-engineering, and a page for a kind not yet listed would then stop every agent of a project that declared nothing about it. Set aside and reported, it reaches no agent, as DEC-010 point 3 asks, and the other pages still do.
 
+**Why a page written before `covers` is still read.** The fields are optional, so the point's version stays and a language's capability older than this record still answers. Refused, or targeting another version, its entry would be inert, and under `fail` one capability not yet upgraded would stop every agent, as with a page of an unlisted kind. Read as a page with neither field, it binds as it did under ADR-113, losing only its place over the general page, and the report names the upgrade that restores it.
+
 **Why a page's place follows from its fields.** DEC-010 point 6 places a page by what it is written for, and the entry already says that: a kind, a language's files, both or neither. A rank written on each entry would be one more field to keep in step with the other two, and would let an entry claim a place its page is not written for.
 
 **Why the answer reads the outcome and the origin.** The backbone already tells the three cases apart (Context): no file ends `unfilled`; a file that cannot be read ends otherwise. Reading `unfilled` as no kind keeps every project installed today working as before, and reading everything but the project's resolved file as unresolved keeps an unknown state from passing as no kind. project-management's readers of a point read `unfilled` the same way and anything but `resolved` as unread; this answer differs only on `undefined`, since one provider defines both points here.
 
-**Why a query software-engineering registers.** The join gives meaning to software-engineering's two points, so it is the capability's, and the backbone's resolution stays generic. A command filler cannot give it: a point holds one value for the project, and the answer for a change's files takes those files (COR-052 point 6). Written into the four definitions, the join would be written four times over and drift (DEC-010, Rationale). A query run when the agent runs is never out of date (ADR-113, Rationale).
+**Why a query software-engineering registers.** The join gives meaning to software-engineering's two points, so it is the capability's, and the backbone's resolution stays generic. A command filler cannot give it: a point holds one value for the project, and the answer for a change's files takes those files (COR-052 point 6). Written into the builder's and each reviewer's definitions, the join would be written once in each and drift (DEC-010, Rationale). A query run when the agent runs is never out of date (ADR-113, Rationale).
 
 **Why the answer matches the patterns.** An agent matching `**/` by eye can match differently on each run, and the builder and a reviewer could then hold one file to different pages. Matched in code, as the floor's check matches its bundles' patterns, every agent gets the same pages for the same file.
 
@@ -105,6 +107,7 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 - **A file in software-engineering's project folder, read by a command of its own.** Rejected: validation, versions, the status line and uninstall built again (Rationale).
 - **The list of names in a file of its own.** Rejected (Rationale).
 - **A page's kind checked against the list by the point of pages' schema.** Rejected: one newer capability would stop every agent (Rationale).
+- **A contribution with neither `kind` nor `covers` refused by the point's schema, or the point's version raised.** Rejected: one capability not yet upgraded would stop every agent (Rationale).
 - **A rank field on each entry.** Rejected (Rationale).
 - **Each agent matching the patterns itself.** Rejected (Rationale).
 - **`undefined` on the point of kinds read as no kind.** Rejected: one provider defines both points, so its absence is a defect, not a choice.
@@ -114,15 +117,21 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 ## Implications
 
 - **ADR-113 is overturned in part.** Its points 2 and 3 are named in `overturns`. Its top line then reads *Partially superseded by ADR-114*, with one sentence saying that pages for kinds of software reach the agents through one answer joining the point of pages with the project's point of kinds, that a fixed order of the kinds of page decides which holds, that points 2 and 3 are overturned, and that points 1, 4 and 5 stand. Its points stay as they stood.
-- **ADR-113 point 1 is refined in place,** with a pointer `(refinement per ADR-114)`: its companion schema gives each entry an `id`, the name of the capability that ships the page for a page written for no kind and the capability's name and the kind's for a page written for one, a `page`, and optionally a `kind` and `covers`.
-- **The architect makes both edits** in this change, once a person accepts this record, their words shown to that person first ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5).
+- **ADR-113 point 1 is refined in place,** with a pointer `(refinement per ADR-114)`, in its first two bullets:
+  - its first bullet's second sentence reads: *Its companion schema gives each entry an `id`, the name of the capability that ships the page for a page written for no kind and the capability's name and the kind's for a page written for one, a `page`, the page's path in the repository, and optionally a `kind` and `covers`.*
+  - its second bullet's first two sentences read: *software-engineering's pages are the default, its general page and a page for each kind of software, taking part always. A language's capability adds its page and its pages for kinds as a contribution.* Its third sentence reads *Each gives its entries as values, never through a command, so what the point lists depends on the tree's files alone.*
+- **ADR-113's opening words that repeat point 1 are refined to match,** and no others:
+  - in its plain-terms summary, *its own page is the point's default, and each language's capability adds its page to it* reads *its own pages are the point's default, and each language's capability adds its pages to it*;
+  - in its top Decision line, *its own page as the default, always included, and each language's capability adding its page* reads *its own pages as the default, always included, and each language's capability adding its pages*.
+- **The architect makes these edits** in this change, once a person accepts this record, their words shown to that person first ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5).
 - **DEC-010** is accepted with this record, this record's words shown first, and nothing rests on either until both are accepted.
-- **The build** is the Task DEC-010 names under project-kit#3628: the point of kinds and its schema with the list; `kind` and `covers` in the point of pages' schema, and software-engineering's default with its kinds' pages; the query; the four definitions taking its answer; and software-engineering's README, which names the query and where the project writes its declaration, since this record does not reach a project that installs the capability. Its tests:
+- **The build** is the Task DEC-010 names under project-kit#3628: the point of kinds and its schema with the list; `kind` and `covers` in the point of pages' schema, and software-engineering's default with its kinds' pages; the query; the builder's and each reviewer's definitions taking its answer; and software-engineering's README, which names the query and where the project writes its declaration, since this record does not reach a project that installs the capability. Its tests:
   - a page of a kind the project does not declare stays out of the answer;
   - no file for the point of kinds gives the pages written for no kind;
   - a file naming a kind not on the list fails validation and leaves the answer unresolved;
   - a contribution to the point of kinds leaves the answer unresolved;
   - a page whose kind is not on the list is set aside, as information;
+  - a contribution with neither `kind` nor `covers` binds on every file at the third place, reported as information;
   - a language's page for a kind binds on its language's files among its kind's, and the places follow point 5;
   - the list and the default's pages for kinds are in step.
 - **Changesets:** software-engineering declares a `minor` change, and a language's capability a `minor` change for its `covers` and its pages for kinds.
