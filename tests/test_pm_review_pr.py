@@ -428,7 +428,7 @@ def test_review_brief_names_the_finding_tags_and_widens_no_remit(rpr) -> None:
     """DEC-028's finding tags (#1405): every local reviewer is told the three
     tags, what each does to the merge, and that they widen no remit."""
     brief = rpr._review_brief("reviewer", 99, base="main", head="HEAD")
-    assert brief.endswith(rpr.FINDING_TAGS)
+    assert rpr.FINDING_TAGS in brief
     for tag in ("`[block]`", "`[person]`", "`[advisory]`"):
         assert f"- {tag} — " in brief
     assert "request changes exactly when you have one" in brief
@@ -436,6 +436,25 @@ def test_review_brief_names_the_finding_tags_and_widens_no_remit(rpr) -> None:
     assert "A finding with no tag counts as one" in brief
     assert "`[block] (hard-reject)`" in brief
     assert "The tags widen no remit" in brief
+
+
+def test_review_brief_names_the_judged_block_its_form_and_its_grade(rpr) -> None:
+    """DEC-091 point 1: a reviewer is told a `[block]` may rest on a judgement,
+    the form such a block is written in, and where a grade goes after it."""
+    brief = rpr._review_brief("reviewer", 99, base="main", head="HEAD")
+    assert "`[block] (judged: <the line, as its document words it>)`" in brief
+    assert "`[block] (judged: <the line>) (hard-reject)`" in brief
+
+
+def test_a_reviewer_is_given_the_rulings_on_the_pull_request(rpr, monkeypatch) -> None:
+    """DEC-091 point 4: the brief a reviewer is started with tells it where the
+    person's rulings on the pull request are, and to raise no finding a ruling
+    decided for the builder."""
+    captured = _capture_invocation(rpr, monkeypatch)
+    rpr._invoke_agent("reviewer", 99, {}, 720, folder=REPO_ROOT, base="main", head="feat/147-x")
+    brief = captured["brief"]
+    assert "`gh pr view 99 --comments`" in brief
+    assert "Raise no finding a ruling decided for the builder" in brief
 
 
 def test_review_brief_leaves_an_unknown_base_as_a_placeholder(rpr) -> None:
