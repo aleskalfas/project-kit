@@ -101,7 +101,7 @@ A piece that a page shows in the reader's mode names a format of its own, in pla
 
 ### 2. A current copy's name holds the language and a key
 
-A current copy's file takes its version's name with the number left out, in every format. `sockets.en.default.svg` is the copy of `sockets.v3.en.default.svg`. A page links that name.
+A current copy's file takes its version's name with the number left out, in every format. `sockets.en.default.svg` is the copy of `sockets.v3.en.default.svg`. A page links that name. A published deck in a series keeps its position in front, so `01-pkit.en.default.pdf` is the copy of `01-pkit.v3.en.default.pdf` (refinement per [visual-communication:DEC-085-series-of-pieces] point 3).
 - **The language.** Each language is a scene of its own (DEC-005 point 6), so a page links the file in its own language.
 - **Which combinations share a file.** Combinations share a switching file where they differ only in modes of the pairs this format reads (point 4). A mode two combinations hold alike does not part them, whether or not this format reads its pair.
 - **The key.** A switching file takes the first key it serves, as a variant does (DEC-004 point 3). So `default` holds the combination of defaults, as it does everywhere. A piece that names only the dark mode takes `colour-scheme.dark`.
