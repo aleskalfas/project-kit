@@ -63,6 +63,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/change_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/clashes.py
+        - .pkit/capabilities/project-management/scripts/_lib/pull_request_checks.py
+        - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
       record:
         - COR-004
         - project-management:DEC-007
@@ -140,6 +142,9 @@ pkit:
         - project-management:DEC-090#7
         - project-management:DEC-090#8
         - project-management:DEC-090#11
+        - project-management:DEC-093#1
+        - project-management:DEC-093#2
+        - project-management:DEC-093#3
         - COR-076#4
         - COR-076#5
       artefact:
@@ -215,6 +220,7 @@ pkit:
 > [!WARNING]
 > **Not built yet:** the dry run names no move of the [cascade](../../../glossary.md#term-cascade--cascade) that the merge would bring about. COR-004 decides that a dry run names each edit a run would make, and #1938 tracks it.
 
+- **1c.** Another [instance](../../../glossary.md#term-instance--instance) owns the [Task](../../../glossary.md#term-task--task), such as a [seat](../../../glossary.md#term-seat--seat)'s Task the developer lands from the planner's [clone](../../../glossary.md#term-clone--clone). The system refuses no step for it, since the developer's [authorisation](../../../glossary.md#term-authorisation--authorisation) decides the merge. After the merge, the system posts one comment on the Task. The comment names the Task's [owner](../../../glossary.md#term-owner--owner), and the seat the developer's clone holds, or that it holds none ([DEC-093 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-093-landing-anywhere-without-ci.md#1-the-landing-and-the-merge-are-outside-the-ownership-guard)).
 - **2a.** The [project](../../../../core/glossary.md#term-project--project) does not meet the prerequisites, whoever runs the command is no member, or the operator declines a write in another repository. The system refuses and writes nothing ([REQ-041](../../../requirements/functional/REQ-041-gates-before-writing.md) and [core:REQ-012](../../../../core/requirements/functional/REQ-012-ask-before-another-repository.md)). The use case ends.
 - **3a.** The [change check](../../../../core/glossary.md#term-change-check--change-check) needs a program the [head](../../../../core/glossary.md#term-head--head) holds. The system cannot show that the head lies in the [base](../../../../core/glossary.md#term-base--base)'s own repository and holds no [builder agent](../../../glossary.md#term-builder-agent--builder-agent)'s commit ([DEC-067 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-067-heads-that-start-programs.md#1-a-head-on-the-bases-repository-may-start-programs)). So the system starts nothing the head holds, and asks the developer at a terminal to name the head for this run. Once the developer types the head's short id, the system posts a comment saying so, and the path rejoins at step 4 ([DEC-067 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-067-heads-that-start-programs.md#4-a-person-at-a-terminal-can-name-a-head-for-one-run)).
 - **3b.** The system cannot go on from 3a where:
@@ -233,6 +239,13 @@ pkit:
   - the others still run
 
   So the system goes on to step 5, and waits for the others after step 8 ([DEC-063 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#8-the-seat-asks-for-the-reviews-and-the-merge-gate-checks-them)). A check that fails then stops the run, and the system names it and starts no merge. A check run again at that head leaves each [verdict](../../../glossary.md#term-verdict--verdict) standing.
+- **4e.** The [project](../../../../core/glossary.md#term-project--project)'s settings set `pull_request_checks` to `false` on the [default branch](../../../../core/glossary.md#term-default-branch--default-branch). So the project declares that it runs no checks on its pull requests ([DEC-093 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-093-landing-anywhere-without-ci.md#2-a-project-declares-that-its-pull-requests-run-no-checks)). The system confirms the declaration three ways, without waiting:
+  - the [head](../../../../core/glossary.md#term-head--head) holds no workflow that runs on a pull request
+  - the [base](../../../../core/glossary.md#term-base--base) requires no check
+  - one read of the head shows no check
+
+  Where all three hold, the system says that no check runs, and goes on to step 5 ([DEC-093 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-093-landing-anywhere-without-ci.md#3-the-landing-command-confirms-the-declaration-and-does-not-wait)).
+- **4f.** The settings declare that no check runs, as in 4e, and one of the three does not hold. The system warns, names which, and waits for the checks as at step 4 ([DEC-093 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-093-landing-anywhere-without-ci.md#3-the-landing-command-confirms-the-declaration-and-does-not-wait)).
 - **5a.** The [required reviewers](../../../glossary.md#term-required-reviewer--required-reviewer) cannot be worked out, such as where a contributed [reviewer](../../../../core/glossary.md#term-reviewer--reviewer)'s agent is not deployed. The system refuses, names the cause, and runs no reviewer ([DEC-032 point D5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d5--activation-is-install-driven-the-resolved-set-is-recomputed-at-gate-time)). The use case ends.
 - **5b.** The project's settings name no reviewer the system runs. The system runs each reviewer a [capability](../../../../core/glossary.md#term-capability--capability) contributes that the change requires, as any other ([DEC-032 point D4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d4--review-pr-invokes-the-resolved-set)). Where the change requires no such reviewer, the system says so and runs none.
 - **6a.** The developer changed something a reviewer checks since its verdict's head, or the pull request no longer stands on the verdict's base. The verdict is stale, and the system runs that reviewer again ([DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
