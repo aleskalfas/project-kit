@@ -1,7 +1,7 @@
 ---
 id: DEC-010
 title: A piece's design is approved before its code where the piece adds structure, and a parent's structure is sketched before its pieces
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
