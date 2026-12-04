@@ -99,6 +99,19 @@
       "type": "boolean",
       "description": "The key that turns on the checks that hold or refuse a Task by its waits (per project-management:DEC-085 point 11, contract ADR-109 point 10). `true` turns them on; `false`, or the key absent, leaves them off, and readiness is read from each Task's `## Dependencies` section as before. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, so no change turns off a check that judges it. Written by the install's question, with consent, or by a change a person authorises; an upgrade never writes it."
     },
+    "clash_checks": {
+      "type": "boolean",
+      "description": "The key that turns off the checks of a clash between changes (per project-management:DEC-090 point 11): the line of open pull requests, the test of a change on its base and the changes ahead of it before its review and before its merge, the holds and the stop on a third clash. `false` turns them off, and the commands behave as before; `true`, or the key absent, leaves them on. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
+    },
+    "example_paths": {
+      "type": "array",
+      "description": "The paths that hold tests or examples (per project-management:DEC-085 point 9): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A line a change adds to a file one matches cites no record, so a made-up record id there holds no merge in the check of what a change rests on. It counts as the default branch holds it, read from git objects, so no change widens it to let itself pass. Absent, the install's default, or empty: no path is left out. In a Markdown file, a line inside a fenced code block and the text of a code span cite nothing wherever the file lies.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
     "audit": {
       "type": "object",
       "additionalProperties": false,
@@ -142,6 +155,25 @@
           },
           "additionalProperties": {
             "enum": ["advisory", "enforcing"]
+          }
+        }
+      }
+    },
+    "landing_checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The checks at the landing that land-work runs (DEC-089 point 3).",
+      "properties": {
+        "bounds": {
+          "type": "object",
+          "description": "A check's id → a longer bound for its command, in seconds, which land-work passes with each run of that check. The backbone's means runs the check under the longer of this and the bound its entry declares, so a shorter one is not applied. A check that runs further commands inside it, as the floor of checks runs each bundle, may need one as the project installs a language or lengthens a bundle's bound.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 7200
           }
         }
       }

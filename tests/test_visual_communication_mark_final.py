@@ -238,7 +238,7 @@ def test_a_published_piece_says_where_the_version_named_did_not_write_its_copy(
 def test_a_piece_changed_after_the_version_is_named_and_stops_nothing(tmp_path: Path) -> None:
     root = exported(tmp_path)
     edit(root, CONTENT, "Plan the work.", "Plan it.")
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "A note.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "A note.\n")
     edit(root, PIECE_FILE, "exports:\n  - svg", "exports:\n  - svg\n  - pdf")
     said = marked(root)
     assert [line for line in said if line.startswith("changed since")] == [
@@ -448,7 +448,7 @@ def test_a_state_its_text_cannot_take_refuses(tmp_path: Path) -> None:
 def test_a_version_gone_refuses_nothing_and_the_run_says_so(tmp_path: Path) -> None:
     root = exported(tmp_path)
     newer_tests(root, released=True)
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     said = marked(root)
     assert any(
         line.startswith(
@@ -464,9 +464,9 @@ def test_a_version_changed_since_its_release_refuses_nothing_and_the_run_says_so
     tmp_path: Path,
 ) -> None:
     root = exported(tmp_path)
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "A note.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "A note.\n")
     assert any(
-        line.startswith("fails: visual/libraries/tests/1.0.0: tests@1.0.0 no longer matches")
+        line.startswith("fails: visual/libraries/tests/parts/1.0.0: tests@1.0.0 no longer matches")
         for line in marked(root)
     )
 

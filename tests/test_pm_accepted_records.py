@@ -43,11 +43,11 @@ def ar() -> Iterator[ModuleType]:
     sys.path.remove(str(LIB_DIR))
 
 
-def _record(decision: str, *, status: str = "accepted") -> str:
+def _record(decision: str, *, status: str = "accepted", names: str = "") -> str:
     return (
         f"---\nid: PRJ-001\ntitle: A record\nstatus: {status}\ndate: 2026-10-26\nauthor: t\n"
-        f"---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n{decision}## Rationale\n\n"
-        "Because.\n"
+        f"{names}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n{decision}"
+        "## Rationale\n\nBecause.\n"
     )
 
 
@@ -87,6 +87,26 @@ def test_a_status_flip_and_the_other_text_are_told_apart(ar: ModuleType, repo: G
     head = repo.commit("supersede", {RECORD: flipped})
     found = ar.derive(head, "main")
     assert found.records == (ar.Altered(RECORD, "PRJ-001", fields=("status",), other=True),)
+
+
+def test_a_name_the_change_adds_is_derived_apart_from_the_record_s_other_edits(
+    ar: ModuleType, repo: GitRepo
+) -> None:
+    """A deferred build named for point 2, with point 1 narrowed: the name is listed by
+    field, entry and change, and the point among the record's other edits."""
+    names = 'deferred-builds:\n  "2": "once a second caller asks"\n'
+    edited = _ONE_TWO.replace("One.", "One, narrowed.")
+    head = repo.commit("name a build", {RECORD: _record(edited, names=names)})
+    found = ar.derive(head, "main")
+    assert found.problem is None, found.problem
+    assert found.records == (
+        ar.Altered(
+            RECORD,
+            "PRJ-001",
+            (ar.Point("1", "altered", "One"),),
+            names=(ar.Name("deferred-builds", "2", "added"),),
+        ),
+    )
 
 
 def test_a_head_that_alters_no_accepted_record_derives_an_empty_list(
@@ -169,7 +189,10 @@ def test_a_base_that_cannot_be_fetched_is_no_list(
     [
         ({"schema_version": 2, "accepted_changes": []}, "not a document of version 1"),
         ({"schema_version": 1}, "predates the list"),
-        ({"schema_version": 1, "accepted_changes": [{"path": RECORD}]}, "lacks what it needs"),
+        (
+            {"schema_version": 1, "accepted_changes": [{"path": RECORD, "names": []}]},
+            "lacks what it needs",
+        ),
         (
             {
                 "schema_version": 1,
@@ -183,6 +206,7 @@ def test_a_base_that_cannot_be_fetched_is_no_list(
                         "other_text": False,
                         "list_form": False,
                         "removed": False,
+                        "names": [],
                     }
                 ],
             },
@@ -196,6 +220,61 @@ def test_a_document_missing_what_the_list_rests_on_is_no_list(
     found = ar.read(document, COMMAND)
     assert found.records == ()
     assert found.problem is not None and said in found.problem
+
+
+def _entry(**changed: Any) -> dict[str, Any]:
+    """An entry of the list holding every key, with `changed` in place of its own."""
+    return {
+        "path": RECORD,
+        "record": "PRJ-001",
+        "points": [],
+        "fields": [],
+        "shared_text": False,
+        "other_text": False,
+        "list_form": False,
+        "removed": False,
+        "names": [{"field": "deferred-builds", "entry": "2", "change": "added"}],
+        **changed,
+    }
+
+
+def test_an_entry_without_names_is_from_a_backbone_that_predates_them(ar: ModuleType) -> None:
+    """A backbone that lists no names would hide each one the person must accept, so its
+    list is none rather than one without names (ADR-097 point 3)."""
+    entry = _entry()
+    del entry["names"]
+    found = ar.read({"schema_version": 1, "accepted_changes": [entry]}, COMMAND)
+    assert found == ar.Derivation(
+        problem=f"{COMMAND}: an entry of its list gives no names — the backbone predates them"
+    )
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        None,
+        ["deferred-builds"],
+        [{"field": "deferred-builds", "change": "added"}],
+        [{"field": "deferred-builds", "entry": 2, "change": "added"}],
+        [{"field": "a-later-name", "entry": "2", "change": "added"}],
+        [{"field": "deferred-builds", "entry": "2", "change": "retired"}],
+    ],
+    ids=["not a list", "not an object", "no entry", "entry no text", "field", "change"],
+)
+def test_a_name_that_does_not_read_is_no_list(ar: ModuleType, names: Any) -> None:
+    """A name pm cannot say whole to the person, such as one in a field or with a change
+    it does not know, leaves the list unread rather than drop the name."""
+    found = ar.read({"schema_version": 1, "accepted_changes": [_entry(names=names)]}, COMMAND)
+    assert found == ar.Derivation(problem=f"{COMMAND}: an entry of its list lacks what it needs")
+
+
+def test_a_name_with_no_entry_is_the_field_s_own(ar: ModuleType) -> None:
+    """`entry` is null for the sentence that names a record whole."""
+    names = [{"field": "nothing-to-carry-out", "entry": None, "change": "removed"}]
+    found = ar.read({"schema_version": 1, "accepted_changes": [_entry(names=names)]}, COMMAND)
+    assert found.records == (
+        ar.Altered(RECORD, "PRJ-001", names=(ar.Name("nothing-to-carry-out", None, "removed"),)),
+    )
 
 
 @pytest.mark.parametrize("version", [True, False, 1.0])
@@ -227,7 +306,47 @@ def test_each_record_is_a_line_saying_what_the_change_does_and_what_to_judge(
     ]
 
 
+_NAME_ASK = (
+    "A person accepts each edit to an accepted record's names; the delegate never does alone."
+)
+
+
+def test_each_edit_to_a_record_s_names_is_a_line_of_its_own(ar: ModuleType) -> None:
+    """A name is listed apart from the record's other edits, by record, field, entry and
+    change, and a record whose only edits are names has no other line."""
+    ask = "Judge whether each edit changes what the record decides."
+    named = (ar.Name("deferred-builds", "2", "added"), ar.Name("takes-up", "PRJ-009#6", "removed"))
+    records = (
+        ar.Altered(RECORD, "PRJ-001", (ar.Point("1", "altered", "Scope"),), names=named),
+        ar.Altered(
+            "docs/adr/ADR-002-b.md",
+            "ADR-002",
+            names=(ar.Name("nothing-to-carry-out", None, "altered"),),
+        ),
+    )
+    assert ar.lines(records) == [
+        f"[accepted record] PRJ-001, `{RECORD}`: point 1 (Scope) altered. {ask}",
+        f"[accepted record's name] PRJ-001, `{RECORD}`: its deferred-builds entry 2 added. "
+        f"{_NAME_ASK}",
+        f"[accepted record's name] PRJ-001, `{RECORD}`: its takes-up entry PRJ-009#6 removed. "
+        f"{_NAME_ASK}",
+        "[accepted record's name] ADR-002, `docs/adr/ADR-002-b.md`: its nothing-to-carry-out "
+        f"altered. {_NAME_ASK}",
+    ]
+
+
+def test_a_record_with_no_edit_told_is_still_said_to_be_altered(ar: ModuleType) -> None:
+    (line,) = ar.lines((ar.Altered(RECORD, "PRJ-001"),))
+    assert line.startswith(f"[accepted record] PRJ-001, `{RECORD}`: altered. ")
+
+
 def test_what_a_terminal_would_act_on_is_escaped(ar: ModuleType) -> None:
     point = ar.Point("1", "altered", "A\x07 title")
     (line,) = ar.lines((ar.Altered("a\x1b[31m.md", "PRJ-001", (point,)),))
     assert "\x1b" not in line and "\x07" not in line
+
+
+def test_what_a_terminal_would_act_on_in_a_name_is_escaped(ar: ModuleType) -> None:
+    name = ar.Name("takes-up", "PRJ-009#6\x1b[2J", "added")
+    (line,) = ar.lines((ar.Altered("a.md", "PRJ-001", names=(name,)),))
+    assert "\x1b" not in line

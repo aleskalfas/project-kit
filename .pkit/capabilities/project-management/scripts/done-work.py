@@ -77,6 +77,26 @@ merges into the default branch and cites a record of the project's own that bran
 does not hold, unless it carries the record accepted (`_lib/change_waits`); and
 where the key cannot be read. No bypass clears it.
 
+Claims gate ([project-management:DEC-087-deferred-builds-claimed] point 4): in
+front of the merge, with no key, where the PR merges into the default branch, a
+hard reject while its head owes a deferred build of the project's own that its base
+does not, no artefact marks it at the head, and no open issue the PR does not close
+claims it with a `Builds:` line; an issue the PR closes counts for a name the PR
+adds to a record the base holds accepted. Refused too where the backbone gives no
+answer of a state or the open issues cannot be read in full (`_lib/change_claims`).
+No bypass clears it.
+
+Deferred builds (DEC-087 point 5, `_lib/claim_closes`): an issue the merge
+closes that claims a deferred build is held for the person unless an artefact
+marks each point it claims, at the PR's head or at the default branch's tip.
+Each point held is shown with its start and the other open issues that claim
+it. The person goes ahead with `--close-unmarked <point>` for each, or with a
+yes at a terminal to the question, which names them; a `--yes` without it, or a
+run off a terminal, was authorised before the hold was shown, and is refused
+(exit 2) with the run that goes ahead, nothing posted or merged. The go-ahead is
+handed to each close after the merge, so an issue the merge leaves open is not
+held again. An issue that claims nothing asks the backbone nothing.
+
 CI-status gate (#498): in front of the merge, the PR's `statusCheckRollup`
 must be green — a failing or still-pending check refuses the merge (an
 APPROVED verdict is not evidence CI passed). A rollup with no checks is what
@@ -95,10 +115,9 @@ validation-severity.yaml). The two overrides are independent deliberate
 acts: a merge blocked on both the approval gate and red CI needs both flags.
 
 Per-reviewer override (DEC-050): in agent mode, `--bypass-reviewer <name>`
-(repeatable, with a required `--bypass-reviewer-reason` — the bare
-`--bypass-reason` is still accepted as a DEPRECATED alias, since it shipped in
-project-management 0.54.0; same destination, warns, refuses if both are given,
-retires at the next major) satisfies ONE named
+(repeatable, with a required `--bypass-reviewer-reason`; the bare
+`--bypass-reason`, its deprecated alias from project-management 0.54.0, is
+refused, naming the current flag) satisfies ONE named
 required reviewer's slot as `satisfied-by-override` — a first-class state
 DISTINCT from a fresh APPROVED — while every other required reviewer still
 gates. It is a member of DEC-046's `--bypass` family (audited, reason-required),
@@ -247,8 +266,8 @@ Exit codes:
      guard refused an issue another instance owns; a queue the run may not go
      around or through
   2  usage error / gh failure, the PR's checks that could not be read among
-     them; a run with no `--yes` and no terminal to ask at, which merges
-     nothing
+     them; a run with no `--yes` and no terminal to ask at, or one held for a
+     deferred build with no go-ahead on it, which merges nothing
   3  the merge failed, or was not seen made; the PR left the merge queue
      without merging; its head moved while the queue held it, and it was
      taken out, merged before it could be, or may still merge; or, called
@@ -262,6 +281,20 @@ Exit codes:
      any close that failed as well
   6  merged and the issue moved to Done, and the close of an issue the merge
      closed failed: running done-work again completes it
+  7  held: the change clashes with a change ahead of it in line, so nothing
+     was merged; run it again once that change lands (DEC-090 points 4 and 6)
+  8  not tested: the test of the change on its base and the changes ahead of
+     it could not be made, so nothing was merged (DEC-090 point 4)
+  9  the change clashes a third time, after two merges of the base that each
+     resolved a clash, so nothing was merged: ask the person (DEC-090 point 8)
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+before the merge, after the other gates, the change is tested again on its base and
+the changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false` turns
+the checks off. A clash with the base refuses the merge (exit 1), naming the merge of
+the base to make. `--bypass-clash "<reason>"` is a person's word: a held change goes
+ahead of the one that holds it, and a change past a third clash goes on, each posted
+on the PR as an audit comment. A dry run posts none.
 
 A step after the merge never exits 1, 2 or 3, which end a run that runs no
 step after a merge (#3207). The verbs it runs report a board that did not
@@ -302,6 +335,9 @@ from _lib import (
     approvals,
     axis_labels,
     bootstrap_gate,
+    change_claims,
+    claim_closes,
+    clashes,
     comment_log,
     instance_claims,
     issue_branch,
@@ -362,6 +398,10 @@ from _lib.placeholder_detection import (
     PHASE_TRANSITION,
     detect_placeholder_residuals,
 )
+
+# Where a PR's head is fetched from, where this clone lacks it, for the hold on a
+# claimed deferred build (DEC-087 point 5).
+from _lib.pr_head import pull_request_source
 
 # The one wiring of the required reviewers and the freshness rule (#1195),
 # shared with review-pr's skip and show-pr's stale marking.
@@ -428,6 +468,10 @@ REVIEWER_OVERRIDE_AUDIT_WRITER = "done-work-reviewer-override"
 # spelling, used by every surface that reports a slot's status.
 STATE_SATISFIED_BY_OVERRIDE = "satisfied-by-override"
 
+# The spelling of --bypass-reviewer-reason that done-work took as an alias
+# until project-management's next major, and now refuses (DEC-050 point 1).
+RETIRED_REASON_FLAG = "--bypass-reason"
+
 # The exit of a run whose merge was accepted and not yet seen merged (#1011):
 # the merge queue holds the PR, or GitHub could not be read to confirm a merge
 # gh accepted. A re-run completes it.
@@ -442,6 +486,11 @@ EXIT_ACCEPTED = 4
 # docstring names, which can follow a merge.
 EXIT_MERGED_MOVE_OWED = 5
 EXIT_MERGED_CLOSE_OWED = 6
+# The exits of a merge the test of clashes stops (DEC-090 points 4 and 8): held
+# behind a change ahead, not tested, or a third clash. Nothing merged.
+EXIT_HELD = 7
+EXIT_UNTESTED = 8
+EXIT_CLASHED_TWICE = 9
 
 
 # ---- how a run ended, for a verb that composes done-work (#1203) ----------
@@ -481,6 +530,13 @@ REFUSED = "refused"
 #: reading that failed is the one just before the merge, what the run posted
 #: or moved ahead of it stands.
 UNREADABLE = "unreadable"
+#: Nothing merged: the change clashes with a change ahead of it in line, and
+#: waits until that change lands (DEC-090 point 4).
+HELD = "held"
+#: Nothing merged: the test of clashes could not be made (DEC-090 point 4).
+UNTESTED = "untested"
+#: Nothing merged: a third clash, which asks the person (DEC-090 point 8).
+CLASHED_TWICE = "clashed-twice"
 
 
 @dataclass(frozen=True)
@@ -558,6 +614,8 @@ def run(
     merged_only: bool = False,
     branch_reading: issue_branch.Reading | None = None,
     switch: sync_switch.Hold | None = None,
+    builds: claim_closes.Hold | None = None,
+    again: str = "",
 ) -> DoneWorkRun:
     """Run done-work on `argv` (default: the command line), and say how it
     ended (`DoneWorkRun`) — for a verb that composes this one (`land-work`,
@@ -575,7 +633,11 @@ def run(
     `branch_reading`, the issue's branch as it read it (`_lib.issue_branch`,
     #1608), so the run neither reads it again nor finds another, and `switch`,
     what it found of whether the change turns on the sync's switch
-    (`_lib.sync_switch`), so the run does not read it from the host again.
+    (`_lib.sync_switch`), so the run does not read it from the host again, and
+    `builds`, the deferred builds it found the closes held for and showed the
+    person (`_lib.claim_closes`), so the run neither asks the backbone again nor
+    shows them twice. `again` is the command a held merge names to run again, the
+    verb's own, by default `pkit pm done-work <N>` (DEC-090 point 6).
     """
     if pinned_head is not None and not pinned_head:
         raise ValueError("pinned_head names no head: pass the PR head to land, or None")
@@ -583,12 +645,8 @@ def run(
         raise ValueError("a pinned head lands an open PR; merged_only completes a merged one")
     composed = pinned_head is not None or merged_only
     parser = argparse.ArgumentParser(
-        # No prefix abbreviation: `--bypass-reason` and `--bypass-reviewer-reason`
-        # share one destination, so the deprecation notice and the both-spellings
-        # refusal below read argv literally. With abbreviation on, `--bypass-reviewer-reas`
-        # would bind the canonical flag while evading that scan, letting an
-        # abbreviation + the alias slip past the refusal into argparse's silent
-        # last-wins — the outcome the refusal exists to prevent.
+        # No prefix abbreviation: a flag is taken only as spelled, so a shortened
+        # flag never binds one the caller did not name in full.
         allow_abbrev=False,
         description=(
             "Squash-merge the PR for an issue + transition Review → Done. "
@@ -656,13 +714,6 @@ def run(
             "reviewer's state at override time, before merging."
         ),
     )
-    # ONE destination, two spellings (COR-007: an alias, never a second
-    # implementation). `--bypass-reviewer-reason` is canonical; the released
-    # `--bypass-reason` (shipped on done-work in project-management 0.54.0)
-    # stays accepted as a DEPRECATED alias so a caller written against that
-    # release keeps working — renaming a published flag outright would be a
-    # breaking CLI signature change owing a migration (COR-010). Both write
-    # `args.bypass_reviewer_reason`; nothing downstream knows which was typed.
     parser.add_argument(
         "--bypass-reviewer-reason",
         default=None,
@@ -676,19 +727,16 @@ def run(
             "--bypass-reason is the reason for the whole-gate --bypass."
         ),
     )
+    # The retired spelling is parsed, with or without a value, only so that a
+    # call passing it is refused naming the current flag, rather than told the
+    # flag is unknown.
     parser.add_argument(
-        "--bypass-reason",
-        dest="bypass_reviewer_reason",
+        RETIRED_REASON_FLAG,
+        dest="retired_reason",
+        nargs="?",
+        const="",
         default=None,
-        metavar="REASON",
-        help=(
-            "DEPRECATED alias for --bypass-reviewer-reason, kept because it "
-            "shipped in project-management 0.54.0. Prefer the canonical "
-            "spelling: on move-issue/promote-issue --bypass-reason is the "
-            "reason for the whole-gate --bypass, and that collision is what "
-            "the rename fixes. Warns when used; scheduled for removal at the "
-            "next major."
-        ),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--admin",
@@ -707,6 +755,16 @@ def run(
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+            "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+            "Posted on the PR as an audit comment; a dry run posts none."
+        ),
+    )
+    parser.add_argument(
         "--yes",
         action="store_true",
         help=(
@@ -716,11 +774,19 @@ def run(
             "merged only on the person's yes at a terminal (DEC-072 point 3)."
         ),
     )
+    claim_closes.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args(argv)
     if branch_reading is not None and branch_reading.issue != args.issue_number:
         raise ValueError(
             f"branch_reading is #{branch_reading.issue}'s branch, not #{args.issue_number}'s"
+        )
+    if args.retired_reason is not None:
+        return _ended(
+            REFUSED,
+            1,
+            f"[refused] done-work no longer takes {RETIRED_REASON_FLAG}: give the reason "
+            "for --bypass-reviewer as --bypass-reviewer-reason (DEC-050 point 1).",
         )
 
     capability_root = resolve_capability_root(args.capability_root)
@@ -932,33 +998,6 @@ def run(
         name for name in (raw.strip() for raw in (args.bypass_reviewer or ())) if name
     )
     override_reason = (args.bypass_reviewer_reason or "").strip()
-    # The deprecated spelling shares `dest` with the canonical one (one code
-    # path), so argparse cannot report which was typed — argv can. Both given
-    # is ambiguous under argparse's last-wins, so refuse rather than silently
-    # pick; one deprecated spelling warns and proceeds.
-    _spellings = [
-        a
-        for a in (sys.argv[1:] if argv is None else argv)
-        if a.split("=", 1)[0] in ("--bypass-reason", "--bypass-reviewer-reason")
-    ]
-    if len({a.split("=", 1)[0] for a in _spellings}) > 1:
-        return _ended(
-            REFUSED,
-            1,
-            "[refused] --bypass-reason and --bypass-reviewer-reason are the "
-            "same option (the former is a deprecated alias). Supplying both is "
-            "ambiguous — pass only --bypass-reviewer-reason.",
-        )
-    if any(a.split("=", 1)[0] == "--bypass-reason" for a in _spellings):
-        print(
-            "[warn] --bypass-reason is a DEPRECATED alias on done-work; use "
-            "--bypass-reviewer-reason. The old spelling shipped in "
-            "project-management 0.54.0 and still works, but on "
-            "move-issue/promote-issue --bypass-reason means the reason for the "
-            "whole-gate --bypass — the collision the rename fixes. Scheduled "
-            "for removal at the next major.",
-            file=sys.stderr,
-        )
     if override_reviewers and not override_reason:
         return _ended(
             REFUSED,
@@ -1111,6 +1150,12 @@ def run(
         print(f"  checkbox-gate: {checkbox_gate.passed_via} (#{closing_issue.number})")
     to_close = [c.number for c in closing if not c.already_closed]
 
+    # The hold on a completed close of an issue that claims a deferred build
+    # (DEC-087 point 5): each point no artefact marks, at the head or at the
+    # default branch's tip, waits for the person's go-ahead, asked for below.
+    if builds is None:
+        builds = _builds_held(closing, pr, pr_number, capability_root, config)
+
     # The waits gate (DEC-085 points 8 and 9), once the project turns the checks of
     # waits on: a hard reject, which no bypass clears, while a wait of a closing
     # Task's own is open, save one on an issue this PR closes, on a base its Task
@@ -1142,6 +1187,34 @@ def run(
         )
     if waits_gate.note is not None:
         print(waits_gate.note)
+
+    # The claims gate (DEC-087 point 4), with no key: a hard reject, which no bypass
+    # clears, where a merge into the default branch makes a deferred build owed that
+    # no open issue it does not close claims.
+    claims_gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=[c.number for c in closing],
+    )
+    for warning in claims_gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if claims_gate.refusals:
+        return _ended(
+            REFUSED,
+            1,
+            wait_gates.refusal_lines(
+                f"[refused] claims gate: PR #{pr_number} does not merge while it makes a "
+                "deferred build owed that no open issue claims (DEC-087 point 4):",
+                claims_gate.refusals,
+            ),
+        )
+    if claims_gate.note is not None:
+        print(claims_gate.note)
 
     # The declared move the issue makes before the merge when it never reached
     # Review (#1162), so that the merge's own move to done is a declared one.
@@ -1193,6 +1266,13 @@ def run(
         print(f"  ci-status: green (no check reported, and {base} requires none)")
     else:
         print("  ci-status: green")
+
+    # Last before the merge, the test of the change on its base and the changes
+    # ahead of it in line, made again: a clash holds or stops the merge, and a test
+    # that cannot be made stops it too (DEC-090 point 4).
+    clash = _clash(args, pr, again, capability_root, config)
+    if clash is not None:
+        return clash
 
     print(f"done-work: #{args.issue_number}")
     print(f"  PR:      #{pr_number}")
@@ -1246,6 +1326,18 @@ def run(
             refusal = switch.refusal(named, f"pkit pm done-work {args.issue_number}")
             return _ended(DECLINED, 2, refusal)
         print(switch.said())
+    # A deferred build a close is held for goes ahead only on the person's word
+    # once shown it: each point named with `--close-unmarked`, or a yes at the
+    # prompt below, which names them. A `--yes` without it was given before the
+    # hold was shown (DEC-087 point 5).
+    unmarked = builds.uncovered(args.close_unmarked)
+    if unmarked.held and (args.yes or not sys.stdin.isatty()):
+        closes = _issue_list(to_close)
+        refusal = unmarked.refusal(
+            f"merging PR #{pr_number}, which closes {closes} as completed,",
+            f"pkit pm done-work {args.issue_number} --yes",
+        )
+        return _ended(DECLINED, 2, refusal)
     if not args.yes:
         if not sys.stdin.isatty():
             return _ended(DECLINED, 2, _no_authorisation(args.issue_number, pr_number, merging))
@@ -1255,6 +1347,8 @@ def run(
             if queue.has_queue
             else f"Squash-merge {named} + close?"
         )
+        if unmarked.held:
+            question = f"{question[:-1]}, though nothing shows {', '.join(unmarked.points)} built?"
         reply = input(f"{question} [y/N] ").strip().lower()
         if reply not in ("y", "yes"):
             return _ended(DECLINED, 0, "aborted.")
@@ -1371,6 +1465,7 @@ def run(
         merged_head=_merged_head(landing, gate_result.head_oid or pr_head),
         config=config,
         confirmed=confirmed,
+        went_ahead=builds.points,
     )
 
 
@@ -1384,6 +1479,7 @@ def _after_merge(
     merged_head: str,
     config: dict,
     confirmed: bool,
+    went_ahead: tuple[str, ...] = (),
 ) -> DoneWorkRun:
     """Everything that follows the merge: issue N to Done, each issue the
     merge closed closed and cascaded, then the best-effort branch cleanup.
@@ -1398,7 +1494,10 @@ def _after_merge(
     was deleted or is gone and nothing on it is missing from the merge.
     `confirmed` is the operator's confirmation of a change in another
     repository, which the moves and closes are handed (:func:`_run_sibling`),
-    and the backbone's deletion of the branch.
+    and the backbone's deletion of the branch. `went_ahead` names each deferred
+    build the person went ahead on before the merge, handed to each close, so a
+    close of an issue the merge left open does not hold it again (DEC-087 point
+    5).
     """
     # The first step that failed, as its warning says it.
     owed = ""
@@ -1437,6 +1536,7 @@ def _after_merge(
             args.capability_root,
             skip_checkbox_gate=args.skip_checkbox_gate,
             confirmed=confirmed,
+            went_ahead=went_ahead,
         )
         if rc != 0:
             warning = (
@@ -1472,6 +1572,34 @@ def _after_merge(
 
 
 # ---- merging through a queue (#1011) -----------------------------------
+
+
+def _clash(
+    args: argparse.Namespace, pr: dict, again: str, capability_root: Path, config: dict
+) -> DoneWorkRun | None:
+    """The test of clashes before the merge (DEC-090 point 4): how the run ends where
+    it stops the merge, None where the merge goes on. A dry run posts no bypass."""
+    asked = clashes.Asked(
+        pr,
+        clashes.MERGE,
+        again or f"pkit pm done-work {args.issue_number}",
+        None if args.dry_run else args.bypass_clash,
+    )
+    if args.dry_run and args.bypass_clash:
+        print(f"  (dry-run: {clashes.FLAG} would be posted where a clash needs it)")
+    outcome = clashes.check(asked, capability_root, config)
+    message = "\n".join(outcome.lines)
+    if outcome.kind == clashes.HELD:
+        return _ended(HELD, EXIT_HELD, message)
+    if outcome.kind == clashes.UNTESTED:
+        return _ended(UNTESTED, EXIT_UNTESTED, message)
+    if outcome.kind == clashes.ASK:
+        return _ended(CLASHED_TWICE, EXIT_CLASHED_TWICE, message)
+    if outcome.kind == clashes.BASE:
+        return _ended(REFUSED, 1, message)
+    for line in outcome.lines:
+        print(f"  {line}")
+    return None
 
 
 def _queue_unreadable(issue_number: int, reason: str) -> str:
@@ -2154,6 +2282,42 @@ def _read_closing_issues(
         _ClosingIssue(n, primary_issue if n == primary else _gh_get_issue(n, config))
         for n in numbers
     ]
+
+
+def _builds_held(
+    closing: list[_ClosingIssue],
+    pr: dict,
+    pr_number: int,
+    capability_root: Path,
+    config: dict,
+) -> claim_closes.Hold:
+    """The deferred builds the issues this merge closes claim that no artefact
+    marks, asked at the PR's head, fetched where this clone lacks it, and at the
+    default branch's tip (DEC-087 point 5, `_lib.claim_closes`), each shown.
+    An issue the merge does not close, or whose body could not be read, asks
+    nothing: the checkbox gate refuses one it could not read."""
+    closes = [
+        claim_closes.Closing(c.number, str(c.issue.get("body") or ""))
+        for c in closing
+        if c.issue is not None and not c.already_closed
+    ]
+    if not claim_closes.claims(closes):
+        return claim_closes.Hold()
+    hold = claim_closes.find(
+        closes,
+        root=sync_switch.repo_root(capability_root),
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=str(pr.get("headRefOid") or "") or None,
+        source=pull_request_source(
+            str(pr.get("headRefName") or ""),
+            pr_number,
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        ),
+    )
+    for line in hold.lines():
+        print(f"  {line}")
+    return hold
 
 
 def _pr_body_unreadable_refusal(pr_number: int | None) -> str:
@@ -3866,6 +4030,7 @@ def _invoke_close_issue(
     *,
     skip_checkbox_gate: bool,
     confirmed: bool,
+    went_ahead: tuple[str, ...] = (),
 ) -> int:
     """Close one issue the merge closed, through the merged PR (#1086).
 
@@ -3875,11 +4040,14 @@ def _invoke_close_issue(
     GitHub already closed has its state label reconciled, and both run the
     closure cascade over their parents (DEC-006). An operator's
     `--skip-checkbox-gate` carries through, so the close does not refuse what
-    the merge gate was told to let pass.
+    the merge gate was told to let pass, and so does the go-ahead on each
+    deferred build in `went_ahead` (DEC-087 point 5).
     """
     argv = [str(issue_number), "--mode", "pr-merge", "--pr", str(pr_number)]
     if skip_checkbox_gate:
         argv.append("--skip-checkbox-gate")
+    for point in went_ahead:
+        argv += [claim_closes.GO_AHEAD, point]
     return _run_sibling("close-issue.py", argv, capability_root_arg, confirmed=confirmed)
 
 

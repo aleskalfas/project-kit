@@ -52,7 +52,8 @@ A wait takes one of two forms:
 
 - **A link:** the tracker's own record that one issue is blocked by another, such as GitHub's "blocked by".
 - **A typed line** in the waiting issue's `## Dependencies` section: `Blocked by: #N`.
-  - **Its words.** The line may open with a list marker. After the number it may go on with words that explain the wait, as in `- Blocked by: #42, whose record decides the form`.
+  - **Its words.** After the number the line may go on with words that explain the wait, as in `Blocked by: #42, whose record decides the form`.
+  - **Written plain.** The line is written with no list marker, one wait a line, in a template, in an example and by each command that writes it. A line that opens with a list marker, bulleted or numbered, as one typed by hand may, is read as the same line written plain.
   - **One issue a line.** A line records a wait on the issue it names first. An issue its words name after that is explanation, as in the rest of the section.
   - **Not a typed line:** a line inside an HTML comment, a fenced code block or a code span.
 
@@ -107,7 +108,7 @@ The section stays optional ([project-management:DEC-010-issue-body-minimum-struc
 
 A Task *declares* its waits: it records at least one wait, in either form, or its `## Dependencies` section holds the line `Blocked by: nothing`. The capability never takes a Task that records no wait as waiting for nothing.
 
-- **The declaration's line** takes a typed line's shape (point 1), with the word `nothing` in place of the number. It names no wait, whatever issue its words go on to name.
+- **The declaration's line** takes a typed line's shape (point 1), with the word `nothing` in place of the number. It is written plain, and a line that opens with a list marker is read as the same line, as for a typed line. It names no wait, whatever issue its words go on to name.
 - **It is written in the body, whatever form the project selects.** The tracker's links say what an issue waits on, never that it waits on nothing.
 - **Filing a Task asks for its waits or its declaration.** Once the project turns the checks on (point 11), it is refused where it is given neither, and so is an edit that would leave the Task with neither. Both refusals are hard rejects, as for a body that lacks a section its type requires ([project-management:DEC-014-validation-severity-model]).
 - **A wait and the declaration do not stand together.** The writer removes the declaration when it writes the Task's first wait. Where the reader finds both, the waits count, and it reports the declaration.
@@ -139,7 +140,7 @@ A change *rests on unfinished work* where it rests on work of another issue that
 
 Once the project turns the checks on (point 11), the capability checks it where it puts a Task's change up for review, and again before it merges the change. It refuses the change, as a hard reject, where the change rests on another issue's work that has not landed, the change does not close that issue, and no wait of the Task's own is on that issue, or, across an integration branch's edge, on the branch's owner (point 1). The change rests on an issue's work where it:
 
-- **cites** a record that is not accepted, which that issue's change proposes. A change *cites* a record where a line it adds to its files names that record in a form no other record answers to, as a capability's record is named with its capability's name.
+- **cites** a record that is not accepted, which that issue's change proposes. A change *cites* a record where a line it adds to its files names that record in a form no other record answers to, as a capability's record is named with its capability's name. A line that only shows an example cites nothing: a line in a path the project names in its configuration as holding tests or examples, and, in a Markdown file, a line inside a fenced code block or the text of a code span. Those paths count as the default branch holds them, as the key of point 11 does, so no change widens them to let itself pass. Say a change's test names `ADR-900` to check how a record's status is read: the line is in a test path, so it cites nothing and holds no merge. A page whose text says it rests on ADR-NNN, which another change proposes, still cites it.
 - **holds** commits of that issue's branch, the issue being a Task, which the default branch does not hold
 
 Work the check cannot see, such as an edit another change makes to an accepted record, is held only by the wait whoever finds it records.
@@ -190,7 +191,7 @@ Once the key is on, readiness reads the waits alone, and the section's prose hol
 
 - **Question 4, the typed line's shape,** is answered. A typed line names one issue of its own repository, as `#N` (points 1 and 4). A line of the same shape with `nothing` in place of the number declares that a Task waits for nothing (point 6). A wait is apart from containment: a child does not wait on its parent, and a wait on an ancestor is refused, since it would hold work back for good. A container's wait holds back the start of the Tasks under it (point 1).
 - **Question 8, waits across repositories,** is narrowed. Until a record answers it, the writer refuses a wait on another repository's issue, and a found one leaves its waiting issue's readiness unknown.
-- **Question 10, what evidence builds the primitive,** is answered for waits and stays open for lanes. Prose read as waits held Tasks back for good, and a view of the work needs waits it can read. That evidence is enough to build waits. Lanes still wait for the evidence the question asks for.
+- **Question 10, what evidence builds the primitive,** is answered for waits. Prose read as waits held Tasks back for good, and a view of the work needs waits it can read. That evidence is enough to build waits. For lanes the question is set aside, since the record that catches a clash between changes before review and before merge, [project-management:DEC-090-clashes-caught-before-review], builds none (refinement per DEC-090).
 
 ## Rationale
 
@@ -282,11 +283,11 @@ The edits this record makes to accepted records, once a person accepts it, each 
   - **Its summary, its Context and its Decision's lead** then say that what an issue waits on is recorded and read as this record decides, and that lanes alone wait for lived evidence. Its summary says too that until a project turns this record's checks on, readiness is read from each issue's `## Dependencies` section.
   - **Its design table's row on the sequence conflict** then gives the tracker's links, or typed lines where the project selects them, as the substrate, decided by this record.
   - **Its section on the typed line** then says that a wait is a link or a typed line, that one reader reads both, that a Task waits on what its ancestors wait on too before it starts, that the section's prose explains, that readiness is reckoned from the section until a project turns this record's checks on, and that a Task declares its waits or that it waits for nothing.
-  - **Its open questions** then give point 12's answers to questions 4 and 10, and question 8 its narrowing. Their lead then says that the record that builds lanes answers the rest.
+  - **Its open questions** then give point 12's answers to questions 4 and 10, and question 8 its narrowing. Their lead then says that the rest are set aside, since DEC-090 builds no lanes (refinement per DEC-090).
   - **"Why the mechanisms wait for evidence" and "Why lanes and the typed line wait"** then say that lanes wait, and that waits had their evidence first.
   - **Its paragraph on the typed line keeping the prose** then says that the prose explains, and that existing sections are converted. It says too that until a project turns this record's checks on, readiness is reckoned from that prose, each open issue the section names holding a Task back, so its promise of no breaking change, for a project that writes its dependencies as prose, holds until then.
   - **Its alternatives "Build the full primitive now" and "Manual discipline only"** then say that this record builds waits, and that lanes wait.
-  - **Its Implications** then say that a record of their own builds lanes, that this record overturns DEC-005's table in part, and that the build of waits is a surface change. Its source scratchpad then retires with the record that builds lanes.
+  - **Its Implications** then say that no lanes are built (refinement per DEC-090), that this record overturns DEC-005's table in part, and that the build of waits is a surface change. Its source scratchpad then retires with DEC-090.
 - **DEC-005 is overturned in part.** Its top line then reads *Partially superseded by* this record: "blocked by" between issues is the tracker's own link, or a typed line where the project selects it. Its table stays as it stood, and containment, "follow-up to" and "see also" stand.
 - **DEC-006 is refined in place.** Its "Authorisation gates" then say that, once a project turns this record's checks on, a Task's move into In Progress is refused while one of its waits is open, its ancestors' among them, while its waits cannot be read in full, or while it is undeclared, and that a person may bypass the refusal with an audited reason. Its Implications then say that the merge of a Task's change is refused, as a hard reject, beside the checkbox check, while one of the Task's own waits is open, while those cannot be read in full, or while the Task is undeclared, save for a wait on an issue the change itself closes. They say too that a marked Task's change is refused on any base but its integration branch, and an unmarked Task's on an integration branch, and that the merge is refused where point 9's check refuses the change.
 - **DEC-010 is refined in place.**
@@ -306,9 +307,10 @@ Other implications:
 
 - **The build** is a Task of its own (#3553), and rests on the architecture record below once it is accepted. It brings the reader and the writer, the selector in the substrate map's schema, the key of point 11 and the install's question of it, the declaration's check, the flag on hints, the gates on starting and merging, the base a Task's change merges into among them, the refusal of an edit or a move that takes an issue off an unmerged integration branch, which with the checks on governs in place of the marker's removal severity in the body-format schema, the check of a change that rests on unfinished work and of a change into the default branch that cites a record not there, the conversion command, the shared pool reading waits through the reader, and the pm skill's filing steps. It is a surface change of the capability, versioned under [pkit:PRJ-002]. With the key absent the checks are off, so a project that upgrades keeps working as before, and the release's notes point it to the conversion and the key.
 - **The commands that start a Task and merge its change** take point 8's gates with the build, and the capability's README lists them among each command's gates.
+- **The paths that hold tests or examples** are a list of path patterns in the capability's configuration, which the install leaves absent, and project-kit names its tests there. The check of a change's cited records leaves out the lines point 9 says cite nothing (#3650).
 - **An architecture record pins how waits are read and written** (#3562), as [pkit:ADR-035] pins containment's: the reader's and the writer's contract, how a project declares that its tracker has no links (point 3), and the key of point 11. It is the architect's to author.
 - **The capability's README** says, where the shared pool reads dependencies, that this record decides how an issue records its waits. Its account of how the pool reads them changes with the build.
 - **Other records** that speak of an issue's dependencies, such as DEC-060 where a Task names another among them, keep their words, read as point 1 defines an issue's dependencies.
 - **The analysis of parallel work** and its glossary define a ready Task by the prose, and change with the build.
-- **The scratchpad on parallel work** stays open for lanes, and retires when the record that builds lanes is accepted ([COR-012]).
+- **The scratchpad on parallel work** retires with DEC-090, which builds no lanes ([COR-012]).
 - **No behaviour changes with this record.**

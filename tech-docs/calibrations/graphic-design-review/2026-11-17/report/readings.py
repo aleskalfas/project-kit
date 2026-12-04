@@ -85,7 +85,7 @@ def main() -> None:
         sys.exit(__doc__)
     analyse_path, ref, jkey, keys, reports, out = sys.argv[1:7]
     out = Path(out)
-    spec = importlib.util.spec_from_file_location("analyse", analyse_path)
+    spec = importlib.util.spec_from_file_location("analyse", analyse_path)  # noqa: TID251  # it reads the analysis script the run names by its path
     analyse = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(analyse)
     original = analyse.load_doc

@@ -26,6 +26,7 @@ from tests.visual_communication_project import (
     bound,
     built_as_released,
     copy_library,
+    held_versions,
     project,
     version_folder,
     write,
@@ -242,7 +243,7 @@ def test_the_list_and_the_folder_must_agree(tmp_path: Path) -> None:
     root = project(tmp_path)
     add_library(root, "charts", "1.0.0")
     add_library(root, "arrows", "1.0.0", needs_release="9.0.0")
-    write(root / "visual" / "libraries" / "charts" / "latest" / "library.yaml", "")
+    write(root / "visual" / "libraries" / "charts/parts" / "latest" / "library.yaml", "")
     write_list(
         root,
         {
@@ -257,7 +258,7 @@ def test_the_list_and_the_folder_must_agree(tmp_path: Path) -> None:
         "version-unlisted",
         "version-missing",
     ]
-    assert found[0].file == "visual/libraries/charts/latest"
+    assert found[0].file == "visual/libraries/charts/parts/latest"
     assert (found[1].library, found[1].who) == ("", "the project")
     assert found[3].where == "libraries.charts.versions.2.0.0"
 
@@ -273,6 +274,8 @@ def unreadable_version(root: Path, cause: str) -> None:
     if cause == "file":
         write(file, "name: [\n")
     elif cause == "other":
+        # Its place is `charts`' by its owner's name, since its versions name two libraries.
+        add_library(root, "charts", "1.1.0")
         text = file.read_text(encoding="utf-8")
         assert "name: charts\n" in text
         write(file, text.replace("name: charts\n", "name: arrows\n"))
@@ -311,7 +314,7 @@ def test_a_version_that_needs_a_newer_release_fails_released_or_not_and_names_th
 ) -> None:
     finding, level = unreadable_as_checked(tmp_path, "newer", released)
     assert (level, finding.library, finding.who) == ("fails", "", "the project")
-    assert finding.file == "visual/libraries/charts/1.0.0/library.yaml"
+    assert finding.file == "visual/libraries/charts/parts/1.0.0/library.yaml"
     said = checks.said(finding)
     assert said.startswith(
         "the installed capability cannot read charts@1.0.0: it needs release 9.0.0 of the "
@@ -930,13 +933,9 @@ def listing(root: Path, *unreleased: str) -> None:
     """The list of every version the library folder holds, each released but those
     `unreleased` names, by label."""
     listed: dict[str, Any] = {}
-    for folder in sorted((root / "visual" / "libraries").glob("*/*")):
-        if folder.is_dir():
-            name, version = folder.parent.name, folder.name
-            entry = UNRELEASED if f"{name}@{version}" in unreleased else {"released": True}
-            listed.setdefault(name, {"source": PROJECT, "versions": {}})["versions"][version] = (
-                entry
-            )
+    for name, version, _ in held_versions(root):
+        entry = UNRELEASED if f"{name}@{version}" in unreleased else {"released": True}
+        listed.setdefault(name, {"source": PROJECT, "versions": {}})["versions"][version] = entry
     write_list(root, listed)
 
 
@@ -1345,7 +1344,7 @@ def test_a_drafts_search_is_as_it_was(tmp_path: Path) -> None:
 # --- a copy of a library the capability ships, against what it ships (DEC-013 point 6) ---------
 
 SHIPPED = {"kind": "shipped"}
-COPY = "visual/libraries/foundations/1.0.0"
+COPY = "visual/libraries/standard/foundations/1.0.0"
 
 
 def capability(

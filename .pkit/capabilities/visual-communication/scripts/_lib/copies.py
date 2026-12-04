@@ -11,7 +11,9 @@ point 5, DEC-013 points 5 and 6).
   hash of a released version lists its place's (`shipped.files_of`).
 - **The version a run takes** (`plan`): the newest released version, or the released
   version a person names by its number, or the version being built, where the person asks
-  for it or none is released.
+  for it or none is released. A copy lies at the place the library's record of releases
+  names, under `standard` (`_place`, DEC-084 point 2), or where the location holds the
+  library already.
 - **Each copy of the library** that the library folder holds or the list names is brought
   up to date in the same run:
   - **A copy the list marks not released,** of a number the capability ships, is replaced
@@ -58,7 +60,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import records, shipped
+from _lib import places, records, shipped
 from _lib.files import (
     FORMAT,
     Change,
@@ -69,9 +71,9 @@ from _lib.files import (
 )
 from _lib.findings import ATTENTION, PROJECT, Finding
 from _lib.libraries import (
-    FOLDER,
     LIST,
     LIST_HEADER,
+    PLACE_COMMAND,
     SHIPPED_SOURCE,
     Held,
     LibraryError,
@@ -123,7 +125,8 @@ class CopyRefused(Exception):
 class Source:
     """What the capability ships under a number: its folder, each of its files relative to
     it, and the entry the list takes for it, `{released: false}`, or the entry the library's
-    record keeps, its hash included."""
+    record keeps, its hash included; and the place a copy of it lies at in a project's
+    library folder (`_place`)."""
 
     name: str
     version: Version
@@ -131,6 +134,7 @@ class Source:
     files: tuple[str, ...]
     entry: Mapping[str, Any]
     released: shipped.Released | None
+    place: places.Place
 
     @property
     def label(self) -> str:
@@ -230,7 +234,8 @@ def plan(
     giving each lock the person names, by its `Lock.key`. Raises CopyRefused, before anything
     is written, for a library the capability does not ship, a version it does not ship,
     files it ships that no longer match the hash its record keeps or lack their binding, a
-    list that cannot be read or names the library from another source, a hash the list keeps
+    version of the library the location holds at no place, a list that cannot be read or
+    names the library from another source, a hash the list keeps
     that differs from the record's, a folder the list does not name where the version is to
     be copied, a lock named that locks no copy the run would replace, a path reached through
     a link, and a list that cannot take what changes as text."""
@@ -240,11 +245,19 @@ def plan(
     listed = _listed(held, name)
     found = locks(root, location, name)
     shown = f"{location}/{LIST}"
+    unplaced = [folder for folder, at in held.unplaced.items() if at and at[0] == name]
+    if unplaced:
+        shown_unplaced = ", ".join(f"`{folder}`" for folder in unplaced)
+        raise CopyRefused(
+            f"{shown_unplaced} holds a version of `{name}` at no library's place, which no "
+            f"command reads: run `{PLACE_COMMAND}` first, which moves it to its place"
+        )
+    place = held.place(name) or taken.place
     copies: list[Written | Left] = []
     entries: list[tuple[Version, Mapping[str, Any], bool]] = []
     for number in sorted({*held.versions(name), *listed, taken.version}, reverse=True):
         label = f"{name}@{number}"
-        folder = root / location / FOLDER / name / str(number)
+        folder = root / places.version_path(location, place, number)
         entry = listed.get(number)
         naming = tuple(
             lock for lock in found if lock.versions is not None and lock.names(name, number)
@@ -354,6 +367,20 @@ def _library(name: str) -> shipped.Shipped:
     return found
 
 
+def _place(library: shipped.Shipped) -> places.Place:
+    """The place a copy of `library` lies at in a project's library folder: the one its
+    record of releases names (DEC-084 point 2), or, for a library with no release yet, the
+    one its first release names, under `standard` by its kind. Raises CopyRefused."""
+    try:
+        return library.project_place()
+    except shipped.ShippedError as exc:
+        raise CopyRefused(
+            f"the record of the shipped `{library.name}` cannot be read: {exc}"
+        ) from exc
+    except LibraryError as exc:
+        raise CopyRefused(f"the shipped `{library.name}` cannot be read: {exc}") from exc
+
+
 def _released(library: shipped.Shipped) -> tuple[shipped.Released, ...]:
     """The library's released versions, the newest first. Raises CopyRefused."""
     try:
@@ -391,12 +418,14 @@ def under(library: shipped.Shipped, version: Version) -> Source | None:
     if released is not None:
         place = released.place
         files = tuple(path.relative_to(place).as_posix() for path in released.files())
-        return Source(library.name, version, place, files, dict(released.entry), released)
+        entry = dict(released.entry)
+        return Source(library.name, version, place, files, entry, released, _place(library))
     if _being_built(library) != version:
         return None
     top = library.built.relative_to(library.folder).as_posix()
     files = tuple(rel[len(top) + 1 :] for rel in listed_files(library.folder, top))
-    return Source(library.name, version, library.built, files, {"released": False}, None)
+    unreleased = {"released": False}
+    return Source(library.name, version, library.built, files, unreleased, None, _place(library))
 
 
 def _taken(library: shipped.Shipped, version: Version | None, being_built: bool) -> Source:
@@ -591,7 +620,7 @@ def differences(held: Held, source: Source) -> list[str]:
     """How the location's copy of the version differs from what `source` ships, file by file
     in path order: a file only one of them holds, or one whose bytes differ. Empty where the
     copy holds exactly the files `source` ships."""
-    prefix = f"{held.location}/{FOLDER}/{source.name}/{source.version}/"
+    prefix = f"{held.where(source.name, source.version)}/"
     mine = {
         path.relative_to(held.root).as_posix()[len(prefix) :]: path
         for path in held.files(source.name, source.version)
@@ -727,7 +756,7 @@ def _compared(
                 "copy-not-shipped",
                 ATTENTION,
                 said,
-                file=f"{held.location}/{FOLDER}/{name}/{version}",
+                file=held.where(name, version),
                 fix=fix,
                 who=PROJECT,
             )

@@ -18,6 +18,16 @@ change rests on an issue's work where it:
   its own work, and needs no wait. Where no open pull request holds it, which issue
   proposes it cannot be told, and that is warned of, never refused: work the check
   cannot see is held only by the wait whoever finds it records.
+
+  A line that only shows an example cites nothing: a line of a file whose path one
+  of the project's example paths matches, and, in a Markdown file, a line inside a
+  fenced code block, one nested in a list item as CommonMark nests it among them,
+  or the text of a code span. The example paths are the gitignore-style patterns
+  :data:`EXAMPLES_KEY` lists in the capability's project configuration, read as the
+  default branch holds it, so no change widens them to let itself pass. A Markdown
+  file is read whole at the change's head, so a line the change adds inside a fence
+  opened above it is known to be in one. Example paths that cannot be read leave out
+  no file, and are warned of.
 - **holds** commits of that issue's branch, ``<type>/<N>-<slug>``, the issue being a
   Task, which the default branch does not hold: a branch of this clone, or a remote's
   branch it knows, whose tip the default branch does not hold, and with which the
@@ -61,7 +71,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from _lib import containment, decision_ids, wait_filing, waits
+import pathspec
+
+from _lib import body_rules, containment, decision_ids, sync_switch, wait_filing, waits
 from _lib.gh import gh_run
 from _lib.lifecycle_inference import integration_slug
 
@@ -73,6 +85,13 @@ Git = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
 OpenPrs = Callable[[], "list[dict[str, Any]] | str"]
 #: Whether each record a change cites is a copy the project receives, by its id.
 Received = Callable[[Sequence[str]], Mapping[str, bool]]
+#: The project's example paths as the configuration at a commit holds them, by the
+#: commit; or why they could not be read.
+Examples = Callable[[str], "tuple[str, ...] | str"]
+
+#: The key of the capability's project configuration that lists the paths holding
+#: tests or examples, whose lines cite no record (DEC-085 point 9).
+EXAMPLES_KEY = "example_paths"
 
 #: A branch of an issue's work, ``<type>/<N>-<slug>``, and its number.
 _ISSUE_BRANCH = re.compile(r"^[a-z][a-z0-9-]*/(\d+)-[A-Za-z0-9._-]+$")
@@ -84,6 +103,14 @@ _FOLDERS = {
 }
 _RECORD = re.compile(r"(COR|PRJ|ADR)-(\d+)")
 _DECISION = re.compile(r"([a-z][a-z0-9-]*[a-z0-9]):DEC-(\d+)")
+#: A code span: a run of backticks, its text, and a run of as many.
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
+#: Each character other than a newline that ``str.splitlines`` ends a line at, so
+#: that a Markdown file's lines are numbered as git numbers them.
+_OTHER_BREAKS = str.maketrans(dict.fromkeys("\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029", " "))
+_MARKDOWN = (".md", ".markdown")
+#: A hunk's header in a diff: where its lines start in each file, and how many.
+_HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 #: How many open pull requests are read for the records they carry.
 PR_LIMIT = 200
 
@@ -156,9 +183,11 @@ def check(
     git: Git,
     open_prs: OpenPrs,
     received: Received,
+    examples: Examples | None = None,
 ) -> Found:
     """What ``change`` rests on that has not landed, and what it cites that the
-    default branch does not hold, as the module docstring says."""
+    default branch does not hold, as the module docstring says. ``examples`` reads
+    the project's example paths; without it, the project names none."""
     reading = _Reading(change, git)
     refusals: list[str] = []
     warnings: list[str] = []
@@ -166,8 +195,18 @@ def check(
     if isinstance(diff, str):
         return Found(refusals=(f"what the change adds could not be read: {diff}",))
     files, added = diff
+    named = examples(change.default_commit) if examples is not None else ()
+    if isinstance(named, str):
+        warnings.append(
+            f"the paths that hold tests or examples could not be read, so the lines of every "
+            f"file are read for the records they cite: {named}"
+        )
+        named = ()
+    citing = _citing(added, named, reading)
+    if isinstance(citing, str):
+        return Found(refusals=(f"what the change adds could not be read: {citing}",))
     cited: list[str] = []
-    for lines in added.values():
+    for lines in citing.values():
         cited.extend(decision_ids.cited("\n".join(lines)))
     cited = list(dict.fromkeys(cited))
     marked = received(cited) if cited else {}
@@ -221,6 +260,42 @@ def check(
                 rest.diverged.append(branch.name)
     refusals += _unwaited(change, rests.values(), reader)
     return Found(tuple(refusals), tuple(warnings))
+
+
+def _citing(
+    added: Mapping[str, Sequence[tuple[int, str]]],
+    patterns: Sequence[str],
+    reading: _Reading,
+) -> dict[str, list[str]] | str:
+    """The lines the change adds that may cite a record, by each file, the lines that
+    only show an example left out (DEC-085 point 9): each file one of the example
+    paths' ``patterns`` matches, and the code of a Markdown file. Or why a Markdown
+    file could not be read."""
+    spec = pathspec.PathSpec.from_lines("gitignore", patterns) if patterns else None
+    out: dict[str, list[str]] = {}
+    for path, lines in added.items():
+        if spec is not None and spec.match_file(path):
+            continue
+        if not path.lower().endswith(_MARKDOWN):
+            out[path] = [text for _number, text in lines]
+            continue
+        text = reading.blob(path)
+        if text is None:
+            return f"`{path}` could not be read at `{reading.change.head}`"
+        prose = _prose(text)
+        out[path] = [prose.get(number, "") for number, _text in lines]
+    return out
+
+
+def _prose(text: str) -> dict[int, str]:
+    """Each line of the Markdown ``text`` outside its fenced code blocks, a block
+    nested in a list item among them, by its number from 1, the text of its code
+    spans left out."""
+    lines = "\n".join(line.translate(_OTHER_BREAKS) for line in text.split("\n"))
+    return {
+        index + 1: _CODE_SPAN.sub(" ", line)
+        for index, line in body_rules.numbered_lines_outside_fences(lines, in_list_items=True)
+    }
 
 
 def _default_refusal(
@@ -343,9 +418,10 @@ class _Reading:
         self.git = git
         self._trees: dict[str, list[str] | None] = {}
 
-    def diff(self) -> tuple[dict[str, str], dict[str, list[str]]] | str:
+    def diff(self) -> tuple[dict[str, str], dict[str, list[tuple[int, str]]]] | str:
         """Each file the change touches with its status letter, and the lines it adds
-        to each, from the branch it merges into to its head."""
+        to each, each with its number in the file at the head, from the branch it
+        merges into to its head."""
         span = f"{self.change.base_commit}...{self.change.head}"
         named = self.git(
             ["diff", "--no-color", "--no-ext-diff", "--no-renames", "--name-status", span]
@@ -362,15 +438,36 @@ class _Reading:
         )
         if patch.returncode != 0:
             return _said("git diff", patch)
-        added: dict[str, list[str]] = {}
+        added: dict[str, list[tuple[int, str]]] = {}
         current: str | None = None
-        for line in patch.stdout.splitlines():
-            if line.startswith("+++ "):
+        # How many lines of the hunk being read are still to come from each side, and
+        # the number in the file at the head that the next added line takes.
+        removed = adding = number = 0
+        for line in patch.stdout.split("\n"):
+            if removed or adding:
+                if line.startswith("+"):
+                    if current is not None:
+                        added.setdefault(current, []).append((number, line[1:]))
+                    adding -= 1
+                    number += 1
+                elif line.startswith("-"):
+                    removed -= 1
+                continue
+            if hunk := _HUNK.match(line):
+                old, start, new = hunk.groups()
+                removed = int(old) if old is not None else 1
+                adding = int(new) if new is not None else 1
+                number = int(start)
+            elif line.startswith("+++ "):
                 target = line[4:]
                 current = target[2:] if target.startswith("b/") else None
-            elif line.startswith("+") and current is not None:
-                added.setdefault(current, []).append(line[1:])
         return files, added
+
+    def blob(self, path: str) -> str | None:
+        """The text of the file at ``path`` at the change's head, or None where git
+        cannot give it."""
+        shown = self.git(["cat-file", "blob", f"{self.change.head}:{path}"])
+        return shown.stdout if shown.returncode == 0 else None
 
     def tree(self, commit: str) -> list[str] | None:
         if commit not in self._trees:
@@ -507,6 +604,33 @@ def _read_open_prs(config: dict[str, Any]) -> list[dict[str, Any]] | str:
     if len(rows) >= PR_LIMIT:
         return f"there are {PR_LIMIT} open pull requests or more, past what is read"
     return [row for row in rows if isinstance(row, dict)]
+
+
+def examples_of(capability_root: Path) -> Examples:
+    """The project's example paths as the capability's project configuration at a
+    commit holds them."""
+
+    def read(commit: str) -> tuple[str, ...] | str:
+        try:
+            held = sync_switch.config_of(sync_switch.text_at(capability_root, commit))
+        except sync_switch.Unread as exc:
+            return str(exc)
+        return examples_in(held)
+
+    return read
+
+
+def examples_in(config: Mapping[str, Any]) -> tuple[str, ...] | str:
+    """The example paths the configuration ``config`` lists, none where it lists
+    none; or why they are not a list of path patterns. No I/O."""
+    value = config.get(EXAMPLES_KEY)
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(
+        isinstance(item, str) and item.strip() for item in value
+    ):
+        return f"`{EXAMPLES_KEY}` must be a list of path patterns, got {value!r}"
+    return tuple(item.strip() for item in value)
 
 
 def received_of(lookup: decision_ids.Reader | None = None) -> Received:

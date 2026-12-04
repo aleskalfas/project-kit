@@ -1,0 +1,9 @@
+component: software-engineering-python
+kind: none
+body: >
+  Design-ahead. DEC-002 decides Python's duplicate-code check: a finder of the
+  bundle's own on Python's syntax tree, with layout, comments, docstrings and
+  local names set aside, counting a run of eight statements or more and a
+  function copied whole from two statements in its body. DEC-001 is refined to
+  match. The finder is built in its own change, with its changeset, and nothing
+  you run changes yet.

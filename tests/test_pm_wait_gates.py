@@ -24,7 +24,16 @@ from ruamel.yaml import YAML
 from tests.in_process import CAPABILITIES, load
 from tests.pm_waits_world import Issue, World
 
-(wait_gates, task_pool, waits, containment, axis_labels, waits_key, default_branch) = load(
+(
+    wait_gates,
+    task_pool,
+    waits,
+    containment,
+    axis_labels,
+    waits_key,
+    default_branch,
+    wait_writes,
+) = load(
     "project-management",
     "wait_gates",
     "task_pool",
@@ -33,6 +42,7 @@ from tests.pm_waits_world import Issue, World
     "axis_labels",
     "waits_key",
     "default_branch",
+    "wait_writes",
 )
 
 ROOT = CAPABILITIES / "project-management"
@@ -353,7 +363,7 @@ def _gate(world: World, key: Any, *, phase: str, base: str = "main", closes=(10,
 def change(monkeypatch: pytest.MonkeyPatch):
     """The change the gate reads, made with no fetch and no backbone."""
     made = wait_gates.change_waits.Change(99, "main", "b", "abc", "main", "d", (10,), (10,))
-    monkeypatch.setattr(wait_gates, "_change", lambda *a: made)
+    monkeypatch.setattr(wait_gates, "read_change", lambda *a: made)
     return made
 
 
@@ -401,7 +411,7 @@ def test_a_key_that_cannot_be_read_refuses_the_change(world, change) -> None:
 
 
 def test_a_change_that_cannot_be_read_is_refused(world, monkeypatch) -> None:
-    monkeypatch.setattr(wait_gates, "_change", lambda *a: "the base could not be fetched")
+    monkeypatch.setattr(wait_gates, "read_change", lambda *a: "the base could not be fetched")
     gate, checked = _gate(world, ON, phase=wait_gates.REVIEW)
     assert gate.refusals == (
         "what the change rests on could not be read: the base could not be fetched",
@@ -418,3 +428,190 @@ def test_an_issue_that_is_no_task_meets_no_start_gate(world, monkeypatch) -> Non
     assert feature == wait_gates.Start()
     task = wait_gates.start_gate(ROOT, {}, 10, verb="start-work", bypass=None, key=ON)
     assert task.refusal is not None
+
+
+# ---- leaving an integration branch ----------------------------------------------------
+# Until a merged pull request brings the branch into the default branch, or its owner
+# closes as not planned, no edit removes its marker from an issue, the owner's own
+# among them, and no move puts an issue that names it under a parent outside its
+# owner (DEC-085 point 8).
+
+BIG = "Integration: integration/big\n"
+
+
+@pytest.fixture
+def branch(world: World) -> World:
+    """Feature #40 owns `integration/big`, with Task #41 and Feature #42 under it, and
+    Task #43 under #42; Feature #5 lies outside it."""
+    return world.add(
+        Issue(40, title="[Feature] Big", body=f"{BIG}EPIC: #1\n", parent=1),
+        Issue(41, body=f"{BIG}Feature: #40\n\n{NOTHING}", parent=40),
+        Issue(42, title="[Feature] Part", body=f"{BIG}Feature: #40\n", parent=40),
+        Issue(43, body=f"{BIG}Feature: #42\n\n{NOTHING}", parent=42),
+    )
+
+
+def _leaves(number: int, *, after: str | None = None, new_parent=None):
+    reader = waits.Reader({}, selection=axis_labels.WaitsSelection(), issue_types=ISSUE_TYPES)
+    writer = wait_writes.Writer(
+        {},
+        reader=reader,
+        selection=axis_labels.WaitsSelection(),
+        key_on=True,
+        issue_types=ISSUE_TYPES,
+        capability_root=ROOT,
+    )
+    before = reader.record(number).issue["body"]
+    return wait_gates.leave_refusals(
+        reader,
+        number=number,
+        before=before,
+        after=before if after is None else after,
+        new_parent=new_parent,
+        ancestors=writer.ancestors,
+    )
+
+
+def _unmarked(world: World, number: int) -> str:
+    return world.issues[number].body.removeprefix(BIG)
+
+
+def test_removing_a_marker_from_an_issue_under_an_unmerged_branch_is_refused(branch) -> None:
+    [reason] = _leaves(41, after=_unmarked(branch, 41))
+    assert reason.startswith(
+        "the edit removes the marker `Integration: integration/big` from #41 while "
+        "`integration/big` has not merged into the default branch, and its owner #40 has not "
+        "closed as not planned;"
+    )
+    assert reason.endswith(
+        "a Task leaves its integration branch only by being closed as not planned and filed "
+        "anew outside it (DEC-085 point 8)"
+    )
+
+
+def test_removing_the_owners_own_marker_is_refused(branch) -> None:
+    [reason] = _leaves(40, after=_unmarked(branch, 40))
+    assert "from #40, the branch's owner, while" in reason
+
+
+def test_naming_another_branch_takes_the_issue_off_its_own(branch) -> None:
+    [reason] = _leaves(41, after="Integration: integration/other\n" + _unmarked(branch, 41))
+    assert reason.startswith("the edit removes the marker `Integration: integration/big`")
+
+
+def test_once_the_branch_has_merged_its_marker_may_go(branch) -> None:
+    branch.merged["integration/big"] = [40]
+    assert _leaves(41, after=_unmarked(branch, 41)) == []
+
+
+def test_a_merge_that_names_no_issue_as_closed_still_merged_the_branch(branch) -> None:
+    branch.merged["integration/big"] = []
+    assert _leaves(41, after=_unmarked(branch, 41)) == []
+
+
+def test_once_the_owner_closed_as_not_planned_its_markers_may_go(branch) -> None:
+    branch.issues[40].state, branch.issues[40].reason = "closed", "not_planned"
+    assert _leaves(41, after=_unmarked(branch, 41)) == []
+    assert _leaves(40, after=_unmarked(branch, 40)) == []
+
+
+def test_an_owner_closed_as_completed_before_its_branch_merged_still_holds_it(branch) -> None:
+    branch.issues[40].state, branch.issues[40].reason = "closed", "completed"
+    assert len(_leaves(41, after=_unmarked(branch, 41))) == 1
+
+
+def test_an_edit_that_keeps_the_marker_is_no_leaving(branch) -> None:
+    assert _leaves(41, after=branch.issues[41].body + "More words.\n") == []
+
+
+def test_an_issue_that_names_no_branch_reads_nothing(world) -> None:
+    assert _leaves(10, after="Feature: #5\n") == []
+    assert world.calls_to("pr") == 0
+
+
+def test_moving_an_issue_out_from_under_the_owner_is_refused(branch) -> None:
+    [reason] = _leaves(41, new_parent=5)
+    assert reason.startswith(
+        "moving #41 under #5 takes it out from under #40, the owner of `integration/big`, "
+        "while `integration/big` has not merged"
+    )
+
+
+@pytest.mark.parametrize("parent", [40, 42], ids=["to-the-owner", "under-the-owner"])
+def test_a_move_that_stays_under_the_owner_passes(branch, parent) -> None:
+    assert _leaves(43, new_parent=parent) == []
+
+
+def test_the_owner_itself_moves_freely(branch) -> None:
+    assert _leaves(40, new_parent=5) == []
+
+
+def test_moving_an_issue_under_no_issue_is_refused(branch) -> None:
+    """A first line that comes to name a milestone, or goes, takes the issue out from
+    under the owner as a move under an issue outside it does."""
+    [reason] = _leaves(41, new_parent=wait_gates.NO_ISSUE)
+    assert reason.startswith(
+        "the move puts #41 under no issue, a milestone or no parent line, which takes it out "
+        "from under #40, the owner of `integration/big`, while `integration/big` has not merged"
+    )
+    assert reason.endswith("filed anew outside it (DEC-085 point 8)")
+
+
+def test_the_owner_itself_moves_under_no_issue_freely(branch) -> None:
+    assert _leaves(40, new_parent=wait_gates.NO_ISSUE) == []
+
+
+def test_once_the_branch_has_merged_a_move_under_no_issue_passes(branch) -> None:
+    branch.merged["integration/big"] = [40]
+    assert _leaves(41, new_parent=wait_gates.NO_ISSUE) == []
+
+
+@pytest.mark.parametrize(
+    ("before", "to", "moved"),
+    [
+        ("Feature: #40\n", 40, None),
+        ("Feature: #40\n", 5, 5),
+        ("Feature: #40\n", None, wait_gates.NO_ISSUE),
+        ("Milestone: [#3](../milestone/3)\n", None, None),
+        ("Milestone: [#3](../milestone/3)\n", 40, 40),
+        ("## What\nx\n", None, None),
+    ],
+    ids=[
+        "same-issue",
+        "another-issue",
+        "issue-to-none",
+        "none-to-none",
+        "none-to-issue",
+        "no-line",
+    ],
+)
+def test_parent_move_tells_what_a_first_line_moves_the_issue_to(before, to, moved) -> None:
+    assert wait_gates.parent_move(before, to) == moved
+
+
+def test_a_move_whose_new_parent_cannot_be_placed_is_refused(branch) -> None:
+    branch.unreadable.add(5)
+    [reason] = _leaves(41, new_parent=5)
+    assert reason.startswith("whether #5 is under #40, the owner of `integration/big`, could not")
+
+
+def test_a_branch_whose_merges_cannot_be_read_holds_its_issues(branch, monkeypatch) -> None:
+    monkeypatch.setattr(waits, "_default_branch", lambda config: None)
+    [reason] = _leaves(41, after=_unmarked(branch, 41))
+    assert reason.startswith("whether #41 may leave `integration/big` could not be told, so it")
+    assert "the default branch could not be told" in reason
+
+
+def test_an_edit_that_leaves_nothing_reads_nothing_of_the_branch(branch, monkeypatch) -> None:
+    """A read of the branch that would fail refuses no edit that keeps the marker and
+    the parent, since nothing of the branch is read for it."""
+    monkeypatch.setattr(waits, "_default_branch", lambda config: None)
+    assert _leaves(41, after=branch.issues[41].body + "More words.\n") == []
+    assert branch.calls_to("pr") == 0
+
+
+def test_an_owner_that_cannot_be_told_holds_its_issues(branch) -> None:
+    branch.unreadable.add(40)
+    [reason] = _leaves(41, after=_unmarked(branch, 41))
+    assert reason.startswith("whether #41 may leave `integration/big` could not be told")
+    assert "#40's record could not be read" in reason

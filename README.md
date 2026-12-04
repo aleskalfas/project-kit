@@ -39,7 +39,33 @@ pkit:
         - .pkit/agents/core/convention-compliance-reviewer.md
         - .pkit/capabilities/project-management/scripts/create-issue.py
         - .pkit/capabilities/project-management/scripts/_lib/bootstrap_gate.py
-      record: [COR-001, COR-002, COR-010, COR-017, COR-024, COR-028, COR-050, COR-051, COR-054, COR-057, COR-059, COR-061, COR-070, "living-docs:DEC-001#5", "project-management:DEC-028", PRJ-001, PRJ-004, PRJ-008, PRJ-011, PRJ-015, ADR-007, "ADR-025#5", ADR-049, "ADR-095#3", ADR-064, ADR-065]
+      record:
+        - COR-001
+        - COR-002
+        - COR-010
+        - COR-017
+        - COR-024
+        - COR-028
+        - COR-050
+        - COR-051
+        - COR-054
+        - COR-057
+        - COR-059
+        - COR-061
+        - COR-070
+        - "living-docs:DEC-001#5"
+        - "project-management:DEC-028"
+        - PRJ-001
+        - PRJ-004
+        - PRJ-008
+        - PRJ-011
+        - PRJ-015
+        - ADR-007
+        - "ADR-025#5"
+        - ADR-049
+        - "ADR-095#3"
+        - ADR-064
+        - ADR-065
       artefact:
         - ACT-adopter
         - ACT-ai-agent
@@ -76,12 +102,17 @@ pkit:
         - docs/process/README.md#why-they-exist
         - docs/adapters/README.md#why-they-exist
         - docs/010-nobody-at-the-terminal.md#
+        - docs/020-run-a-planner-and-two-workers.md#
         - .pkit/capabilities/project-management/README.md#
         - .pkit/capabilities/software-engineering/README.md#
+        - .pkit/capabilities/software-engineering-python/README.md#
         - .pkit/capabilities/evidence/README.md#
         - .pkit/capabilities/living-docs/README.md#a-fresh-project-the-first-stamp-sets-the-roots-apart
         - .pkit/adapters/README.md#currently-shipped
-      source: [claude-code-plugins, claude-code-plugin-manifest, claude-code-hooks]
+      source:
+        - claude-code-plugins
+        - claude-code-plugin-manifest
+        - claude-code-hooks
 ---
 
 # project-kit
@@ -415,7 +446,7 @@ $ pkit project-management create-issue --type task --title "Add the app" 2>&1 | 
 
 **By role:**
 - **Project managers** → the `project-management` capability: issue hierarchy, a state machine, branch and pull-request conventions, a merge gate. Start at [`.pkit/capabilities/project-management/README.md`](.pkit/capabilities/project-management/README.md).
-- **Developers** → [`software-engineering`](.pkit/capabilities/software-engineering/README.md): an agent that writes code to *your* conventions, plus a code-review panel on your pull requests. When a pattern recurs, you can package it as a capability of your own, from the primitives already there: decisions, schemas, skills and agents.
+- **Developers** → [`software-engineering`](.pkit/capabilities/software-engineering/README.md): an agent that writes code to *your* conventions, plus a code-review panel on your pull requests. A capability for each language adds its checks to every change, such as [`software-engineering-python`](.pkit/capabilities/software-engineering-python/README.md) for Python. When a pattern recurs, you can package it as a capability of your own, from the primitives already there: decisions, schemas, skills and agents.
 
 Both documentation roots start as `docs/`, and no install changes them. The first time [living-docs](.pkit/capabilities/living-docs/README.md#a-fresh-project-the-first-stamp-sets-the-roots-apart) creates a space, it offers to move the internal root, which holds the maintainers' documents, to `tech-docs/`. Nothing an install placed in `docs/` before then moves with it. So create that space before you install software-analysis, or the rule set its install writes stays among your user documents.
 
@@ -440,6 +471,7 @@ The friction check asks nothing of your documents until you declare where they l
 - **Processes, explained:** [`docs/process/README.md`](docs/process/README.md) — why to give your capability a process the engine runs and checks, and how to author one, connect it and write its checks.
 - **Adapters, explained:** [`docs/adapters/README.md`](docs/adapters/README.md) — why each AI harness's ties live in an adapter, and how to adapt the system to another harness.
 - **Running with nobody at the terminal:** [`docs/010-nobody-at-the-terminal.md`](docs/010-nobody-at-the-terminal.md) — pkit's behaviour there, an agent host's setup, and the limits pkit accepts.
+- **Several agents in their own clones:** [`docs/020-run-a-planner-and-two-workers.md`](docs/020-run-a-planner-and-two-workers.md) — a runbook for a planner and two workers that drain a backlog, with what a recorded run measured.
 - **Adopting / navigating the methodology:** [`.pkit/README.md`](.pkit/README.md) — maps every area. The foundational pattern is in [`.pkit/decisions/README.md`](.pkit/decisions/README.md).
 - **The command surface:** [`.pkit/cli/README.md`](.pkit/cli/README.md).
 - **Working on project-kit itself:** [`CONTRIBUTING.md`](CONTRIBUTING.md).

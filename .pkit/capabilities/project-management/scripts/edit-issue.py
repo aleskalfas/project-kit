@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — edit-issue (verb-subject per DEC-020).
@@ -55,11 +56,35 @@ once the project turns the checks on with `waits_checks` as the default branch h
 it, and a warning before then; text that places a Task after an open issue no wait
 names, or cites a record its branch does not hold as accepted, is a warning.
 
+A body edit checks the body's claims on deferred builds and its watch
+([project-management:DEC-087-deferred-builds-claimed] points 1 to 3), read through
+`_lib/build_claims` and checked by `_lib/claim_filing`: a `Builds:` line whose point
+is not in the form DEC-087 point 1 gives, a `Watches:` line with no start or beside a
+`Builds:` line, and a watch issue with a parent, an issue or a milestone, whether its
+first line, its native parent or its milestone, are hard-reject findings. A watch
+issue needs no parent-ref first line. A claim of a point the default branch does not
+hold as a deferred build owed, where the issue records no open wait on another issue,
+and a claim that records no wait on a watch issue, are warnings. `--milestone` on a
+watch issue is refused, exit 1.
+
+A body edit may not take the issue off an integration branch that has not merged
+(DEC-085 point 8): until a merged pull request brings `integration/<slug>` into the
+default branch, or its owner closes as not planned, an edit that removes the
+branch's marker from any issue, the owner's own among them, or whose first line
+moves an issue that names the branch under a parent outside the branch's owner, or
+under no issue, a first line that named one naming a milestone or going, is
+a hard-reject finding once the project turns the checks on, which `--force` does not
+clear, and a warning where the key could not be read. So is an edit where it cannot
+be told whether the branch still holds the issue. A Task leaves its integration
+branch only by being closed as not planned and filed anew outside it. With the key
+off, nothing of this is read.
+
 Refuses on hard-reject validation findings, and on any a schema declares
 bypassable-with-audit (no rule it checks is today); warns on warning-level
 findings. The `--force` flag is the operator override of either refusal
 (the `--force` layer per DEC-046 — distinct from the reason-based `--bypass`
-mechanism), recording an audit comment.
+mechanism), recording an audit comment, save the refusal of an edit that takes
+the issue off an integration branch, which it does not clear.
 
 Membership gate per DEC-021 runs at startup.
 
@@ -114,6 +139,9 @@ from _lib import (
     body_parent_ref,
     body_rules,
     bootstrap_gate,
+    build_claims,
+    claim_filing,
+    containment,
     decision_ids,
     instance_claims,
     pools,
@@ -123,6 +151,7 @@ from _lib import (
     title_rules,
     use_case_citations,
     wait_filing,
+    wait_gates,
     wait_writes,
     waits,
     waits_key,
@@ -282,7 +311,8 @@ def main() -> int:
             "hard-reject or bypassable-with-audit, with an audit comment (the "
             "`--force` layer per DEC-046 — a hard-reject is force-overridable "
             "out of band, distinct from the `--bypass` mechanism). Default: "
-            "refuse on either."
+            "refuse on either. It does not clear an edit that takes the issue "
+            "off an integration branch that has not merged (DEC-085 point 8)."
         ),
     )
     parser.add_argument(
@@ -446,6 +476,15 @@ def main() -> int:
         if isinstance(planned, int):
             return planned
         milestone_edit = planned
+        # A watch issue sits under no parent, a milestone among them (DEC-087 point 2).
+        if milestone_edit.target is not None and build_claims.read(new_body).is_watch:
+            print(
+                f"error: #{args.issue_number} is a watch issue, whose `## "
+                f"{build_claims.SECTION}` section states a build's start, and a watch issue "
+                "has no parent, a milestone among them (DEC-087 point 2); nothing was written.",
+                file=sys.stderr,
+            )
+            return 1
         followed = _follow_milestone_in_first_line(
             new_body,
             milestone_edit,
@@ -541,10 +580,44 @@ def main() -> int:
                 classification=classification,
                 records=cited_records,
             )
+            # What the body claims of deferred builds, and what it watches (DEC-087
+            # points 1 to 3).
+            findings += _claims_findings(
+                args.issue_number,
+                issue,
+                body=new_body,
+                title=new_title,
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                classification=classification,
+            )
+            # An edit that takes the issue off an integration branch not merged
+            # (DEC-085 point 8).
+            findings += _leave_findings(
+                args.issue_number,
+                before=current_body,
+                after=new_body,
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                classification=classification,
+            )
         _print_findings(findings)
 
     has_hard_reject = any(f.severity == SEVERITY_HARD_REJECT for f in findings)
     has_bypassable = any(f.severity == SEVERITY_BYPASSABLE for f in findings)
+
+    # An edit that takes the issue off an integration branch not merged is refused
+    # whatever the flags: DEC-085 point 8 rejects the audited way off a branch while
+    # the checks are on, so --force writes nothing past it.
+    if any(f.severity == SEVERITY_HARD_REJECT and f.label == LEAVES_BRANCH for f in findings):
+        print(
+            "\n[refused] the edit takes the issue off an integration branch that has not "
+            "merged, a hard reject --force does not clear (DEC-085 point 8).",
+            file=sys.stderr,
+        )
+        return 1
 
     if (has_hard_reject or has_bypassable) and not args.force:
         sev = "hard-reject" if has_hard_reject else "bypassable-with-audit"
@@ -800,6 +873,120 @@ def _waits_findings(
         ),
     )
     return [Finding(severity, label, detail) for severity, label, detail in found]
+
+
+def _claims_findings(
+    issue_number: int,
+    issue: dict,
+    *,
+    body: str,
+    title: str,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+) -> list[Finding]:
+    """What a body edit's claims on deferred builds and its watch report
+    (``_lib/claim_filing``), as edit-issue's findings. A body with no `Builds:` or
+    `Watches:` line reads nothing."""
+    lines = build_claims.read(body)
+    if not lines.any:
+        return []
+    run = _waits_run(
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+    )
+    parents = _watch_parents(issue_number, issue, body, run.reader) if lines.is_watch else ()
+    root = sync_switch.repo_root(capability_root)
+    found = claim_filing.check(
+        wait_filing.Body(
+            body=body,
+            before=None,
+            issue=issue_number,
+            task=_is_task(title, issue_types, classification),
+        ),
+        reader=run.reader,
+        parents=parents,
+        owed=lambda: build_claims.owed_on_default_branch(root),
+    )
+    return [Finding(severity, label, detail) for severity, label, detail in found]
+
+
+def _watch_parents(
+    issue_number: int, issue: dict, body: str, reader: waits.Reader
+) -> tuple[str, ...]:
+    """Each parent a watch issue would have once its body is written: the issue or
+    milestone its first line names, its native parent and its native milestone. A
+    native parent that cannot be read is named as such, since it may be one."""
+    named: list[str] = []
+    line_parent = body_parent_ref.named_issue(body)
+    if line_parent is not None:
+        named.append(f"#{line_parent} (its first line)")
+    line_milestone = body_parent_ref.first_line_milestone(body)
+    if line_milestone is not None:
+        named.append(f"milestone {line_milestone} (its first line)")
+    record = reader.record(issue_number)
+    if isinstance(record, containment.UnreadIssue):
+        named.append(f"a native parent that could not be read ({record.detail})")
+    elif record.parent is not None:
+        named.append(f"{record.parent.ref} (its native parent)")
+    milestone = _issue_milestone(issue)
+    if milestone is not None:
+        named.append(f"milestone {_milestone_label(milestone)} (its native milestone)")
+    return tuple(named)
+
+
+#: The label of an edit that takes an issue off an integration branch not merged.
+LEAVES_BRANCH = "body.integration-branch.leave"
+
+
+def _leave_findings(
+    issue_number: int,
+    *,
+    before: str,
+    after: str,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+) -> list[Finding]:
+    """Whether a body edit takes the issue off an integration branch that has not
+    merged (DEC-085 point 8): it removes the branch's marker, or its first line moves
+    the issue under a parent outside the branch's owner, or under no issue, where a
+    line that named one comes to name a milestone or goes. With the key on, a hard
+    reject; where the key could not be read, a warning that the checks, once on,
+    refuse it; with the key off, nothing is read (point 11)."""
+    if infer.integration_slug(before) is None:
+        return []
+    run = _waits_run(
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+    )
+    if run.key.state == waits_key.OFF:
+        return []
+    reasons = wait_gates.leave_refusals(
+        run.reader,
+        number=issue_number,
+        before=before,
+        after=after,
+        new_parent=wait_gates.parent_move(before, body_parent_ref.named_issue(after)),
+        ancestors=run.writer.ancestors,
+    )
+    if run.key.on:
+        return [Finding(SEVERITY_HARD_REJECT, LEAVES_BRANCH, reason) for reason in reasons]
+    if not reasons:
+        return []
+    return [
+        Finding(SEVERITY_WARNING, wait_filing.KEY_UNREAD, run.key.said),
+        *(
+            Finding(SEVERITY_WARNING, LEAVES_BRANCH, f"{reason}; the checks, once on, refuse it")
+            for reason in reasons
+        ),
+    ]
 
 
 # ---- milestone move (#1049) -----------------------------------------
@@ -1152,7 +1339,12 @@ def _validate(
         #      `parent_ref_form`).
         type_entry = (issue_types.get("types") or {}).get(structural_type)
         if isinstance(type_entry, dict):
-            parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+            # A watch issue sits under no parent (DEC-087 point 2), so none is
+            # required of it: `_lib/claim_filing` refuses one given.
+            parent_ref_optional = (
+                bool(type_entry.get("parent_ref_optional", False))
+                or build_claims.read(body).is_watch
+            )
             parent_ref_form = str(type_entry.get("parent_ref_form", ""))
             if parent_ref_form and not parent_ref_optional and malformed_marker is None:
                 # The first line as every reader of an issue's parent takes it

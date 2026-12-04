@@ -50,6 +50,7 @@ from tests import test_doc_examples_documents as doc_examples
 from tests import test_lean_business_documents as lean_business
 from tests import test_pm_documents as project_management
 from tests import test_software_analysis_documents as software_analysis
+from tests import test_software_engineering_floor as software_engineering
 from tests import test_visual_communication_documents as visual_communication
 from tests.document_contracts import Contract
 from tests.in_process import REPO
@@ -72,6 +73,7 @@ CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     **lean_business.CONTRACTS,
     **project_management.CONTRACTS,
     **software_analysis.CONTRACTS,
+    **software_engineering.CONTRACTS,
     **visual_communication.CONTRACTS,
 }
 

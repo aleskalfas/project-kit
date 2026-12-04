@@ -828,7 +828,9 @@ def _brand(
         shared = tokens.read_declarations(
             roles, library=foundations.label, shown=roles.relative_to(root).as_posix()
         )
-        read = tokens.read_brand(brand.folder, shared, fonts=root / location / FONTS, root=root)
+        read = tokens.read_brand(
+            brand.folder, shared, fonts=root / location / FONTS, root=root, name=brand.name
+        )
     except tokens.TokenError as exc:
         raise Refused(f"the brand {brand.label} cannot be read: {exc}") from exc
     return read, {library: str(found[library].version) for library in sorted(found)}

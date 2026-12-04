@@ -20,6 +20,7 @@ reads:
     - COR-021
     - COR-064
     - COR-066
+    - COR-076
   paths:
     - .pkit/capabilities/project-management/README.md
     - .pkit/capabilities/project-management/schemas/issue-types.yaml
@@ -81,6 +82,8 @@ After capability upgrades that ship migration manifests under `migrations/`, the
 ```
 .pkit/capabilities/project-management/scripts/migrate.py
 ```
+
+The install's bootstrap also asks the person, at a terminal, whether to turn the checks of waits on ([project-management:DEC-085-issue-waits] point 11). Run by the project-manager, with no terminal, it asks nothing and writes nothing, and says so: surface that line to the person, and pass `--waits-checks` or `--no-waits-checks` only on their own word.
 
 Bootstrap is additive and idempotent; migrate is destructive on per-change confirmation. Both are programmatic — the project-manager **does not perform their work itself**, it invokes the script and surfaces the output. See [project-management:DEC-017-prerequisites-bootstrap-migrate-discipline] for the full discipline.
 

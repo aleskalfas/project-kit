@@ -49,7 +49,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import framing
+from _lib import framing, libraries
 from _lib import location as loc
 from _lib.files import WriteFailed
 from _lib.findings import loss_said
@@ -71,6 +71,8 @@ def main() -> int:
     root = project_root()
     try:
         where = loc.for_writing(root, args.location)
+        for line in libraries.unplaced_said(libraries.Held(root, where.path)):
+            print(line)
         done = framing.produce(root, where, args.piece, args.output)
     except (framing.Refused, loc.LocationRefused, loc.GitFailed, WriteFailed) as exc:
         print(f"error: {exc}", file=sys.stderr)

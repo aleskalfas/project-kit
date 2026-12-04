@@ -97,7 +97,7 @@ The commands:
   must leave unnamed, or the dot plant without `island`, or the háček plant under the sliver
   (DEC-054 point 4); of the file in a dark key, which no start's first read draws, it prints
   each entry the read as built names of those plants.
-- **deck.** One look of `PIECE` (the showcase deck, `showcase`, by default) through the HTML
+- **deck.** One look of `PIECE` (the pkit deck, `pkit`, by default) through the HTML
   renderer, in each of its keys and its forced palettes, in its source language or each
   `--language`, the reads as built. For each file and palette it prints the spans the read
   tallied, the entries of cut and cover the sliver names, and those the measure would add, each
@@ -241,7 +241,7 @@ class Modules:
 def modules() -> Modules:
     """The modules the probe draws with, the repository's root put on the import path once."""
     if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
+        sys.path.insert(0, str(ROOT))  # noqa: TID251  # the probe runs by path and imports the repository's scripts as a package
     return Modules(
         importlib.import_module("scripts.visual_svg_reads"),
         importlib.import_module("tests.test_visual_communication_look"),
@@ -1565,7 +1565,7 @@ def entry_line(entry: Entry) -> str:
 
 def deck(args: argparse.Namespace) -> int:
     if str(SCRIPTS) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS))
+        sys.path.insert(0, str(SCRIPTS))  # noqa: TID251  # the capability's scripts are no installed package
     look = importlib.import_module("look")
     browser = importlib.import_module("_lib.viewing_browser")
     tool = importlib.import_module("_lib.viewing_tool")
@@ -1647,7 +1647,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     held.add_argument("--browser", type=Path, help="the browser to draw with")
     held.set_defaults(run=planted)
     looked = commands.add_parser("deck", help="one look of a piece, with what the measure adds")
-    looked.add_argument("piece", nargs="?", default="showcase")
+    looked.add_argument("piece", nargs="?", default="pkit")
     looked.add_argument("--language", action="append", default=[])
     looked.set_defaults(run=deck)
     args = parser.parse_args(argv)

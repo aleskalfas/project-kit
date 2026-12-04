@@ -87,6 +87,7 @@ friction:
     - {path: .pkit/capabilities/project-management/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/software-analysis/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/software-engineering/README.md, type: living-docs:page}
+    - {path: .pkit/capabilities/software-engineering-python/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/visual-communication/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/visual-communication/files.md, type: living-docs:page}
     - {path: .pkit/capabilities/visual-communication/components.md, type: living-docs:page}
@@ -156,6 +157,7 @@ friction:
     - .pkit/capabilities/evidence/skills/**
     - .pkit/capabilities/software-engineering/agents/**
     - .pkit/capabilities/software-engineering/decisions/**
+    - .pkit/capabilities/software-engineering/good-practice.md
     - .pkit/capabilities/software-engineering/review-contributions.yaml
     - .pkit/capabilities/software-engineering/schemas/**
     - .pkit/capabilities/software-engineering/scripts/**

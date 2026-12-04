@@ -41,7 +41,7 @@ def load_ownership(target_root: Path) -> ModuleType | None:
     path = target_root / OWNERSHIP_MODULE
     if not path.is_file():
         return None
-    spec = importlib.util.spec_from_file_location("pkit_lifecycle_ownership", path)
+    spec = importlib.util.spec_from_file_location("pkit_lifecycle_ownership", path)  # noqa: TID251  # ownership.py is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
         return None
     module = importlib.util.module_from_spec(spec)

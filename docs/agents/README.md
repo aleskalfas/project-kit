@@ -15,7 +15,17 @@ pkit:
         - src/project_kit/agents_overlay.py
         - src/project_kit/refs.py
         - src/project_kit/storyboards.py
-      record: [COR-006, COR-007, COR-013, COR-016, COR-024, COR-026, COR-047, COR-057, "project-management:DEC-029", ADR-085]
+      record:
+        - COR-006
+        - COR-007
+        - COR-013
+        - COR-016
+        - COR-024
+        - COR-026
+        - COR-047
+        - COR-057
+        - "project-management:DEC-029"
+        - ADR-085
       artefact:
         - ACT-developer
         - ACT-ai-agent
@@ -37,6 +47,7 @@ pkit:
         - .pkit/agents/README.md#authoring-a-definition
         - .pkit/agents/storyboards.md#
         - .pkit/agents/storyboards.md#authoring
+        - .pkit/decisions/README.md#writing-a-record
         - .pkit/adapters/README.md#currently-shipped
         - docs/permissions/README.md#deny-something-to-one-agent
         - docs/rules/README.md#add-your-own-rules
@@ -81,7 +92,7 @@ An agent keeps nothing between sessions but what the repository holds. Without r
 Agent definitions answer the first five problems with the claims below, and [the first task](#get-a-delegated-agents-result-back-whole) answers the sixth:
 
 - **Four reviewers ship ready to dispatch, each defined to change nothing it judges, and the architect advises beside them.** ([Have a draft challenged and a diff checked](#have-a-draft-challenged-and-a-diff-checked) proves it.)
-- **A shared definition deploys with your project's paths in its front matter, and one whose required paths are unset is skipped.** (The fence below proves it.)
+- **A shared definition deploys with your project's paths in its agent's instructions, and one whose required paths are unset is skipped.** (The fence below proves it.)
 - **`pkit new agent` stamps your definition with its storyboard, each naming the other, so a role for recurring work starts from one command.** ([Write your own](#write-your-own-agent-definition-and-its-storyboard) proves it.)
 
 Each fence on this page starts from a fresh project where `pkit init` has run. Below, your project keeps its architecture in `design/`. You remove the architect's `architecture-docs` entry, `README.md`, from the overlay, and then name `design/` in its place:
@@ -154,7 +165,7 @@ A definition is written once, in `.pkit/`, and deployed into the place where the
 ```mermaid
 flowchart TD
   accTitle: How a definition reaches a session
-  accDescr: The core's definitions, each installed capability's and your own are the sources. pkit init and pkit sync run the adapter's deploy, which picks one source for each name, fills each placeholder of its front matter from your overlay, and writes the copy into .claude/agents. A definition whose required category the overlay leaves unset is skipped. A session dispatches an agent by its definition's name, and Claude Code loads the deployed copy, with the tools the definition's tool access gives the agent.
+  accDescr: The core's definitions, each installed capability's and your own are the sources. pkit init and pkit sync run the adapter's deploy, which picks one source for each name, fills each placeholder of its front matter from your overlay, and writes the copy into .claude/agents. It opens the copy's body with the paths your overlay gives, where the agent reads them. A definition whose required category the overlay leaves unset is skipped. A session dispatches an agent by its definition's name, and Claude Code loads the deployed copy, with the tools the definition's tool access gives the agent.
   core["core definitions, .pkit/agents/core/"] --> deploy
   cap["a capability's definitions, its agents/ folder"] --> deploy
   own["your definitions, .pkit/agents/project/"] --> deploy
@@ -213,7 +224,8 @@ Dispatching each, its result and what you do with it:
 - **Dispatching one.** Ask your session, such as "Use the critic agent on the plan in `docs/plan.md`".
 - **The critic and the architect advise.** Revise the draft, or answer each point you hold wrong, then adopt it. Neither refuses a draft.
 - **The architect is the exception** to changing nothing: it may edit the documents and records your overlay gives it, a record it reviews among them. Review its edits as you review any change.
-- **The methodology reviewer** returns blockers, suggestions and notes. Mend each blocker before you adopt the artefact.
+- **The architect names the points of a record it writes.** In the record's front matter, it names each deferred build with what starts it, and each point that needs nothing carried out. A deferred build is a part the record commits to build once something outside your planned work happens. Before you accept the record, have an open issue claim each deferred build ([the decisions reference, "Writing a record"](../../.pkit/decisions/README.md#writing-a-record)).
+- **The methodology reviewer** returns blockers, suggestions and notes. Mend each blocker before you adopt the artefact. In a decision record, it flags a deferred build with no name, and a name whose point commits to nothing later.
 - **The convention-compliance reviewer** reports each violation with the record it breaks and what to do. Mend each one and dispatch it again.
 - **The rule-set reviewer** reads the rules from `pkit rule-sets altered`, and approves only where it found no settled break ([the reference, "The rule-set reviewer"](../../.pkit/agents/README.md#the-rule-set-reviewer)). A settled break is one the rule's own text settles. A passage that needs a person's judgement withholds no approval.
 - **The rule-set reviewer's form is yours to name.** Name its verdict line and the marks of its findings when you dispatch it, such as `Verdict: APPROVED` and `[block]`. With none named, it states both in words.

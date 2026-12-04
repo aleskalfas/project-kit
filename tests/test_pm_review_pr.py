@@ -428,7 +428,7 @@ def test_review_brief_names_the_finding_tags_and_widens_no_remit(rpr) -> None:
     """DEC-028's finding tags (#1405): every local reviewer is told the three
     tags, what each does to the merge, and that they widen no remit."""
     brief = rpr._review_brief("reviewer", 99, base="main", head="HEAD")
-    assert brief.endswith(rpr.FINDING_TAGS)
+    assert rpr.FINDING_TAGS in brief
     for tag in ("`[block]`", "`[person]`", "`[advisory]`"):
         assert f"- {tag} — " in brief
     assert "request changes exactly when you have one" in brief
@@ -436,6 +436,25 @@ def test_review_brief_names_the_finding_tags_and_widens_no_remit(rpr) -> None:
     assert "A finding with no tag counts as one" in brief
     assert "`[block] (hard-reject)`" in brief
     assert "The tags widen no remit" in brief
+
+
+def test_review_brief_names_the_judged_block_its_form_and_its_grade(rpr) -> None:
+    """DEC-091 point 1: a reviewer is told a `[block]` may rest on a judgement,
+    the form such a block is written in, and where a grade goes after it."""
+    brief = rpr._review_brief("reviewer", 99, base="main", head="HEAD")
+    assert "`[block] (judged: <the line, as its document words it>)`" in brief
+    assert "`[block] (judged: <the line>) (hard-reject)`" in brief
+
+
+def test_a_reviewer_is_given_the_rulings_on_the_pull_request(rpr, monkeypatch) -> None:
+    """DEC-091 point 4: the brief a reviewer is started with tells it where the
+    person's rulings on the pull request are, and to raise no finding a ruling
+    decided for the builder."""
+    captured = _capture_invocation(rpr, monkeypatch)
+    rpr._invoke_agent("reviewer", 99, {}, 720, folder=REPO_ROOT, base="main", head="feat/147-x")
+    brief = captured["brief"]
+    assert "`gh pr view 99 --comments`" in brief
+    assert "Raise no finding a ruling decided for the builder" in brief
 
 
 def test_review_brief_leaves_an_unknown_base_as_a_placeholder(rpr) -> None:
@@ -2469,3 +2488,151 @@ def test_the_brief_of_a_reviewer_in_its_clone_says_what_its_tree_holds(rpr) -> N
     plain = rpr._review_brief("reviewer", 99, base="release", head="feat/147-x", sha=_REVIEWED)
     assert "working tree holds" not in plain
     assert f"`git diff origin/release...{_REVIEWED}`" in plain
+
+
+# ---- a clash between changes, before the reviewers run (DEC-090 point 3) -----
+
+
+def _clash_world(rpr, monkeypatch, tmp_path, ahead_line: int, mine_line: int):
+    """A real repository holding PR #12, ahead in line, and this run's PR #99, each
+    editing `b.txt`; the check's key on and its reads of the host stood in for. The
+    head of PR #99."""
+    from datetime import timedelta
+
+    from tests.clash_repo import T0, Repo
+
+    repo = Repo(tmp_path / "repo")
+    ahead = repo.edit("feat/12-a", "b.txt", ahead_line, "ahead")
+    head = repo.edit("feat/147-x", "b.txt", mine_line, "mine")
+    monkeypatch.chdir(repo.root)
+    clashes = rpr.clashes
+    on = clashes.waits_key.Key(clashes.waits_key.ON, "on in a test")
+    monkeypatch.setattr(clashes, "read_key", lambda root: on)
+    line = (
+        clashes.Change(12, ahead, T0, "feat: the first"),
+        clashes.Change(99, head, T0 + timedelta(minutes=20)),
+    )
+    monkeypatch.setattr(clashes, "read_line", lambda base, config: clashes.Line(base, line))
+    monkeypatch.setattr(clashes, "base_tip", lambda base: (repo.tip(), ""))
+    monkeypatch.setattr(clashes, "now", lambda: T0 + timedelta(hours=1))
+    return head
+
+
+def test_a_change_held_behind_a_change_ahead_runs_no_reviewer(
+    rpr, monkeypatch, tmp_path, capsys
+) -> None:
+    """On real git: PR #12, ahead in line, edits the line PR #99 edits, so no
+    reviewer runs and the review exits held."""
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 5, 5)
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked, heads=[head] * 9)
+    assert rpr.main() == rpr.EXIT_HELD == 4
+    assert invoked == []
+    err = capsys.readouterr().err
+    assert "clash: held — PR #99 clashes with PR #12 (feat: the first)" in err
+    assert "in `b.txt`" in err
+
+
+def test_a_change_clear_of_the_line_is_reviewed(rpr, monkeypatch, tmp_path, capsys) -> None:
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 2, 8)
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked, heads=[head] * 9)
+    assert rpr.main() == 0
+    assert invoked == ["reviewer"]
+    assert "clash: none with main" in capsys.readouterr().out
+
+
+def test_with_the_checks_off_a_clashing_change_is_reviewed_as_before(
+    rpr, monkeypatch, tmp_path
+) -> None:
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 5, 5)
+    off = rpr.clashes.waits_key.Key(rpr.clashes.waits_key.OFF, "off")
+    monkeypatch.setattr(rpr.clashes, "read_key", lambda root: off)
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked, heads=[head] * 9)
+    assert rpr.main() == 0
+    assert invoked == ["reviewer"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("base", 5), ("ask", 6)],
+)
+def test_a_clash_with_the_base_or_a_third_clash_runs_no_reviewer(
+    rpr, monkeypatch, tmp_path, capsys, kind: str, code: int
+) -> None:
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked)
+    outcome = rpr.clashes.Outcome(kind, ("clash: the lines it says",))
+    monkeypatch.setattr(rpr.clashes, "check", lambda asked, root, config: outcome)
+    assert rpr.main() == code
+    assert invoked == []
+    assert "clash: the lines it says" in capsys.readouterr().err
+
+
+def test_an_untested_review_goes_on_and_says_so(rpr, monkeypatch, tmp_path, capsys) -> None:
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked)
+    outcome = rpr.clashes.Outcome("untested", ("clash: not tested — why; the review goes on",))
+    monkeypatch.setattr(rpr.clashes, "check", lambda asked, root, config: outcome)
+    assert rpr.main() == 0
+    assert invoked == ["reviewer"]
+    assert "[warn] clash: not tested" in capsys.readouterr().err
+
+
+def test_a_persons_bypass_reaches_the_check(rpr, monkeypatch, tmp_path) -> None:
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    asked: list = []
+    _wire_main(
+        rpr,
+        monkeypatch,
+        tmp_path,
+        resolution=resolution,
+        invoked=invoked,
+        argv=("--bypass-clash", "the release waits on it"),
+    )
+
+    def check(question, root, config):
+        asked.append(question)
+        return rpr.clashes.Outcome("clear", bypassed="https://example.test/c/1")
+
+    monkeypatch.setattr(rpr.clashes, "check", check)
+    assert rpr.main() == 0
+    [question] = asked
+    assert (question.phase, question.bypass) == ("review", "the release waits on it")
+
+
+def test_a_dry_run_posts_no_bypass(rpr, monkeypatch, tmp_path) -> None:
+    """On real git: PR #99 is held behind PR #12, and a dry run given a person's
+    bypass posts no go-ahead, which would last on the PR past the run."""
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    posted: list[int] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 5, 5)
+    _wire_main(
+        rpr,
+        monkeypatch,
+        tmp_path,
+        resolution=resolution,
+        invoked=invoked,
+        heads=[head] * 9,
+        argv=("--dry-run", "--bypass-clash", "the release waits on it"),
+    )
+    # A dry run reads no tips, so the check tests the head the host names.
+    monkeypatch.setattr(
+        rpr,
+        "_find_pr_for_branch",
+        lambda branch, config: {"number": 99, "baseRefName": "main", "headRefOid": head},
+    )
+    monkeypatch.setattr(
+        rpr.clashes, "post_audit", lambda number, key, body, config: posted.append(number) or True
+    )
+    rpr.main()
+    assert posted == []
+    assert invoked == []

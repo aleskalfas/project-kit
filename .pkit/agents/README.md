@@ -32,7 +32,43 @@ pkit:
         - .pkit/lifecycle/capability_records.py
         - src/project_kit/agent_definitions.py
         - .pkit/rules/core.md
-      record: [COR-001, COR-003, COR-005, COR-006, COR-007, COR-011, COR-013, COR-014, COR-015, COR-017, COR-019, COR-024, COR-026, COR-028, COR-041, COR-049, COR-050, COR-051, COR-053, COR-057, COR-058, COR-060, COR-062, COR-064, COR-068, COR-073, COR-074, COR-075, ADR-051, ADR-052, "ADR-065#11", ADR-085, ADR-086, ADR-087, ADR-088, ADR-110]
+      record:
+        - COR-001
+        - COR-003
+        - COR-005
+        - COR-006
+        - COR-007
+        - COR-011
+        - COR-013
+        - COR-014
+        - COR-015
+        - COR-017
+        - COR-019
+        - COR-024
+        - COR-026
+        - COR-028
+        - COR-041
+        - COR-049
+        - COR-050
+        - COR-051
+        - COR-053
+        - COR-057
+        - COR-058
+        - COR-060
+        - COR-062
+        - COR-064
+        - COR-068
+        - COR-073
+        - COR-074
+        - COR-075
+        - ADR-051
+        - ADR-052
+        - "ADR-065#11"
+        - ADR-085
+        - ADR-086
+        - ADR-087
+        - ADR-088
+        - ADR-110
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#

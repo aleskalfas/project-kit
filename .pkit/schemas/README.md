@@ -22,7 +22,29 @@ pkit:
         - src/project_kit/friction_discovery.py
         - src/project_kit/working_tree.py
         - .pkit/lifecycle/ownership.py
-      record: [COR-010, COR-017, COR-018, COR-019, COR-023, COR-029, COR-030, COR-047, COR-048, "COR-049#1", "COR-049#5", "COR-049#6", COR-051, COR-056, COR-068, COR-069, COR-070, ADR-056, ADR-057, ADR-075, ADR-076, ADR-077]
+      record:
+        - COR-010
+        - COR-017
+        - COR-018
+        - COR-019
+        - COR-023
+        - COR-029
+        - COR-030
+        - COR-047
+        - COR-048
+        - "COR-049#1"
+        - "COR-049#5"
+        - "COR-049#6"
+        - COR-051
+        - COR-056
+        - COR-068
+        - COR-069
+        - COR-070
+        - ADR-056
+        - ADR-057
+        - ADR-075
+        - ADR-076
+        - ADR-077
       artefact:
         - RS-OPS-019
         - RS-PM-001
@@ -363,7 +385,7 @@ The one key of an artefact's front matter that the methodology owns, `pkit:`, wi
 
 ### The friction block
 
-The `friction` block an artefact carries in its container: its anchors, or the reason it has none. See [`backbone-files.md`, "The friction block"](backbone-files.md#the-friction-block). Its parts there:
+The `friction` block an artefact carries in its container: its anchors and its marks, or the reason it has no anchors. See [`backbone-files.md`, "The friction block"](backbone-files.md#the-friction-block). Its parts there:
 
 - [Where it sits](backbone-files.md#where-it-sits)
 - [Fields](backbone-files.md#fields)

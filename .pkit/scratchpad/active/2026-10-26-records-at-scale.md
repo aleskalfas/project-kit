@@ -249,7 +249,7 @@ C waits for questions 3 and 5. D asks more of rules than COR-051 gives them.
 - **An accepted record leans on it.** DEC-045 rests on "the overload DEC-025 already rejected" (#2155). The gate says decisions "cite only accepted predecessors" (README, "The acceptance gate").
 - **Only rules are checked for this.** A rule's cited record must be "accepted whenever the rule is accepted" (COR-051 point 5). Validation knows a record's three statuses as valid values only (`VALID_DECISION_STATUSES` in `src/project_kit/validate.py`). #2155 asks for the check for records.
 - **Nothing ends a landed proposal but acceptance or supersession.** "There is no `rejected` state — a rejected proposal is deleted before it lands" (README, "Statuses").
-- **DEC-025's own note is still active.** `.pkit/scratchpad/active/2026-05-26-parallelization-primitive.md` mapped the design that DEC-025 recorded.
+- **DEC-025's own note stayed active long after DEC-025 was accepted.** `.pkit/scratchpad/done/2026-05-26-parallelization-primitive.md` mapped the design that DEC-025 recorded, and retired only with DEC-090.
 
 ### The forces
 

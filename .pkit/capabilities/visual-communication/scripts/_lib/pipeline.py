@@ -63,7 +63,7 @@ from _lib.env import MissingFont, PictureInfo, UnknownConcept, UnreadableCompone
 from _lib.files import FileError, read_bound, refuse_links, without_binding
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.fingerprint import COPY_PLACE
-from _lib.libraries import FOLDER, FOUNDATIONS, Held, Library, LibraryError, Misfit, Version
+from _lib.libraries import FOUNDATIONS, Held, Library, LibraryError, Misfit, Version
 from _lib.location import files as listed_files
 from _lib.names import PIECE, is_language, is_name, split_use
 from _lib.outlines import Outline
@@ -472,8 +472,9 @@ class Project:
         self.root = piece.root
         self.location = piece.location
         locked = {
-            library: self.root / self.location / FOLDER / library / version
+            library: folder
             for library, version in self.lock.items()
+            if (folder := held.folders.get(library, {}).get(Version.parse(version))) is not None
         }
         self._locked = locked
         self.scope = tokens.read_scope(
@@ -491,6 +492,7 @@ class Project:
                 self.foundations.families,
                 shapes=self.foundations.shapes,
                 root=self.root,
+                name=name,
             )
             for name in piece.notations
         }
@@ -548,6 +550,7 @@ class Project:
             root=self.root,
             locked=self._locked,
             walked=self.held.walked,
+            name=library,
         )
 
     def label(self, library: str) -> str:
@@ -571,8 +574,8 @@ class Project:
                 f"the lock of {self.piece.file(PIECE_FILE)} names no `{library}`: run "
                 f"{render_command(self.piece.name)}"
             )
-        folder = self.root / self.location / FOLDER / library / version
-        if not (folder / "library.yaml").is_file():
+        folder = self._locked.get(library)
+        if folder is None or not (folder / "library.yaml").is_file():
             raise Refused(
                 f"the lock of {self.piece.file(PIECE_FILE)} names {library}@{version}, which "
                 f"the project does not hold"
@@ -876,8 +879,8 @@ class ProjectEnv:
         version = project.lock.get(library)
         if version is None:
             return None
-        folder = project.root / project.location / FOLDER / library / version
-        return folder / COMPONENTS / f"{name}.yaml"
+        folder = project.held.folders.get(library, {}).get(Version.parse(version))
+        return folder / COMPONENTS / f"{name}.yaml" if folder is not None else None
 
     def role(self, token_path: str) -> dict:
         """The role's value under the brand, at the view's key over the size axes, every
@@ -949,9 +952,11 @@ class ProjectEnv:
                 )
             else:
                 label = self._project.label(holder)
-                folder = self._project.root / self._project.location / FOLDER / holder
+                folder = self._project.root / self._project.held.where(
+                    holder, self._project.lock[holder]
+                )
                 folders[holder] = pictures.Folder(
-                    folder / self._project.lock[holder],
+                    folder,
                     "",
                     f"the version {label}",
                     label,

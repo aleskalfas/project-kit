@@ -53,7 +53,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import copies, current_copy, libraries
 from _lib import location as loc
 from _lib import pipeline as pl
-from _lib.libraries import Held, HeldBack, Version
+from _lib.libraries import Held, HeldBack, Version, unplaced_said
 from _lib.root import CONFIG, project_root
 
 
@@ -94,6 +94,8 @@ def main() -> int:
             print(f"No visual work: {CONFIG} records no location, and `{loc.DEFAULT}/` holds none.")
             return 0
         held = Held(root, found.path)
+        for line in unplaced_said(held):
+            print(line)
         judged = [
             judge(root, found.path, held, lock)
             for lock in copies.locks(root, found.path)

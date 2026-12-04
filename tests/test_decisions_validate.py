@@ -3,7 +3,6 @@ and the revision-narration warning (#862)."""
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,8 +12,11 @@ from click.testing import CliRunner
 from project_kit import decisions_validate, lifecycle_ownership
 from project_kit.cli import main
 from project_kit.validators import Finding, Severity
-from tests.adopter_repo import MakeAdopterRepo
+from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.adr_folders import NAMES_NONE, UNTOLD, leave_untold, name_adr_folder
+from tests.friction_documents import CONFIG, friction_config
 from tests.shipped_rule_sets import shipped_rules, without_shipped_rule_sets
+from tests.test_friction_marks import marked
 
 
 def _write_record(
@@ -162,40 +164,8 @@ def test_readme_in_decisions_dir_is_skipped(project: Path) -> None:
 # --- ADR id-space ------------------------------------------------------
 
 
-REPO = Path(__file__).resolve().parents[1]
-
-#: The reader of overlay values, and the ownership module holding the rule the ADR
-#: folder is compared by (ADR-110 point 1), relative to a project root.
-READER = Path(".pkit/agents/overlay_values.py")
-OWNERSHIP = Path(".pkit/lifecycle/ownership.py")
-
-
-def _name_adr_folder(
-    project: Path,
-    *,
-    overlay: str = "adr-records:\n  - docs/architecture/decisions/\n",
-    modules: tuple[Path, ...] = (READER, OWNERSHIP),
-) -> Path:
-    """Write *overlay* as the agents overlay, make the folder it names, stage *modules* as
-    sync copies them, and return the folder. The tree is made the methodology's source,
-    so the ownership module reads no record as a synced copy, as a tree without it
-    reads none."""
-    path = project / ".pkit" / "agents" / "project" / "overlay.yaml"
-    path.parent.mkdir(parents=True)
-    path.write_text(overlay, encoding="utf-8")
-    for module in modules:
-        (project / module).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(REPO / module, project / module)
-    package = project / "src" / "project_kit" / "__init__.py"
-    package.parent.mkdir(parents=True)
-    package.write_text("", encoding="utf-8")
-    adr_dir = project / "docs" / "architecture" / "decisions"
-    adr_dir.mkdir(parents=True)
-    return adr_dir
-
-
 def test_adr_duplicates_detected_via_overlay(project: Path) -> None:
-    adr_dir = _name_adr_folder(project)
+    adr_dir = name_adr_folder(project)
     _write_record(adr_dir / "ADR-001-a.md", "ADR-001")
     _write_record(adr_dir / "ADR-001-b.md", "ADR-001")
 
@@ -205,28 +175,16 @@ def test_adr_duplicates_detected_via_overlay(project: Path) -> None:
     assert [i.location for i in report.issues] == ["adr :: ADR-001"]
 
 
-@pytest.mark.parametrize(
-    ("overlay", "modules", "location"),
-    [
-        pytest.param(None, (OWNERSHIP,), READER.as_posix(), id="no-reader"),
-        pytest.param(None, (READER,), OWNERSHIP.as_posix(), id="no-path-rule"),
-        pytest.param(
-            "adr-records:\n  - docs/architecture/decisions/\nadr-records:\n  - docs/other/\n",
-            (READER, OWNERSHIP),
-            ".pkit/agents/project/overlay.yaml",
-            id="overlay-does-not-read",
-        ),
-    ],
-)
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
 def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
-    project: Path, overlay: str | None, modules: tuple[Path, ...], location: str
+    project: Path, way: str, location: str
 ) -> None:
     """Where the tree cannot reach the reader of overlay values or the rule for comparing
     a repository path, or the overlay does not read, the check says it cannot tell which
     records the ADR id-space holds, rather than checking none in silence (ADR-110
     point 1)."""
-    written = {"overlay": overlay} if overlay is not None else {}
-    adr_dir = _name_adr_folder(project, modules=modules, **written)
+    adr_dir = name_adr_folder(project)
+    leave_untold(project, way)
     _write_record(adr_dir / "ADR-001-a.md", "ADR-001")
     _write_record(adr_dir / "ADR-001-b.md", "ADR-001")
 
@@ -242,7 +200,7 @@ def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
 def test_an_overlay_naming_no_adr_folder_is_no_issue(project: Path) -> None:
     """An overlay the reader reads, naming no ADR folder, leaves the id-space empty: the
     project has no ADR, which is no issue."""
-    _name_adr_folder(project, overlay="code-paths:\n  - src/\n")
+    name_adr_folder(project, overlay=NAMES_NONE)
     assert decisions_validate.adr_folder_untold(project) is None
     assert decisions_validate.validate_decision_ids(project).is_clean
 
@@ -501,7 +459,7 @@ def test_the_excerpt_quotes_the_line_as_written() -> None:
 def test_narration_names_the_record_and_line_in_every_id_space(project: Path) -> None:
     body = "## Decision\n\n## Amendment (2026-08-09)\n"
     _write_record(project / ".pkit" / "decisions" / "core" / "COR-001-a.md", "COR-001", body)
-    adr_dir = _name_adr_folder(project)
+    adr_dir = name_adr_folder(project)
     _write_record(adr_dir / "ADR-001-a.md", "ADR-001", body)
     cap = _make_capability(project, "alpha")
     _write_record(cap / "DEC-001-a.md", "DEC-001", body)
@@ -905,6 +863,297 @@ def test_the_member_reads_points_and_holds_stubs_through_record_points(
     assert calls == ["read_points", "hold_stubs"]
 
 
+# --- a record's names (COR-067 point 2, COR-076 point 6; ADR-112 points 2 and 4) --------
+#
+# The four name fields fail where they are out of shape, and where a name of another
+# record's point names the record itself. A name for a point that is not live, a point
+# named both a deferred build and needing nothing, the whole record named where its
+# points have headings, a point taken up that its record does not name as a deferred
+# build, and an unsettled record warn.
+
+
+def _names_found(text: str, own: str | None = "PRJ-900") -> list[tuple[str, Severity, str]]:
+    return [
+        (f.location, f.severity, f.message)
+        for f in decisions_validate.check_points(_REL, text, own=own)
+    ]
+
+
+def test_names_in_shape_for_live_points_pass() -> None:
+    extra = (
+        'nothing-to-carry-out:\n  "1": "It decides a principle."\n'
+        'deferred-builds:\n  "2": "once measurements show the same reads repeating"\n'
+        "overturns:\n  - PRJ-001#3\ntakes-up:\n  - alpha:DEC-001#D2\n"
+    )
+    assert (
+        decisions_validate.check_points(_REL, _points_record(_numbered("1", "2"), extra=extra))
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("extra", "field", "says"),
+    [
+        ("deferred-builds: once X\n", "deferred-builds", "`deferred-builds` is not a mapping"),
+        ('deferred-builds:\n  "2": ""\n', "deferred-builds", "`2` in `deferred-builds` gives no"),
+        ('nothing-to-carry-out:\n  "x": "Why."\n', "nothing-to-carry-out", "is no point id"),
+        ("overturns: [PRJ-001]\n", "overturns", "names a record's id alone"),
+        ("takes-up: [PRJ-001#2, PRJ-001#2]\n", "takes-up", "is written twice"),
+        ("takes-up: [PRJ-900#2]\n", "takes-up", "names a point of the record itself"),
+    ],
+)
+def test_a_name_out_of_shape_fails(extra: str, field: str, says: str) -> None:
+    found = _names_found(_points_record(_numbered("1", "2"), extra=extra))
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{_REL}:/{field}", Severity.ERROR)
+    ]
+    assert says in found[0][2]
+    assert "ADR-112 point 2" in found[0][2]
+
+
+def test_a_name_of_the_records_own_point_among_others_is_found_only_where_its_id_is_known() -> None:
+    text = _points_record(_numbered("1", "2"), extra="takes-up: [PRJ-900#2]\n")
+    assert decisions_validate.check_points(_REL, text) == []
+
+
+def test_a_name_field_in_front_matter_that_does_not_parse_fails() -> None:
+    extra = 'deferred-builds:\n  "2": "once X"\n  "2": "twice"\n'
+    found = _names_found(_points_record(_numbered("1", "2"), extra=extra))
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{_REL}:/deferred-builds", Severity.ERROR)
+    ]
+    assert "the front matter does not parse" in found[0][2]
+
+
+@pytest.mark.parametrize(
+    ("decision", "extra", "says"),
+    [
+        (_numbered("1", "2"), 'deferred-builds:\n  "3": "once X"\n', "keys no point of the record"),
+        (
+            _numbered("1", "2", "3", "4") + _POINTS_WITH_STUB,
+            _RETIRED_SIX + 'nothing-to-carry-out:\n  "6": "Why."\n',
+            "keys an id the record retires",
+        ),
+        (
+            "1. **First.** One.\n2. **Second.** Two.\n",
+            'deferred-builds:\n  "1": "once X"\n',
+            "the points of the record are a list",
+        ),
+        (
+            _numbered("1", "2"),
+            'nothing-to-carry-out:\n  "1": "Why."\ndeferred-builds:\n  "1": "once X"\n',
+            "named both a deferred build and needing nothing",
+        ),
+        (_numbered("1", "2"), "nothing-to-carry-out: Why.\n", "names the whole record"),
+    ],
+)
+def test_a_name_that_does_not_hold_against_the_records_points_warns(
+    decision: str, extra: str, says: str
+) -> None:
+    found = _names_found(_points_record(decision, extra=extra))
+    assert [severity for _, severity, _ in found] == [Severity.WARNING]
+    assert says in found[0][2]
+
+
+def test_one_sentence_names_a_record_with_no_point_headings_whole() -> None:
+    text = _points_record("One choice, no parts.\n", extra="nothing-to-carry-out: Why.\n")
+    assert decisions_validate.check_points(_REL, text) == []
+
+
+def _named_records(project: Path, *records: tuple[str, str, str]) -> None:
+    """Write each `(id, front-matter lines, decision)` as a project record."""
+    for record_id, extra, decision in records:
+        body = f"## Decision\n\nWhat.\n\n{decision}"
+        path = project / ".pkit" / "decisions" / "project" / f"{record_id}-a.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            f"---\nid: {record_id}\ntitle: x\nstatus: accepted\ndate: 2026-12-01\n"
+            f"author: t\n{extra}---\n\n{body}",
+            encoding="utf-8",
+        )
+
+
+def _name_findings(project: Path) -> list[tuple[str, Severity, str]]:
+    return [(f.location, f.severity, f.message) for f in decisions_validate.point_findings(project)]
+
+
+def test_names_of_other_records_points_are_held_to_those_records(project: Path) -> None:
+    deferred = 'deferred-builds:\n  "2": "once X"\n'
+    names = (
+        "overturns:\n  - PRJ-001#1\n  - PRJ-001#9\n  - PRJ-404#1\n"
+        "takes-up:\n  - PRJ-001#2\n  - PRJ-001#1\n"
+    )
+    _named_records(
+        project,
+        ("PRJ-001", deferred, _numbered("1", "2", "3")),
+        ("PRJ-002", names, _numbered("1")),
+    )
+    found = _name_findings(project)
+    rel = ".pkit/decisions/project/PRJ-002-a.md"
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{rel}:/overturns", Severity.WARNING),
+        (f"{rel}:/overturns", Severity.WARNING),
+        (f"{rel}:/takes-up", Severity.WARNING),
+    ]
+    assert "`PRJ-001#9` in `overturns` keys no point of `PRJ-001`" in found[0][2]
+    assert "`PRJ-404#1` in `overturns` keys a point of `PRJ-404`, and no record" in found[1][2]
+    assert (
+        "`PRJ-001#1` in `takes-up` names a point `PRJ-001` does not name as a deferred"
+        in (found[2][2])
+    )
+
+
+def test_a_name_reaches_a_record_received_by_sync(make_adopter_repo: MakeAdopterRepo) -> None:
+    """A name means the same wherever its record is kept, so a record the project receives
+    is read for what a name of its point finds, and never checked itself."""
+    repo = make_adopter_repo(capabilities=("living-docs",))
+    capability = repo.root / ".pkit" / "capabilities" / "living-docs" / "decisions"
+    _write_record(capability / "DEC-900-a.md", "DEC-900", "## Decision\n\n" + _numbered("1"))
+    _named_records(
+        repo.root, ("PRJ-900", "overturns:\n  - living-docs:DEC-900#1\n", _numbered("1"))
+    )
+    assert _name_findings(repo.root) == []
+    _named_records(
+        repo.root, ("PRJ-900", "overturns:\n  - living-docs:DEC-900#2\n", _numbered("1"))
+    )
+    assert [location for location, _, _ in _name_findings(repo.root)] == [
+        ".pkit/decisions/project/PRJ-900-a.md:/overturns"
+    ]
+
+
+def test_an_unsettled_record_warns_naming_what_its_standing_turns_on(project: Path) -> None:
+    _named_records(
+        project,
+        ("PRJ-001", "overturns:\n  - PRJ-002#1\n", _numbered("1")),
+        ("PRJ-002", "overturns:\n  - PRJ-001#1\n", _numbered("1")),
+    )
+    found = _name_findings(project)
+    assert [(location, severity) for location, severity, _ in found] == [
+        (".pkit/decisions/project/PRJ-001-a.md", Severity.WARNING),
+        (".pkit/decisions/project/PRJ-002-a.md", Severity.WARNING),
+    ]
+    assert "PRJ-001 is unsettled" in found[0][2]
+    assert "which turns on `PRJ-002`" in found[0][2]
+    assert "ADR-112 point 4" in found[0][2]
+
+
+# --- a point both marked and named (COR-067 point 2) ------------------------------
+#
+# A point named as needing nothing, or overturned whole by a record that stands, owes
+# no mark, so a mark of it is warned of at the name, with each artefact that marks
+# it. Marks are judged by the one judgement of a mark: one that fails counts for
+# nothing, and one of the record whole counts for each of its points.
+
+_GUIDE = "docs/guide.md"
+_OTHER = "docs/other.md"
+_MARKED = ".pkit/decisions/project/PRJ-900-a.md"
+
+
+@pytest.fixture
+def marking(make_adopter_repo: MakeAdopterRepo) -> AdopterRepo:
+    """A project whose `docs` place holds artefacts."""
+    repo = make_adopter_repo()
+    repo.write({CONFIG: friction_config()})
+    return repo
+
+
+def _record_900(repo: AdopterRepo, names: str = "") -> None:
+    """`PRJ-900`, with the points 1 to 3, and `names` in its front matter."""
+    _named_records(repo.root, ("PRJ-900", names, _numbered("1", "2", "3")))
+
+
+def _marked_and_named(repo: AdopterRepo) -> list[tuple[str, Severity, str]]:
+    return [
+        (f.location, f.severity, f.message)
+        for f in decisions_validate.point_findings(repo.root)
+        if "marked as carried out" in f.message
+    ]
+
+
+def test_a_point_marked_and_named_as_needing_nothing_warns_with_each_artefact(
+    marking: AdopterRepo,
+) -> None:
+    _record_900(marking, 'nothing-to-carry-out:\n  "2": "A principle."\n')
+    marking.write(
+        {
+            _GUIDE: marked("guide", {"record": ["PRJ-900#2"]}, {"PRJ-900#2": {}}),
+            _OTHER: marked(_OTHER, {"record": ["PRJ-900"]}, {"PRJ-900": {}}),
+        }
+    )
+    found = _marked_and_named(marking)
+    assert [(location, severity) for location, severity, _ in found] == [
+        (f"{_MARKED}:/nothing-to-carry-out", Severity.WARNING)
+    ]
+    message = found[0][2]
+    assert "point `2` of `PRJ-900` is named as needing nothing to carry it out" in message
+    assert f"`guide` in `{_GUIDE}`" in message
+    assert f"`{_OTHER}` (its mark of `PRJ-900`)" in message
+    assert "COR-067 point 2" in message
+
+
+def test_a_mark_of_another_point_or_one_that_fails_does_not_warn(marking: AdopterRepo) -> None:
+    _record_900(marking, 'nothing-to-carry-out:\n  "2": "A principle."\n')
+    marking.write(
+        {
+            _GUIDE: marked("guide", {"record": ["PRJ-900#3"]}, {"PRJ-900#3": {}}),
+            # anchors neither point 2 nor its record whole, so it fails and marks nothing
+            _OTHER: marked(_OTHER, {"record": ["PRJ-900#3"]}, {"PRJ-900#2": {}}),
+        }
+    )
+    assert _marked_and_named(marking) == []
+
+
+def test_a_record_named_whole_as_needing_nothing_warns_of_a_mark_of_any_point(
+    marking: AdopterRepo,
+) -> None:
+    _record_900(marking, "nothing-to-carry-out: None of it needs carrying out.\n")
+    marking.write({_GUIDE: marked("guide", {"record": ["PRJ-900#3"]}, {"PRJ-900#3": {}})})
+    found = _marked_and_named(marking)
+    assert [location for location, _, _ in found] == [f"{_MARKED}:/nothing-to-carry-out"]
+    assert "`nothing-to-carry-out` names the whole of `PRJ-900`" in found[0][2]
+    assert f"`guide` in `{_GUIDE}` (its mark of `PRJ-900#3`)" in found[0][2]
+
+
+@pytest.mark.parametrize(("status", "warns"), [("accepted", True), ("proposed", False)])
+def test_a_point_marked_and_overturned_by_a_record_that_stands_warns_naming_it(
+    marking: AdopterRepo, status: str, warns: bool
+) -> None:
+    """A name of a point overturned ends it only while its record stands, and a proposed
+    record does not stand (ADR-112 point 4)."""
+    _record_900(marking)
+    _named_records(marking.root, ("PRJ-901", "overturns:\n  - PRJ-900#2\n", _numbered("1")))
+    overturning = marking.root / ".pkit" / "decisions" / "project" / "PRJ-901-a.md"
+    overturning.write_text(
+        overturning.read_text(encoding="utf-8").replace("status: accepted", f"status: {status}"),
+        encoding="utf-8",
+    )
+    marking.write({_GUIDE: marked("guide", {"record": ["PRJ-900#2"]}, {"PRJ-900#2": {}})})
+    found = _marked_and_named(marking)
+    if not warns:
+        assert found == []
+        return
+    assert [(location, severity) for location, severity, _ in found] == [
+        (".pkit/decisions/project/PRJ-901-a.md:/overturns", Severity.WARNING)
+    ]
+    assert "`PRJ-900#2` in `overturns` names a point `PRJ-901` overturns whole" in found[0][2]
+    assert "while `PRJ-901` stands" in found[0][2]
+    assert f"`guide` in `{_GUIDE}`" in found[0][2]
+
+
+def test_the_cli_fails_on_a_name_out_of_shape(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    _named_records(project, ("PRJ-001", "deferred-builds: once X\n", _numbered("1")))
+    monkeypatch.chdir(project)
+    result = CliRunner().invoke(main, ["decisions", "validate"])
+    assert result.exit_code != 0
+    assert "1 error(s) and 0 warning(s) on records' points and names" in result.output
+    assert ".pkit/decisions/project/PRJ-001-a.md:/deferred-builds" in result.output
+
+
 # --- the walk, the member and the command ----------------------------------------
 
 _STUB_NOT_RETIRED = "## Decision\n\n" + _numbered("1", "2", "3", "4") + _POINTS_WITH_STUB
@@ -971,7 +1220,7 @@ def test_cli_fails_on_a_point_error(project: Path, monkeypatch: pytest.MonkeyPat
     assert result.exit_code != 0
     assert "1 error(s) and 0 warning(s) on records' points" in result.output
     assert ".pkit/decisions/core/COR-001-a.md#6" in result.output
-    assert "1 error(s) on records' points found." in result.output
+    assert "1 error(s) on records' points and names found." in result.output
 
 
 def test_cli_warns_of_a_point_and_exits_zero(
