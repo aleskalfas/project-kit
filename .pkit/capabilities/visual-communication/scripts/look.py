@@ -81,7 +81,7 @@ from typing import Any
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import exports, files, location, viewing
+from _lib import exports, files, libraries, location, viewing
 from _lib import pipeline as pl
 from _lib.root import project_root
 
@@ -147,6 +147,10 @@ def main() -> int:
 
 
 def _look(root: Path, args: argparse.Namespace) -> int:
+    found = location.for_reading(root)
+    if found is not None:
+        for line in libraries.unplaced_said(libraries.Held(root, found.path)):
+            print(line)
     project = viewing.opened(root, args.piece)
     wanted = viewing.asked(
         project,

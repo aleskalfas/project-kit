@@ -40,6 +40,7 @@ from tests.visual_communication_project import (
     bound,
     capability_version,
     importable,
+    place,
     write,
     write_list,
     yaml_text,
@@ -114,7 +115,7 @@ def published(tmp_path: Path, **fields: Any) -> Path:
 def newer(root: Path, version: str, *, released: bool = True, needs: str = "") -> None:
     """The `tests` library at `version` too, every version listed released with its hash, but
     `version` where `released` is false; `needs` is the release it needs, where given."""
-    folder = changed_tests(root / "visual/libraries/tests" / version, version)
+    folder = changed_tests(root / "visual/libraries/tests/parts" / version, version)
     if needs:
         library = folder / "library.yaml"
         text = library.read_text(encoding="utf-8")
@@ -130,7 +131,7 @@ def released_lab(root: Path) -> Path:
     """Each version a lab project holds, listed released with its hash."""
     listed = reading.read_yaml(root / LIST)["libraries"]
     for name, library in listed.items():
-        folder = root / "visual" / "libraries" / name
+        folder = root / "visual" / "libraries" / place(name)
         library["versions"] = {
             version: released_entry(folder / version, name) for version in library["versions"]
         }

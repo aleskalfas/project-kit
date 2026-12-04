@@ -49,7 +49,7 @@ checks, findings, rendering, release_script = load(
 
 #: The version the tests release, and the folder of its components.
 VERSION = "tests@1.0.0"
-COMPONENTS = "visual/libraries/tests/1.0.0/components"
+COMPONENTS = "visual/libraries/tests/parts/1.0.0/components"
 
 #: Where a failure the scene shows lies once the version is released.
 LOCK = f"{PIECE_FOLDER}/piece.yaml#lock"

@@ -59,6 +59,7 @@ from tests.visual_communication_project import (
     bound,
     copy_library,
     hold_shipped,
+    place,
     project,
     write,
     write_list,
@@ -84,10 +85,10 @@ SIZED_BRAND = FIXTURES / "libraries" / "test-brand" / "1.1.0"
 #: The test brand's drawing of the deck's cover.
 DRAWING = FIXTURES / "drawings" / "cover.yaml"
 PIECE = "talk"
-BRAND_COMPONENTS = "visual/libraries/test-brand/1.1.0/components"
+BRAND_COMPONENTS = "visual/libraries/test-brand/brand/1.1.0/components"
 #: The brand the tests build on the test brand, and its folder of components.
 EDITION = "test-edition"
-EDITION_COMPONENTS = "visual/libraries/test-edition/1.0.0/components"
+EDITION_COMPONENTS = "visual/libraries/test-brand/test-edition/brand/1.0.0/components"
 #: The list's entry for a version of the project's own that is not released.
 UNRELEASED = {"released": False}
 
@@ -363,7 +364,7 @@ def test_a_component_library_whose_component_declares_draws_fails(tmp_path: Path
     data = cover()
     write(
         root
-        / "visual/libraries/foundations"
+        / "visual/libraries/standard/foundations"
         / str(project_of(root).lock["foundations"])
         / "components"
         / "cover.yaml",
@@ -1101,7 +1102,8 @@ def test_no_drawing_of_a_top_a_brand_holds_draws_and_the_check_fails_it(
     others = (layout.DRAWING_BASE_SERVES, layout.DRAWING_UNNAMED, layout.DRAWING_LACKS)
     assert [f for f, _ in checks.check(root).judged if f.code in others] == []
     # A release reads it as the check alone does.
-    name, version = into.split("/")[2:4]
+    name = "test-brand" if into == BRAND_COMPONENTS else EDITION
+    version = into.split("/")[-2]
     read = full_read.read(libraries.Held(root, "visual"), name, libraries.Version.parse(version))
     assert [f.file for f in read.findings if f.code == layout.DRAWING_HELD_TOP] == [finding.file]
 
@@ -1159,7 +1161,7 @@ def test_a_top_a_brand_holds_under_another_brand_asks_its_author_for_attention(
 
 #: The test brand's version, its folder, and the file of its drawing of the deck's cover.
 BRAND = "test-brand@1.1.0"
-BRAND_FOLDER = "visual/libraries/test-brand/1.1.0"
+BRAND_FOLDER = "visual/libraries/test-brand/brand/1.1.0"
 COVER_FILE = f"{BRAND_COMPONENTS}/cover.yaml"
 
 
@@ -1298,7 +1300,7 @@ def released(root: Path, name: str, version: str) -> None:
     it is."""
     path = root / "visual" / "libraries" / "libraries.yaml"
     listed = dict(reading.read_yaml(path)["libraries"])
-    folder = root / "visual" / "libraries" / name / version
+    folder = root / "visual" / "libraries" / place(name) / version
     paths = sorted(path for path in folder.rglob("*") if path.is_file())
     inputs = fingerprint.library_version_inputs(
         library=name, version=version, folder=folder, files=paths
@@ -1352,7 +1354,7 @@ def test_a_drawing_whose_list_of_ties_is_drawn_by_default_by_no_tie_fails_at_its
     end fields lies at its part's `draw` (DEC-011 point 8)."""
     root = deck(tmp_path)
     built = project_of(root).lock["foundations"]
-    folder = root / "visual/libraries/foundations" / str(built) / "components"
+    folder = root / "visual/libraries/standard/foundations" / str(built) / "components"
     for name, data in {"net": NET, **NET_PARTS}.items():
         write(folder / f"{name}.yaml", yaml_text(data))
     links = {"repeat": "links", "draw": "foundations/plain"}

@@ -77,7 +77,7 @@ script, libraries, reading, copies, shipped, before_after, exports, pl, svg, css
 )
 
 LIST = "visual/libraries/libraries.yaml"
-COPY = "visual/libraries/foundations/1.0.0"
+COPY = "visual/libraries/standard/foundations/1.0.0"
 LOCATION = RECORDED_DEFAULT
 #: The foundations, as the list names them once the command copied them from a capability
 #: that releases none.
@@ -115,7 +115,7 @@ def test_the_shipped_version_is_copied_whole_and_listed(tmp_path: Path) -> None:
     version, with its record's entry, or the version being built where none is released."""
     ships = taken("foundations")
     label = f"foundations@{ships.version}"
-    copy = f"visual/libraries/foundations/{ships.version}"
+    copy = f"visual/libraries/standard/foundations/{ships.version}"
     state = "released, with the hash the capability records"
     if not ships.entry["released"]:
         state = "not released"
@@ -386,7 +386,9 @@ def test_the_location_a_person_names_is_recorded_and_takes_the_copy(tmp_path: Pa
     added = run(root, "foundations", "--location", "docs/art")
     assert added.returncode == 0, added.stderr
     assert "location: docs/art\n" in (root / CONFIG).read_text(encoding="utf-8")
-    assert tree(root / "docs/art/libraries/foundations" / ships.version) == tree(ships.folder)
+    assert tree(root / "docs/art/libraries/standard/foundations" / ships.version) == tree(
+        ships.folder
+    )
     assert not (root / "visual").exists()
 
 
@@ -488,7 +490,7 @@ def _bytes(path: Path) -> bytes | None:
 # --- released versions, and every copy of the library (DEC-013 point 5) -------------------------
 
 #: The project's copy of the version being built, and of the version being built next.
-NEXT = "visual/libraries/foundations/1.1.0"
+NEXT = "visual/libraries/standard/foundations/1.1.0"
 
 
 def set_fields(path: Path, **fields: Any) -> None:
@@ -931,7 +933,7 @@ CHANGED_GAP = "{space.3}"
 #: Where a piece's before-and-after lies, for the draft of `lay_out_drawing`.
 FLOW = f"{before_after.FOLDER}/flow"
 #: The font the draft's brand measures with, in the project's copy of that brand.
-FLOW_FONT = "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf"
+FLOW_FONT = "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf"
 FLOW_LOCK = {"foundations": "1.0.0", "test-brand": "1.0.0", "tests": "1.0.0"}
 PIECE_FILE = "visual/pieces/flow/piece.yaml"
 
@@ -1034,7 +1036,7 @@ def test_a_copy_locked_by_written_code_is_replaced_once_its_declaration_is_named
     added = run(written, "test-parts", "--declaration", "brand-css")
     assert added.returncode == 0, added.stderr
     assert file.read_bytes() == declared
-    copy = written / "visual/libraries/test-parts/1.0.0"
+    copy = written / "visual/libraries/test-parts/parts/1.0.0"
     assert CHANGED_GAP in (copy / "roles.yaml").read_text(encoding="utf-8")
     assert added.stdout.splitlines()[-1:] == [
         "  locked by the declaration `brand-css` of written code"

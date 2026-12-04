@@ -23,6 +23,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/grant.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pipeline.py
         - .pkit/capabilities/visual-communication/scripts/_lib/libraries.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/places.py
         - .pkit/capabilities/visual-communication/scripts/_lib/copies.py
         - .pkit/capabilities/visual-communication/scripts/_lib/current_copy.py
         - .pkit/capabilities/visual-communication/scripts/_lib/tokens.py
@@ -186,6 +187,8 @@ pkit:
         - visual-communication:DEC-075#2
         - visual-communication:DEC-075#3
         - visual-communication:DEC-079#4
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
         - .pkit/capabilities/visual-communication/components.md#a-components-file
@@ -325,7 +328,7 @@ Where the configuration records no location and the default folder holds no visu
 
 ## Findings by area
 
-In the tables, `<piece>/` is the piece's folder, `<location>/pieces/<piece>/`, and `<version>/` is a library version's folder, `<location>/libraries/<library>/<version>/` ([The files of the visual work](files.md#what-the-location-holds)). *Fails* is the level where the project can correct the file.
+In the tables, `<piece>/` is the piece's folder, `<location>/pieces/<piece>/`, and `<version>/` is a library version's folder, at its library's place, `<location>/libraries/<place>/<version>/` ([The files of the visual work](files.md#what-the-location-holds)). *Fails* is the level where the project can correct the file.
 
 ### Files and binding
 
@@ -350,9 +353,12 @@ These follow DEC-003 point 9, `library-name` DEC-004 point 7, `arrangement-clash
 | `list-missing` | The library folder holds versions but no list. | fails | `<location>/libraries/libraries.yaml` | Write the list. |
 | `list-unreadable` | The list cannot be read, or `libraries` is not a mapping. | fails | the list | Mend the list. |
 | `library-folder` | A folder that holds a `library.yaml` is not named `X.Y.Z`. | fails | the folder | Name it after the version its `library.yaml` gives. |
+| `library-unplaced` | A version folder lies at no library's place, `<owner>/<kind word>/<version>/`, such as one of the earlier layout, `libraries/<library>/<version>/` (DEC-084 point 1). No command reads it, so no piece draws it, and each command that reads the libraries names it. The list's entry for it does not count as `version-missing`. | asks the project for attention, as a folder the migration leaves does (DEC-084 point 7) | the folder | Run `pkit visual place-libraries`, which moves a library folder of the earlier layout to its place ([The library folder](files.md#the-library-folder)). Move a folder it leaves by hand. |
+| `library-twice` | A library lies at more than one place. The commands read it at the first place alone, in path order. | fails | the second place | Keep the library's versions at one place. |
+| `list-place` | The list gives a library a `place`, which only a shipped library's record of releases names: the folders give a library's place in a location (DEC-084 point 5). | fails | the list, `#libraries.<library>.place` | Take `place` out of the entry. |
 | `version-unlisted` | The folder holds a version the list does not name. | fails | the list, `#libraries.<library>.versions` | Add the version. |
 | `version-missing` | The list names a version the folder does not hold. | fails | the list, `#libraries.<library>.versions.<version>` | Restore the folder, or take the version off the list. |
-| `library-unreadable` | The installed capability cannot read a version: its `library.yaml` cannot be read, or names another library or version than its folder; or the version needs a newer release of the capability. | fails, or asks for attention where the project does not correct the version. A version that needs a newer release fails, released or not, and names the project ([why](#severities)) | `<version>/library.yaml` | Mend the file. For a newer release, upgrade the capability, or take the version out of the library folder and off the list once no lock names it. |
+| `library-unreadable` | The installed capability cannot read a version: its `library.yaml` cannot be read, or names another library or version than its folder; the versions at a place name more than one library, and none is named after the place's last owner; or the version needs a newer release of the capability. | fails, or asks for attention where the project does not correct the version. A version that needs a newer release fails, released or not, and names the project ([why](#severities)) | `<version>/library.yaml` | Mend the file. For a newer release, upgrade the capability, or take the version out of the library folder and off the list once no lock names it. |
 | `library-changed` | A released version's folder no longer matches the fingerprint the list keeps of it. The message names each file that changed. | fails: the project restores its own copy | `<version>/` | Restore the folder as it was released. For a copy of a version the capability releases under the hash the list keeps, run `pkit visual add <library>`, which restores it. |
 | `copy-not-shipped` | A copy the list marks not released, of a library the capability ships, is not what the installed capability ships under its number. It holds other files, the capability has released that number, or the capability ships no version of it. A draft that locks it draws what the capability no longer ships. Where the capability ships that number and has not released it, the message names each file that differs. | asks the project for attention | `<version>/` | Run `pkit visual add <library>`, which replaces the copy with what the capability ships. Where it ships no version of that number, move each draft that locks the copy, on purpose, to a version it ships. Pin the draft to that version, or take a new major. Once no lock names the copy, take it out of the library folder and off the list. |
 | `copy-hash-differs` | A copy the list marks released, of a library the capability ships, keeps another hash than the one the capability records for that version. Two contents carry one released number. The message names both hashes. | asks the project for attention | the list, `#libraries.<library>.versions.<version>.hash` | Choose which content the version holds. `pkit visual add <library>` refuses while the two hashes differ. |
