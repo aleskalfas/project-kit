@@ -556,7 +556,7 @@ def test_the_readme_says_a_skeleton_s_change_waits_in_review_on_its_entries() ->
     writes = "the skeleton's change also writes the conventions it settles into that corpus"
     assert writes in section
     assert f"its pull request waits in Review until then ({FOUNDATION} point 2)" in section
-    assert f"the Task stays the worker's while it waits ({SEATS} point 9)" in section
+    assert f"so its claim does not lapse while it waits ({SEATS} point 9)" in section
 
 
 def test_the_readme_lists_show_pr_s_mergeable_field_and_its_branch_form() -> None:
