@@ -33,6 +33,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/libraries.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shipped.py
         - .pkit/capabilities/visual-communication/scripts/_lib/places.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/library_folder.py
         - .pkit/capabilities/visual-communication/scripts/_lib/placing.py
         - .pkit/capabilities/visual-communication/scripts/place-libraries.py
         - .pkit/capabilities/visual-communication/migrations/0.5.0/002-libraries-by-owner-and-kind.sh
@@ -229,6 +230,7 @@ pkit:
         - visual-communication:DEC-084#2
         - visual-communication:DEC-084#3
         - visual-communication:DEC-084#5
+        - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
         - ADR-057#2
       artefact:
@@ -751,7 +753,7 @@ The library folder keeps its libraries by owner and kind (DEC-084 points 1 and 2
 
 Each version is a folder at its library's place, `libraries/<place>/<version>/`, named after the version its `library.yaml` gives. That file names the library, and the folders give its place. Where the versions at a place name none, as where no file can be read, or more than one, the place's library is its last owner's name, and a version that names another is a fault of its file. So the list names no place, and a command finds a library by the name in each version's `library.yaml` (DEC-084 point 5). The location *holds* a version when git lists that `library.yaml`. A version stays while a lock names it (DEC-003 point 4). A released version never changes: a change is a new version (DEC-003 point 6).
 
-**The base the folders give a brand** (DEC-084 point 3). A nested owner's brand builds on the nearest brand above it: the brand of its parent owner, or, where that owner holds none, of the nearest owner above it that does. The topmost brand of a chain, at any depth, builds on `standard/brand` or on none.
+**The base the folders give a brand** (DEC-084 point 3). A nested owner's brand builds on the nearest brand above it: the brand of its parent owner, or, where that owner holds none, of the nearest owner above it that does. The topmost brand of a chain, at any depth, builds on `standard/brand` or on none. A brand's file names its base, and `pkit visual check` holds the brand's versions not yet released to the base the folders give, and its released versions to the base they were released with (DEC-084 point 6). The check refuses the rest of what does not fit the layout too, such as a folder that is neither a kind word's nor an owner, a reserved word as an owner's name, or a file outside a version's folder ([Libraries and locks](checks.md#libraries-and-locks)).
 
 **A version folder at no place** is read by no command. Each command that reads the libraries names it in a finding, `library-unplaced`, which asks the project for attention, and draws nothing from it. Such a folder is of the earlier layout, `libraries/<name>/<version>/`. The capability's upgrade moves those once, and one may come in later, such as from a branch made before that upgrade. `pkit visual place-libraries` moves it to its place (DEC-084 point 7):
 
@@ -759,6 +761,8 @@ Each version is a folder at its library's place, `libraries/<place>/<version>/`,
 - **It moves each version folder whole,** by a rename, and writes no byte of a library, piece, lock or list. A shipped library goes to the place its record of releases names. A project's library of name `<n>` goes to `<n>/<kind word>`. A brand whose base is not shipped goes under its base's owner, `<base owner>/<n>/brand`, after its base, so a chain of bases comes out as the folders give it.
 - **It leaves a folder where it lies, and says why,** where it cannot place it, such as: a project's library whose name is a reserved word, and every brand built on it; a brand whose versions name different bases, or whose base the location lacks; a shipped library the installed capability no longer ships; and a version found both at the top and at its place.
 - **A run cut short finishes on the next,** and a second run changes nothing.
+
+What a run leaves asks the project for attention in the check: a folder it could not place, `library-unplaced`; a version found both at the top and at its place, `library-both`; and a top folder it emptied, `library-emptied`.
 
 ### The list, `libraries.yaml`
 

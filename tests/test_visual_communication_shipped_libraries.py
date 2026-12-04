@@ -73,6 +73,7 @@ from tests.visual_communication_project import (
     fingerprint,
     full_read,
     libraries,
+    library_folder,
     location,
     pl,
     reading,
@@ -85,6 +86,7 @@ from tests.visual_communication_project import (
     "fingerprint",
     "full_read",
     "libraries",
+    "library_folder",
     "location",
     "pipeline",
     "reading",
@@ -386,7 +388,8 @@ def together_outcome(tmp: Path, folder: Path) -> Outcome:
     outcome = Outcome()
     versions = released_versions(folder, outcome)
     if versions:
-        judge_report(outcome, checks.check(released_location(tmp, versions).root))
+        location = released_location(tmp, versions).root
+        judge_report(outcome, checks.check(location, ships=library_folder.shipped_places(folder)))
     return outcome
 
 
@@ -418,7 +421,7 @@ def built_outcome(tmp: Path, folder: Path) -> Outcome:
     held = location_of(tmp, versions, "project")
     for each in versions:
         judge(outcome, version_findings(held, each.name, each.version), released=False)
-    judge_report(outcome, checks.check(held.root))
+    judge_report(outcome, checks.check(held.root, ships=library_folder.shipped_places(folder)))
     return outcome
 
 
