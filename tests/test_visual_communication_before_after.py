@@ -32,6 +32,7 @@ from tests.visual_communication_project import (
     CONFIG,
     TEST_BRAND,
     copy_library,
+    held_versions,
     importable,
     write,
     write_list,
@@ -98,22 +99,11 @@ def lines(shown: subprocess.CompletedProcess[str]) -> list[str]:
 
 def listed(root: Path, released: bool = True) -> None:
     """Each version of each library the location holds, listed released or not."""
-    folder = root / "visual" / "libraries"
-    write_list(
-        root,
-        {
-            library.name: {
-                "source": {"kind": "project"},
-                "versions": {
-                    version.name: {"released": released}
-                    for version in library.iterdir()
-                    if version.is_dir()
-                },
-            }
-            for library in folder.iterdir()
-            if library.is_dir()
-        },
-    )
+    libraries: dict[str, Any] = {}
+    for name, version, _ in held_versions(root):
+        library = libraries.setdefault(name, {"source": {"kind": "project"}, "versions": {}})
+        library["versions"][version] = {"released": released}
+    write_list(root, libraries)
 
 
 def not_released(root: Path, version: str) -> None:
@@ -126,7 +116,7 @@ def not_released(root: Path, version: str) -> None:
 
 def other_tests(root: Path, version: str = "1.1.0") -> Path:
     """The `tests` library at `version` too, which draws a step's head otherwise."""
-    return changed_tests(root / "visual/libraries/tests" / version, version)
+    return changed_tests(root / "visual/libraries/tests/parts" / version, version)
 
 
 def other_brand(root: Path, file: str = "", old: str = "", new: str = "") -> None:
@@ -719,7 +709,7 @@ def test_a_picture_that_is_missing_is_reported_with_why(tmp_path: Path) -> None:
 
 def test_a_library_version_gone_stops_nothing(tmp_path: Path) -> None:
     root = published(tmp_path)
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     said = lines(run(root, PIECE, "--ahead"))
     assert said[2:] == [
         "no before: the lock names tests@1.0.0, which the project does not hold: restore it",
@@ -730,7 +720,7 @@ def test_a_library_version_gone_stops_nothing(tmp_path: Path) -> None:
 
 def test_a_drawing_neither_side_can_make_is_said_once_and_stops_nothing(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, state="final", picture=False)
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     assert lines(run(root, PIECE, "--ahead"))[3:] == [
         "no drawing: the lock names tests@1.0.0, which the project does not hold: restore it"
     ]
@@ -758,7 +748,7 @@ def test_a_run_replaces_what_an_earlier_run_left(tmp_path: Path) -> None:
     lines(run(root, PIECE, "--ahead"))
     left = root / FOLDER / "after" / f"{PIECE}.en.default.2.svg"
     left.write_text("<svg/>", encoding="utf-8")
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     lines(run(root, PIECE, "--ahead"))
     assert not left.exists()
     assert drawn(root, "before") == {}

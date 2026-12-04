@@ -126,6 +126,8 @@ def _render(root: Path, name: str, given: str | None) -> int:
     where = location.for_writing(root, given)
     piece = pl.read_piece(root, where.path, name)
     held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
     moved = _moved(piece, held)
     lock = moved.lock
     try:
@@ -189,7 +191,7 @@ def _render(root: Path, name: str, given: str | None) -> int:
         if not checks.accepted(loss, piece.accepted_losses):
             print(f"loss: {checks.loss_finding(loss).message}")
     _print(project.brand.findings)
-    _print(checks.rooted(finding, piece) for finding in found if finding.code != "loss")
+    _print(checks.rooted(finding, piece, held) for finding in found if finding.code != "loss")
     if record is None:
         print(f"findings: {len(found)} kept in no record: `{name}` is final ({piece.why_final})")
     else:
@@ -262,7 +264,7 @@ def _real(project: pl.Project, previewed: Results, found: Sequence[Finding]) -> 
     it, and no record keeps it (DEC-016 point 5)."""
     piece = project.piece
     return [
-        checks.rooted(finding, piece)
+        checks.rooted(finding, piece, project.held)
         for finding in checks.scene_findings(project, previewed)
         if finding not in found
     ]

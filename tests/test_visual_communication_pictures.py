@@ -422,10 +422,10 @@ def piece_folder(tmp_path: Path, **given: Any) -> Any:
 
 def version_folder(tmp_path: Path) -> Any:
     """A library version's `pictures/` folder, its findings lying in the version."""
-    folder = tmp_path / "visual" / "libraries" / "parts" / "1.0.0"
+    folder = tmp_path / "visual" / "libraries" / "ours/parts" / "1.0.0"
     folder.mkdir(parents=True, exist_ok=True)
     return pictures.Folder(
-        folder, "visual/libraries/parts/1.0.0/", "parts@1.0.0", library="parts@1.0.0"
+        folder, "visual/libraries/ours/parts/1.0.0/", "parts@1.0.0", library="parts@1.0.0"
     )
 
 
@@ -635,7 +635,7 @@ def test_a_finding_on_a_versions_picture_lies_in_it_and_asks_for_attention_once_
         read, level = findings.as_read(finding, released=True)
         assert level == findings.ATTENTION
         assert read.who == "the owner of `parts`, who corrects it in a new release"
-    assert file_finding.file == "visual/libraries/parts/1.0.0/pictures/photo.png"
+    assert file_finding.file == "visual/libraries/ours/parts/1.0.0/pictures/photo.png"
 
 
 def test_a_final_pieces_pictures_take_no_finding(tmp_path: Path) -> None:
@@ -674,6 +674,6 @@ def test_a_brands_logo_read_in_full_is_reported_once(tmp_path: Path) -> None:
     read = full_read.read(libraries.Held(root, "visual"), "test-brand", libraries.Version(1, 0, 0))
 
     assert [(f.code, f.file) for f in read.findings if f.code.startswith("picture-")] == [
-        ("picture-encoding", "visual/libraries/test-brand/1.0.0/pictures/logo.png"),
-        ("picture-encoding", "visual/libraries/test-brand/1.0.0/pictures/spare.jpg"),
+        ("picture-encoding", "visual/libraries/test-brand/brand/1.0.0/pictures/logo.png"),
+        ("picture-encoding", "visual/libraries/test-brand/brand/1.0.0/pictures/spare.jpg"),
     ]

@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 REPO = Path(__file__).resolve().parent.parent
 CAPABILITY = REPO / ".pkit" / "capabilities" / "visual-communication"
@@ -144,15 +145,85 @@ def reports_held(monkeypatch: pytest.MonkeyPatch, viewing: ModuleType) -> list[s
     return refused
 
 
-def version_folder(root: Path, name: str, version: str, location: str = "visual") -> Path:
-    return root / location / "libraries" / name / version
+#: The place each library the tests name lies at in a location, where it is not
+#: `<name>/<kind word>` (visual-communication DEC-084 points 1 to 3): each library the
+#: capability ships under `standard`, as its record of releases names it, and the brand
+#: built on the test brand under its base's owner, as the folders give its base.
+PLACES = {
+    "foundations": "standard/foundations",
+    "neutral": "standard/brand",
+    "starter": "standard/parts",
+    "test-edition": "test-brand/test-edition/brand",
+    "test-logo-edition": "test-logo/test-logo-edition/brand",
+}
+
+#: The kind of each library the tests name that is no component library.
+KINDS = {
+    "test-brand": "brand",
+    "test-edition": "brand",
+    "test-logo": "brand",
+    "test-logo-edition": "brand",
+    "test-notation": "notation",
+}
+
+#: The kind word a library of each kind lies under (DEC-084 point 1).
+WORDS = {"components": "parts", "brand": "brand", "notation": "notation"}
+
+
+#: The words no owner takes (DEC-084 point 1): a library the tests name by one lies under the
+#: owner `ours`.
+RESERVED = ("foundations", "brand", "notation", "parts", "piece", "standard")
+
+
+def place(name: str, kind: str | None = None) -> str:
+    """The place of the library `name` in a location, of `kind` where one is given, else of
+    the kind the tests give it (`KINDS`), a component library by default."""
+    if name in PLACES:
+        return PLACES[name]
+    owner = "ours" if name in RESERVED else name
+    return f"{owner}/{WORDS[kind or KINDS.get(name, 'components')]}"
+
+
+def version_folder(
+    root: Path, name: str, version: str, location: str = "visual", kind: str | None = None
+) -> Path:
+    """The folder of a version of the library `name` in the location, at its place."""
+    return root / location / "libraries" / place(name, kind) / version
+
+
+def held_versions(root: Path, location: str = "visual") -> list[tuple[str, str, Path]]:
+    """Each version the location's library folder holds at a place: its library's name, as
+    its `library.yaml` gives it, or where that cannot be read the name the other versions at
+    its place give, else its place's last owner; its version and its folder, in path
+    order."""
+    named: dict[Path, str | None] = {}
+    for path in sorted((root / location / "libraries").rglob("library.yaml")):
+        try:
+            library = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        except YAMLError:
+            library = None
+        name = library.get("name") if isinstance(library, dict) else None
+        named[path.parent] = str(name) if name else None
+    found = []
+    for folder, name in named.items():
+        given = {each for other, each in named.items() if other.parent == folder.parent and each}
+        if name is None:
+            name = given.pop() if len(given) == 1 else folder.parent.parent.name
+        found.append((name, folder.name, folder))
+    return found
+
+
+def kind_in(folder: Path) -> str:
+    """The kind of library the version folder `folder` holds, as its `library.yaml` gives it."""
+    library = YAML(typ="safe").load((folder / "library.yaml").read_text(encoding="utf-8"))
+    return str(library["kind"])
 
 
 def copy_library(
     root: Path, source: Path, name: str, version: str, location: str = "visual"
 ) -> Path:
-    """A library version copied whole into the location's library folder."""
-    target = version_folder(root, name, version, location)
+    """A library version copied whole into the location's library folder, at its place."""
+    target = version_folder(root, name, version, location, kind_in(source))
     shutil.copytree(source, target)
     return target
 
@@ -181,8 +252,8 @@ def add_library(
     kind: str = "components",
     location: str = "visual",
 ) -> Path:
-    """A component library version written from its fields alone."""
-    folder = version_folder(root, name, version, location)
+    """A library version written from its fields alone, at its place."""
+    folder = version_folder(root, name, version, location, kind)
     library = bound(
         "library",
         name=name,

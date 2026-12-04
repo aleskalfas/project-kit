@@ -339,7 +339,7 @@ import argparse
 import json
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -1795,14 +1795,17 @@ def _still_queued_note(
     )
 
 
-# The merged PRs that close an issue, as GitHub links them, and when the issue
-# was last reopened — one read for a run that finds no open PR (#1011).
+# The PRs that close an issue, as GitHub links them, and when the issue was
+# last reopened — one read for a run that finds no open PR (#1011), or no local
+# branch to find one through (#3795).
 _ISSUE_MERGES_QUERY = """\
 query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     issue(number: $number) {
       closedByPullRequestsReferences(first: 25, includeClosedPrs: true) {
-        nodes { number state mergedAt headRefName headRefOid isCrossRepository body }
+        nodes {
+          number state mergedAt headRefName headRefOid isCrossRepository baseRefName body
+        }
       }
       timelineItems(itemTypes: [REOPENED_EVENT], last: 1) {
         nodes { ... on ReopenedEvent { createdAt } }
@@ -1825,10 +1828,13 @@ class _IssueMerges:
     reopened_at: str = ""
     #: Why the issue could not be read; empty when it was.
     problem: str = ""
+    #: The open PRs GitHub links to the issue as closing it, with the same
+    #: limit as `prs`: what `land-work` finds with no local branch (#3795).
+    open_prs: list[dict] = field(default_factory=list)
 
 
 def _read_issue_merges(issue_number: int, config: dict) -> _IssueMerges:
-    """The merged PRs that close the issue and when it was last reopened."""
+    """The merged and the open PRs that close the issue, and when it was last reopened."""
     try:
         proc = gh_run(
             [
@@ -1858,14 +1864,18 @@ def _read_issue_merges(issue_number: int, config: dict) -> _IssueMerges:
         reason = proc.stderr.strip() or f"gh answered no issue #{issue_number}"
         return _IssueMerges([], problem=reason)
     nodes = _dig(issue, "closedByPullRequestsReferences", "nodes")
-    prs = [
+    linked = [
         pr
         for pr in (nodes if isinstance(nodes, list) else [])
-        if isinstance(pr, dict) and pr.get("state") == "MERGED" and pr.get("number")
+        if isinstance(pr, dict) and pr.get("number")
     ]
     reopened = _dig(issue, "timelineItems", "nodes")
     last = reopened[-1] if isinstance(reopened, list) and reopened else None
-    return _IssueMerges(prs, reopened_at=str(_dig(last, "createdAt") or ""))
+    return _IssueMerges(
+        [pr for pr in linked if pr.get("state") == "MERGED"],
+        reopened_at=str(_dig(last, "createdAt") or ""),
+        open_prs=[pr for pr in linked if pr.get("state") == "OPEN"],
+    )
 
 
 def _dig(value: object, *keys: str) -> object:
