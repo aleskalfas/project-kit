@@ -1,0 +1,7 @@
+component: visual-communication
+kind: none
+body: >
+  Internal. A decision record, DEC-085, decides how a location keeps a series
+  of pieces read in order, each piece numbered by its position, and refines the
+  records it reaches. Nothing is built yet: every command and file works as
+  before until the build lands.

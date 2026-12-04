@@ -36,7 +36,7 @@ Two things reach the fingerprint from the accepted records:
 ### 1. An export reads all of the piece's own file but the fields one test allows
 
 A piece has changed since an export where that export's fingerprint no longer verifies. Marking a version final reads it so. The check on a published piece's copy reads it so too, in the version that wrote the copy.
-- **The test.** The reading leaves a field out only where its value can change no exported file's bytes, or changes them only as a fact of that export (point 5). Every other field counts, the lock and the formats among them.
+- **The test.** The reading leaves a field out only where its value can change no exported file's bytes, or changes them only as a fact of that export (point 5). Every other field counts, the lock and the formats among them. A series the piece lies in is no input, since its order reaches only names (refinement per [visual-communication:DEC-085-series-of-pieces] point 3).
 - **Who holds the list.** The capability's reference names the fields that pass, and a test holds them to what scenes read.
 - **A field added later counts.** It stays an input until a change shows it passes and adds it to the list. A listed field that a scene comes to read, other than as a fact, leaves the list the same way.
 - **The state, which a component may show,** passes, since what a component shows is a fact of that export. A version keeps the state it was made in.

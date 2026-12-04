@@ -1,0 +1,50 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A document as the page shows one: what it is, then where it lies, the path the change
+# check prints for it, so a reader matches the drawn document to the line the check names.
+status: experimental
+about: >-
+  A document named by what it is and where it lies: a box with rounded corners on its
+  colour family's fill, edged in the family's line, holding its name in the strong type and
+  the family's text, and under it its path in the code type and the secondary text.
+
+fields:
+  type: object
+  required: [head, path]
+  properties:
+    head:
+      type: string
+      description: What the document is, by its kind and its id, in a few words.
+      x-pkit-prose: true
+    path:
+      type: string
+      description: Where the document lies, as a path, cut where it is long.
+
+colour: neutral
+
+values:
+  inner: "=:width - 2 * @space.3"
+
+parts:
+  box:
+    box:
+      fill: ":colour.fill"
+      stroke: ":colour.line"
+      stroke-width: "=@starter.edge"
+      rx: "=@starter.corner"
+    width: "=:width"
+    height: "=:height"
+  head:
+    text: {content: head, style: starter.type.strong, fill: ":colour.text"}
+    x: "=@space.3"
+    y: "=@space.3"
+    width: "=inner"
+  path:
+    text: {content: path, style: starter.type.code, fill: text-secondary}
+    x: "=@space.3"
+    y: "=head.bottom + @space.1"
+    width: "=inner"
+
+preferred:
+  height: "=path.bottom + @space.3"
