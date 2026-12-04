@@ -757,7 +757,7 @@ Each version is a folder at its library's place, `libraries/<place>/<version>/`,
 
 - **It acts only on a positive sign:** a folder at the top of the library folder that the list names as a library, and that holds version folders.
 - **It moves each version folder whole,** by a rename, and writes no byte of a library, piece, lock or list. A shipped library goes to the place its record of releases names. A project's library of name `<n>` goes to `<n>/<kind word>`. A brand whose base is not shipped goes under its base's owner, `<base owner>/<n>/brand`, after its base, so a chain of bases comes out as the folders give it.
-- **It leaves a folder where it lies, and says why,** where it cannot place it: a project's library whose name is a reserved word, and every brand built on it; a brand whose versions name different bases, or whose base the location lacks; a shipped library the installed capability no longer ships; and a version found both at the top and at its place.
+- **It leaves a folder where it lies, and says why,** where it cannot place it, such as: a project's library whose name is a reserved word, and every brand built on it; a brand whose versions name different bases, or whose base the location lacks; a shipped library the installed capability no longer ships; and a version found both at the top and at its place.
 - **A run cut short finishes on the next,** and a second run changes nothing.
 
 ### The list, `libraries.yaml`

@@ -189,6 +189,7 @@ pkit:
         - visual-communication:DEC-079#4
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#5
+        - visual-communication:DEC-084#7
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
         - .pkit/capabilities/visual-communication/components.md#a-components-file
