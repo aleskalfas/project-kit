@@ -282,9 +282,9 @@ Ask the `software-engineer` agent to make the change, such as the code an issue 
 
 A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships one, and a capability for a language may add one for its language. The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
 
-- **They reach the agents with no step of yours.** Each agent asks the project for its list of pages each time it runs, and reads each page the list holds. Installing a language's capability adds its page, and uninstalling one takes it out.
+- **Installing software-engineering puts its page on the list, with no step of yours.** Each agent asks the project for its list of pages each time it runs, and reads each page the list holds. The first `pkit connections resolve` in the fence below shows the list right after the install.
 - **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
-- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next run on, no agent reads that page, the builder and every reviewer alike. Say your own conventions already hold the standard you build to:
+- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next run on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
 
 ```console
 $ pkit capabilities install project-management >/dev/null 2>&1
@@ -305,7 +305,7 @@ $ pkit connections resolve pkit::good-practice:pages
                          filler   default of software-engineering (always): taken
 ```
 
-The list first holds software-engineering's page. Once dropped, it holds none, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
+The list first holds software-engineering's page. Once the page is dropped, the list holds none, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 

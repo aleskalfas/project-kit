@@ -138,13 +138,13 @@ The conventions corpus is the project's own coding standards, kept where the pro
 
 ### The point of pages
 
-The capability provides the role `pkit::good-practice`, and defines under it the *point of pages*, `pkit::good-practice:pages`, a data point (COR-052, and [software-engineering:DEC-007-page-of-good-practice] point 6). The point lists the pages of good practice, and the software-engineer and the three reviewers read each page it lists. No agent's definition names a page.
+The *point of pages* lists the pages of good practice, and the software-engineer and the three reviewers read each page it lists. No agent's definition names a page. The capability provides the role `pkit::good-practice`, and defines the point under it as `pkit::good-practice:pages`, a data point (COR-052, and [software-engineering:DEC-007-page-of-good-practice] point 6).
 
-- **Its entries.** Each entry is `{id, page}`: the name of the capability that ships the page, and the page's path from the repository's root. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
+- **Its entries.** Each entry is `{id, page}`: the page's id, and its path from the repository's root. A shipped page's id is the name of the capability that ships it. A page of the project's own takes an id the project chooses. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
 - **The default.** This capability's own page, `{id: software-engineering, page: .pkit/capabilities/software-engineering/good-practice.md}`, always takes part.
 - **A language's page.** A capability for a language adds its page as a contribution, given as a value. Contributing names no dependency, so such a capability works with or without this one.
-- **Additive, inert `fail`.** A page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. `pkit validate` fails on either, naming it.
-- **How an agent reads it.** Each runs `pkit connections resolve pkit::good-practice:pages --json` when it runs, in the tree it works in, before it reads `<project-conventions>`. Where the document's `outcome` is `resolved`, it reads each listed page, this capability's first, then the others in the order listed. It reads no page the answer does not list.
+- **Additive, inert `fail`.** While its capability is installed, a page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. `pkit validate` fails on either, naming it.
+- **How an agent reads it.** Each runs `pkit connections resolve pkit::good-practice:pages --json` when it runs, in the tree it works in, before it reads `<project-conventions>`. The command prints the *resolved list*. Where the resolved list's `outcome` is `resolved`, the agent reads each listed page, this capability's first, then the others in the order listed. It reads no page the resolved list does not hold.
 - **The order is the precedence.** An agent reads this capability's page, then each language's, then the project's conventions. Where two speak to one choice, the later one holds. Two languages' pages each hold only what their language adds, and where two do speak to one choice, the project's conventions settle it.
 - **Unresolved.** Any other outcome leaves the point unresolved, and so do a command that does not run and a listed page the agent cannot read. The software-engineer then changes nothing, and reports it with the fix `pkit validate` names. A reviewer requests changes, naming it, as for a diff it cannot read.
 - **Which lines each reviewer judges.** Each line has one reviewer, so one defect draws one block:
@@ -163,8 +163,8 @@ remove:
     reason: Our conventions corpus holds the standard we build to.
 ```
 
-- **From the next run on,** no answer lists the page, so no agent reads it. Nothing needs to be deployed or synced first.
-- **For the whole project.** The point holds one answer, so a page dropped is dropped for the builder and every reviewer alike.
+- **From the next run on,** the resolved list leaves the page out, so no agent reads it. Nothing needs to be deployed or synced first.
+- **For the whole project.** The point resolves to one list, so a page dropped is dropped for the software-engineer and every reviewer alike.
 - **Any page,** this capability's included. A removal drops its own id only, so a language's capability installed later still reaches the agents.
 - **Shown with its reason.** `pkit status`, and `pkit connections resolve pkit::good-practice:pages`, show each removal with its reason. A removal that matches no installed page is reported as information, and stays: the page stays dropped if its capability comes back.
 - **To replace a page,** drop it, and write what the project wants in its own conventions.
@@ -289,7 +289,7 @@ Each reviewer's definition tags its findings alike. A pre-existing defect blocks
 - **The remedy** is to fix the defect, or to retract the assertion.
 - **Any other pre-existing defect** is advisory, however severe.
 
-**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer judges how code is written by the pages the point of pages lists, the text the builder followed ("The point of pages" above). It reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against, and they win where they speak ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews by the pages and as a careful generalist, and says so.
+**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer judges how code is written by the pages the point of pages lists, the text the software-engineer followed ("The point of pages" above). It reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against, and they win where they speak ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews by the pages and as a careful generalist, and says so.
 
 ### The reviewer of a change's answers
 
@@ -478,7 +478,7 @@ Cite a decision of this capability by its filename stem, in its own content and 
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
 - **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
-- **The backbone's data points** (COR-052). The backbone resolves the point of pages, and each agent reads its answer through `pkit connections resolve` ("The point of pages" above).
+- **The backbone's data points** (COR-052). The backbone resolves the point of pages, and each agent reads its resolved list through `pkit connections resolve` ("The point of pages" above).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
 - **The reviewer stack** (COR-024). `architect` judges the producer's design where the work touches the big picture, and `convention-compliance-reviewer` checks its diff. `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All three ship in the core, with no install of their own.
 - **The project's own conventions** are out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).
