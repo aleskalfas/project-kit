@@ -65,7 +65,8 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 
 - **The places,** from the one that holds over the others: first, a page with a kind and `covers`, a language's page for a kind; second, a page with one of the two, a kind's page or a language's page; third, a page with neither, the general page. The project's conventions, read through `<project-conventions>`, hold over every page wherever they speak (DEC-010 point 6).
 - **Where two pages speak to one choice on one file,** the page at the higher place holds. The number of files a page binds on moves it nowhere.
-- **Pages at one place are peers,** whatever puts them there. A clash between peers is settled by the project's conventions; where those are silent, the builder names it as a judgement call, and no reviewer blocks on either line for that choice.
+- **Pages at one place are peers,** whatever puts them there, and the answer gives them one place, ranking neither over the other.
+- **The answer ranks pages, not lines.** It reads no line's mark. How a clash between peers is settled, that a blocking line stays blocking under a page higher in the order, and where the lines [software-engineering:DEC-009-structure-lines-block] decides and the codebase's own patterns stand, are DEC-010 point 6's, and the agents apply them to the pages they read.
 - **Reading carries no precedence.** The answer lists the pages from the third place to the first, and the agent reads them in that order and then the project's conventions. A page read later holds nothing for being read later.
 - **The order holds among the pages.** What an accepted record asks binds above the pages and the conventions alike ([software-engineering:DEC-008-senior-engineer-method] point 2).
 
@@ -75,7 +76,7 @@ The answer reads the outcome of the point of kinds, and where it resolved, the o
 - **Resolved,** it lists each page to read, in the reading order of point 5, with its id, its path, its kind, its place and the patterns of the files it binds on. Given the paths of files, it also names, for each path, the pages that bind on it, by place.
 - **Set aside:** a page whose kind is not on the list reaches no agent. The answer lists it apart, with the reason, as information (DEC-010 point 3).
 - **Unresolved,** with the reason and the fix validation names, where the point of pages is not `resolved` (ADR-113 point 1), where point 3 leaves it so, or where a page it would list is not in the tree.
-- **The four definitions** run the query before they read `<project-conventions>`, in place of the backbone's command for reading one point on the point of pages, and say point 5's order in place of "the later one holds".
+- **The four definitions** run the query before they read `<project-conventions>`, in place of the backbone's command for reading one point on the point of pages, and say point 5's order, with DEC-010 point 6's rules for peers and for blocking lines, in place of "the later one holds".
 - **Resolved, the agent reads** each page listed and holds each to the files the answer gives it.
 - **Unresolved, or a query that cannot run, or a listed page the agent cannot read:** the software-engineer reports it, with the fix, and changes nothing. A reviewer withholds approval, naming it, as it does for a diff it cannot read. Neither reads a page the answer does not list.
 - **Taken when the agent runs, in the tree it works in.** A declaration changed reaches the next run with no step between. A run in a clone at a pinned commit reads that commit's points, so a reviewer judges by the pages and the kinds of the tree it reviews.
