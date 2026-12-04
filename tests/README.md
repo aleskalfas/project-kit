@@ -93,9 +93,15 @@ never a contributor's machine.
 - **Which run:** each slice's times come from that slice's own runner, and one
   runner can take half as long again as another. So a run whose runners differ
   bakes that difference into the cut, and the slices of later runs end further
-  apart. The command says how far apart the run's runners were. It reads that from
-  the test time each slice summed, since the cut gave the slices equal shares. Over
-  a tenth apart, run `git restore tests/test_times.json` and name another run. By
+  apart. The command says how far apart the run's runners were. It compares each
+  slice's tests with the same tests in up to ten other full runs on `main` that
+  kept their times: a slice's pace is the time its tests took over the median time
+  each took in those runs, and the runners are as far apart as the slowest pace
+  passes the fastest. A slice's summed time cannot tell it, since the table the run
+  was cut by may have given the slices unequal shares (#3690). Over a tenth apart,
+  run `git restore tests/test_times.json` and name another run. Where the command
+  cannot tell, as when no other run kept its times, restore the table too, and
+  refresh it from a run the command can tell for once there is one. By
   #2677's estimate, tables from runs 3%, 15% and 39% apart leave the slices 27, 69
   and 172 s apart on equal runners.
 
