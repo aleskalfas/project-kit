@@ -55,10 +55,12 @@ import pytest
 from tests.in_process import load
 from tests.visual_communication_project import (
     CAPABILITY,
+    RELEASED_FOUNDATIONS,
     REPO,
     TEST_PICTURES,
     bound,
     built_as_released,
+    kind_in,
     project,
     write,
     yaml_text,
@@ -71,6 +73,7 @@ from tests.visual_communication_project import (
     fingerprint,
     full_read,
     libraries,
+    library_folder,
     location,
     pl,
     reading,
@@ -83,6 +86,7 @@ from tests.visual_communication_project import (
     "fingerprint",
     "full_read",
     "libraries",
+    "library_folder",
     "location",
     "pipeline",
     "reading",
@@ -175,6 +179,10 @@ FAILS_AT_ANY_LEVEL = frozenset(
 #: The location these checks build, within the project root.
 LOCATION = "visual"
 
+#: The foundations, and their first version, as a message names them: by name and place.
+FOUNDATIONS_NAMED = "`foundations` (at `standard/foundations`)"
+FOUNDATIONS_SAID = "`foundations@1.0.0` (at `standard/foundations`)"
+
 #: Each label of the check that `FAILS_AT_ANY_LEVEL` leaves to its level, a sample the
 #: list is checked against.
 LEFT_TO_LEVEL = ("arrangement-clash", "formula-dimension", "role-default", "pair-contrast")
@@ -258,12 +266,15 @@ class Copied:
 
 def location_of(tmp: Path, versions: Sequence[Copied], kind: str) -> Any:
     """The library versions of a project's location that holds `versions`, each copied
-    whole, and lists them with the source `kind`."""
+    whole at the place the capability's first release of it names, and lists them with the
+    source `kind`."""
     root = project(tmp)
     folder = root / LOCATION / libraries.FOLDER
     entries: dict[str, Any] = {}
     for each in versions:
-        target = folder / each.name / str(each.version)
+        target = (
+            folder / str(shipped.first_place(each.name, kind_in(each.source))) / str(each.version)
+        )
         for path in each.files:
             copy = target / path.relative_to(each.source)
             copy.parent.mkdir(parents=True, exist_ok=True)
@@ -325,7 +336,7 @@ def released_outcome(tmp: Path, folder: Path) -> Outcome:
         changes = each.hash_changes()
         if changes:
             outcome.fail(
-                f"`library-changed`: {each.label} no longer matches the hash "
+                f"`library-changed`: {each.said} no longer matches the hash "
                 f"{shipped.RELEASES}/{each.name}/{shipped.RECORD} keeps: " + "; ".join(changes)
             )
     if versions:
@@ -353,7 +364,7 @@ def history_outcome(root: Path, folder: Path) -> Outcome:
             try:
                 needs = libraries.read_library(each.place).needs_release
             except libraries.LibraryError as exc:
-                outcome.fail(f"{each.label}: {exc}")
+                outcome.fail(f"{each.said}: {exc}")
                 continue
             release = ".".join(map(str, needs))
             place = each.place.relative_to(root).as_posix()
@@ -362,11 +373,11 @@ def history_outcome(root: Path, folder: Path) -> Outcome:
                 until = shipped.brought_in(root, place) or "HEAD"
                 changes = shipped.changes_to(root, built, since, until)
             except shipped.HistoryRefused as exc:
-                outcome.fail(f"{each.label}: {exc}")
+                outcome.fail(f"{each.said}: {exc}")
                 continue
             if changes:
                 outcome.fail(
-                    f"{each.label} names release {release}, but {len(changes)} change(s) "
+                    f"{each.said} names release {release}, but {len(changes)} change(s) "
                     f"touched {built} after the release step's change that wrote it, "
                     f"{since[:12]}, up to {until[:12]}, which brings it in: "
                     + ", ".join(change[:12] for change in changes)
@@ -381,7 +392,8 @@ def together_outcome(tmp: Path, folder: Path) -> Outcome:
     outcome = Outcome()
     versions = released_versions(folder, outcome)
     if versions:
-        judge_report(outcome, checks.check(released_location(tmp, versions).root))
+        location = released_location(tmp, versions).root
+        judge_report(outcome, checks.check(location, ships=library_folder.shipped_places(folder)))
     return outcome
 
 
@@ -394,7 +406,7 @@ def built_versions(folder: Path, outcome: Outcome) -> list[Copied]:
         try:
             built = library.being_built()
         except libraries.LibraryError as exc:
-            outcome.fail(f"`library-unreadable`: `{library.name}` being built: {exc}")
+            outcome.fail(f"`library-unreadable`: {shipped.said(library)} being built: {exc}")
             continue
         found = tuple(listed(folder, library.built))
         unreleased = {"released": False}
@@ -413,7 +425,7 @@ def built_outcome(tmp: Path, folder: Path) -> Outcome:
     held = location_of(tmp, versions, "project")
     for each in versions:
         judge(outcome, version_findings(held, each.name, each.version), released=False)
-    judge_report(outcome, checks.check(held.root))
+    judge_report(outcome, checks.check(held.root, ships=library_folder.shipped_places(folder)))
     return outcome
 
 
@@ -451,20 +463,20 @@ def numbers_outcome(folder: Path) -> Outcome:
             built = library.being_built()
             released = library.released
         except (libraries.LibraryError, shipped.ShippedError) as exc:
-            outcome.fail(f"`{library.name}`: {exc}")
+            outcome.fail(f"{shipped.said(library)}: {exc}")
             continue
-        newest = library.newest()
+        newest, named = library.newest(), shipped.said(library)
         if newest is not None and built.version < newest.version:
             outcome.fail(
-                f"the version being built of `{library.name}` carries {built.version}, below "
-                f"its newest released version, {newest.version}"
+                f"the version being built of {named} carries {built.version}, below its newest "
+                f"released version, {newest.version}"
             )
         same = next((each for each in released if each.version == built.version), None)
         if same is not None:
             found = differences(folder, library.built, same.place)
             if found:
                 outcome.fail(
-                    f"the version being built of `{library.name}` carries the released number "
+                    f"the version being built of {named} carries the released number "
                     f"{built.version}, and differs from it: " + "; ".join(found) + ". Raise "
                     "its number first"
                 )
@@ -487,26 +499,27 @@ def comparison_outcome(tmp: Path, folder: Path) -> Outcome:
         except (libraries.LibraryError, shipped.ShippedError):
             continue  # checks 1 and 4 fail it
         if newest is not None:
-            compared.append((library.name, newest.version, built.version))
+            compared.append((library, newest.version, built.version))
     if not compared:
         return outcome
     released = released_location(tmp / "released", released_versions(folder, Outcome()))
     being_built = location_of(tmp / "built", built_versions(folder, Outcome()), "project")
-    for name, was, now in compared:
+    for library, was, now in compared:
+        name, named = library.name, shipped.said(library)
         try:
             found = comparison.compare(
                 full_read.read(released, name, was), full_read.read(being_built, name, now)
             )
         except comparison.ComparisonError as exc:
-            outcome.fail(f"the comparison of `{name}` {was} with {now} cannot be made: {exc}")
+            outcome.fail(f"the comparison of {named} {was} with {now} cannot be made: {exc}")
             continue
         for change in found.breaks:
             outcome.fail(
-                f"`{name}` {now} keeps the major of its released version {was}, and breaks it: "
+                f"{named} {now} keeps the major of its released version {was}, and breaks it: "
                 f"{change}"
             )
         for change in found.additions:
-            outcome.report(f"`{name}` {now} adds to its released version {was}: {change}")
+            outcome.report(f"{named} {now} adds to its released version {was}: {change}")
     return outcome
 
 
@@ -638,7 +651,10 @@ def rewrite_entry(folder: Path, name: str, version: Any) -> None:
     if record.is_file():
         data = reading.read_yaml(record)
     else:
-        library = {"source": {"kind": "shipped"}, "versions": {}}
+        # The first release writes the library's place, at the word of its kind.
+        kind = libraries.read_library(shipped.place_of(folder, name, version)).kind
+        place = str(shipped.first_place(name, kind))
+        library = {"place": place, "source": {"kind": "shipped"}, "versions": {}}
         data = bound("libraries", libraries={name: library})
     data["libraries"][name]["versions"][str(version)] = shipped.entry_of(folder, name, version)
     write(record, yaml_text(data))
@@ -658,22 +674,47 @@ def test_a_folder_that_releases_nothing_passes_every_check(tmp_path: Path) -> No
 
 
 def test_a_released_version_as_its_record_keeps_it_passes(tmp_path: Path) -> None:
-    """Released as the release writes it, naming the capability's current version. Where
-    the capability's own folder releases that number too, the two are one content, and a
-    version that differed from it would be reported as `copy-hash-differs`."""
+    """Released as the release writes it, naming the release the capability's own
+    foundations 1.0.0 names, which no later version of the capability changes. The two are
+    then one content, whatever version the capability is at, and a version that differed
+    from it would be reported as `copy-hash-differs`."""
     folder = capability(tmp_path)
-    release(folder, needs=shipped.current_version())
+    needs = libraries.read_library(RELEASED_FOUNDATIONS).needs_release
+    release(folder, needs=".".join(map(str, needs)))
 
     [library] = shipped.read(folder)
     [released] = library.released
     assert (str(released.version), released.place) == ("1.0.0", place(folder))
     assert library.newest_of_majors() == {1: released}
     assert reading.read_yaml(library.record)["libraries"] == {
-        "foundations": {"source": {"kind": "shipped"}, "versions": {"1.0.0": released.entry}}
+        "foundations": {
+            "place": "standard/foundations",
+            "source": {"kind": "shipped"},
+            "versions": {"1.0.0": released.entry},
+        }
     }
     assert released_outcome(tmp_path / "1", folder) == Outcome()
     assert together_outcome(tmp_path / "2", folder) == Outcome()
     assert numbers_outcome(folder) == Outcome()
+
+
+def test_a_released_version_that_differs_from_the_one_the_capability_ships_is_reported(
+    tmp_path: Path,
+) -> None:
+    """Released naming another release than the capability's own foundations 1.0.0 names,
+    so two contents carry one released number."""
+    folder = capability(tmp_path)
+    release(folder)
+
+    outcome = together_outcome(tmp_path, folder)
+
+    assert outcome.failures == []
+    [reported] = outcome.reported
+    assert reported.startswith(
+        "`copy-hash-differs` (attention) at "
+        "visual/libraries/libraries.yaml#libraries.foundations.versions.1.0.0.hash: "
+    )
+    assert reported.endswith("two contents carry one released number")
 
 
 def test_a_released_file_changed_fails(tmp_path: Path) -> None:
@@ -683,8 +724,8 @@ def test_a_released_file_changed_fails(tmp_path: Path) -> None:
 
     [failure] = released_outcome(tmp_path, folder).failures
 
-    assert failure.startswith("`library-changed`: foundations@1.0.0 no longer matches the hash")
-    assert "`components/figure.yaml` of foundations@1.0.0 changed" in failure
+    assert failure.startswith(f"`library-changed`: {FOUNDATIONS_SAID} no longer matches the hash")
+    assert f"`components/figure.yaml` of {FOUNDATIONS_SAID} changed" in failure
 
 
 def test_a_released_file_its_schema_refuses_fails(tmp_path: Path) -> None:
@@ -696,8 +737,9 @@ def test_a_released_file_its_schema_refuses_fails(tmp_path: Path) -> None:
     [failure] = released_outcome(tmp_path, folder).failures
 
     assert failure.startswith(
-        "`schema-refused` (attention) at visual/libraries/foundations/1.0.0/library.yaml in "
-        "foundations@1.0.0: the schema `library` refuses it at /: Additional properties"
+        "`schema-refused` (attention) at "
+        "visual/libraries/standard/foundations/1.0.0/library.yaml in foundations@1.0.0: "
+        "the schema `library` refuses it at /: Additional properties"
     )
 
 
@@ -748,7 +790,7 @@ def test_a_picture_file_the_engine_does_not_read_fails_released_or_being_built(
     picture.parent.mkdir()
     shutil.copyfile(TEST_PICTURES / "deep.png", picture)
     said = (
-        "at visual/libraries/foundations/1.0.0/pictures/deep.png in foundations@1.0.0: "
+        "at visual/libraries/standard/foundations/1.0.0/pictures/deep.png in foundations@1.0.0: "
         "`deep.png` is a PNG of 16 bits for each sample, which the capability does not read"
     )
 
@@ -769,7 +811,10 @@ def test_released_versions_that_do_not_read_together_fail(tmp_path: Path) -> Non
     failures = together_outcome(tmp_path, folder).failures
 
     assert [failure.split(" (")[0] for failure in failures] == ["`alone-missing`"]
-    assert "parts@1.0.0 builds on `foundations` 2" in failures[0]
+    assert (
+        "`parts@1.0.0` (at `standard/parts`) builds on `foundations` (at `standard/foundations`) 2"
+        in failures[0]
+    )
 
 
 def test_a_finding_in_a_version_being_built_fails(tmp_path: Path) -> None:
@@ -809,7 +854,7 @@ def test_a_version_being_built_that_carries_a_released_number_with_other_files_f
     [failure] = numbers_outcome(folder).failures
 
     assert failure == (
-        "the version being built of `foundations` carries the released number 1.0.0, and "
+        f"the version being built of {FOUNDATIONS_NAMED} carries the released number 1.0.0, and "
         "differs from it: `components/figure.yaml` differs; `components/squared.yaml` is not "
         "in the released version. Raise its number first"
     )
@@ -836,7 +881,7 @@ def test_a_version_being_built_below_the_newest_released_number_fails(tmp_path: 
     set_fields(built(folder) / "library.yaml", version="1.0.1")
 
     assert numbers_outcome(folder).failures == [
-        "the version being built of `foundations` carries 1.0.1, below its newest released "
+        f"the version being built of {FOUNDATIONS_NAMED} carries 1.0.1, below its newest released "
         "version, 1.1.0"
     ]
 
@@ -853,7 +898,8 @@ def test_a_released_place_or_a_record_entry_alone_fails(tmp_path: Path) -> None:
     assert failures[:3] == [
         "releases/starter names no library the capability builds: a released version lies "
         "beside its library's version being built",
-        "releases/foundations/releases.yaml lists foundations@1.0.0, whose place "
+        "releases/foundations/releases.yaml lists `foundations@1.0.0` (at "
+        "`standard/foundations`), whose place "
         "releases/foundations/1.0.0/ is missing",
         "releases/foundations/1.0.1/ is no released version releases/foundations/releases.yaml "
         "lists: list it, or take the folder out",
@@ -915,7 +961,7 @@ def test_a_version_being_built_that_breaks_its_released_major_fails(tmp_path: Pa
     major = comparison_outcome(tmp_path / "major", folder)
 
     assert minor.failures == [
-        "`foundations` 1.1.0 keeps the major of its released version 1.0.0, and breaks it: "
+        f"{FOUNDATIONS_NAMED} 1.1.0 keeps the major of its released version 1.0.0, and breaks it: "
         "`foundations/label`, field `note`: is removed (DEC-003 point 6)"
     ]
     assert major == Outcome()
@@ -936,8 +982,8 @@ def test_a_version_being_built_that_adds_an_experimental_component_in_a_patch_pa
 
     assert outcome == Outcome(
         reported=[
-            "`foundations` 1.0.1 adds to its released version 1.0.0: `foundations/badge`: is "
-            "new (DEC-003 point 1)"
+            f"{FOUNDATIONS_NAMED} 1.0.1 adds to its released version 1.0.0: "
+            "`foundations/badge`: is new (DEC-003 point 1)"
         ]
     )
 
@@ -954,8 +1000,9 @@ def test_a_version_being_built_that_cannot_be_compared_fails(tmp_path: Path) -> 
     [failure] = comparison_outcome(tmp_path, folder).failures
 
     assert failure.startswith(
-        "the comparison of `parts` 1.0.0 with 1.1.0 cannot be made: parts@1.1.0 cannot be "
-        "compared: parts@1.1.0 cannot be read with its bases"
+        "the comparison of `parts` (at `standard/parts`) 1.0.0 with 1.1.0 cannot be made: "
+        "`parts@1.1.0` (at `standard/parts`) cannot be compared: `parts@1.1.0` (at "
+        "`standard/parts`) cannot be read with its bases"
     )
 
 
@@ -1055,7 +1102,7 @@ def test_a_change_to_the_version_being_built_since_the_release_it_names_fails(
     [failure] = history.outcome().failures
 
     assert failure == (
-        f"foundations@1.0.0 names release 0.1.0, but 1 change(s) touched "
+        f"{FOUNDATIONS_SAID} names release 0.1.0, but 1 change(s) touched "
         f"capability/libraries/foundations after the release step's change that wrote it, "
         f"{step[:12]}, up to {brought[:12]}, which brings it in: {change[:12]}"
     )
@@ -1162,7 +1209,7 @@ def test_a_release_brought_in_before_the_release_it_names_fails(tmp_path: Path) 
     step = history.release_step()
 
     assert history.outcome().failures == [
-        f"foundations@1.0.0: the change {step} does not lead to the change {brought}"
+        f"{FOUNDATIONS_SAID}: the change {step} does not lead to the change {brought}"
     ]
 
 
@@ -1174,7 +1221,7 @@ def test_a_release_the_history_does_not_record_fails(tmp_path: Path) -> None:
     history.release()
 
     assert history.outcome().failures == [
-        "foundations@1.0.0: the history records no release of visual-communication 0.1.0: no "
+        f"{FOUNDATIONS_SAID}: the history records no release of visual-communication 0.1.0: no "
         "change on HEAD's first-parent line adds the entry `**visual-communication 0.1.0**` "
         "to CHANGELOG.md"
     ]
@@ -1210,7 +1257,7 @@ def test_a_history_that_is_not_at_hand_fails(tmp_path: Path) -> None:
     failures = history_outcome(clone, clone / "capability").failures
 
     assert failures == [
-        "foundations@1.0.0: the clone is shallow, so the history is not at hand: fetch it "
+        f"{FOUNDATIONS_SAID}: the clone is shallow, so the history is not at hand: fetch it "
         "whole, as a checkout with `fetch-depth: 0` does"
     ]
     with pytest.raises(shipped.HistoryMissing, match="holds no history git can read"):

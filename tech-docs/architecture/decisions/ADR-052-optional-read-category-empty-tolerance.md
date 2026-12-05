@@ -139,9 +139,12 @@ is extended to pin the channel split across the two implementations.
 
 `software-engineer`,
 `code-reviewer`, `security-reviewer`, and `docs-reviewer` declare
-`reads.patterns: [<project-conventions>]` — the form ADR-013 point 1 specified —
-and now receive the resolved path when the adopter defines it, and deploy
-cleanly (as generalists) when they do not.
+`reads.patterns: [<project-conventions>]` — the form ADR-013 point 1 specified.
+Their deployed copies carry the resolved path when the adopter defines it,
+and each running agent reads it from the statement of its overlay values
+that the deploy opens its body with (refinement per
+[ADR-110](ADR-110-overlay-statement-deploy.md)). They deploy cleanly (as
+generalists) when the adopter does not define it.
 
 ## Rationale
 
@@ -214,8 +217,9 @@ actually holds. It matches the ADR-013/ADR-051 family.
   SKIPPED, matching what the resolver does. `reconcile` surfaces the optional
   category with optional framing and can stub it; it never blocks.
 - **ADR-013 point 1 is realized, not amended.** The four agents move from bare literal
-  to `<project-conventions>`. This makes the corpus path actually reach the agent
-  and makes `reconcile` see the category — the two behaviours ADR-013 promised.
+  to `<project-conventions>`. This makes the corpus path reach the deployed copy,
+  from whose statement the running agent reads it (point 6), and makes
+  `reconcile` see the category — the two behaviours ADR-013 promised.
 - **ADR-051 is untouched.** `process-authoring-targets` stays write-carrying and
   hard (carried in `owns:`); its explicit-`[]` inert-deploy path is unchanged.
 - **Adopter-observable surface change → changeset, no migration.** The resolver

@@ -12,3 +12,7 @@
 ## Commits
 
 4. **Sign every commit you make in this repository, and never switch signing off;** if a commit fails to sign, wait a minute before the one retry core rule 21 allows (project-kit#1648).
+
+## Visual work
+
+5. **Run no design loop in project-kit beyond the visual-communication designer's own.** A *design loop* changes how a piece, a library or a brand looks (its layout, forms, type, colour or space), has a review or another critic read the result, and lets what that reading finds choose the next change. No session starts, resumes or dispatches one, in the repository or in any copy of it, save the designer's loop as visual-communication DEC-083 decides it: variants the person chooses among, rounds the person steers until the ship call, and, between two words of the person, up to two rounds of the designer's own, which mend only what needs no taste to judge. No critic but the capability's reviewer steers a change to how a piece, a library or a brand looks, and it steers only what needs no taste to judge: its findings for a person and its notes of taste go to the person, and never choose a change alone. Two things are outside this rule: a change to words, facts or translations that leaves the layout as it is, and drawing the designs a test grades, which never become another piece's, a library's or a brand's. DEC-083 binds the capability's designer alone; this rule binds every session, since project-kit authors the capability and its own pieces are what the review is tested on (project-kit#3478).

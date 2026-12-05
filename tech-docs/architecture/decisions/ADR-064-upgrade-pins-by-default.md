@@ -10,7 +10,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **In plain terms:** a project's pin is its `.pkit/version-pin` file, and the router runs the pkit version the pin names, whatever tool the machine has installed ([ADR-049](ADR-049-per-project-version-pin.md)). Under ADR-049 a project gets a pin only by asking for one with `pkit pin`. Under this record `pkit upgrade` writes it. An upgrade of an un-pinned project ends by pinning it at the version its content just reached. `--no-pin` skips the pin, and the project keeps following the installed tool. So after an upgrade the project's code and content match, with nothing to remember.
 
-A pinned project keeps its version when the installed tool moves, while the router can fetch its pin. That is what makes it safe for `pkit upgrade` to update the shared tool ([ADR-063](ADR-063-upgrade-updates-the-tool.md)), which it does only outside any project and in an un-pinned one. The price is a `uvx` run per command whenever the installed tool and the pin differ. An upgrade never updates the tool for a pinned project, so they differ after every raise, until the tool is updated another way.
+A pinned project keeps its version when the installed tool moves, while the router can fetch its pin, for every command but the permission commands [ADR-095](ADR-095-hook-out-of-reach.md) point 2 serves from the installed release, and its hook runs the copy made from that release. That is what makes it safe for `pkit upgrade` to update the shared tool ([ADR-063](ADR-063-upgrade-updates-the-tool.md)), which it does only outside any project and in an un-pinned one. The price is a `uvx` run per command whenever the installed tool and the pin differ. An upgrade never updates the tool for a pinned project, so they differ after every raise, until the tool is updated another way.
 
 This record partially supersedes ADR-049. It overturns ADR-049's ruling that pinning is opt-in, and the parts of its reasoning that assume an upgrade never installs the tool. The pin file, the router's reading of it, the three gestures, the bypass a raise runs through, and writing the pin last stand as ADR-049 sets them.
 
@@ -34,9 +34,11 @@ In an un-pinned project, `pkit upgrade` writes `.pkit/version-pin` at the versio
 
 The flag skips the pin. The project stays un-pinned and keeps following the installed tool. The opt-out holds for one upgrade only: nothing records it, so the next upgrade without the flag pins the project. `pkit unpin` removes a pin the default wrote (ADR-049 point 3), and it too lasts until the next upgrade without the flag. In a pinned project the flag changes nothing, since the upgrade raises the existing pin either way.
 
+On a move to a release candidate the flag is refused, and `pkit unpin` refuses in a project on a candidate, since a project there always stays pinned (refinement per [ADR-089](ADR-089-release-candidates.md) point 7). An unpinned project at a candidate would meet the candidate's own guard against a candidate nobody asked for.
+
 ### 3. What the default does not reach
 
-`init` and `sync` write no pin (ADR-049 point 2). The methodology's source repository is never pinned. Its upgrade hands over to sync, or refuses under code that is not the checkout's own, before any pin is written ([ADR-059](ADR-059-methodology-source-repository.md)).
+`init` and `sync` write no pin (ADR-049 point 2). An `init` run by a release candidate differs: it refuses unless routing is bypassed, and pins the project it installs at that candidate (refinement per ADR-089 point 7). The methodology's source repository is never pinned. Its upgrade hands over to sync, or refuses under code that is not the checkout's own, before any pin is written ([ADR-059](ADR-059-methodology-source-repository.md)).
 
 ### 4. One raise mechanism, on its own reason
 
@@ -78,7 +80,7 @@ Neither standing nor overturned here: the claim that a second run recovers an in
 
 **Why the version the content reached.** The upgrade has just brought the content to the running tool's version, so a pin at that version names what is there. A pin at the latest release would name content the project does not have, and would need the network.
 
-**Why the default makes the tool update safe.** ADR-044 withholds the install because replacing the shared tool moves every project that follows it. A pinned project runs its pin through the router, whatever tool is installed, while the router can fetch the pin. So when an upgrade replaces the tool (ADR-063), pinned projects keep their versions, and only un-pinned ones move.
+**Why the default makes the tool update safe.** ADR-044 withholds the install because replacing the shared tool moves every project that follows it. A pinned project runs its pin through the router, whatever tool is installed, while the router can fetch the pin. So when an upgrade replaces the tool (ADR-063), pinned projects keep their versions, and only un-pinned ones move, for every command but the permission commands ADR-095 point 2 serves from the installed release, and a pinned project's hook runs the copy made from that release.
 
 **Why one raise mechanism, without ADR-049's premise.** ADR-049 rests the shared mechanism on a symmetry: an upgrade advances a project as far as it can without changing the shared tool. Under ADR-063 an upgrade does change the shared tool, outside any project and in an un-pinned one. The mechanism needs no such premise. Both raises need the target's code, and the bypass is how a run at the pin gets it (ADR-049, "Why the escape is the operator gesture"). That holds whatever the upgrade does to the installed tool.
 

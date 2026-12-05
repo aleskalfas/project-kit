@@ -35,9 +35,16 @@ def problems(data: Any) -> list[str]:
     return files.shape_problems(data, "component")
 
 
-def engine_issues(data: Any) -> list[tuple[str, str, str]]:
-    """What the engine finds in a component when it reads it."""
-    return engine.Component("lab/x", data, engine.Context(FakeEnv(), "en")).issues
+def engine_issues(data: Any, use: str = "lab/x") -> list[tuple[str, str, str]]:
+    """What the engine finds in a component when it reads it as `use`."""
+    return engine.Component(use, data, engine.Context(FakeEnv(), "en")).issues
+
+
+def use_of(path: Path) -> str:
+    """The use the component file at `path` is read as: a component of the foundations as
+    its own, since only the component that declares a token reads it (DEC-035 point 3),
+    and any other as `lab/x`."""
+    return f"foundations/{path.stem}" if path.parent.parent == FOUNDATIONS else "lab/x"
 
 
 def reference() -> dict[str, Any]:
@@ -71,7 +78,7 @@ def test_a_component_takes_the_keys_the_engine_reads() -> None:
 def test_each_kind_of_part_takes_the_keys_the_engine_reads(kind: str) -> None:
     part = DEFS[f"{kind}-part"]
     assert part["additionalProperties"] is False
-    assert set(part["properties"]) == {kind, "when", *engine.PART_KEYS[kind]}
+    assert set(part["properties"]) == {kind, "when", engine.LIES_OVER, *engine.PART_KEYS[kind]}
     required = set(part["required"])
     if kind == "line":
         # A line gives its ends, or connects its component's (DEC-011 point 1).
@@ -100,7 +107,7 @@ def test_each_property_of_words_takes_the_engines_words(prop: str) -> None:
 
 
 def test_a_text_takes_the_engines_facts() -> None:
-    assert DEFS["text"]["properties"]["fact"]["enum"] == list(engine.FACTS)
+    assert DEFS["text"]["properties"]["fact"]["enum"] == list(engine.FACT_WORDS)
     assert DEFS["text"]["oneOf"] == [{"required": ["content"]}, {"required": ["fact"]}]
 
 
@@ -124,7 +131,7 @@ def test_a_part_is_exactly_one_kind_of_the_engines() -> None:
 
 
 def test_the_operators_take_the_engines_settings() -> None:
-    assert set(DEFS["operator"]["properties"]) == {"gap", *engine.OPERATOR_WORDS}
+    assert set(DEFS["operator"]["properties"]) == {"gap", engine.CROSS_SIZE, *engine.OPERATOR_WORDS}
     assert {"row", "column"} == set(engine.OPERATORS)
 
 
@@ -135,7 +142,7 @@ def test_the_operators_take_the_engines_settings() -> None:
 def test_the_shipped_and_fixture_components_hold_the_schema_and_the_engine(path: Path) -> None:
     data = reading.read_yaml(path)
     assert problems(data) == []
-    assert engine_issues(data) == []
+    assert engine_issues(data, use_of(path)) == []
 
 
 @pytest.mark.parametrize(
@@ -248,6 +255,23 @@ def test_the_format_takes_a_switch_and_a_when_by_a_size(path: str, value: Any) -
     assert sized_issues(data) == []
 
 
+BY_AS: list[tuple[str, Any]] = [
+    ("parts.label.x", {"by": ":as", "page": "=pad", "part": "=@space.1"}),
+    ("parts.label.when", {"by": ":as", "page": True, "part": "tags"}),
+]
+
+
+@pytest.mark.parametrize(("path", "value"), BY_AS)
+def test_the_format_takes_a_switch_and_a_when_by_as_which_only_a_drawing_reads(
+    path: str, value: Any
+) -> None:
+    """The schema takes `:as` as it takes a size's marked name, and the engine reads it only
+    in a drawing of a layout, which this component is not (DEC-034 point 7)."""
+    data = changed(path, value)
+    assert problems(data) == []
+    assert [(code, where) for code, where, _ in engine_issues(data)] == [(engine.AS_SWITCH, path)]
+
+
 REFUSED_BY_SIZE: list[tuple[str, str, Any]] = [
     ("a `when` by a size alone", "parts.label.when", {"by": ":device"}),
     (
@@ -315,6 +339,7 @@ def repeat(**more: Any) -> dict[str, Any]:
             {"image": {"role": "picture.logo", "file": "logo.png"}, "width": "=:width"},
         ),
         ("an image of a role that is no path", {"image": {"role": "Logo"}, "width": "=:width"}),
+        ("an order's steps among the families of places", repeat(colour=["blue", ":steps"])),
     ],
     ids=lambda value: value if isinstance(value, str) else "",
 )
@@ -322,6 +347,19 @@ def test_the_schema_refuses_a_part_the_engine_refuses(case: str, part: dict[str,
     data = changed("parts.extra", part)
     assert problems(data) != [], case
     assert engine_issues(data) != [], case
+
+
+@pytest.mark.parametrize(
+    "colour",
+    [["blue", "green"], {"by": "emphasis", "normal": None, "strong": ["blue", "green"]}],
+    ids=["alone", "under a word"],
+)
+def test_a_list_gives_a_family_for_each_place_alone_or_under_a_word(colour: Any) -> None:
+    """A `repeat` part's `colour` may name a family for each place of its list, and may
+    switch such lists on an option of words (DEC-010 point 6)."""
+    data = changed("parts.extra", repeat(colour=colour))
+    assert problems(data) == []
+    assert engine_issues(data) == []
 
 
 @pytest.mark.parametrize(
@@ -355,6 +393,8 @@ def test_a_top_components_layouts_take_one_layout_with_its_slots(
         ("a state of another shape", "states", {"done": "success"}),
         ("a slot of another shape", "layouts", {"f": {"slots": {"text": {"pages": "yes"}}}}),
         ("a colour family that is no name", "colour", "Brand Blue"),
+        ("no family for any place", "parts.extra", repeat(colour=[])),
+        ("a place given no family in a list", "parts.extra", repeat(colour=["blue", None])),
     ],
 )
 def test_format_1_is_stricter_than_the_engine_where_the_engine_reads_nothing(
@@ -547,6 +587,23 @@ def test_a_pattern_declares_a_list_of_ties_and_a_component_takes_ends() -> None:
     switched["options"] = {"shape": ["flat", "bent"]}
     assert problems(switched) == []
     assert engine_issues(switched) == []
+    rounded = arrow(line={"stroke": "line", "marker-end": "arrow", "rx": "=@space.2"})
+    assert problems(rounded) == []
+    assert engine_issues(rounded) == []
+
+
+def test_a_line_of_its_own_ends_takes_no_radius_of_a_connectors_turns() -> None:
+    """Only a connector turns, so the schema and the engine refuse `rx` on a line that gives
+    its own ends, and take the same line without it."""
+    own = dict.fromkeys(("x1", "y1", "x2", "y2"), "=@space.1")
+    standing = arrow(connect=..., line={"stroke": "line"}, **own)
+    assert problems(standing) == []
+    assert engine_issues(standing) == []
+    turning = arrow(connect=..., line={"stroke": "line", "rx": "=@space.2"}, **own)
+    assert problems(turning) != []
+    assert [(code, where) for code, where, _ in engine_issues(turning)] == [
+        ("component-shape", "parts.l.line.rx")
+    ]
 
 
 def test_a_list_of_ties_is_arranged_by_neither_operator_and_any_other_list_by_one() -> None:

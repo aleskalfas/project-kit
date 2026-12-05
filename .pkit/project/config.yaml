@@ -34,9 +34,12 @@ process:
 # rules, `.pkit/rules/project.md`, kept as a plain file (COR-069 point 3):
 # `pkit validate` fails the file past it. Lowered by the trim (#2261) to the
 # trimmed file's 290 words with room for about 50 more (COR-069 point 4); a
-# growth past it is a raise a person authorises.
+# growth past it is a raise a person authorises. Raised by the maintainer to
+# 600 for rule 5 (#3249), then lowered to the file's 490 words with room for
+# about 50 more once rule 5 said only what project-kit adds to the
+# visual-communication capability's one round (#3478).
 rule-sets:
-  plain-file-budget: 340
+  plain-file-budget: 540
 
 # `friction` — anchors and friction (COR-050 point 14). `enforcing` from the
 # day the check exists (ADR-055 point 5).
@@ -83,6 +86,7 @@ friction:
     - {path: .pkit/capabilities/project-management/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/software-analysis/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/software-engineering/README.md, type: living-docs:page}
+    - {path: .pkit/capabilities/software-engineering-python/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/visual-communication/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/visual-communication/files.md, type: living-docs:page}
     - {path: .pkit/capabilities/visual-communication/components.md, type: living-docs:page}
@@ -152,6 +156,7 @@ friction:
     - .pkit/capabilities/evidence/skills/**
     - .pkit/capabilities/software-engineering/agents/**
     - .pkit/capabilities/software-engineering/decisions/**
+    - .pkit/capabilities/software-engineering/good-practice.md
     - .pkit/capabilities/software-engineering/review-contributions.yaml
     - .pkit/capabilities/software-engineering/schemas/**
     - .pkit/capabilities/software-engineering/scripts/**
@@ -160,6 +165,8 @@ friction:
     - .pkit/adapters/claude-code/*.sh
     - .pkit/adapters/claude-code/harness-support.yaml
     - .pkit/adapters/claude-code/permission-enforcement.yaml
+    - .pkit/adapters/claude-code/session.yaml
+    - .pkit/adapters/claude-code/tool-access.json
     - .pkit/adapters/claude-code/settings/**
   # Left out of anchoring and of the measures (COR-050 point 7).
   exclude:

@@ -93,9 +93,15 @@ never a contributor's machine.
 - **Which run:** each slice's times come from that slice's own runner, and one
   runner can take half as long again as another. So a run whose runners differ
   bakes that difference into the cut, and the slices of later runs end further
-  apart. The command says how far apart the run's runners were. It reads that from
-  the test time each slice summed, since the cut gave the slices equal shares. Over
-  a tenth apart, run `git restore tests/test_times.json` and name another run. By
+  apart. The command says how far apart the run's runners were. It compares each
+  slice's tests with the same tests in up to ten other full runs on `main` that
+  kept their times: a slice's pace is the time its tests took over the median time
+  each took in those runs, and the runners are as far apart as the slowest pace
+  passes the fastest. A slice's summed time cannot tell it, since the table the run
+  was cut by may have given the slices unequal shares (#3690). Over a tenth apart,
+  run `git restore tests/test_times.json` and name another run. Where the command
+  cannot tell, as when no other run kept its times, restore the table too, and
+  refresh it from a run the command can tell for once there is one. By
   #2677's estimate, tables from runs 3%, 15% and 39% apart leave the slices 27, 69
   and 172 s apart on equal runners.
 
@@ -301,6 +307,23 @@ fixture, `outside_any_run`, clears `PKIT_COMMAND_DEADLINE`,
 runner runs behaves as one started from a terminal. A test that needs a run
 inside a run starts one for real, through `run_command` (the lifecycle README,
 "A run inside a run").
+
+Every test runs where GitHub names no account: an autouse fixture,
+`no_account_from_github`, puts first on PATH a `gh` that answers `gh api user`
+and `gh api users/<login>` with none, and hands every other call to the real
+`gh`. It also clears `PM_INVOKER_LOGIN`, and forgets every module's answers, as
+a new process holds none. project-management reads the account the credential
+acts as from the backbone's reading, `pkit account read`, and compares accounts
+through `pkit account compare` ([pkit:ADR-094]). Each test answers those calls
+in its own process, with the backbone's own code, wherever a capability's
+`_lib.backbone` is imported (`in_process.answer_accounts_everywhere`, set up at
+the session's start): the reading asks the `gh` first on PATH, so no test reads
+the account the developer's `gh` is signed in as. A test that sets
+`PM_INVOKER_LOGIN` names the person the agent works for, never the acting
+account (project-management DEC-076). A test that needs GitHub to answer asks
+`service_answers(login, type)`. A fake `gh` of a test's own that answers the
+reading's request, `gh api user --jq` with the login, type and id, answers them
+tab-separated, such as `octocat\tUser\t1`.
 
 ### Built once, copied for each test
 

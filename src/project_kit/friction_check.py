@@ -185,6 +185,20 @@ every deferral put back is flagged `put_back`, whether it covers or not. It
 is the list the person authorising a merge is shown: derived from the
 answer files, never composed. Each answer names the file it is in.
 
+**What it lists of marks** (point 1; COR-067 point 1; `_listed_marks`): the
+marks the reviewer of marks works from, failing nothing. Of each artefact that
+counts for marks at both the base and head — in a place and under no excluded
+path — each mark the change adds, removes or changes, a mark changing where it
+names another set of anchors under its point; a change to what those anchors
+stand on changes no mark. Each mark of an artefact that counts for marks at
+head alone, as added, and of one that counts at the base alone, as removed, so
+an artefact brings all its marks where the change adds it, moves it into a
+place or lets it back in. An artefact the change moves while it counts at both
+is the one artefact the pairing follows. And the other marks of each artefact
+that counts at head and that the change asks an answer of, or whose content it
+changes, as unchanged. Each mark at head carries the one judgement's reasons it
+fails, where it does (`friction_marks`).
+
 **Modes** (point 12): `warning` reports and exits 0; `enforcing` exits 1 on
 friction, dead anchors, unresolved kinds, a resolver's missing answer, bumps,
 targets not revisited and answer files written against COR-062
@@ -219,6 +233,7 @@ The check writes nothing (point 13).
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import functools
 import heapq
@@ -314,6 +329,7 @@ from project_kit.friction_history import (
     read_history,
     shallow_commits,
 )
+from project_kit.friction_marks import counts_for_marks, judge_marks
 from project_kit.project_config import project_config_path
 from project_kit.record_points import (
     AnchoredPoint,
@@ -596,6 +612,60 @@ class WrittenAnswer:
         return document
 
 
+class MarkChange(Enum):
+    """How a mark the change check lists stands across the change (COR-050 point 1). The
+    values are the `change` field of an entry of the JSON output's `marks`."""
+
+    ADDED = "added"
+    REMOVED = "removed"
+    CHANGED = "changed"  # the same point, another set of anchors
+    # Neither, listed because its artefact owes an answer in the change, or the change
+    # alters its content.
+    UNCHANGED = "unchanged"
+
+
+def _mark_anchors_json(
+    anchors: Mapping[str, tuple[str, ...]] | None,
+) -> dict[str, list[str]] | None:
+    return None if anchors is None else {kind: list(values) for kind, values in anchors.items()}
+
+
+@dataclass(frozen=True)
+class ListedMark:
+    """One mark the change check lists for the reviewer of marks (COR-050 point 1, COR-067
+    point 1; `_listed_marks`).
+
+    - `artefact`, `location`: its artefact's, at head, or at the base for a mark
+      removed with its artefact or from under an excluded path.
+    - `point`: its key, the point it marks, as written.
+    - `change`: how it stands across the change (`MarkChange`).
+    - `anchors`: what it names at head, by kind; `before`, what it named at the
+      base. Each is `None` where the mark is not there, or names nothing that
+      reads in the layout of `anchors`.
+    - `fails`: at head, why the one judgement of a mark fails it, where it does
+      (`friction_marks.judge_marks`); empty for a mark that holds, or is removed.
+    """
+
+    artefact: str
+    location: str
+    point: str
+    change: MarkChange
+    anchors: Mapping[str, tuple[str, ...]] | None = None
+    before: Mapping[str, tuple[str, ...]] | None = None
+    fails: tuple[str, ...] = ()
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "artefact": self.artefact,
+            "location": self.location,
+            "point": self.point,
+            "change": self.change.value,
+            "anchors": _mark_anchors_json(self.anchors),
+            "before": _mark_anchors_json(self.before),
+            "fails": list(self.fails),
+        }
+
+
 @dataclass(frozen=True)
 class ApartAtTip:
     """An artefact the change revalidates in an answer file, and each live revalidation on
@@ -689,6 +759,8 @@ class ChangeCheck:
     # Per artefact the change revalidates in an answer file, the live revalidations on the
     # base's tip its answer did not read (COR-062 point 7): reported, never failed.
     apart_at_tip: tuple[ApartAtTip, ...] = ()
+    # The marks listed for the reviewer of marks (COR-050 point 1): reported, never failed.
+    marks: tuple[ListedMark, ...] = ()
 
     def count(self, kind: FindingKind) -> int:
         return sum(1 for f in self.findings if f.kind is kind)
@@ -1993,7 +2065,7 @@ class _Behind:
         exclusions that do not read there are read as head's."""
         found = self._states.get(sha)
         if found is None:
-            tree = CommitTree(self._root, sha)
+            tree = CommitTree(self._root, sha, self.blobs)
             side = Side(self._root, tree, discover_artefacts(self._root, tree=tree))
             if side.settings.exclude_unreadable is not None:
                 side = side.read_under(self._head.settings)
@@ -3679,8 +3751,23 @@ def run_change_check(
     while dormant, where there is nothing to compare and a missing base is
     only left out of the report.
     """
+    with contextlib.ExitStack() as trees:
+        return _change_check(target_root, base_ref, registry, resolved, named, trees)
+
+
+def _change_check(
+    target_root: Path,
+    base_ref: str | None,
+    registry: Mapping[str, ResolverCommand] | None,
+    resolved: default_branch.Base | None,
+    named: HeadState | None,
+    trees: contextlib.ExitStack,
+) -> ChangeCheck:
+    """`run_change_check`, each tree it reads at a commit left to `trees` to close."""
     head_tree: RepositoryTree = (
-        WorkingTree(target_root) if named is None else CommitTree(target_root, named.commit)
+        WorkingTree(target_root)
+        if named is None
+        else trees.enter_context(CommitTree(target_root, named.commit))
     )
     head_discovery = discover_artefacts(target_root, tree=head_tree)
     settings = head_discovery.settings
@@ -3710,7 +3797,7 @@ def run_change_check(
     answer_files.refuse_unmoved(head_discovery.artefacts, held)  # COR-062 point 11
     base_state = resolve_base(target_root, base_ref, resolved=resolved, head=named)
     diff = read_diff(target_root, base_state.commit, named)
-    base_tree = CommitTree(target_root, base_state.commit)
+    base_tree = trees.enter_context(CommitTree(target_root, base_state.commit))
     base = Side(target_root, base_tree, discover_artefacts(target_root, tree=base_tree))
     if named is None:
         kinds = AnchorKinds(
@@ -3755,7 +3842,9 @@ def run_change_check(
                 location=_config_path(target_root),
             )
         )
-    counterparts = pair_artefacts(base.discovery, head.discovery, diff).counterparts
+    pairing = pair_artefacts(base.discovery, head.discovery, diff)
+    counterparts = pairing.counterparts
+    asked: set[int] = set()  # the head artefacts the change asks an answer of
     answers: list[WrittenAnswer] = []
     moved_out: list[WrittenAnswer] = []
     apart: list[ApartAtTip] = []
@@ -3781,6 +3870,8 @@ def run_change_check(
                     reading,
                 )
                 findings.extend(found)
+                if questions:
+                    asked.add(index)
                 listed, carried = _written_file_answers(
                     artefact, before, questions, judgement, reading, links
                 )
@@ -3820,7 +3911,75 @@ def run_change_check(
         carrying=counts.carrying,
         moved=tuple(moved_out),
         apart_at_tip=tuple(apart),
+        marks=_listed_marks(pairing, asked, head),
     )
+
+
+def _listed_marks(pairing: Pairing, asked: Collection[int], head: Side) -> tuple[ListedMark, ...]:
+    """The marks the change check lists for the reviewer of marks (COR-050 point 1, COR-067
+    point 1), in head's walk order, then the base's for an artefact no head artefact pairs
+    with; within an artefact, its marks in written order at head, then those removed in
+    written order at the base.
+
+    - **An artefact that counts for marks at both states** (`counts_for_marks`):
+      each mark the change adds, removes, or changes to name another set of
+      anchors under its point. What those anchors stand on is not read. Where
+      the change asks the artefact an answer (`asked`, by head's walk index) or
+      alters its content (`content_differs`), its other marks too, unchanged.
+    - **One that counts at head alone:** each mark, added. **At the base alone:**
+      each mark, removed. So a pairing across a move lists only what the move
+      changes, while one into a place, or out from under an excluded path, brings
+      every mark.
+
+    A mark at head carries why the one judgement fails it, where it does.
+    """
+    listed: list[ListedMark] = []
+    for index, artefact in enumerate(pairing.head):
+        now = counts_for_marks(artefact)
+        before = pairing.counterparts.get(index)
+        if before is not None and not counts_for_marks(before):
+            before = None
+        if not now and before is None:
+            continue
+        judged = {m.key: m for m in judge_marks(artefact, head.record_named)} if now else {}
+        earlier = {} if before is None else {m.key: m for m in before.marks}
+        owed = now and before is not None and (index in asked or content_differs(artefact, before))
+        for key, mark in judged.items():
+            was = earlier.get(key)
+            if was is None:
+                change = MarkChange.ADDED
+            elif was.anchors != mark.anchors:
+                change = MarkChange.CHANGED
+            elif owed:
+                change = MarkChange.UNCHANGED
+            else:
+                continue
+            listed.append(
+                ListedMark(
+                    artefact.id,
+                    artefact.location,
+                    key,
+                    change,
+                    mark.anchors,
+                    None if was is None else was.anchors,
+                    mark.fails,
+                )
+            )
+        where = artefact if now or before is None else before
+        listed.extend(
+            ListedMark(where.id, where.location, key, MarkChange.REMOVED, before=was.anchors)
+            for key, was in earlier.items()
+            if key not in judged
+        )
+    paired = {id(before) for before in pairing.counterparts.values()}
+    for before in pairing.base:
+        if id(before) in paired or not counts_for_marks(before):
+            continue
+        listed.extend(
+            ListedMark(before.id, before.location, m.key, MarkChange.REMOVED, before=m.anchors)
+            for m in before.marks
+        )
+    return tuple(listed)
 
 
 def _apart_findings(apart: ApartAtTip) -> list[Finding]:
@@ -3878,9 +4037,11 @@ def _outdated_message(base: BaseState, head: HeadState) -> str:
 
 # --- output --------------------------------------------------------------------------
 
-#: The version of the document `render_json` returns. A change a reader could break
-#: against — a key removed, renamed or given another meaning — raises it; a key added
-#: does not. A document without it comes from a backbone that predates it: version 1.
+#: The version of the document `render_json` returns. It rises only when one of the
+#: document's own keys, or a value of one of its sets, goes, a break the changeset
+#: declares at `major`; never for a key or a value added. No key or value comes to
+#: mean anything else, in place or by coming back (ADR-097 points 4 and 5). A
+#: document without it comes from a backbone that predates it: version 1.
 CHANGE_SCHEMA_VERSION = 1
 
 
@@ -3947,6 +4108,7 @@ def render_json(result: ChangeCheck) -> str:
         "answers": [answer.as_json() for answer in result.answers],
         "moved": [answer.as_json() for answer in result.moved],
         "answered_apart_at_tip": [apart.as_json() for apart in result.apart_at_tip],
+        "marks": [mark.as_json() for mark in result.marks],
         "unreadable": list(result.unreadable),
         "history": (
             None if result.shallow is None else {"shallow": result.shallow, "cut": list(result.cut)}
@@ -4020,8 +4182,9 @@ _MODE_GLOSS = {
 
 def render_human(result: ChangeCheck) -> str:
     """The read view: header, findings grouped by artefact upstream first, result, legend,
-    and last the answers the change wrote, word for word — what the repository wrote shown
-    with any character a terminal would act on escaped (`printable`)."""
+    then the answers the change wrote, word for word, and last the marks it lists for the
+    reviewer of marks — what the repository wrote shown with any character a terminal
+    would act on escaped (`printable`)."""
     title = cli_render.style("title", "Friction change check")
     if result.dormant:
         return "\n".join([f"{title} — dormant", "", *_dormant_lines(result)]) + "\n"
@@ -4070,6 +4233,7 @@ def render_human(result: ChangeCheck) -> str:
             "  pkit validate                the blocks, deferrals and cycles themselves",
             "",
             *_answers_lines(result),
+            *_marks_lines(result),
         ]
     )
     return "\n".join(lines) + "\n"
@@ -4139,6 +4303,53 @@ def _answers_lines(result: ChangeCheck) -> list[str]:
             f"(`unreadable` above)"
         )
     return lines
+
+
+#: What the heading of the marks says once: each says the document carries a point out.
+MARKS_QUESTION = (
+    "each says the document carries out a point of a decision record, through what it names; "
+    "check that it holds"
+)
+
+#: How each change of a mark reads in the human view.
+_MARK_CHANGE_WORDS = {
+    MarkChange.ADDED: "added",
+    MarkChange.REMOVED: "removed, so the point is no longer said to be carried out here",
+    MarkChange.CHANGED: "changed",
+    MarkChange.UNCHANGED: "unchanged, on a document this change asks or edits",
+}
+
+
+def _marks_lines(result: ChangeCheck) -> list[str]:
+    """The marks listed for the reviewer of marks (COR-050 point 1): one line each, its
+    document, the point, how it changed and what it names, then why it fails, if it
+    does. Nothing where the change lists none."""
+    if not result.marks:
+        return []
+    lines = [
+        "",
+        cli_render.style("heading", "Marks in this change")
+        + cli_render.style("muted", f" — {MARKS_QUESTION}"),
+    ]
+    for mark in result.marks:
+        named = mark.before if mark.change is MarkChange.REMOVED else mark.anchors
+        through = _mark_through(named)
+        lines.append(
+            printable(
+                f"  {mark.location} marks {mark.point}: {_MARK_CHANGE_WORDS[mark.change]}{through}"
+            )
+        )
+        lines.extend(printable(f"    (fails: {why})") for why in mark.fails)
+    return lines
+
+
+def _mark_through(anchors: Mapping[str, tuple[str, ...]] | None) -> str:
+    """What a mark names, as its line says it: `, through src/cache.py`, `, through its own
+    text` for `{}`, nothing where its value does not read."""
+    if anchors is None:
+        return ""
+    values = [_anchor_named(Anchor(kind, v)) for kind, vs in anchors.items() for v in vs]
+    return f", through {_and(values)}" if values else ", through its own text"
 
 
 def _anchor_named(anchor: Anchor) -> str:

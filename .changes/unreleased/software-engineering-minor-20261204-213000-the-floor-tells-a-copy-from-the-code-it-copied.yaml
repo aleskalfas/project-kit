@@ -1,0 +1,20 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The floor's check tells a copy from the code it copied (DEC-012). A bundle
+  may report each block of code alike other code as a copy finding, a finding
+  with a `copy` object naming the block's lines of code, the stretches alike
+  it and whether an exception excepts it. The check counts no copy finding:
+  it gives each block its standing from where its lines came at the base, so
+  a change fails on the copy it wrote, or an old copy it lengthened, and
+  never on the code it copied, which the new copy's message names. For a
+  capability's bundle that names a formatter, the companion schema adds two
+  requests, the input's `ask`: `formatted`, the base's touched files as the
+  formatter writes them, and `copies`, its copy findings alone, which the
+  check makes only where the head's answer holds a copy finding, so an old
+  copy the change reformats stays held. An excepted copy must have its form
+  listed under `exceptions` in the head's answer, which the check reports
+  with its reason. The point's version stays 1, as a bundle that reports no
+  copy finding reads and answers as before.

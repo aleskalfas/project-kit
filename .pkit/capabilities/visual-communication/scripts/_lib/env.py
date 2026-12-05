@@ -2,9 +2,9 @@
 
 The engine (`formula`, `layout`, `text`, `scene`) knows nothing of the working folder,
 pieces, the library list or the configuration. It reads every component, role, colour
-family, concept, font, produced picture, picture file and picture role through an `Env`,
-which the pipeline builds from the project's files, and which the engine's tests stand in
-for with an in-memory one.
+family, an order's roles, concept, concept's sign, font, produced picture, picture file and
+picture role through an `Env`, which the pipeline builds from the project's files, and
+which the engine's tests stand in for with an in-memory one.
 """
 
 from __future__ import annotations
@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
+from _lib.places import Place
 
 
 class MissingFont(Exception):
@@ -60,16 +62,37 @@ class UnknownConcept(KeyError):
 class UnvaluedRole(KeyError):
     """A library's own role that has no value under the brand: its chain of defaults reaches
     none, and the brand gives it none (DEC-008 point 1). `library` names the library whose
-    role it is, and `named` says whether the brand, or a brand it builds on, names that
-    library (point 4). Where one does, it owes the role a value, and that is its finding.
-    Where none does, neither the brand nor the library alone is at fault, so a part that
-    reads the role is found at the lock that combines them (point 9)."""
+    role it is, and `of_brand` says whether that library is a brand, whose own component's
+    token the role is (DEC-044 point 1). `reached` says whether the brand, or a brand it
+    builds on, reaches that library's roles: names it, is it, or has it along its chain
+    (DEC-008 point 4). Where one does, what leaves the role with no value is that brand's
+    finding, or the library's. Where none does, neither the brand nor the library alone is
+    at fault, so a part that reads the role is found at the lock that combines them (DEC-008
+    point 9, DEC-044 point 4)."""
 
-    def __init__(self, role: str, library: str, *, named: bool) -> None:
+    def __init__(self, role: str, library: str, *, reached: bool, of_brand: bool = False) -> None:
         super().__init__(role)
         self.role = role
         self.library = library
-        self.named = named
+        self.reached = reached
+        self.of_brand = of_brand
+
+
+class OrderRoles(Protocol):
+    """An order's roles as the foundations declare them (DEC-032 point 1): the role of its
+    first end, of its last end, and of the text on every step."""
+
+    @property
+    def first(self) -> str: ...
+
+    @property
+    def last(self) -> str: ...
+
+    @property
+    def text(self) -> str: ...
+
+    @property
+    def roles(self) -> tuple[str, str, str]: ...
 
 
 @dataclass(frozen=True)
@@ -136,6 +159,13 @@ class Env(Protocol):
         (DEC-004 point 10). Raises `KeyError` where they declare no such family."""
         ...
 
+    def order(self) -> OrderRoles | None:
+        """An order's roles, which the foundations declare as data: the engine reads an
+        order's ends from them, never from a role's name (DEC-032 point 1). None where the
+        foundations declare none, as every version before them does, so a place takes no
+        step (DEC-032 point 3)."""
+        ...
+
     def concept(self, name: str) -> str | None:
         """The colour family a concept maps to, by its name read with its notation's,
         `<notation>/<concept>` (DEC-004 point 10); None where its notation, or the concept
@@ -144,6 +174,18 @@ class Env(Protocol):
         concept."""
         ...
 
+    def sign(self, name: str) -> Outline | None:
+        """The sign of a concept, by its name as `concept` reads it: its icon, or else its
+        shape (DEC-036 point 1); None where it maps neither, or its notation, or the concept
+        in it, cannot be read. Raises `UnknownConcept` as `concept` does."""
+        ...
+
     def library_version(self, library: str) -> str:
         """The version of a library the piece's lock names, for traces and findings."""
+        ...
+
+    def library_place(self, library: str) -> Place | None:
+        """The place the version of a library the piece's lock names lies at, by which a
+        message names it beside its name (DEC-084 point 4); None where it lies at none, or
+        no message names one."""
         ...

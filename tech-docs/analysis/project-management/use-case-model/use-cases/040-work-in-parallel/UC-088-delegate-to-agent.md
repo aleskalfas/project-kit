@@ -18,6 +18,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/start-work.py
         - .pkit/capabilities/project-management/scripts/review-work.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_identity.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/change_waits.py
       record:
         - project-management:DEC-029
         - project-management:DEC-035#3
@@ -26,6 +28,8 @@ pkit:
         - project-management:DEC-059#4
         - project-management:DEC-059#6
         - project-management:DEC-059#7
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
         - COR-013
         - COR-017
         - COR-024
@@ -67,7 +71,9 @@ pkit:
 
 **Variants:**
 
-- **3a.** The lead's session dies while the helper agent works, and the helper agent's session ends with the lead's session. A new session of the lead takes up the [Task](../../../glossary.md#term-task--task), as `UC-086` describes, and finds on the Task's branch what the helper agent pushed.
+- **1a.** The [checks of waits](../../../glossary.md#term-checks-of-waits--checks-of-waits) are on, and a [wait](../../../glossary.md#term-wait--wait) of the [Task](../../../glossary.md#term-task--task)'s own or of an ancestor's is open, or the Task declares none. `start-work` refuses and writes nothing, as `UC-061` variant 6n describes. The lead delegates the Task once its waits have landed ([DEC-085 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)).
+- **3a.** The lead's session dies while the helper agent works, and the helper agent's session ends with the lead's session. A new session of the lead takes up the Task, as `UC-086` describes, and finds on the Task's branch what the helper agent pushed.
+- **6a.** The checks of waits are on, and the helper agent's work rests on another [issue](../../../glossary.md#term-issue--issue)'s work that has not landed. No wait of the Task names that issue, so `review-work` refuses before it opens the [pull request](../../../../core/glossary.md#term-pull-request--pull-request), as `UC-061` variant 7c describes. Where the [change](../../../../core/glossary.md#term-change--change) into the [default branch](../../../../core/glossary.md#term-default-branch--default-branch) cites a record of the [project](../../../../core/glossary.md#term-project--project)'s own that branch lacks, no wait clears the refusal. Otherwise the lead records each wait the refusal names, then opens the pull request, which merges once that work has landed ([DEC-085 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 
 **Postconditions:** The [Task](../../../glossary.md#term-task--task)'s work is on the Task's branch, and the lead's [instance](../../../glossary.md#term-instance--instance) still owns the Task. The Task is in Review, with its [pull request](../../../../core/glossary.md#term-pull-request--pull-request) open, as step 6 leaves it.
 

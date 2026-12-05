@@ -1,6 +1,7 @@
 """The HTML renderer: a scene drawn as one page file for each language and each key over the
 size axes, holding the modes a reader's signal names, each page real HTML text over SVG
-shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-005 points 4, 5, 9 and 10).
+shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-031 points 1 to 4, DEC-026
+points 1 to 6, DEC-039 points 1 to 4, DEC-005 points 4, 5, 9 and 10).
 
 - **What it draws** is its declaration (`html_declaration.py`): every primitive the SVG
   renderer draws. It draws only what it declares, so the losses the capability reads from
@@ -16,7 +17,10 @@ shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-005 points 4, 5
   reads the writer's output for. A span's colour and a shape's fill and stroke read the same
   property, so an arrowhead lies once for each role, and a colour's alpha lies in its value.
   A role with no colour in one key takes `transparent` there, so it draws nothing, and that
-  key reports the loss. A role with no colour in any key is written as no role is.
+  key reports the loss. A role with no colour in any key is written as no role is. A step of
+  an order the file paints takes a custom property of its own, `--_step-<n>`, numbered in
+  the order the file first paints it, a name no role's spelling can take, and its value in
+  each key is the one that comes with the scene among that key's colours (DEC-032 point 5).
 - **The reader's system picks a mode** (DEC-023 point 4). The plain rule holds the first
   key's values. Each other key's lie in a rule under the signals that part it from the first,
   after every rule of fewer, so a reader's signals always meet one key. The file holds no
@@ -25,7 +29,27 @@ shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-005 points 4, 5
   no ground lies on the browser's ground for that mode (DEC-023 point 7).
 - **Under forced colours** one rule gives each line, stroke and arrowhead the reader's text
   colour, and each fill opaque in every key the reader's background colour, with an edge
-  where it has no stroke of its own, as the declaration names (DEC-023 point 7).
+  where it has no stroke of its own, as the declaration names (DEC-023 point 7). That edge
+  lies inside the fill (DEC-039 point 4). A box or an ellipse takes the text colour, and
+  over it the same shape inset by the edge's width, marked `data-inset`, in the background
+  colour; one no thicker than twice the edge's width takes no inset shape, so it is drawn
+  solid. A path takes its edge twice as wide, clipped to its own shape, so only its inner
+  half shows: its geometry lies once in the file, as a definition that a `use` draws, and
+  the clip holds a second `use` of it, its `clip-rule` the shape's `fill-rule`. The `use`
+  is marked `data-clip` with the clip's number, which a rule under forced colours alone
+  clips by. A run's sign is clipped so too. Outside forced colours the inset shape is
+  hidden and no clip applies, so the layers draw as the SVG renderer draws them.
+- **A line's ground** under forced colours (DEC-039 points 1 to 3). Each line takes no
+  backplate, its spans the reader's colours, and lies on a ground the file draws in the
+  reader's background colour, an element of its own marked `data-ground` with its text's
+  trace id, which takes no pointer. The grounds of a run of texts, texts that follow one
+  another among the page's leaves with no layer between them, all lie before the run's
+  first text, so beneath all of its lines. A ground covers its line from its start to its
+  end, as the engine measured it, widened at each end by the declared margin, and from the
+  highest ascent to the lowest descent of its runs' faces, read from the committed font
+  files as the engine reads them, and each sign's square on the line. A run's ground lies
+  in its line's ground there, so its span draws none of its own. Outside forced colours a
+  ground draws nothing.
 - **A picture** draws as the first key shows it, embedded whole as the canvas embeds it, a
   PNG or a JPEG with the colour profile it carries. Each other key that shows another
   picture, such as another variant of a produced output, reports a loss (DEC-023 point 8).
@@ -42,13 +66,58 @@ shapes (visual-communication DEC-020 points 1 to 4, DEC-023, DEC-005 points 4, 5
   font's metrics place nothing. Each span follows the one before it, at the browser's own
   widths. A line's own font size and every line height are 0, so only the strut holds the
   line up.
-- **Lengths** on a page are shares of its width (`cqw`), so a page scales with no script.
-  A share is written to more places than a length of px is, since 1/100 of it is over
-  1/10 px on a wide page.
+- **A run's sign and ground** (DEC-036 points 3 and 4) lie in the run's span, so they keep
+  to it at the browser's widths (DEC-020 point 2). The ground is drawn by the span's
+  `::before`, over the span's box in its role, with the room the engine gave it as padding
+  where the ground starts and ends, and its corners rounded there. Each text is a stacking
+  context of its own and the ground lies beneath its lines, so no run's ground covers a line
+  of its own text above it (DEC-039 point 3). Its height is the browser's, the span's font's
+  ascent and descent. The sign is an inline `svg` before the span's text, as wide as the run's font
+  size, raised as the engine placed it, with the gap as its margin, its outline in the
+  run's paint. A reader's tools pass over it. The strut rises as high as a sign does.
+  Under forced colours a sign takes the rules a shape's fill takes, and the run's ground
+  lies in its line's ground (DEC-039 point 3).
+- **Lengths** on a page are shares of its width, so a page scales with no script. A share is
+  written in `cqw`, but for a box laid on the page, a text's frame or a line's ground, and
+  for a line's strut. Those are percentages of the width of the box they lie in: the page's
+  for a frame and a ground, and the line's for its strut. A left and a width are `left` and
+  `width`, a top is a top margin under `top:0`, and a height a top padding, since CSS takes
+  a margin's and a padding's percentage of that width too. In Firefox's print a length in
+  `cqw` there takes the paper area's width at a scale of 1 for the page's width, so a text
+  left its shapes on a page that printed narrower or wider than that (DEC-026 point 2,
+  project-kit#3012). A strut whose line has no width keeps `cqw`. A run's font size keeps
+  it too, since no other unit of CSS takes a font's size from a box's width, and so does its
+  sign's size, which keeps to the run's: so in Firefox's print a run is laid out at the size
+  the paper area gives, and painted at the page's. A share is written to more places than a
+  length of px is, since 1/100 of it is over 1/10 px on a wide page.
 - **The file** holds all it needs: each face once, subset to every character the file draws
   in it, each arrowhead once for its role, and every picture. It asks for nothing. Its
   head declares its encoding, its language and its viewport. Its pages follow each other
-  down the document with the gap the declaration names, and it sets no colour around them.
+  down the document, and in print down the sheets, with the gap the declaration names, and
+  it sets no colour value around them.
+- **Fixed pages** (DEC-031 points 1 to 4). Where the scene's root says its pages are fixed
+  pages, as a deck's slides are, the file shows each inside a keyline, on a backdrop that
+  fills the window around and between them, as the declaration's `pages.fixed` names them.
+  Each is a mix of the browser's text colour into its ground colour, so it follows the
+  scheme the file names, and a browser that cannot mix keeps the text colour for the
+  keyline and the ground for the backdrop. The keyline is an outline, so it takes no room
+  and keeps its width in px as a page shrinks. Inside it each page lies on the browser's
+  ground. The backdrop shows at the gutter on every side, which narrows with the window, and
+  a page shrinks with the room the gutter leaves it. Under more contrast the keyline takes
+  the text colour, and under forced colours the backdrop and each page take the reader's
+  background colour, and the keyline their text colour. These rules are for a screen alone.
+  In print the keyline is the page's border instead, in the same colours, and the page's
+  window is the sheet's area less the keyline on each side. Only the sheet gains these
+  rules, and no element changes. A file of other pages holds none of them.
+- **Print** (DEC-026 points 1 to 5). Every file asks the browser to keep each page whole on
+  one sheet, so a page that does not fit the rest of a sheet moves to the next, and one
+  taller than a sheet runs on. Each page lies on the browser's ground, and the file asks the
+  browser to print it in its own colours, never adjusted for paper. The document around
+  the pages takes no such rule, so the sheet around them prints as the reader's setting for
+  backgrounds says. The sheet's area is the window, so a page shrinks with it as with a
+  narrow window. The file holds no page rule, and no rule on where a page that runs on
+  breaks, so the reader picks the sheet and the browser the break. The screen's rules hold
+  nothing of print, and these nothing of the screen.
 - **The text of the file** is HTML and well-formed XML alike. Whatever a brand or a piece
   names is escaped, so it can neither end the style element nor start another element.
 
@@ -66,6 +135,9 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from fontTools.ttLib import TTFont
+
+from _lib import colour_steps
 from _lib.canvas import (
     ANCHORED,
     ENDS,
@@ -73,6 +145,7 @@ from _lib.canvas import (
     Canvas,
     Spans,
     attribute_text,
+    box_frame,
     colour_text,
     find,
     font_families,
@@ -80,6 +153,7 @@ from _lib.canvas import (
     shows,
     unshown,
 )
+from _lib.env import UnreadableFont
 from _lib.plugins import seam
 from _lib.plugins.css import name_of
 from _lib.plugins.html_declaration import DECLARATION, MARKS
@@ -103,7 +177,32 @@ SCHEMES = "prefers-color-scheme"
 #: The paint of a role with no colour in one key: it draws nothing there.
 NOTHING = "transparent"
 
-#: The rules every page file holds, after its faces. None sets a colour or clips anything.
+#: The start of the custom property of a step of an order the file paints, which its number
+#: ends (DEC-023 point 3).
+STEP = "--_step-"
+
+#: The browser's own colours, CSS's system colours: its text colour and its ground colour. A
+#: fixed page's keyline and backdrop mix them (DEC-031 point 3).
+TEXT_COLOUR = "CanvasText"
+GROUND_COLOUR = "Canvas"
+
+#: The attribute that marks the inset shape over an opaque fill, and the `use` a clip takes
+#: under forced colours, with the clip's number (DEC-039 point 4).
+INSET = "data-inset"
+CLIP = "data-clip"
+
+#: The custom property that holds a run's ground on its span. The span's own `::before` draws
+#: it, beneath all the lines of its text (DEC-039 point 3).
+RUN_GROUND = "--_ground"
+
+#: The ids of a clipped shape's geometry and of its clip, each ended by the clip's number.
+SHAPE_ID = "pkit-shape-"
+CLIP_ID = "pkit-clip-"
+
+#: The rules every page file holds, after its faces. None sets a colour or clips anything: a
+#: line's ground and the inset shape draw nothing outside forced colours (DEC-039). A text's
+#: frame and a line's ground lie from the page's top, which their top margin moves them down
+#: from.
 SHEET = "".join(
     (
         "body{margin:0}",
@@ -111,12 +210,109 @@ SHEET = "".join(
         f"[{MARKS['page']}]+[{MARKS['page']}]{{margin-top:{DECLARATION['pages']['gap']}px}}",
         f"[{MARKS['layer']}]{{position:absolute;left:0;top:0;width:100%;height:100%;"
         "pointer-events:none}",
-        f"[{MARKS['text']}]{{position:absolute}}",
+        f"[{MARKS['text']}]{{position:absolute;top:0;isolation:isolate}}",
         f"[{MARKS['line']}]{{position:absolute;left:0;width:100%;font-size:0;line-height:0;"
         "white-space:pre}",
         f"[{MARKS['strut']}]{{display:inline-block;width:0}}",
+        f"[{MARKS['span']}]{{position:relative}}",
+        f"[{MARKS['span']}]::before{{content:'';position:absolute;inset:0;z-index:-1;"
+        f"border-radius:inherit;background:var({RUN_GROUND})}}",
+        f"[{MARKS['ground']}]{{position:absolute;top:0;display:none;pointer-events:none}}",
+        f"[{INSET}]{{display:none}}",
     )
 )
+
+
+#: What every page file holds under forced colours, whatever it draws, as the declaration's
+#: `forced-colours` names it (DEC-039 points 1, 3 and 4): each line's ground shown in its
+#: colour; each line kept out of the browser's backplate, and its spans left to forcing, each
+#: with no ground of its own; and each inset shape shown, in the reader's background colour.
+FORCED_SHEET = "".join(
+    (
+        f"[{MARKS['ground']}]{{display:block;"
+        f"background:{DECLARATION['forced-colours']['grounds']['colour']}}}",
+        f"[{MARKS['line']}]{{forced-color-adjust:none}}",
+        f"[{MARKS['span']}]{{forced-color-adjust:auto;background:none!important}}",
+        f"[{MARKS['span']}]::before{{display:none}}",
+        f"[{INSET}]{{display:inline;fill:{DECLARATION['forced-colours']['opaque-fills']}}}",
+    )
+)
+
+#: The shapes whose fill takes the text colour under an inset shape where it has an edge
+#: (DEC-039 point 4): a box, a rounded box among them, and an ellipse.
+INSET_SHAPES = ("rect", "ellipse")
+
+#: The ascent and the descent of each committed font file, in ems, by its path.
+_REACH: dict[str, tuple[float, float]] = {}
+
+
+def face_reach(path: Path) -> tuple[float, float]:
+    """How far the face of the font file `path` reaches above its baseline and below it, in
+    ems, as the engine reads it: its `hhea` table's ascent and descent over its units per em
+    (DEC-039 point 2). Raises `UnreadableFont` where it cannot be read as a font."""
+    key = str(path)
+    if key not in _REACH:
+        try:
+            with TTFont(key, lazy=True) as font:
+                upem = font["head"].unitsPerEm
+                _REACH[key] = (font["hhea"].ascent / upem, -font["hhea"].descent / upem)
+        except Exception as exc:  # the font library has no one error for a file it cannot read
+            raise UnreadableFont(path, exc) from exc
+    return _REACH[key]
+
+
+#: CSS's value of `print-color-adjust` that prints colours as they are, never adjusted for
+#: paper. The prefixed property is the one an older Chrome or Safari reads.
+EXACT = "-webkit-print-color-adjust:exact;print-color-adjust:exact"
+
+#: The rules every page file holds for print, after the rules above (DEC-026 points 1 and 5):
+#: each page kept whole on one sheet where it fits, on the browser's ground, and printed in
+#: its own colours. The property that keeps them passes to what the page holds, and the
+#: document around the pages takes none of it.
+PRINT_SHEET = (
+    f"@media print{{[{MARKS['page']}]{{break-inside:avoid;background:{GROUND_COLOUR};{EXACT}}}}}"
+)
+
+
+def mixed(share: float) -> str:
+    """`share` percent of the browser's text colour mixed into its ground colour, in sRGB."""
+    return f"color-mix(in srgb,{TEXT_COLOUR} {number(share)}%,{GROUND_COLOUR})"
+
+
+def fixed_sheet(fixed: Mapping[str, Any]) -> str:
+    """The rules a file of fixed pages holds, as `fixed`, the declaration's `pages.fixed`,
+    names them (DEC-031 points 1 to 4, DEC-026 point 3). On screen the backdrop is the
+    document's background, and the gutter the body's padding. Each page lies on the browser's
+    ground inside its keyline, an outline. In print the keyline is the page's border, in the
+    same colours, and the page is at most the sheet's area less the keyline on each side. A
+    browser that cannot mix colours keeps the plain colour written before each mix."""
+    page = f"[{MARKS['page']}]"
+    keyline, backdrop, gutter = fixed["keyline"], fixed["backdrop"], fixed["gutter"]
+    width, colour = number(keyline["width"]), mixed(keyline["share"])
+    plain = "".join(
+        (
+            f"html{{background:{GROUND_COLOUR};background:{mixed(backdrop['share'])}}}",
+            f"body{{padding:min({number(gutter['width'])}px,{number(gutter['window-share'])}vw)}}",
+            f"{page}{{background:{GROUND_COLOUR};"
+            f"outline:{width}px solid {TEXT_COLOUR};"
+            f"outline-color:{colour}}}",
+        )
+    )
+    more = f"{page}{{outline-color:{TEXT_COLOUR}}}"
+    forced = f"html,{page}{{background:{GROUND_COLOUR}}}{page}{{outline-color:{TEXT_COLOUR}}}"
+    printed = (
+        f"{page}{{border:{width}px solid {TEXT_COLOUR};border-color:{colour};"
+        f"max-width:calc(100% - {number(2 * float(keyline['width']))}px)}}"
+    )
+    printed_more = f"{page}{{border-color:{TEXT_COLOUR}}}"
+    return (
+        f"@media screen{{{plain}}}"
+        f"@media screen and (prefers-contrast:more){{{more}}}"
+        f"@media screen and (forced-colors:active){{{forced}}}"
+        f"@media print{{{printed}}}"
+        f"@media print and (prefers-contrast:more){{{printed_more}}}"
+        f"@media print and (forced-colors:active){{{printed_more}}}"
+    )
 
 
 @dataclass(frozen=True)
@@ -161,6 +357,11 @@ def _style(pairs: list[tuple[str, Any]]) -> str:
     return ";".join(f"{name}:{value}" for name, value in pairs if value is not None)
 
 
+def _percent(length: float, whole: float) -> str:
+    """`length` as a percentage of `whole`, both in px of the page."""
+    return f"{number(length / whole * 100, PLACES)}%"
+
+
 def _leaves(
     element: Mapping[str, Any], x: float, y: float
 ) -> Iterator[tuple[Mapping[str, Any], float, float]]:
@@ -181,12 +382,15 @@ def _moved(drawn: str, x: float, y: float) -> str:
     return f'<g transform="translate({number(x)},{number(y)})">{drawn}</g>'
 
 
-def _strut(spans: Spans) -> int:
+def _strut(line: Mapping[str, Any], spans: Spans) -> int:
     """The height of a line's strut, in whole px of the page: the largest font size among
     its runs, rounded up. A run's line height is 0, so it rises half of what its ascent
-    passes its descent by, well within its font size."""
+    passes its descent by, well within its font size. Where a sign rises higher above the
+    baseline, the strut rises as high, so the sign moves no line (DEC-036 point 3)."""
     largest = max((float(run.get("font-size", 0)) for _, run in spans), default=0.0)
-    return max(math.ceil(largest), 1)
+    signs = [span["sign"] for span, _ in spans if "sign" in span]
+    rise = max((float(line["baseline"]) - float(sign["top"]) for sign in signs), default=0.0)
+    return max(math.ceil(largest), math.ceil(rise), 1)
 
 
 def _value(colour: Mapping[str, Any] | None) -> str:
@@ -230,9 +434,17 @@ class PageFile(Canvas):
         self.keys = dict(keys)
         self.colours_of = colours
         self.pictures_of = pictures
-        # The roles the file paints, and those a shape fills, by their names.
+        # The roles the file paints, those a shape fills, and those a run's sign fills, by
+        # their names.
         self._painted: set[str] = set()
         self._filled: set[str] = set()
+        self._signed: set[str] = set()
+        # The custom property of each step of an order the file paints, by the step's name,
+        # numbered in the order the file first paints it (DEC-023 point 3, DEC-032 point 5).
+        self._steps: dict[str, str] = {}
+        # How many shapes the file clips under forced colours, each numbered in the order the
+        # file writes it (DEC-039 point 4).
+        self._clips = 0
         self._parted = {key: self._parting(key) for key in self.keys}
 
     def _parting(self, key: str) -> dict[str, str]:
@@ -283,6 +495,17 @@ class PageFile(Canvas):
     def _paint(self, element: Mapping[str, Any], prop: str) -> list[tuple[str, Any]]:
         return self._paint_attributes(prop, self._role(element["id"], prop, element.get(prop)))
 
+    def _property(self, paint: str) -> str:
+        """The custom property a paint reads: a colour role's in the CSS writer's spelling
+        (`css.name_of`), and a step's of an order its own, `--_step-<n>`, numbered in the order
+        the file first paints it. A role's spelling joins lower-case words by hyphens, so it
+        never holds `_`, and no role's property takes a step's name (DEC-023 point 3)."""
+        if not colour_steps.is_step(paint):
+            return name_of(paint)
+        if paint not in self._steps:
+            self._steps[paint] = f"{STEP}{len(self._steps) + 1}"
+        return self._steps[paint]
+
     def _paint_attributes(self, prop: str, role: str | None) -> list[tuple[str, Any]]:
         """A shape's paint: its role's custom property, so each key's value reaches it. With no
         `role`, a fill of none, and nothing for a stroke."""
@@ -290,7 +513,7 @@ class PageFile(Canvas):
             return [(prop, "none")] if prop == "fill" else []
         if prop == "fill":
             self._filled.add(role)
-        return [(prop, f"var({name_of(role)})")]
+        return [(prop, f"var({self._property(role)})")]
 
     def _markers(
         self, element: Mapping[str, Any], stroke: list[tuple[str, Any]]
@@ -303,7 +526,7 @@ class PageFile(Canvas):
         found = []
         for which in ENDS:
             if element.get(f"marker-{which}") == "arrow":
-                marker = f"pkit-arrow-{which}{name_of(element['stroke'])}"
+                marker = f"pkit-arrow-{which}{self._property(element['stroke'])}"
                 self._arrows[marker] = (which, paint["stroke"], None)
                 found.append((f"marker-{which}", f"url(#{marker})"))
         return found
@@ -311,6 +534,19 @@ class PageFile(Canvas):
     def _share(self, length: Any) -> str:
         """A length in px of the page, as a share of the page's width."""
         return f"{number(float(length) / self._page_width * 100, PLACES)}cqw"
+
+    def _laid(
+        self, left: float, top: float, width: float, height: float | None = None
+    ) -> list[tuple[str, Any]]:
+        """The place of a box laid on the page, as percentages of the page's width: its left and
+        width, its top as a top margin under the sheet's `top:0`, and its height, where given,
+        as a top padding (`Lengths` in the module's docstring)."""
+        return [
+            ("left", _percent(left, self._page_width)),
+            ("margin-top", _percent(top, self._page_width)),
+            ("width", _percent(width, self._page_width)),
+            ("padding-top", _percent(height, self._page_width) if height is not None else None),
+        ]
 
     # -- the file
 
@@ -326,6 +562,7 @@ class PageFile(Canvas):
             ]
         )
         title = escape(str(self.scene.get("piece", "")), quote=False)
+        fixed = fixed_sheet(self.declaration["pages"]["fixed"]) if self._fixed() else ""
         return (
             "<!DOCTYPE html>\n"
             f"<html {head}>\n"
@@ -333,11 +570,17 @@ class PageFile(Canvas):
             '<meta charset="utf-8"/>\n'
             f'<meta name="viewport" content="{VIEWPORT}"/>\n'
             f"<title>{title}</title>\n"
-            f"<style>{self._font_faces()}{self._modes()}{SHEET}{self._forced()}</style>\n"
+            f"<style>{self._font_faces()}{self._modes()}{SHEET}{PRINT_SHEET}{fixed}"
+            f"{self._forced()}</style>\n"
             "</head>\n"
             f"<body>{self._arrowheads()}{pages}</body>\n"
             "</html>\n"
         ).encode()
+
+    def _fixed(self) -> bool:
+        """Whether the scene's root says its pages are fixed pages (DEC-031 point 2). A root
+        that does not say so holds none."""
+        return self.scene.get("fixed-pages") is True
 
     def _modes(self) -> str:
         """The values of every role the file paints in each key it holds: the plain rule the
@@ -363,7 +606,10 @@ class PageFile(Canvas):
     def _values(self, key: str, roles: list[str], first: list[str] | None = None) -> str:
         """A rule of the root holding `first`, then each of `roles` at its value in `key`."""
         colours = self.colours_of[key]
-        held = [*(first or []), *(f"{name_of(role)}:{_value(colours.get(role))}" for role in roles)]
+        held = [
+            *(first or []),
+            *(f"{self._property(role)}:{_value(colours.get(role))}" for role in roles),
+        ]
         return f":root{{{';'.join(held)}}}"
 
     def _schemes(self) -> list[str]:
@@ -377,23 +623,62 @@ class PageFile(Canvas):
         return list(found)
 
     def _forced(self) -> str:
-        """What the file gives its shapes under forced colours, as the declaration names it:
-        each line, stroke and arrowhead the reader's text colour, and each fill opaque in every
-        key the reader's background colour, with an edge where it has no stroke of its own."""
+        """What the file gives its shapes and its texts under forced colours, as the declaration
+        names it: each line, stroke and arrowhead the reader's text colour, and each fill opaque
+        in every key the reader's background colour, with an edge inside it where it has no
+        stroke of its own (DEC-039 point 4). A box or an ellipse takes the text colour under its
+        inset shape; a clipped shape takes its edge twice as wide, clipped by its number. A
+        run's sign takes what a shape's fill takes (DEC-036 point 4). Each line lies on its
+        ground (`FORCED_SHEET`)."""
         forced = self.declaration["forced-colours"]
         layer, lines = f"[{MARKS['layer']}]", forced["lines"]
         rules = [f"{layer} [stroke]{{stroke:{lines}}}", f"marker path{{fill:{lines}}}"]
+        filled = [(layer, role) for role in sorted(self._filled)]
+        filled += [(f"[{MARKS['sign']}]", role) for role in sorted(self._signed)]
         opaque = [
-            f'{layer} [fill="var({name_of(role)})"]'
-            for role in sorted(self._filled)
-            if all(_opaque(self.colours_of[key].get(role)) for key in self.keys)
+            (within, f'[fill="var({self._property(role)})"]')
+            for within, role in filled
+            if self._opaque_in_every_key(role)
         ]
+        edge = forced["edge"]
         if opaque:
-            edge = forced["edge"]
-            unstroked = ",".join(f"{each}:not([stroke])" for each in opaque)
-            rules.append(f"{','.join(opaque)}{{fill:{forced['opaque-fills']}}}")
-            rules.append(f"{unstroked}{{stroke:{edge['colour']};stroke-width:{edge['width']}px}}")
+            rules.append(
+                f"{','.join(f'{within} {held}' for within, held in opaque)}"
+                f"{{fill:{forced['opaque-fills']}}}"
+            )
+            # The selector names the shapes `_edged` gives an inset shape: such a shape, with
+            # no stroke, whose fill is opaque in every key.
+            inset = [
+                f"{within} {shape}{held}:not([stroke])"
+                for within, held in opaque
+                if within == layer
+                for shape in INSET_SHAPES
+            ]
+            if inset:
+                rules.append(f"{','.join(inset)}{{fill:{edge['colour']}}}")
+        rules.append(FORCED_SHEET)
+        if self._clips:
+            twice = number(2 * float(edge["width"]))
+            rules.append(f"[{CLIP}]{{stroke:{edge['colour']};stroke-width:{twice}px}}")
+            rules += [
+                f'[{CLIP}="{each}"]{{clip-path:url(#{CLIP_ID}{each})}}'
+                for each in range(1, self._clips + 1)
+            ]
         return f"@media (forced-colors:active){{{''.join(rules)}}}"
+
+    def _opaque_in_every_key(self, role: str | None) -> bool:
+        """Whether `role` is an opaque colour in every key the file holds."""
+        return role is not None and all(
+            _opaque(self.colours_of[key].get(role)) for key in self.keys
+        )
+
+    def _edged(self, element: Mapping[str, Any]) -> bool:
+        """Whether `element` takes an edge under forced colours (DEC-023 point 7): its fill
+        opaque in every key, and no stroke of its own, as no key gives its stroke a colour."""
+        stroke = element.get("stroke")
+        return self._opaque_in_every_key(element.get("fill")) and (
+            stroke is None or all(self.colours_of[key].get(stroke) is None for key in self.keys)
+        )
 
     def _arrowheads(self) -> str:
         """The arrowheads every layer of the file draws, in an `svg` of no size. A layer
@@ -407,19 +692,28 @@ class PageFile(Canvas):
 
     def page(self, element: Mapping[str, Any]) -> str:
         """A page: as wide as its frame, or as the window where that is narrower, and in the
-        frame's proportions, its texts and layers in the tree's order."""
+        frame's proportions, its texts and layers in the tree's order. The grounds of each run
+        of texts, texts with no layer between them, lie before the run's first text (DEC-039
+        point 1)."""
         self._page_width = float(element["width"])
         width, height = number(element["width"]), number(element["height"])
         size = f"width:min(100%,{width}px);aspect-ratio:{width}/{height}"
         written: list[str] = []
         shapes: list[str] = []
+        grounds: list[str] = []
+        texts: list[str] = []
         for leaf, x, y in _leaves(element, 0.0, 0.0):
             if leaf.get("type") == "text":
-                written += [self._layer(element, shapes), self._text(leaf, x, y)]
+                layer = self._layer(element, shapes)
+                if layer:
+                    written += [*grounds, *texts, layer]
+                    grounds, texts = [], []
                 shapes = []
+                grounds.append(self._grounds(leaf, x, y))
+                texts.append(self._text(leaf, x, y))
             else:
                 shapes.append(_moved(self._element(leaf), x, y))
-        written.append(self._layer(element, shapes))
+        written += [*grounds, *texts, self._layer(element, shapes)]
         head = attribute_text([(MARKS["page"], element["id"]), ("style", size)])
         return f"<div {head}>{''.join(written)}</div>"
 
@@ -438,9 +732,7 @@ class PageFile(Canvas):
         """A text at its frame, which the groups around it move by (`x`, `y`)."""
         style = _style(
             [
-                ("left", self._share(x + float(element["x"]))),
-                ("top", self._share(y + float(element["y"]))),
-                ("width", self._share(element["width"])),
+                *self._laid(x + float(element["x"]), y + float(element["y"]), element["width"]),
                 ("text-align", ALIGNED.get(element.get("text-anchor", "start"))),
             ]
         )
@@ -451,6 +743,43 @@ class PageFile(Canvas):
         head = attribute_text([(MARKS["text"], element["id"]), ("style", style)])
         return f"<div {head}>{lines}</div>"
 
+    def _grounds(self, element: Mapping[str, Any], x: float = 0.0, y: float = 0.0) -> str:
+        """The ground of each line of a text, which the groups around it move by (`x`, `y`),
+        drawn under forced colours alone (DEC-039 points 1 and 2). It covers the line from its
+        start to its end, as the engine measured it and its anchor places it, widened at each
+        end by the declared margin, and from the highest reach of its runs' faces above the
+        baseline, and of its signs' squares, to the lowest below it."""
+        margin = float(self.declaration["forced-colours"]["grounds"]["margin"])
+        left, width = x + float(element["x"]), float(element["width"])
+        before = ANCHORED.get(element.get("text-anchor", "start"), 0.0)
+        grounds = []
+        for baseline, line, spans in self._text_lines(element, y + float(element["y"])):
+            high, low = self._reach(baseline, line, spans)
+            start = left + before * (width - float(line["width"]))
+            style = _style(
+                self._laid(start - margin, high, float(line["width"]) + 2 * margin, low - high)
+            )
+            head = attribute_text([(MARKS["ground"], element["id"]), ("style", style)])
+            grounds.append(f"<div {head}></div>")
+        return "".join(grounds)
+
+    def _reach(self, baseline: float, line: Mapping[str, Any], spans: Spans) -> tuple[float, float]:
+        """How high and how low a line whose baseline lies at `baseline` on the page reaches:
+        the highest ascent and the lowest descent of its runs' faces, read as the engine reads
+        them, and each sign's square. A run whose scene names no face reaches its font size
+        above the baseline."""
+        highs, lows = [], [baseline]
+        for span, run in spans:
+            size = float(run.get("font-size", 0))
+            reaches = [face_reach(self.font_file(face["family"])) for face in run.get("fonts", [])]
+            highs.append(baseline - size * max((up for up, _ in reaches), default=1.0))
+            lows.append(baseline + size * max((down for _, down in reaches), default=0.0))
+            if "sign" in span:
+                top = baseline - float(line["baseline"]) + float(span["sign"]["top"])
+                highs.append(top)
+                lows.append(top + float(span["sign"]["size"]))
+        return min(highs, default=baseline), max(lows)
+
     def _text_line(
         self,
         element: Mapping[str, Any],
@@ -460,8 +789,10 @@ class PageFile(Canvas):
     ) -> str:
         """A line whose baseline lies `baseline` below its text's top. A browser starts a
         line too wide for its box at the box's start, whatever its alignment, so the box of
-        such a line grows to hold it, and the anchor keeps the place the engine gave it."""
-        strut = _strut(spans)
+        such a line grows to hold it, and the anchor keeps the place the engine gave it. Its
+        strut's height is a top padding, a percentage of the line's box's width, or a share
+        of the page's where that box has no width (`Lengths` in the module's docstring)."""
+        strut = _strut(line, spans)
         width = float(element["width"])
         over = max(float(line["width"]) - width, 0.0)
         before = ANCHORED.get(element.get("text-anchor", "start"), 0.0)
@@ -473,16 +804,23 @@ class PageFile(Canvas):
                 ("width", self._share(width + over) if wider else None),
             ]
         )
-        opening = attribute_text([(MARKS["strut"], ""), ("style", f"height:{self._share(strut)}")])
-        drawn = "".join(self._span(element, span, run) for span, run in spans)
+        box = width + over if wider else width
+        held = f"padding-top:{_percent(strut, box)}" if box > 0 else f"height:{self._share(strut)}"
+        opening = attribute_text([(MARKS["strut"], ""), ("style", held)])
+        drawn = "".join(self._span(element, line, span, run) for span, run in spans)
         head = attribute_text([(MARKS["line"], ""), ("style", style)])
         return f"<div {head}><span {opening}></span>{drawn}</div>"
 
     def _span(
-        self, element: Mapping[str, Any], span: Mapping[str, Any], run: Mapping[str, Any]
+        self,
+        element: Mapping[str, Any],
+        line: Mapping[str, Any],
+        span: Mapping[str, Any],
+        run: Mapping[str, Any],
     ) -> str:
         """The part of a run on one line, each span written whole, in its run's font, size
-        and paint. It takes no place of its own."""
+        and paint, with the sign before its text and the ground behind it where it has them
+        (DEC-036 point 3). It takes no place of its own."""
         weight = run.get("font-weight")
         style = _style(
             [
@@ -490,16 +828,164 @@ class PageFile(Canvas):
                 ("font-size", self._share(run.get("font-size", 0))),
                 ("font-weight", weight if weight not in (None, NORMAL) else None),
                 ("color", self._colour(element, run)),
+                *self._ground(element, span, run),
             ]
         )
+        sign = self._sign(element, line, span, run) if "sign" in span else ""
         head = attribute_text([(MARKS["span"], ""), ("style", style)])
-        return f"<span {head}>{escape(span['text'], quote=False)}</span>"
+        return f"<span {head}>{sign}{escape(span['text'], quote=False)}</span>"
+
+    def _ground(
+        self, element: Mapping[str, Any], span: Mapping[str, Any], run: Mapping[str, Any]
+    ) -> list[tuple[str, Any]]:
+        """The ground behind a span, held in the property its `::before` draws it from, in the
+        run's ground's role, with the room the engine gave the ground before the span where it
+        starts there, and after it where it ends there, and its corners rounded at those ends
+        alone. Nothing where the span has no ground. Its height is the browser's, its font's
+        ascent and descent."""
+        ground = span.get("ground")
+        if ground is None:
+            return []
+        role = self._role(element["id"], "ground", run.get("ground"))
+        rounded = self._share(ground["rx"]) if float(ground.get("rx", 0)) else None
+        before = rounded if "start" in ground else None
+        after = rounded if "end" in ground else None
+        corners = [before or "0", after or "0", after or "0", before or "0"]
+        return [
+            (RUN_GROUND, f"var({self._property(role)})" if role is not None else None),
+            ("padding-left", self._share(ground["start"]) if "start" in ground else None),
+            ("padding-right", self._share(ground["end"]) if "end" in ground else None),
+            ("border-radius", " ".join(corners) if before or after else None),
+        ]
+
+    def _sign(
+        self,
+        element: Mapping[str, Any],
+        line: Mapping[str, Any],
+        span: Mapping[str, Any],
+        run: Mapping[str, Any],
+    ) -> str:
+        """A run's sign before its span's text: an inline `svg` of its square, as wide as
+        the run's font size, its foot raised above the baseline as the engine placed it, with
+        the gap after it, and its outline filled by its rule in the run's paint. It is hidden
+        from a reader's tools, since a sign takes no place in the reading order (DEC-036
+        points 3 and 5). A paint opaque in every key takes an edge under forced colours, so
+        the sign is then a clipped shape (DEC-039 point 4)."""
+        sign = span["sign"]
+        size = float(sign["size"])
+        rise = float(line["baseline"]) - float(sign["top"]) - size
+        role = self._role(element["id"], "fill", run.get("fill"))
+        if role is not None:
+            self._signed.add(role)
+        rule = sign.get("fill-rule")
+        rule = rule if rule == "evenodd" else None
+        fill = [("fill", f"var({self._property(role)})" if role is not None else "none")]
+        if self._opaque_in_every_key(role):
+            drawn = self._clipped(None, sign["d"], rule, fill)
+        else:
+            drawn = f"<path {attribute_text([('d', sign['d']), ('fill-rule', rule), *fill])}/>"
+        style = _style(
+            [
+                ("width", self._share(size)),
+                ("height", self._share(size)),
+                ("vertical-align", self._share(rise)),
+                ("margin-right", self._share(sign["gap"])),
+            ]
+        )
+        head = attribute_text(
+            [
+                (MARKS["sign"], ""),
+                ("viewBox", f"0 0 {number(size)} {number(size)}"),
+                ("aria-hidden", "true"),
+                ("style", style),
+            ]
+        )
+        return f"<svg {head}>{drawn}</svg>"
 
     def _colour(self, element: Mapping[str, Any], run: Mapping[str, Any]) -> str:
         """The CSS colour of a run: its fill's custom property. A run with no paint is
         transparent, so it never takes the browser's own colour."""
         role = self._role(element["id"], "fill", run.get("fill"))
-        return NOTHING if role is None else f"var({name_of(role)})"
+        return NOTHING if role is None else f"var({self._property(role)})"
+
+    # -- a fill's edge under forced colours (DEC-039 point 4)
+
+    def _box(self, element: Mapping[str, Any]) -> str:
+        """A box, and over it, where it takes an edge, the same box inset by the edge's width,
+        its corners' radius less that width. A box no thicker than twice the edge's width
+        takes none, so it is drawn solid."""
+        drawn = super()._box(element)
+        edge = self._edge_width()
+        x, y, width, height = box_frame(element)
+        if not self._edged(element) or min(width, height) <= 2 * edge:
+            return drawn
+        rx = float(element.get("rx") or 0)
+        inset = attribute_text(
+            [
+                (INSET, ""),
+                ("x", number(x + edge)),
+                ("y", number(y + edge)),
+                ("width", number(width - 2 * edge)),
+                ("height", number(height - 2 * edge)),
+                ("rx", number(rx - edge) if rx > edge else None),
+            ]
+        )
+        return f"{drawn}<rect {inset}/>"
+
+    def _ellipse(self, element: Mapping[str, Any]) -> str:
+        """An ellipse, and over it, where it takes an edge, the same ellipse inset by the
+        edge's width. One no thicker than twice the edge's width takes none."""
+        drawn = super()._ellipse(element)
+        edge = self._edge_width()
+        width, height = float(element["width"]), float(element["height"])
+        if not self._edged(element) or min(width, height) <= 2 * edge:
+            return drawn
+        inset = attribute_text(
+            [
+                (INSET, ""),
+                ("cx", number(float(element["x"]) + width / 2)),
+                ("cy", number(float(element["y"]) + height / 2)),
+                ("rx", number(width / 2 - edge)),
+                ("ry", number(height / 2 - edge)),
+            ]
+        )
+        return f"{drawn}<ellipse {inset}/>"
+
+    def _path(self, element: Mapping[str, Any]) -> str:
+        """A path, clipped to its own shape under forced colours where it takes an edge."""
+        outline = element.get("d")
+        if not self._edged(element) or not isinstance(outline, str) or not outline:
+            return super()._path(element)
+        rule = element.get("fill-rule")
+        fill = self._paint(element, "fill")
+        # No key gives the stroke a colour, so it draws nothing; asking for it still reports the
+        # stroke's role left out in each key, as the path drawn whole does.
+        self._stroke(element)
+        return self._clipped(element["id"], outline, rule if rule == "evenodd" else None, fill)
+
+    def _clipped(
+        self, trace: str | None, outline: str, rule: str | None, fill: list[tuple[str, Any]]
+    ) -> str:
+        """A shape of `outline` filled by `rule` as a clipped shape: its geometry defined once,
+        a clip that holds a `use` of it, its `clip-rule` the shape's fill rule, and the `use`
+        that draws it in `fill`, marked with the clip's number, which a rule under forced
+        colours alone clips by (`_forced`)."""
+        self._clips += 1
+        shape = f"{SHAPE_ID}{self._clips}"
+        geometry = attribute_text([("id", shape), ("d", outline), ("fill-rule", rule)])
+        clip = attribute_text([("href", f"#{shape}"), ("clip-rule", rule)])
+        drawn = attribute_text(
+            [("data-id", trace), (CLIP, self._clips), ("href", f"#{shape}"), *fill]
+        )
+        return (
+            f"<defs><path {geometry}/>"
+            f'<clipPath id="{CLIP_ID}{self._clips}"><use {clip}/></clipPath></defs>'
+            f"<use {drawn}/>"
+        )
+
+    def _edge_width(self) -> float:
+        """The width of the edge an opaque fill takes under forced colours, in px of the page."""
+        return float(self.declaration["forced-colours"]["edge"]["width"])
 
     # -- a picture
 

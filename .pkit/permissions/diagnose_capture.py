@@ -206,7 +206,7 @@ def _decision_core():
         return core
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(
+    spec = importlib.util.spec_from_file_location(  # noqa: TID251  # the decision core beside this module lies in the .pkit tree
         "pkit_perm_decide_for_capture", Path(__file__).with_name("decide.py")
     )
     if spec is None or spec.loader is None:

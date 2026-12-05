@@ -27,20 +27,25 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/done-work.py
+        - .pkit/capabilities/project-management/scripts/land-work.py
         - .pkit/capabilities/project-management/scripts/edit-issue.py
         - .pkit/capabilities/project-management/scripts/move-issue.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
       record:
         - project-management:DEC-035
         - project-management:DEC-035#3
         - project-management:DEC-035#4
         - project-management:DEC-035#6
         - project-management:DEC-035#8
+        - project-management:DEC-093#1
         - project-management:DEC-043#3
         - project-management:DEC-059
         - project-management:DEC-059#6
         - project-management:DEC-059#9
+        - project-management:DEC-085#8
         - project-management:DEC-014
         - project-management:DEC-026
+        - project-management:DEC-021
         - project-management:DEC-012
         - COR-017
         - COR-021
@@ -85,21 +90,23 @@ pkit:
 
 **Variants:**
 
-- **1a.** The worker acts on the [Task](../../../glossary.md#term-task--task) with another ordinary command: `done-work`, `edit-issue` or `move-issue`. The [system](../../../../core/glossary.md#term-system--system) refuses as at step 3 ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
-- **2a.** No [instance](../../../glossary.md#term-instance--instance) owns the Task, and another instance starts the Task at the same instant. Each instance writes itself as the Task's [owner](../../../glossary.md#term-owner--owner), reads the Task again and finds two owners. The higher-numbered instance gives the Task up and says so, and the lower-numbered instance keeps the Task ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
+- **1a.** The worker acts on the [Task](../../../glossary.md#term-task--task) with another ordinary command: `edit-issue` or `move-issue`. Or the worker runs `done-work`, which posts a [bypass](../../../glossary.md#term-bypass--bypass)'s [audit comment](../../../glossary.md#term-audit-comment--audit-comment), or moves the Task to Review ahead of the merge. The [system](../../../../core/glossary.md#term-system--system) refuses as at step 3 ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
+- **1b.** The [checks of waits](../../../glossary.md#term-checks-of-waits--checks-of-waits) are on, and the Task is in Backlog. A [wait](../../../glossary.md#term-wait--wait) of its own or of an ancestor's is open, or the Task declares none. `start-work` refuses before it reads the Task's [owner](../../../glossary.md#term-owner--owner), and writes nothing. It names each wait that holds the Task, as `UC-061` variant 6n describes ([DEC-085 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)), and the worker takes another Task.
+- **1c.** A person lands the Task's [pull request](../../../../core/glossary.md#term-pull-request--pull-request) from the worker's [clone](../../../glossary.md#term-clone--clone), with `land-work`, or with `done-work` and no bypass. The system refuses neither the landing nor the merge and the moves after it, since the person's [authorisation](../../../glossary.md#term-authorisation--authorisation) decides the merge. After the merge, it posts one comment on the Task, as `UC-062` variant 1c describes. The comment names the Task's owner, and the [seat](../../../glossary.md#term-seat--seat) the clone holds, or that it holds none ([DEC-093 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-093-landing-anywhere-without-ci.md#1-the-landing-and-the-merge-are-outside-the-ownership-guard)).
+- **2a.** No [instance](../../../glossary.md#term-instance--instance) owns the Task, and another instance starts the Task at the same instant. Each instance writes itself as the Task's owner, reads the Task again and finds two owners. The higher-numbered instance gives the Task up and says so, and the lower-numbered instance keeps the Task ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
 - **2b.** The Task is assigned to another person's account. `start-work` refuses, points to `handoff-issue`, and changes nothing (`start-work.py`).
-- **3a.** The developer decides that the worker takes the Task all the same, and makes a [bypass](../../../glossary.md#term-bypass--bypass) with a reason. The worker passes that reason with the worker's start, and an [audit comment](../../../glossary.md#term-audit-comment--audit-comment) records the reason before the start ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock) and [DEC-014](../../../../../../.pkit/capabilities/project-management/decisions/DEC-014-validation-severity-model.md)).
+- **3a.** The developer decides that the worker takes the Task all the same, and makes a bypass with a reason. The worker passes that reason with the worker's start, and an audit comment records the reason before the start ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock) and [DEC-014](../../../../../../.pkit/capabilities/project-management/decisions/DEC-014-validation-severity-model.md)).
 - **3b.** The owner's agent no longer works on the Task, such as an agent whose [scope](../../../glossary.md#term-scope--scope) changed. The worker takes the Task over: `pkit pm handoff-issue <N> --to-instance self --reason "<R>"`. The worker's instance becomes the owner, and the assignee stays ([DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)).
 
 > [!WARNING]
 > **Not built yet:** `handoff-issue` hands an [issue](../../../glossary.md#term-issue--issue) from one person to another only. DEC-035 point 4 decides the hand-over between instances, and #521 tracks it.
 
-- **3c.** The owner's [ownership](../../../glossary.md#term-ownership--ownership) no longer counts, since the ownership lapsed or the owner's [seat](../../../glossary.md#term-seat--seat) was released. The system does not refuse, and the worker takes the Task over, as `UC-084` variant 2b describes ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again) and [DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
+- **3c.** The owner's [ownership](../../../glossary.md#term-ownership--ownership) no longer counts, since the ownership lapsed or the owner's seat was released. The system does not refuse, and the worker takes the Task over, as `UC-084` variant 2b describes ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again) and [DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
 
 > [!WARNING]
 > **Not built yet:** no ownership lapses. DEC-059 point 9 decides that an ownership that lapsed is no ownership, and #2136 tracks it.
 
-**Postconditions:** The [Task](../../../glossary.md#term-task--task) has one [owner](../../../glossary.md#term-owner--owner). The worker works on no Task that the worker's [instance](../../../glossary.md#term-instance--instance) does not own, unless a person made a [bypass](../../../glossary.md#term-bypass--bypass).
+**Postconditions:** The [Task](../../../glossary.md#term-task--task) has one [owner](../../../glossary.md#term-owner--owner). The worker works on no Task that the worker's [instance](../../../glossary.md#term-instance--instance) does not own. A person's [bypass](../../../glossary.md#term-bypass--bypass), or a person's landing of the Task's [pull request](../../../../core/glossary.md#term-pull-request--pull-request) (1c), is the exception.
 
 **Minimal guarantees:**
 

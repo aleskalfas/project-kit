@@ -1,0 +1,56 @@
+answers:
+  - artefact: .pkit/capabilities/software-analysis/README.md
+    read:
+      - 20261026T012010Z-c6210192.yaml
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T044036Z-27b55495.yaml
+      - 20261026T044648Z-60ed0d65.yaml
+      - 20261026T045038Z-b7e19c0d.yaml
+      - 20261026T073302Z-7332228c.yaml
+      - 20261026T074457Z-1390af7a.yaml
+      - 20261026T092719Z-4bac6ad1.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261103T004204Z-4b1185ae.yaml
+      - 20261104T105644Z-9ae3ab2b.yaml
+      - 20261104T172329Z-94c162f9.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T153939Z-90260b80.yaml
+      - 20261105T174956Z-c97b966f.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T155747Z-06175c8e.yaml
+      - 20261107T171148Z-59c0d09e.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T215423Z-1b5d70b9.yaml
+      - 20261109T002237Z-a02a7160.yaml
+      - 20261109T010504Z-7ceac335.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261115T224511Z-687cfec6.yaml
+      - 20261116T033725Z-695e2785.yaml
+      - 20261116T110629Z-7871f194.yaml
+      - 20261116T234025Z-ff90f250.yaml
+      - 20261116T235151Z-9133c139.yaml
+      - 20261117T001525Z-e0e74889.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T224542Z-a34d10a7.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261202T012131Z-e13cac53.yaml
+    revalidated:
+      at: 2026-12-04T01:42:10Z
+      outcome: unchanged
+      unchanged-because: The journey template's anchor list of artefacts is now written one item per line, with the same items in the same order and the same comment; the template's fields and what it stamps are unchanged, so nothing this page says of the templates moved.

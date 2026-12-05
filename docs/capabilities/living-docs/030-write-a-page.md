@@ -14,7 +14,14 @@ pkit:
         - .pkit/capabilities/living-docs/templates/guide.md
         - .pkit/capabilities/living-docs/skills/docs-author/docs-author.md
         - .pkit/capabilities/living-docs/skills/docs-author/page.md
-      record: ["living-docs:DEC-001#3", "living-docs:DEC-001#4", "living-docs:DEC-001#6", "living-docs:DEC-003#1", "COR-050#5", "COR-050#6", "COR-050#7"]
+      record:
+        - "living-docs:DEC-001#3"
+        - "living-docs:DEC-001#4"
+        - "living-docs:DEC-001#6"
+        - "living-docs:DEC-003#1"
+        - "COR-050#5"
+        - "COR-050#6"
+        - "COR-050#7"
       artefact:
         - UC-044
         - ACT-developer

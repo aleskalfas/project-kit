@@ -69,6 +69,7 @@ from tests.visual_communication_project import (
     copy_library,
     importable,
     project,
+    reports_held,
     write,
     yaml_text,
 )
@@ -394,7 +395,7 @@ def test_a_file_of_an_encoding_refused_is_a_finding_at_the_file_and_is_not_drawn
 
 #: The component library whose component shows a picture file of its own version.
 FRAMES = "frames"
-FRAMES_FOLDER = f"visual/libraries/{FRAMES}/1.0.0"
+FRAMES_FOLDER = f"visual/libraries/{FRAMES}/parts/1.0.0"
 #: The piece's own picture files, and the library's.
 PIECE_PICTURES = f"{PIECE_FOLDER}/pictures"
 FRAMES_PICTURES = f"{FRAMES_FOLDER}/pictures"
@@ -485,6 +486,14 @@ def plugins(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     producer.register(seam)
     yield
     seam.unregister(producer.NAME)
+
+
+@pytest.fixture(autouse=True)
+def reports_hold_their_schema(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Each report a look of the test writes holds to the report's schema."""
+    refused = reports_held(monkeypatch, viewing)
+    yield
+    assert refused == []
 
 
 def project_of(root: Path) -> Any:

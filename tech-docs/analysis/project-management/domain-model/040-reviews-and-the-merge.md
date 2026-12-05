@@ -19,6 +19,9 @@ pkit:
         - project-management:DEC-050
         - project-management:DEC-055#3
         - project-management:DEC-056
+        - project-management:DEC-069
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
       artefact:
         - TERM-verdict
         - TERM-required-reviewer
@@ -68,7 +71,7 @@ classDiagram
 ```mermaid
 flowchart LR
   accTitle: How verdicts and the merge gate move together
-  accDescr: A verdict approves or requests changes for the head it reviewed. An approval stands until the author changes what its reviewer checks, and then goes stale. Once each required reviewer's latest verdict is a standing approval and the checkboxes are ticked, the gate passes and the pull request merges at the head it judged.
+  accDescr: A verdict approves or requests changes for the head it reviewed. An approval stands until the author changes what its reviewer checks, and then goes stale. Once each required reviewer's latest verdict is a standing approval and the checkboxes are ticked, the gate passes and the pull request merges at the head it judged. A merge queue may instead merge a later head, pushed after the gate passed.
   posted([Verdict posted for a head]) --> approves[Approves]
   posted --> requests[Requests changes]
   requests -->|the author changes the work| posted
@@ -76,6 +79,7 @@ flowchart LR
   stale --> posted
   approves --> passes([Gate passes, each approval standing and each checkbox ticked])
   passes --> merged([Pull request merged at the head the gate judged])
+  passes -->|a push, and a merge queue merges the later head| later([Pull request merged at a later head])
 ```
 
 ## Verdict
@@ -135,9 +139,9 @@ A required reviewer is an agent whose approving [verdict](../glossary.md#term-ve
 
 Defined in [TERM-merge-gate](../glossary.md#term-merge-gate--merge-gate).
 
-**Why:** An approval counts only for what its [reviewer](../../core/glossary.md#term-reviewer--reviewer) saw. So the gate judges one [head](../../core/glossary.md#term-head--head), and the merge is pinned to it. A push between the two then fails the merge, rather than landing commits no [verdict](../glossary.md#term-verdict--verdict) covers ([DEC-028](../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). A [Task](../glossary.md#term-task--task)'s [checkboxes](../glossary.md#term-checkbox--checkbox) are checked before the merge, since closing the Task by the merge would otherwise pass them by ([DEC-007](../../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md)).
+**Why:** An approval counts only for what its [reviewer](../../core/glossary.md#term-reviewer--reviewer) saw. So the gate judges one [head](../../core/glossary.md#term-head--head), and the merge is pinned to it. A push between the two then fails a direct merge, rather than landing commits no [verdict](../glossary.md#term-verdict--verdict) covers ([DEC-028](../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)). A [Task](../glossary.md#term-task--task)'s [checkboxes](../glossary.md#term-checkbox--checkbox) are checked before the merge, since closing the Task by the merge would otherwise pass them by ([DEC-007](../../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md)).
 
-The merge gate is the set of conditions project-management holds a [pull request](../../core/glossary.md#term-pull-request--pull-request) to before it lands it. Each [required reviewer](../glossary.md#term-required-reviewer--required-reviewer)'s latest verdict must be a standing approval, and the pull request's checks must be green ([DEC-026](../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)). The checkboxes of each [issue](../glossary.md#term-issue--issue) the pull request closes must be ticked.
+The merge gate is the set of conditions project-management holds a [pull request](../../core/glossary.md#term-pull-request--pull-request) to before it lands it. Each [required reviewer](../glossary.md#term-required-reviewer--required-reviewer)'s latest verdict must be a standing approval, and the pull request's checks must be green ([DEC-026](../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)). The checkboxes of each [issue](../glossary.md#term-issue--issue) the pull request closes must be ticked. Once a [project](../../core/glossary.md#term-project--project) turns the [checks of waits](../glossary.md#term-checks-of-waits--checks-of-waits) on, the work the [change](../../core/glossary.md#term-change--change) rests on must have landed too (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [9](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 
 **Attributes:** None.
 
@@ -146,12 +150,13 @@ The merge gate is the set of conditions project-management holds a [pull request
 - It reads each required reviewer's latest verdict (DEC-028).
 - It reads the checkboxes of each issue the pull request closes (DEC-007).
 - It judges one head of the pull request (DEC-028).
+- It reads the waits of each Task the pull request closes, once a project turns their checks on (DEC-085 point 8).
 
 **States:** None.
 
 **Always true:**
 
-- The merge is pinned to the head the gate judged (DEC-028).
+- Each merge or enqueue is pinned to the head the gate judged (DEC-028). A merge queue may still merge a later head, with commits no verdict covers (DEC-026).
 - A gate that passes gives no [authorisation](../glossary.md#term-authorisation--authorisation) to merge, which stays the person's ([DEC-055 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
 - A person bypasses one required reviewer only with a reason, which an [audit comment](../glossary.md#term-audit-comment--audit-comment) records ([DEC-050](../../../../.pkit/capabilities/project-management/decisions/DEC-050-per-reviewer-override.md)).
 
@@ -161,7 +166,7 @@ Defined in [TERM-fixer](../glossary.md#term-fixer--fixer).
 
 **Why:** A merge may leave [artefacts](../../core/glossary.md#term-artefact--artefact) of the [default branch](../../core/glossary.md#term-default-branch--default-branch) out of date, and a person must [answer](../../core/glossary.md#term-answer--answer) each one. An agent that owns the [artefact type](../../core/glossary.md#term-artefact-type--artefact-type) of an out-of-date artefact can propose that artefact's answer, but only where the person chose to let it. So each fixer starts only where the [project](../../core/glossary.md#term-project--project) granted it, and it only proposes ([DEC-056](../../../../.pkit/capabilities/project-management/decisions/DEC-056-drift-fixers.md)).
 
-A fixer is an agent a [capability](../../core/glossary.md#term-capability--capability), or the project, declares for artefact types. After a merge, a command starts each fixer the project granted on the default branch's out-of-date artefacts of its artefact types. The fixer proposes an answer for each artefact, and a person decides each answer (DEC-056 points 1 to 3).
+A fixer is an agent a [capability](../../core/glossary.md#term-capability--capability), or the project, declares for artefact types. After a merge, a command lists the default branch's out-of-date artefacts. Where [project-management DEC-069](../../../../.pkit/capabilities/project-management/decisions/DEC-069-when-fixers-start.md) lets it, it starts each granted fixer on those of its types. The fixer proposes an answer for each artefact, and a person decides each answer (DEC-056 points 1 to 3).
 
 **Attributes:**
 

@@ -9,20 +9,42 @@ and nowhere in a capability.
 
 **The request**, one JSON document on standard input: `schema_version` (1),
 `agent`, `brief`, `limit_seconds`, `effort` (a level or null), and either
-`folder` (the unconfined form, the review command's runs, ADR-066 point 10) or
-`confined` (the confined form, the drift command's runs). A request that
-carries any other key is refused, never run without it.
+`folder` (the unconfined form, the review command's runs and a drift command's
+run a person watches, ADR-066 point 10) or `confined` (the confined form, which
+every fixer's run takes where the harness holds it). With `folder`, the request
+may carry `local_settings_from`, the person's checkout, and, for a run in a
+reviewer's clone, `seat_permissions` (ADR-102 point 3). A request that carries
+any other key is refused, never run without it.
 
 **The marker** (ADR-066 point 8). The runner refuses whenever `PKIT_AGENT_RUN`
 is in its own environment, empty included, and sets `PKIT_AGENT_RUN=1` in the
 harness's environment, so every process of a run inherits it.
 
-**The unconfined form.** The runner refuses when `claude` is not on the path,
-or when the agent is not deployed. It starts `claude -p --agent <agent>`, with
-`--effort <level>` where one is set, in the request's folder. The run takes the
-person's and the project's settings there, as a session started in that folder
-would. The harness gets the runner's environment, less the backbone's
-variables for its run of this runner (`RUN_VARIABLES`).
+**The unconfined form** (ADR-066 point 10, ADR-087 point 3). The runner
+refuses when `claude` is not on the path. For a name some place of the
+methodology ships, it asks the agents area's picker, through the deploy's
+resolver beside it, which definition is the agent, in the project's tree it lies
+in. It passes that definition as the confined form resolves it, under a name
+unique to the run (`--agents`, `--agent`), so the harness loads that agent and no
+other copy of the name, and it refuses where the confined form refuses the
+definition. For a name no place ships, it refuses when the agent is not
+deployed, and starts `claude -p --agent <agent>`, which loads an agent the
+project wrote straight into the harness's own folder. Either way `--effort
+<level>` is passed where one is set, and the harness starts in the request's
+folder. The run takes the person's and the project's settings there, as a
+session started in that folder would. Where the request names the person's
+checkout, the runner first carries their local settings from it into the
+folder (`carry_local_settings`, ADR-066 point 10). The harness gets the runner's
+environment, less the backbone's variables for its run of this runner
+(`RUN_VARIABLES`).
+
+**In a reviewer's clone** (ADR-102 point 3), the request's `seat_permissions`
+names the seat's clone and a settings folder beside the run's folder. The
+runner writes there the allow, ask and deny rules of the seat's clone's
+settings file, and nothing else, and passes that file with `--settings`, the
+one flag this run adds to the unconfined form's closed set (`REVIEWER_FLAGS`).
+No snapshot of a realized model binds a seat's clone yet (ADR-095), so it names
+no bound and registers no hook of its own.
 
 **The confined form** (ADR-066 points 2 to 6 and 9). Before the harness starts,
 the runner refuses, naming the cause, when the harness's version lies outside
@@ -57,6 +79,7 @@ does: no `uv`, nothing to provision.
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import json
 import os
 import queue
@@ -64,11 +87,13 @@ import re
 import secrets
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 REQUEST_VERSION = 1
@@ -81,12 +106,56 @@ HARNESS = "claude"
 #: own environment, and sets it in the harness's. Nothing else sets or unsets it.
 MARKER = "PKIT_AGENT_RUN"
 
-#: The keys of an unconfined request. Any other key is refused.
-REQUEST_KEYS = frozenset({"schema_version", "agent", "brief", "folder", "limit_seconds", "effort"})
+#: The keys of an unconfined request, `local_settings_from` among them where
+#: the caller asks for the person's local settings, and `seat_permissions` for
+#: a run in a reviewer's clone (ADR-102 point 3). Any other key is refused.
+REQUEST_KEYS = frozenset(
+    {
+        "schema_version",
+        "agent",
+        "brief",
+        "folder",
+        "local_settings_from",
+        "seat_permissions",
+        "limit_seconds",
+        "effort",
+    }
+)
 
-#: The keys of a confined request: the unconfined form's, without `folder`,
-#: with `confined`.
-CONFINED_REQUEST_KEYS = (REQUEST_KEYS - {"folder"}) | {"confined"}
+#: The keys only an unconfined request carries.
+UNCONFINED_KEYS = frozenset({"folder", "local_settings_from", "seat_permissions"})
+
+#: The keys of a confined request: the unconfined form's, without
+#: `UNCONFINED_KEYS`, with `confined`.
+CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined"}
+
+#: The keys of a request's `seat_permissions`: the seat's clone whose settings
+#: file gives the run's rules, and the folder the runner writes them in.
+SEAT_PERMISSIONS_KEYS = frozenset({"seat_clone", "settings_folder"})
+
+#: Where Claude Code keeps a project's settings, in git: the file whose allow,
+#: ask and deny rules a run in a reviewer's clone takes from the seat's clone
+#: (ADR-102 point 3). The harness keeps it from sandboxed writes (ADR-095's
+#: precondition).
+PROJECT_SETTINGS = (".claude", "settings.json")
+
+#: The rules of that file a reviewer's run takes, and nothing else of it.
+SEAT_RULES = ("allow", "ask", "deny")
+
+#: The file the runner writes those rules in, in the request's settings folder,
+#: and the most of the seat's settings file it reads.
+SEAT_SETTINGS_FILE = "settings.json"
+SEAT_SETTINGS_LIMIT = 1024 * 1024
+
+#: Where Claude Code keeps the person's settings for one checkout, out of git
+#: (ADR-029 point 1): the file an unconfined run carries from the person's
+#: checkout into its folder where the request asks (ADR-066 point 10), and whose
+#: denies a confined run carries (ADR-066 point 3).
+LOCAL_SETTINGS = (".claude", "settings.local.json")
+
+#: How the runner writes the copy of the local settings: a new file, never
+#: through a link.
+NEW_FILE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
 
 #: The keys of a request's `confined` object, and the ones that name a folder.
 CONFINED_KEYS = frozenset(
@@ -95,8 +164,15 @@ CONFINED_KEYS = frozenset(
 CONFINED_FOLDERS = ("working_copy", "workspace", "temp", "pkit_folder", "project_root")
 
 #: The closed set of flags of the unconfined form (ADR-066 point 4), each with
-#: whether it takes a value. No member approves a call by itself.
-FLAGS = {"-p": False, "--agent": True, "--effort": True}
+#: whether it takes a value. No member approves a call by itself. `--agents`
+#: passes the agent's checked definition, for a name some place ships (ADR-087
+#: point 3).
+FLAGS = {"-p": False, "--agents": True, "--agent": True, "--effort": True}
+
+#: The closed set of a run in a reviewer's clone: the unconfined form's, and
+#: `--settings`, the file of the seat's allow, ask and deny rules the runner
+#: writes, which carries nothing else (ADR-102 point 3).
+REVIEWER_FLAGS = {**FLAGS, "--settings": True}
 
 #: A confined run's tools (ADR-066 point 4): reading, searching, writing new
 #: files and the shell.
@@ -239,10 +315,32 @@ TEMP_VARIABLES = ("TMPDIR", "CLAUDE_CODE_TMPDIR")
 SYSTEM_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 
 #: Where the backbone runs this runner from: the working copy's adapter folder
-#: (ADR-066 point 3). The deploy's resolver lies beside it.
+#: (ADR-066 point 3). The deploy's resolver lies beside it, and so does the
+#: adapter's declaration of tool access, which the reader reads (ADR-086 point 4).
 ADAPTER_FOLDER = Path(__file__).resolve().parent
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RESOLVER = "_resolve_agent.py"
+
+#: The flag that has the resolver keep the methodology's keys of tool access,
+#: `tools` and `withheld`, which the runner reads and then writes in Claude
+#: Code's (ADR-086 point 4).
+METHODOLOGY_KEYS_FLAG = "--methodology-keys"
+
+#: The resolver's entry that answers which definition of a name is the agent, as
+#: the agents area's picker answers it (ADR-087 point 2): the runner has no YAML
+#: library, and the picker's reader of the records needs one.
+PICK_FLAG = "--pick"
+
+#: The agents area's reader of an agent's tool access, in the working copy
+#: (ADR-086 point 1), and the functions the runner calls in it.
+READER_PATH = (".pkit", "agents", "tool_access.py")
+READER_FUNCTIONS = (
+    "tool_access",
+    "read_declaration",
+    "declaration_path",
+    "harness_refusal",
+    "BadDeclaration",
+)
 
 #: The longest the runner waits for the harness's version, and for the
 #: deploy's resolution of the agent. Both count against the run's limit.
@@ -322,7 +420,7 @@ RULE_FAMILY = {
 #: The rule families a run's tools fall in.
 RUN_FAMILIES = frozenset(RULE_FAMILY.get(tool, tool) for tool in RUN_TOOLS)
 
-#: A tool's name in a rule, or in an agent's tools.
+#: A tool's name in a rule.
 TOOL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
 #: A command token a rule may hold: none holds whitespace, a quote, `*`, `(`,
@@ -338,13 +436,15 @@ FOLDER_REFUSED = re.compile(r"[*?\[\]{}()\\\x00-\x1f\x7f]")
 #: The front-matter fields of the methodology's shape (ADR-066 point 3): those
 #: of `refs.Declared`, the shape the methodology gives its agents and skills,
 #: with `reads` holding its three lists, and an agent's name, description,
-#: tools, model and effort. A parity test holds this set to
-#: `src/project_kit/refs.py`. Any other field refuses the run.
+#: tool access (`tools` or `withheld`, COR-013 point 7), model and effort. A
+#: parity test holds this set to `src/project_kit/refs.py`. Any other field
+#: refuses the run, Claude Code's own `disallowedTools` among them.
 DEFINITION_FIELDS = frozenset(
     {
         "name",
         "description",
         "tools",
+        "withheld",
         "model",
         "effort",
         "reads",
@@ -397,10 +497,14 @@ ESCAPES = {
 ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)", re.DOTALL)
 
 #: The resolver's warnings: a line with this prefix. One that drops the model
-#: or the effort refuses the run, and only the optional-read warning does not.
+#: or the effort refuses the run, and only the optional-read warning and the
+#: warning of an overlay value written as a list or a mapping, which the
+#: resolver deploys as its text (ADR-110 point 1), do not.
 WARNING_PREFIX = "warning: "
 DROPPED_POLICY = re.compile(r"warning: (model|effort) ")
 OPTIONAL_READ = "warning: optional category <"
+OVERLAY_VALUE = "warning: overlay value "
+PASSING_WARNINGS = (OPTIONAL_READ, OVERLAY_VALUE)
 
 # The harness, once started: what a signal to stop ends first.
 _harness: list[subprocess.Popen[bytes]] = []
@@ -491,6 +595,17 @@ def read_request(text: str) -> dict[str, Any]:
             or not Path(folder).is_dir()
         ):
             raise Refused(f"the folder {folder!r} is not a directory")
+        checkout = request.get("local_settings_from", "")
+        if "local_settings_from" in request and (
+            not isinstance(checkout, str)
+            or not Path(checkout).is_absolute()
+            or not Path(checkout).is_dir()
+        ):
+            raise Refused(
+                f"the checkout the local settings come from, {checkout!r}, is not a directory"
+            )
+        if "seat_permissions" in request:
+            read_seat_permissions(request["seat_permissions"], folder)
     limit = request.get("limit_seconds")
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_LIMIT_SECONDS:
         raise Refused(f"the limit {limit!r} is not from 1 to {MAX_LIMIT_SECONDS} seconds")
@@ -507,6 +622,31 @@ def _real(path: str) -> Path:
 def _inside(path: str | Path, folder: str | Path) -> bool:
     """Whether `path` lies strictly inside `folder`, links followed."""
     return _real(str(folder)) in _real(str(path)).parents
+
+
+def read_seat_permissions(permissions: Any, folder: str) -> None:
+    """Check a request's `seat_permissions` (ADR-102 point 3): the seat's clone and
+    the settings folder, each an absolute directory, the settings folder no link and
+    lying outside the run's folder, which the run writes."""
+    if not isinstance(permissions, dict) or set(permissions) != SEAT_PERMISSIONS_KEYS:
+        raise Refused(
+            "the request's seat_permissions is not an object of seat_clone and settings_folder"
+        )
+    for key in sorted(SEAT_PERMISSIONS_KEYS):
+        value = permissions[key]
+        if not isinstance(value, str) or not os.path.isabs(value) or not os.path.isdir(value):
+            raise Refused(f"the request's {key} {value!r} is not an absolute directory")
+    settings_folder = permissions["settings_folder"]
+    if (
+        os.path.islink(settings_folder)
+        or _real(settings_folder) == _real(folder)
+        or _inside(settings_folder, folder)
+        or _inside(folder, settings_folder)
+    ):
+        raise Refused(
+            "the request's settings folder is a link, or lies in or around the run's folder, "
+            "which the run writes (ADR-102 point 3)"
+        )
 
 
 def read_confined(confined: Any) -> dict[str, Any]:
@@ -686,7 +826,7 @@ def left_out_settings(env: dict[str, str], working_copy: Path, project_root: Pat
         Path(config) / "settings.json",
         working_copy / ".claude" / "settings.json",
         project_root / ".claude" / "settings.json",
-        project_root / ".claude" / "settings.local.json",
+        project_root.joinpath(*LOCAL_SETTINGS),
     ]
 
 
@@ -935,21 +1075,63 @@ def confined_environment(
 # --- the agent's definition ------------------------------------------------------------
 
 
-def agent_source(working_copy: Path, agent: str) -> Path | None:
-    """The agent's file in the working copy, as the deploy picks it among
-    agents of one name: the project's, then an installed capability's (the
-    first by name), then core's, each flat before folder form."""
-    pkit = working_copy / ".pkit"
-    capabilities = pkit / "capabilities"
-    folders = [pkit / "agents" / "project"]
-    if capabilities.is_dir():
-        folders += [entry / "agents" for entry in sorted(capabilities.iterdir())]
-    folders.append(pkit / "agents" / "core")
-    for folder in folders:
-        for candidate in (folder / f"{agent}.md", folder / agent / f"{agent}.md"):
-            if candidate.is_file():
-                return candidate
-    return None
+def picked_source(
+    resolver: Path, tree: Path, agent: str, env: dict[str, str], timeout: float = RESOLVE_SECONDS
+) -> Path | None:
+    """The file of the agent's definition in *tree*, as the agents area's picker
+    answers it through the deploy's resolver (ADR-087 point 2); None where no
+    place of the methodology ships the name. Refuses where the picker cannot tell
+    which definition is the agent, where none of its definitions counts, where
+    the one that is the agent is refused before its text is read, or where the
+    resolver gives no answer the runner reads."""
+    try:
+        done = subprocess.run(
+            [str(resolver), PICK_FLAG, agent],
+            cwd=str(tree),
+            env={key: value for key, value in env.items() if key not in RUN_VARIABLES},
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=max(timeout, 1),
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Refused(f"the deploy's pick of the agent's definition could not run: {exc}") from None
+    try:
+        picked = json.loads(done.stdout.decode("utf-8", errors="replace"))
+    except ValueError:
+        picked = None
+    if done.returncode != 0 or not isinstance(picked, dict):
+        errors = done.stderr.decode("utf-8", errors="replace")
+        first = next((line for line in errors.splitlines() if line.strip()), "")
+        raise Refused(
+            "the deploy's resolver gave no answer which definition of the agent is the agent: "
+            + (first.strip() or f"it exited with {done.returncode}")
+        )
+    return pick_of(picked, agent)
+
+
+def pick_of(picked: dict, agent: str) -> Path | None:
+    """The file the resolver's pick names for *agent*, read by its keys (ADR-097 point
+    3): None where it says no place ships the name. Refuses where it says why the name
+    has no agent the runner may run, and where it does not say whether a place ships the
+    name, or which file is the agent's: never a pick it did not make."""
+    shipped = picked.get("shipped")
+    if not isinstance(shipped, bool):
+        raise Refused("the deploy's resolver did not say whether a place ships the agent")
+    if not shipped:
+        return None
+    for key, says in (
+        ("untold", "the runner cannot tell which definition of {agent} is the agent: {why}"),
+        ("none", "{agent} has no agent: {why}"),
+        ("refused", "the definition that is the agent {agent} is refused: {why}"),
+    ):
+        why = picked.get(key)
+        if isinstance(why, str):
+            raise Refused(says.format(agent=agent, why=why))
+    source = picked.get("agent")
+    if not isinstance(source, str) or not source:
+        raise Refused("the deploy's resolver named no file of the agent's definition")
+    return Path(source)
 
 
 def _unreadable(field: str, why: str) -> Refused:
@@ -1091,41 +1273,69 @@ def scalar(lines: list[str], field: str) -> str:
     return _plain(head, rest, field)
 
 
-def _item(text: str, field: str) -> str:
-    if text[:1] in ('"', "'"):
-        return _quoted(text, [], field)
-    return _plain(text, [], field)
+def load_module(path: Path, name: str) -> ModuleType:
+    """The module at *path*, loaded from its file, writing no bytecode beside it.
+    Raises `Refused`, naming the file, where it is absent or cannot load."""
+    if not path.is_file():
+        raise Refused(f"{path} is not there. Run `pkit sync`, which copies it with this runner")
+    spec = importlib.util.spec_from_file_location(name, path)  # noqa: TID251  # the .pkit tree's modules are no installed package, so they load by path
+    if spec is None or spec.loader is None:
+        raise Refused(f"{path} cannot be loaded")
+    module = importlib.util.module_from_spec(spec)
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(module)
+    except Exception as exc:
+        raise Refused(f"{path} cannot be loaded: {exc}") from None
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
 
 
-def tool_list(lines: list[str], field: str = "tools") -> list[str]:
-    """The agent's tools: a flow list, a block list, or one comma-separated
-    string."""
-    head, rest = lines[0].strip(), lines[1:]
-    if head.startswith("["):
-        raw = " ".join([head, *(line.strip() for line in rest)])
-        close = raw.find("]")
-        tail = raw[close + 1 :].strip() if close != -1 else ""
-        if close == -1 or (tail and not tail.startswith("#")):
-            raise _unreadable(field, "is not a closed list")
-        body = raw[1:close]
-        if any(mark in body for mark in "[]{}"):
-            raise _unreadable(field, "nests a collection")
-        names = [_item(item.strip(), field) for item in body.split(",") if item.strip()]
-    elif head == "" or head.startswith("#"):
-        names = []
-        for line in rest:
-            text = line.strip()
-            if not text or text.startswith("#"):
-                continue
-            if not text.startswith("- "):
-                raise _unreadable(field, f"holds {text!r} in a list")
-            names.append(_item(_without_comment(text[2:].strip()), field))
-    else:
-        names = [name.strip() for name in scalar(lines, field).split(",") if name.strip()]
-    for name in names:
-        if not TOOL_NAME.fullmatch(name):
-            raise _unreadable(field, f"names {name!r}, which is not a tool's name")
-    return names
+def tool_access(
+    working_copy: Path, text: str, fields: dict[str, list[str]]
+) -> tuple[str, list[str]] | None:
+    """The tool access of the resolved definition *text*, as the working copy's
+    reader answers it (ADR-086): Claude Code's key for its form, and its
+    entries, each whole; None where it names neither form. Refuses where the
+    working copy has no reader with the functions the runner calls, where the
+    adapter's declaration of tool access cannot be read, where the reader
+    refuses the definition, or where Claude Code cannot enforce or translate its
+    access, by that declaration."""
+    reader = load_module(working_copy.joinpath(*READER_PATH), "pkit_agents_tool_access")
+    missing = [name for name in READER_FUNCTIONS if not callable(getattr(reader, name, None))]
+    if missing:
+        raise Refused(
+            f"the working copy's reader of an agent's tool access has no {', '.join(missing)}. "
+            "Run `pkit sync`, which copies it with this runner (ADR-086 point 5)"
+        )
+    try:
+        declaration = reader.read_declaration(ADAPTER_FOLDER)
+    except reader.BadDeclaration as exc:
+        raise Refused(
+            "the adapter's declaration of tool access cannot be read: "
+            f"{exc}. Run `pkit sync`, which copies it with this runner"
+        ) from None
+    if declaration is None:
+        raise Refused(
+            "the adapter declares no tool access: "
+            f"{reader.declaration_path(ADAPTER_FOLDER)} is not there. Run `pkit sync`, which "
+            "copies it with this runner"
+        )
+    try:
+        access = reader.tool_access(text)
+    except reader.Refused as exc:
+        raise Refused(f"the agent's tool access is refused: {exc}") from None
+    problem = reader.harness_refusal(access, list(fields), declaration)
+    if problem is not None:
+        raise Refused(
+            f"the agent's tool access is refused, since {declaration.harness} cannot enforce or "
+            f"translate it: {problem}"
+        )
+    if access.form is None:
+        return None
+    return declaration.keys[access.form], [str(entry) for entry in access.entries]
 
 
 def resolve_definition(
@@ -1137,11 +1347,13 @@ def resolve_definition(
     env: dict[str, str],
     timeout: float = RESOLVE_SECONDS,
 ) -> str:
-    """The deploy's resolution of the agent's file: its text. Refuses where the
-    resolver fails, or warns that it drops a value the run passes."""
+    """The deploy's resolution of the agent's file, with the methodology's keys
+    of tool access: its text. Refuses where the resolver fails, a definition
+    refused for its tool access among them, or warns that it drops a value the
+    run passes."""
     try:
         done = subprocess.run(
-            [str(resolver), str(source), agent, str(overlay)],
+            [str(resolver), str(source), agent, str(overlay), METHODOLOGY_KEYS_FLAG],
             cwd=str(cwd),
             env={key: value for key, value in env.items() if key not in RUN_VARIABLES},
             stdin=subprocess.DEVNULL,
@@ -1159,7 +1371,7 @@ def resolve_definition(
             + (first.strip() or f"its resolver exited with {done.returncode}")
         )
     for line in errors.splitlines():
-        if not line.startswith(WARNING_PREFIX) or line.startswith(OPTIONAL_READ):
+        if not line.startswith(WARNING_PREFIX) or line.startswith(PASSING_WARNINGS):
             continue
         if DROPPED_POLICY.match(line):
             raise Refused(
@@ -1182,17 +1394,34 @@ def checked_definition(
     timeout: float = RESOLVE_SECONDS,
 ) -> dict[str, Any]:
     """The agent's definition as a confined run passes it (ADR-066 point 3):
-    the deploy's resolution of the file the deploy picks, checked against the
-    methodology's shape. It holds the description, the body as the prompt, the
-    tools, the model and the effort, the caller's effort over the
-    definition's. The other fields of the shape are read and never passed."""
-    source = agent_source(working_copy, agent)
+    the deploy's resolution of the file the agents area's picker names (ADR-087
+    point 2), checked against the methodology's shape. It holds the description,
+    the body as the prompt, the tool access in Claude Code's key (ADR-085 point
+    1), the model and the effort, the caller's effort over the definition's. The
+    other fields of the shape are read and never passed. The tool access is the
+    reader's answer, refused where the reader or the adapter refuses it
+    (ADR-086)."""
+    source = picked_source(resolver, working_copy, agent, env, timeout)
     if source is None:
         raise Refused(
-            f"the working copy holds no definition of {agent} that the deploy would pick: no "
-            f"{agent}.md or {agent}/{agent}.md in .pkit/agents/project, a capability's agents "
-            "folder or .pkit/agents/core"
+            f"the working copy holds no definition of {agent}: no place of the methodology "
+            "ships the name, in .pkit/agents/project, an installed capability's agents folder "
+            "or .pkit/agents/core"
         )
+    return checked_source(working_copy, source, agent, effort, resolver, env, timeout)
+
+
+def checked_source(
+    working_copy: Path,
+    source: Path,
+    agent: str,
+    effort: str | None,
+    resolver: Path,
+    env: dict[str, str],
+    timeout: float = RESOLVE_SECONDS,
+) -> dict[str, Any]:
+    """The definition at *source*, the agent's, checked as `checked_definition`
+    checks it."""
     if not _inside(source, working_copy):
         raise Refused(f"the agent's file {source} leads outside the working copy")
     overlay = working_copy / ".pkit" / "agents" / "project" / "overlay.yaml"
@@ -1217,8 +1446,10 @@ def checked_definition(
     if not prompt.strip():
         raise Refused("the agent's definition has no instructions")
     definition: dict[str, Any] = {"description": description, "prompt": prompt}
-    if "tools" in fields:
-        definition["tools"] = tool_list(fields["tools"])
+    access = tool_access(working_copy, text, fields)
+    if access is not None:
+        key, entries = access
+        definition[key] = entries
     model = scalar(fields["model"], "model").strip() if "model" in fields else ""
     if model:
         definition["model"] = model
@@ -1235,13 +1466,27 @@ def checked_definition(
 # --- the command line --------------------------------------------------------------------
 
 
-def command(harness: str, agent: str, effort: str | None) -> list[str]:
+def command(
+    harness: str,
+    agent: str,
+    effort: str | None,
+    definition: dict[str, Any] | None = None,
+    settings: Path | None = None,
+) -> list[str]:
     """The unconfined form's command line: the closed set's flags, and nothing
-    else."""
-    argv = [harness, "-p", "--agent", agent]
+    else. With *definition*, the agent's checked definition passed under *agent*,
+    a name unique to the run (ADR-087 point 3). With *settings*, the file of the
+    seat's rules for a run in a reviewer's clone, from that run's closed set
+    (ADR-102 point 3)."""
+    argv = [harness, "-p"]
+    if definition is not None:
+        argv += ["--agents", json.dumps({agent: definition})]
+    argv += ["--agent", agent]
     if effort is not None:
         argv += ["--effort", effort]
-    check_flags(argv)
+    if settings is not None:
+        argv += ["--settings", str(settings)]
+    check_flags(argv, FLAGS if settings is None else REVIEWER_FLAGS)
     return argv
 
 
@@ -1427,17 +1672,176 @@ def agent_file(agent: str, folder: Path, env: dict[str, str]) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def unconfined_command(
+    harness: str,
+    agent: str,
+    folder: Path,
+    effort: str | None,
+    env: dict[str, str],
+    deadline: float,
+    settings: Path | None = None,
+) -> list[str]:
+    """The unconfined form's command line for *agent* (ADR-087 point 3), with the
+    file of the seat's rules where *settings* names one (`command`).
+
+    For a name some place of the methodology ships, the definition the agents
+    area's picker names in the project's tree this runner lies in, checked as a
+    confined run checks it, under a name unique to the run. For a name no place
+    ships, the agent by name, which the harness loads where it finds it; refused
+    where it finds none. In a reviewer's clone, the runner lies in the clone, so
+    a name no place ships is refused where the clone's commit deploys no copy of
+    it and the person's own agents folder holds none (ADR-102 point 2).
+    """
+    tree = ADAPTER_FOLDER.parents[2]
+    resolver = ADAPTER_FOLDER / RESOLVER
+    source = picked_source(
+        resolver, tree, agent, env, min(RESOLVE_SECONDS, deadline - time.monotonic())
+    )
+    if source is None:
+        if agent_file(agent, folder, env) is None:
+            raise Refused(
+                f"the agent {agent} is not deployed: no .claude/agents/{agent}.md in {folder} "
+                "or a folder above it, nor in the person's own agents folder"
+            )
+        return command(harness, agent, effort, settings=settings)
+    definition = checked_source(
+        tree,
+        source,
+        agent,
+        effort,
+        resolver,
+        env,
+        min(RESOLVE_SECONDS, deadline - time.monotonic()),
+    )
+    return command(harness, RUN_AGENT_PREFIX + secrets.token_hex(8), effort, definition, settings)
+
+
+def carry_local_settings(checkout: Path, folder: Path) -> None:
+    """Copy the person's local settings from `checkout` into the run's
+    `folder`, where the checkout has them and the folder is another (ADR-066
+    point 10). Raises `Refused` where a link lies on the way, or the copy
+    fails.
+
+    The file holds the person's settings for that machine (ADR-029 point 1):
+    the seal of the retry outside the sandbox (ADR-028), their own denies of
+    credential reads, and on macOS the exclusion of `pkit` and `uv` from the
+    sandbox (ADR-027 condition 4). A file the folder holds at that path stays
+    as the folder has it: in a clone at a commit, it is the project's. A link
+    on the way refuses the run, so the copy writes nothing outside the
+    folder. The file stays in the folder after the run, which its caller
+    owns."""
+    source = checkout.joinpath(*LOCAL_SETTINGS)
+    if _real(str(checkout)) == _real(str(folder)) or not source.is_file():
+        return
+    parent = folder / LOCAL_SETTINGS[0]
+    target = parent / LOCAL_SETTINGS[1]
+    shown = "/".join(LOCAL_SETTINGS)
+    if parent.is_symlink() or target.is_symlink():
+        raise Refused(f"the run's folder holds a symbolic link on the way to `{shown}`")
+    if os.path.lexists(target):
+        return
+    try:
+        held = source.read_bytes()
+        parent.mkdir(mode=0o700, exist_ok=True)
+        with os.fdopen(os.open(target, NEW_FILE_FLAGS, 0o600), "wb") as written:
+            written.write(held)
+    except OSError as exc:
+        raise Refused(
+            f"the local settings, `{shown}`, cannot be copied into the run's folder: "
+            f"{exc.strerror or exc}"
+        ) from None
+
+
+def seat_settings(seat_clone: Path) -> dict[str, Any]:
+    """The settings a run in a reviewer's clone is passed (ADR-102 point 3): the
+    allow, ask and deny rules of the seat's clone's settings file, and nothing else
+    of it, no mode, sandbox setting, added folder, hook or server. A list the file
+    does not hold, or a file it does not have, gives none.
+
+    The file is read only as a regular file, through no link at it or at its
+    folder, never waited on as a pipe, and up to `SEAT_SETTINGS_LIMIT` bytes.
+    Raises `Refused` where it cannot be read so, is no JSON object, or holds a list
+    of rules that is not a list of strings, rather than run the reviewer without
+    the seat's rules.
+
+    No snapshot of a realized model binds the seat's clone while realizing keeps
+    none (ADR-095 point 3), so the runner names no bound, and registers no hook of
+    its own: the clone's own settings register the hook, as the seat's do, and
+    the reviewer is held as it would be in the seat's clone."""
+    shown = "/".join(PROJECT_SETTINGS)
+    parent = seat_clone / PROJECT_SETTINGS[0]
+    if parent.is_symlink():
+        raise Refused(f"the seat's clone holds a symbolic link on the way to `{shown}`")
+    try:
+        handle = os.open(parent / PROJECT_SETTINGS[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return {"permissions": {side: [] for side in SEAT_RULES}}
+    except OSError as exc:
+        raise Refused(
+            f"the seat's settings, `{shown}`, cannot be read: {exc.strerror or exc}"
+        ) from None
+    try:
+        if not stat.S_ISREG(os.fstat(handle).st_mode):
+            raise Refused(f"the seat's settings, `{shown}`, are not a regular file")
+        raw = os.read(handle, SEAT_SETTINGS_LIMIT + 1)
+    except OSError as exc:
+        raise Refused(
+            f"the seat's settings, `{shown}`, cannot be read: {exc.strerror or exc}"
+        ) from None
+    finally:
+        os.close(handle)
+    if len(raw) > SEAT_SETTINGS_LIMIT:
+        raise Refused(f"the seat's settings, `{shown}`, pass {SEAT_SETTINGS_LIMIT} bytes")
+    try:
+        settings = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise Refused(f"the seat's settings, `{shown}`, are not a JSON document") from None
+    permissions = settings.get("permissions", {}) if isinstance(settings, dict) else None
+    if not isinstance(permissions, dict):
+        raise Refused(f"the seat's settings, `{shown}`, hold no object of permissions")
+    rules: dict[str, list[str]] = {}
+    for side in SEAT_RULES:
+        listed = permissions.get(side, [])
+        if not isinstance(listed, list) or not all(isinstance(rule, str) for rule in listed):
+            raise Refused(f"the seat's {side} rules, in `{shown}`, are not a list of strings")
+        rules[side] = list(listed)
+    return {"permissions": rules}
+
+
+def write_seat_settings(settings: dict[str, Any], folder: Path) -> Path:
+    """Write the run's *settings* as a new file in its settings *folder*, through no
+    link, and return the file. Raises `Refused` where it cannot be written so."""
+    target = folder / SEAT_SETTINGS_FILE
+    try:
+        with os.fdopen(os.open(target, NEW_FILE_FLAGS, 0o600), "w", encoding="utf-8") as written:
+            json.dump(settings, written)
+    except OSError as exc:
+        raise Refused(f"the run's settings cannot be written: {exc.strerror or exc}") from None
+    return target
+
+
 def run_unconfined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
-    """Run an unconfined request, and answer how it ended."""
+    """Run an unconfined request, and answer how it ended. The limit counts from
+    here, so the pick and the check of the definition count against it. The
+    person's local settings are carried in last before the harness starts, so
+    a run refused before then writes nothing in its folder. A run in a
+    reviewer's clone is passed the seat's rules (`seat_settings`), read before
+    the pick and written in its settings folder after it."""
+    deadline = time.monotonic() + request["limit_seconds"]
     harness = find_harness(env)
     folder = Path(request["folder"])
-    agent = request["agent"]
-    if agent_file(agent, folder, env) is None:
-        raise Refused(
-            f"the agent {agent} is not deployed: no .claude/agents/{agent}.md in {folder} "
-            "or a folder above it, nor in the person's own agents folder"
-        )
-    argv = command(harness, agent, request.get("effort"))
+    permissions = request.get("seat_permissions")
+    settings = None if permissions is None else seat_settings(Path(permissions["seat_clone"]))
+    settings_file = (
+        None if permissions is None else Path(permissions["settings_folder"]) / SEAT_SETTINGS_FILE
+    )
+    argv = unconfined_command(
+        harness, request["agent"], folder, request.get("effort"), env, deadline, settings_file
+    )
+    if settings is not None and permissions is not None:
+        write_seat_settings(settings, Path(permissions["settings_folder"]))
+    if "local_settings_from" in request:
+        carry_local_settings(Path(request["local_settings_from"]), folder)
     try:
         process = subprocess.Popen(
             argv,
@@ -1454,7 +1858,8 @@ def run_unconfined(request: dict[str, Any], env: dict[str, str]) -> dict[str, An
     limit = request["limit_seconds"]
     try:
         raw_out, raw_err = process.communicate(
-            request["brief"].encode("utf-8", errors="replace"), timeout=limit
+            request["brief"].encode("utf-8", errors="replace"),
+            timeout=max(deadline - time.monotonic(), 0.001),
         )
     except subprocess.TimeoutExpired:
         end_harness(process)

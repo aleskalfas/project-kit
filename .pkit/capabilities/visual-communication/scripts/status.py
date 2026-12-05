@@ -36,6 +36,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import location as loc
 from _lib.copies import DRAFT, final, lock_stays, no_lock
 from _lib.files import binding_problem
+from _lib.libraries import Held
 from _lib.reading import ReadError, read_yaml
 from _lib.root import CONFIG, project_root
 
@@ -79,15 +80,17 @@ def main() -> int:
 
 
 def _pieces(root: Path, location: str) -> list[tuple[str, str]]:
-    """Each piece of the location, by name, with its state and its lock in words."""
+    """Each piece of the location, by name, with its state and its lock in words, each
+    version it locks named by its place too, where the location holds it."""
     prefix = f"{location}/{PIECES}/"
     names = sorted(
         {rel[len(prefix) :].split("/")[0] for rel in loc.files(root, f"{location}/{PIECES}")}
     )
-    return [(name, _piece(root / prefix / name / "piece.yaml")) for name in names]
+    held = Held(root, location)
+    return [(name, _piece(root / prefix / name / "piece.yaml", held)) for name in names]
 
 
-def _piece(path: Path) -> str:
+def _piece(path: Path, held: Held) -> str:
     """A piece's state and its lock, from its `piece.yaml`, in words."""
     if not path.is_file():
         return "no piece.yaml"
@@ -103,7 +106,7 @@ def _piece(path: Path) -> str:
         state += ", pinned"
     lock = data.get("lock")
     if isinstance(lock, dict) and lock:
-        return f"{state}; lock " + ", ".join(f"{name} {lock[name]}" for name in sorted(lock))
+        return f"{state}; lock {held.lock_said(lock)}"
     is_final = final(data, path.parent)
     if lock_stays(data, is_final):
         return f"{state}; no lock ({no_lock(is_final)})"

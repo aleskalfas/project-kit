@@ -54,7 +54,13 @@ def exports_with_copy(**fields: Any) -> dict[str, Any]:
 def test_each_kind_has_its_pair_and_the_shared_definitions_and_the_document_stand_alone() -> None:
     names = {path.name for path in SCHEMAS.iterdir()}
     wanted = {f"{kind}{suffix}" for kind in files.KINDS for suffix in (".yaml", ".schema.json")}
-    alone = {"defs.schema.json", "values.schema.json", "values-2.schema.json", ".gitkeep"}
+    alone = {
+        "defs.schema.json",
+        "values.schema.json",
+        "values-2.schema.json",
+        "look-report.schema.json",
+        ".gitkeep",
+    }
     assert names == wanted | alone
 
 
@@ -265,10 +271,13 @@ def test_a_notation_maps_each_concept_to_a_colour_family_never_to_a_value(
     assert refused({**instance("notation"), "concepts": concepts}, "notation") != []
 
 
-def test_a_piece_names_each_notation_once_by_its_library_s_name() -> None:
+def test_a_piece_names_each_notation_once_by_its_library_s_name_or_its_place() -> None:
     assert instance("piece")["notations"] == ["test-notation"]
     assert refused({**instance("piece"), "notations": ["test-notation"] * 2}, "piece") != []
     assert refused({**instance("piece"), "notations": ["test-notation/person"]}, "piece") != []
+    assert refused({**instance("piece"), "notations": ["acme/notation"]}, "piece") == []
+    assert refused({**instance("piece"), "brand": "acme/notation"}, "piece") != []
+    assert refused({**instance("piece"), "brand": "boardgame/chess/brand"}, "piece") == []
 
 
 def test_a_notation_names_no_dtcg_version_and_marks_no_base() -> None:
@@ -350,6 +359,19 @@ def test_the_configuration_takes_the_path_of_a_browser(browser: str) -> None:
 @pytest.mark.parametrize("browser", ["", 3, None, ["chrome"]])
 def test_the_configuration_refuses_a_browser_that_names_no_path(browser: object) -> None:
     assert refused({**instance("config"), "browser": browser}, "config") != []
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("bar", {"covers": ["COMM@2"], "at-least": "professional"}),
+        ("bounds", {"to-the-bar": 5, "polish": 2}),
+    ],
+)
+def test_the_configuration_holds_no_bar_and_no_bounds_of_the_loop(key: str, value: object) -> None:
+    """The person makes the ship call, so no bar ends the designer's loop and no bounds count
+    its rounds (DEC-070 points 1 and 2)."""
+    assert refused({**instance("config"), key: value}, "config") != []
 
 
 @pytest.mark.parametrize(

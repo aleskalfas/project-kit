@@ -16,7 +16,15 @@ for attention instead, and names who corrects it (DEC-002 point 7):
 So the level, and that `who`, are worked out when a finding is read (`as_read`),
 never stored with it. A finding the project corrects whether the version is
 released or not names no version, so it keeps its level: a version that needs a
-newer release of the capability is one (DEC-014 point 5).
+newer release of the capability is one (DEC-014 point 5). So is a failure a piece's
+scene shows inside a released version of the project's own library, which lies at the
+piece's lock once it is read (`checks.Reading`, DEC-079 point 4).
+
+An overlap of two parts that the part on top names under `lies-over` carries the version
+that holds that word (`lies_over_in`), and no mark of whether it is released: the label it
+takes in validation is worked out where it is read too (`checks.Reading`, DEC-066 point 2).
+Letters that touch across a text's lines carry, in the same field, the version that holds
+the `tight-lines` of the role their step comes from, where it counts (DEC-053 point 4).
 
 The validator document maps the levels onto the backbone's severities:
 fails -> `error`, attention -> `warning`, fact -> `info`.
@@ -69,6 +77,12 @@ class Finding:
     - `library`: `<name>@<version>` when it lies in a library version, else "".
     - `who`: who is expected to act, for a finding that asks for attention, or for a
       failing one whose file lies in a library version but that the project corrects.
+    - `lies_over_in`: for an overlap of two parts whose part on top names the other under
+      `lies-over`, `<name>@<version>` of the library version that holds that part (DEC-066
+      point 2); for letters that touch across a text's lines, of the brand version that
+      holds the word of the role their step comes from, where it counts (DEC-053 point 4);
+      else "". Not where the finding lies: it settles the finding's label in validation
+      alone.
     """
 
     code: str
@@ -79,6 +93,7 @@ class Finding:
     fix: str = ""
     library: str = ""
     who: str = ""
+    lies_over_in: str = ""
     extra: dict = field(default_factory=dict, compare=False)
 
     def __post_init__(self) -> None:
@@ -99,26 +114,31 @@ def level_where(finding: Finding, released: bool, *, shipped: bool = False) -> s
     return finding.level
 
 
-def owner_of(library: str, *, shipped: bool = False) -> str:
+def owner_of(library: str, *, shipped: bool = False, said: str = "") -> str:
     """Who corrects a finding in the library version `library` (`<name>@<version>`)
     that the project does not correct: whoever maintains the capability, in a copy of
-    a library it ships (`shipped`); else the library's owner, in a new release."""
-    name = library.partition("@")[0]
+    a library it ships (`shipped`); else the library's owner, in a new release. `said` names
+    the library as a message names it, by its place too (DEC-084 point 4), where the caller
+    knows its place; else it is named by its name."""
+    named = said or f"`{library.partition('@')[0]}`"
     if shipped:
-        return f"whoever maintains the capability, who corrects `{name}` where it is authored"
-    return f"the owner of `{name}`, who corrects it in a new release"
+        return f"whoever maintains the capability, who corrects {named} where it is authored"
+    return f"the owner of {named}, who corrects it in a new release"
 
 
-def as_read(finding: Finding, released: bool, *, shipped: bool = False) -> tuple[Finding, str]:
+def as_read(
+    finding: Finding, released: bool, *, shipped: bool = False, said: str = ""
+) -> tuple[Finding, str]:
     """A finding as it reads where it lies, with its level there (`level_where`).
     A failing finding that asks for attention instead names who corrects it
     (`owner_of`, DEC-002 point 7, DEC-005 point 14, DEC-013 point 6). `released`
     says whether its version is released and still as it was released; `shipped`,
     whether it is a copy of a library the capability ships, other than a released
-    copy whose files no longer match its hash."""
+    copy whose files no longer match its hash; `said`, the library as a message names it."""
     level = level_where(finding, released, shipped=shipped)
     if level != finding.level:
-        return replace(finding, who=owner_of(finding.library, shipped=shipped)), level
+        who = owner_of(finding.library, shipped=shipped, said=said)
+        return replace(finding, who=who), level
     return finding, level
 
 

@@ -1,21 +1,22 @@
 """The visual-communication engine in the test's own process, and the in-memory `Env` its
 tests read through (#2428).
 
-The engine reads every component, role, colour family, concept, font and produced picture
-through one protocol, `Env` (`_lib/env.py`). Its tests stand in for it with `FakeEnv`,
-never with the data layer's modules: components come from the test library's and the
-foundations' files (read with ruamel's safe loader) or from mappings a test writes, roles
-from a mapping of resolved DTCG values, colour families and concepts from mappings a test
-writes, the font from the test brand's committed Source Sans Pro, produced pictures from
-`PictureInfo`s, and picture files from the test pictures, each read by the capability's
-reader, by its holder and its bare name. A component a test needs broken is a mapping in
-memory, never a file: the repository's validation reads every bound YAML file under
-`tests/`.
+The engine reads every component, role, colour family, an order's roles, concept, concept's
+sign, font and produced picture through one protocol, `Env` (`_lib/env.py`). Its tests stand
+in for it with `FakeEnv`, never with the data layer's modules: components come from the test
+library's and the foundations' files (read with ruamel's safe loader) or from mappings a
+test writes, roles from a mapping of resolved DTCG values, colour families, an order's
+roles, concepts and concepts' signs from what a test writes, the font from the test brand's
+committed Source Sans Pro, produced pictures from `PictureInfo`s, and picture files from the
+test pictures, each read by the capability's reader, by its holder and its bare name. A
+component a test needs broken is a mapping in memory, never a file: the repository's
+validation reads every bound YAML file under `tests/`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -79,11 +80,19 @@ ROLES: dict[str, Any] = {
         "lineHeight": 1.2,
     },
 }
+# The deck's tokens, to which the test brand gives no value, so each takes the shared role its
+# default aliases (DEC-035 point 4): the title the heading, the lead the lead type, which the
+# test brand gives none either, so it takes the body (DEC-072 point 3), and the step of the
+# margin at a page's top and foot the largest step of space, so that margin is two large
+# spaces (DEC-082 point 1). So the deck draws as it did before each token.
+ROLES["component.foundations.deck.title"] = ROLES["type.heading"]
+ROLES["component.foundations.deck.lead"] = ROLES["type.body"]
+ROLES["component.foundations.deck.end-margin-step"] = ROLES["space.4"]
 
 
 #: The roles the tests of runs set runs in, and their fonts. Each weight is a family of its
 #: own, as the test brand's heading is, so each run is measured and drawn from its own
-#: weight's file (DEC-012, Implications, "A weight's own file"): the body, and the heading
+#: weight's file (DEC-012 point 4, "A weight's own file"): the body, and the heading
 #: in the semibold family.
 RUN_ROLES: dict[str, Any] = {
     "type.body": ROLES["type.body"],
@@ -116,13 +125,28 @@ def square(tip: tuple[float, float] = (75, 25), size: int = 100) -> Any:
     )
 
 
+@dataclass(frozen=True)
+class Order:
+    """An order's roles, as the foundations declare them (DEC-032 point 1)."""
+
+    first: str = "family.order.first"
+    last: str = "family.order.last"
+    text: str = "family.order.text"
+
+    @property
+    def roles(self) -> tuple[str, str, str]:
+        return (self.first, self.last, self.text)
+
+
 class FakeEnv:
     """An `Env` in memory. Each argument adds to, or replaces, the defaults. Its colour
     families are none unless `families` gives them, and its concepts none unless
     `concepts` gives them: each `<notation>/<concept>` mapped to its family, or to None for
     a concept its notation cannot read. A notation the piece names is one a concept of
-    `concepts` comes from. Its picture roles are none unless `logos` gives them: each role
-    mapped to the file the brand gives it, or to None for none."""
+    `concepts` comes from. A concept's sign is none unless `signs` gives it, each
+    `<notation>/<concept>` mapped to its outline. Its picture roles are none unless `logos`
+    gives them: each role mapped to the file the brand gives it, or to None for none. Its
+    foundations declare an order's roles only where `order` gives them."""
 
     def __init__(
         self,
@@ -134,6 +158,8 @@ class FakeEnv:
         concepts: Mapping[str, str | None] | None = None,
         files: Mapping[str, Path] | None = None,
         logos: Mapping[str, Path | None] | None = None,
+        signs: Mapping[str, Any] | None = None,
+        order: Order | None = None,
     ) -> None:
         self.components = {**COMPONENTS, **(components or {})}
         self.roles = {**ROLES, **(roles or {})}
@@ -144,6 +170,8 @@ class FakeEnv:
         # Each picture file, `<holder>/<bare name>`, and the file that holds its bytes.
         self.files = dict(files or {})
         self.logos = dict(logos or {})
+        self.signs = dict(signs or {})
+        self.order_roles = order
         self.asked: list[str] = []
 
     def component(self, use: str) -> dict:
@@ -200,6 +228,10 @@ class FakeEnv:
         self.asked.append(f"family {name}")
         return self.families[name]
 
+    def order(self) -> Order | None:
+        self.asked.append("order")
+        return self.order_roles
+
     def concept(self, name: str) -> str | None:
         self.asked.append(f"concept {name}")
         if name in self.concepts:
@@ -211,8 +243,16 @@ class FakeEnv:
             )
         raise env.UnknownConcept(name, f"the piece names no notation `{notation}`")
 
+    def sign(self, name: str) -> Any:
+        self.asked.append(f"sign {name}")
+        self.concept(name)  # raises as for an unknown concept
+        return self.signs.get(name)
+
     def library_version(self, library: str) -> str:
         return VERSIONS[library]
+
+    def library_place(self, library: str) -> None:
+        return None
 
 
 def top(parts: Mapping[str, Any], **keys: Any) -> dict[str, Any]:
@@ -242,11 +282,13 @@ def draw(
     use: str = "lab/top",
     language: str = "en",
     facts: Any = None,
+    choice: Any = None,
     **environment: Any,
 ) -> Any:
     """The scene of a piece whose top is `use`, and its findings, its facts filled by `facts`
-    or by the stand-ins of a draft."""
+    or by the stand-ins of a draft, each layout drawn as `choice` says."""
     return scene.compute_scene(
+        choice=choice,
         piece="test-piece",
         top=use,
         content=dict(content or {}),

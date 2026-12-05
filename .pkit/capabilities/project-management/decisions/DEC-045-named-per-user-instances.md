@@ -164,8 +164,7 @@ evidence it is wanted.
 
 **Why reference workstreams instead of a new partition axis or rebinding them.** The
 person already thinks in domain areas, and those are workstreams — so referencing them
-is the least-surprising routing key and avoids inventing a third overlapping partition
-(DEC-018 workstreams, DEC-025 lanes, and now instances). But *rebinding* — writing
+is the least-surprising routing key and avoids inventing a second overlapping partition (DEC-018 workstreams, and now instances). But *rebinding* — writing
 instance identity onto workstreams — is the overload DEC-025 already rejected: it would
 make one label mean both "what kind of work" and "which worker", and couple categorisation
 churn (rename/merge) to the work-split. A one-way reference held in the local topology

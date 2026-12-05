@@ -11,6 +11,7 @@ piece owes of the version handed out, read after a real mark (DEC-006 point 8, D
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -77,7 +78,7 @@ MISSING = f"{PIECE_FOLDER}/produced/square/record.yaml#produced.square"
 # A word with no place to break, wider than the figure: its text overflows its box.
 LONG_WORD = "Unbreakable" * 40
 
-BRAND_FONT = "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf"
+BRAND_FONT = "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf"
 
 
 @pytest.fixture(autouse=True)
@@ -190,14 +191,14 @@ def test_a_finding_at_one_size_reads_the_same_from_the_record_as_computed(tmp_pa
 def test_past_the_validations_bound_a_piece_without_a_record_fails_as_not_checked(
     tmp_path: Path,
 ) -> None:
-    """With the foundations held as `pkit visual add foundations` takes them, so their copy
-    raises no finding of its own."""
+    """With the foundations the piece locks held as `pkit visual add foundations@1.0.0`
+    takes them, so their copy raises no finding of its own."""
     root = drawing_project(tmp_path)
-    hold_shipped(root, "foundations", being_built=False)
+    hold_shipped(root, "foundations", version="1.0.0")
     write_picture(root, framing)
     found = document(root, PKIT_COMMAND_DEADLINE=str(time.time()))
     assert [(f["severity"], f["location"], f["label"]) for f in found["findings"]] == [
-        ("info", "visual/libraries/test-brand/1.0.0/#picture.logo", "picture-role-unvalued"),
+        ("info", "visual/libraries/test-brand/brand/1.0.0/#picture.logo", "picture-role-unvalued"),
         ("error", f"{PIECE_FOLDER}/findings.yaml", "not-checked"),
     ]
     # A record that verifies is read whatever the bound.
@@ -208,7 +209,7 @@ def test_past_the_validations_bound_a_piece_without_a_record_fails_as_not_checke
 
 def test_a_final_piece_with_only_a_fact_at_its_lock_exits_0(tmp_path: Path) -> None:
     root = marked(tmp_path)
-    path = root / "visual/libraries/tests/1.0.0/library.yaml"
+    path = root / "visual/libraries/tests/parts/1.0.0/library.yaml"
     path.write_text(
         path.read_text(encoding="utf-8").replace("version: 1.0.0", "version: 1.0.1"),
         encoding="utf-8",
@@ -283,7 +284,8 @@ EXPORT_AGAIN = "run `pkit visual export flow`, which makes the copy again"
 
 #: What a fix adds where the piece's lock differs from the one its copy was made under.
 WAYS_PAST_THE_GATE = (
-    "write back the lock of version 1, foundations@1.0.0, test-brand@1.0.0, tests@1.0.0, which "
+    "write back the lock of version 1, `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`), which "
     f"is no move of it, and {EXPORT_AGAIN}; or run `pkit visual upgrade flow` to propose a move "
     "of the lock"
 )
@@ -418,8 +420,11 @@ def test_a_copy_stale_by_its_lock_names_the_lock_and_both_ways_past_the_export_s
     [finding] = owed(root)
     assert finding["label"] == "current-copy-stale"
     assert "`piece.yaml` changed" in finding["message"]
-    assert "`library.yaml` of tests@1.0.0 is no longer read" in finding["message"]
-    assert "`library.yaml` of tests@1.1.0 is read now" in finding["message"]
+    assert (
+        "`library.yaml` of `tests@1.0.0` (at `tests/parts`) is no longer read"
+        in (finding["message"])
+    )
+    assert "`library.yaml` of `tests@1.1.0` (at `tests/parts`) is read now" in finding["message"]
     assert finding["message"].endswith(f" — {WAYS_PAST_THE_GATE}")
     assert run_main(export, PIECE, cwd=root).returncode == 1
     move_lock(root, "1.0.0")
@@ -606,7 +611,7 @@ def test_a_published_piece_with_no_format_fails_and_the_fix_names_declaring_one(
         "location": f"{PIECE_FILE}#exports",
         "message": (
             "the published piece `flow` declares no format under `exports` — declare one there: "
-            "`svg`, `pdf` or `html`"
+            "`svg`, `svg-modes`, `pdf` or `html`"
         ),
         "label": "published-no-format",
     }
@@ -728,7 +733,7 @@ OWN_STAMP = f"{PIECE_FOLDER}/components/stamp.yaml"
         pytest.param(
             "tests/stamp",
             "warning",
-            " — for the owner of `tests`, who corrects it in a new release",
+            " — for the owner of `tests` (at `tests/parts`), who corrects it in a new release",
             id="released",
         ),
     ],
@@ -750,7 +755,14 @@ def test_a_copy_made_with_a_number_let_through_fails_where_the_project_corrects_
         ),
         "label": "current-copy-let-through",
     }
-    assert (run(root).returncode == 1) == (severity == "error")
+    # The piece's scene shows the stamp's overflow too. Inside a released version of the
+    # project's own library, it lies at the piece's lock and fails there (DEC-079 point 4), so
+    # the run fails whichever library holds the stamp.
+    assert run(root).returncode == 1
+    if severity == "warning":
+        assert ("text-overflow", "error", f"{PIECE_FOLDER}/piece.yaml#lock") in said(
+            document(root)["findings"]
+        )
 
 
 def test_a_copy_made_with_a_number_let_through_is_a_finding_until_a_version_fits(
@@ -960,6 +972,154 @@ def test_a_published_piece_exported_as_html_owes_nothing_of_its_copy(tmp_path: P
     assert found[0]["location"] == f"{PIECE_FOLDER}/current-copy/flow.en.default.html"
 
 
+# --- a piece exported as switching files (DEC-018 points 1, 2, 4 and 5) --------------------------
+
+MODES = "svg-modes"
+BRAND_TOKENS = "visual/libraries/test-brand/brand/1.0.0/tokens/base.tokens.json"
+BOTH_SCHEMES_AND_CONTRAST = {"colour-scheme": ["light", "dark"], "contrast": ["standard", "high"]}
+
+
+def labelled(root: Path, label: str) -> list[dict[str, str]]:
+    return [finding for finding in document(root)["findings"] if finding["label"] == label]
+
+
+def test_a_piece_that_names_both_svg_formats_fails_at_its_exports(tmp_path: Path) -> None:
+    root = drawing_project(tmp_path, picture=False, exports=["svg", MODES])
+    assert labelled(root, "exports-same-name") == [
+        {
+            "severity": "error",
+            "location": f"{PIECE_FILE}#exports",
+            "message": (
+                "`flow` names both `svg` and `svg-modes` under `exports`, which write files of "
+                "one name — name one of them; a piece that needs a file of one fixed mode names "
+                "`svg`, and a second piece serves a page"
+            ),
+            "label": "exports-same-name",
+        }
+    ]
+    assert run(root).returncode == 1
+
+
+@pytest.mark.parametrize("form", ["svg", "html", MODES])
+def test_each_format_alone_passes(tmp_path: Path, form: str) -> None:
+    root = drawing_project(tmp_path, picture=False, exports=[form])
+    assert labelled(root, "exports-same-name") == []
+    assert labelled(root, "exports-unpaired-mode") == []
+
+
+def test_a_mode_of_no_pair_the_format_reads_fails_at_the_pieces_modes(tmp_path: Path) -> None:
+    root = drawing_project(
+        tmp_path, picture=False, modes=BOTH_SCHEMES_AND_CONTRAST, exports=[MODES]
+    )
+    found = labelled(root, "exports-unpaired-mode")
+    assert [(each["severity"], each["location"]) for each in found] == [
+        ("error", f"{PIECE_FILE}#modes")
+    ] * 2
+    assert found[1]["message"] == (
+        "`flow` exports as `svg-modes`, whose switching file holds a value axis's modes by the "
+        "reader's signals, and reads no pair of `contrast`'s mode `high`, which its "
+        "combinations differ in — draw `contrast`'s mode `high` in a piece of its own, or "
+        "export this piece as `svg`"
+    )
+    assert "`standard`" in found[0]["message"]
+    assert run(root).returncode == 1
+
+
+@pytest.mark.parametrize(
+    ("modes", "form"),
+    [
+        ({"colour-scheme": ["light", "dark"], "contrast": ["high"]}, MODES),
+        (BOTH_SCHEMES_AND_CONTRAST, "html"),
+        (BOTH_SCHEMES_AND_CONTRAST, "svg"),
+    ],
+    ids=["a-mode-held-alike", "html", "svg"],
+)
+def test_a_mode_that_parts_no_switching_file_passes(
+    tmp_path: Path, modes: dict[str, list[str]], form: str
+) -> None:
+    root = drawing_project(tmp_path, picture=False, modes=modes, exports=[form])
+    assert labelled(root, "exports-unpaired-mode") == []
+
+
+def no_ground(root: Path) -> Path:
+    """The brand's background made clear, so the figure draws no ground of its own."""
+    tokens = root / BRAND_TOKENS
+    held = json.loads(tokens.read_text(encoding="utf-8"))
+    held["background"]["$value"] = {"colorSpace": "srgb", "components": [1, 1, 1], "alpha": 0}
+    tokens.write_text(json.dumps(held), encoding="utf-8")
+    return root
+
+
+def test_a_switching_file_with_no_ground_asks_for_attention_naming_the_page(
+    tmp_path: Path,
+) -> None:
+    root = no_ground(drawing_project(tmp_path, picture=False, exports=[MODES]))
+    assert labelled(root, "switching-no-ground") == [
+        {
+            "severity": "warning",
+            "location": f"{PIECE_FILE}#figure",
+            "message": (
+                "the page `figure` draws no ground of its own in `default` and "
+                "`colour-scheme.dark`, so a page that shows its switching file shows its own "
+                "ground under it, and a text may meet a ground of its own colour — for the "
+                "piece's author — give the page a ground of an opaque colour over its whole "
+                "frame, in its component or its brand, in each mode its file holds"
+            ),
+            "label": "switching-no-ground",
+        }
+    ]
+    assert run(root).returncode == 0
+
+
+@pytest.mark.parametrize("form", ["svg", "html"])
+def test_a_page_with_no_ground_asks_nothing_of_another_format(tmp_path: Path, form: str) -> None:
+    root = no_ground(drawing_project(tmp_path, picture=False, exports=[form]))
+    assert labelled(root, "switching-no-ground") == []
+
+
+def test_a_switching_file_with_a_ground_asks_nothing(tmp_path: Path) -> None:
+    root = drawing_project(tmp_path, picture=False, exports=[MODES])
+    assert labelled(root, "switching-no-ground") == []
+
+
+def differing_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The piece published as switching files, its copy made with the switching file's
+    background let through where the renderer, for the length of the run, painted it
+    otherwise than its one-key file."""
+    root = drawing_project(tmp_path, state="published", picture=False, exports=[MODES])
+    with monkeypatch.context() as patched:
+        patched.setattr(svg.Switching, "_key_rules", lambda self, key: "")
+        refused = run_main(export, PIECE, cwd=root)
+        assert refused.returncode == 1
+        elements = re.findall(r"`([^`]+)` of `flow\.v1\.en\.default\.svg`", refused.stderr)
+        named = [part for element in elements for part in ("--use-differing", element)]
+        exported(root, *named)
+    return root
+
+
+def test_a_copy_made_with_an_element_let_through_asks_for_attention_naming_the_capability(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = differing_copy(tmp_path, monkeypatch)
+    found = [each for each in owed(root) if each["label"] == "current-copy-differing"]
+    assert found
+    assert found[0] == {
+        "severity": "warning",
+        "location": AT_THE_RECORD,
+        "message": (
+            "the current copy of `flow`, which version 1 wrote, was made with "
+            "`figure/background` of `flow.v1.en.default.svg` in `colour-scheme.dark` let "
+            "through, which paints that combination otherwise than the SVG renderer's file of "
+            "it — for whoever maintains the capability, who corrects the SVG renderer in a "
+            f"release — once a release of the capability draws it alike, {EXPORT_AGAIN}"
+        ),
+        "label": "current-copy-differing",
+    }
+    assert run(root).returncode == 0
+    exported(root)
+    assert "current-copy-differing" not in {each["label"] for each in owed(root)}
+
+
 # --- what a final piece owes of the version handed out ------------------------------------------
 
 HANDED_OUT_LIGHT = f"{PIECE_FOLDER}/handed-out/flow.v1.en.default.svg"
@@ -968,7 +1128,8 @@ AT_THE_FIELD = f"{RECORD}#handed-out"
 RESTORE_THE_FILE = "restore it from the repository's history, as it was handed out"
 RESTORE_THE_RECORD = f"restore what {RECORD} kept of version 1 from the repository's history"
 WRITE_BACK = (
-    "write back the lock of version 1, foundations@1.0.0, test-brand@1.0.0, tests@1.0.0, which "
+    "write back the lock of version 1, `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`), which "
     "is no move of it"
 )
 CONFLICT = "pkit_schema: visual-communication:exports\n<<<<<<< HEAD\nversions: []\n"
@@ -1212,7 +1373,7 @@ def test_a_version_that_names_no_file_fails_at_the_record(tmp_path: Path) -> Non
     ("spoil", "label"),
     [
         pytest.param(
-            lambda root: shutil.rmtree(root / "visual/libraries/tests/1.0.0"),
+            lambda root: shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0"),
             "lock-not-held",
             id="not-held",
         ),

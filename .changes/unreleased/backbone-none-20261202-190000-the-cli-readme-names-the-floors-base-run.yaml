@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. The CLI README's line on `pkit software-engineering check` says
+  that the check runs each bundle at the change and at its base and fails only
+  on what the change added, as software-engineering's own changeset declares.
+  Nothing you run changes.

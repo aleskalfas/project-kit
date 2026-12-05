@@ -329,7 +329,7 @@ def _load_ownership():
     is copying the tier rule into this file, which is the duplication the hook
     exists to avoid.
     """
-    spec = importlib.util.spec_from_file_location(
+    spec = importlib.util.spec_from_file_location(  # noqa: TID251  # ownership.py is not on the import path at build time
         "_pkit_ownership_buildtime", KIT / "lifecycle" / "ownership.py"
     )
     if spec is None or spec.loader is None:  # pragma: no cover - defensive

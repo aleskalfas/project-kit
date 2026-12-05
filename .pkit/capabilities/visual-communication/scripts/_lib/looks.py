@@ -171,8 +171,17 @@ def base_commit(root: Path, base: str | None) -> str:
         document = None
     if proc.returncode != 0 or not isinstance(document, Mapping):
         raise pl.Refused(f"`{shown}` exited {proc.returncode} without its document")
+    return fork_of(document)
+
+
+def fork_of(document: Mapping[str, Any]) -> str:
+    """The commit where the branch left the base, as `pkit repository base --json` answers
+    it. The document is read by its keys (ADR-097 point 3): a base that is not an object,
+    and a fork that is missing or not a commit, are a base that resolves to nothing, never
+    a commit. Raises Refused for those, and for a version this capability does not read."""
+    shown = " ".join(BASE_ARGV)
     version = document.get("schema_version")
-    if version != READING_VERSION:
+    if type(version) is not int or version != READING_VERSION:
         raise pl.Refused(
             f"`{shown}` answered schema_version {version!r}; this capability reads "
             f"{READING_VERSION}"
@@ -257,7 +266,7 @@ def _stated(moved: libraries.Moved) -> tuple[str, ...]:
     clash or lost end versions named go past (DEC-019 point 7)."""
     return (
         *(
-            f"held back: {held.label}: {'; '.join(reason.said for reason in held.reasons)}"
+            f"held back: {held.shown}: {'; '.join(reason.said for reason in held.reasons)}"
             for held in moved.held_back
         ),
         *moved.below,
@@ -301,8 +310,8 @@ def report(
     after, where it is not the before (`_rebranded`)."""
     name, lock = look.piece.name, look.before.lock
     if lock is not None:
-        yield f"before: {look.before.said}: {versions_said(lock)}"
-    yield f"after: {look.after_said}: {versions_said(look.after)}"
+        yield f"before: {look.before.said}: {look.held.lock_said(lock)}"
+    yield f"after: {look.after_said}: {look.held.lock_said(look.after)}"
     if lock == look.after:
         yield "the two locks are one"
     yield from _release(look)
@@ -331,7 +340,8 @@ def _rebranded(look: Look, after: Side, moved: Mapping[str, str] | None) -> Iter
     for lock in (look.before.lock, moved):
         brands = rebranding.moved(look.held, lock, look.after)
         if brands is not None:
-            yield from rebranding.said(*brands, after.unfollowed, why=after.why)
+            was, now = (look.held.said(brand) for brand in brands)
+            yield from rebranding.said(was, now, after.unfollowed, why=after.why)
             return
 
 
@@ -362,8 +372,3 @@ def _stale(before: Side, after: Side) -> Iterator[str]:
             said.setdefault((output, tuple(changes)), []).append(side)
     for (output, changes), named in sorted(said.items()):
         yield f"stale, {' and '.join(named)}: `{output}`: {'; '.join(changes)}"
-
-
-def versions_said(lock: Mapping[str, str]) -> str:
-    """A lock in words."""
-    return ", ".join(f"{library} {lock[library]}" for library in sorted(lock))

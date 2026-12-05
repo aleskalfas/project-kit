@@ -1,0 +1,456 @@
+answers:
+  - artefact: .pkit/capabilities/software-engineering/README.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261101T155246Z-cdd2022b.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261103T004204Z-4b1185ae.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T131245Z-5afe6d5a.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T004544Z-a16af972.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T090052Z-ef00fc82.yaml
+      - 20261115T144216Z-dac3a5e6.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T072934Z-f7ff88d6.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261116T234025Z-ff90f250.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T191455Z-6e8a0b88.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261201T184304Z-75bd22b8.yaml
+      - 20261201T230104Z-9d10541a.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T084233Z-67b9f3f8.yaml
+      - 20261202T104047Z-9902dd08.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T161440Z-10e32aab.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T163859Z-c3341483.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T223215Z-a82e27f2.yaml
+      - 20261202T225942Z-6096ba7b.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T112247Z-e07e4752.yaml
+      - 20261203T115655Z-69867631.yaml
+      - 20261203T123829Z-26cabab9.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T124955Z-d0c5ba49.yaml
+    revalidated:
+      at: 2026-12-03T14:40:00Z
+      outcome: updated
+  - artefact: docs/capabilities/software-engineering/README.md
+    read:
+      - 20261102T131449Z-ba7364e3.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261102T151637Z-974a0d9a.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261102T232455Z-c8529620.yaml
+      - 20261103T031311Z-415182b4.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261105T214520Z-1bee3213.yaml
+      - 20261105T222708Z-59c67901.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T131245Z-5afe6d5a.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T161234Z-995dc8d9.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261111T222332Z-9c425d5a.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T090052Z-ef00fc82.yaml
+      - 20261115T144216Z-dac3a5e6.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261117T222004Z-7a8ddb3a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T084233Z-67b9f3f8.yaml
+      - 20261202T104047Z-9902dd08.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T161440Z-10e32aab.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T163859Z-c3341483.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T223215Z-a82e27f2.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T115655Z-69867631.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T124955Z-d0c5ba49.yaml
+    revalidated:
+      at: 2026-12-03T14:40:05Z
+      outcome: updated
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-code-review-panel
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+    revalidated:
+      at: 2026-12-03T14:40:21Z
+      outcome: unchanged
+      unchanged-because: The code-reviewer now leaves the general page of good practice's Security section to the security-reviewer, and reads DEC-008. The panel is still the set of reviewer agents judging a pull request's correctness, security and documentation, each required where its condition holds.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-criterion
+    revalidated:
+      at: 2026-12-03T14:40:25Z
+      outcome: unchanged
+      unchanged-because: The code-reviewer's change leaves the general page's Security section to the security-reviewer and touches nothing of how it reads a change's tests against its criteria, so a criterion is still a promise of a piece of work a person can check.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-hand-off
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T124451Z-459cbe92.yaml
+    revalidated:
+      at: 2026-12-03T14:40:29Z
+      outcome: unchanged
+      unchanged-because: The software-engineer's hand-off now also reports each judgement call and restructuring it named, by DEC-008's method. It is still a report the agent gives the person it works for on a change it passes on, with what that person must decide.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-piece-of-work
+    revalidated:
+      at: 2026-12-03T14:40:34Z
+      outcome: unchanged
+      unchanged-because: The software-engineer now builds each piece by DEC-008's method beside the development process; what a piece of work is, a unit that lands as one change and works end to end, such as a Task, is untouched.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-real-path
+    revalidated:
+      at: 2026-12-03T14:40:38Z
+      outcome: unchanged
+      unchanged-because: "Neither the software-engineer's method nor the code-reviewer's leaving the page's Security section changes what a test of a criterion runs: the route from a user's or caller's entry point through the project's own code to the promised effect."
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-short-design
+    read:
+      - 20261203T124451Z-459cbe92.yaml
+    revalidated:
+      at: 2026-12-03T14:40:42Z
+      outcome: unchanged
+      unchanged-because: The software-engineer now frames each piece's structure in the short design before writing code and checks its diff against it. The short design is still the framing in the change's description naming each criterion's test and where the new code goes.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-walking-skeleton
+    read:
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+    revalidated:
+      at: 2026-12-03T14:40:46Z
+      outcome: unchanged
+      unchanged-because: The definition's section on building a walking skeleton is untouched by the method DEC-008 adds, so a skeleton is still the Task building one thin path end to end whose merged code sets the conventions later Tasks share.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-conventions-corpus
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T124451Z-459cbe92.yaml
+    revalidated:
+      at: 2026-12-03T14:40:51Z
+      outcome: unchanged
+      unchanged-because: Both definitions still read the project's conventions corpus where the project names it; the software-engineer's method asks and the corpus answers how code is shaped, winning over the pages, so the corpus is still the project's own coding standards the agents read.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-114-build-piece-of-work.md
+    read:
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T102822Z-a507b285.yaml
+      - 20261203T124451Z-459cbe92.yaml
+    revalidated:
+      at: 2026-12-03T14:41:05Z
+      outcome: unchanged
+      unchanged-because: "The software-engineer now works by DEC-008's method: it reads the code it touches before writing, frames the structure in the short design, weighs what can break, names its judgement calls and checks its diff against the corpus, the pages and the short design. Each step of the use case still holds: the agent frames a short design naming each criterion's test, builds by UC-001, runs the base and the head, reports, and hands on, and the code-reviewer still reads the tests against the criteria. The method's further steps are for the analysis Task DEC-008 names, project-kit#3740."
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-001-build-under-conventions.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T195651Z-606019d5.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261114T220627Z-1363207d.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T222004Z-7a8ddb3a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261123T222039Z-ae5a4ea0.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261129T185618Z-4f0b0636.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T124451Z-459cbe92.yaml
+    revalidated:
+      at: 2026-12-03T14:41:09Z
+      outcome: unchanged
+      unchanged-because: "The software-engineer now works by DEC-008's method, reading the code it touches and searching for reuse before writing, and checking its diff against the pages and its short design beside the corpus. The path still holds: it reads the corpus first, applies it, reads its diff against it, names a fork the corpus does not settle, invokes no reviewer, and the reviewers the change calls for judge it. The method's further steps are for the analysis Task DEC-008 names, project-kit#3740."
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261117T193801Z-e9ff3e08.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+    revalidated:
+      at: 2026-12-03T14:41:14Z
+      outcome: unchanged
+      unchanged-because: The change adds DEC-008's method to the software-engineer's definition and leaves its section on friction answers as it was, so the agent still writes only the answers its change owes and names every other in its hand-off for the person to decide.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md
+    read:
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+    revalidated:
+      at: 2026-12-03T14:41:18Z
+      outcome: unchanged
+      unchanged-because: The software-engineer's paragraph on running pkit software-engineering check and writing the line a tool's configuration needs is untouched by the method DEC-008 adds, and the agent still hands the change on with no reviewer repeating a finding the check reports.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-112-review-code.md
+    read:
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T124451Z-459cbe92.yaml
+    revalidated:
+      at: 2026-12-03T14:41:23Z
+      outcome: unchanged
+      unchanged-because: The code-reviewer now leaves the general page of good practice's Security section to the security-reviewer, so one defect draws one block. The use case already has the code-reviewer judge correctness, code quality and interfaces, and the security-reviewer judge security defects, so each step still holds.

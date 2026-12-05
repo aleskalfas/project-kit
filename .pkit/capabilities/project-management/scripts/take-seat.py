@@ -44,21 +44,65 @@ it to, and the command says which commit it read (point 1).
   line names an undeclared pool (DEC-061 point 10). Where the milestones cannot
   be read, it says so and still takes the seat (ADR-072 point 6).
 
+- **Owner summaries.** Where the topology records where owner summaries live
+  (DEC-086), a take that claims the seat first proves that this clone's
+  credential writes a summary there, by a write that changes the seat's state
+  issue: the seat's label removed and added again, or the rewrite of its
+  region, whose hidden line names the take. Where the proof fails, the take
+  refuses, names the setting and the write that failed, and releases the seat.
+  It then clears the seat's summary from every open issue that carries it, and
+  names each one. A clear that fails is listed in the clone's runtime folder,
+  and the clone takes no work until it lands. A new session in a clone that
+  already holds the seat proves and clears nothing.
+
+- **A take for the seat's loop** (`--loop`) records the session that runs the
+  loop on the seat's state issue, once the clone holds the seat (DEC-081 point
+  4, DEC-084 points 1 and 3): its name, given by `--session-name` or the
+  `PKIT_SESSION_NAME` variable, its machine, and the messaging address and the
+  process the backbone gives for the harness session whose shell runs the
+  command (`_lib/processes`). It records without asking where the seat records
+  no session, the recorded process has ended, or it is this session's own, as
+  the backbone tells. Otherwise only on the person's word, given in this
+  session: at a terminal, or with `--yes`. Without it the loop runs
+  unrecorded, and is told so. A record that already holds the session posts
+  nothing. A session whose address the backbone does not give records its name
+  and machine only, and no message to or from it counts as a directive. A take
+  without `--loop` records nothing.
+
+- **Under a credential that names no user's account** (DEC-076 point 6), such
+  as an App installation's token, the clone takes no seat that builds, a
+  worker's or a lead's, since none of its claims on a Task would count. It
+  takes a planner's seat, the organizer seat among them where it is a
+  planner's, only where the members the default branch holds close the gate
+  and its own account is a member, which it reads before it claims. Where the
+  gate is open, or where GitHub gives no answer for the credential, it takes
+  no seat.
+
 Who may write on a seat's state issue comes from the members the default branch
 holds (ADR-071 point 3). The membership gate (DEC-021), the bootstrap gate and
 the foreign-repo guard run first. Taking a seat is the agent's own step, with
 no person's authorisation.
 
 Usage:
-  pkit pm take-seat [<name>] [--role planner|worker|lead] [--agent <definition>] [--dry-run]
+  pkit pm take-seat [<name>] [--role planner|worker|lead] [--agent <definition>]
+                    [--loop --session-name <name> [--yes]] [--dry-run]
 
 Exit codes:
-  0  this clone holds the seat, taken now or taken up, or a dry run printed its plan
+  0  this clone holds the seat, taken now or taken up, or a dry run printed its
+     plan; with --loop, its session recorded, already recorded, or left
+     unrecorded without the person's word
   1  refused: membership, no topology, the default branch, no free seat that
-     matches, a seat another clone holds or took first
-  2  usage error: the capability is not found or not bootstrapped, or no agent
-     definition was given / this code cannot read the topology in full
-  3  GitHub failed
+     matches, a seat another clone holds or took first, a seat that builds or
+     an open gate under a credential that names no user's account (DEC-076
+     point 6), or a credential that cannot write an owner summary, the seat
+     released (DEC-086 point 4); with --loop, the seat no longer this clone's,
+     or another of its sessions recorded after this one
+  2  usage error: the capability is not found or not bootstrapped, no agent
+     definition was given, --loop with no session name / this code cannot read
+     the topology in full
+  3  GitHub failed, the open issues could not be listed for the take's clears
+     (the seat released), or the session's record could not be written (the
+     seat is held)
 """
 
 from __future__ import annotations
@@ -68,6 +112,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -78,16 +123,22 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
     bootstrap_gate,
+    consent,
+    instance_claims,
     instance_identity,
     pools,
+    processes,
+    seat_sessions,
     session_guard,
     state_issues,
     topology,
 )
+from _lib import instance_ownership as ownership
 from _lib.gh import load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
     check_membership,
+    format_unresolved,
     members_path,
     resolve_capability_root,
     resolve_invoker_identity,
@@ -98,6 +149,22 @@ VERB = "take-seat"
 #: The variable of a session's environment that names the agent definition the
 #: session follows, where `--agent` does not.
 AGENT_ENV = "PKIT_AGENT"
+
+#: The variable that names the session a take for the loop records, where
+#: `--session-name` does not: the name the harness puts on its messages.
+SESSION_NAME_ENV = "PKIT_SESSION_NAME"
+
+#: The longest session name recorded, so the seat's record stays one line.
+SESSION_NAME_LIMIT = 100
+
+
+@dataclass(frozen=True)
+class Loop:
+    """A take for the seat's loop: the session's name, and whether the person
+    gave their word, with `--yes`, to record it over another (DEC-084 point 3)."""
+
+    name: str
+    yes: bool = False
 
 
 def main() -> int:
@@ -115,6 +182,24 @@ def main() -> int:
         "--agent",
         default=None,
         help=f"The agent definition this session follows (default: ${AGENT_ENV}).",
+    )
+    parser.add_argument(
+        "--loop",
+        action="store_true",
+        help="This session runs the seat's loop: record it on the seat's state issue.",
+    )
+    parser.add_argument(
+        "--session-name",
+        default=None,
+        help=f"With --loop, the name this session's messages carry (default: ${SESSION_NAME_ENV}).",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help=(
+            "With --loop, the person's word, given in this session, to record it over "
+            "another live session or one no one can tell of (DEC-084 point 3)."
+        ),
     )
     parser.add_argument("--dry-run", action="store_true", help="Print the plan; claim nothing.")
     parser.add_argument(
@@ -136,6 +221,13 @@ def main() -> int:
     if agent is None:
         print(f"error: {problem}", file=sys.stderr)
         return 2
+    loop: Loop | None = None
+    if args.loop:
+        name, problem = session_name(args.session_name, os.environ)
+        if name is None:
+            print(f"error: {problem}", file=sys.stderr)
+            return 2
+        loop = Loop(name, yes=args.yes)
 
     config = load_adopter_config(capability_root)
     invoker = resolve_invoker_identity(config=config)
@@ -152,9 +244,30 @@ def main() -> int:
         role=args.role,
         agent=agent,
         login=invoker.github_login,
+        login_cause=invoker.unresolved_cause,
         gh=state_issues.runner(config),
         dry_run=args.dry_run,
+        names_user=invoker.names_user,
+        loop=loop,
     )
+
+
+def session_name(explicit: str | None, environ: Mapping[str, str]) -> tuple[str | None, str | None]:
+    """The name a take for the loop records: ``--session-name``, else the
+    session's ``PKIT_SESSION_NAME``. Or None, and why, where neither names one
+    or the name is not one line of at most ``SESSION_NAME_LIMIT`` characters."""
+    name = (explicit or environ.get(SESSION_NAME_ENV, "")).strip()
+    if not name:
+        return None, (
+            f"say which name this session's messages carry, with --session-name <name> or "
+            f"${SESSION_NAME_ENV}: a take for the loop records it (DEC-081 point 4)."
+        )
+    if len(name) > SESSION_NAME_LIMIT or not name.isprintable():
+        return None, (
+            f"the session name {topology.shown(name[:SESSION_NAME_LIMIT])!r} is not one line "
+            f"of at most {SESSION_NAME_LIMIT} characters."
+        )
+    return name, None
 
 
 def session_agent(
@@ -181,18 +294,29 @@ def take_seat(
     agent: str,
     login: str | None,
     gh: state_issues.Gh,
+    login_cause: str | None = None,
     dry_run: bool = False,
     run: Callable[..., Any] = subprocess.run,
     git: topology.Git | None = None,
     versions: Any = None,
+    names_user: bool = True,
+    loop: Loop | None = None,
+    processes_run: processes.Runner | None = None,
 ) -> int:
     """Take the seat ``name``, or the first free one of ``role``, for this clone.
 
-    ``gh`` runs each call of the state-issue seam, ``run`` the backbone's
-    reading of the default branch, and ``git`` the reads at its commit. Returns
-    the exit code."""
+    ``login`` is the account acting, and ``login_cause`` why it could not be
+    resolved, where it could not (#3162). ``gh`` runs each call of the
+    state-issue seam, ``run`` the backbone's reading of the default branch, and
+    ``git`` the reads at its commit. ``names_user`` is whether GitHub answered
+    that the credential acts as a user's account: where it did not, only a
+    planner's seat is taken, behind a closed gate whose members name the
+    clone's own account (DEC-076 point 6). ``loop``, where given, is a take for
+    the seat's loop, whose session is recorded once the clone holds the seat,
+    and ``processes_run`` runs the backbone's readings of it. Returns the exit
+    code."""
     if not login:
-        return _refuse("this clone's GitHub account could not be resolved, so no seat is taken.")
+        return _refuse(f"{format_unresolved(login_cause)}, so no seat is taken.")
     key = instance_identity.read_clone_key(capability_root)
     try:
         snap = topology.snapshot(
@@ -223,12 +347,23 @@ def take_seat(
         refusal = _named_refusal(name, named, role, agent)
         if refusal is not None:
             return _refuse(refusal)
+    if not names_user:
+        refusal = _no_user_refusal(snap, login, named, role)
+        if refusal is not None:
+            return _refuse(refusal)
+        role = topology.PLANNER
 
     held, code = _held_seats(snap, capability_root, dry_run=dry_run)
     if code is not None:
         return code
     if held is not None:
-        return _take_up(held, capability_root, name=name, role=role, agent=agent, dry_run=dry_run)
+        code = _take_up(held, capability_root, name=name, role=role, agent=agent, dry_run=dry_run)
+        if code != 0 or loop is None:
+            return code
+        if dry_run:
+            print("[dry-run] no session is recorded.")
+            return code
+        return record_loop(held.seat, held.session, snap.clone, snap.run, loop, run=processes_run)
 
     if named is not None:
         state = snap.state(named.name)
@@ -254,6 +389,8 @@ def take_seat(
     if dry_run:
         print(f"  seat {seat.number} ({seat.name}, a {seat.role}): free, on #{seat.state_issue}")
         print("\n[dry-run] nothing claimed, and the runtime file is unchanged.")
+        if loop is not None:
+            print("[dry-run] no session is recorded.")
         return 0
     clone = state_issues.Clone(
         login, instance_identity.ensure_clone_key(capability_root), snap.clone.place
@@ -261,8 +398,18 @@ def take_seat(
     outcome = state_issues.claim(seat.state_issue, topology.SEAT_KIND, seat.name, clone, snap.run)
     if outcome.outcome in (state_issues.CLAIMED, state_issues.HELD):
         instance_identity.write_seat_hint(capability_root, seat.name)
+        if outcome.outcome == state_issues.CLAIMED and tree.owner_summary is not None:
+            code = summaries_at_take(
+                seat, tree.owner_summary, outcome, clone, snap, capability_root
+            )
+            if code is not None:
+                return code
         _say_held(seat, "took", outcome.view)
-        return 0
+        if loop is None:
+            return 0
+        found = outcome.read.fold if outcome.read is not None else None
+        recorded = found.session if found is not None else None
+        return record_loop(seat, recorded, clone, snap.run, loop, run=processes_run)
     if outcome.outcome in (state_issues.LOST, state_issues.HELD_ELSEWHERE):
         holder = outcome.holder
         who = (
@@ -282,6 +429,173 @@ def take_seat(
         file=sys.stderr,
     )
     return 3
+
+
+def summaries_at_take(
+    seat: topology.Seat,
+    place: str,
+    outcome: state_issues.Outcome,
+    clone: state_issues.Clone,
+    snap: topology.Snapshot,
+    capability_root: Path,
+) -> int | None:
+    """At a take, where the topology records where owner summaries live, prove
+    that this clone's credential writes a summary there, then clear the seat's
+    summaries from every open issue (DEC-086 points 4 and 6, ADR-108 points 6
+    and 8). The exit code where the take ends here, the seat released, or None.
+
+    A proof that fails, and a listing of the open issues that fails, release
+    the seat, so the clone takes no work with its clears undone. A clear that
+    fails is listed, and holds back the clone's work until it lands."""
+    failure = prove_summary_write(seat, place, outcome, snap.run)
+    if failure is not None:
+        released = _release_taken(seat, clone, snap, capability_root)
+        print(
+            f"[refused] {VERB}: this clone's credential could not write an owner summary under "
+            f"`owner_summary: {place}`: {failure}. {released} (DEC-086 point 4).",
+            file=sys.stderr,
+        )
+        return 1
+    cleared = instance_claims.clear_at(snap, seat.name, capability_root, take=True)
+    if cleared is not None and cleared.unlisted is not None:
+        released = _release_taken(seat, clone, snap, capability_root)
+        print(
+            f"[error] {VERB}: the seat {seat.name}'s owner summaries could not be cleared, since "
+            f"{cleared.unlisted}. {released} Take it again once the open issues can be listed.",
+            file=sys.stderr,
+        )
+        return 3
+    return None
+
+
+def prove_summary_write(
+    seat: topology.Seat, place: str, outcome: state_issues.Outcome, run: state_issues.StateRun
+) -> str | None:
+    """Prove at a take that this clone's credential writes a summary under
+    ``place``, by a write that changes the seat's state issue (ADR-108 point 8);
+    the write that failed, or None.
+
+    Under a seat's label, the state-issue seam removes the seat's label from
+    its state issue and adds it, and the add that lands is the proof. In the
+    description, the proof is the take's rewrite of the seat's region, which
+    changes at each take, since its machine line names the take."""
+    assert seat.state_issue is not None
+    if place == ownership.SUMMARY_SEAT_LABEL:
+        written = state_issues.write_label(
+            ownership.seat_label_args(issue_number=seat.state_issue, seat=seat.name, remove=True),
+            ownership.seat_label_args(issue_number=seat.state_issue, seat=seat.name),
+            run,
+        )
+        return (
+            None
+            if written.outcome == state_issues.WROTE
+            else f"on #{seat.state_issue}, {written.cause}"
+        )
+    if outcome.view == state_issues.FAILED:
+        return f"the rewrite of the seat's region on #{seat.state_issue}, its state issue, failed"
+    return None
+
+
+def _release_taken(
+    seat: topology.Seat,
+    clone: state_issues.Clone,
+    snap: topology.Snapshot,
+    capability_root: Path,
+) -> str:
+    """Release the seat this take claimed, and forget it; what was done, as a
+    sentence."""
+    assert seat.state_issue is not None
+    released = state_issues.release(
+        seat.state_issue, topology.SEAT_KIND, seat.name, clone, snap.run
+    )
+    if released.outcome in (state_issues.RELEASED, state_issues.NOTHING, state_issues.NOT_HOLDER):
+        if instance_identity.read_seat_hint(capability_root) == seat.name:
+            instance_identity.clear_seat_hint(capability_root)
+        return f"The seat {seat.name} is released, and this clone holds no seat."
+    return (
+        f"The release of the seat {seat.name} failed too ({released.cause or released.outcome}): "
+        f"release it with `pkit pm release-seat {seat.name}`."
+    )
+
+
+def record_loop(
+    seat: topology.Seat,
+    record: state_issues.Session | None,
+    clone: state_issues.Clone,
+    state_run: state_issues.StateRun,
+    loop: Loop,
+    *,
+    run: processes.Runner | None = None,
+) -> int:
+    """Record the session that runs the seat's loop, over ``record``, the one the
+    seat's state issue holds, as DEC-084 point 3's one rule says (DEC-081 point
+    4), under the claim of ``clone``, which holds the seat. The session's
+    address and process come from the backbone, which also reads whether the
+    recorded process runs and whether it is this session's. Returns the exit
+    code."""
+    assert seat.state_issue is not None
+    session = processes.session(run=run)
+    own = state_issues.Session(loop.name, topology.machine(), session.address, session.process)
+    if session.address is None:
+        why = session.address_why or session.process_why or session.why or "it is not given"
+        print(
+            f"warn: this session's messaging address is not read ({why}), so the seat's record "
+            "holds its name and machine only, and no message to or from it counts as a "
+            "directive (DEC-084 point 1).",
+            file=sys.stderr,
+        )
+    recorded: processes.Reading | None = None
+    same: str | None = None
+    if record is not None and record.process is not None and record != own:
+        (recorded,) = processes.read([record.process], run=run)
+        if own.process is not None:
+            same = processes.compare(record.process, own.process, run=run)
+    decision = seat_sessions.recording(record, own, recorded=recorded, same=same)
+    if decision.action == seat_sessions.ALREADY:
+        print(f"  session:          {_session_line(own)}, already recorded")
+        return 0
+    if decision.action == seat_sessions.ASK:
+        print(f"{VERB}: {decision.why}.")
+        stop = consent.authorise(
+            f"Record this session, {topology.shown(own.name)}, in its place? [y/N] ",
+            yes=loop.yes,
+            step=f"Recording this session over the one the seat {seat.name} records",
+            verb=VERB,
+        )
+        if stop is not None:
+            print(
+                "[unrecorded] this loop runs unrecorded: it takes its work from the tracker, "
+                "counts no message as a directive and sends none, and applies the rule again "
+                "at its next round (DEC-084 point 3)."
+            )
+            return 0
+    outcome = state_issues.record_session(
+        seat.state_issue, topology.SEAT_KIND, seat.name, clone, own, state_run
+    )
+    if outcome.outcome in (state_issues.RECORDED, state_issues.UNCHANGED):
+        print(f"  session:          {_session_line(own)}, recorded on #{seat.state_issue}")
+        return 0
+    if outcome.outcome == state_issues.NOT_HOLDER:
+        return _refuse(
+            f"the seat {seat.name} is no longer this clone's, so its session is not recorded."
+        )
+    if outcome.outcome == state_issues.LOST:
+        return _refuse(
+            f"another session recorded itself on the seat {seat.name} after this one, and which "
+            "of two live loops keeps the seat is the person's to settle (DEC-081 point 4)."
+        )
+    print(
+        f"[error] the session could not be recorded on #{seat.state_issue}: "
+        f"{outcome.cause or outcome.outcome}. The seat is held; run this again.",
+        file=sys.stderr,
+    )
+    return 3
+
+
+def _session_line(session: state_issues.Session) -> str:
+    shown = topology.shown
+    address = shown(session.address) if session.address else "no messaging address"
+    return f"{shown(session.name)} on {shown(session.machine)}, {address}"
 
 
 def show_pools(tree: topology.Topology, gh: state_issues.Gh) -> None:
@@ -317,6 +631,40 @@ def _named_refusal(
         return (
             f"the seat {name} names the agent definition {seat.agent}, and this session "
             f"follows {agent} (DEC-059 point 4)."
+        )
+    return None
+
+
+def _no_user_refusal(
+    snap: topology.Snapshot, login: str, named: topology.Seat | None, role: str | None
+) -> str | None:
+    """Why a clone under a credential that names no user's account takes no
+    seat here, or None where it may take a planner's (DEC-076 point 6).
+
+    Its claim on the seat's state issue counts, for every reader alike, only as
+    a member's, so the gate the default branch's members close is read before
+    it claims, by the test the state-issue seam reads its claim by."""
+    builds = named.role if named is not None else role
+    if builds in topology.BUILDERS:
+        return (
+            f"GitHub answers that the credential acts as {login}, a bot's account, and a "
+            f"clone under a credential that names no user's account takes no {builds}'s seat, "
+            "since none of its claims on a Task would count (DEC-076 point 6)."
+        )
+    if snap.run.writers.gate_open:
+        return (
+            f"GitHub answers that the credential acts as {login}, a bot's account, and the "
+            "members the default branch holds leave the membership gate open, so this clone "
+            "takes no seat: a planner's seat is taken under such a credential only behind a "
+            "closed gate whose members name its own account (DEC-076 point 6)."
+        )
+    member, cause = snap.run.may_write(login)
+    if member is not True:
+        why = f": {cause}" if cause else ""
+        return (
+            f"GitHub answers that the credential acts as {login}, a bot's account, and no "
+            f"member the default branch holds names it{why}, so this clone takes no seat "
+            "(DEC-076 point 6)."
         )
     return None
 
@@ -371,6 +719,8 @@ def _release_retired(
         if instance_identity.read_seat_hint(capability_root) == seat.name:
             instance_identity.clear_seat_hint(capability_root)
         print(f"  released the retired seat {seat.name} on #{seat.state_issue}")
+        if released.outcome == state_issues.RELEASED:
+            instance_claims.clear_at(snap, seat.name, capability_root, take=False)
         return True
     print(
         f"[error] the retired seat {seat.name} could not be released on #{seat.state_issue}: "

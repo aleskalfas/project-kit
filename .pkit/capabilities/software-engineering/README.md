@@ -12,13 +12,54 @@ pkit:
         - .pkit/capabilities/software-engineering/schemas/**
         - .pkit/capabilities/software-engineering/skills/**
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
+        - .pkit/capabilities/software-engineering/good-practice.md
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
-      record: ["software-engineering:DEC-003", COR-070, ADR-076, COR-013, COR-024, COR-026, COR-030, COR-050, COR-057, "COR-062#1", "COR-062#7", "COR-064#1", "COR-064#2", "COR-064#4", ADR-013, ADR-052, "project-management:DEC-015", "project-management:DEC-027", "project-management:DEC-028", "project-management:DEC-032", "project-management:DEC-050", "project-management:DEC-055", "project-management:DEC-060", "project-management:DEC-065"]
+      record:
+        - "software-engineering:DEC-003"
+        - "software-engineering:DEC-005"
+        - "software-engineering:DEC-007"
+        - "software-engineering:DEC-009"
+        - "software-engineering:DEC-012"
+        - ADR-113
+        - "COR-052#2"
+        - "COR-052#3"
+        - "COR-052#5"
+        - "COR-052#6"
+        - "COR-052#7"
+        - "COR-052#8"
+        - COR-070
+        - ADR-076
+        - COR-013
+        - COR-024
+        - COR-026
+        - COR-030
+        - COR-050
+        - COR-057
+        - "COR-062#1"
+        - "COR-062#7"
+        - "COR-064#1"
+        - "COR-064#2"
+        - "COR-064#4"
+        - COR-075
+        - ADR-013
+        - ADR-052
+        - "project-management:DEC-015"
+        - "project-management:DEC-027"
+        - "project-management:DEC-028"
+        - "project-management:DEC-032"
+        - "project-management:DEC-050"
+        - "project-management:DEC-055"
+        - "project-management:DEC-060"
+        - "project-management:DEC-065"
+        - "project-management:DEC-089"
+        - "project-management:DEC-091"
       artefact:
         - RS-SWE-001
+        - RS-SWE-002
         - .pkit/agents/README.md#adopter-overlay
+        - .pkit/agents/README.md#deploy-mechanics
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#the-rule-set-reviewer
         - .pkit/agents/README.md#body-conventions
@@ -26,6 +67,8 @@ pkit:
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
+        - .pkit/lifecycle/manifest.md#where-a-project-filler-file-lives-the-address-to-path-mapping
+        - .pkit/lifecycle/manifest.md#how-a-data-point-resolves
         - .pkit/cli/README.md#capabilities--two-ways-in
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#friction-check---base-ref---head-rev---json
@@ -33,21 +76,31 @@ pkit:
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#rule-sets-generate
+        - .pkit/cli/README.md#validate
 ---
 
 # software-engineering capability
 
 <a id="adopter-setup"></a>
 
-software-engineering makes the code agents write follow a project's own conventions in every session, and has code reviewed, with its documentation, before it merges ([software-engineering:DEC-003-purpose]). Why it exists, and how people set it up and do its tasks, is in [software-engineering's guide](https://github.com/aleskalfas/project-kit/blob/latest/docs/capabilities/software-engineering/README.md).
+software-engineering has three aims ([software-engineering:DEC-003-purpose]):
+
+- The code agents write follows a project's own conventions in every session.
+- It grows in pieces of work, each landed working and tested ([software-engineering:DEC-006-development-process]).
+- And it is reviewed, with its documentation, before it merges.
+
+Why it exists, and how people set it up and do its tasks, is in [software-engineering's guide](https://github.com/aleskalfas/project-kit/blob/latest/docs/capabilities/software-engineering/README.md).
 
 ## Contents
 
 <!-- pkit:contents -->
 - [Installing it](#installing-it)
 - [The conventions corpus](#the-conventions-corpus)
+- [The page of good practice](#the-page-of-good-practice)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
+- [The development process](#the-development-process)
 - [The code-review panel](#the-code-review-panel)
+- [The floor of checks](#the-floor-of-checks)
 - [Its operational rules](#its-operational-rules)
 - [Citing this capability's decisions](#citing-this-capabilitys-decisions)
 - [Dependencies](#dependencies)
@@ -63,29 +116,83 @@ software-engineering makes the code agents write follow a project's own conventi
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
-- **What it writes.** Nothing of the project's configuration. It ships no conventions either, since the corpus is the project's own ("The conventions corpus" below).
+- **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its page of good practice stays in its own folder ("The page of good practice" below).
 
 ## The conventions corpus
 
 The conventions corpus is the project's own coding standards, kept where the project names them. Each agent of the capability reads it before it writes or judges code ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).
 
 - **Where it is named.** The `project-conventions` category of the project's agent overlay lists the paths that hold it ([the agents README, "Adopter overlay"](../../agents/README.md#adopter-overlay)). `pkit agents reconcile --write` appends a stub of the category, to fill in.
-- **How an agent finds it.** `pkit sync` deploys each agent with those paths under `reads.patterns` in its front matter. The agent's text keeps the placeholder `<project-conventions>`, and the agent reads whatever the category resolves to.
-- **Optional.** With the category undefined, the read drops from each agent's front matter, and each agent still deploys. `pkit agents` lists the category as optional, and `pkit agents reconcile` proposes it as optional, never as a blocker.
+- **How an agent finds it.** `pkit sync` opens each agent's instructions with a statement of the paths the category gives, and the agent reads them there ([the agents README, "Deploy mechanics"](../../agents/README.md#deploy-mechanics)). Its text keeps the placeholder `<project-conventions>`, which stands for those paths. The deployed copy's front matter lists them too, under `reads.patterns`, for the tools that read it.
+- **Optional.** With the category undefined, each agent still deploys. Its statement says the overlay names nothing for the category, and the read drops from its front matter. `pkit agents` lists the category as optional, and `pkit agents reconcile` proposes it as optional, never as a blocker.
 - **Empty or silent.** An agent that finds no corpus, an empty one, or nothing on a choice says so. It then works by ordinary judgement, and never invents a convention to fill the gap ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 5). A walking skeleton is the one case where the software-engineer writes to the corpus ("A foundation fills the corpus" below).
 - **Growing.** Each agent reads the corpus when it runs, so a convention added later applies with no new install. A path added to the category applies from the next `pkit sync`.
 - **Owned by the project.** The corpus lives where the project's overlay points, so uninstalling the capability removes none of it ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).
 - **Read by the reviewers too** ("Knowledge split" below).
 
+## The page of good practice
+
+[`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
+
+- **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
+- **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
+  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. The builder may contest such a block, and the person who authorises the merge then decides ([project-management:DEC-091-judged-blocks]). No change adds work to code already doing several jobs.
+  - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
+- **How it reaches the agents.** Through the point of pages, a list of the pages of good practice that each agent reads when it runs ("The point of pages" below).
+
+### The point of pages
+
+The *point of pages* lists the pages of good practice, and the software-engineer and the three reviewers read each page it lists. No agent's definition names a page. The capability provides the role `pkit::good-practice`, and defines the point under it as `pkit::good-practice:pages`, a data point (COR-052, and [software-engineering:DEC-007-page-of-good-practice] point 6).
+
+- **Its entries.** Each entry is `{id, page}`: the page's id, and its path from the repository's root. A shipped page's id is the name of the capability that ships it. A page of the project's own takes an id the project chooses. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
+- **The default.** This capability's own page, `{id: software-engineering, page: .pkit/capabilities/software-engineering/good-practice.md}`, always takes part.
+- **A language's page.** A capability for a language adds its page as a contribution, given as a value. Contributing names no dependency, so such a capability works with or without this one.
+- **Additive, inert `fail`.** While its capability is installed, a page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. As for any data point with inert `fail`, `pkit validate` fails on either, naming it ([the lifecycle reference, "How a data point resolves"](../../lifecycle/README.md#how-a-data-point-resolves)).
+- **How an agent reads it.** Each runs `pkit connections resolve pkit::good-practice:pages --json` when it runs, in the tree it works in, before it reads `<project-conventions>`. The command prints the *resolved list*. Where the resolved list's `outcome` is `resolved`, the agent reads each listed page, this capability's first, then the others in the order listed. It reads no page the resolved list does not hold.
+- **The order is the precedence.** An agent reads this capability's page, then each language's, then the project's conventions. Where two speak to one choice, the later one holds. Two languages' pages each hold only what their language adds, and where two do speak to one choice, the project's conventions settle it.
+- **Unresolved.** Any other outcome leaves the point unresolved, and so do a command that does not run and a listed page the agent cannot read. The software-engineer then changes nothing, and reports it with the fix `pkit validate` names. A reviewer requests changes, naming it, as for a diff it cannot read.
+- **Which lines each reviewer judges.** Each line has one reviewer, so one defect draws one block:
+  - `security-reviewer`: the lines on a defect class of its remit, which are the general page's Security section and each such line of a language's page.
+  - `docs-reviewer`: the lines on how code is documented and explained outside the code. They are the general page's Explanations section, and each line of a language's page on how its interface documentation is made.
+  - `code-reviewer`: every other line.
+- **What a break does.** A break of a `[block]` line blocks, and a break of an `[advisory]` line advises. `code-reviewer` blocks on a structural line only by a judged block, `[block] (judged: <the line>)`, naming the job or the copies it sees ([software-engineering:DEC-009-structure-lines-block] point 2, [project-management:DEC-091-judged-blocks]).
+
+**Dropping a page.** The project writes the page's id and its reason in its file for the point. The file is `<internal-root>/pkit/fillers/pkit/good-practice/pages.yaml`, under `docs/` by default ([the lifecycle reference, "Where a project filler file lives"](../../lifecycle/README.md#where-a-project-filler-file-lives-the-address-to-path-mapping)):
+
+```yaml
+schema_version: 1
+value: []
+remove:
+  - id: software-engineering
+    reason: Our conventions corpus holds the standard we build to.
+```
+
+- **From the next run on,** the resolved list leaves the page out, so no agent reads it. Nothing needs to be deployed or synced first.
+- **For the whole project.** The point resolves to one list, so a page dropped is dropped for the software-engineer and every reviewer alike.
+- **Any page,** this capability's included. A removal drops its own id only, so a language's capability installed later still reaches the agents.
+- **Shown with its reason.** `pkit status`, and `pkit connections resolve pkit::good-practice:pages`, show each removal with its reason. A removal that matches no installed page is reported as information, as for any data point ([the lifecycle reference, "How a data point resolves"](../../lifecycle/README.md#how-a-data-point-resolves)). It stays: the page stays dropped if its capability comes back.
+- **To replace a page,** drop it, and write what the project wants in its own conventions.
+- **A page of the project's own** may be listed under `value`, with an id of its own. The agents read it as they read a shipped page, after this capability's.
+
+**Uninstall leaves nothing.** An uninstalled capability's contribution leaves with its package, so the point lists its page nowhere. Uninstalling this capability leaves the point undefined. The project's file names only the ids it drops, never a page's path, and stays the project's.
+
 ## The producer: `software-engineer`
 
-`software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for.
+`software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for. It builds each piece of work by the development process ("The development process" below).
 
-- **Before it writes code,** it reads the corpus.
-- **While it writes,** it applies the corpus to each choice the change settles. Where the corpus says nothing, it keeps to cheap robustness, such as naming a value used twice, and adds no abstraction nobody asked for.
-- **A design fork** that the corpus does not settle, it names with its trade-off, rather than choose in silence.
-- **Before it hands off,** it reads its diff again against the corpus, and corrects what does not conform. No reviewer of the core's stack checks the corpus, since `convention-compliance-reviewer` checks only the methodology's own conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). At the merge, `code-reviewer` blocks on a violation of a rule the corpus declares.
-- **Judgement of the design** is the `critic`'s and the `architect`'s (COR-024). The agent invokes no reviewer, and merges nothing.
+- **Before it writes code,** it reads the pages the point of pages lists, then the corpus, which wins where it speaks. Where the point does not resolve, it stops and changes nothing ("The point of pages" above).
+- **Its method.** Its definition has it work as a senior software engineer, by five steps ([software-engineering:DEC-008-senior-engineer-method] point 1):
+  - It reads the code a piece touches, and searches for what it can reuse, before it writes.
+  - It frames the piece's structure in the short design before it writes code.
+  - It weighs what the change can break, such as how errors reach a caller and the compatibility of public interfaces.
+  - It names each judgement call and each restructuring ("A design fork" below).
+  - It checks its diff before it hands the change over ("Before it hands off" below).
+- **The method asks, and others answer.** The method holds no answer on how code is shaped, such as when to extract a function. The corpus answers that, and where it says nothing, the pages of good practice ([software-engineering:DEC-007-page-of-good-practice]). The corpus wins wherever it speaks to what the method asks ([software-engineering:DEC-008-senior-engineer-method] point 2).
+- **While it writes,** it applies the corpus to each choice the change settles.
+- **A design fork** that no convention, page or pattern settles, it names with its trade-off, rather than choose in silence. It names any restructuring the piece did, or leaves as work of its own, too.
+- **Before it hands off,** it reads its diff again against the corpus, and corrects what does not conform. It checks the diff against the pages of good practice it reads and its short design too. No reviewer of the core's stack checks the corpus, since `convention-compliance-reviewer` checks only the methodology's own conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). At the merge, `code-reviewer` blocks on a violation of a rule the corpus declares.
+- **What it commits.** It stages and commits only the paths its change touched, each by name, the answer files it wrote among them. It never stages the whole working tree, so another repository cloned inside the tree, or a file someone else left there, stays out. It may find a path changed that its change did not touch. It leaves that path unaltered and out of the commit, and names it in its hand-off.
+- **Judgement of the design** is its change's reviewers', and the `architect`'s where the work touches the big picture ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). They read the short design in the change's description. The agent invokes no reviewer, and merges nothing.
 - **Findings on its work.** It fixes each one its reviewer tags `[block]`. It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
 
@@ -121,6 +228,16 @@ The foundation comes first where the Tasks of new work would share a choice that
 - **No location found.** Where no location passes, or more than one does, the agent writes none and says so in its hand-off. The hand-off lists each convention with the entry it would have written, so a person can name a location before the slices are planned.
 - **A foundation's conventions only.** A Task that changes a convention a foundation set changes the convention's entry, where it has one, with the code. A person accepts the changed entry with that change. Beyond a foundation's conventions, nothing here has the software-engineer write to the corpus.
 
+## The development process
+
+The software grows in pieces of work, each working end to end when it lands, as [software-engineering:DEC-006-development-process] decides. A piece is sized by what a review can judge as a whole. The record is the one source, and what follows only points into it.
+
+- **The short design.** Each piece's description maps its criteria to tests of their real paths, and frames the piece's structure (the record's point 4).
+- **A test, or a reason.** Each test a change adds for a behaviour it adds or changes fails at the change's base on an assertion of the promised effect. A change to code with no such test gives a reason that holds (the record's points 5 and 6). The loaded rule `software-engineering:RS-SWE-002` asks the same of every session that changes the behaviour of a project's code ("Its operational rules" below).
+- **The review of the tests.** `code-reviewer` reads them against the criteria of the work the change closes, and blocks as the record's point 8 says ("The code-review panel" below).
+- **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
+- **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
+
 ## The code-review panel
 
 The panel is three reviewer agents that judge a pull request at merge time ([software-engineering:DEC-002-code-review-panel]). Each gives its verdict in project-management's verdict grammar, so the verdicts fold through the gate's existing rule that every required reviewer approves ([project-management:DEC-028]).
@@ -137,10 +254,11 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality, and the design of its interfaces. It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. | Style, naming, subjective structure and optional refactors. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line, `shell=True` and command injection, misused cryptography, and dependency hygiene. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
+- **The page's Security section.** `security-reviewer` judges the Security section of the general page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
 - **Owning a defect.** The change owns a defect it introduces, newly exposes, moves, copies or widens, or one it asserts away ("How a finding is tagged" below).
 - **A documentation obligation.** It is a code-to-doc mapping of project-management that covers the changed surface, or a documentation convention the corpus declares. With neither, missing documentation is advisory.
 
@@ -175,7 +293,7 @@ Each reviewer's definition tags its findings alike. A pre-existing defect blocks
 - **The remedy** is to fix the defect, or to retract the assertion.
 - **Any other pre-existing defect** is advisory, however severe.
 
-**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews as a careful generalist, and says so.
+**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer judges how code is written by the pages the point of pages lists, the text the software-engineer followed ("The point of pages" above). It reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against, and they win where they speak ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews by the pages and as a careful generalist, and says so.
 
 ### The reviewer of a change's answers
 
@@ -235,21 +353,150 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 - **As information.** What they are shown stops nothing.
 - **A later head.** Their authorisation covers a later head whose only changes since lie in the answer files the change adds, a clean merge of the base aside. `docs-reviewer`'s verdict goes stale on such a head, as on any change.
 
+## The floor of checks
+
+The *floor* is the set of checks that tools hold on a project's code ([software-engineering:DEC-005-floor-of-checks]). It holds a formatter, a linter, a type checker where the language has one, and limits on the size and complexity of files and functions. A language's checks come in a capability of their own, such as [`software-engineering-python`](../software-engineering-python/README.md) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->, which a project installs beside this one.
+
+### What runs today
+
+- **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
+- **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
+- **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
+- **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
+- **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
+- **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
+- **What else fails it.** A tool a bundle could not run fails it, with how to install the tool. So does a bundle whose command crashes, overruns its time bound or answers out of form. So do a project's bundle the backbone's means would refuse, and a base, head, slot or floor's project file it cannot read. An exclusion, exception or loosening with no reason fails where the change made it so (DEC-005 points 2, 6, 7 and 8).
+- **The slot, `<methodology>::code-checks:bundles`.** Each entry is a *bundle*, in the form the companion schema, `schemas/code-checks-bundles.schema.json`, gives. A capability for one language brings one, and a project may add a script of its own in the slot's project file. Its id starts with `project.`, and it answers with its findings alone. With no bundle installed, the check runs nothing and reports each touched file.
+- **The line a change adds to each tool's configuration.** Each bundle ships its tools' settings in its own subtree. Where the settings in force for a file fall short of the bundle's, the check fails and prints the line that extends them. The software-engineer writes that line in the change it builds, with the configuration file and the tools' lock where the project has none. No install or sync writes there (DEC-005 point 9).
+- **The validator, `software-engineering:settings`.** `pkit validate` warns where no configuration file the project tracks names a bundle's settings, and names the line. A warning never fails, so a project that has just installed a bundle validates.
+- **The floor at the landing.** project-management's `land-work` runs the floor's check on the change it lands, and warns of what fails ([The floor at the landing](#the-floor-at-the-landing), below).
+- **The panel and the floor.** No reviewer of the panel repeats a finding the floor's check reports. The panel judges the exceptions, exclusions and loosenings a change makes, and design the floor does not hold ([software-engineering:DEC-002-code-review-panel] point 4).
+
+### `pkit software-engineering check`
+
+`pkit software-engineering check [--base <ref>] [--head <commit>] [--json]` runs the floor of checks on a change ([software-engineering:DEC-005-floor-of-checks]). It reads the slot `pkit::code-checks:bundles` through `pkit connections resolve`. It finds the files the change touches against its base through `pkit repository base`. It runs each installed bundle on the files the bundle covers through `pkit connections run`, under the bundle's time bound.
+
+- **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
+- **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. The head's files of each bundle's environment take the place of its own.
+- **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
+  - `side`: `head` or `base`.
+  - `tree`: the absolute path of the tree under check.
+  - `checkouts`: the repository's checkouts.
+  - `files`: the files to check, relative to the tree. At the base, the files the head's files were, and the touched files the change removed or changed.
+  - `environment`: the environment the run has active, or `null`.
+  - `ask`: `formatted`, for the base's touched files as the bundle's formatter writes them, or `copies`, for its copy findings alone. The check asks only a capability's bundle that names a formatter, where its answer at the head holds a copy finding ("Copy findings", below).
+- **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
+- **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
+  - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
+  - failing: `missing-tool`, `settings`, `no-answer`, `refused`, `unreadable` and `no-reason`.
+  A finding on a limit takes its measure as its rule, and adds `measure`, `limit`, `value` and `item`.
+- **`--json`:** one document, with these keys.
+  - `schema_version`: `1`.
+  - `passed`: whether no finding fails the check.
+  - `base`: the base, `base.ref`, its tip, `base.tip`, and `base.fork`, the commit where the working tree left it, or `null` where `--head` names a commit.
+  - `head`: `head.commit`, the commit `--head` names, and `head.named`, the name it was given, both `null` for the working tree.
+  - `bundles`: each installed bundle, with `bundles[].id`, `bundles[].origin`, `bundles[].files`, `bundles[].base_files`, `bundles[].ran` and `bundles[].environment`.
+  - `findings`: each finding, with `findings[].bundle`, `findings[].tool`, `findings[].rule`, `findings[].file`, `findings[].line`, `findings[].message` and `findings[].standing`. A finding on a limit also has `findings[].measure`, `findings[].limit`, `findings[].value` and `findings[].item`.
+  - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
+- **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
+
+`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
+
+`pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
+
+- **`--json`:** `{"floor": <the file's content>}`, or `{"problem": <why it cannot be read>}` where the text is not YAML or holds a value JSON does not, such as an unquoted date. Without it, one line.
+- **What it needs:** `uv` on `PATH`. The command and the validator each run in an environment of their own, which uv makes from the packages their scripts declare. `pkit capabilities install` and `pkit sync` prepare it, as they prepare every query command's, so a run needs no network. Without `uv`, the floor's check cannot read a floor's project file, and fails where the head has one.
+- **Exit codes:** `0` when it answered, `2` on a usage error.
+
+### The comparison with the base
+
+The check measures the head and the base, and judges only the difference (DEC-005 point 7).
+
+- **Each line's origin.** Each head file is compared with the base's file it was: the one git names as its rename's source, else the one at its path. The head lines left over are compared with the lines the change removed from the base's other touched files. A run of two lines or more, one of them not blank, in the same order on both sides, is taken as moved there.
+- **What the origins set aside, and what they refuse.** Indentation and trailing space are set aside, so a block moved into or out of a class keeps its origins. A base line is the origin of one head line at most, so a copy finds none. A file with no origin of its own takes the base file that more than half its lines came from. Such a file was moved in the working tree without `git mv`.
+- **Findings.** Each head finding counts under the base file of its line's origin, else of its file's origin, else under its own file. A finding's key is its bundle, tool, rule and that file. Where a key counts more findings at the head than at the base, the extra ones are new, those on added lines first. A finding of the rule a tool's entry names as its `format-rule` is new whatever the base held: a touched file is formatted.
+- **Sizes.** Each item at the head over its limit is matched to the base's item of the same measure, file at its origin and name. Where there is none, it is matched to the base item of that measure that held more than half its lines. The items matched to one base item are new where together they exceed their limit by more than that item exceeded its own. An item that matches nothing is new.
+- **A file the base does not hold** had no finding there, whatever a bundle's command printed for it.
+- **A finding on a file of a bundle's environment** is compared with the base as it was, where the change touches that environment. One such finding is a key of the project's settings that names nothing. The base's copy holds the head's files of the environment, so the base's run on that copy would find there what the head's run does. The check reads the base's findings on them from the run on the base's own settings, which reads its loosenings ("A missing reason", below).
+- **Copy findings** ([software-engineering:DEC-012-copy-findings-by-origin]). A bundle reports each block of code alike other code as a copy finding, at the head and at the base. The finding names:
+  - the block's lines of code
+  - each stretch alike a part of it
+  - whether an exception excepts the block
+
+  The check counts none, and judges each head block by where its lines came at the base, an untouched file's lines being their own.
+  - **New,** where most of its lines have no origin. An old copy the change wrote into and lengthened is new too. Either fails.
+  - **Held,** where most of its lines lay in a block the base reported, and it did not grow by lines the change wrote.
+  - **Set aside,** with no finding: the code a new block copied, which that block's message names. A block the change made alike only by deleting lines is set aside too. One made alike by an edit that wrote a line is new.
+  - **Excepted.** An excepted block carries no finding, and its exception is reported with its reason.
+  - **Where the formatter reflows the base.** The check asks a capability's bundle that names a formatter for the base's touched files as its formatter writes them. Where that changes a file, the bundle runs for its copy findings alone on a second copy of the base holding them. The check traces the lines against those files, so an old copy the change reformats stays held.
+  - **A project's bundle, and one with no formatter,** are judged against the base as it stands.
+  - **Excluded and unreached files.** A block in a file the floor's reach or an exclusion leaves out carries no finding, and still gives the blocks alike it their standing.
+
+### The floor's project file
+
+The project keeps the floor's reasons in `.pkit/capabilities/software-engineering/project/floor.yaml`, in the capability's project tier, which sync never touches. It is YAML, and its shape is the companion schema `schemas/floor.schema.json`. The check reads it through `pkit software-engineering read-floor` ([`pkit software-engineering check`](#pkit-software-engineering-check), above). No file is a floor with nothing in it.
+
+```yaml
+schema_version: 1
+exclusions:
+  - bundle: python
+    paths: ["src/generated/**"]
+    reason: generated from the grammar
+  - bundle: python
+    tool: ruff
+    paths: ["vendor/**"]
+    reason: vendored as released
+loosenings:
+  - bundle: python
+    tool: counter
+    setting: file-lines
+    reason: the parser tables
+bounds:
+  - bundle: python
+    seconds: 900
+    reason: the type check of the whole program
+```
+
+- **An exclusion** leaves its paths out of a bundle, or out of one tool of it. A touched file it leaves out of the bundle is reported as excluded, never as checked.
+- **A loosening's reason** names the bundle, the tool and the setting. The setting is a rule of the bundle's the project turned off, or a number it set higher than the bundle's. The project makes the loosening in the tool's own configuration, and gives its reason here.
+- **A bound** lengthens one call of a bundle's command. The backbone's means applies the longer of it and the bundle's own.
+- **A missing reason.** An exclusion, exception or loosening with no reason fails where the base gave it one, or did not have it. One the base already had with no reason is reported on every run. What the base had, the check reads from the base's own settings and floor's project file.
+- **The base's settings, file by file.** A tool may turn a rule off for some files alone. So the run on the base as it was reads each base file that a loosening with no reason reaches at the head.
+
+### The floor at the landing
+
+project-management's landing command, `land-work`, warns at the merge with the floor's failing findings ([software-engineering:DEC-005-floor-of-checks] point 2, [project-management:DEC-089-landing-checks-slot]). It does so whether or not the project's gate requires the check. The warning slows the merge and never refuses it. Where the gate does not require the floor, nothing holds a merge on it.
+
+- **The entry.** The capability fills `pkit::work-tracking:landing-checks`, project-management's point for checks at the landing, with one entry, `software-engineering.floor`, named "the floor of checks". Its command is `pkit software-engineering landing-check`, under a bound of 900 seconds.
+- **What the command does.** It reads `{"base": <commit>, "head": <commit>}` on standard input, the base's tip and the pull request's head. It runs the floor's check on the head as a commit against that tip, as `check --base <tip> --head <head>` does. It prints `{"findings": [...]}`, each of the floor's findings in the point's form, the bundle as the finding's `part`. It exits 0 whenever it ran the check, whatever it found, and exits 2 on input it cannot read.
+- **Where it runs.** In the tree `land-work` runs in, with the bundles and the tools installed there, never a checkout of the head. A bundle a change adds or edits runs only from a tree that holds it.
+- **A longer bound.** The entry's bound holds the check and each bundle's runs inside it. A project that installs more languages, or lengthens a bundle's bound, lengthens the entry's under `landing_checks.bounds.software-engineering.floor` in project-management's project configuration.
+- **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
+- **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
+
+### Not built yet
+
+- **The type checker** of each language whose bundle names one.
+
 ## Its operational rules
 
 Wherever software-engineering is installed, every session loads the capability's operational rules, and its accepted rules bind on the session's work (COR-070).
 
 - **Where they are kept.** `rule-sets/swe.md` holds the loaded rule set `SWE`. `rules.md` is the loaded file that `pkit rule-sets generate` writes from it. A project edits neither.
 - **How a session reaches them.** Through the capabilities' rules index, which the project's `CLAUDE.md` includes ([the rules README, "The capabilities' rules index"](../../rules/README.md#the-capabilities-rules-index)).
-- **Its rule.** `software-engineering:RS-SWE-001` says which tests a session runs while it builds a change, and when it runs the project's full suite.
+- **Its rule on the tests a session runs.** `software-engineering:RS-SWE-001` says which tests a session runs while it builds a change, and when it runs the project's full suite. Where a language's capability fills the floor's slot, the session also runs the floor's check. The session adds in its change any tool or setting that check finds missing.
+- **Its rule on testing a change of behaviour.** `software-engineering:RS-SWE-002` has a session that changes how the project's code behaves ship a test of its real path, or say why not. The test fails without the change ("The development process" above).
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike: `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]` and `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`. Cite its rule as `[software-engineering:RS-SWE-001]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]` and `[software-engineering:DEC-012-copy-findings-by-origin]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
+- **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
+- **The backbone's data points** (COR-052). The backbone resolves the point of pages, and each agent reads its resolved list through `pkit connections resolve` ("The point of pages" above).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
-- **The reviewer stack** (COR-024). `critic`, `architect` and `convention-compliance-reviewer` check the producer's work, and `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All four ship in the core, with no install of their own.
-- **Conventions content** is out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).
+- **The reviewer stack** (COR-024). `architect` judges the producer's design where the work touches the big picture, and `convention-compliance-reviewer` checks its diff. `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All three ship in the core, with no install of their own.
+- **The project's own conventions** are out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).

@@ -41,7 +41,7 @@ A file that went out is a fact, which no later edit of the piece undoes. So the 
 - **A published piece's lock goes back so too.** This one step takes no proposal and no before-and-after (DEC-003 point 8). The piece stops being published there, and the file its page shows does not change (point 5).
 - **It says what else changed.** It reads "changed" as DEC-016 point 1 does, with the lock put back, so the lock's own move counts for nothing. It names the lock it put back, and each input that still does not verify. That stops nothing.
 - **A version made before that reading** read the piece's own file whole, so a pin reads as a change. The command says the file was read whole. The lock comes from other inputs, so such a version loses nothing.
-- **A number or a date let through** is named too, and stops nothing. No check judges a final piece's drawing, and nothing can mend a file that went out.
+- **A number or a date let through** is named too, and stops nothing. No check judges a final piece's drawing, and nothing can mend a file that went out. An element of a switching file let through (DEC-006 point 7) is named the same way, and stops nothing (refinement per [visual-communication:DEC-018-copy-follows-reader-mode] point 1).
 
 ### 2. What marking final needs, and what it writes
 
@@ -50,6 +50,7 @@ A file that went out is a fact, which no later edit of the piece undoes. So the 
 - **A fingerprint it can read.** It refuses a version whose fingerprint is missing, or no longer matches its own inputs, since no lock can be read from that.
 - **A lock that no longer holds refuses nothing.** Where a library version the lock names is gone, changed or not released, the run says so and goes on. The piece then carries the finding its lock takes (DEC-002 point 7, DEC-003 point 9). A project's own library version not released fails, so such a mark lands once it is released.
 - **One version, whole.** It moves every file of the version into the folder for files handed out, under the names they carry (DEC-016 point 3). A piece with a version handed out refuses a second.
+- **A piece in a series.** It refuses a version made under another series or position than the piece's series gives today, and names the export that makes it anew. It writes the version's position into the series as the piece's pin (refinement per [visual-communication:DEC-085-series-of-pieces] point 4).
 - **One field names it.** The record of exports names the version handed out, in one field of its own. So two branches that mark two versions conflict on merge. That field is no input of any fingerprint.
 - **What it leaves.** Every other byte of the piece's own file stays. Every other version stays on the machine that made it (DEC-006 point 7).
 
@@ -94,7 +95,7 @@ A person writes `state` in the piece's own file, so the check holds each state t
 - **A version handed out, and another state.** The fix names setting it back to final, and a copy of it for new work.
 - **A version handed out, and another lock,** as a hand or a merge may leave. The fix names writing back the lock the version was made under, which is no move of it.
 - **`state: published` with no format.** The fix names declaring one.
-- **`state: published` with no whole current copy.** It has none of its own, or a file of it is missing or changed, in its folder or at the place it names. The fix names the export, once a changed file at a place is removed.
+- **`state: published` with no whole current copy.** It has none of its own, or a file of it is missing or changed, in its folder or at the place it names. The fix names the export, once a changed file at a place is removed. The check reads the paths the record of exports holds, never a name worked out from a series' position (refinement per [visual-communication:DEC-085-series-of-pieces] point 3).
 
 One asks the piece's author for attention, since a page may rely on what stands:
 - **A draft with a file of its current copy standing,** at the path the record of exports names. Its hash does not count, so changing a byte leaves the finding. The fix names removing it, or publishing the piece again.
@@ -107,7 +108,7 @@ A current copy at a place the piece names lies outside the piece, and a page may
 - **Left behind.** An export names each file of the last current copy that it did not write again. One may lie at a place the piece stopped naming. The file stays where it lies, and a person removes it.
 - **In the piece's folder,** an export replaces the current copy whole, since that folder holds nothing else.
 - **What a page links lies outside the capability.** No check follows a page's image path. So a page that keeps the old path goes on showing the old figure, or a dead image once the file goes. Mending it is the page's change.
-- **Removing a piece is a person's act.** A person deletes its folder, which takes a current copy in that folder along. The person first reads any place from the piece's own file, and removes what lies there too.
+- **Removing a piece is a person's act.** A person deletes its folder, which takes a current copy in that folder along. The person first reads any place from the piece's own file, and removes what lies there too. A piece in a series is also taken out of it, or the series follows its rename, and a final piece's pin stays as a reserved number (refinement per [visual-communication:DEC-085-series-of-pieces] points 4 and 5).
 - **A page's anchor reaches that act.** A page anchors what produced its figure ([living-docs:DEC-002-visual-elements] point 4). So removing the piece leaves a dead anchor, an error on the change that removes it (COR-050 point 7). A page with no such anchor is not flagged.
 
 ### 8. The writers
@@ -160,7 +161,7 @@ Each command below is the writer of what it names (DEC-002 point 9).
 
 **Why a copy of a final piece drops the place.** The new piece is a draft, and writes no current copy. Kept, two pieces would claim one path.
 
-**Why no command removes a current copy.** The file lies outside the piece, and only a person can see what relies on it. A stop would leave no way past where a page still links the file. So a file left behind is named, and that case is rare enough to stay a person's.
+**Why no command removes a current copy.** The file lies outside the piece, and only a person can see what relies on it. A stop would leave no way past where a page still links the file. So a file left behind is named, and that case is rare enough to stay a person's. A change of a series' order renames a deck's current copy (refinement per [visual-communication:DEC-085-series-of-pieces] point 3). In the deck's folder the export replaces the copy, so the old name is gone and a page linking it finds no file; at a place the deck names, the old file is left behind, named by the export, and the person who reorders removes it and mends any page that linked it.
 
 **Why the record names the piece.** A folder copied by hand carries the same record and the same hash, so neither shows whose file it is. Without the name, the draft's finding sends a person to the other piece's file. An export may also write over it, where the two names meet. Two folders can still claim one copy where the original is renamed after a hand copy, a rare case its diff shows.
 
@@ -232,7 +233,7 @@ Each command below is the writer of what it names (DEC-002 point 9).
 - **The change that builds marking final** carries out points 1, 2 and 8's first bullet, and a final piece's render of point 3. It adds the field to the record of exports, an addition the format allows (DEC-003 point 3). It names the command. A test holds that an export's inputs name its whole lock, which rests on an export's refusal of a lock that does not hold.
 - **The change that judges a final piece** carries out point 4, point 6's findings on a version handed out, and point 3's refusals. It sorts the lock's findings by DEC-002 point 7. Its refusals land before marking final does, or with it.
 - **The change that copies a final piece** carries out point 8's second bullet. It names the command.
-- **The changes that write and hold a current copy** carry out point 5's gate, point 7's first four bullets and point 8's third bullet. They also carry out point 6's findings on a published piece. The record of a copy's form, [project-kit#2700](https://github.com/aleskalfas/project-kit/issues/2700), is to say what the hash is taken of.
+- **The changes that write and hold a current copy** carry out point 5's gate, point 7's first four bullets and point 8's third bullet. They also carry out point 6's findings on a published piece. [visual-communication:DEC-018-copy-follows-reader-mode] point 3 says what the hash is taken of.
 - **[visual-communication:DEC-019-lock-moves-and-pruning]** decides what a proposal carries, which leaves no difference at point 5's gate. Until its command exists a published lock cannot move, which fails closed.
 - **[visual-communication:DEC-019-lock-moves-and-pruning]** names that command a writer of the copy, and decides a move of a piece none of whose copy's files stand.
 - **What removing a library version no lock names spares.** That is decided by [visual-communication:DEC-019-lock-moves-and-pruning] point 9. A library version named only by kept fingerprints, other than that of the version that wrote a current copy, is no lock's, so marking final an export made under it leaves a finding until it is back.

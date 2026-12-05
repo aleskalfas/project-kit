@@ -183,7 +183,7 @@ Batch planning reads the use-case point and it holds entries, every filler that 
 ### Preconditions
 
 - The request has been recognised as batch planning, and the intent and reference material are clear (otherwise Scenario 2 comes first).
-- `pkit connections resolve pkit::work-tracking:use-cases --json` gives `outcome: resolved`, no filler whose `state` is `inert`, and a `value` with entries.
+- `pkit connections resolve pkit::work-tracking:use-cases --json` gives `outcome: resolved`, its `fillers` listed with each one's `state` `taken` or `passed over`, and a `value` with entries.
 - An active use case describes every behaviour the intent involves, and the plan leaves out none the intent touches (otherwise Scenario 6).
 
 ### Walkthrough
@@ -246,11 +246,11 @@ The walk finds a gap of either kind: a use case the intent touches that no plann
 
 ### Trigger
 
-The point resolved, and a filler that was meant to answer did not: the document's `outcome` is `resolved`, and one of its fillers has `state: inert`.
+The point resolved, and a filler that was meant to answer may not have: the document's `outcome` is `resolved`, and one of its fillers has a `state` other than `taken` and `passed over` — `inert`, or a state the procedure does not know — or the document has no `fillers`.
 
 ### Preconditions
 
-- More than one filler is declared for the point — the project's own filler file beside a capability's, say — and one gave no answer while another answered.
+- Here a filler is `inert`: more than one filler is declared for the point — the project's own filler file beside a capability's, say — and one gave no answer while another answered.
 
 ### Walkthrough
 
@@ -261,7 +261,7 @@ The point resolved, and a filler that was meant to answer did not: the document'
 ### Behind the scenes
 
 - Walk the entries the point holds, as in Scenario 5.
-- The plan says the set may be incomplete, and names the filler that did not answer, with its `reason`.
+- The plan says the set may be incomplete, and why: it names each filler that did not answer, or is in a state the procedure does not know, with its `reason`, or says that the document has no `fillers`.
 - Behaviour no held use case describes is a *possible* gap: what the missing filler would have supplied is unknown, not absent.
 - An empty `value` in this state is not an empty set, and never leads to Scenario 9's prerequisite Task.
 - On filing, `edit-issue` names a cited id the held set lacks as not checked, never as unknown. That notice is about the check, not against the body: pass it on to the user and go on.
@@ -296,7 +296,7 @@ The point is defined and filled, and its resolution gave no set: an `outcome` ot
 
 ### Trigger
 
-The point resolved in full and holds nothing: `outcome: resolved`, no inert filler, an empty `value`.
+The point resolved in full and holds nothing: `outcome: resolved`, its `fillers` listed with each one's `state` `taken` or `passed over`, and an empty `value`.
 
 ### Preconditions
 
@@ -519,7 +519,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 >
 > **project-manager:** *Listing the seats…* *Taking up seat 2, `worker-a`…* *Reading my pull requests in Review…* PR #330 conflicts with `main`, and on PR #332 the code reviewer asks for changes. I'll mend both before I take a Task.
 >
-> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, and it's pushed. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
+> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, it's pushed, and I asked for its review again. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
 >
 > **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, so I'm ending the loop and keeping the seat.
 >
@@ -531,7 +531,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 
 - `pkit pm seats` marks seat 2 as this clone's, so `pkit pm take-seat`, with no name, takes it up. Its `role:` line reads `worker`.
 - The clone's Task branches are `feat/320-export-csv` and `feat/322-csv-headers`, and `pkit pm show-issue` reads both Tasks in Review. `pkit pm show-pr feat/320-export-csv` reads `mergeable: CONFLICTING`. `pkit pm show-pr feat/322-csv-headers` reads a `CHANGES_REQUESTED` that is not marked stale.
-- The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
+- The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat, then `pkit pm review-work 320` again, the command last run for it, so its review goes on without the person. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
 - The fix round follows. `pkit pm show-pr feat/322-csv-headers --field review` gives the findings, and only the `[block]` one is fixed, on #322's branch. `pkit pm edit-pr 332 --body-file <file>` answers the `[advisory]` one in the body.
 - `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it.
 - The person hands #325 over. `git fetch origin`, then `git checkout -B feat/325-csv-footer origin/feat/325-csv-footer`. From the next round on, step 1 of the loop reads PR #340 with the clone's own. `handoff-issue` does not move a claim between clones yet, so #325 keeps no owner.

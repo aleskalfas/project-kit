@@ -49,6 +49,7 @@ pkit:
 **Variants:**
 
 - **2a.** A brand the project uses is one another project shares, so the project's copy is never edited. The developer builds a brand on it that adds the new layouts ([UC-106](UC-106-build-brand-on-brand.md)), or asks its library owner to add them.
+
 - **4a.** The brand lacks a layout the new kind names, or draws it with other content slots. The system names what is missing. The developer adds it, and the path rejoins at step 4.
 
 **Postconditions:** Pieces of the new kind are made and drawn like any other, and the capability's own files are as they were.
@@ -61,5 +62,5 @@ pkit:
 - **The steps and the postconditions:**
   - **Step 1:** a piece's top library component declares its layouts and their content slots, and the engine knows no kind of piece (DEC-001 points [4](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md#4-components-are-data-and-the-engine-knows-none-by-name) and [5](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md#5-libraries-hold-values-structure-or-meaning)).
   - **Step 2 and variant 4a:** a brand holds how it draws the layouts of the kinds of piece it serves. What it lacks is reported (DEC-001 point 5 and [DEC-004 point 1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#1-a-brands-values-are-design-tokens-in-the-dtcg-format)).
-  - **Variant 2a:** a library copy that a lock names is never rewritten. A brand built on another may add layouts for a kind of piece that brand lacks ([DEC-001 point 11](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md#11-shipped-with-the-methodology-and-a-projects-work-stays-the-projects) and [DEC-004 point 6](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#6-a-brand-may-build-on-one-other-brand-within-the-roles-its-base-declares-open)).
+  - **Variant 2a:** a library copy that a lock names is never rewritten. A brand built on another may add layouts for a kind of piece that brand lacks ([DEC-001 point 11](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md#11-shipped-with-the-methodology-and-a-projects-work-stays-the-projects) and [DEC-004 point 6](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#6-a-brand-may-build-on-one-other-brand-within-the-roles-its-base-declares-open-and-those-it-adds-refinement-per-visual-communicationdec-044-brand-own-component-tokens-point-1)).
   - **The postconditions:** a project's work lies in its own files, never in the capability's folder ([DEC-002 point 1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-002-files-and-validation.md#1-the-capabilitys-files-and-the-projects-work-lie-apart)).

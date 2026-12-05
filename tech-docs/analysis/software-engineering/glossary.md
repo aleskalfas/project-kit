@@ -39,23 +39,45 @@ builds-on:
         needs:
           - Build my change with an agent that writes the change's code to my project's own conventions, read from wherever I keep them.
           - Decide each answer the change check did not ask of my change, named for me in the agent's hand-off, before anything writes it.
+          - Hold every change to my code to checks that tools run, such as a linter, a type checker and limits on size and complexity.
+          - Build each piece of work so it lands working, each promised behaviour tested on its real path and seen failing at its change's base.
       - id: ACT-ai-agent
         name: AI agent
       - id: ACT-merge-authoriser
         name: Merge authoriser
         needs:
           - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
+          - Have a change's code reviewed for correctness and security before I authorise its merge.
   - analysis: project-management
-    version: 2.0.0
+    version: 2.1.0
     terms:
       - {id: TERM-authorisation, name: authorisation}
       - {id: TERM-bypass, name: bypass}
       - {id: TERM-feature, name: Feature}
+      - {id: TERM-foundation, name: foundation}
       - {id: TERM-issue, name: issue}
       - {id: TERM-merge-gate, name: merge gate}
       - {id: TERM-required-reviewer, name: required reviewer}
       - {id: TERM-task, name: Task}
       - {id: TERM-verdict, name: verdict}
+TERM-code-checks:
+  name: code checks
+  status: active
+  definition: "set of tool runs on the files a change touches, at the change and its base, which fail the change on the findings it added"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/scripts/check.py
+          - .pkit/capabilities/software-engineering/schemas/code-checks-bundles.schema.json
+        record:
+          - software-engineering:DEC-005#2
+          - software-engineering:DEC-005#3
+          - software-engineering:DEC-005#6
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-code-review-panel:
   name: code-review panel
   status: active
@@ -109,6 +131,36 @@ TERM-conventions-corpus:
           - ADR-013
           - COR-001
           - COR-010
+TERM-criterion:
+  name: criterion
+  status: active
+  noun-forms: [criteria]
+  definition: "promise of a piece of work that a person can check, such as an item under a Task's `## Acceptance criteria`"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/code-reviewer.md
+        record:
+          - software-engineering:DEC-006#1
+          - project-management:DEC-007
+          - project-management:DEC-004
+          - project-management:DEC-006
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
+TERM-exclusion:
+  name: exclusion
+  status: active
+  definition: "path a project leaves out of the code checks, with its reason, which the code checks report on each run"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - software-engineering:DEC-005#8
+          - COR-001
+          - COR-010
 TERM-hand-off:
   name: hand-off
   status: active
@@ -123,6 +175,86 @@ TERM-hand-off:
           - COR-050#3
           - COR-009#1
           - COR-009#5
+          - COR-050#6
+TERM-languages-checks:
+  name: language's checks
+  status: active
+  definition: "bundle of tools, settings and numbers for one kind of source file, such as Python files, brought by a capability of its own"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering-python/scripts/**
+          - .pkit/capabilities/software-engineering-python/settings/**
+        record:
+          - software-engineering:DEC-005#4
+          - software-engineering:DEC-005#9
+          - COR-017
+          - COR-026
+          - COR-031
+TERM-loosening:
+  name: loosening
+  status: active
+  definition: "setting a project makes in a language's checks that lets through code they would fail, which the code checks report with its reason"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - software-engineering:DEC-005#8
+          - software-engineering:DEC-005#10
+          - COR-001
+          - COR-010
+TERM-piece-of-work:
+  name: piece of work
+  status: active
+  noun-forms: [pieces of work]
+  definition: "unit that lands as one change, works end to end and a person can take as done, such as a Task"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/software-engineer.md
+        record:
+          - software-engineering:DEC-006#1
+          - software-engineering:DEC-006#2
+          - project-management:DEC-004
+          - project-management:DEC-006
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
+TERM-real-path:
+  name: real path
+  status: active
+  noun-forms: [real paths]
+  definition: "route from the entry point a user or a caller uses, through the project's own code, to the effect a criterion promises"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/software-engineer.md
+          - .pkit/capabilities/software-engineering/agents/code-reviewer.md
+        record:
+          - software-engineering:DEC-006#5
+          - COR-001
+          - COR-010
+TERM-short-design:
+  name: short design
+  status: active
+  noun-forms: [short designs]
+  definition: "framing of a piece of work in its change's description, naming the test of each criterion and where the new code goes"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/agents/software-engineer.md
+        record:
+          - software-engineering:DEC-006#4
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
           - COR-050#6
 TERM-walking-skeleton:
   name: walking skeleton
@@ -147,7 +279,7 @@ TERM-walking-skeleton:
 
 The words of the domain and what each means. A term's id is stable, and its name may change. The names it replaces are kept.
 
-- **From core at 2.0.0:** the areas up to `030-change`. No release holds the core's analysis yet, so the links name the next release, 2.0.0, rather than software-engineering's floor, 1.0.0.
+- **From core at 2.0.0:** the areas up to `030-change`. The links name software-engineering's floor, 2.0.0.
   - **Term:** [adapter](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/glossary.md#term-adapter--adapter)
   - **Term:** [agent definition](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/glossary.md#term-agent-definition--agent-definition)
   - **Term:** [anchor](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/glossary.md#term-anchor--anchor)
@@ -181,18 +313,31 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Actor:** [Developer](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-developer.md)
     - Build my change with an agent that writes the change's code to my project's own conventions, read from wherever I keep them.
     - Decide each answer the change check did not ask of my change, named for me in the agent's hand-off, before anything writes it.
+    - Hold every change to my code to checks that tools run, such as a linter, a type checker and limits on size and complexity.
+    - Build each piece of work so it lands working, each promised behaviour tested on its real path and seen failing at its change's base.
   - **Actor:** [AI agent](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-ai-agent.md)
   - **Actor:** [Merge authoriser](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-merge-authoriser.md)
     - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
-- **From project-management at 2.0.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. No release holds project-management's analysis yet, so the links name the next release, 2.0.0, rather than software-engineering's floor of project-management, 0.55.0.
-  - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
-  - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
-  - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
-  - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
-  - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
-  - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
-  - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
-  - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
+    - Have a change's code reviewed for correctness and security before I authorise its merge.
+- **From project-management at 2.1.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. The links name release 2.1.0, the first to ship software-engineering's floor of project-management, 0.56.0.
+  - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
+  - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
+  - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
+  - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
+  - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
+  - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
+  - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
+  - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
+  - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
+
+## TERM-code-checks — code checks
+
+**Example:** a change adds `src/report.py` with an import it never uses. The code checks run Python's checks on the file, and fail the change on ruff's finding.
+
+**Distinctions:**
+
+- **A project's fast checks:** the checks a project names for a builder to run, such as a linter it set up itself. The code checks are software-engineering's, and run what the installed capabilities bring ([RS-SWE-001](../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)).
+- **The code-review panel:** reviewer agents that judge what no tool decides. They repeat no finding the code checks report ([software-engineering DEC-002 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 
 ## TERM-code-review-panel — code-review panel
 
@@ -213,6 +358,24 @@ The words of the domain and what each means. A term's id is stable, and its name
 - **The methodology's conventions:** conventional commits, branch names and the no-shared-files invariant, which bind every project. The `convention-compliance-reviewer` checks them, and never reads the corpus ([software-engineering DEC-001 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-001-producer-agent-and-conventions-seam.md#4-producer--checker-boundary)).
 - **The reviewers' knowledge:** what each code-review agent knows of any project. The project's own rules come from the corpus alone ([software-engineering DEC-002 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 
+## TERM-criterion — criterion
+
+**Example:** a Task's criterion says that `report --since <date>` prints only the entries after the date. It names one behaviour, so one test runs it. The `code-reviewer` blocks the change that closes the Task where no test runs that command ([software-engineering DEC-006 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed)).
+
+**Distinctions:**
+
+- **A criterion that names no behaviour:** one a user or a caller cannot see the software do, such as a document brought up to date. It asks for no test of a real path ([DEC-006 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)).
+- **Whether a change meets its criteria:** never the `code-reviewer`'s question, since it reads only whether each has its test (DEC-006 point 1).
+
+## TERM-exclusion — exclusion
+
+**Example:** a project keeps a deliberately broken Python file as a test's input. It leaves the file out of the code checks, with the reason that the test needs it broken.
+
+**Distinctions:**
+
+- **A file no language's checks cover:** a touched file of a language no installed capability brings, such as a `README.md`. The code checks report it on each run, and the project wrote no exclusion for it ([DEC-005 point 6](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)).
+- **A loosening:** it lowers what the checks hold a file to, and the file is still checked.
+
 ## TERM-hand-off — hand-off
 
 **Example:** the `software-engineer` agent's hand-off says that the change wrote answers. The hand-off also names, for the developer to decide, a revalidation of a document the change check did not ask about.
@@ -221,6 +384,49 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **A process's hand-off:** the point where one process's subject passes to another process. A connection may declare that point checkable ([COR-042](../../../.pkit/decisions/core/COR-042-process-health.md)). A process's hand-off is no report to a person.
 - **The pull request's description:** what the change's author writes for its reviewers and for the merge authoriser. A hand-off goes to the person the agent works for.
+
+## TERM-languages-checks — language's checks
+
+**Example:** `software-engineering-python` brings ruff and its settings for Python. A project that writes Python installs it beside software-engineering ([DEC-005 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)).
+
+**Distinctions:**
+
+- **A project's own check:** a script the project keeps and names among the entries of the code checks. It runs beside a language's checks, and ships no settings.
+
+## TERM-loosening — loosening
+
+**Example:** a project raises the size a file may reach, or turns off a rule of ruff's that the language's settings turn on. Each needs its reason, and the code checks report it ([DEC-005 point 10](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#10-the-project-owns-the-numbers-and-the-check-reads-the-settings-in-force)).
+
+**Distinctions:**
+
+- **A tightening:** a stricter number, or a rule the project adds. It asks for no reason.
+- **An exception:** it lets one line through, with its reason, and loosens nothing else ([DEC-005 point 8](../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#8-exclusions-exceptions-and-loosenings-carry-their-reason-and-the-check-reports-them)).
+
+## TERM-piece-of-work — piece of work
+
+**Example:** one export in three formats, built in one change, since the three share a design. It lands working before the piece that builds on it starts ([software-engineering DEC-006 point 2](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#2-the-software-grows-piece-by-piece)).
+
+**Distinctions:**
+
+- **A layer:** the code of many behaviours in one part, such as their storage, which works only once later changes land. A piece of work is never one (DEC-006 point 2).
+- **A spike:** code that answers one question about a path before a piece of work is framed. It lands as no piece of work ([DEC-006 point 3](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#3-the-steps-of-one-piece)).
+
+## TERM-real-path — real path
+
+**Example:** a test runs `report --since 2026-01-01` on real files and reads what it prints. A stand-in may replace a web service the project calls, and never the project's own code that filters the entries ([software-engineering DEC-006 point 5](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#5-tests-one-for-each-promised-behaviour-of-its-real-path-seen-failing-at-the-base)).
+
+**Distinctions:**
+
+- **A test of a unit with its collaborators replaced:** where the conventions corpus draws the edge of the project's own code at a unit, such a test runs a real path. Where the corpus is silent, it does not (DEC-006 point 5).
+
+## TERM-short-design — short design
+
+**Example:** the description of a change that adds `report --since` says what the option does and where it goes in the code. It names a test for each of the Task's criteria ([software-engineering DEC-006 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice)).
+
+**Distinctions:**
+
+- **A decision record:** it holds a choice that binds beyond one piece of work. A short design holds only what binds nothing beyond its piece (DEC-006 point 4).
+- **A design document:** a file of its own beside the code. No piece of work keeps one (DEC-006 point 4).
 
 ## TERM-walking-skeleton — walking skeleton
 

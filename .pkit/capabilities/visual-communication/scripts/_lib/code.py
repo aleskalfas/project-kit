@@ -18,7 +18,8 @@
   The command reads the brand at the versions it names, and never moves it.
 - **A run** resolves every token the brand exports, and every other role of the
   component libraries the lock names at the brand's value or its default (DEC-008 point
-  5), in every combination of the brand's axes whose kind the writer's declaration spells,
+  5), the tokens of the brand's own components and of its chain's among them (DEC-044
+  point 1), in every combination of the brand's axes whose kind the writer's declaration spells,
   each other axis at its default (the values document, version 2), and each picture role
   the brand gives a file. It knows its losses before the writer runs: each token of a type
   the writer's declaration has no form for in the declaration's form is left out, such as
@@ -436,8 +437,9 @@ def _brand(
 ) -> tokens.Brand:
     """The declaration's brand, read at the versions its lock names, over its base when it
     builds on one, against the roles of the libraries the lock names: the shared roles of
-    the foundations it locks, and the own roles of each component library it locks, which
-    the code then holds at the brand's values or their defaults (DEC-008 point 5). Raises
+    the foundations it locks, the own roles of each component library it locks, and the
+    component tokens of each library and brand it locks, which the code then holds at the
+    brand's values or their defaults (DEC-008 point 5, DEC-044 point 1). Raises
     CodeRefused."""
     held = libraries.Held(root, location) if held is None else held
     reached = _check_lock(held, declaration)
@@ -448,7 +450,8 @@ def _brand(
         )
     if FOUNDATIONS not in reached:
         raise CodeRefused(
-            f"{declaration.file}: the brand {declaration.brand} builds on no `{FOUNDATIONS}`, "
+            f"{declaration.file}: the brand {held.said(declaration.brand)} builds on no "
+            f"`{FOUNDATIONS}`, "
             f"which declares the roles it gives values"
         )
     folders = {
@@ -456,17 +459,18 @@ def _brand(
         for name, version in declaration.lock.items()
     }
     try:
-        scope = tokens.read_scope(folders, root=root)
+        scope = tokens.read_scope(folders, root=root, placed=held.places)
         return tokens.read_brand(
             folders[declaration.brand],
             scope,
             fonts=root / location / "fonts",
             root=root,
             locked=folders,
+            name=declaration.brand,
         )
     except tokens.TokenError as exc:
         raise CodeRefused(
-            f"the brand {declaration.brand} {brand_version} cannot be resolved: {exc}"
+            f"the brand {held.said(declaration.brand, brand_version)} cannot be resolved: {exc}"
         ) from exc
 
 
@@ -487,22 +491,26 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
         seen.add(name)
         if name not in lock:
             raise CodeRefused(
-                f"{file}: the lock names no version of `{name}`, which the code needs: add "
+                f"{file}: the lock names no version of {held.said(name)}, which the code needs: "
+                f"add "
                 f"it, at the version the code should hold"
             )
         try:
             version = libraries.Version.parse(lock[name])
         except ValueError as exc:
-            raise CodeRefused(f"{file}: the lock names `{name}: {lock[name]}`: {exc}") from exc
+            raise CodeRefused(
+                f"{file}: the lock names `{name}: {lock[name]}` of {held.said(name)}: {exc}"
+            ) from exc
         if version not in held.folders.get(name, {}):
             raise CodeRefused(
-                f"{file}: the lock names {name}@{version}, which the project does not hold: "
+                f"{file}: the lock names {held.said(name, version)}, which the project does not "
+                f"hold: "
                 f"bring it in, or move the lock"
             )
         why = held.unreadable(name, version)
         if why is not None:
             raise CodeRefused(
-                f"{file}: the lock names {name}@{version}, which cannot be read: {why}"
+                f"{file}: the lock names {held.said(name, version)}, which cannot be read: {why}"
             )
         library = found[name] = held.library(name, version)
         for need in library.builds_on:
@@ -512,8 +520,9 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
         locked = libraries.Version.parse(lock[need.name])
         if locked.major != need.major:
             raise CodeRefused(
-                f"{file}: the lock does not fit: {library.label} builds on `{need.name}` "
-                f"{need.major}, but the lock names {need.name}@{locked}"
+                f"{file}: the lock does not fit: {held.said(library.name, library.version)} builds "
+                f"on {held.said(need.name)} {need.major}, but the lock names "
+                f"{held.said(need.name, locked)}"
             )
     reached, todo = set(), [declaration.brand]
     while todo:

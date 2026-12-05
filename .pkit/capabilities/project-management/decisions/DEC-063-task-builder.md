@@ -6,6 +6,8 @@ date: 2026-10-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-082](DEC-082-pace-of-subagents.md).** A seat whose build waits on a question tells the person, and goes on with its other work within its pace. Overturned: point 6's "The seat tells the person, and ends the loop". The rest stands.
+
 **In plain terms:** in a project with a topology of seats, a worker no longer builds a Task in its own session. It runs the capability's **build command**, which starts a **fresh builder agent** for that one Task. The builder runs in a new process, in a clone of its own, inside the operating system's sandbox. It sees only a brief that the command writes from the Task itself, so no Task inherits the context of the one before it. It may do what the project allows, except what is the seat's to do: it writes nothing to the work tracker, pushes nothing and starts no agent, and its sandbox keeps it out of the seat's clone. When it is stuck or needs a decision, it stops and asks, whoever may answer answers, and the build resumes. The seat then checks the work, pushes it and opens the pull request, and the merge gate checks the reviews as before. Commits that no build produced are refused, which catches a seat that skipped the command.
 
 ## Context
@@ -29,7 +31,7 @@ The maintainer asked for a mechanism instead. The backbone already starts an age
 - **Every build of a worker's Task goes through it:** the first build, with the Task In Progress, and each fix round on a reviewer's verdict and each merge that resolves a conflict with the default branch, with the Task In Progress or in Review. A build moves the Task to no other state.
 - **Each build is recorded on the Task:** its start and end commits, the builder, its brief (point 3) and how the build ended.
 - **Provenance is checked** at each step a worker's work moves on: the commands that open its pull request, move its Task to Review, ask for the reviews and merge refuse a Task branch that carries a commit, outside the default branch's own, that no recorded build produced. So a fix round built around the command is caught before its verdicts and its merge, as the first build is. The seat writes the records under the account every clone shares, so like the guard of [project-management:DEC-035-instance-ownership], the check catches a skipped command and is no security boundary.
-- **Where no builder can start,** because no builder is named (point 2), no runner is registered (ADR-066 point 1), or the platform cannot host the sandbox (point 4), the command says why, and the loop ends. A person may direct that one Task be built in the seat's session. The provenance check then takes the person's audited override, with its reason ([project-management:DEC-046-override-flag-convention]), and the seat's working tree goes back to the default branch before its next build (point 7, "Brought back as the Task's branch"). No build in the session happens silently.
+- **Where no builder can start,** because no builder is named (point 2), no runner is registered (ADR-066 point 1), or the platform cannot host the sandbox (point 4), the command says why, and the loop ends. The seat starts no other build, and its loop ends once the subagents it runs have ended. A person may direct that one Task be built in the seat's session. A Task the person directs to be built in the seat's session is built there alone (refinement per [project-management:DEC-082-pace-of-subagents]). The provenance check then takes the person's audited override, with its reason ([project-management:DEC-046-override-flag-convention]), and the seat's working tree goes back to the default branch before its next build (point 7, "Brought back as the Task's branch"). No build in the session happens silently.
 - **Leads, and projects with no topology,** build as before. A project with no topology may run the build command by hand, and its provenance is not checked. A lead's builds through the command are named, not built.
 
 ### 2. A project names its builder through a connection point
@@ -42,7 +44,7 @@ The maintainer asked for a mechanism instead. The backbone already starts an age
 ### 3. The brief is written from the Task, never from the seat's session
 
 - **What it holds:** the contract, versioned with the point; the Task's title, body, acceptance criteria and documentation boxes, word for word; its parents, by reference; the records a foundation's Feature lists, where the Task rests on one ([project-management:DEC-060-foundation-before-slices]); its branch and the commit the build starts from.
-- **What a later build adds:** for a fix round, the blocking findings of the verdicts, word for word; for a resumed build, the question and the answer (point 6).
+- **What a later build adds:** for a fix round, the blocking findings of the verdicts, word for word, with each ruling on a judged block among them (refinement per [project-management:DEC-091-judged-blocks]); for a resumed build, the question and the answer (point 6); for a merge of the base on a clash, the files that clash and the change whose merge brought it, as the record that catches a clash between changes before review and before merge decides (refinement per [project-management:DEC-090-clashes-caught-before-review]).
 - **The seat adds nothing of its own,** so nothing of the seat's context reaches the builder through the brief.
 - **Kept on the Task,** with the build's record, so every reader of the Task, a worker that takes it over among them, sees exactly what a builder was told.
 
@@ -57,6 +59,7 @@ The maintainer asked for a mechanism instead. The backbone already starts an age
   - pushing, and every other write to a remote
   - starting an agent
   - every command of this capability that writes
+  - messaging another session, and listing the sessions messaging reaches (refinement per [project-management:DEC-081-delegation-between-seats])
 
   This capability declares them, scoped to the build command's runs, beside the drift command's ([project-management:DEC-056-drift-fixers] point 5). In the permission model they are denies, which prevail over every allow ([pkit:COR-028] point 1). The adapter realises them for that run only, on a mechanism that fails closed, and the permission overview shows them.
 - **The builder acts as no instance.** It writes nothing as the seat, and no command of this capability acts as an instance inside an *agent run*, a run the backbone's run command starts (ADR-066 point 8).
@@ -72,20 +75,20 @@ The maintainer asked for a mechanism instead. The backbone already starts an age
 
 - **It never guesses** a decision that is not its own, and never works around a refused call.
 - **A result** says whether the Task is built, and names its commits, the checks it ran and how each ended, the criteria it meets, a sentence on each document it revalidated as updated, any follow-up to file, and what it left undone.
-- **A question** names its kind (point 6), asks one question, and says what the builder found, the options with what each means, the option it recommends, and its work so far.
+- **A question** names its kind (point 6), asks one question, and says what the builder found, the options with what each means, the option it recommends, and its work so far. A contest of judged blocks is one decision question, naming each judged block the builder contests in its fix round with its reason (refinement per [project-management:DEC-091-judged-blocks]).
 - **The command says what the builder did not.** It reads each run's ending mechanically, with no word of the builder's needed. A call one of the build's own denies refused (point 4) becomes a decision question, even on a run that says built, so the person sees every attempt at the seat's work before the seat pushes. A call the project's rules refused becomes a permission question on a run that ended unfinished, and is shown with any other ending. A run past its limit becomes a question about its environment, and a clone that does not bear the result out is not borne out, a failure of its own. Every refused call is shown with the ending, whatever it is.
 
 ### 6. A question goes to whoever may answer it, and the build resumes
 
 | Kind | What it asks | Who answers |
 |---|---|---|
-| decision | the Task's scope, documented behaviour, a record, a shared choice | the person only ([project-management:DEC-006-state-machine-and-cascade]) |
+| decision | the Task's scope, documented behaviour, a record, a shared choice, a contest of a judged block (refinement per [project-management:DEC-091-judged-blocks]) | the person only ([project-management:DEC-006-state-machine-and-cascade]) |
 | permission | a call the project's rules refused that the build needs | the person only: once for that build, recorded, or by a lasting grant through a reviewed change. A call one of the build's own denies (point 4) refused is never granted, since it is the seat's work: it becomes a decision, about the Task's scope |
 | advice | which of two ways to build fits | an advising agent the project names, which the command starts confined where the runner offers a confined form, on the brief and the question alone, whose answer the person accepts; else the person |
 | environment | a missing tool, a broken checkout, a time limit | the person, or whoever runs the platform |
 
 - **Never the seat from its own context.** That would carry the seat's context into the build, which this record keeps out.
-- **The question waits on the Task.** The command posts it on the Task, so the seat never writes the builder's question. The seat tells the person, and ends the loop. A later session's first step finds the open question before it takes any other work.
+- **The question waits on the Task.** The command posts it on the Task, so the seat never writes the builder's question. The seat tells the person, and ends the loop. Where the question contests judged blocks, the command also posts it on the pull request as the contest, and posts the person's answer there as the ruling (refinement per [project-management:DEC-091-judged-blocks]). A later session's first step finds the open question before it takes any other work.
 - **A waiting build holds the claim.** While a build waits on a question, or on its hand-back (point 7), the Task stays in its state, In Progress or, for a fix round, Review, and claimed. Like a Task in Review, it waits on others, not on its owner, so its claim does not lapse while it waits. The wait counts only for the claim that started the build, by its seat and its clone's key, so a seat released while its build waits holds the Task no longer, and a clone that takes the seat later gains nothing from the wait. A Task in Review keeps its claim anyway, so this adds a rule only for a Task In Progress (refinement of DEC-059 point 9). A build that ended in any other way, unfinished with no question or not borne out among them, a lost one once its ending is posted (the architecture record's recovery), does not wait, and its Task's claim lapses as any other's. A release of the seat, by its clone or by force, still frees it (DEC-059 point 5).
 - **The build resumes** in the builder's own session where the harness keeps it, so the builder goes on with its own context of the Task. Where it does not, a fresh builder starts with the brief, the question and the answer. The question and its answer stay recorded together.
 - **Bounds.** A run that reached its limit is never started again on its own. A Task stops for the person once it has asked as many questions as the command allows.

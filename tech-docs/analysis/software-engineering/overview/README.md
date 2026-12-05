@@ -1,8 +1,8 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:7482bd10daefaea26da60472776047cc0a02730a1cbb6b429a6d7a94f9b1f8fc -->
+<!-- pkit:overview reads=5 fingerprint=sha256:d54b46b2a110b22010781c5e5ca83e816c972664cac9cb1930a2deb1a5daa91b -->
 
-[software-engineering exists so code that agents write follows a project's own conventions, and code is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
+[software-engineering exists so code that agents write follows a project's own conventions, grows in pieces each landed working and tested, and is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 
 This analysis describes what software-engineering does: who uses it, what they do with it, and what it must meet. It builds on the analyses of core and project-management.
 
@@ -18,6 +18,8 @@ Build each change with an AI agent that writes its code to the project's own con
 
 - [UC-001 — Build my change under my project's conventions](../use-case-model/use-cases/010-build/UC-001-build-under-conventions.md)
 - [UC-081 — Decide each answer my change was not asked for](../use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md)
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md) ([not built yet](#not-built-yet): variant 3i)
+- [UC-114 — Build a piece of work, from its short design to its landing](../use-case-model/use-cases/010-build/UC-114-build-piece-of-work.md)
 
 **Its journeys:** none.
 
@@ -30,6 +32,7 @@ Review each change before it merges, so no merge rests on code or an answer that
 **Its use cases:**
 
 - [UC-080 — Have a change's answers checked by a reviewer other than their writer](../use-case-model/use-cases/020-review/UC-080-check-answers.md) ([not built yet](#not-built-yet): variant 1b)
+- [UC-112 — Have a change's code reviewed for correctness and security](../use-case-model/use-cases/020-review/UC-112-review-code.md)
 
 **Its journeys:** none.
 
@@ -56,6 +59,7 @@ The [glossary](../glossary.md) defines each term.
 What the use cases describe and the system does not do yet, each with the record that decides it and the issue that tracks it (software-analysis DEC-001 point 1):
 
 - [UC-080 — Have a change's answers checked by a reviewer other than their writer](../use-case-model/use-cases/020-review/UC-080-check-answers.md): variant 1b, decided by `COR-050#3`, tracked in `#1966`
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3i, decided by `software-engineering:DEC-012`, tracked in `#3790`
 
 ### Diagrams
 

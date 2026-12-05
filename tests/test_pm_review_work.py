@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.pm_composed_move_support import FakeEngine, MoveIssueInProcess, status_at
-from tests.pm_ownership_support import FakeGitHub, clone_with
+from tests.pm_ownership_support import FakeGitHub, clone_with, is_read
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts" / "review-work.py"
@@ -303,8 +303,9 @@ def run_main(rw, monkeypatch):
     """Returns `run(issue, *, pr=None, body="filled", head=LISTED, derived=None,
     derives=None, sources=None, fork=False, move_rc=0, reviewer=None, engine=None,
     config=None, move=None, dry_run=False, instance=None, github=None, extra=(),
-    findings=(), comments=(), comment_rc=0)` →
-    `(rc, gh_calls, moves)`. `pr` is the open PR on the branch (None: none yet), `body`
+    findings=(), comments=(), comment_rc=0, members=(), invoker=None)` →
+    `(rc, gh_calls, moves)`. `members` is the roster, and `invoker` the identity
+    resolved, by default `me`'s. `pr` is the open PR on the branch (None: none yet), `body`
     its description, None for one gh cannot read, and `head` its head. The body
     validator finds `findings` in the description, by default nothing, and the author's
     sentences are read from it as they stand. `comments` are the PR's comments, and
@@ -343,13 +344,15 @@ def run_main(rw, monkeypatch):
         findings: tuple[object, ...] = (),
         comments: tuple[dict, ...] = (),
         comment_rc: int = 0,
+        members: tuple[dict, ...] = (),
+        invoker: object = None,
     ):
         gh_calls: list[list[str]] = []
         moves: list[str] = []
         fake = github if github is not None else FakeGitHub()
 
         def ownership_gh(args: list[str], _config: dict):
-            if args[1:3] != ["issue", "view"]:
+            if not is_read(args):
                 gh_calls.append([str(a) for a in args])
             return fake(args)
 
@@ -408,10 +411,13 @@ def run_main(rw, monkeypatch):
         monkeypatch.setattr(rw.session_guard, "enforce", lambda **k: True)
         monkeypatch.setattr(rw, "load_adopter_config", lambda _r: dict(config or {}))
         (engine or FakeEngine()).install(monkeypatch)
-        monkeypatch.setattr(rw, "_read_members", lambda *a: [])
-        monkeypatch.setattr(
-            rw, "resolve_invoker_identity", lambda **k: SimpleNamespace(github_login="me")
+        monkeypatch.setattr(rw, "_read_members", lambda *a: list(members))
+        resolved = (
+            SimpleNamespace(github_login="me", unresolved_cause=None)
+            if invoker is None
+            else invoker
         )
+        monkeypatch.setattr(rw, "resolve_invoker_identity", lambda **k: resolved)
         monkeypatch.setattr(rw, "check_membership", lambda *a: SimpleNamespace(allowed=True))
         monkeypatch.setattr(rw.axis_labels, "load_substrate_map", lambda _r: None)
         monkeypatch.setattr(rw, "_gh_get_issue", lambda _n, _c: issue)
@@ -473,6 +479,89 @@ def test_opens_a_ready_pr_and_moves_from_in_progress(run_main, capsys) -> None:
     out, err = capsys.readouterr()
     assert "[ok] PR ready" in out
     assert "[failed]" not in err
+
+
+#: A project that asks its members of role PM for the review (DEC-027).
+_HUMAN_REVIEW = {"review": {"mode": "human", "human_review": {"reviewer_role": "PM"}}}
+_PMS = ({"github_login": "me", "role": "PM"}, {"github_login": "alice", "role": "PM"})
+
+
+def test_human_review_leaves_the_author_out_of_its_reviewers(run_main, capsys) -> None:
+    rc, _gh_calls, _moves = run_main(
+        _task(["state:in-progress"]), config=_HUMAN_REVIEW, members=_PMS
+    )
+    assert rc == 0
+    out, err = capsys.readouterr()
+    assert "  human-mode reviewers (role=PM): @alice\n" in out
+    assert "cannot tell" not in err
+
+
+def _unresolved(rw) -> object:
+    """The identity where `gh api user` refuses: GitHub gave no answer for the
+    credential, so the reading names no acting account."""
+    forbidden = "`gh api user` failed: gh: Resource not accessible by integration (HTTP 403)"
+    return sys.modules["_lib.membership"].Identity(
+        github_login=None, email=None, unresolved_cause=forbidden, cause="refused"
+    )
+
+
+def _issue_42() -> FakeGitHub:
+    """The in-memory GitHub the clash guard reads #42 from, which no instance owns."""
+    github = FakeGitHub()
+    github.add(42)
+    return github
+
+
+def test_human_review_asks_no_member_where_the_prs_author_is_not_known(
+    run_main, rw, capsys
+) -> None:
+    """A PR this run opened is the acting account's; where the reading named no
+    account and the PR cannot be found again, no member can be told from its
+    author, so none is asked, and each is named with why (DEC-079 point 3)."""
+    rc, gh_calls, _moves = run_main(
+        _task(["state:in-progress"]),
+        config=_HUMAN_REVIEW,
+        members=_PMS,
+        invoker=_unresolved(rw),
+        github=_issue_42(),
+    )
+    assert rc == 0
+    out, err = capsys.readouterr()
+    assert "human-mode reviewers" not in out
+    why = "the PR's author is not known, so the member cannot be told from it"
+    assert f"  [note] not asked for a review: @me: {why}.\n" in err
+    assert f"  [note] not asked for a review: @alice: {why}.\n" in err
+    assert [c for c in gh_calls if c[:3] == ["gh", "pr", "list"]] == [
+        [
+            "gh",
+            "pr",
+            "list",
+            "--head",
+            BRANCH,
+            "--state",
+            "all",
+            "--json",
+            "number,state,isDraft,headRefName,author",
+        ],
+    ] * 2
+
+
+def test_human_review_tells_members_from_the_author_github_records(run_main, rw, capsys) -> None:
+    """A PR found is told by the author GitHub records for it, whatever the
+    reading named: the author is left out, and the other member asked."""
+    pr = {**_open_pr(draft=True), "author": {"login": "me", "id": "U_1", "is_bot": False}}
+    rc, _gh_calls, _moves = run_main(
+        _task(["state:in-progress"]),
+        pr=pr,
+        config=_HUMAN_REVIEW,
+        members=_PMS,
+        invoker=_unresolved(rw),
+        github=_issue_42(),
+    )
+    assert rc == 0
+    out, err = capsys.readouterr()
+    assert "  human-mode reviewers (role=PM): @alice\n" in out
+    assert "  [note] not asked for a review: @me: it is the PR's author.\n" in err
 
 
 def test_rerun_in_review_leaves_a_ready_pr_alone(run_main) -> None:
@@ -673,7 +762,7 @@ def test_bypass_owner_posts_its_reason_first_and_once(run_main, rw, monkeypatch,
     github = _owned_by_instance_3(rw)
     move = MoveIssueInProcess(monkeypatch, _task(["state:review"]))
     # The child runs as the same person as review-work, as a real child does.
-    me = SimpleNamespace(github_login="me")
+    me = SimpleNamespace(github_login="me", unresolved_cause=None)
     monkeypatch.setattr(move.module, "resolve_invoker_identity", lambda config=None: me)
     rc, gh_calls, _moves = run_main(
         _task(["state:in-progress"]),
@@ -690,7 +779,7 @@ def test_bypass_owner_posts_its_reason_first_and_once(run_main, rw, monkeypatch,
     assert move.runs[0][-2:] == ["--bypass-owner", "instance 3's session is gone"]
     audits = [c["body"] for c in github.issues[42].comments if "pkit-audit-key" in c["body"]]
     assert len(audits) == 1
-    assert "Bypassed by me: instance 3's session is gone" in audits[0]
+    assert "Bypassed: instance 3's session is gone" in audits[0]
     captured = capsys.readouterr()
     assert "--bypass-owner let this clone, instance 2, act on it" in captured.err
     assert "audit comment already present; idempotent skip" in captured.out
@@ -1077,8 +1166,8 @@ def test_the_refusal_joins_the_body_validator_s_findings(rw, monkeypatch, capsys
 # record survives a failed flip or move (DEC-049 point 2). The PR a run opens has no
 # thread to comment on until then, so there it follows the opening.
 
-#: The headline, as the schema's audit template renders it for the test's invoker.
-HEADLINE = "Bypassed by me: `review-work --force` passed each refusal below"
+#: The headline, as the schema's audit template renders it.
+HEADLINE = "Bypassed: `review-work --force` passed each refusal below"
 #: A finding of the body validator, as a line of the audit comment names it.
 NO_DOC_IMPACT = "- `[hard-reject] body.doc-impact: no Doc impact`"
 #: A change check that could not be run at the head, as that comment names it.
@@ -1159,11 +1248,9 @@ def test_force_on_a_pr_it_opens_comments_once_the_pr_exists(run_main, rw) -> Non
 
 def test_the_comment_names_the_person_with_their_email(rw) -> None:
     """Who gave the override, in the template's form."""
-    invoker = SimpleNamespace(github_login="alice", email="alice@example.com")
-    body = rw._force_audit_body(["`a refusal`"], LISTED, "the-key", CAP_ROOT, invoker)
+    body = rw._force_audit_body(["`a refusal`"], LISTED, "the-key", CAP_ROOT)
     assert body.splitlines()[1] == (
-        "Bypassed by alice <alice@example.com>: `review-work --force` passed each refusal "
-        f"below at PR head {LISTED[:7]}."
+        f"Bypassed: `review-work --force` passed each refusal below at PR head {LISTED[:7]}."
     )
 
 
@@ -1418,3 +1505,151 @@ def test_a_project_that_projects_no_comments_gets_none(run_main, rw, capsys) -> 
     assert rc == 0 and moves == ["review"]
     assert [c[2] for c in _pr_writes(gh_calls)] == ["ready"]
     assert capsys.readouterr().err.splitlines()[-1] == "  → proceeding under --force."
+
+
+# ---- the waits gate (DEC-085 point 9) -------------------------------------------------
+
+
+def _waits_on(rw, monkeypatch, refusals=()):
+    """The key of waits on, and the gate on the change answering ``refusals``;
+    returns what each call of the gate was handed."""
+    asked: list[dict] = []
+    on = rw.wait_gates.waits_key.Key(rw.wait_gates.waits_key.ON, "`waits_checks` is on")
+    monkeypatch.setattr(rw.wait_gates, "gate_key", lambda *_a, **_k: on)
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return rw.wait_gates.Gate(refusals=tuple(refusals))
+
+    monkeypatch.setattr(rw.wait_gates, "change_gate", gate)
+    monkeypatch.setattr(rw, "_branch_tip", lambda branch: "tip-of-branch")
+    return asked
+
+
+def test_a_change_the_waits_gate_refuses_is_not_put_up_for_review(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    asked = _waits_on(rw, monkeypatch, ["the change holds commits of #30's branch"])
+    rc, gh_calls, moves = run_main(
+        _task(["state:in-progress"]), reviewer="@alice", extra=("--force",)
+    )
+    assert rc == 1
+    assert _pr_writes(gh_calls) == [] and moves == []
+    assert asked[0]["phase"] == rw.wait_gates.REVIEW
+    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == (42,)
+    err = capsys.readouterr().err
+    assert "[refused] waits gate: #42's change is not put up for review" in err
+
+
+def test_an_open_prs_head_and_closes_are_what_the_waits_gate_reads(
+    run_main, rw, monkeypatch
+) -> None:
+    asked = _waits_on(rw, monkeypatch)
+    rc, _gh_calls, moves = run_main(
+        _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
+    )
+    assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
+    assert rc == 0 and moves == ["review"]
+
+
+# ---- the claims gate (DEC-087 point 4) ------------------------------------------------
+
+
+def _claims_gate(rw, monkeypatch, refusals=()):
+    """The gate on the change's claims answering ``refusals``; returns what each call
+    of it was handed."""
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return rw.wait_gates.Gate(refusals=tuple(refusals))
+
+    monkeypatch.setattr(rw.change_claims, "gate", gate)
+    monkeypatch.setattr(rw, "_branch_tip", lambda branch: "tip-of-branch")
+    return asked
+
+
+def test_a_change_the_claims_gate_refuses_is_not_put_up_for_review(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    """The claims gate needs no key, and `--force` does not clear it."""
+    asked = _claims_gate(rw, monkeypatch, ["`PRJ-104#4`, a deferred build of PRJ-104"])
+    rc, gh_calls, moves = run_main(
+        _task(["state:in-progress"]), reviewer="@alice", extra=("--force",)
+    )
+    assert rc == 1
+    assert _pr_writes(gh_calls) == [] and moves == []
+    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == (42,)
+    assert asked[0]["base"] == "main" and asked[0]["pr"] is None
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: #42's change is not put up for review" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
+def test_an_open_prs_head_and_closes_are_what_the_claims_gate_reads(
+    run_main, rw, monkeypatch
+) -> None:
+    asked = _claims_gate(rw, monkeypatch)
+    rc, _gh_calls, moves = run_main(
+        _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
+    )
+    assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
+    assert rc == 0 and moves == ["review"]
+
+
+def test_with_the_key_off_the_waits_gate_reads_nothing(run_main, rw, monkeypatch) -> None:
+    monkeypatch.setattr(rw.wait_gates, "change_gate", lambda *a, **k: pytest.fail("gated"))
+    rc, _gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == 0 and moves == ["review"]
+
+
+# ---- a clash between changes, once the PR is ready (DEC-090 point 3) -----------------
+
+
+def _clash_check(rw, monkeypatch, kind: str) -> list:
+    """The check of clashes answering ``kind``; returns each question asked."""
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return rw.clashes.Outcome(kind, (f"clash: {kind}",))
+
+    monkeypatch.setattr(rw.clashes, "check", check)
+    return asked
+
+
+def _review_requests(gh_calls: list[list[str]]) -> list[list[str]]:
+    return [c for c in gh_calls if "--add-reviewer" in c]
+
+
+@pytest.mark.parametrize(("kind", "code"), [("held", 4), ("base", 5), ("ask", 6)])
+def test_a_clash_holds_the_persons_review_and_the_issue_still_moves(
+    run_main, rw, monkeypatch, capsys, kind: str, code: int
+) -> None:
+    asked = _clash_check(rw, monkeypatch, kind)
+    rc, gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == code
+    assert moves == ["review"]
+    assert _review_requests(gh_calls) == []
+    [question] = asked
+    assert question.phase == "review" and question.again == "pkit pm review-work 42"
+    out = capsys.readouterr().out
+    assert "no person's review was requested; the issue still moves to Review" in out
+
+
+def test_a_clash_with_no_review_to_request_is_only_reported(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    _clash_check(rw, monkeypatch, "held")
+    rc, _gh_calls, moves = run_main(_task(["state:in-progress"]))
+    assert rc == 0 and moves == ["review"]
+    assert "review-pr holds the reviewers until then" in capsys.readouterr().out
+
+
+def test_a_change_clear_of_clashes_has_its_review_requested(run_main, rw, monkeypatch) -> None:
+    _clash_check(rw, monkeypatch, "clear")
+    rc, gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == 0 and moves == ["review"]
+    assert len(_review_requests(gh_calls)) == 1

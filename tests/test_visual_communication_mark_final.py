@@ -65,7 +65,10 @@ FINDINGS = f"{PIECE_FOLDER}/findings.yaml"
 HANDED_OUT = f"{PIECE_FOLDER}/handed-out"
 COPY = f"{PIECE_FOLDER}/current-copy"
 V1 = ["flow.v1.en.colour-scheme.dark.svg", "flow.v1.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
 PUT_BACK = f"lock of version 1 put back: {OLD}"
 CONFLICT = "pkit_schema: visual-communication:exports\n<<<<<<< HEAD\nversions: []\n"
 
@@ -238,14 +241,14 @@ def test_a_published_piece_says_where_the_version_named_did_not_write_its_copy(
 def test_a_piece_changed_after_the_version_is_named_and_stops_nothing(tmp_path: Path) -> None:
     root = exported(tmp_path)
     edit(root, CONTENT, "Plan the work.", "Plan it.")
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "A note.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "A note.\n")
     edit(root, PIECE_FILE, "exports:\n  - svg", "exports:\n  - svg\n  - pdf")
     said = marked(root)
     assert [line for line in said if line.startswith("changed since")] == [
         "changed since version 1: `content.en.yaml` changed",
         "changed since version 1: `piece.yaml` at `exports` changed",
         "changed since version 1: `piece.yaml` changed",
-        "changed since version 1: `notes.txt` of tests@1.0.0 is read now",
+        "changed since version 1: `notes.txt` of `tests@1.0.0` (at `tests/parts`) is read now",
     ]
     assert piece_of(root)["state"] == "final"
 
@@ -310,6 +313,32 @@ def test_a_number_let_through_is_named_and_stops_nothing(tmp_path: Path) -> None
     ) in said
     assert piece_of(root)["state"] == "final"
     assert record_of(root)["handed-out"] == 1
+
+
+def test_an_element_of_a_switching_file_let_through_is_named_and_stops_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As a number let through, an element of a switching file let through is named, and no
+    check judges it once the piece is final (DEC-017 point 1, DEC-018 point 1)."""
+    root = drawing_project(tmp_path, picture=False, released=True, exports=["svg-modes"])
+    with monkeypatch.context() as patched:
+        patched.setattr(svg.Switching, "_key_rules", lambda self, key: "")
+        done = run_main(export_script, PIECE, cwd=root)
+        assert done.returncode == 1
+        named = [
+            part
+            for line in done.stderr.split("; ")
+            for part in ("--use-differing", line.split("`")[1])
+        ]
+        done = run_main(export_script, PIECE, *named, cwd=root)
+    assert done.returncode == 0, done.stderr
+    said = marked(root)
+    assert (
+        "let through: version 1's switching file paints `figure/background` of "
+        "`flow.v1.en.default.svg` in `colour-scheme.dark` otherwise than the SVG renderer's "
+        "file of that combination, and no check judges it once the piece is final"
+    ) in said
+    assert piece_of(root)["state"] == "final"
 
 
 def test_a_version_that_let_nothing_through_names_none(tmp_path: Path) -> None:
@@ -422,11 +451,12 @@ def test_a_state_its_text_cannot_take_refuses(tmp_path: Path) -> None:
 def test_a_version_gone_refuses_nothing_and_the_run_says_so(tmp_path: Path) -> None:
     root = exported(tmp_path)
     newer_tests(root, released=True)
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     said = marked(root)
     assert any(
         line.startswith(
-            f"fails: {PIECE_FILE}#lock: the lock names tests@1.0.0, which the project does not hold"
+            f"fails: {PIECE_FILE}#lock: the lock names `tests@1.0.0`, which the "
+            "project does not hold"
         )
         for line in said
     )
@@ -438,9 +468,12 @@ def test_a_version_changed_since_its_release_refuses_nothing_and_the_run_says_so
     tmp_path: Path,
 ) -> None:
     root = exported(tmp_path)
-    write(root / "visual/libraries/tests/1.0.0/notes.txt", "A note.\n")
+    write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "A note.\n")
     assert any(
-        line.startswith("fails: visual/libraries/tests/1.0.0: tests@1.0.0 no longer matches")
+        line.startswith(
+            "fails: visual/libraries/tests/parts/1.0.0: `tests@1.0.0` (at `tests/parts`) no "
+            "longer matches"
+        )
         for line in marked(root)
     )
 
@@ -449,7 +482,8 @@ def test_a_version_not_released_refuses_nothing_and_the_run_says_so(tmp_path: Pa
     root = drawing_project(tmp_path, picture=False)
     export(root)
     assert any(
-        "the final piece `flow` locks tests@1.0.0, which is not yet released" in line
+        "the final piece `flow` locks `tests@1.0.0` (at `tests/parts`), which is not yet released"
+        in line
         for line in marked(root)
     )
 

@@ -95,6 +95,32 @@
       "minimum": 0,
       "description": "Lead time in days for pre-close triage of a time-bound container per DEC-016."
     },
+    "waits_checks": {
+      "type": "boolean",
+      "description": "The key that turns on the checks that hold or refuse a Task by its waits (per project-management:DEC-085 point 11, contract ADR-109 point 10). `true` turns them on; `false`, or the key absent, leaves them off, and readiness is read from each Task's `## Dependencies` section as before. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, so no change turns off a check that judges it. Written by the install's question, with consent, or by a change a person authorises; an upgrade never writes it."
+    },
+    "clash_checks": {
+      "type": "boolean",
+      "description": "The key that turns off the checks of a clash between changes (per project-management:DEC-090 point 11): the line of open pull requests, the test of a change on its base and the changes ahead of it before its review and before its merge, the holds and the stop on a third clash. `false` turns them off, and the commands behave as before; `true`, or the key absent, leaves them on. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
+    },
+    "pull_request_checks": {
+      "type": "boolean",
+      "description": "Whether the project runs checks on its pull requests (per project-management:DEC-093 points 2 and 3). `false` declares that it runs none: the landing command then confirms it, from the head's own files, the checks the base requires and one read of the head's checks, none of which waits, and goes on without waiting for checks where all three hold; where one fails, it warns, names which, and waits as without the key. `true`, or the key absent, leaves the landing command waiting for checks. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
+    },
+    "idle_change_days": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The days of no work after which a change in the line of the checks of clashes counts as idle (per project-management:DEC-092 point 1): no commit on its head, no review or verdict given on it and no mark as ready for review. An idle change that holds the change a test before review or before merge tests goes back to draft, with a comment saying how to come back. The same days make a pull request idle for the gate on new work (per project-management:DEC-094 point 3): `start-work` and `next-task` refuse while the account that runs them has an idle pull request of its own, unless a bypass passes it over. `0` turns both off; absent, 7. It counts as the default branch holds it, as `clash_checks` counts. Where `clash_checks` is `false`, no change goes back to draft, and the gate still counts, with no line to hold a pull request."
+    },
+    "example_paths": {
+      "type": "array",
+      "description": "The paths that hold tests or examples (per project-management:DEC-085 point 9): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A line a change adds to a file one matches cites no record, so a made-up record id there holds no merge in the check of what a change rests on. It counts as the default branch holds it, read from git objects, so no change widens it to let itself pass. Absent, the install's default, or empty: no path is left out. In a Markdown file, a line inside a fenced code block and the text of a code span cite nothing wherever the file lies.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
+    },
     "audit": {
       "type": "object",
       "additionalProperties": false,
@@ -138,6 +164,25 @@
           },
           "additionalProperties": {
             "enum": ["advisory", "enforcing"]
+          }
+        }
+      }
+    },
+    "landing_checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The checks at the landing that land-work runs (DEC-089 point 3).",
+      "properties": {
+        "bounds": {
+          "type": "object",
+          "description": "A check's id → a longer bound for its command, in seconds, which land-work passes with each run of that check. The backbone's means runs the check under the longer of this and the bound its entry declares, so a shorter one is not applied. A check that runs further commands inside it, as the floor of checks runs each bundle, may need one as the project installs a language or lengthens a bundle's bound.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 7200
           }
         }
       }
@@ -299,6 +344,17 @@
               }
             }
           }
+        }
+      }
+    },
+    "sync_board": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The board sync's settings (DEC-072). Absent means every setting off.",
+      "properties": {
+        "adds_with_no_terminal": {
+          "type": "boolean",
+          "description": "The switch that lets a run of `pkit pm sync-board` with no terminal add the missing cards where the board holds the state (DEC-072 point 3). Off by default, and off unless it is `true`. Turning it on consents to the board's own automation setting a Status on each card such a run adds, which every command then reads as the issue's position, named only in that run's output, for every session that runs the sync in the project. It counts from the working tree the run starts from and from the shared remote's copy of the default branch together, never a local branch, so it is off in a project with no remote. Only a change the person authorises turns it on: each command of this capability that merges into the default branch holds such a change until the person authorises that merge themselves, at a terminal."
         }
       }
     },

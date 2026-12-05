@@ -32,6 +32,7 @@ from tests.visual_communication_project import (
     CONFIG,
     TEST_BRAND,
     copy_library,
+    held_versions,
     importable,
     write,
     write_list,
@@ -69,8 +70,14 @@ from tests.visual_communication_project import (
 FOLDER = f"{before_after.FOLDER}/{PIECE}"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
 FILES = [f"{PIECE}.en.colour-scheme.dark.svg", f"{PIECE}.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
-NEW = "foundations 1.0.0, test-brand 1.0.0, tests 1.1.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
+NEW = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.1.0` (at `tests/parts`)"
+)
 WROTE = "the lock of version 1, which wrote the current copy"
 DIFFER = [f"drawn both ways in {FOLDER}/: 2 of 2 files differ"] + [f"differs: {f}" for f in FILES]
 SAME = [f"drawn both ways in {FOLDER}/: 0 of 2 files differ"]
@@ -98,22 +105,11 @@ def lines(shown: subprocess.CompletedProcess[str]) -> list[str]:
 
 def listed(root: Path, released: bool = True) -> None:
     """Each version of each library the location holds, listed released or not."""
-    folder = root / "visual" / "libraries"
-    write_list(
-        root,
-        {
-            library.name: {
-                "source": {"kind": "project"},
-                "versions": {
-                    version.name: {"released": released}
-                    for version in library.iterdir()
-                    if version.is_dir()
-                },
-            }
-            for library in folder.iterdir()
-            if library.is_dir()
-        },
-    )
+    libraries: dict[str, Any] = {}
+    for name, version, _ in held_versions(root):
+        library = libraries.setdefault(name, {"source": {"kind": "project"}, "versions": {}})
+        library["versions"][version] = {"released": released}
+    write_list(root, libraries)
 
 
 def not_released(root: Path, version: str) -> None:
@@ -126,7 +122,7 @@ def not_released(root: Path, version: str) -> None:
 
 def other_tests(root: Path, version: str = "1.1.0") -> Path:
     """The `tests` library at `version` too, which draws a step's head otherwise."""
-    return changed_tests(root / "visual/libraries/tests" / version, version)
+    return changed_tests(root / "visual/libraries/tests/parts" / version, version)
 
 
 def other_brand(root: Path, file: str = "", old: str = "", new: str = "") -> None:
@@ -223,7 +219,8 @@ def test_a_published_pieces_look_ahead_refuses_a_version_named_that_is_not_relea
     shown = run(root, PIECE, "--ahead", "tests@1.2.0")
     assert shown.returncode == 1
     assert shown.stderr == (
-        f"error: {PIECE_FOLDER}/piece.yaml: tests@1.2.0 is not released, and this move takes "
+        f"error: {PIECE_FOLDER}/piece.yaml: `tests@1.2.0` (at `tests/parts`) is not released, "
+        "and this move takes "
         "released versions\n"
     )
     assert not (root / before_after.FOLDER).exists()
@@ -239,8 +236,9 @@ def test_a_look_ahead_names_each_newer_version_it_did_not_take_with_why(tmp_path
     not_released(root, "1.2.0")
     said = lines(run(root, PIECE, "--ahead"))
     assert said[2:4] == [
-        "held back: tests@2.0.0: it is of major 2, and the move stays within major 1",
-        "held back: tests@1.2.0: it is not released",
+        "held back: `tests@2.0.0` (at `tests/parts`): it is of major 2, and the move stays "
+        "within major 1",
+        "held back: `tests@1.2.0` (at `tests/parts`): it is not released",
     ]
 
 
@@ -578,7 +576,8 @@ def test_a_number_the_piece_shows_drops_out_of_what_differs(tmp_path: Path, show
     before = today()
     said = lines(run(root, PIECE, "--ahead"))
     assert said[1] == (
-        "after: what a run would propose: foundations 1.0.0, test-brand 1.1.0, tests 1.0.0"
+        "after: what a run would propose: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.1.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
     )
     assert said[2:] == SAME
     texts = {before, today()} if shows == "date" else {"v42"}
@@ -719,10 +718,10 @@ def test_a_picture_that_is_missing_is_reported_with_why(tmp_path: Path) -> None:
 
 def test_a_library_version_gone_stops_nothing(tmp_path: Path) -> None:
     root = published(tmp_path)
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     said = lines(run(root, PIECE, "--ahead"))
     assert said[2:] == [
-        "no before: the lock names tests@1.0.0, which the project does not hold: restore it",
+        "no before: the lock names `tests@1.0.0`, which the project does not hold: restore it",
         f"drawn in {FOLDER}/after/: 2 files, and nothing to compare them with",
     ]
     assert sorted(drawn(root, "after")) == FILES
@@ -730,9 +729,9 @@ def test_a_library_version_gone_stops_nothing(tmp_path: Path) -> None:
 
 def test_a_drawing_neither_side_can_make_is_said_once_and_stops_nothing(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, state="final", picture=False)
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     assert lines(run(root, PIECE, "--ahead"))[3:] == [
-        "no drawing: the lock names tests@1.0.0, which the project does not hold: restore it"
+        "no drawing: the lock names `tests@1.0.0`, which the project does not hold: restore it"
     ]
 
 
@@ -758,7 +757,7 @@ def test_a_run_replaces_what_an_earlier_run_left(tmp_path: Path) -> None:
     lines(run(root, PIECE, "--ahead"))
     left = root / FOLDER / "after" / f"{PIECE}.en.default.2.svg"
     left.write_text("<svg/>", encoding="utf-8")
-    shutil.rmtree(root / "visual/libraries/tests/1.0.0")
+    shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0")
     lines(run(root, PIECE, "--ahead"))
     assert not left.exists()
     assert drawn(root, "before") == {}

@@ -16,7 +16,7 @@ It prints:
 - **`loss:`** each loss a renderer reports that the piece does not accept ([The loss report](../../outputs.md#the-loss-report)).
 - **`findings:`** how many it kept in `findings.yaml`.
 
-**Exit 0 is no pass.** The render exits 0 once it has drawn, findings or not. It judges no content against its components, so it draws over a mistyped key and prints nothing of it. Only the check reports that. Exit 1 means it refused, and drew nothing ([Draw it once](piece.md#5-draw-it-once)).
+**Exit 0 is no pass.** The render exits 0 once it has drawn, findings or not. It judges no content against its components, so it draws over a mistyped key and prints nothing of it. Only the check reports that. Exit 1 means it refused, and drew nothing ([Draw it once](piece.md#6-draw-it-once)).
 
 ## 2. Check
 
@@ -41,7 +41,7 @@ A finding in a library version that the project does not correct asks for attent
 
 ## 3. Read
 
-`pkit visual pages <piece>` lists what can be drawn: its languages and keys, what is drawn by default, and each page by its number and trace id. `pkit visual look <piece>` draws pages as images in the clone's local `look/<piece>/`, or `look/<piece>.html/` for the HTML renderer's pages. It moves no lock, keeps no finding, and replaces what an earlier run left there ([The viewing step](../../outputs.md#the-viewing-step)).
+`pkit visual pages <piece>` lists what can be drawn: its languages and keys, what is drawn by default, and each page by its number and trace id. `pkit visual look <piece>` draws pages as images in the clone's local `look/<piece>/`, or `look/<piece>.html/` for the HTML renderer's pages. It moves no lock, keeps no findings record, and replaces what an earlier run left there. Its report gives each image what the checks found on it ([The viewing step](../../outputs.md#the-viewing-step)).
 
 **Which pages to draw:**
 
@@ -52,13 +52,15 @@ A finding in a library version that the project does not correct asks for attent
 
 **How to read them.** Open each image, one at a time, and read it as the piece's `audience` would. Go through what the content gives, part by part, then look over the page as a whole. A frame file beside each image gives each element's trace id and its box in the image's pixels, so you can name what you found.
 
+**Against the brief.** Where the piece keeps a brief, read each page against its part and the whole piece's: does the page make visible each relation, serve each goal, and leave the reader with its takeaway, or its lead? Read the reasons last, once you have judged the page, so they do not steer what you see, and check that each still holds of the drawing ([The brief](../../files.md#the-brief)).
+
 **A page in bands.** A page too tall for one image, such as a phone's web page, is drawn in bands, each an image as wide as the page. Read every band of the page, in order, before you judge it. Each overlaps the next by a line, so a part cut at a band's edge shows whole in the band beside it ([The viewing step](../../outputs.md#the-viewing-step)).
 
 **What `report.json` adds.** It says what the images cannot show ([What the report says](../../outputs.md#what-the-report-says)):
 
 | Entry | What it tells you | What to do |
 |---|---|---|
-| `dropped` | The tool drew nothing of a text or a run. | Read it as a part missing from the page, even where the image looks whole. Find the element by its frame, and mend what lost it. If you cannot, report it. |
+| `dropped` | The page does not show a text, a run or a span, and `why` names the cause. A `cut` or `covered` entry gives the `share` of the span's strong ink it loses, or, where the span holds no strong ink, of its faint ink, and through either renderer `island` where the cause takes an island of the span's ink, such as a dot, hiding some of it wholly and leaving none of it showing at its strength, whatever its share ([visual-communication:DEC-054-html-reads-islands] point 3). | Read it as a part missing from the page, even where the image looks whole, and find the element by its frame. Mend it where its cause lies, never by accepting it ([visual-communication:DEC-037-text-the-page-hides] point 1, and through the SVG renderer [visual-communication:DEC-045-svg-reads-cover-and-cut] point 3): `no ink` in the span's paint or the file; `off the page` and `cut` in the layout or the content, so the text stays inside its page; `covered` in the layout, the content, or the spacing a component or the brand sets between lines and between texts. Under forced colours alone, two covers are the draw order's to mend ([visual-communication:DEC-039-forced-colours-grounds-and-edges], its Rationale): a part between two texts, which the later text's ground lies over, drawn before both texts, or after both where it meets neither text's letters; and a clipped shape, such as a path or a sign, drawn before the text that rests on it. If you cannot mend it, report it. |
 | `losses` | What the renderer left out, accepted or not. | Treat one the piece does not accept as `loss` in step 4. |
 | `drawn-otherwise` | A run measured in more than one family, which the tool may set in one of them. | Trust the image less on that line. |
 | `band`, on an image | The image is one band of a page too tall for one, with its number and how many the page has. | Read each band the page has before you judge the page. |
@@ -98,6 +100,8 @@ Never fetch them into `look/`: a look replaces its renderer's folder there. Read
 Mend at the nearest place that holds the fault. Try the content first, then a local component, then a library.
 
 **Never a value in a component.** A component takes its lengths, colours and fonts from roles, and a brand gives the values ([visual-communication:DEC-005-engine-and-plugins] point 1). The check fails a hand-written `#ff0000` or `=:width - 24`.
+
+**When to hand it to `graphic-designer`.** A mend changes a word, an option or a part. A page whose design does not carry its point needs designing again: its form shows another structure than its content has, it has no focal point, a brief finding asks for another form, or no library draws what the brief asks. Hand such a page, or the whole piece, to the capability's designer, naming the piece and its pages ([The designer](../../README.md#the-designer)). It designs them from the brief and mends at the root. Where a choice of form is open, as in a piece redesigned whole or a page you ask to have drawn again, it first hands you two or three variants to choose among ([Variants](../../README.md#variants)). Then it runs rounds: the reviewer reads every page, it mends what the review steers, and the reviewer reads every page again, up to two rounds of its own before it hands you the piece, with the reviewer's last report and what it changed. You steer the rounds after that, until your ship call. A presentation you hand it to redesign whole starts with two or three sketches, unless you have it skip them, and it hands you the sketch you chose beside the piece ([The sketch](../../README.md#the-sketch)). Pages handed to it without the rest of their piece take none.
 
 ### The content
 
@@ -186,6 +190,15 @@ From the scenes ([Scenes](../../checks.md#scenes)):
 | `loss` | Change what draws it, or ask a person. Only a person accepts a loss, with a reason ([Accepting a loss](../../outputs.md#accepting-a-loss)). |
 | `not-checked` | Run `pkit visual render <piece>`, and commit `findings.yaml`. |
 
+In the brief ([The brief](../../checks.md#the-brief)):
+
+| Label | What to do |
+|---|---|
+| `brief-page` | Key the part by the id of a page the content holds, or give the page that id. Before the page exists, keep its intent under `piece`. |
+| `brief-path` | Name the part by the keys and ids the content file writes, from the page in a page's part. The message names the nearest key or id. |
+
+Mend the brief, not the content, where an id was renamed on purpose. Never change what the brief asks to clear a finding: its goals and relations are what whoever asked for the piece wants.
+
 In the files and the libraries ([Files and binding](../../checks.md#files-and-binding), [Libraries and locks](../../checks.md#libraries-and-locks)):
 
 | Label | What to do |
@@ -208,13 +221,24 @@ The loop ends when all three hold.
 2. **The pages read.** Each page you drew reads as its `audience` needs, and each entry of `report.json` is answered.
 3. **What was not looked at is named.** Report which pages, languages and keys nobody read. What you did not see is not looked at, never clean.
 
-**When to hand the images to `graphic-design-reviewer`.** It reports what no check measures ([The reviewer](../../README.md#the-reviewer)). Dispatch it:
+**When to hand the images to `graphic-design-reviewer`.** It reports what no check measures, whether the pages keep the capability's rules, and whether they show what the piece's brief asks ([The reviewer](../../README.md#the-reviewer)). Dispatch it:
 
 - where a page is dense, since no check measures overlaps or alignment
 - where a change reached pages you did not read yourself
 - before the piece goes to its audience
 - where you cannot read an image yourself
 
-Before you dispatch it, run `pkit visual look` once with all you want read, since it sees only what the last run drew. Name the piece. You may hand it a pipeline's drawings instead, naming the folder you fetched them into and the commit they show. Mend a fault it reports as in step 4. Its findings are advice, and it changes nothing. Where its harness reads no image it stops and says so, and those pages stay not looked at.
+Before you dispatch it, run `pkit visual look` once with all you want read, since it sees only what the last run drew. Name the piece. You may hand it a pipeline's drawings instead, naming the folder you fetched them into and the commit they show. With the images and the piece, hand it what `pkit visual intent <piece>` prints, as it prints it: the brief's goals, relations and takeaways, without their reasons, which it judges each page against before it reads the brief's file ([`pkit visual intent <piece>`](../../README.md#pkit-visual-intent-piece)). It runs no command, so it has the intent only from you. Where you hand it none, it judges without the intent, and its report says so among what it read before writing its findings. Where its harness reads no image it stops and says so, and those pages stay not looked at.
 
-**Then commit** the piece's folder: `piece.yaml`, the content, any local component, its `pictures/`, and the `findings.yaml` of the last render. So the check reads it on a fresh clone ([The findings record](../../checks.md#the-findings-record)). Commit the library copies and the configuration with the first piece.
+It reads the piece's brief, and the capability's rule sets, beside the images. Its report names the brief it read, or that the piece has none. Each finding is one of four kinds, kept apart by what it cites:
+
+- **A fault,** from its list of what no check measures, such as text over text. Mend it as in step 4.
+- **A rule finding,** which cites a rule of the capability's rule sets by its id, labelled a settled break or a finding for a person. Mend the page so it keeps the rule. Today such a finding only informs.
+- **A brief finding,** which cites the part of the brief a page does not show: a relation, a goal, a takeaway, or a reason that does not hold of the drawing. Mend the drawing, in the content or a component, so it shows what the brief asks. Where you changed a choice on purpose, write its reason again. Never draw a relation the brief names as another to fit what a library draws.
+- **A note,** anything else worth a look, which never fails.
+
+It says of each fault and rule finding whether a reader cannot make it out where the piece is shown, and marks a finding that only a tool the engine lacks, or only the asker's words, would clear, as a question for the person. It gives no grade and no verdict ([The reviewer](../../README.md#the-reviewer)).
+
+Its findings are advice, and it changes nothing. Whether the piece goes to its audience is the person's call. Keep its report whole, as it wrote it, so that a later reading can be told of it ([Where the review's reports are kept](../../outputs.md#where-the-reviews-reports-are-kept)). Where a piece keeps no brief, it has none to judge against, and says so. Where `graphic-designer` builds the piece, it runs its rounds, dispatching the reviewer itself, or asking you to where it cannot, and at each hand-over hands you the piece with the last report as the reviewer wrote it ([The designer](../../README.md#the-designer)). The reviewer is handed no sketch and no variant, and no round of the designer's own mends toward a sketch. For a piece rebuilt from a sketch, the designer hands you besides where the sketches lie, `graphic-sketcher`'s account of what it was given and read, and each stand-in, with what lacks it, its owner and what was drawn in its place. Whether the piece keeps what made the sketch you chose good is your call, and you may ask for mends toward any of the sketches ([The sketch](../../README.md#the-sketch)).
+
+**Then commit** the piece's folder: `piece.yaml`, the content, its brief, any local component, its `pictures/`, and the `findings.yaml` of the last render. So the check reads it on a fresh clone ([The findings record](../../checks.md#the-findings-record)). Commit the library copies and the configuration with the first piece.

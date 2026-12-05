@@ -14,6 +14,7 @@ loaded.
 from __future__ import annotations
 
 import io
+import json
 import shutil
 import sys
 from collections.abc import Mapping
@@ -24,6 +25,7 @@ from typing import Any
 
 import pytest
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 REPO = Path(__file__).resolve().parent.parent
 CAPABILITY = REPO / ".pkit" / "capabilities" / "visual-communication"
@@ -35,8 +37,8 @@ FOUNDATIONS = CAPABILITY / "libraries" / "foundations"
 #: beside the library's record, `releases/<library>/releases.yaml` (DEC-013 point 2).
 RELEASES = CAPABILITY / "releases"
 #: The foundations' released version 1.0.0, which never changes (DEC-013 point 2): what a
-#: test copies where it holds the foundations at 1.0.0, as `pkit visual add foundations`
-#: takes them, whatever the version being built carries since.
+#: test copies where it holds the foundations at 1.0.0, as `pkit visual add
+#: foundations@1.0.0` takes them, whatever the version being built carries since.
 RELEASED_FOUNDATIONS = RELEASES / "foundations" / "1.0.0"
 FIXTURES = REPO / "tests" / "fixtures" / "visual-communication"
 TEST_BRAND = FIXTURES / "libraries" / "test-brand" / "1.0.0"
@@ -52,6 +54,18 @@ TEST_PICTURES = FIXTURES / "pictures"
 
 #: The capability's project configuration, relative to the project root.
 CONFIG = ".pkit/capabilities/visual-communication/project/config.yaml"
+
+#: The agents overlay, relative to the project root, where the designer's grant lies.
+OVERLAY = ".pkit/agents/project/overlay.yaml"
+
+#: What a command prints where it records the default location, the designer's grant set
+#: at the overlay's top level or not at all (DEC-030 point 5).
+RECORDED_DEFAULT = (
+    f"recorded the location `visual` (the default, at the repository's top) in {CONFIG}; "
+    "to move the work, move the folder, change the `location:` line there, and move the "
+    f"designer's grant, the `visual-communication.work:` line of {OVERLAY}, which "
+    "`pkit agents reconcile --write` moves while it stays as pkit wrote it"
+)
 
 
 def capability_version() -> str:
@@ -82,10 +96,22 @@ def write(path: Path, text: str) -> Path:
     return path
 
 
+#: The methodology's modules the capability loads from the tree, as sync copies them: the
+#: reader of overlay values and the ownership module's rule for comparing a repository path
+#: (ADR-110 point 1), which the designer's grant is read and compared by.
+SYNCED_MODULES = (
+    Path(".pkit") / "agents" / "overlay_values.py",
+    Path(".pkit") / "lifecycle" / "ownership.py",
+)
+
+
 def project(tmp_path: Path) -> Path:
     """A project root where the capability is installed."""
     root = tmp_path / "project"
     (root / ".pkit" / "capabilities" / "visual-communication").mkdir(parents=True)
+    for module in SYNCED_MODULES:
+        (root / module).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / module, root / module)
     return root
 
 
@@ -97,15 +123,107 @@ def importable(monkeypatch: pytest.MonkeyPatch, *plugins: ModuleType) -> None:
         monkeypatch.setitem(sys.modules, plugin.__name__, plugin)
 
 
-def version_folder(root: Path, name: str, version: str, location: str = "visual") -> Path:
-    return root / location / "libraries" / name / version
+#: The schema of the report a look writes beside its images (DEC-062, Implications).
+LOOK_REPORT = "look-report"
+
+
+def reports_held(monkeypatch: pytest.MonkeyPatch, viewing: ModuleType) -> list[str]:
+    """Each report a look writes through `viewing`, the module of the test's look, held to
+    its schema for the length of the test, whatever the renderer, a stop's report among them.
+    Gives the list each refusal joins, `<folder>: <JSON pointer>: <message>`, for the test
+    to hold empty once it ends."""
+    refused: list[str] = []
+    write = viewing.write
+
+    def held(root: Path, folder: str, viewed: Any) -> str:
+        report = json.loads(viewed.files[viewing.REPORT])
+        problems = viewing.files.shape_problems(report, LOOK_REPORT)
+        refused.extend(f"{folder}: {problem}" for problem in problems)
+        return write(root, folder, viewed)
+
+    monkeypatch.setattr(viewing, "write", held)
+    return refused
+
+
+#: The place each library the tests name lies at in a location, where it is not
+#: `<name>/<kind word>` (visual-communication DEC-084 points 1 to 3): each library the
+#: capability ships under `standard`, as its record of releases names it, and the brand
+#: built on the test brand under its base's owner, as the folders give its base.
+PLACES = {
+    "foundations": "standard/foundations",
+    "neutral": "standard/brand",
+    "starter": "standard/parts",
+    "test-edition": "test-brand/test-edition/brand",
+    "test-logo-edition": "test-logo/test-logo-edition/brand",
+}
+
+#: The kind of each library the tests name that is no component library.
+KINDS = {
+    "test-brand": "brand",
+    "test-edition": "brand",
+    "test-logo": "brand",
+    "test-logo-edition": "brand",
+    "test-notation": "notation",
+}
+
+#: The kind word a library of each kind lies under (DEC-084 point 1).
+WORDS = {"components": "parts", "brand": "brand", "notation": "notation"}
+
+
+#: The words no owner takes (DEC-084 point 1): a library the tests name by one lies under the
+#: owner `ours`.
+RESERVED = ("foundations", "brand", "notation", "parts", "piece", "standard")
+
+
+def place(name: str, kind: str | None = None) -> str:
+    """The place of the library `name` in a location, of `kind` where one is given, else of
+    the kind the tests give it (`KINDS`), a component library by default."""
+    if name in PLACES:
+        return PLACES[name]
+    owner = "ours" if name in RESERVED else name
+    return f"{owner}/{WORDS[kind or KINDS.get(name, 'components')]}"
+
+
+def version_folder(
+    root: Path, name: str, version: str, location: str = "visual", kind: str | None = None
+) -> Path:
+    """The folder of a version of the library `name` in the location, at its place."""
+    return root / location / "libraries" / place(name, kind) / version
+
+
+def held_versions(root: Path, location: str = "visual") -> list[tuple[str, str, Path]]:
+    """Each version the location's library folder holds at a place: its library's name, as
+    its `library.yaml` gives it, or where that cannot be read the name the other versions at
+    its place give, else its place's last owner; its version and its folder, in path
+    order."""
+    named: dict[Path, str | None] = {}
+    for path in sorted((root / location / "libraries").rglob("library.yaml")):
+        try:
+            library = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        except YAMLError:
+            library = None
+        name = library.get("name") if isinstance(library, dict) else None
+        named[path.parent] = str(name) if name else None
+    found = []
+    for folder, name in named.items():
+        given = {each for other, each in named.items() if other.parent == folder.parent and each}
+        if name is None:
+            name = given.pop() if len(given) == 1 else folder.parent.parent.name
+        found.append((name, folder.name, folder))
+    return found
+
+
+def kind_in(folder: Path) -> str:
+    """The kind of library the version folder `folder` holds, as its `library.yaml` gives it."""
+    library = YAML(typ="safe").load((folder / "library.yaml").read_text(encoding="utf-8"))
+    return str(library["kind"])
 
 
 def copy_library(
     root: Path, source: Path, name: str, version: str, location: str = "visual"
 ) -> Path:
-    """A library version copied whole into the location's library folder."""
-    target = version_folder(root, name, version, location)
+    """A library version copied whole into the location's library folder, at its place."""
+    target = version_folder(root, name, version, location, kind_in(source))
     shutil.copytree(source, target)
     return target
 
@@ -134,8 +252,8 @@ def add_library(
     kind: str = "components",
     location: str = "visual",
 ) -> Path:
-    """A component library version written from its fields alone."""
-    folder = version_folder(root, name, version, location)
+    """A library version written from its fields alone, at its place."""
+    folder = version_folder(root, name, version, location, kind)
     library = bound(
         "library",
         name=name,
@@ -160,11 +278,13 @@ class Taken:
     entry: dict[str, Any]
 
 
-def taken(name: str, *, being_built: bool = False) -> Taken:
+def taken(name: str, *, being_built: bool = False, version: str | None = None) -> Taken:
     """What `pkit visual add <name>` takes of a library the capability ships, read from the
     tree (DEC-013 point 5): the newest released version, with the entry its record keeps,
     or with `being_built` the released version of the number the version being built
-    carries. Where no such version is released, the version being built, not released."""
+    carries. Where no such version is released, the version being built, not released.
+    With `version`, the released version of that number, as `pkit visual add
+    <name>@<version>` takes it, which the capability must have released."""
     built = CAPABILITY / "libraries" / name
     safe = YAML(typ="safe")
     number = str(safe.load((built / "library.yaml").read_text(encoding="utf-8"))["version"])
@@ -172,8 +292,10 @@ def taken(name: str, *, being_built: bool = False) -> Taken:
     released: dict[str, Any] = {}
     if record.is_file():
         versions = safe.load(record.read_text(encoding="utf-8"))["libraries"][name]["versions"]
-        released = {str(version): entry for version, entry in versions.items()}
-    if being_built:
+        released = {str(each): entry for each, entry in versions.items()}
+    if version is not None:
+        assert version in released, f"the capability released no {name}@{version}"
+    elif being_built:
         version = number if number in released else None
     else:
         version = max(released, key=lambda v: tuple(int(p) for p in v.split(".")), default=None)
@@ -183,14 +305,20 @@ def taken(name: str, *, being_built: bool = False) -> Taken:
 
 
 def hold_shipped(
-    root: Path, name: str, location: str = "visual", *, being_built: bool = True
+    root: Path,
+    name: str,
+    location: str = "visual",
+    *,
+    being_built: bool = True,
+    version: str | None = None,
 ) -> Taken:
     """A version of `name`, a library the capability ships, held as `pkit visual add <name>`
     takes it from the tree: the version being built, as `--being-built` takes it, or where
-    `being_built` is false the newest released version. Copied whole in place of any copy
-    of its number, and listed from the source `shipped` with its entry, every other entry
-    of the list kept."""
-    held = taken(name, being_built=being_built)
+    `being_built` is false the newest released version, or the released version `version`
+    names, as `<name>@<version>` takes it. Copied whole in place of any copy of its number,
+    and listed from the source `shipped` with its entry, every other entry of the list
+    kept."""
+    held = taken(name, being_built=being_built, version=version)
     target = version_folder(root, name, held.version, location)
     if target.exists():
         shutil.rmtree(target)
@@ -239,3 +367,43 @@ def write_piece(root: Path, name: str, location: str = "visual", **fields: Any) 
     )
     piece.update(fields)
     return write(root / location / "pieces" / name / "piece.yaml", yaml_text(piece))
+
+
+#: A colour and a dimension that no mode of the test brand gives, for an axis of a brand's own.
+WINTER_ACCENT = {"colorSpace": "srgb", "components": [0.2, 0.4, 0.6], "alpha": 1}
+COMPACT_SPACE = {"value": 6, "unit": "px"}
+
+
+def giving_own_axis(
+    folder: Path,
+    name: str = "season",
+    kind: str = "value",
+    contexts: Mapping[str, Any] | None = None,
+    default: str | None = None,
+) -> Path:
+    """The brand at `folder`, made to declare an axis of its own, `name`, of `kind`, as a
+    modifier of its Resolver document whose kind lies in the capability's extension point
+    (visual-communication DEC-004 points 1 and 2). By default, a value axis `season` gives
+    `summer`, its default, as the brand is, and `winter` with another accent; a size axis
+    gives its first mode as the brand is and its second with a smaller `space.3`. `contexts`
+    and `default` replace those."""
+    resolver = next(folder.glob("*.resolver.json"))
+    if contexts is None:
+        if kind == "value":
+            given = {"accent": {"$type": "color", "$value": WINTER_ACCENT}}
+            modes = ("summer", "winter")
+        else:
+            given = {"space": {"$type": "dimension", "3": {"$value": COMPACT_SPACE}}}
+            modes = ("roomy", "compact")
+        source = f"tokens/{name}.tokens.json"
+        write(folder / source, json.dumps(given))
+        contexts = {modes[0]: [], modes[1]: [{"$ref": source}]}
+    data = json.loads(resolver.read_text(encoding="utf-8"))
+    data["modifiers"][name] = {
+        "contexts": dict(contexts),
+        "default": next(iter(contexts)) if default is None else default,
+        "$extensions": {"pkit.visual-communication": {"kind": kind}},
+    }
+    data["resolutionOrder"].append({"$ref": f"#/modifiers/{name}"})
+    resolver.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return folder

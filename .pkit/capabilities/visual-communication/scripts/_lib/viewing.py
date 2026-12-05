@@ -1,5 +1,5 @@
 """The viewing step: a piece's drawn pages as images a person or an agent reads
-(visual-communication DEC-015, DEC-020 point 5).
+(visual-communication DEC-015, DEC-020 point 5, DEC-027).
 
 It is no plugin, no render and no export. It uses the seam from the engine's side, as
 render and export do, and adds nothing to it. Only a person or an agent reads what it
@@ -25,22 +25,60 @@ is read, and none is used up (DEC-016 point 5).
   its own pixels. A page too wide for one image whose smallest text reads is drawn as wide as
   `LONG_EDGE` allows, and the report says its smallest text may not read (`page_scale`,
   `too_wide`). Text drawn to nothing is still read on the whole page, once.
+- **The first screen** (DEC-080). A page of a top whose layouts are its pages' forms and
+  which asks for no height has a screen at each size: as wide as the page, and as tall as the
+  share of that width `SCREEN_SHARES` gives the size (`has_screen`, `screen_height`). Where
+  the page is taller than its screen, the step draws its first screen too, the strip from its
+  top as tall as its screen, at the page's scale, under no forced palette, and in bands where
+  it is too tall for one image, cut as a page's are (`first_screen`). Beside it lie the frames
+  of what it shows, and it takes its page's findings, as a band does. The report lists those
+  images apart from the pages' (`FIRST_SCREENS`), and gives each page that has a screen, at
+  each key, its screen's height and whether it holds the page whole (`SCREENS`).
 - **The HTML renderer's pages.** `viewing_browser` draws each page file as the renderer wrote
   it, in one browser start, its pages at one device scale, the largest any of them asks, as
   far as the widest fits `LONG_EDGE` (`device_scale`). A file holds every key its group gives
   it, whichever keys the caller picks, and the start draws each key picked out of it, with no
   reload: the step takes each key's signals from the renderer's declaration (`signals_of`)
-  and the browser's module sets them (DEC-023 point 6).
+  and the browser's module sets them (DEC-023 point 6). Its `dropped` names too each span the
+  page does not show in full, cut by its page's edge or covered on it, with the share of its
+  strong ink each cause loses (DEC-037), and `island` where the cause takes an island of the
+  span's ink, leaving none of it showing at its level (DEC-054). Through the SVG renderer the
+  tool's module reads cover and cut too, and its entries take the same fields (DEC-045).
   The browser is the one the configuration names (`browser_named`), or else the first found
   where Chrome and Chromium install themselves. Its profile lies in the clone's local folder,
   and the module removes it.
+- **Under forced colours,** where the caller asks (DEC-027). After a file's start, a second
+  start draws it in each of the browser's forced palettes, at the same device scale. The step
+  reads from the declaration's signal pairs which key the file holds for each palette's
+  signals (`key_shown`), and that key names the image. Each palette's images lie in a folder
+  of their own in the renderer's folder (`FORCED_FOLDER`), under the names any image takes,
+  and the report names the palette in a field of its own (`FORCED`), in each image and each
+  entry that lies on one. resvg knows no forced colours, so a run through the SVG renderer
+  that asks for them is refused.
 - **Beside them,** in the renderer's own folder of `FOLDER` (`folder_of`): each image's
-  frames, one report of what the images cannot show as the renderer set it (DEC-015 point
-  3), and for the HTML renderer each page file, for a person to open in their own browser.
+  frames, a text's naming too its anchor, its count of lines and whether its component gave
+  it its width, as the scene's code reads them for the checks (`text_facts`, DEC-077), one
+  report of what the images cannot show as the renderer set it (DEC-015 point 3), and for
+  the HTML renderer each page file, for a person to open in their own browser.
 - **A stop.** Where no browser runs, or one stops part way, or its first read fails, the
   run gives the page files and a report that says what stopped it, and no image (DEC-020
   point 8). Every refusal comes before that. The report names the ways on, in the order of
   DEC-024 point 4 (`ways_on`), and what an agent does where it stops (DEC-024 point 6).
+- **What the checks found** (DEC-062). The step computes the scene findings by the code a
+  render runs (`checks.found_in`), over scenes it computes itself under the lock, filled as
+  its images are: each key over the size axes of each language it draws, and of every
+  language where a check compares languages (`measured`). It still draws only what was
+  asked. The report gives each image the findings that hold on it, a band as its page, and
+  lists apart those it gives to no image drawn. For each image it names, by their ids, the
+  checks that state a reach and measured it, and each such check that did not, with why: a
+  check of colour measures no forced image, and none measures an image where the checks'
+  code stopped on its scene, or on a scene a check compares with it. It carries each
+  check's reach as the code that ran states it, and the capability's version. Each finding
+  is read as validation reads it where it lies, its level by whether its version is released,
+  and a failure the scene shows inside a released version of the project's own library at the
+  piece's lock (DEC-079 point 4), save that every overlap reads as `box-overlap`, whatever
+  names the pair (`checks.Reading`, DEC-066 point 2). A loss the report lists in its own list
+  is not given again. The findings record is not read, and none is kept (`_Made.checked`).
 - **A run replaces** what an earlier run left in its renderer's folder, as one change
   (`write`), and leaves the other renderer's folder where it lies.
 """
@@ -51,7 +89,8 @@ import json
 import math
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -68,11 +107,13 @@ from _lib import (
     viewing_tool,
 )
 from _lib import pipeline as pl
+from _lib.checks import draws_ground
 from _lib.env import MissingFont
 from _lib.plugins import seam
 from _lib.reading import ReadError, read_yaml
-from _lib.root import CONFIG, LOCAL
-from _lib.scene import SceneResult
+from _lib.root import CAPABILITY, CONFIG, LOCAL
+from _lib.scene import SceneResult, anchor, given_width, line_count
+from _lib.scene_checks import LANGUAGES, SIZES, Found, SceneCheck
 
 #: Where the images of each piece lie, relative to the project root.
 FOLDER = f"{LOCAL}/look"
@@ -107,6 +148,34 @@ ON_BROWSER_GROUND = "on-browser-ground"
 #: `LONG_EDGE` pixels wide (DEC-022 point 7).
 TOO_WIDE = "too-wide"
 
+#: The flag of the command that asks for the forced palettes, and the field of the report
+#: that names the one an image, or an entry that lies on it, was drawn in, empty for none
+#: (DEC-027 points 1 and 5).
+ASK_FORCED = "--forced-colours"
+FORCED = "forced"
+
+#: The folder of each forced palette's images inside the renderer's folder: a name with no
+#: `.`, which no image, frames, page file or report takes, since each of theirs holds one.
+FORCED_FOLDER = "forced-{}"
+
+#: What the report says the forced images do not show (DEC-027 point 6), after the browser
+#: that drew them.
+FORCED_UNSHOWN = (
+    "forced palette, not a reader's own, which may hold other colours, such as a link's. Each "
+    "palette is drawn with the scheme of its darkness and more contrast, so a reader whose "
+    "browser reports another scheme or contrast beside its forced palette meets a pairing no "
+    "image shows"
+)
+
+
+#: How many decimals the share of a span's strong ink that a cause loses keeps in the report.
+SHARE_PLACES = 3
+
+#: The key of a cut or covered entry, through either renderer, whose cause takes an island of
+#: the span's ink, such as a dot, leaving none of it showing at its level. Another entry holds
+#: no such key (DEC-045 point 2, DEC-054 point 3).
+ISLAND = "island"
+
 #: How many decimals a browser's device scale keeps, rounded up, so its flag names it whole.
 SCALE_PLACES = 3
 
@@ -117,6 +186,26 @@ BAND_PLACES = 2
 #: then each start well below the one before, even on a page whose tallest line is as tall
 #: as a band.
 MOST_OVERLAP = 1 / 4
+
+#: How tall a page's screen is at each size, as a share of the page's width: the words of
+#: `RS-GRAPHIC-001`, which a test holds these to (DEC-080 point 1).
+SCREEN_SHARES = {
+    "desktop": Fraction(9, 16),
+    "projector": Fraction(9, 16),
+    "tablet": Fraction(5, 4),
+    "phone": Fraction(16, 9),
+}
+
+#: The size whose share a page takes where it is drawn at no size, or at a size
+#: `SCREEN_SHARES` gives none (DEC-080 point 1).
+SCREEN_DEFAULT = "desktop"
+
+#: The field of the frames of an image of a page's first screen, given and true there alone;
+#: the report's list of those images, kept apart from `images`, so that a band there is a
+#: page's alone; and its list of the screens of the pages drawn (DEC-080 point 4).
+FIRST_SCREEN = "first-screen"
+FIRST_SCREENS = "first-screens"
+SCREENS = "screens"
 
 #: The name a build pipeline keeps a commit's drawings under, and the page that says how one
 #: draws them and how they are fetched (DEC-024 point 5).
@@ -131,12 +220,14 @@ Results = Sequence[tuple[str, SceneResult]]
 @dataclass(frozen=True)
 class Asked:
     """What a run draws: its languages and keys, each page by its number or trace id, every
-    page where none is named, and the renderer it reads them through."""
+    page where none is named, the renderer it reads them through, and whether it draws each
+    page file in the browser's forced palettes too."""
 
     languages: tuple[str, ...]
     keys: tuple[str, ...]
     pages: tuple[str, ...] = ()
     renderer: str = SVG
+    forced: bool = False
 
 
 @dataclass(frozen=True)
@@ -190,6 +281,60 @@ def scenes(
         raise pl.Refused(f"`{project.piece.name}` cannot be drawn: {exc}") from exc
 
 
+@dataclass(frozen=True)
+class Measured:
+    """What the scene checks found over the scenes a run computes for them (DEC-062 point 1):
+    each finding as its check gives it, scene by scene; each scene that could not be
+    computed, by its language and its key over the size axes, with why; each scene the
+    checks' code stopped on, the same way; and the capability's version that ran."""
+
+    found: tuple[Found, ...]
+    uncomputed: Mapping[tuple[str, str], str]
+    stopped: Mapping[tuple[str, str], str]
+    version: str
+
+
+def measured(
+    project: pl.Project, wanted: Asked, *, facts: layout.Facts
+) -> tuple[list[tuple[str, SceneResult]], Measured]:
+    """The scenes a run draws, and what the scene checks find over the scenes the step
+    computes for them (DEC-062 point 1). It computes each key over the size axes of each
+    language it draws, as a render does, since a check may compare a piece's sizes, and of
+    every language where a check compares languages (`SceneCheck.compares`), each filled by
+    `facts` as its images are. The checks run as a render runs them (`checks.found_in`). A
+    scene it computes only for the findings that cannot be computed, and a scene the checks'
+    code stops on, stop no image of the keys asked for. Raises Refused where a font cannot
+    measure the text of a scene it draws."""
+    compared = {axis for check in checks.SCENE_CHECKS for axis in check.compares}
+    piece = project.piece
+    languages = [
+        language
+        for language in piece.languages
+        if language in wanted.languages or LANGUAGES in compared
+    ]
+    drawn_sizes = {project.size_key(key) for key in wanted.keys}
+    results: list[tuple[str, SceneResult]] = []
+    uncomputed: dict[tuple[str, str], str] = {}
+    for language in languages:
+        for size in project.size_keys:
+            serving = next(key for key in project.keys if project.size_key(key) == size)
+            try:
+                results.extend(project.scenes([language], [serving], facts=facts))
+            except MissingFont as exc:
+                if language in wanted.languages and size in drawn_sizes:
+                    raise pl.Refused(f"`{piece.name}` cannot be drawn: {exc}") from exc
+                uncomputed[language, size] = str(exc)
+    stopped: dict[tuple[str, str], str] = {}
+    found = checks.found_in(project, results, stopped)
+    drawn = [
+        (language, result)
+        for language, result in results
+        if language in wanted.languages and result.scene.size_key in drawn_sizes
+    ]
+    version = ".".join(str(part) for part in libraries.installed_release())
+    return drawn, Measured(tuple(found), uncomputed, stopped, version)
+
+
 def first_key(project: pl.Project) -> str:
     """The key drawn by default: the first in the order a picture's variant uses, so the
     combination of defaults wherever the piece names it (DEC-015 point 5)."""
@@ -205,24 +350,34 @@ def asked(
     every_key: bool = False,
     pages: Sequence[str] = (),
     renderer: str | None = None,
+    forced: bool = False,
 ) -> Asked:
     """What a caller's choices ask of `project`. Raises Refused for a language or a key the
-    piece does not name, naming those it does, and for a renderer the step does not read."""
+    piece does not name, naming those it does, for a renderer the step does not read, and for
+    forced colours through the SVG renderer, naming the HTML renderer's where the piece goes
+    through the SVG renderer by default (DEC-027 point 1)."""
     piece = project.piece
     if renderer is not None and renderer not in RENDERERS:
         raise pl.Refused(
             f"the viewing step reads no renderer `{renderer}`: it reads "
             f"{' and '.join(f'`{each}`' for each in RENDERERS)}"
         )
+    through = renderer or renderer_of(piece)
+    if forced and through == SVG:
+        said = (
+            f"resvg draws the SVG renderer's pages and knows no forced colours, so `{ASK_FORCED}` "
+            f"draws only the HTML renderer's"
+        )
+        if renderer is None:
+            said += (
+                f". `{piece.name}` goes through the SVG renderer by default: `pkit visual look "
+                f"{piece.name} --renderer {HTML} {ASK_FORCED}` draws its HTML renderer's pages"
+            )
+        raise pl.Refused(said)
     held = piece.languages
     chosen = _chosen(languages, held, "language", piece.name, every_language) or held[:1]
     named = _chosen(named_keys, project.keys, "key", piece.name, every_key)
-    return Asked(
-        tuple(chosen),
-        tuple(named or [first_key(project)]),
-        tuple(pages),
-        renderer or renderer_of(piece),
-    )
+    return Asked(tuple(chosen), tuple(named or [first_key(project)]), tuple(pages), through, forced)
 
 
 def renderer_of(piece: pl.Piece) -> str:
@@ -270,14 +425,17 @@ def browser_named(root: Path) -> Path | None:
 
 def browser_found(root: Path) -> dict[str, Any]:
     """The browser a run would draw the HTML renderer's pages through: its program, or None,
-    whether the configuration names it, and where the step looked where it found none.
-    Starts nothing. Raises Refused where the configuration cannot be read."""
+    whether the configuration names it, where the step looked where it found none, and the
+    forced palettes it can draw where asked (DEC-027 point 2). Starts nothing. Raises Refused
+    where the configuration cannot be read."""
     named = browser_named(root)
+    palettes = [palette.name for palette in viewing_browser.PALETTES]
+    found: dict[str, Any] = {"program": None, "named": named is not None, "looked": []}
     try:
-        program = viewing_browser.find(named)
+        found["program"] = str(viewing_browser.find(named))
     except viewing_browser.Stopped as stop:
-        return {"program": None, "named": named is not None, "looked": list(stop.looked)}
-    return {"program": str(program), "named": named is not None, "looked": []}
+        found["looked"] = list(stop.looked)
+    return {**found, "forced-palettes": palettes}
 
 
 def _chosen(
@@ -325,12 +483,13 @@ def _numbers(scene: Mapping[str, Any], named: Sequence[str]) -> list[int]:
     return sorted(chosen)
 
 
-def view(project: pl.Project, results: Results, wanted: Asked) -> Viewed:
-    """The images, the frames and the report of a run, through the renderer `wanted` names.
-    Writes only transient files, in a temporary folder of the clone's local folder, which it
-    removes: the SVG renderer's faces (DEC-015 point 2), or the HTML renderer's page files and
-    the browser's profile (DEC-020 point 5). Raises Refused for a page the scene does not
-    hold, or that cannot be drawn."""
+def view(project: pl.Project, results: Results, wanted: Asked, found: Measured) -> Viewed:
+    """The images, the frames and the report of a run, through the renderer `wanted` names,
+    the report giving each image what the checks `found` that holds on it. Writes only
+    transient files, in a temporary folder of the clone's local folder, which it removes: the
+    SVG renderer's faces (DEC-015 point 2), or the HTML renderer's page files and the
+    browser's profile (DEC-020 point 5). Raises Refused for a page the scene does not hold,
+    or that cannot be drawn."""
     shown = {
         (language, result.scene.size_key): (
             scene := result.scene.to_dict(),
@@ -340,9 +499,9 @@ def view(project: pl.Project, results: Results, wanted: Asked) -> Viewed:
     }
     local = project.root / LOCAL
     if wanted.renderer == HTML:
-        return _through_a_browser(project, results, wanted, shown, local)
+        return _through_a_browser(project, results, wanted, shown, local, found)
     local.mkdir(parents=True, exist_ok=True)
-    made = _Made(project, SVG)
+    made = _Made(project, SVG, found)
     with tempfile.TemporaryDirectory(prefix="faces-", dir=local) as faces:
         for language, (key,), drawn in pl.drawn(project, results, SVG, wanted.keys):
             scene, numbers = shown[language, project.size_key(key)]
@@ -362,8 +521,10 @@ _Shown = Mapping[tuple[str, str], tuple[Mapping[str, Any], list[int]]]
 class _PageFile:
     """A page file a run draws: its name, its language, the keys it holds, the first naming
     it, the renderer's bytes, its scene with the numbers of the pages drawn of it, the device
-    scale they share, the regions of each page drawn, by its number, and each key drawn out of
-    it with its signals, in the order of its keys."""
+    scale they share, the regions of each page drawn, by its number, the regions of the first
+    screen of each page drawn, by its number, none where it has no image of its own (DEC-080
+    point 4), each key drawn out of it with its signals, in the order of its keys, and the key
+    each forced palette shows, by the palette's name, none where the run asks for none."""
 
     name: str
     language: str
@@ -373,16 +534,24 @@ class _PageFile:
     numbers: list[int]
     scale: float
     bands: Mapping[int, tuple[Region, ...]]
+    screens: Mapping[int, tuple[Region, ...]]
     modes: Mapping[str, Mapping[str, str]]
+    forced: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 def _through_a_browser(
-    project: pl.Project, results: Results, wanted: Asked, shown: _Shown, local: Path
+    project: pl.Project,
+    results: Results,
+    wanted: Asked,
+    shown: _Shown,
+    local: Path,
+    found: Measured,
 ) -> Viewed:
-    """The HTML renderer's page files, each drawn as it was written, in one browser start
-    (DEC-020 points 5 and 8). Every refusal comes before a file is written. A stop gives the
-    page files and a report that says what stopped it, and no image."""
-    made = _Made(project, HTML)
+    """The HTML renderer's page files, each drawn as it was written, in one browser start, and
+    where the caller asks, in a second start in the browser's forced palettes (DEC-020 points 5
+    and 8, DEC-027 point 3). Every refusal comes before a file is written. A stop of either
+    start gives the page files and a report that says what stopped it, and no image."""
+    made = _Made(project, HTML, found, wanted.forced)
     declared = seam.declaration(HTML, seam.RENDERER)
     combinations = dict(zip(project.keys, project.combinations, strict=True))
     planned = []
@@ -397,36 +566,83 @@ def _through_a_browser(
         modes = {
             key: signals_of(declared, HTML, combinations[key]) for key in held if key in wanted.keys
         }
+        forced = {
+            palette.name: key_shown(
+                declared, HTML, {key: combinations[key] for key in held}, palette.signals
+            )
+            for palette in (viewing_browser.PALETTES if wanted.forced else ())
+        }
+        screens = {}
+        for number in numbers:
+            heights = [made.screen(scene, language, key, number) for key in modes]
+            height = heights[0] if heights else None
+            page = every[number - 1]
+            screens[number] = () if height is None else first_screen(page, scale, height)
         planned.append(
-            _PageFile(name, language, held, drawn.document, scene, numbers, scale, regions, modes)
+            _PageFile(
+                name,
+                language,
+                held,
+                drawn.document,
+                scene,
+                numbers,
+                scale,
+                regions,
+                screens,
+                modes,
+                forced,
+            )
         )
         made.page_file(language, held, name, drawn.document)
-        for key in modes:
+        drawn_in = [*((key, "") for key in modes), *((key, p) for p, key in forced.items())]
+        for key, palette in drawn_in:
             lost = [loss for loss in drawn.losses if loss.key in (None, key)]
-            made.lost(scene, language, key, numbers, lost)
+            made.lost(scene, language, key, numbers, lost, palette)
     named = browser_named(project.root)
     local.mkdir(parents=True, exist_ok=True)
+    forcing = False
     try:
         program = viewing_browser.find(named)
+        drawings = []
         with tempfile.TemporaryDirectory(prefix="page-files-", dir=local) as held:
-            drawings = [(each, _drawn(each, Path(held), program, local)) for each in planned]
+            for each in planned:
+                forcing = False
+                drawing = _drawn(each, Path(held), program, local)
+                forcing = bool(each.forced)
+                forced_drawing = _drawn(each, Path(held), program, local, True) if forcing else None
+                drawings.append((each, drawing, forced_drawing))
     except viewing_browser.Stopped as stop:
-        return made.stopped(stop)
-    for each, drawing in drawings:
+        return made.stopped(stop, forcing)
+    for each, drawing, forced_drawing in drawings:
         made.through(each, drawing, program)
+        if forced_drawing is not None:
+            made.through(each, forced_drawing, program)
     return made.viewed()
 
 
-def _drawn(planned: _PageFile, folder: Path, program: Path, local: Path) -> viewing_browser.Drawing:
+def _drawn(
+    planned: _PageFile, folder: Path, program: Path, local: Path, forced: bool = False
+) -> viewing_browser.Drawing:
     """One page file through the browser `program`, written in `folder` under its own name
-    with the renderer's bytes, so the browser reads it as the renderer wrote it, each key
-    drawn in its signals. The browser's profile lies in `local`, which the module removes.
-    Raises Stopped."""
+    with the renderer's bytes, so the browser reads it as the renderer wrote it: each key
+    drawn in its signals, or where `forced`, in a start of its own, each forced palette. The
+    browser's profile lies in `local`, which the module removes. Raises Stopped."""
     file = folder / planned.name
     file.write_bytes(planned.document)
     every = pages_of(planned.scene)
-    pages = [browser_page(every[number - 1], planned.bands[number]) for number in planned.numbers]
+    pages = [
+        browser_page(
+            every[number - 1],
+            planned.bands[number],
+            () if forced else planned.screens.get(number, ()),
+        )
+        for number in planned.numbers
+    ]
     signals = signals_read(seam.declaration(HTML, seam.RENDERER), HTML)
+    if forced:
+        return viewing_browser.draw_forced(
+            file, pages, planned.scale, program, local, signals=signals
+        )
     modes = list(planned.modes.values())
     return viewing_browser.draw(
         file, pages, planned.scale, program, local, signals=signals, modes=modes
@@ -457,10 +673,35 @@ def signals_of(
     return found
 
 
-def browser_page(page: Mapping[str, Any], regions: Sequence[Region] = ()) -> viewing_browser.Page:
+def key_shown(
+    declared: Mapping[str, Any],
+    form: str,
+    held: Mapping[str, Mapping[str, str]],
+    signals: Mapping[str, str],
+) -> str:
+    """The key of a file of the format `form` that a reader whose browser sets `signals` gets,
+    of the keys `held`, each with its combination, the first naming the file (DEC-027 point 2).
+    As the renderer writes the file, the first key's values hold under any signals, and each
+    other key's hold where each signal that parts it from the first takes its value in
+    `signals`, the rule of more such signals after the rule of fewer, so a later rule wins
+    (DEC-023 point 4)."""
+    given = {key: signals_of(declared, form, combination) for key, combination in held.items()}
+    first = next(iter(given.values()))
+    found, most = next(iter(given)), 0
+    for key, each in given.items():
+        parted = {signal: value for signal, value in each.items() if value != first[signal]}
+        if len(parted) >= most and all(signals.get(s) == v for s, v in parted.items()):
+            found, most = key, len(parted)
+    return found
+
+
+def browser_page(
+    page: Mapping[str, Any], regions: Sequence[Region] = (), screen: Sequence[Region] = ()
+) -> viewing_browser.Page:
     """`page` as the browser's reads take it: its trace id and size, each of its texts in the
-    tree's order, with the spans of each line, and the bands among `regions` it is drawn in,
-    none where one image shows it whole."""
+    tree's order, with the spans of each line, the bands among `regions` it is drawn in, none
+    where one image shows it whole, and the regions of its first screen `screen` is drawn in,
+    none where it takes no image of its own (DEC-080 point 4)."""
     texts = tuple(
         viewing_browser.Text(
             element["id"],
@@ -473,7 +714,8 @@ def browser_page(page: Mapping[str, Any], regions: Sequence[Region] = ()) -> vie
         if element.get("type") == "text"
     )
     width, height = float(page["width"]), float(page["height"])
-    return viewing_browser.Page(page["id"], width, height, texts, _handed(regions))
+    shown = tuple((top, tall) for top, tall in screen)
+    return viewing_browser.Page(page["id"], width, height, texts, _handed(regions), shown)
 
 
 def _refuse_a_size(
@@ -506,23 +748,55 @@ def _cannot_draw(project: pl.Project, page: Mapping[str, Any], tool: str, said: 
 
 
 class _Made:
-    """What a run has drawn so far, through `renderer`."""
+    """What a run has drawn so far, through `renderer`, what the checks `found`, and whether
+    it asks for the browser's forced palettes too."""
 
-    def __init__(self, project: pl.Project, renderer: str) -> None:
+    def __init__(
+        self, project: pl.Project, renderer: str, found: Measured, forced: bool = False
+    ) -> None:
         self.project = project
         self.renderer = renderer
+        self.found = found
+        self.forced = forced
         self.document = project.values()
         self.files: dict[str, bytes] = {}
         self.tool: dict[str, Any] | None = viewing_tool.TOOL if renderer == SVG else None
         self.stop: dict[str, Any] | None = None
         self.page_files: list[dict[str, Any]] = []
         self.images: list[dict[str, Any]] = []
+        self.first_screens: list[dict[str, Any]] = []
         self.words: list[dict[str, Any]] = []
         self.dropped: list[dict[str, Any]] = []
         self.otherwise: list[dict[str, Any]] = []
         self.profiles: list[dict[str, Any]] = []
         self.refused: list[dict[str, Any]] = []
         self.losses: list[dict[str, Any]] = []
+        self.screens: list[dict[str, Any]] = []
+        self._screened: bool | None = None
+
+    def screen(
+        self, scene: Mapping[str, Any], language: str, key: str, number: int
+    ) -> float | None:
+        """The height of the screen of page `number` of `scene` in the key `key`, entered in
+        the report's list of screens, or None where the page has no screen (DEC-080 points 1
+        and 4)."""
+        if self._screened is None:
+            self._screened = has_screen(self.project)
+        if not self._screened:
+            return None
+        page = pages_of(scene)[number - 1]
+        height = screen_height(page, self.project.size_of(self.project.size_key(key)))
+        self.screens.append(
+            {
+                "language": language,
+                "key": key,
+                "page": page["id"],
+                "number": number,
+                "height": height,
+                "holds-whole": holds_whole(page, height),
+            }
+        )
+        return height
 
     def add(
         self,
@@ -541,6 +815,8 @@ class _Made:
         at = {"language": language, "key": key, "page": page["id"]}
         drawn_at = page_scale(page)
         regions = bands(page, drawn_at)
+        screen = self.screen(scene, language, key, number)
+        screened = () if screen is None else first_screen(page, drawn_at, screen)
         try:
             image = viewing_tool.draw(
                 drawn.pages[number - 1].svg,
@@ -548,6 +824,7 @@ class _Made:
                 faces,
                 line_widths(page),
                 regions=_handed(regions),
+                screen=tuple((top, height) for top, height in screened),
             )
         except viewing_tool.ToolFailed as exc:
             raise _cannot_draw(self.project, page, "the tool", str(exc)) from exc
@@ -556,9 +833,40 @@ class _Made:
             self._image(
                 scene, language, key, number, each.image, each.width, each.height, band, narrow
             )
+        if screened:
+            for band, each in zip(_numbered(screened), image.screen, strict=True):
+                self._image(
+                    scene,
+                    language,
+                    key,
+                    number,
+                    each.image,
+                    each.width,
+                    each.height,
+                    band,
+                    narrow,
+                    first=screened[0],
+                )
         self.dropped.extend(
-            {**at, "element": each.element, "text": each.text, "whole": each.whole}
+            {
+                **at,
+                "element": each.element,
+                "text": each.text,
+                "why": each.why,
+                "whole": each.whole,
+            }
             for each in image.dropped
+        )
+        self.dropped.extend(
+            {
+                **at,
+                "element": each.element,
+                "text": each.text,
+                "why": each.why,
+                "share": round(each.share, SHARE_PLACES),
+                **({ISLAND: True} if each.island else {}),
+            }
+            for each in image.lost
         )
         self.otherwise.extend({**at, **each} for each in drawn_otherwise(page))
         self.profiles.extend({**at, **each} for each in with_profiles(page, handed))
@@ -572,20 +880,25 @@ class _Made:
         )
 
     def through(self, planned: _PageFile, drawing: viewing_browser.Drawing, program: Path) -> None:
-        """The pages of one page file a browser drew, in each key drawn out of it: each image and
-        its frames, and what the report says of them (DEC-020 point 6, DEC-023 point 6)."""
+        """The pages of one page file a browser drew, in each key drawn out of it, or in each
+        forced palette, by the key it shows: each image and its frames, and what the report
+        says of them (DEC-020 point 6, DEC-023 point 6, DEC-027 point 5)."""
         name, _, version = drawing.browser.partition("/")
         self.tool = {"name": name, "version": version, "program": str(program)}
-        for key, shown in zip(planned.modes, drawing.shown, strict=True):
+        keys = iter(planned.modes)
+        for shown in drawing.shown:
+            key = planned.forced[shown.palette] if shown.palette else next(keys)
             self._through_in(planned, key, shown)
 
     def _through_in(self, planned: _PageFile, key: str, shown: viewing_browser.Shown) -> None:
-        """The pages of one page file a browser drew in the key `key`."""
+        """The pages of one page file a browser drew in the key `key`, under the forced palette
+        `shown` names, if any."""
         every = pages_of(planned.scene)
         numbers = {every[number - 1]["id"]: number for number in planned.numbers}
         for image in shown.images:
             number = numbers[image.page]
-            regions = _numbered(planned.bands[number])
+            screen = planned.screens.get(number, ()) if image.screen else ()
+            regions = _numbered(screen or planned.bands[number])
             self._image(
                 planned.scene,
                 planned.language,
@@ -596,8 +909,10 @@ class _Made:
                 image.height,
                 regions[image.band - 1] if image.band else None,
                 too_wide(every[number - 1], planned.scale),
+                shown.palette,
+                screen[0] if screen else None,
             )
-        where = {"language": planned.language, "key": key}
+        where = {"language": planned.language, "key": key, **self._forced_in(shown.palette)}
         read = shown.read
         self.words.extend(
             {
@@ -616,6 +931,8 @@ class _Made:
                 "element": each.element,
                 "text": each.text,
                 "why": each.why,
+                **({} if each.share is None else {"share": round(each.share, SHARE_PLACES)}),
+                **({ISLAND: True} if each.island else {}),
             }
             for each in read.dropped
         )
@@ -655,30 +972,40 @@ class _Made:
         height: int,
         band: _Band | None = None,
         narrow: bool = False,
+        palette: str = "",
+        first: Region | None = None,
     ) -> None:
         """One page's image, or one band's, its frames, and its entry in the report. `narrow`
-        says the page is too wide for its smallest text to read (DEC-022 point 7)."""
+        says the page is too wide for its smallest text to read (DEC-022 point 7). An image
+        under the forced palette `palette` lies in that palette's folder (DEC-027 point 5).
+        Given `first`, the strip its first screen's first image shows, it is an image of the
+        page's first screen, or of a band of it, numbered among that screen's (DEC-080 point
+        4)."""
         piece = self.project.piece.name
         every = pages_of(scene)
         page = every[number - 1]
-        at = {"language": language, "key": key, "page": page["id"]}
+        at = {"language": language, "key": key, "page": page["id"], **self._forced_in(palette)}
         stem = f"{piece}.{language}.{key}" + (f".{number}" if len(every) > 1 else "")
+        stem += f".{FIRST_SCREEN}" if first else ""
         stem += f".band-{band.number}" if band else ""
+        stem = f"{FORCED_FOLDER.format(palette)}/{stem}" if palette else stem
         held = {"band": band.said()} if band else {}
+        region = band.region if band else first
         self.files[f"{stem}.png"] = image
         self.files[f"{stem}.frames.json"] = _json(
             {
                 **at,
                 "number": number,
+                **({FIRST_SCREEN: True} if first else {}),
                 **held,
                 "image": f"{stem}.png",
                 "pixels": {"width": width, "height": height},
                 "lock": self.project.lock,
-                "elements": frames(page, width, height, band.region if band else None),
+                "elements": frames(page, width, height, region),
             }
         )
-        ground = draws_ground(page, pl.colours_at(self.document, key))
-        self.images.append(
+        ground = draws_ground(page, pl.colours_at(self.document, key, scene))
+        (self.first_screens if first else self.images).append(
             {
                 **at,
                 "number": number,
@@ -698,9 +1025,11 @@ class _Made:
         key: str,
         numbers: Sequence[int],
         losses: Sequence[seam.Loss],
+        palette: str = "",
     ) -> None:
         """Each loss of the pages drawn, known before the renderer ran or reported as it
-        drew, whether or not the piece accepts it (DEC-015 point 3)."""
+        drew, whether or not the piece accepts it (DEC-015 point 3), under the forced palette
+        `palette`, if any."""
         declared = seam.declaration(self.renderer, seam.RENDERER)
         pages = pages_of(scene)
         owners = {
@@ -716,6 +1045,7 @@ class _Made:
                         "language": language,
                         "key": key,
                         "page": owners[loss.what],
+                        **self._forced_in(palette),
                         "plugin": loss.plugin,
                         "what": loss.what,
                         "did": loss.did,
@@ -724,9 +1054,16 @@ class _Made:
                     }
                 )
 
-    def stopped(self, stop: viewing_browser.Stopped) -> Viewed:
+    def _forced_in(self, palette: str) -> dict[str, Any]:
+        """The field that names the forced palette an image, or an entry that lies on one, was
+        drawn in: none for the SVG renderer's, and empty for an image under none."""
+        return {FORCED: palette or None} if self.renderer == HTML else {}
+
+    def stopped(self, stop: viewing_browser.Stopped, forcing: bool = False) -> Viewed:
         """What a stop gives: the page files, and a report that says what stopped the browser,
-        what is missing and how to go on, and no image (DEC-020 point 8, DEC-024 point 4)."""
+        what is missing and how to go on, and no image (DEC-020 point 8, DEC-024 point 4).
+        `forcing` says it stopped a start that forced its colours, whose ways on name a run
+        without forced colours too (DEC-027 point 4)."""
         self.stop = {
             "what": stop.what,
             "looked": list(stop.looked),
@@ -734,7 +1071,8 @@ class _Made:
             "said": stop.said,
             "sandbox": stop.sandbox,
             "as-root": stop.as_root,
-            "go-on": ways_on(self.project.piece.name),
+            "forcing": forcing,
+            "go-on": ways_on(self.project.piece.name, forcing),
             "for-an-agent": FOR_AN_AGENT,
         }
         return self.viewed()
@@ -746,13 +1084,13 @@ class _Made:
             "lock": self.project.lock,
             "renderer": {"name": self.renderer, "version": declared["version"]},
             "tool": self.tool,
+            **self.checked(),
         }
         if self.renderer == SVG:
-            report.update(
-                images=self.images,
-                dropped=self.dropped,
-                losses=self.losses,
-            )
+            report.update(images=self.images, dropped=self.dropped)
+            report[FIRST_SCREENS] = self.first_screens
+            report[SCREENS] = self.screens
+            report["losses"] = self.losses
             report["drawn-otherwise"] = self.otherwise
             report["profiles"] = self.profiles
             return Viewed({**self.files, REPORT: _json(report)}, report)
@@ -761,13 +1099,152 @@ class _Made:
                 f"each image shows how {self.tool['name']} {self.tool['version']} drew the page, "
                 f"and stands for no other browser"
             )
+        report[FORCED] = self._forced_said()
         report["stopped"] = self.stop
         report["page-files"] = self.page_files
         report.update(images=self.images, words=self.words, dropped=self.dropped)
+        report[FIRST_SCREENS] = self.first_screens
+        report[SCREENS] = self.screens
         report["losses"] = self.losses
         report["drawn-otherwise"] = self.otherwise
         report["refused"] = self.refused
         return Viewed({**self.files, REPORT: _json(report)}, report, self.stop is not None)
+
+    def checked(self) -> dict[str, Any]:
+        """What the report says of the checks (DEC-062 points 1 and 2): the capability's
+        version that ran, and the reach of each check that states one, by its id, as the code
+        that ran states it; each image's findings, the checks that measured it and those
+        that did not, with why, written into its entry; and the findings it gives to no
+        image drawn, `on-no-image`, each once for each key it holds for."""
+        reaching = [check for check in checks.SCENE_CHECKS if check.reach is not None]
+        reading = checks.Reading(self.project.held)
+        given: dict[int, set[str]] = {}
+        for image in (*self.images, *self.first_screens):
+            held: list[dict[str, Any]] = []
+            for index, each in enumerate(self.found.found):
+                key = _holds_on(self.project, each, image)
+                if key is None:
+                    continue
+                given.setdefault(index, set()).add(key)
+                if not self._listed(each, image):
+                    held.append(_said_found(self.project, reading, each, key))
+            image["findings"] = held
+            unmeasured = {check.id: self._unmeasured(check, image) for check in reaching}
+            image["measured-by"] = [check.id for check in reaching if not unmeasured[check.id]]
+            image["not-measured"] = [
+                {"check": id_, "why": why} for id_, why in unmeasured.items() if why
+            ]
+        apart = [
+            _said_found(self.project, reading, each, key)
+            for index, each in enumerate(self.found.found)
+            for key in each.combinations or (each.size or "",)
+            if key not in given.get(index, set())
+        ]
+        return {
+            "capability": {"name": CAPABILITY, "version": self.found.version},
+            "reaches": {check.id: check.reach_said() for check in reaching},
+            "on-no-image": apart,
+        }
+
+    def _listed(self, found: Found, image: Mapping[str, Any]) -> bool:
+        """Whether the report lists `found` on `image` in an entry of its own, as a loss in
+        its list of losses, so it is not given again (DEC-062 point 1)."""
+        extra = found.finding.extra
+        return found.check is checks.LOSSES and any(
+            entry["plugin"] == extra.get("plugin")
+            and entry["what"] == extra.get("what")
+            and all(entry.get(at) == image.get(at) for at in ("language", "key", "page", FORCED))
+            for entry in self.losses
+        )
+
+    def _unmeasured(self, check: SceneCheck, image: Mapping[str, Any]) -> str:
+        """Why `check` did not measure `image`, or "" where it did (DEC-062 point 2): the
+        checks' code stopped on the image's scene, or on a scene the check compares with it,
+        or a scene it compares could not be computed; or it is a check of colour, and the
+        image a forced one."""
+        language, size = image["language"], self.project.size_key(image["key"])
+        stopped, uncomputed = self.found.stopped, self.found.uncomputed
+        if (language, size) in stopped:
+            return f"the checks' code stopped on this image's scene: {stopped[language, size]}"
+        compared = [
+            scene
+            for scene in [*stopped, *uncomputed]
+            if (SIZES in check.compares and scene[0] == language)
+            or (LANGUAGES in check.compares and scene[1] == size)
+        ]
+        if compared:
+            other, at = compared[0]
+            if (other, at) in stopped:
+                what = f"the checks' code stopped on it: {stopped[other, at]}"
+            else:
+                what = f"it could not be computed: {uncomputed[other, at]}"
+            return f"it compares this image's scene with that of `{other}` at `{at}`, and {what}"
+        if check.colour and image.get(FORCED):
+            return (
+                "it is a check of colour, and a forced image shows the browser's palette, which "
+                "no check of colour measures"
+            )
+        return ""
+
+    def _forced_said(self) -> dict[str, Any] | None:
+        """What the report says of the forced palettes a run asks for: each one, the browser's
+        flag that forced them, the folder of each, and what their images do not show (DEC-027
+        points 5 and 6). None where it asks for none."""
+        if not self.forced:
+            return None
+        names = [palette.name for palette in viewing_browser.PALETTES]
+        tool = f"{self.tool['name']} {self.tool['version']}" if self.tool else "the browser"
+        return {
+            "palettes": names,
+            "flag": viewing_browser.FORCING,
+            "folders": {name: f"{FORCED_FOLDER.format(name)}/" for name in names},
+            "does-not-show": f"each forced image shows {tool}'s own {FORCED_UNSHOWN}",
+        }
+
+
+def _holds_on(project: pl.Project, found: Found, image: Mapping[str, Any]) -> str | None:
+    """The key `found` holds for on `image`, where it holds on it (DEC-062 point 1): the
+    image's whole key for a finding of a check of colour that names its combination, else
+    the key over the size axes it was found at, "" where its check gives it for every key.
+    None where it holds in another language, at another key or on another page, and for a
+    finding of colour that names a combination, on a forced image. A band is read as its
+    page."""
+    language, key, page = image["language"], image["key"], image["page"]
+    if found.language not in (None, language):
+        return None
+    if found.size not in (None, project.size_key(key)) or found.page not in (None, page):
+        return None
+    if not found.combinations:
+        return found.size or ""
+    if image.get(FORCED) or key not in found.combinations:
+        return None
+    return key
+
+
+def _said_found(
+    project: pl.Project, reading: checks.Reading, found: Found, key: str
+) -> dict[str, Any]:
+    """A finding as the report gives it (DEC-062 point 1): its check's id where the check
+    states a reach, else None; its label, level, location and message, as the viewing step
+    reads it where it lies (`checks.Reading`), so every overlap as `box-overlap`, with nothing
+    of a part's `lies-over` (DEC-066 point 2), and a failure the scene shows inside a released
+    version of the project's own library at the piece's lock (DEC-079 point 4); its language,
+    None where it holds in every language; the key it holds for, None where it holds at every
+    key; and its page, None where its place lies on no page."""
+    piece = project.piece
+    finding, level = reading.read(
+        checks.rooted(found.finding, piece, project.held), validation=False, piece=piece
+    )
+    return {
+        "check": found.check.id or None,
+        "label": finding.code,
+        "level": level,
+        "location": checks.place(finding),
+        "message": finding.message,
+        "language": found.language,
+        "key": key or None,
+        "page": found.page,
+    }
 
 
 #: What an agent does where a look stops: it opens no way out of the sandbox itself (DEC-024
@@ -779,11 +1256,16 @@ FOR_AN_AGENT = (
 )
 
 
-def ways_on(piece: str) -> list[str]:
+def ways_on(piece: str, forcing: bool = False) -> list[str]:
     """The ways on from a stop of `piece`'s HTML renderer's pages, in the order of DEC-024
     point 4: a build pipeline's drawings, a way a project may take, which show a pushed commit;
     the same look run by a person outside the sandbox, a line addressed to that person; and
-    the SVG renderer's pages, which show the layout."""
+    the SVG renderer's pages, which show the layout. Where the start that stopped forced its
+    colours, a run without forced colours too (DEC-027 point 4)."""
+    unforced = [
+        f"`pkit visual look {piece} --renderer {HTML}`, without `{ASK_FORCED}`, draws the same "
+        f"page files in their own colours, in a start that forces none"
+    ]
     return [
         (
             f"a build pipeline's drawings, where the project has its pipeline draw each piece's "
@@ -799,6 +1281,7 @@ def ways_on(piece: str) -> list[str]:
             f"`pkit visual look {piece} --renderer {SVG}` draws the same scenes through the SVG "
             f"renderer and resvg, whose images show the layout, never this page"
         ),
+        *(unforced if forcing else []),
     ]
 
 
@@ -901,9 +1384,11 @@ def too_wide(page: Mapping[str, Any], scale: float) -> bool:
     return smallest is not None and round(smallest * scale, 6) < SMALLEST_TEXT
 
 
-def bands(page: Mapping[str, Any], scale: float) -> tuple[Region, ...]:
+def bands(page: Mapping[str, Any], scale: float, height: float | None = None) -> tuple[Region, ...]:
     """The regions of `page` an image each shows at `scale` pixels to a px, top to bottom: the
-    whole page, where its height fits `LONG_EDGE`, or else its bands (DEC-022 point 7).
+    whole page, where its height fits `LONG_EDGE`, or else its bands (DEC-022 point 7). Given
+    a `height`, the strip of the page from its top as tall as that, such as its first screen,
+    whole or in bands, cut as the page's are (DEC-080 point 4).
 
     Each band is as wide as the page, and as tall as `LONG_EDGE` allows at most. The bands are
     of about one height, so none is a sliver. Each overlaps the next by the page's tallest
@@ -911,7 +1396,7 @@ def bands(page: Mapping[str, Any], scale: float) -> tuple[Region, ...]:
     ends where the overlap holds a gap between elements, in the middle of the lowest gap
     there, and at the overlap's bottom otherwise. A gap is a strip no element's frame covers,
     but a page's ground."""
-    height = float(page["height"])
+    height = float(page["height"]) if height is None else height
     if height <= 0 or pixels(height, scale) <= LONG_EDGE:
         return (Region(0.0, height),)
     most = _floored(LONG_EDGE / scale)
@@ -928,6 +1413,47 @@ def bands(page: Mapping[str, Any], scale: float) -> tuple[Region, ...]:
         top = max(_floored(cut - overlap), top + 10**-BAND_PLACES)
     found.append(Region(top, round(height - top, BAND_PLACES)))
     return tuple(found)
+
+
+def has_screen(project: pl.Project) -> bool:
+    """Whether the pages of `project`'s piece have a screen (DEC-080 point 1): its top's
+    layouts are its pages' forms, and it asks for no height, by a formula or through its
+    physical size, so each page is as tall as its lowest part, as a site's is (DEC-022 point
+    3). The files tell it, whichever renderer draws the pages: a page alone, and a page of a
+    top that asks for a height, such as a deck's slide, have none."""
+    size = project.size_keys[0]
+    ctx = layout.Context(
+        project.env.at(size),
+        project.piece.languages[0],
+        project.piece.stand_ins,
+        pl.sizes_at(project.scope.axes, size),
+    )
+    top = ctx.component(project.piece.top)
+    return top is not None and top.forms and not top.asks_for("height")
+
+
+def screen_height(page: Mapping[str, Any], size: str | None) -> float:
+    """How tall the screen of `page` is, drawn at the size `size`, in its px: the share of its
+    width `SCREEN_SHARES` gives the size, or `SCREEN_DEFAULT`'s where it gives none, or where
+    `size` is None, the page drawn at no size (DEC-080 point 1)."""
+    share = SCREEN_SHARES.get(size or SCREEN_DEFAULT, SCREEN_SHARES[SCREEN_DEFAULT])
+    return round(float(page["width"]) * share, BAND_PLACES)
+
+
+def holds_whole(page: Mapping[str, Any], screen: float) -> bool:
+    """Whether a screen `screen` px tall holds `page` whole, so a reader sees it at once: the
+    line is the screen's height, with no margin (DEC-080 point 1)."""
+    return round(float(page["height"]), BAND_PLACES) <= screen
+
+
+def first_screen(page: Mapping[str, Any], scale: float, screen: float) -> tuple[Region, ...]:
+    """The regions an image each shows of the first screen of `page`, `screen` px tall, at
+    `scale` pixels to a px, the page's own: the strip whole where it fits `LONG_EDGE`, and its
+    bands otherwise, cut as the page's are (DEC-080 point 4). None where the screen holds the
+    page whole, since the page's own image shows its first screen."""
+    if holds_whole(page, screen):
+        return ()
+    return bands(page, scale, screen)
 
 
 def _floored(length: float) -> float:
@@ -1021,12 +1547,13 @@ def frames(
     """Each element's frame in the pixels of an image of `width` by `height`, with its trace
     id, the page's own first, in drawing order (DEC-015 point 5). Of a band, `region`, each
     element the band shows, a part of it or the whole, in the band's own pixels, so a frame a
-    cut crosses reaches past the image (DEC-022 point 7)."""
+    cut crosses reaches past the image (DEC-022 point 7). A text's frame names too what
+    `text_facts` gives (DEC-077 point 1)."""
     top, tall = (0.0, float(page["height"])) if region is None else region
     across, down = width / float(page["width"]), height / tall
 
     def frame(element: Mapping[str, Any], x: float, y: float) -> dict[str, Any]:
-        return {
+        box = {
             "id": element["id"],
             "type": element.get("type"),
             "x": round(x * across, 2),
@@ -1034,6 +1561,7 @@ def frames(
             "width": round(float(element.get("width", 0)) * across, 2),
             "height": round(float(element.get("height", 0)) * down, 2),
         }
+        return {**box, **text_facts(element)} if element.get("type") == "text" else box
 
     def shows(element: Mapping[str, Any], y: float) -> bool:
         bottom, reach = top + tall, float(element.get("height", 0))
@@ -1043,19 +1571,17 @@ def frames(
     return [frame(page, 0.0, 0.0), *placed]
 
 
-def draws_ground(page: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]]) -> bool:
-    """Whether `page` draws a ground of its own: a box of an opaque colour over its whole
-    frame. Where it draws none, its image lies on white through the SVG renderer, and on the
-    browser's own ground in the mode drawn through the HTML renderer, neither of which the
-    piece set (DEC-015 point 5, DEC-023 point 7)."""
-    width, height = float(page["width"]), float(page["height"])
-    for element, x, y in _placed(page):
-        colour = colours.get(element.get("fill") or "")
-        if element.get("type") == "box" and colour and float(colour.get("alpha", 1)) >= 1:
-            right, bottom = x + float(element["width"]), y + float(element["height"])
-            if x <= 0 and y <= 0 and right >= width and bottom >= height:
-                return True
-    return False
+def text_facts(text: Mapping[str, Any]) -> dict[str, Any]:
+    """What a text's frame names beside its box, as the scene holds it (DEC-077 points 1 and
+    2): its anchor, how many lines it has, and whether its component gave it its width. Each
+    is the reading of the scene's code that the checks read (`scene.anchor`,
+    `scene.line_count`, `scene.given_width`), and none is worked out here. None is a place,
+    so a text names the same in every image and every band that shows it."""
+    return {
+        "text-anchor": anchor(text),
+        "line-count": line_count(text),
+        "given-width": given_width(text),
+    }
 
 
 def drawn_otherwise(page: Mapping[str, Any]) -> Iterator[dict[str, Any]]:

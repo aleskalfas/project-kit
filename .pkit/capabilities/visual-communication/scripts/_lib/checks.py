@@ -1,7 +1,8 @@
 """The check: what the project's visual work breaks, within the project's validation
 (visual-communication DEC-002 points 3, 4, 6 and 7, DEC-003 point 9, DEC-004 points 8, 9
 and 11, DEC-005 points 7, 9, 13 and 14, DEC-006 point 8, DEC-008 points 1 and 9, DEC-010
-points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-019 point 8).
+points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-018 points 1, 2, 4
+and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
 
 **File-level findings, every run:**
 
@@ -9,9 +10,18 @@ points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-019 point 
   name, and of the configuration: a file that names no schema, or another one, fails (a
   file at another format number the core's data validation reports, so this check does
   not repeat it);
-- the library folder and its list (`libraries.Held.findings`), and each copy of a library
+- without a piece named, the designer's grant, read from the agents overlay as the deploy
+  reads it, against the location the configuration records: a path inside the
+  methodology's folder fails, and so does a grant that does not cover the location
+  (`grant_findings`, DEC-030 point 5);
+- the library folder and its list (`libraries.Held.findings`), the folder against the
+  layout by owner and kind and what a run of the migration left there
+  (`library_folder.findings`, DEC-084 points 1 to 4, 6 and 7), and each copy of a library
   the capability ships against what the installed capability ships under its number
   (`copies.compare`, DEC-013 point 6);
+- each reference a piece's files give, by a library's name or its place: a place that holds
+  no library, or a component named with a kind word, fails, and the piece is not checked
+  further (`reference-unresolved`, DEC-084 point 4);
 - each piece's lock: a version the project does not hold or the capability cannot read,
   a library the piece uses that the lock does not name, libraries that build on another
   major than the one locked; a piece with no lock yet; a version not yet released under a
@@ -23,25 +33,44 @@ points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-019 point 
   nothing and refuses no export (`behind_findings`, DEC-003 point 9, DEC-019 point 8);
 - each library version checked alone, once: the newest version the project holds of
   each major of each library, resolved with the newest version the project holds of each
-  major it names. A brand is read over its base, a component library's own roles are
-  judged, and so is each arrangement field of its patterns that its list's default
-  component also declares, the components read through an environment of the engine
-  that no piece or brand stands behind (`pipeline.LibraryEnv`, DEC-010 point 9); the
-  foundations' declarations are read. What it shows lies in the version; a
-  version that names majors no versions fit, or one the project holds no version of,
-  cannot be checked alone, which is a finding. A check of one piece runs no such pass;
+  major it names. A brand is read over its base, a component library's own roles and its
+  components' tokens are judged, a brand's own components' tokens as a library's (DEC-044
+  point 4), and so is each arrangement field of its patterns that its list's default
+  component also declares, and each token a component declares and its file reads nowhere
+  (`unread_tokens`, DEC-035 point 9), the components read through an
+  environment of the engine that no piece or brand stands behind (`pipeline.LibraryEnv`,
+  DEC-010 point 9); the foundations' declarations are read, and their components' tokens
+  judged as a library's. What it shows lies in the version; a version that names majors
+  no versions fit, or one the project holds no version of, cannot be checked alone, which
+  is a finding. A shape of the foundations that is no closed outline within its square
+  fails there (DEC-036 point 8). A check of one piece runs no such pass;
 - the libraries each piece locks, read under its lock: the own roles of each component
   library, and the brand, with its open roles, fonts and declared pairs. A fault the
   version shows alone too lies in the version, reported once; one only the lock's
   combination of versions shows lies at the piece's lock, and its level stands;
 - the name of each library a piece locks, against the top groups of the shared roles of
   the foundations it locks (DEC-004 points 7 and 11);
-- each notation a piece names, against the colour families of the foundations it locks:
-  a library that is no notation, a file that cannot be read, a concept that maps to no
-  colour family the foundations declare (DEC-004 points 10 and 11);
-- the ids in each content file, a list of runs skipped, and each content file against the
-  fields and options of the components it fills, each list of runs against the words of
-  its field's run styles, the nearest known key or word named (DEC-012 points 1, 2 and 8).
+- each notation a piece names, against the colour families and the shapes of the
+  foundations it locks: a library that is no notation, a file that cannot be read, a
+  concept that maps to no colour family the foundations declare, a sign that cannot be read
+  or an icon that is no closed outline within its square; and a concept that maps no sign,
+  which asks the notation's owner for attention (DEC-004 points 10 and 11, DEC-036 point
+  8);
+- the ids in each content file, a list of runs or of paths skipped, and each content file
+  against the fields and options of the components it fills, each list of runs against the
+  words of its field's run styles, the nearest known key or word named (DEC-012 points 1, 2
+  and 8), and each path a field of paths gives against the files version control lists,
+  on every run, never from the findings record (DEC-056 points 2 and 5);
+- each part a piece's content places, of a brand that is neither the piece's brand nor one
+  along its chain, whose holding brand gives one of its tokens a value: the part draws its
+  tokens at their defaults, which asks the piece's author for attention
+  (`other_brand_parts`, DEC-044 points 3 and 4);
+- each page and key path a piece's brief names, against the content of its source language
+  (`briefs.findings`, DEC-029 point 5);
+- the formats each piece names: two that write files of one name, `svg` and `svg-modes`
+  (`same_name_findings`), and, read with the content, a format of switching files whose file
+  cannot hold a value axis's mode that parts the piece's combinations (`unpaired_findings`).
+  Each fails, and an export refuses the piece (DEC-018 points 2 and 4).
 
 **Scene findings** (`scene_findings`): what computing a piece's scenes finds, in every
 language and at every key over the size axes, a finding that differs by key naming the key
@@ -49,9 +78,16 @@ it holds at: the engine's own (overflow, a component that gets less than it asks
 owners of a value, a loop, a missing exposed part or point, a page inside a page, a
 concept the piece's notations do not hold, a switch or a `when` by a size that reads no
 size axis a piece can name), a produced picture that is missing, contrast as drawn, a
-colour role the brand lacks, each loss of the renderers that draw the piece that nobody
-accepted, the components it uses that are experimental or deprecated, and content drawn at
-one key and not at another, a fact at the key that hides it (DEC-021 points 5 and 7). A
+text's and a sign's, a concept left to its colour and concepts of one sign, each of which
+asks for attention (`signs.findings`, DEC-036 point 8), a colour role the brand lacks,
+each loss of the renderers that draw the piece that nobody accepted, the components it
+uses that are experimental or deprecated, content drawn at
+one key and not at another, a fact at the key that hides it (DEC-021 points 5 and 7), and,
+for a piece that exports switching files, a page with no ground of its own in a
+combination its file holds, which asks for attention and never fails (`_no_ground`,
+DEC-018 point 5). At the piece, each drawing of its brand's chain that a brand nearer the
+root keeps from drawing is a fact, and a top a brand holds, drawn under a brand that is
+neither that brand nor built on it, asks for attention (`_brand_forms`, DEC-034 point 4). A
 render keeps them in the piece's `findings.yaml`, keyed by a fingerprint of every file
 they were computed from. The check reads that record while its key verifies, and computes
 the scenes now otherwise. It computes no more once the validator's bound
@@ -87,7 +123,9 @@ reads and before a lock finding stops the piece, so each of these stands beside 
   version that wrote the copy read has changed (`published_findings`). So it is held to that
   version, and not to the last. A copy made over a stale output asks for attention. A copy
   made with a number or a date let through fails, at the component the text did not fit,
-  so it asks for attention in a released library, naming its owner (DEC-016 point 6);
+  so it asks for attention in a released library, naming its owner (DEC-016 point 6). A
+  copy made with an element of a switching file let through asks for attention, naming
+  whoever maintains the capability (DEC-018 point 1);
 - a draft with a file of its own current copy standing asks for attention, whatever the file
   holds (`standing_findings`);
 - a final piece raises none of these, since no export can mend its copy (`_final`).
@@ -103,6 +141,20 @@ capability ships, released or not, it names whoever maintains the capability
 the list. A released version whose folder no longer matches what was released is the
 project's to restore, so a finding in it fails (DEC-002 point 7, DEC-003 point 9, DEC-013
 point 6).
+
+**A failure a scene shows** (`SHOWN`) inside a released version of the project's own library
+lies at the lock of the piece whose scene shows it, which chose the version, and fails there:
+the project corrects it in a new version that the lock then names, or in the content (DEC-079
+point 4). It is moved there when it is read, from the list's mark of release and the
+library's source, so the findings record keeps it in the version.
+
+**An overlap's label** is computed when a finding is read too, in validation alone: an
+overlap the part on top names under `lies-over` is the fact `box-overlap-meant` where the
+version that holds that word is released and still as it was released, and, for a copy of a
+library the capability ships, listed with the hash the capability records for that version;
+elsewhere it is `box-overlap`, as at a pair no one named (DEC-066 point 2). Validation and the
+viewing step read every finding through one reading (`Reading`), which gives the viewing step
+every overlap as `box-overlap`.
 
 In the findings record, a finding's file is relative to the piece's folder, or, where it
 lies in a library version, to that version's folder, so the record stays true when the
@@ -122,17 +174,28 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 from _lib import (
+    boxes,
+    briefs,
     code,
+    colour_steps,
     copies,
     current_copy,
     exports,
     fingerprint,
     framing,
+    grant,
     keys,
     layout,
+    letters,
+    library_folder,
     location,
     names,
+    outlines,
+    paragraph_ends,
+    places,
     records,
+    signs,
+    text_size,
     tokens,
 )
 from _lib import pipeline as pl
@@ -143,10 +206,12 @@ from _lib.findings import (
     AUTHOR,
     FACT,
     FAILS,
+    PROJECT,
     SEVERITY,
     Finding,
     accepted,
     as_read,
+    owner_of,
 )
 from _lib.findings import loss_finding as _loss_finding
 from _lib.layout import (
@@ -162,6 +227,7 @@ from _lib.layout import (
 from _lib.libraries import (
     FOLDER,
     FOUNDATIONS,
+    PROJECT_SOURCE,
     SHIPPED_SOURCE,
     Held,
     Library,
@@ -174,11 +240,14 @@ from _lib.libraries import (
     newest_of_majors,
     readable,
 )
+from _lib.paths import Repository
 from _lib.plugins import seam
 from _lib.reading import ReadError, read_yaml, sha256
 from _lib.root import CONFIG, SHIPPED
-from _lib.scene import SceneResult
+from _lib.scene import SceneResult, length, line_left
+from _lib.scene_checks import SIZES, Found, Reach, SceneCheck
 from _lib.shipped import read as read_shipped
+from _lib.text import Faces
 
 #: The renderer that draws every piece's previews.
 PREVIEWS = "svg"
@@ -194,6 +263,11 @@ MARGIN = 1.0
 LARGE = 24.0
 LARGE_BOLD = 18.66
 BOLD = 700
+
+#: The finding on a text or a sign below the contrast it must reach as drawn, and the level
+#: a sign must reach, WCAG's for other marks (DEC-004 point 8, DEC-036 point 8).
+CONTRAST_DRAWN = "contrast-drawn"
+MARKS = "marks"
 
 #: The colour a text with no fill is drawn in.
 BLACK = {"colorSpace": "srgb", "components": [0, 0, 0], "alpha": 1}
@@ -219,7 +293,28 @@ COPY_STALE = "current-copy-stale"
 COPY_UNREADABLE = "current-copy-unreadable"
 COPY_OVER_STALE = "current-copy-over-stale"
 COPY_LET_THROUGH = "current-copy-let-through"
+COPY_DIFFERING = "current-copy-differing"
 COPY_STANDING = "current-copy-standing"
+
+#: The finding on the designer's grant against the recorded location (DEC-030 point 5).
+GRANT = "grant"
+
+#: The finding on a reference in a piece's files that names no library or no component: a
+#: place that holds none, or a component named with a kind word (DEC-084 point 4).
+REFERENCE_UNRESOLVED = "reference-unresolved"
+
+#: The findings on formats a piece cannot take (DEC-018 points 2 and 4): two that write files
+#: of one name, and a format of switching files whose file cannot hold the piece's modes.
+EXPORTS_SAME_NAME = "exports-same-name"
+EXPORTS_UNPAIRED = "exports-unpaired-mode"
+
+#: The finding on a page of a switching file with no ground of its own in a mode it holds
+#: (DEC-018 point 5).
+SWITCHING_NO_GROUND = "switching-no-ground"
+
+#: Who corrects a switching file that paints a combination otherwise than its renderer's
+#: one-key file: the fault is the capability's (DEC-018 point 1).
+CAPABILITY = "whoever maintains the capability, who corrects the SVG renderer in a release"
 
 #: The findings on what a final piece owes of the version handed out (DEC-017 point 6), and on
 #: a record of exports that cannot be read, which makes a piece final (DEC-017 point 3).
@@ -231,8 +326,24 @@ HANDED_OUT_FILE_MISSING = "handed-out-file-missing"
 HANDED_OUT_FILE_CHANGED = "handed-out-file-changed"
 EXPORTS_UNREADABLE = "exports-unreadable"
 
-#: The properties of a scene element that are no property it draws.
-_STRUCTURE = ("type", "id", "sources", "children")
+#: What no element draws: each property of an element that describes nothing an output shows
+#: its reader or gives a reader's tools, with the types it may stand on, `None` for every
+#: type (DEC-078 points 1 and 2). The comparison that finds a renderer's losses passes over
+#: each on an element of those types, and no renderer declares that it draws one. The page on
+#: components names the same, under what a scene holds.
+NOT_DRAWN: Mapping[str, frozenset[str] | None] = {
+    "id": None,
+    "sources": None,
+    boxes.LIES_OVER: None,
+    "component": frozenset({"group"}),
+    "version": frozenset({"group"}),
+    "options": frozenset({"group"}),
+}
+
+#: The tree, which the comparison reads and judges as no property: an element's type, which
+#: names its primitive's entry in a declaration, and a group's children, each compared in its
+#: turn (DEC-078 point 1).
+_TREE = ("type", "children")
 
 _CONTENT_FILE = re.compile(r"^content\.(?P<language>[^.]+)\.yaml$")
 
@@ -261,10 +372,20 @@ def deadline_from(environ: Mapping[str, str]) -> float | None:
 # --- the check ----------------------------------------------------------------------------------
 
 
-def check(root: Path, *, only: str | None = None, deadline: float | None = None) -> Report:
-    """The check of the project at `root`: every piece, or the piece `only`."""
+def check(
+    root: Path,
+    *,
+    only: str | None = None,
+    deadline: float | None = None,
+    ships: Mapping[str, places.Place] | None = None,
+) -> Report:
+    """The check of the project at `root`: every piece, or the piece `only`. The
+    configuration is judged in every run, and the designer's grant in every run without a
+    piece named. `ships` gives the place of each library the capability ships, by name, which
+    `standard` alone holds: the installed capability's unless given, as a release gives the
+    capability it releases from (`library_folder.shipped_places`)."""
     found: list[Finding] = []
-    config = _config_findings(root)
+    config = _config_findings(root) + (grant_findings(root) if only is None else [])
     try:
         where = location.for_reading(root)
     except location.LocationRefused as exc:
@@ -277,12 +398,12 @@ def check(root: Path, *, only: str | None = None, deadline: float | None = None)
             f"No visual work: {CONFIG} records no location, and `{location.DEFAULT}/` holds none."
         ]
         return Report(summary, _plain(config))
-    run = _Run(root, where.path, deadline)
+    run = _Run(root, where.path, deadline, ships)
     try:
         run.all(only)
     except location.GitFailed as exc:
         run.add(Finding("files-unlisted", FAILS, f"the location's files cannot be listed: {exc}"))
-    judged = [run.judged(finding) for finding in [*config, *run.found]]
+    judged = [*map(run.judged, config), *run.all_judged()]
     return Report(run.summary(only), judged)
 
 
@@ -299,9 +420,9 @@ def _config_findings(root: Path) -> list[Finding]:
     except ReadError as exc:
         return [Finding("file-unreadable", FAILS, str(exc), file=CONFIG)]
     problem = _binding(data, "config")
-    return (
-        [Finding("binding", FAILS, f"the configuration {problem}", file=CONFIG)] if problem else []
-    )
+    if problem is None:
+        return []
+    return [Finding("binding", FAILS, f"the configuration {problem}", file=CONFIG)]
 
 
 def _binding(data: Any, kind: str) -> str | None:
@@ -312,36 +433,116 @@ def _binding(data: Any, kind: str) -> str | None:
     return binding_problem(data, kind)
 
 
-class _Run:
-    """One run of the check over a location."""
+def grant_findings(root: Path) -> list[Finding]:
+    """The designer's grant, read from the agents overlay as the deploy reads it, against
+    the location the configuration records (DEC-030 point 5). Each fails, where the project
+    corrects it in its overlay: a path inside the methodology's folder, and a grant none of
+    whose paths covers the recorded location. A grant that names no path, an empty one
+    included, fails nothing, and with no location recorded there is none to cover. An
+    overlay that cannot be read fails, since the check owes an answer it cannot give."""
+    try:
+        given = grant.granted(root)
+        at = {path: grant.relative(root, path) for path in given.paths or ()} if given else {}
+    except (ReadError, OSError) as exc:
+        said = f"the agents overlay cannot be read, so the designer's grant is not checked: {exc}"
+        return [Finding(GRANT, FAILS, said, file=grant.OVERLAY, fix="mend the file")]
+    if given is None or not given.paths:
+        return []
+    try:
+        recorded = location.configured(root)
+    except location.LocationRefused:
+        recorded = None  # the check reports it as `location`
+    found: list[Finding] = []
+    inside = {path for path, rel in at.items() if rel and grant.in_methodology(rel)}
+    if inside:
+        said = (
+            f"the designer's grant names {_shown(inside)}, inside the methodology's folder "
+            f"`{grant.METHODOLOGY}/`, where the visual work never lies"
+        )
+        fix = f"take {_shown(inside)} out of {given.line}"
+        found.append(Finding(GRANT, FAILS, said, file=grant.OVERLAY, where=given.key, fix=fix))
+    if recorded is not None and not any(rel and grant.covers(rel, recorded) for rel in at.values()):
+        said = (
+            f"the designer's grant names {_shown(set(given.paths))}, which does not cover the "
+            f"location `{recorded}` the configuration records, so the designer cannot write "
+            f"the visual work"
+        )
+        fix = _grant_fix(given, recorded)
+        found.append(Finding(GRANT, FAILS, said, file=grant.OVERLAY, where=given.key, fix=fix))
+    return found
 
-    def __init__(self, root: Path, location_path: str, deadline: float | None) -> None:
-        self.root = root
-        self.location = location_path
-        self.deadline = deadline
-        self.found: list[Finding] = []
-        self.held = Held(root, location_path)
-        self.pieces: list[str] = []
-        self.unbound: set[str] = set()
-        self.alone: dict[str, list[Finding]] = {}
-        self.reported: set[tuple[str, str, str, str, str]] = set()
-        self.named: set[str] = set()
-        self.notations: set[str] = set()
-        self.held_as: dict[tuple[str, Version], tuple[bool, bool]] = {}
-        self.counts = {"pieces": 0, "read": 0, "computed": 0, "unchecked": 0, "final": 0}
 
-    def add(self, finding: Finding) -> None:
-        self.found.append(finding)
+def _grant_fix(given: grant.Grant, recorded: str) -> str:
+    """What moves the designer's grant to the recorded location: for the top-level line,
+    the command that moves it while it stays as written (COR-073 point 5), else an edit."""
+    edit = f"name `{recorded}/` there, or `[]` to switch the designer off"
+    if given.overridden:
+        return f"in {given.line}, {edit}"
+    return (
+        f"run `pkit agents reconcile --write`, which moves {given.line} to `{recorded}/` while "
+        f"it stays as pkit wrote it; otherwise {edit}"
+    )
 
-    def judged(self, finding: Finding) -> tuple[Finding, str]:
-        """A finding as it reads where it lies, with its level there."""
+
+class Reading:
+    """How each finding reads where it lies, worked out each time it is read and never
+    stored: validation's reading, and the viewing step's (DEC-002 point 7, DEC-066 point 2).
+
+    - **Its level** (`findings.as_read`), by whether the version the finding lies in is
+      released and still as it was released, and whether it is a copy of a library the
+      capability ships.
+    - **A failure a scene shows inside a released version of the project's own library**
+      (`shown`) lies at the lock of the piece whose scene shows it, and fails there
+      (`_at_the_lock`, DEC-079 point 4). Only a finding read with its piece is moved so.
+    - **An overlap's label, in validation alone.** An overlap the part on top names under
+      `lies-over` reads as the fact `box-overlap-meant` where the version that holds the word
+      reads as released (`word_given`), and as `box-overlap` elsewhere. The viewing step
+      reads every overlap as `box-overlap`, with the message of any overlap.
+    """
+
+    def __init__(self, held: Held) -> None:
+        self.held = held
+        self._held_as: dict[tuple[str, Version], tuple[bool, bool]] = {}
+
+    def read(
+        self, finding: Finding, *, validation: bool, piece: pl.Piece | None = None
+    ) -> tuple[Finding, str]:
+        """`finding` as it reads, with its level there: in validation where `validation`,
+        else in the viewing step. `piece` is the piece whose scene gives the finding, where
+        one does: a failure that scene shows inside a released version of the project's own
+        library reads at that piece's lock."""
+        if validation and finding.lies_over_in and self.word_given(finding.lies_over_in):
+            touch = finding.code == letters.LETTERS_TOUCH
+            finding = letters.meant(finding) if touch else boxes.meant(finding)
         name, _, text = finding.library.partition("@")
         try:
             version = Version.parse(text)
         except ValueError:
             return as_read(finding, False)
         released, shipped = self._as_released(name, version)
-        return as_read(finding, released, shipped=shipped)
+        if (
+            piece is not None
+            and released
+            and self.held.source(name) == PROJECT_SOURCE
+            and shown(finding, piece)
+        ):
+            return as_read(_at_the_lock(finding, piece, self.held), False)
+        return as_read(finding, released, shipped=shipped, said=self.held.said(name))
+
+    def word_given(self, library: str) -> bool:
+        """Whether the version `library` (`<name>@<version>`), which holds an overlap's word,
+        reads as released (DEC-066 point 2): the list marks it released, its folder still
+        matches the list's hash, and, for a copy of a library the capability ships, that hash
+        is the one the capability records for that version (`copies.Compared.restored`). A
+        version from another repository reads as one of the project's own library does."""
+        name, _, text = library.partition("@")
+        try:
+            version = Version.parse(text)
+        except ValueError:
+            return False
+        if not self.held.released(name, version) or self.held.hash_changes(name, version):
+            return False
+        return self.held.source(name) != SHIPPED_SOURCE or library in self.compared.restored
 
     def _as_released(self, name: str, version: Version) -> tuple[bool, bool]:
         """Whether the list marks a version released and its folder is still as it was
@@ -351,17 +552,63 @@ class _Run:
         other copy of a library the capability ships only whoever maintains the capability
         corrects (DEC-013 point 6)."""
         key = (name, version)
-        if key not in self.held_as:
+        if key not in self._held_as:
             released = self.held.released(name, version)
             changed = released and bool(self.held.hash_changes(name, version))
             shipped = self.held.source(name) == SHIPPED_SOURCE and not changed
-            self.held_as[key] = (released and not changed, shipped)
-        return self.held_as[key]
+            self._held_as[key] = (released and not changed, shipped)
+        return self._held_as[key]
 
     @cached_property
     def compared(self) -> copies.Compared:
         """Each copy of a library the capability ships, against what it ships."""
         return copies.compare(self.held)
+
+
+class _Run:
+    """One run of the check over a location."""
+
+    def __init__(
+        self,
+        root: Path,
+        location_path: str,
+        deadline: float | None,
+        ships: Mapping[str, places.Place] | None = None,
+    ) -> None:
+        self.root = root
+        self.location = location_path
+        self.deadline = deadline
+        self.ships = ships
+        self.found: list[Finding] = []
+        self.held = Held(root, location_path)
+        self.pieces: list[str] = []
+        self.unbound: set[str] = set()
+        self.alone: dict[str, list[Finding]] = {}
+        self.reported: set[tuple[str, str, str, str, str]] = set()
+        self.named: set[str] = set()
+        self.notations: set[str] = set()
+        self.reading = Reading(self.held)
+        #: The piece whose scene gives each scene finding, by the finding's place in `found`.
+        self.scene_of: dict[int, pl.Piece] = {}
+        self.counts = {"pieces": 0, "read": 0, "computed": 0, "unchecked": 0, "final": 0}
+
+    def add(self, finding: Finding) -> None:
+        self.found.append(finding)
+
+    def judged(self, finding: Finding, piece: pl.Piece | None = None) -> tuple[Finding, str]:
+        """A finding as validation reads it where it lies, with its level there; `piece` is
+        the piece whose scene gives it, where one does."""
+        return self.reading.read(finding, validation=True, piece=piece)
+
+    def all_judged(self) -> list[tuple[Finding, str]]:
+        """Each finding the run found, as validation reads it, a scene finding with the piece
+        whose scene gives it."""
+        return [self.judged(each, self.scene_of.get(at)) for at, each in enumerate(self.found)]
+
+    @property
+    def compared(self) -> copies.Compared:
+        """Each copy of a library the capability ships, against what it ships."""
+        return self.reading.compared
 
     def summary(self, only: str | None) -> list[str]:
         c = self.counts
@@ -377,6 +624,8 @@ class _Run:
         if only is None:
             self._bindings(files)
             for finding in self.held.findings(self.compared.restored):
+                self._once(finding)
+            for finding in library_folder.findings(self.held, self.ships):
                 self._once(finding)
             self.found.extend(self.compared.findings)
             self._alone_pass()
@@ -433,7 +682,8 @@ class _Run:
             kind = kind_of(inside)
             if kind is None:
                 continue
-            library = _library_of(inside)
+            held = self.held.holding(rel)
+            library = f"{held[0]}@{held[1]}" if held is not None else ""
             try:
                 data = read_yaml(self.root / rel)
             except ReadError as exc:
@@ -458,11 +708,24 @@ class _Run:
     def _piece(self, name: str) -> None:
         rel = f"{self.location}/{pl.PIECES}/{name}"
         try:
-            piece = pl.read_piece_file(self.root, self.location, name)
+            piece = pl.read_piece_file(self.root, self.location, name, held=self.held)
             if piece.final:
                 self._final(piece)
                 return
-            piece = pl.read_piece(self.root, self.location, name)
+            piece = pl.read_piece(self.root, self.location, name, held=self.held)
+        except pl.Unresolved as exc:
+            self.add(
+                Finding(
+                    REFERENCE_UNRESOLVED,
+                    FAILS,
+                    exc.said,
+                    file=exc.file,
+                    where=exc.where,
+                    fix=exc.fix,
+                )
+            )
+            self.counts["unchecked"] += 1
+            return
         except pl.Refused as exc:
             if not any(path.startswith(f"{rel}/") for path in self.unbound):
                 self.add(
@@ -470,10 +733,12 @@ class _Run:
                 )
             self.counts["unchecked"] += 1
             return
-        self.found.extend(id_findings(piece))
+        self.found.extend(id_findings(piece, self.held))
+        self.found.extend(brief_findings(piece, self.held))
         lock = lock_findings(self.held, piece)
         self.found.extend(lock)
         self._copy(piece)
+        self.found.extend(same_name_findings(piece))
         self.found.extend(behind_findings(self.held, piece))
         if lock:
             self.counts["unchecked"] += 1
@@ -489,9 +754,11 @@ class _Run:
             self.counts["unchecked"] += 1
             return
         self._lock_found(piece, [*project.scope.findings, *project.brand.findings])
+        self.found.extend(unpaired_findings(project))
         self._library_names(project)
         self._notation_findings(project)
         self.found.extend(content_findings(project))
+        self.found.extend(other_brand_parts(project))
         produced = _produced_findings(self.root, self.location, piece)
         self.found.extend(produced)
         self._scenes(project, _unmade(produced))
@@ -528,7 +795,7 @@ class _Run:
         self.found.extend(lock_findings(self.held, piece))
         for finding in changed_versions(self.held, piece.lock, self.compared.restored):
             self._once(finding)
-        self.found.extend(handed_out_findings(piece))
+        self.found.extend(handed_out_findings(self.held, piece))
 
     def _lock_found(self, piece: pl.Piece, found: Sequence[Finding]) -> None:
         """What the libraries a piece locks show under its lock: the own roles of each
@@ -544,7 +811,7 @@ class _Run:
                 except ValueError:
                     alone = []
                 if _mark(finding) not in {_mark(seen) for seen in alone}:
-                    self.add(_at_lock(finding, piece))
+                    self.add(_at_lock(finding, piece, self.held))
                     continue
             self._once(finding)
 
@@ -576,9 +843,10 @@ class _Run:
                         Finding(
                             "unexpected-error",
                             FAILS,
-                            f"the check of {name}@{version} alone stopped on an error it does "
+                            f"the check of {self.held.said(name, version)} alone stopped on an "
+                            f"error it does "
                             f"not expect: {said}",
-                            file=f"{self.location}/{FOLDER}/{name}/{version}/library.yaml",
+                            file=f"{self.held.where(name, version)}/library.yaml",
                             library=f"{name}@{version}",
                         )
                     ]
@@ -591,7 +859,9 @@ class _Run:
         point 1). A brand is read over its base, a component library's own roles are
         judged, and its patterns too, against their lists' default components, read
         through an environment of the engine that no piece or brand stands behind
-        (`default_clashes`, DEC-010 point 9); the foundations' declarations are read; a
+        (`default_clashes`, DEC-010 point 9); a brand's components are judged as a
+        component library's are, and its drawings as drawings (`drawing_findings`,
+        DEC-034 point 10); the foundations' declarations are read; a
         notation is checked under each lock alone. Each finding lies in the version. A
         version that names majors no versions fit, or one of which the project holds no
         version, cannot be checked alone, which is the finding it shows.
@@ -608,7 +878,8 @@ class _Run:
             return []
         if self.held.unreadable(name, version) is not None:
             return []
-        file = f"{self.location}/{FOLDER}/{name}/{version}/library.yaml"
+        file = f"{self.held.where(name, version)}/library.yaml"
+        said = self.held.said(name, version)
         try:
             chosen = newest_of_majors(self.held, library)
         except MajorsConflict as exc:
@@ -616,7 +887,7 @@ class _Run:
                 Finding(
                     "alone-majors",
                     FAILS,
-                    f"{label} cannot be checked alone: {exc}",
+                    f"{said} cannot be checked alone: {exc}",
                     file=file,
                     where="builds-on",
                     fix="name in `builds-on`, in a version of its own, majors that fit together",
@@ -629,32 +900,56 @@ class _Run:
                 Finding(
                     "alone-missing",
                     FAILS,
-                    f"{label} cannot be checked alone: {exc}",
+                    f"{said} cannot be checked alone: {exc}",
                     file=self.held.list_path,
                     where=f"libraries.{name}",
-                    fix=f"bring in a version of each major {label} names, or take {label} out",
+                    fix=f"bring in a version of each major {said} names, or take it out",
                 )
             ]
             return self.alone[label]
         folders = {other.name: other.folder for other in chosen.values()}
         try:
             if name == FOUNDATIONS:
-                tokens.read_scope(folders, root=self.root)
-                found: Sequence[Finding] = []
-            elif library.kind == "components":
-                scope = tokens.read_scope(folders, root=self.root)
+                scope = tokens.read_scope(folders, root=self.root, placed=self.held.places)
                 env = pl.LibraryEnv(chosen, scope)
-                found = [*scope.findings_of(name), *default_clashes(self.held, library, env)]
+                found: Sequence[Finding] = [
+                    *scope.findings_of(name),
+                    *unread_tokens(self.held, library, env),
+                    *drawing_findings(self.held, library, env),
+                ]
+            elif library.kind == "components":
+                scope = tokens.read_scope(folders, root=self.root, placed=self.held.places)
+                env = pl.LibraryEnv(chosen, scope)
+                found = [
+                    *scope.findings_of(name),
+                    *default_clashes(self.held, library, env),
+                    *unread_tokens(self.held, library, env),
+                    *drawing_findings(self.held, library, env),
+                ]
             elif library.kind == "brand" and FOUNDATIONS in folders:
+                scope = tokens.read_scope(folders, root=self.root, placed=self.held.places)
                 brand = tokens.read_brand(
                     library.folder,
-                    tokens.read_scope(folders, root=self.root),
+                    scope,
                     fonts=self.root / self.location / pl.FONTS,
                     root=self.root,
                     locked=folders,
+                    name=name,
                 )
+                # Each component it holds is judged as a component library's is, its tokens
+                # and their defaults by the scope, a drawing as a drawing, and the forms it
+                # draws over its base (DEC-009 point 9, DEC-034 points 1 and 10, DEC-044
+                # point 4).
+                env = pl.LibraryEnv(chosen, scope)
                 # What the version alone states, which no piece's lock reads (DEC-025 point 9).
-                found = [*brand.findings, *brand.facts]
+                found = [
+                    *scope.findings_of(name),
+                    *brand.findings,
+                    *brand.facts,
+                    *default_clashes(self.held, library, env),
+                    *unread_tokens(self.held, library, env, brand),
+                    *drawing_findings(self.held, library, env, brand),
+                ]
             else:
                 found = []
         except tokens.TokenError as exc:
@@ -680,7 +975,7 @@ class _Run:
                         "library-name",
                         FAILS,
                         problem,
-                        file=f"{self.location}/{FOLDER}/{name}/{version}/library.yaml",
+                        file=f"{self.held.where(name, version)}/library.yaml",
                         where="name",
                         fix="rename the library, in a version of its own, and lock that version",
                         library=label,
@@ -689,14 +984,18 @@ class _Run:
 
     def _notation_findings(self, project: pl.Project) -> None:
         """The findings of each notation the piece names, once for each version and
-        foundations: a notation is read against the colour families of the foundations the
-        piece locks (DEC-004 points 10 and 11). A file the binding pass already reports is
-        not reported again (one owner per finding, DEC-002 point 6)."""
+        foundations: a notation is read against the colour families and the shapes of the
+        foundations the piece locks (DEC-004 points 10 and 11, DEC-036 point 8). A finding
+        two foundations read alike, such as a concept that maps no sign, is reported once. A
+        file the binding pass already reports is not reported again (one owner per finding,
+        DEC-002 point 6)."""
         against = project.label(pl.FOUNDATIONS)
         for notation in project.notations.values():
             if f"{notation.label} {against}" not in self.notations:
                 self.notations.add(f"{notation.label} {against}")
-                self.found.extend(f for f in notation.findings if f.file not in self.unbound)
+                for finding in notation.findings:
+                    if finding.file not in self.unbound:
+                        self._once(finding)
 
     def _scenes(self, project: pl.Project, unmade: set[str]) -> None:
         piece = project.piece
@@ -723,10 +1022,12 @@ class _Run:
 
     def _scene_findings(self, piece: pl.Piece, found: Sequence[Finding], unmade: set[str]) -> None:
         """A piece's scene findings, each file relative to the project root, and each that
-        only repeats another finding of the run left out (`_said`)."""
+        only repeats another finding of the run left out (`_said`). Each is read with the
+        piece (`scene_of`)."""
         for finding in found:
-            placed = rooted(finding, piece)
+            placed = rooted(finding, piece, self.held)
             if not _said(placed, unmade, self.unbound):
+                self.scene_of[len(self.found)] = piece
                 self.add(placed)
 
 
@@ -735,21 +1036,135 @@ def _mark(finding: Finding) -> tuple[str, str, str, str, str]:
     return (finding.code, finding.file, finding.where, finding.message, finding.library)
 
 
-def _at_lock(finding: Finding, piece: pl.Piece) -> Finding:
+def _at_lock(finding: Finding, piece: pl.Piece, held: Held) -> Finding:
     """A finding of a library version that only the piece's lock shows, as it combines the
     versions: it lies at the lock, which the project chose, so it names no version and its
-    level stands (DEC-002 point 7, DEC-008 point 9). It says where the version shows it."""
+    level stands (DEC-002 point 7, DEC-008 point 9). It says where the version shows it, and
+    names the version by its place too."""
+    at = f"{finding.file}, `{finding.where}`" if finding.where else finding.file
+    said = held.said_label(finding.library)
+    return dataclasses.replace(
+        finding,
+        message=f"under this lock, {said} shows what it does not alone ({at}): {finding.message}",
+        file=piece.file(pl.PIECE_FILE),
+        where="lock",
+        fix=finding.fix or f"move the lock to versions that fit together, or mend {said}",
+        library="",
+    )
+
+
+#: The labels of a failure a scene shows: one the check finds only by computing a piece's
+#: scene, in what the scene draws or in a value a formula takes there, such as a frame, a
+#: size, a text's lines or a division (DEC-079 point 4). A finding on what a version declares
+#: or holds, such as a component's keys or a picture file, is none, even where computing a
+#: scene finds it, since a release reads the version in full (DEC-014 point 1).
+SHOWN = frozenset(
+    {
+        exports.GETS_LESS,
+        exports.OVERFLOWS,
+        "division-by-zero",
+        "no-size",
+        "missing-exposed",
+        "no-colour",
+        layout.TRUNK_PART,
+    }
+)
+
+#: The labels that are a failure a scene shows only where computing a scene finds them, at a
+#: trace of the scene: reading a component finds them too, at a key path of its file, in what
+#: the version declares (a `cross-size` that reads its own list's size, a formula that reads
+#: what it may not reach).
+SHOWN_AT_A_TRACE = frozenset({"loop", "formula-reach"})
+
+
+def shown(finding: Finding, piece: pl.Piece) -> bool:
+    """Whether `finding`, which `piece`'s scene gives, is a failure that scene shows
+    (`SHOWN`, DEC-079 point 4): it fails, and its label is one of a failure a scene shows,
+    found at a trace of the scene where reading a component finds it too."""
+    if finding.level != FAILS:
+        return False
+    if finding.code in SHOWN:
+        return True
+    if finding.code not in SHOWN_AT_A_TRACE:
+        return False
+    # A trace starts at the piece's top, or at a page a finding read alike on several pages
+    # stands for (`_once_on_pages`); a key path of a component's file at neither.
+    roots = (piece.top.rpartition("/")[2], PAGE)
+    return any(finding.where == root or _below_trace(finding.where, root) for root in roots)
+
+
+def _at_the_lock(finding: Finding, piece: pl.Piece, held: Held) -> Finding:
+    """A failure `piece`'s scene shows inside a released version of the project's own
+    library, as it lies: at the piece's lock, which chose the version, where the project
+    corrects it in a new version that the lock then names, or in the content (DEC-079 point
+    4). It names no version, so it fails. Its message names the version, by its place too,
+    the component and the place inside it, and its fix the new version and the lock's move
+    (DEC-003 point 8)."""
+    name = finding.library.partition("@")[0]
+    folder, _, component = finding.file.rpartition(f"/{pl.COMPONENTS}/")
+    inside = (
+        f"its component `{name}/{PurePosixPath(component).stem}`" if folder and component else "it"
+    )
     at = f"{finding.file}, `{finding.where}`" if finding.where else finding.file
     return dataclasses.replace(
         finding,
-        message=f"under this lock, {finding.library} shows what it does not alone ({at}): "
-        f"{finding.message}",
+        message=f"under this lock, {held.said_label(finding.library)}, released, fails in this "
+        f"piece's scene, "
+        f"in {inside} ({at}): {finding.message}",
         file=piece.file(pl.PIECE_FILE),
         where="lock",
-        fix=finding.fix
-        or f"move the lock to versions that fit together, or mend {finding.library}",
+        fix=_new_version_fix(piece, name, held.said(name), finding.fix),
         library="",
+        who="",
     )
+
+
+def _new_version_fix(piece: pl.Piece, name: str, said: str, mend: str) -> str:
+    """What mends a failure a scene shows inside a released version of `name`, the project's
+    own library, which a message names as `said`: `mend`, the finding's own fix, or a mend of
+    it, in a new version of `name` that the piece's lock then names, by who moves that lock
+    (DEC-003 point 8); or the content (DEC-079 point 4). A published piece locks only released
+    versions, and a person moves its lock."""
+    render = pl.render_command(piece.name)
+    if piece.lock_stays:
+        move = (
+            f"release it with `pkit visual release {name}`, and move the lock to it with "
+            f"`pkit visual upgrade {piece.name}`"
+        )
+    elif piece.pinned:
+        move = f"name it in the lock by hand, or unpin the piece and run {render}"
+    else:
+        move = f"run {render}, which moves a draft's lock to it"
+    return f"in a new version of {said}, {mend or 'mend it'}, and {move}; or change the content"
+
+
+def unread_tokens(
+    held: Held, library: Library, env: pl.LibraryEnv, brand: tokens.Brand | None = None
+) -> list[Finding]:
+    """Each component token a component of the library version declares that its own file
+    reads nowhere (`layout.unread_token_findings`, DEC-035 point 9), each component read
+    through `env`. Given `brand`, the version read as a brand, a drawing's token that it
+    gives a value or opens is kept, as a stable component's is (DEC-044 point 4). A
+    component that cannot be read is the scene's to report."""
+    ctx = layout.Context(env, "")
+    kept = brand.kept_tokens if brand is not None else frozenset[str]()
+    found = []
+    for path in held.files(library.name, library.version):
+        if path.parent != library.folder / pl.COMPONENTS or path.suffix != ".yaml":
+            continue
+        component = ctx.component(f"{library.name}/{path.stem}")
+        if component is not None:
+            file = path.relative_to(held.root).as_posix()
+            found.extend(
+                layout.unread_token_findings(
+                    component,
+                    file=file,
+                    library=library.label,
+                    kept=kept,
+                    said=held.said(library.name),
+                )
+            )
+    return found
 
 
 def default_clashes(held: Held, library: Library, env: pl.LibraryEnv) -> list[Finding]:
@@ -759,10 +1174,12 @@ def default_clashes(held: Held, library: Library, env: pl.LibraryEnv) -> list[Fi
     declares as a field or an option is read by neither (`arrangement-clash`, `end-clash`;
     DEC-010 points 2 and 9, DEC-011 point 8). A list of ties whose default component takes
     no ends draws no tie by default (`tie-default`, DEC-011 points 1 and 8). The pattern
-    chose both, so each is the pattern's to mend, in its file. Each component of the version
-    is read through `env`, which reads the default component from the versions the library
-    is checked alone with. A component that cannot be read, and a default that names none,
-    are the scene's to report."""
+    chose both, so each is the pattern's to mend, in its file. A brand's drawing declares no
+    list's fields, its top's to declare, and chose only the default component, so a clash
+    in it lies at the part's `draw` (DEC-011 point 8). Each component of the version is read
+    through `env`, which reads the default component from the versions the library is
+    checked alone with. A component that cannot be read, and a default that names none, are
+    the scene's to report."""
     ctx = layout.Context(env, "")
     found = []
     for path in held.files(library.name, library.version):
@@ -778,6 +1195,9 @@ def default_clashes(held: Held, library: Library, env: pl.LibraryEnv) -> list[Fi
                 code, FAILS, message, file=file, where=where, fix=fix, library=library.label
             )
 
+        # What a brand's drawing chose of a list is its default component alone.
+        drawing = component.draws is not None
+        other = "draw the list with another component, in a version of its own"
         for at, part, listed, draw, drawn, declared in _list_defaults(ctx, component):
             for name in declared.arrangement:
                 what = _declared_as(drawn, name)
@@ -785,12 +1205,13 @@ def default_clashes(held: Held, library: Library, env: pl.LibraryEnv) -> list[Fi
                     found.append(
                         fails(
                             "arrangement-clash",
-                            f"{at}lists.{listed}.arrangement.{name}",
+                            f"{at}parts.{part}.draw"
+                            if drawing
+                            else f"{at}lists.{listed}.arrangement.{name}",
                             f"`{name}` is an arrangement field of `{listed}`, and `{draw}`, which "
                             f"draws its items by default, declares it as {what}: neither reads "
                             "it on an item",
-                            "rename the arrangement field, or draw the list with another "
-                            "component, in a version of its own",
+                            other if drawing else f"rename the arrangement field, or {other}",
                         )
                     )
             if declared.ends is None:
@@ -811,14 +1232,62 @@ def default_clashes(held: Held, library: Library, env: pl.LibraryEnv) -> list[Fi
                     found.append(
                         fails(
                             "end-clash",
-                            f"{at}lists.{listed}.ends",
+                            f"{at}parts.{part}.draw" if drawing else f"{at}lists.{listed}.ends",
                             f"`{name}` is an end field of `{listed}`, and `{draw}`, which draws "
                             f"its ties by default, declares it as {what}: neither reads it, so "
                             "no tie it draws has that end",
-                            "rename the end field, or draw the list with another component, "
-                            "in a version of its own",
+                            other if drawing else f"rename the end field, or {other}",
                         )
                     )
+    return found
+
+
+def drawing_findings(
+    held: Held, library: Library, env: pl.LibraryEnv, brand: tokens.Brand | None = None
+) -> list[Finding]:
+    """What the version alone shows of the drawings among its components (DEC-034 points 1,
+    2, 5 and 10), each component read through `env`. A component of a library that is no
+    brand that declares `draws` fails, since only a brand's component draws a layout. A
+    brand's drawing is read against the top it names, from the versions the brand is
+    checked alone with, and each finding the engine makes of it fails in its file: a key of
+    what the content gives, a top or a layout there is none of, a size it may not write, a
+    field it shows by no part named after it, and a token of its top it reads. So does one
+    whose top a brand holds (`pipeline.held_top_findings`, DEC-034 point 4). Given `brand`,
+    the version read over its base, what it shows of the forms it draws is judged too
+    (`pipeline.brand_findings`, DEC-009 point 9). A top's own drawing that shows a field by
+    no part named after it asks the top's owner for attention, and never fails
+    (`layout.own_drawing_findings`). A component that cannot be read is the scene's to
+    report."""
+    ctx = layout.Context(env, "")
+    found: list[Finding] = []
+    drawings: dict[str, str] = {}
+    for path in held.files(library.name, library.version):
+        if path.parent != library.folder / pl.COMPONENTS or path.suffix != ".yaml":
+            continue
+        use, file = f"{library.name}/{path.stem}", path.relative_to(held.root).as_posix()
+        try:
+            data = env.component(use)
+        except KeyError:
+            continue
+        if layout.DRAWS in data and library.kind != "brand":
+            found.append(layout.held_drawing_finding(use, file=file, library=library.label))
+        elif layout.DRAWS in data:
+            drawings[use] = file
+            drawing = ctx.component(use)
+            found.extend(pl.held_top_findings(drawing, env, file=file, library=library.label))
+        else:
+            component = ctx.component(use)
+            if component is not None and component.top:
+                found.extend(
+                    layout.own_drawing_findings(component, file=file, library=library.label)
+                )
+    if brand is not None:
+        shown = f"{library.folder.relative_to(held.root).as_posix()}/"
+        found.extend(pl.brand_findings(brand, ctx, env, shown=shown))
+    for finding in ctx.findings:
+        use = finding.extra.get("component")
+        if isinstance(use, str) and use in drawings and finding.library == library.label:
+            found.append(dataclasses.replace(finding, file=drawings[use]))
     return found
 
 
@@ -853,20 +1322,23 @@ def _declared_as(component: layout.Component, name: str) -> str:
 
 def kind_of(inside: str) -> str | None:
     """The kind of file of the capability's format a path within the location names, by
-    its name and place; None for a file no name makes one."""
+    its name and place; None for a file no name makes one, such as a file of a version
+    folder that lies at no library's place, which no command reads (DEC-084 point 1)."""
     parts = inside.split("/")
     if not inside.endswith(".yaml"):
         return None
     if parts == [FOLDER, "libraries.yaml"]:
         return "libraries"
-    if parts[0] == FOLDER and len(parts) >= 4:
-        return kind_within(parts[3:])
+    if parts[0] == FOLDER:
+        lies = places.lies(parts[1:])
+        return kind_within(lies.within) if lies is not None else None
     if parts[0] == pl.PIECES and len(parts) >= 3:
         within = parts[2:]
         single = {
             (pl.PIECE_FILE,): "piece",
             (pl.FINDINGS_FILE,): "findings",
             (pl.EXPORTS_FILE,): "exports",
+            (fingerprint.BRIEF,): briefs.KIND,
         }
         if tuple(within) in single:
             return single[tuple(within)]
@@ -880,16 +1352,6 @@ def kind_of(inside: str) -> str | None:
     if parts[0] == "code" and len(parts) == 2:
         return "code"
     return None
-
-
-def _library_of(inside: str) -> str:
-    parts = inside.split("/")
-    if parts[0] == FOLDER and len(parts) >= 4:
-        try:
-            return f"{parts[1]}@{Version.parse(parts[2])}"
-        except ValueError:
-            return ""
-    return ""
 
 
 def _produced_findings(root: Path, location_path: str, piece: pl.Piece) -> list[Finding]:
@@ -1003,10 +1465,10 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
         try:
             version = Version.parse(text)
         except ValueError:
-            said = f"the lock names `{name}: {text}`, which is no version"
+            said = f"the lock names `{name}: {text}` of {held.said(name)}, which is no version"
             found.append(fails("lock-version", said, copies.WRITE_BACK))
             continue
-        label = f"{name}@{text}"
+        label = held.said(name, text)
         if version not in held.folders.get(name, {}):
             said = f"the lock names {label}, which the project does not hold"
             found.append(fails("lock-not-held", said, f"restore {label} in the library folder"))
@@ -1029,15 +1491,19 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
     for name in pl.needed(piece):
         if name not in lock:
             found.append(
-                moved("lock-incomplete", f"the lock does not name `{name}`, which the piece uses")
+                moved(
+                    "lock-incomplete",
+                    f"the lock does not name {held.said(name)}, which the piece uses",
+                )
             )
     for library in read.values():
+        by = held.said(library.name, library.version)
         for need in library.builds_on:
             if need.name not in lock:
                 found.append(
                     moved(
                         "lock-incomplete",
-                        f"{library.label} builds on `{need.name}`, which the lock does not name",
+                        f"{by} builds on {held.said(need.name)}, which the lock does not name",
                     )
                 )
                 continue
@@ -1049,9 +1515,9 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
                 found.append(
                     moved(
                         "lock-majors",
-                        f"{library.label} builds on `{need.name}` {need.major}, but the lock "
-                        f"names {need.name}@{lock[need.name]}: a piece locks one version of each "
-                        f"library",
+                        f"{by} builds on {held.said(need.name)} {need.major}, but the lock "
+                        f"names {held.said(need.name, lock[need.name])}: a piece locks one "
+                        f"version of each library",
                     )
                 )
     return found
@@ -1088,7 +1554,7 @@ def _not_released(held: Held, piece: pl.Piece, name: str, version: Version) -> F
       piece it asks for attention;
     - a copy of a number the capability does not ship: no release, so on a final piece it
       states a fact, and `copy-not-shipped` keeps asking (DEC-013 point 5)."""
-    label = f"{name}@{version}"
+    label = held.said(name, version)
     final = piece.final
     finding = Finding(
         LOCK_NOT_RELEASED,
@@ -1147,13 +1613,18 @@ def behind_findings(held: Held, piece: pl.Piece) -> list[Finding]:
     upgrade = f"pkit visual upgrade {piece.name}"
     found = []
     for newer in newer_than(held, piece.lock):
-        lead = f"the published piece `{piece.name}` locks {newer.name}@{newer.locked}, behind"
+        lead = (
+            f"the published piece `{piece.name}` locks {held.said(newer.name, newer.locked)}, "
+            f"behind"
+        )
         if newer.within is not None:
-            said = f"{lead} {newer.name}@{newer.within}, a released version of its major"
+            said = f"{lead} {held.said(newer.name, newer.within)}, a released version of its major"
             fix = f"run `{upgrade}`, which proposes the move; {OUTDATED}"
             found.append(Finding(LOCK_BEHIND, FACT, said, file=file, where="lock", fix=fix))
         if newer.later is not None:
-            said = f"{lead} {newer.name}@{newer.later}, a released version of a later major"
+            said = (
+                f"{lead} {held.said(newer.name, newer.later)}, a released version of a later major"
+            )
             fix = (
                 f"a later major is taken on purpose, by naming it: "
                 f"`{upgrade} {newer.name}@{newer.later}`; {OUTDATED}"
@@ -1177,6 +1648,45 @@ def _no_format(piece: pl.Piece) -> Finding:
     )
 
 
+def same_name_findings(piece: pl.Piece) -> list[Finding]:
+    """A failing finding for each two formats the piece names that write files of one name, as
+    `svg-modes` and `svg` do (DEC-018 point 2). An export refuses such a piece."""
+    return [
+        Finding(
+            EXPORTS_SAME_NAME,
+            FAILS,
+            f"`{piece.name}` names both `{one_key}` and `{form}` under `exports`, which write "
+            f"files of one name",
+            file=piece.file(pl.PIECE_FILE),
+            where="exports",
+            fix=f"name one of them; a piece that needs a file of one fixed mode names `{one_key}`, "
+            f"and a second piece serves a page",
+        )
+        for one_key, form in exports.same_names(piece.exports)
+    ]
+
+
+def unpaired_findings(project: pl.Project) -> list[Finding]:
+    """A failing finding for each value axis's mode of no pair a format of switching files
+    reads that parts two combinations the piece names (DEC-018 point 4). No switching file can
+    hold it, and an export refuses such a piece."""
+    piece = project.piece
+    return [
+        Finding(
+            EXPORTS_UNPAIRED,
+            FAILS,
+            f"`{piece.name}` exports as `{form}`, whose switching file holds a value axis's modes "
+            f"by the reader's signals, and reads no pair of `{axis}`'s mode `{mode}`, which "
+            f"its combinations differ in",
+            file=piece.file(pl.PIECE_FILE),
+            where="modes",
+            fix=f"draw `{axis}`'s mode `{mode}` in a piece of its own, or export this piece as "
+            f"`{exports.SWITCHING[form]}`",
+        )
+        for form, axis, mode in exports.unpaired(project)
+    ]
+
+
 def published_findings(
     held: Held,
     piece: pl.Piece,
@@ -1190,7 +1700,9 @@ def published_findings(
     back to published is held to it. A copy made over a stale output asks for attention. A
     copy made with a number or a date let through fails in the library version of the
     component the text did not fit, so it asks for attention in a released one, naming its
-    owner, until a version that fits writes the copy (DEC-016 point 6)."""
+    owner, until a version that fits writes the copy (DEC-016 point 6). A copy made with an
+    element of a switching file let through asks for attention, and names whoever maintains
+    the capability as the fault's owner (DEC-018 point 1)."""
     record = piece.file(pl.EXPORTS_FILE)
     if entry is None:
         said = f"the published piece `{piece.name}` has no current copy of its own"
@@ -1210,11 +1722,11 @@ def published_findings(
             Finding(COPY_UNREADABLE, FAILS, said, file=record, where=current_copy.FIELD, fix=fix)
         )
     else:
-        fix = _made_again(piece, number, lock)
+        fix = _made_again(held, piece, number, lock)
         kept = current_copy.written_fingerprint(entry, versions)
         fonts = pl.recorded_fonts(piece.root, piece.location, kept)
         sources = pl.findings_key_sources(piece.root, held, piece, piece.lock, fonts)
-        changes = fingerprint.verify(kept, "export", **sources)
+        changes = fingerprint.verify(kept, "export", said=held.said, **sources)
         if changes:
             said = (
                 f"the current copy of `{piece.name}`, which version {number} wrote, is stale: "
@@ -1238,6 +1750,23 @@ def published_findings(
                 where=current_copy.FIELD,
                 fix=f"run {pl.produce_command(piece.name, output)}, then {fix}",
                 who=AUTHOR,
+            )
+        )
+    for each in current_copy.written_differing(entry, versions):
+        said = (
+            f"the current copy of `{piece.name}`, which version {number} wrote, was made with "
+            f"{current_copy.differing_said(each)} let through, which paints that combination "
+            f"otherwise than the SVG renderer's file of it"
+        )
+        found.append(
+            Finding(
+                COPY_DIFFERING,
+                ATTENTION,
+                said,
+                file=record,
+                where=current_copy.FIELD,
+                fix=f"once a release of the capability draws it alike, {fix}",
+                who=CAPABILITY,
             )
         )
     for each in current_copy.written_let_through(entry, versions):
@@ -1266,21 +1795,22 @@ def _export(piece: pl.Piece) -> str:
     return f"run `pkit visual export {piece.name}`, which makes the copy again"
 
 
-def _made_again(piece: pl.Piece, number: int, lock: Mapping[str, str]) -> str:
+def _made_again(held: Held, piece: pl.Piece, number: int, lock: Mapping[str, str]) -> str:
     """What makes again the current copy the version `number` wrote under `lock`. Where the
     piece's lock differs from it, an export refuses, so this names both ways past that
     refusal (DEC-017 point 5)."""
     if piece.lock == lock:
         return _export(piece)
     return (
-        f"{_write_back(number, lock)}, and {_export(piece)}; or run `pkit visual upgrade "
+        f"{_write_back(held, number, lock)}, and {_export(piece)}; or run `pkit visual upgrade "
         f"{piece.name}` to propose a move of the lock"
     )
 
 
-def _write_back(number: int, lock: Mapping[str, str]) -> str:
-    """What puts back `lock`, the one the version `number` was made under."""
-    named = ", ".join(f"{library}@{version}" for library, version in sorted(lock.items()))
+def _write_back(held: Held, number: int, lock: Mapping[str, str]) -> str:
+    """What puts back `lock`, the one the version `number` was made under, each version it
+    names by its place too, where `held` holds it."""
+    named = held.lock_said(lock)
     return f"write back the lock of version {number}, {named}, which is no move of it"
 
 
@@ -1336,7 +1866,7 @@ def standing_findings(piece: pl.Piece, entry: Mapping[str, Any]) -> list[Finding
 # --- what a final piece owes of the version handed out ------------------------------------------
 
 
-def handed_out_findings(piece: pl.Piece) -> list[Finding]:
+def handed_out_findings(held: Held, piece: pl.Piece) -> list[Finding]:
     """What a final piece owes of the version handed out, read from its record of exports and
     its files, whatever its lock shows (DEC-006 point 8, DEC-017 points 4 and 6). A record that
     cannot be read names no version to hold it to, and `state: final` with none has no version
@@ -1374,7 +1904,7 @@ def handed_out_findings(piece: pl.Piece) -> list[Finding]:
         found.append(unreadable(f"{record} gives no lock of version {number}, handed out: {exc}"))
     else:
         if piece.lock != lock:
-            found.append(_other_lock(piece, number, lock))
+            found.append(_other_lock(held, piece, number, lock))
     files = kept.get("files")
     if not isinstance(files, Mapping) or not files:
         return [*found, unreadable(f"{record} names no file of version {number}, handed out")]
@@ -1426,7 +1956,7 @@ def _other_state(piece: pl.Piece, number: int) -> Finding:
     )
 
 
-def _other_lock(piece: pl.Piece, number: int, lock: Mapping[str, str]) -> Finding:
+def _other_lock(held: Held, piece: pl.Piece, number: int, lock: Mapping[str, str]) -> Finding:
     """The finding on a version handed out with another lock than `lock`, the one it was made
     under (DEC-017 point 6)."""
     return Finding(
@@ -1435,7 +1965,7 @@ def _other_lock(piece: pl.Piece, number: int, lock: Mapping[str, str]) -> Findin
         f"the lock of `{piece.name}` is not the one version {number}, handed out, was made under",
         file=piece.file(pl.PIECE_FILE),
         where="lock",
-        fix=_write_back(number, lock),
+        fix=_write_back(held, number, lock),
     )
 
 
@@ -1459,20 +1989,21 @@ def _handed_out_files(piece: pl.Piece, number: int, files: Mapping[str, Any]) ->
 # --- content ------------------------------------------------------------------------------------
 
 
-def id_findings(piece: pl.Piece) -> list[Finding]:
+def id_findings(piece: pl.Piece, held: Held | None = None) -> list[Finding]:
     """The ids of a piece's content (DEC-002 point 4): each of the id shape, unique in its
     list, and the same in every language. A translation may order a list's items its own
     way, so each list's ids are compared as a set with those of the source language. A list
-    of runs holds runs, not items, so it is skipped: the components the piece's lock names
-    say which lists hold runs, read before the lock is checked (DEC-012 point 1)."""
+    of runs holds runs, not items, and a list of paths texts, so each is skipped: the
+    components the piece's lock names say which lists hold runs or paths, read before the
+    lock is checked (DEC-012 point 1, DEC-056 point 1)."""
     found: list[Finding] = []
     lists: dict[str, dict[str, list[Any]]] = {}
-    locked = _Locked(piece)
+    locked = _Locked(piece, held=held)
     for language, content in piece.contents.items():
         file = piece.file(pl.content_file(language))
         reader = _Fields(locked, file, [])
         reader.placed(piece.top, content, "")
-        for path, items in _lists(content, "", reader.runs):
+        for path, items in _lists(content, "", reader.runs | reader.path_lists):
             ids = [item.get("id") for item in items if isinstance(item, Mapping) and "id" in item]
             lists.setdefault(path, {})[language] = ids
             for item in ids:
@@ -1524,6 +2055,25 @@ def id_findings(piece: pl.Piece) -> list[Finding]:
     return found
 
 
+def brief_findings(piece: pl.Piece, held: Held | None = None) -> list[Finding]:
+    """What the piece's brief names that its content lacks (DEC-029 point 5), its pages
+    found through its top's declaration, read as the check of ids reads a component, before
+    the lock is checked (`briefs.findings`)."""
+    return briefs.findings(piece, top_of(piece, held=held))
+
+
+def top_of(
+    piece: pl.Piece, lock: Mapping[str, str] | None = None, held: Held | None = None
+) -> Mapping[str, Any] | None:
+    """The data of the piece's top component, read as the check of ids reads a component,
+    under `lock`, or under the piece's own lock where it is None; None where it cannot be
+    read. `held` is the versions the location holds, read where it is None."""
+    try:
+        return _Locked(piece, lock, held).component(piece.top)
+    except KeyError:
+        return None
+
+
 def _shown(ids: set[str]) -> str:
     return ", ".join(f"`{item}`" for item in sorted(ids))
 
@@ -1532,9 +2082,9 @@ def _lists(
     value: Any, path: str, runs: Collection[str] = (), at: str = ""
 ) -> Iterator[tuple[str, list[Any]]]:
     """Each list of a content value, by a path of keys and places that is the same in
-    every language. A list of runs, which `runs` names by its key path as the check of the
-    content writes it (`at`, an item by its id where it has one), is no list of items, and
-    is skipped (DEC-012 point 1)."""
+    every language. A list of runs or of paths, which `runs` names by its key path as the
+    check of the content writes it (`at`, an item by its id where it has one), is no list of
+    items, and is skipped (DEC-012 point 1, DEC-056 point 1)."""
     if isinstance(value, Mapping):
         for key, item in value.items():
             yield from _lists(item, _join(path, str(key)), runs, _join(at, str(key)))
@@ -1554,11 +2104,23 @@ class _Locked:
     """The components a piece's lock names, and its own, read before its lock is checked:
     what the check of ids needs to know which lists of the content hold runs. A component
     that a use, the lock or its file does not lead to, or that cannot be read as a
-    mapping, is none, and the lock's check and the scene report why."""
+    mapping, is none, and the lock's check and the scene report why. `lock` stands in for
+    the piece's own, where given."""
 
-    def __init__(self, piece: pl.Piece) -> None:
+    def __init__(
+        self, piece: pl.Piece, lock: Mapping[str, str] | None = None, held: Held | None = None
+    ) -> None:
         self.piece = piece
+        self.lock = piece.lock if lock is None else lock
         self.read: dict[str, Mapping[str, Any] | None] = {}
+        self._held = held
+
+    @property
+    def held(self) -> Held:
+        """The versions the piece's location holds, read once a library's component is."""
+        if self._held is None:
+            self._held = Held(self.piece.root, self.piece.location)
+        return self._held
 
     def component(self, use: str) -> Mapping[str, Any]:
         if use not in self.read:
@@ -1578,10 +2140,12 @@ class _Locked:
             path = piece.folder / pl.COMPONENTS / f"{name}.yaml"
         else:
             try:
-                version = Version.parse(piece.lock.get(library))
+                version = Version.parse(self.lock.get(library))
             except ValueError:
                 return None
-            folder = piece.root / piece.location / FOLDER / library / str(version)
+            folder = self.held.folders.get(library, {}).get(version)
+            if folder is None:
+                return None
             path = folder / pl.COMPONENTS / f"{name}.yaml"
         if not path.is_file():
             return None
@@ -1599,11 +2163,14 @@ def content_findings(project: pl.Project) -> list[Finding]:
     its top or one its top does not declare (DEC-010 point 5), a run of a field of runs
     that is not of a run's shape or names a style its field does not declare, and a list
     in a field of text that takes no runs (DEC-012 point 8); the nearest known key, word
-    or layout named."""
+    or layout named. Each path a field of paths gives is judged against the files of the
+    repository, listed once for the piece, on every run (`paths`, DEC-056 point 5)."""
     found: list[Finding] = []
     piece = project.piece
+    repository = Repository(piece.root, f"{piece.location}/{pl.PIECES}")
     for language, content in piece.contents.items():
-        reader = _Fields(project.env, piece.file(pl.content_file(language)), found)
+        file = piece.file(pl.content_file(language))
+        reader = _Fields(project.env, file, found, repository)
         reader.placed(piece.top, content, "")
     return _clashes_once(found)
 
@@ -1659,13 +2226,28 @@ class _Fields:
     `maxItems`, `enum`, `const`, a local `$ref`), a key no property names refused. A field
     marked `x-pkit-runs` takes text, against its schema, or a list of runs, each against
     the words of its run styles (DEC-012 point 7). `runs` keeps the key path of each list
-    of runs it read."""
+    of runs it read.
 
-    def __init__(self, env: _Components, file: str, found: list[Finding]) -> None:
+    A component's own field, or a page's slot, marked `x-pkit-paths` is read against its
+    schema, and each path it gives is judged by `repository`, where one is given: its
+    form, the file version control lists, and no file a piece handed out (`paths`, DEC-056
+    points 2 and 5). The mark is read on the field the content writes, in the schema it is
+    checked against, never below it. `path_lists` keeps the key path of each list of paths
+    it read, which holds no items."""
+
+    def __init__(
+        self,
+        env: _Components,
+        file: str,
+        found: list[Finding],
+        repository: Repository | None = None,
+    ) -> None:
         self.env = env
         self.file = file
         self.found = found
+        self.repository = repository
         self.runs: set[str] = set()
+        self.path_lists: set[str] = set()
 
     def _fail(self, code: str, path: str, message: str) -> None:
         self.found.append(Finding(code, FAILS, message, file=self.file, where=path))
@@ -1720,7 +2302,15 @@ class _Fields:
         forms = page_forms(component) if isinstance(component.get("layouts"), Mapping) else None
         unread = frozenset(name for name in claimed if name in value)
         self._object(
-            fields, value, path, fields, repeats, keys_checked=True, forms=forms, unread=unread
+            fields,
+            value,
+            path,
+            fields,
+            repeats,
+            keys_checked=True,
+            forms=forms,
+            unread=unread,
+            own_fields=True,
         )
         if forms is None:
             return
@@ -1821,7 +2411,7 @@ class _Fields:
                 lists = decl.get("lists") if isinstance(decl, Mapping) else None
                 drawing = {"parts": parts, "lists": lists}
                 repeats = self._repeats(drawing, (use,)) if isinstance(parts, Mapping) else {}
-                self._object(schema, page, at, schema, repeats, keys_checked=True)
+                self._object(schema, page, at, schema, repeats, keys_checked=True, own_fields=True)
 
     def _component_field(self, value: Any, path: str, list_at: str) -> None:
         """A list's component field (DEC-010 point 1): a mapping that names a component by
@@ -1922,6 +2512,7 @@ class _Fields:
         keys_checked: bool = False,
         forms: PageForms | None = None,
         unread: frozenset[str] = frozenset(),
+        own_fields: bool = False,
     ) -> None:
         """`value` against the object `schema`. A field `forms` marks as holding pages is
         checked as a list here, and its pages by `_pages`. Each item of a list that
@@ -1929,7 +2520,9 @@ class _Fields:
         the one its list's component field names, else the list's default (DEC-010 point
         1); a tie's ends also by `_tie`, from `value`, the mapping that holds its list. A
         list's component field is read by `_component_field`. A key of `unread` is read by
-        neither the component nor the list, so it is judged at the lock alone."""
+        neither the component nor the list, so it is judged at the lock alone. Where
+        `schema` holds a component's own fields, or a page's slots (`own_fields`), each
+        field marked as holding paths gives its paths to `_paths`."""
         properties = schema.get("properties") or {}
         repeats = repeats or {}
         component_fields = {
@@ -1967,6 +2560,8 @@ class _Fields:
                 self.placed(item["use"], item, at)
             else:
                 self._value(properties[key], item, at, root)
+                if own_fields and str(key) in layout.paths_of({key: properties[key]}):
+                    self._paths(item, at)
 
     def _tie(
         self,
@@ -2209,6 +2804,28 @@ class _Fields:
                     f"`{run['style']}` is no run style of the field ({', '.join(words)}){hint}",
                 )
 
+    def _paths(self, value: Any, path: str) -> None:
+        """The paths a field of paths at `path` gives, each judged where the content writes
+        it (DEC-056 points 2 and 5): a path, at the field; a list of paths, each at its place
+        among them, from 1, an entry that is no text left to the field's schema. A list of
+        paths is kept in `path_lists`, so no rule of ids reaches it."""
+        if isinstance(value, list):
+            self.path_lists.add(path)
+            given = [(f"{path}#{place}", each) for place, each in enumerate(value, start=1)]
+        else:
+            given = [(path, value)]
+        if self.repository is None:
+            return
+        for at, text in given:
+            if not isinstance(text, str):
+                continue
+            judged = self.repository.judge(text)
+            if judged is not None:
+                code, why, fix = judged
+                self.found.append(
+                    Finding(code, FAILS, f"`{text}` {why}", file=self.file, where=at, fix=fix)
+                )
+
 
 def _join(path: str, key: str) -> str:
     return f"{path}.{key}" if path else key
@@ -2297,7 +2914,13 @@ def _stored(entry: Mapping[str, Any]) -> Finding:
         fix=str(entry.get("fix", "")),
         library=str(entry.get("library", "")),
         who=str(entry.get("who", "")),
+        lies_over_in=str(entry.get(LIES_OVER_IN, "")),
     )
+
+
+#: The field of a findings record's entry that names the version holding an overlap's word
+#: (`Finding.lies_over_in`, DEC-066 point 2).
+LIES_OVER_IN = "lies-over-in"
 
 
 def record_entry(finding: Finding) -> dict[str, Any]:
@@ -2313,15 +2936,18 @@ def record_entry(finding: Finding) -> dict[str, Any]:
     for name in ("fix", "library", "who"):
         if getattr(finding, name):
             entry[name] = getattr(finding, name)
+    if finding.lies_over_in:
+        entry[LIES_OVER_IN] = finding.lies_over_in
     return entry
 
 
-def rooted(finding: Finding, piece: pl.Piece) -> Finding:
+def rooted(finding: Finding, piece: pl.Piece, held: Held) -> Finding:
     """A scene finding with its file relative to the project root: from a library
-    version's folder where it lies in one, else from the piece's folder."""
+    version's folder where it lies in one, at its place in the location `held`, else from
+    the piece's folder."""
     name, _, version = finding.library.partition("@")
     if version:
-        base = f"{piece.location}/{FOLDER}/{name}/{version}"
+        base = held.where(name, version)
         file = f"{base}/{finding.file}" if finding.file else base
     else:
         file = piece.file(finding.file)
@@ -2350,53 +2976,309 @@ def computed(project: pl.Project) -> list[Finding]:
     return scene_findings(project, results)
 
 
+#: The checks the engine makes as it computes a scene, each finding the engine's own, such as
+#: a text that overflows or a component that gets less than it asks for (DEC-005 point 14).
+ENGINE = SceneCheck("what the engine finds as it computes a scene")
+
+#: The fact of content a piece draws at one key over the size axes and not at another
+#: (DEC-021 points 5 and 7).
+SIZE_HIDDEN = "size-hidden"
+
+#: The check of content a size hides, with its reach, since the reviewer reads its silence
+#: (DEC-021 point 5, DEC-063 point 1).
+CONTENT_HIDDEN = SceneCheck(
+    "content a size hides",
+    frozenset({SIZES}),
+    id="content-a-size-hides",
+    labels=(SIZE_HIDDEN,),
+    reach=Reach(
+        measures=(
+            "each value of the content, by the key path a part's source names, that the "
+            "scenes of a language draw at one key over the size axes and not at another, "
+            "stated at each key that does not draw it, the content below it named with it "
+            "(DEC-021 point 5)",
+        ),
+        leaves_out=(
+            "content no key over the size axes of its language draws (DEC-063 point 1)",
+            "a part a component draws from no value of the content, such as its own text, a "
+            "fact of an export or a brand's picture (DEC-063 point 1)",
+        ),
+    ),
+)
+
+#: The check of contrast as drawn, a check of colour, with its reach, since the reviewer
+#: reads its silence (DEC-004 point 8, DEC-012 point 3, DEC-036 points 3 and 8, DEC-063 point
+#: 1). Its findings each name the combination they hold for, but one on a sign that paints
+#: nothing, which holds for every combination.
+CONTRAST = SceneCheck(
+    "contrast as drawn",
+    colour=True,
+    id="contrast-as-drawn",
+    labels=(CONTRAST_DRAWN,),
+    reach=Reach(
+        measures=(
+            "each run of a text a page draws, in the run's own paint, black where it has "
+            "none, at WCAG's level for the run's size and weight, against the fills under the "
+            "middle of each span of the run, in each combination its scene serves "
+            "(DEC-004 point 8, DEC-012 point 3)",
+            "each sign a page draws, against the fills under its middle, at WCAG's level for "
+            "other marks: a sign part, which holds where its fill or its stroke reaches that "
+            "level, and fails where it paints neither; and a run's sign, in the run's paint, "
+            "with its span where the same fills lie under both (DEC-036 point 8)",
+            "as the fills under a point, each box, ellipse or path with a fill drawn before the "
+            "text or the sign that holds the point, a path holding it where its outline fills "
+            "it by its fill rule, a translucent one laid over the one under it, and a run's "
+            "ground over them (DEC-004 point 8, DEC-036 point 3)",
+        ),
+        leaves_out=(
+            "a span or a sign over a picture, where no box, ellipse or path with a fill is "
+            "drawn over the picture under its middle, and whose run draws no ground, which a "
+            "reviewer judges (DEC-004 point 8)",
+            "a span or a sign over nothing, under whose middle no box, ellipse or path with a "
+            "fill is drawn, and whose run draws no ground (DEC-063 point 1)",
+            "a span or a sign painted with a colour role the brand lacks, or over a fill "
+            "painted with one, which `unknown-colour` reports (DEC-063 point 1)",
+            "a combination in which a run's paint, or every paint of a sign, has no colour, "
+            "so it draws nothing there (DEC-063 point 1)",
+            "a combination in which none of the fills under the middle of a span or a sign "
+            "that have a colour there is opaque, of the nine boxes, ellipses and paths with a "
+            "fill drawn last before it under that middle, and the run's ground "
+            "(DEC-063 point 1)",
+            "the fills under a span or a sign elsewhere than under its middle (DEC-063 point 1)",
+            "a text with no line, and a path with no outline, neither of which draws "
+            "anything (DEC-063 point 1)",
+        ),
+    ),
+)
+
+#: The checks that run on each scene alone, beside the engine's and the two above.
+UNKNOWN_COLOUR = SceneCheck("a paint with a colour role the brand lacks")
+LOSSES = SceneCheck("what a renderer that draws the piece loses of it, unaccepted")
+STATUSES = SceneCheck("components the piece uses that are experimental or deprecated")
+NO_GROUND = SceneCheck("a page of a switching file with no ground of its own", colour=True)
+
+#: The checks that read a piece's scenes together: a top as wide at a size as at the default,
+#: which compares sizes, and what the piece states of the forms its brand's chain draws its
+#: tops in, which holds in every language and at every key.
+SIZE_WIDTHS = SceneCheck("a top as wide at a size as at the default", frozenset({SIZES}))
+BRAND_FORMS = SceneCheck("the forms the brand's chain draws the piece's tops in")
+
+#: Every scene check, in the order a scene's findings are found: the report of the viewing
+#: step names each that states a reach, and reads from each the axes it compares across
+#: (DEC-062 points 1 and 2, DEC-063 point 1).
+SCENE_CHECKS = (
+    ENGINE,
+    CONTENT_HIDDEN,
+    CONTRAST,
+    UNKNOWN_COLOUR,
+    LOSSES,
+    STATUSES,
+    NO_GROUND,
+    boxes.NEAR_ALIGNMENT_CHECK,
+    boxes.BOX_OVERLAP_CHECK,
+    letters.LETTERS_CHECK,
+    paragraph_ends.CHECK,
+    text_size.CHECK,
+    SIZE_WIDTHS,
+    BRAND_FORMS,
+    signs.LEFT_TO_COLOUR,
+    signs.ONE_SIGN,
+)
+
+
 def scene_findings(
     project: pl.Project, results: Sequence[tuple[str, SceneResult]]
 ) -> list[Finding]:
-    """What computing a piece's scenes found, each finding once, in a fixed order; files
-    relative to the piece's folder, or to a library version's folder where the finding
-    lies in one (the findings record keeps them so).
+    """What computing a piece's scenes found, as the findings record keeps it: each finding
+    of every scene check, scene by scene (`found_in`), merged as a render merges them
+    (`merged`)."""
+    return merged(results, found_in(project, results))
+
+
+def found_in(
+    project: pl.Project,
+    results: Sequence[tuple[str, SceneResult]],
+    stops: dict[tuple[str, str], str] | None = None,
+) -> list[Found]:
+    """Each finding of every scene check, as the check gives it in each scene, before the
+    render's merges (DEC-062 point 1, DEC-063 point 1): files relative to the piece's folder,
+    or to a library version's folder where the finding lies in one, as the findings record
+    keeps them.
 
     Each scene is computed at one key over the size axes, and contrast is measured on it in
-    each combination it serves. A finding the scenes of every key find alike is reported
-    once, as it reads. Any other is reported for each key whose scenes find it, its message
-    opening with that key, so a finding takes no field for its size. Content a scene draws
-    at one key and not at another is stated at the key that hides it (`_hidden`). A finding
-    in what a field of the top draws, read alike on several pages, is reported once, naming
-    its pages (`_once_on_pages`). A size at which the top is as wide as at the default asks
-    for attention (`_widths`)."""
-    piece = project.piece
-    document = project.values()
+    each combination it serves, each step of an order it paints in its value there, which
+    comes with the scene (`_steps_of`, DEC-032 point 5). Content a scene draws at one key and
+    not at another is stated at the key that hides it (`_hidden`). The checks of boxes read
+    each scene's siblings, edges that nearly line up by the brand's smallest step of space at
+    its key, and boxes that overlap (`_of_boxes`, DEC-046 point 3). A size at which the top is
+    as wide as at the default asks for attention (`_widths`). What the piece states of the
+    forms its brand's chain draws its tops in holds at every key (`_brand_forms`). The checks
+    of signs read every scene: a concept left to its colour, in each scene that draws it so,
+    and concepts of one sign, in each language (`signs`, DEC-036 point 8).
+
+    Where `stops` is given, an error the checks' code raises on a scene is kept there, by the
+    scene's language and key over the size axes, with what it said, and the scene gives no
+    finding; one the checks that read the scenes together raise is kept for every scene.
+    With no `stops`, it is raised, as on a render."""
     colours = {
         path: token["values"]
-        for path, token in document["tokens"].items()
+        for path, token in project.values()["tokens"].items()
         if token["type"] == "color"
-    }
-    by_size: dict[str, dict[tuple[str, str, str, str, str], Finding]] = {
-        size: {} for size in dict.fromkeys(result.scene.size_key for _, result in results)
     }
     scenes = [(language, result, result.scene.to_dict()) for language, result in results]
     shown = {
         (language, result.scene.size_key): _content_shown(scene)
         for language, result, scene in scenes
     }
+    steps: dict[str, boxes.Step | None] = {}
+    faces = Faces(project.env.font_file)
+    found: list[Found] = []
     for language, result, scene in scenes:
-        size = result.scene.size_key
-        served = [key for key in project.keys if project.size_key(key) == size]
-        content = pl.content_file(language)
-        found = [_placed(finding, content, project) for finding in result.findings]
-        found.extend(_hidden(language, size, shown))
-        found.extend(drawn_contrast(scene, colours, served))
-        found.extend(_unknown_colours(scene, colours))
-        for renderer in renderers(piece):
-            declared = seam.declaration(renderer, seam.RENDERER)
-            for loss in losses(scene, declared):
-                if not accepted(loss, piece.accepted_losses):
-                    found.append(loss_finding(loss))
-        found.extend(_statuses(scene, project.env))
-        for finding in _once_on_pages(found, result.shared):
+        try:
+            found.extend(_in_scene(project, language, result, scene, colours, shown, steps, faces))
+        except Exception as exc:
+            if stops is None:
+                raise
+            stops[language, result.scene.size_key] = _error_said(exc)
+    try:
+        found.extend(_over_scenes(project, scenes))
+    except Exception as exc:
+        if stops is None:
+            raise
+        for language, result, _ in scenes:
+            stops.setdefault((language, result.scene.size_key), _error_said(exc))
+    return found
+
+
+def _error_said(error: Exception) -> str:
+    """An error the checks' code raised, in words: its kind, and what it said."""
+    return f"{type(error).__name__}: {error}" if str(error) else type(error).__name__
+
+
+def _in_scene(
+    project: pl.Project,
+    language: str,
+    result: SceneResult,
+    scene: Mapping[str, Any],
+    colours: Mapping[str, Mapping[str, Any]],
+    shown: Mapping[tuple[str, str], set[str]],
+    steps: dict[str, boxes.Step | None],
+    faces: Faces,
+) -> list[Found]:
+    """What the checks that run on each scene alone find in one scene, in a fixed order: the
+    engine's own findings, content the scene's size hides, contrast as drawn, colour roles the
+    brand lacks, the renderers' unaccepted losses, components' statuses, pages with no ground
+    of their own, the checks of boxes, letters that touch across a text's lines, each letter
+    read from `faces`, paragraphs that a line feed ends on a word kept off a line's end, and
+    texts smaller than their medium allows, which the check gives each with the scene it
+    holds for (`text_size.found`)."""
+    piece = project.piece
+    size = result.scene.size_key
+    served = [key for key in project.keys if project.size_key(key) == size]
+    content = pl.content_file(language)
+    drawn = {**colours, **_steps_of(scene, colours, served)}
+    if size not in steps:
+        steps[size] = _space_step(project, size)
+    checked: list[tuple[SceneCheck, Finding]] = [
+        *((ENGINE, _placed(finding, content, project)) for finding in result.findings),
+        *((CONTENT_HIDDEN, finding) for finding in _hidden(language, size, shown)),
+        *((CONTRAST, finding) for finding in drawn_contrast(scene, drawn, served)),
+        *((UNKNOWN_COLOUR, finding) for finding in _unknown_colours(scene, drawn)),
+        *((LOSSES, loss_finding(loss)) for loss in _unaccepted(piece, scene)),
+        *((STATUSES, finding) for finding in _statuses(scene, project.env)),
+        *((NO_GROUND, finding) for finding in _no_ground(piece, scene, drawn, served)),
+        *_of_boxes(scene, steps[size]),
+        *_of_letters(project, scene, size, faces),
+        *_of_paragraph_ends(project, scene, result),
+    ]
+    pages = [str(page) for page in scene.get("pages", [])]
+    return [
+        *(_found(check, finding, language, size, pages) for check, finding in checked),
+        *text_size.found(project, language, result, scene, ENGINE),
+    ]
+
+
+def _over_scenes(
+    project: pl.Project, scenes: Sequence[tuple[str, SceneResult, Mapping[str, Any]]]
+) -> list[Found]:
+    """What the checks that read a piece's scenes together find: a top as wide at a size as
+    at the default, at that size in every language; the forms the brand's chain draws its
+    tops in, in every language and at every key; a concept left to its colour, in each scene
+    that draws it so; and concepts of one sign, at every key of each language."""
+    found = [
+        Found(finding, SIZE_WIDTHS, None, size)
+        for size, finding in _widths(project, [(language, r) for language, r, _ in scenes])
+    ]
+    found.extend(Found(finding, BRAND_FORMS, None, None) for finding in _brand_forms(project))
+    for language, result, scene in scenes:
+        pages = [str(page) for page in scene.get("pages", [])]
+        found.extend(
+            _found(signs.LEFT_TO_COLOUR, _placed(finding, "", project), language, size, pages)
+            for size in (result.scene.size_key,)
+            for finding in signs.left_to_colour(result.shown)
+        )
+    languages = {pl.content_file(language): language for language, _, _ in scenes}
+    shown = [(pl.content_file(language), result.shown) for language, result, _ in scenes]
+    found.extend(
+        Found(_placed(finding, "", project), signs.ONE_SIGN, languages[content], None)
+        for content, finding in signs.one_sign(shown)
+    )
+    return found
+
+
+def _found(
+    check: SceneCheck, finding: Finding, language: str, size: str, pages: Sequence[str]
+) -> Found:
+    """`finding` as `check` gives it in the scene of `language` at the key over the size axes
+    `size`, whose pages are `pages`: on the page its place lies on, where it lies on one, its
+    place its trace id where the check keeps one, else where it points; with each combination
+    it names, where its check is one of colour."""
+    place = str(finding.extra.get("place") or finding.where)
+    page = next((each for each in pages if place == each or _below_trace(place, each)), None)
+    combinations = tuple(str(key) for key in finding.extra.get("combinations", ()))
+    return Found(finding, check, language, size, combinations, page)
+
+
+#: The checks whose findings the render merges over the piece's scenes, apart from those of
+#: each scene alone: in this order, after them.
+_OVER_SCENES = (SIZE_WIDTHS, BRAND_FORMS, signs.LEFT_TO_COLOUR, signs.ONE_SIGN)
+
+
+def merged(results: Sequence[tuple[str, SceneResult]], found: Sequence[Found]) -> list[Finding]:
+    """The render's merges of the findings `found` gives scene by scene, over the scenes of
+    `results`, each finding once, in a fixed order (DEC-062 point 1).
+
+    A finding in what a field of the top draws, read alike on several pages of a scene, is
+    reported once, naming its pages (`_once_on_pages`). One that the scenes of every key over
+    the size axes find alike is reported once, as it reads, in whichever language finds it.
+    Any other is reported for each key whose scenes find it, its message opening with that
+    key, so a finding takes no field for its size. A finding its check gives for every
+    language at one key is read as found there; one it gives for every key, once, as it
+    reads. A concept left to its colour is reported once for each version of what draws it
+    (`signs.once_for_each_version`). What the checks that read the scenes together find is
+    reported as they give it."""
+    shared = {(language, result.scene.size_key): result.shared for language, result in results}
+    by_size: dict[str, dict[tuple[str, str, str, str, str], Finding]] = {
+        size: {} for size in dict.fromkeys(result.scene.size_key for _, result in results)
+    }
+    in_scene: dict[tuple[str, str], list[Finding]] = {}
+    over: dict[SceneCheck, list[Finding]] = {check: [] for check in _OVER_SCENES}
+    everywhere: list[Finding] = []
+    for each in found:
+        if each.check in over:
+            over[each.check].append(each.finding)
+        elif each.size is None:
+            everywhere.append(each.finding)
+        elif each.language is None:
+            by_size[each.size].setdefault(_mark(each.finding), each.finding)
+        else:
+            in_scene.setdefault((each.language, each.size), []).append(each.finding)
+    for (language, size), scene_found in in_scene.items():
+        for finding in _once_on_pages(scene_found, shared[language, size]):
             by_size[size].setdefault(_mark(finding), finding)
     unique: dict[tuple[str, str, str, str, str], Finding] = {}
+    for finding in everywhere:
+        unique.setdefault(_mark(finding), finding)
     for size, found_at in by_size.items():
         for mark, finding in found_at.items():
             if all(mark in other for other in by_size.values()):
@@ -2404,9 +3286,151 @@ def scene_findings(
             else:
                 sized = dataclasses.replace(finding, message=f"`{size}`: {finding.message}")
                 unique.setdefault(_mark(sized), sized)
-    for finding in _widths(project, results):
+    for finding in [
+        *over[SIZE_WIDTHS],
+        *over[BRAND_FORMS],
+        *signs.once_for_each_version(over[signs.LEFT_TO_COLOUR]),
+        *over[signs.ONE_SIGN],
+    ]:
         unique.setdefault(_mark(finding), finding)
     return sorted(unique.values(), key=lambda f: (f.file, f.where, f.code, f.message))
+
+
+def _steps_of(
+    scene: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]], keys: Sequence[str]
+) -> dict[str, dict[str, Any]]:
+    """The value of each step of an order `scene` paints, by its name, in each combination
+    `keys` names, spread from that combination's own ends, whose values `colours` gives by
+    key (DEC-032 point 5). Each step holds every key, as each role does: None in one where
+    one of its ends has no colour (`colour_steps.values_at`)."""
+    found: dict[str, dict[str, Any]] = {}
+    for key in keys:
+        at = {role: by_key.get(key) for role, by_key in colours.items()}
+        for name, value in colour_steps.values_at(scene, at).items():
+            found.setdefault(name, dict.fromkeys(keys))[key] = value
+    return found
+
+
+def _of_boxes(
+    scene: Mapping[str, Any], step: boxes.Step | None
+) -> list[tuple[SceneCheck, Finding]]:
+    """What the checks of boxes find among the siblings of `scene`, each with its check, at
+    the piece's own file, as it names no component (DEC-046 point 3): edges that nearly line
+    up by `step`, the brand's smallest step of space at the scene's key, or the fact that
+    nothing can be near at that key, and boxes that overlap."""
+    found = [
+        *((boxes.NEAR_ALIGNMENT_CHECK, finding) for finding in boxes.near_alignment(scene, step)),
+        *((boxes.BOX_OVERLAP_CHECK, finding) for finding in boxes.overlaps(scene)),
+    ]
+    return [(check, dataclasses.replace(finding, file=pl.PIECE_FILE)) for check, finding in found]
+
+
+def _space_step(project: pl.Project, size: str) -> boxes.Step | None:
+    """The brand's smallest step of space at the key over the size axes `size`, every value
+    axis at its default, as the scene at that key reads each role (`boxes.smallest_step`): of
+    the shared steps of space the brand gives a value."""
+    env, scope = project.env.at(size), project.brand.scope
+    values = {}
+    for path in scope.roles:
+        if boxes.STEP.fullmatch(path) and not scope.owner.get(path):
+            try:
+                values[path] = env.role(path)
+            except KeyError:
+                continue
+    return boxes.smallest_step(values)
+
+
+def _of_letters(
+    project: pl.Project, scene: Mapping[str, Any], size: str, faces: Faces
+) -> list[tuple[SceneCheck, Finding]]:
+    """What the check of letters across lines finds in `scene`, at the key over the size axes
+    `size`, each finding at the piece's own file, as it names no version: the step comes from
+    the brand under the piece's lock, and the letters from its content (DEC-053 point 2)."""
+    found = letters.letters_touch(scene, faces, lambda text: _step_given(project, size, text))
+    return [
+        (letters.LETTERS_CHECK, dataclasses.replace(finding, file=pl.PIECE_FILE))
+        for finding in found
+    ]
+
+
+def _of_paragraph_ends(
+    project: pl.Project, scene: Mapping[str, Any], result: SceneResult
+) -> list[tuple[SceneCheck, Finding]]:
+    """What the check of a paragraph that ends on a word kept off a line's end finds in
+    `scene`, reading no paragraph that a line feed the engine added ends (`result.added`):
+    each finding where the text is written, a library version's naming its owner (DEC-075
+    point 2)."""
+    found = paragraph_ends.kept_word_ends(
+        scene, result.added, lambda version: _owner_of(project.held, version)
+    )
+    return [(paragraph_ends.CHECK, finding) for finding in found]
+
+
+def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> letters.Given:
+    """Where the brand gives the step `text`'s lines take at the key `size`, every value axis
+    at its default (DEC-053, Context): the role the scene names as its line height's source,
+    the file and the field that give its number, and who owns that version; and the version
+    that holds the word, where it counts (point 4). The word counts where each role whose
+    line height is the step carries it on its token, and that token and the number its line
+    height takes lie in one version's file."""
+    brand, env = project.brand, project.env.at(size)
+    combination = keys.parse_key(size, brand.axes)
+    step = float(text.get("line-height", 0))
+    role = str((text.get("sources") or {}).get("line-height", "")).removeprefix("role:")
+    styles = {
+        str(run["style"])
+        for paragraph in text.get("paragraphs") or []
+        for run in paragraph
+        if run.get("style")
+    }
+    giving = [style for style in sorted(styles) if _line_height(env, style) == step] or [role]
+    found = {style: brand.step_of(style, combination) for style in {role, *giving}}
+    size_of = _font_size(env, role)
+    primary = found[role]
+    if primary is None:
+        who = f"the owner of the brand {project.said(brand.name)}"
+        return letters.Given(role, step, size_of, "", "", "", who)
+    word = ""
+    each = [found[style] for style in giving]
+    if all(given is not None and given.word for given in each):
+        versions = {v for given in each if given for v in (given.token_version, given.version)}
+        if len(versions) == 1:
+            word = versions.pop()
+    who = _owner_of(project.held, primary.version)
+    return letters.Given(
+        role, step, size_of, primary.file, primary.field, primary.version, who, word
+    )
+
+
+def _line_height(env: pl.ProjectEnv, role: str) -> float | None:
+    """The line height the typography role `role` gives at `env`'s key, in px, as the scene
+    holds a length; None where it gives none."""
+    try:
+        value = env.role(role)
+        return length(float(value["fontSize"]["value"]) * float(value["lineHeight"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _font_size(env: pl.ProjectEnv, role: str) -> float:
+    """The font size the typography role `role` gives at `env`'s key, in px; 0 where it gives
+    none."""
+    try:
+        return float(env.role(role)["fontSize"]["value"])
+    except (KeyError, TypeError, ValueError):
+        return 0.0
+
+
+def _owner_of(held: Held, version: str) -> str:
+    """Who owns the library version `version` (`<name>@<version>`), by the source the list
+    gives its library (DEC-053 point 2): whoever maintains the capability, for a copy of a
+    library it ships (DEC-003 point 9); the project, for one of its own; else the library's
+    owner. It names the library by its place too (DEC-084 point 4)."""
+    name = version.partition("@")[0]
+    source = held.source(name)
+    if source in (None, PROJECT_SOURCE):
+        return PROJECT
+    return owner_of(version, shipped=source == SHIPPED_SOURCE, said=held.said(name))
 
 
 #: The finding on a piece drawn at a size at which its top is as wide as at the default
@@ -2414,12 +3438,15 @@ def scene_findings(
 SIZE_WIDTH = "size-width"
 
 
-def _widths(project: pl.Project, results: Sequence[tuple[str, SceneResult]]) -> list[Finding]:
+def _widths(
+    project: pl.Project, results: Sequence[tuple[str, SceneResult]]
+) -> list[tuple[str, Finding]]:
     """A call for attention for each key over the size axes, other than the default, at
-    which the piece's top is as wide as at the default: its shape follows the size, and its
-    width does not (DEC-022 point 3). It lies at the piece and names the brand, which gives
-    the widths, and no component (DEC-022 point 8). The top's width at a key is its scene's,
-    and at the default, where no scene was computed there, the width its top gets."""
+    which the piece's top is as wide as at the default, with that key: its shape follows the
+    size, and its width does not (DEC-022 point 3). It lies at the piece and names the brand,
+    which gives the widths, and no component (DEC-022 point 8). The top's width at a key is
+    its scene's, and at the default, where no scene was computed there, the width its top
+    gets."""
     widths: dict[str, float] = {}
     for _, result in results:
         top = result.scene.children[:1]
@@ -2433,24 +3460,133 @@ def _widths(project: pl.Project, results: Sequence[tuple[str, SceneResult]]) -> 
         default = _top_width(project, keys.DEFAULT_KEY)
     if default is None or default <= 0:
         return []
-    brand = project.label(project.piece.brand)
+    brand = project.said(project.piece.brand)
     return [
-        Finding(
-            SIZE_WIDTH,
-            ATTENTION,
-            f"`{key}`: the top is {default:g} px wide, as at the default size: the brand "
-            f"{brand} gives its width no other value at this size, so its shape follows the "
-            "size and its width does not",
-            file=pl.PIECE_FILE,
-            where="brand",
-            fix="draw the piece in a brand that gives the top's width at each size it names, "
-            "or ask the brand's owner to; where the piece means one width at every size, "
-            "leave it",
-            who="the piece's author",
+        (
+            key,
+            Finding(
+                SIZE_WIDTH,
+                ATTENTION,
+                f"`{key}`: the top is {default:g} px wide, as at the default size: the brand "
+                f"{brand} gives its width no other value at this size, so its shape follows "
+                "the size and its width does not",
+                file=pl.PIECE_FILE,
+                where="brand",
+                fix="draw the piece in a brand that gives the top's width at each size it "
+                "names, or ask the brand's owner to; where the piece means one width at every "
+                "size, leave it",
+                who="the piece's author",
+            ),
         )
         for key in sized
         if abs(widths[key] - default) <= layout.TOLERANCE
     ]
+
+
+#: The call for attention on a piece whose top a brand holds, drawn under a brand that is
+#: neither that brand nor built on it (DEC-034 point 4). The fact a piece states for each
+#: drawing of its brand's chain that draws nothing, since a brand nearer the root serves its
+#: top, is `layout.DRAWING_BASE_SERVES` (DEC-009 points 4 and 9, DEC-034 point 8).
+TOP_OF_OTHER_BRAND = "top-of-other-brand"
+
+
+def _brand_forms(project: pl.Project) -> list[Finding]:
+    """What the piece states of the forms its brand's chain draws its tops in. Each drawing
+    a brand nearer the root keeps from drawing is a fact at the piece's lock, which pairs the
+    two versions (`pipeline.brand_drawings`). A piece whose top a brand holds, drawn under a
+    brand that is neither that brand nor built on it, asks its author for attention, naming
+    the top and both brands, and never fails: its top is drawn by its own drawing, the
+    holding brand's form, in its own brand's values (DEC-034 point 4)."""
+    found = [
+        Finding(
+            layout.DRAWING_BASE_SERVES,
+            FACT,
+            f"the drawing `{use}` draws nothing under this lock: {kept.by}, which its brand "
+            f"builds on, serves `{kept.top}`, and keeps its form",
+            file=pl.PIECE_FILE,
+            where="lock",
+        )
+        for use, kept in sorted(project.kept.items())
+    ]
+    top = project.piece.top
+    holder = top.partition("/")[0]
+    chain = {brand.name for brand in pl.chain_of(project.brand)}
+    if holder not in chain and project.kind(holder) == "brand":
+        held, brand = project.said(holder), project.said(project.piece.brand)
+        found.append(
+            Finding(
+                TOP_OF_OTHER_BRAND,
+                ATTENTION,
+                f"the top `{top}` is the form of the brand {held}, and the piece's brand "
+                f"{brand} is neither that brand nor built on it: the top is drawn by its own "
+                f"drawing, in the values of {brand}",
+                file=pl.PIECE_FILE,
+                where="top",
+                fix=f"draw the piece under {held} or a brand built on it; where its form is "
+                f"meant to be {held}'s in the values of {brand}, leave it",
+                who=AUTHOR,
+            )
+        )
+    return found
+
+
+#: The call for attention on a part a piece places, of a brand that is neither the piece's
+#: brand nor one along its chain, where the brand that holds the part gives one of its
+#: tokens a value (DEC-044 points 3 and 4).
+PART_OF_OTHER_BRAND = "part-of-other-brand"
+
+
+def other_brand_parts(project: pl.Project) -> list[Finding]:
+    """Each component the piece's content places, of a brand that is neither the piece's
+    brand nor one along its chain, where the brand that holds it gives one of its tokens a
+    value. Under the piece's brand the part draws each of its tokens at its default, so the
+    look its holder gave it is lost. It asks the piece's author for attention, naming the
+    part, the tokens and both brands, and never fails, since format 1 accepted the piece
+    (DEC-044 points 3 and 4), as a top a brand holds does (`_brand_forms`). A holding brand
+    that cannot be read names none, its own check reporting it."""
+    chain = {brand.name for brand in pl.chain_of(project.brand)}
+    contents = project.piece.contents.values()
+    placed = sorted({use for content in contents for use in pl.uses(content)})
+    holders: dict[str, tokens.Brand | None] = {}
+    found = []
+    for use in placed:
+        holder, _, name = use.partition("/")
+        if holder in chain or holder not in project.lock or project.kind(holder) != "brand":
+            continue
+        if holder not in holders:
+            try:
+                holders[holder] = project.locked_brand(holder)
+            except (pl.Refused, tokens.TokenError):
+                holders[holder] = None
+        read = holders[holder]
+        given = sorted(
+            path
+            for path, token in project.scope.tokens.items()
+            if project.scope.owner[path] == holder
+            and token.component == name
+            and read is not None
+            and path in read.roles
+        )
+        if not given:
+            continue
+        held, brand = project.said(holder), project.said(project.piece.brand)
+        tokens_said = ", ".join(f"`{path}`" for path in given)
+        found.append(
+            Finding(
+                PART_OF_OTHER_BRAND,
+                ATTENTION,
+                f"the part `{use}` is a component of the brand {held}, which gives "
+                f"{tokens_said} a value, and the piece's brand {brand} is neither that brand "
+                f"nor built on it: the part draws each of its tokens at its default, in the "
+                f"values of {brand}",
+                file=project.piece.file(pl.PIECE_FILE),
+                where="brand",
+                fix=f"draw the piece under {held} or a brand built on it; where the part is "
+                f"meant in the values of {brand}, leave it",
+                who=AUTHOR,
+            )
+        )
+    return found
 
 
 def _top_width(project: pl.Project, size_key: str) -> float | None:
@@ -2511,11 +3647,6 @@ def _once_on_pages(found: Sequence[Finding], shared: Mapping[str, Sequence[str]]
 def _below_trace(trace: str, other: str) -> bool:
     """Whether the trace id `trace` lies below `other`: a part, an item or a run of it."""
     return trace.startswith(other) and trace[len(other) : len(other) + 1] in ("/", "[", "#")
-
-
-#: The fact of content a piece draws at one key over the size axes and not at another
-#: (DEC-021 points 5 and 7).
-SIZE_HIDDEN = "size-hidden"
 
 
 def _hidden(language: str, size: str, shown: Mapping[tuple[str, str], set[str]]) -> list[Finding]:
@@ -2615,6 +3746,64 @@ def _walk(
             )
 
 
+def draws_ground(page: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]]) -> bool:
+    """Whether `page` draws a ground of its own in the colours `colours`: a box of an opaque
+    colour over its whole frame. Where it draws none, an image of it lies on what the reader
+    of it shows around it: white through the SVG renderer's viewing step, the browser's own
+    ground through the HTML renderer's, and a page's around a switching file (DEC-015 point 5,
+    DEC-018 point 5, DEC-023 point 7). The viewing step reads it so too."""
+    width, height = float(page["width"]), float(page["height"])
+    for element, x, y in _walk(page.get("children", [])):
+        colour = colours.get(element.get("fill") or "")
+        if element.get("type") == "box" and colour and float(colour.get("alpha", 1)) >= 1:
+            left, top = x + float(element.get("x", 0)), y + float(element.get("y", 0))
+            right, bottom = left + float(element["width"]), top + float(element["height"])
+            if left <= 0 and top <= 0 and right >= width and bottom >= height:
+                return True
+    return False
+
+
+def _no_ground(
+    piece: pl.Piece,
+    scene: Mapping[str, Any],
+    colours: Mapping[str, Mapping[str, Any]],
+    served: Sequence[str],
+) -> list[Finding]:
+    """For a piece that exports switching files, a call for attention on each page that draws
+    no ground of its own in a combination its file holds, naming the page and those
+    combinations (DEC-018 point 5). A page shows the file on its own ground, so dark text
+    could meet a dark page. It never fails, and repeats until the page has a ground.
+    `colours` holds each colour role's value by key, and `served` the keys the scene
+    serves."""
+    if not any(form in exports.SWITCHING for form in piece.exports):
+        return []
+    found = []
+    for page in _pages(scene):
+        bare = [
+            key
+            for key in served
+            if not draws_ground(page, {role: by_key[key] for role, by_key in colours.items()})
+        ]
+        if bare:
+            named = " and ".join(f"`{key}`" for key in bare)
+            found.append(
+                Finding(
+                    SWITCHING_NO_GROUND,
+                    ATTENTION,
+                    f"the page `{page['id']}` draws no ground of its own in {named}, so a page "
+                    f"that shows its switching file shows its own ground under it, and a text "
+                    f"may meet a ground of its own colour",
+                    file=pl.PIECE_FILE,
+                    where=str(page["id"]),
+                    fix="give the page a ground of an opaque colour over its whole frame, in its "
+                    "component or its brand, in each mode its file holds",
+                    who=AUTHOR,
+                    extra={"combinations": tuple(bare)},
+                )
+            )
+    return found
+
+
 def _pages(scene: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
     wanted = set(scene.get("pages", []))
     for element, _, _ in _walk(scene.get("children", [])):
@@ -2625,12 +3814,18 @@ def _pages(scene: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
 def drawn_contrast(
     scene: Mapping[str, Any], colours: Mapping[str, Mapping[str, Any]], keys: Sequence[str]
 ) -> list[Finding]:
-    """Each run of each text of a scene measured against the fill under it, in each
-    combination `keys` names, at WCAG's level for the run's size and weight, in the run's
-    own paint (DEC-004 point 8, DEC-012 point 3). The fill under a run's span of a line is
-    that of the last box or ellipse drawn before the text that holds the span's middle; a
-    translucent one is laid over the one under it. A text over a picture is not measured,
-    nor one with nothing under it."""
+    """Each run of each text of a scene, and each sign, measured against the fill under it,
+    in each combination `keys` names (DEC-004 point 8, DEC-012 point 3, DEC-036 point 8). A
+    run is measured at WCAG's level for its size and weight, in its own paint. A sign is
+    measured at WCAG's level for other marks: a sign part's path holds where its fill or its
+    stroke reaches it, and a run's sign in the run's paint (`_sign_contrast`). The fill
+    under a run's span of a line, or under a sign, is that of the last box, ellipse or path
+    drawn before it that holds the span's or the sign's middle, a path where its outline
+    fills it; a translucent one is laid over the one under it. A span or a sign over a
+    picture is not measured, nor one with nothing under it, and a text's other spans are.
+    A fill with no colour in a combination draws nothing there, so what lies under it
+    shows; a paint of a run or a sign with none there draws nothing to measure there, and
+    the renderer reports the loss."""
     found = []
     for page in _pages(scene):
         painted: list[tuple[Mapping[str, Any], float, float]] = []
@@ -2640,6 +3835,9 @@ def drawn_contrast(
                 painted.append((element, x, y))
             elif kind == "text" and element.get("lines"):
                 found.extend(_text_contrast(element, x, y, painted, colours, keys))
+            elif kind == "path" and element.get("d"):
+                found.extend(_sign_contrast(element, x, y, painted, colours, keys))
+                painted.append((element, x, y))  # its fill lies under what is drawn after it
     return found
 
 
@@ -2651,35 +3849,52 @@ def _text_contrast(
     colours: Mapping[str, Mapping[str, Any]],
     keys: Sequence[str],
 ) -> list[Finding]:
-    left, width = x + float(text["x"]), float(text["width"])
+    left = x + float(text["x"])
     step = float(text["line-height"])
     paragraphs = text.get("paragraphs") or [[{}]]
-    # Each look of a run and the fills under its spans, in the order first met.
-    measured: list[tuple[Mapping[str, Any], list[str]]] = []
+    # Each look of a run and the fills under its spans, in the order first met, and each
+    # look of a run's sign where it lies on other fills than its span's text.
+    measured: list[tuple[Mapping[str, Any], list[str], bool]] = []
     looks: list[tuple[Any, ...]] = []
     for index, line in enumerate(text["lines"]):
         runs = paragraphs[line.get("paragraph", 0)] or [{}]
-        drawn = float(line.get("width", 0))
-        at = {"middle": left + (width - drawn) / 2, "end": left + width - drawn}.get(
-            str(text.get("text-anchor")), left
-        )
-        middle = y + float(text["y"]) + index * step + step / 2
+        # Where the text stands the line in its width is the scene's to say (`line_left`).
+        at = left + line_left(text, line)
+        top = y + float(text["y"]) + index * step
+        middle = top + step / 2
         # A line with no span is measured at its start, in its paragraph's first run.
         spans = line.get("spans") or [{"run": 0, "width": 0}]
         for span in spans:
             run = runs[int(span.get("run", 0))]
             span_width = float(span.get("width", 0))
+            # A run's ground and sign take room beside its text, and the ground is the fill
+            # each is measured against (DEC-036 point 3).
+            ground, sign = span.get("ground") or {}, span.get("sign")
+            at += float(ground.get("start", 0))
+            marked: list[str] | None = None
+            if sign is not None:
+                size = float(sign["size"])
+                marked = _under((at + size / 2, top + float(sign["top"]) + size / 2), painted)
+                at += size + float(sign["gap"])
             stack = _under((at + span_width / 2, middle), painted)
-            if stack is None:
-                return []  # over a picture: a reviewer judges it
-            at += span_width
+            if ground and run.get("ground") is not None:
+                stack = [*(stack or []), str(run["ground"])]
+                if sign is not None:
+                    marked = [*(marked or []), str(run["ground"])]
+            at += span_width + float(ground.get("end", 0))
             look = (run.get("fill"), run.get("font-size"), run.get("font-weight"), stack)
+            # A span over a picture, None, is a reviewer's to judge, and one over nothing is
+            # not measured: either way the text's other spans are.
             if stack and look not in looks:
                 looks.append(look)
-                measured.append((run, stack))
+                measured.append((run, stack, False))
+            # A sign on the fills of its text is measured with it, at a level as strict.
+            if marked and marked != stack and (run.get("fill"), marked) not in looks:
+                looks.append((run.get("fill"), marked))
+                measured.append((run, marked, True))
     found = []
-    for run, stack in measured:
-        found.extend(_run_contrast(text, run, stack, colours, keys))
+    for run, stack, of_sign in measured:
+        found.extend(_run_contrast(text, run, stack, colours, keys, sign=of_sign))
     return found
 
 
@@ -2689,9 +3904,12 @@ def _run_contrast(
     stack: Sequence[str],
     colours: Mapping[str, Mapping[str, Any]],
     keys: Sequence[str],
+    *,
+    sign: bool = False,
 ) -> list[Finding]:
     """A run of a text measured against one stack of fills under it, in its own paint, at
-    WCAG's level for its size and weight."""
+    WCAG's level for its size and weight; or, where `sign`, the run's sign, at the level
+    for other marks (DEC-036 point 8)."""
     role = run.get("fill")
     if role is not None and role not in colours:
         return []  # a colour role the brand lacks is a finding of its own
@@ -2700,26 +3918,92 @@ def _run_contrast(
     size, weight = float(run.get("font-size", 0)), run.get("font-weight")
     bold = isinstance(weight, (int, float)) and weight >= BOLD
     level = "large-text" if size >= LARGE or (size >= LARGE_BOLD and bold) else "text"
+    what = f"a text of {size:g} px"
+    if sign:
+        level, what = MARKS, "the sign of a run"
     minimum = tokens.LEVELS[level]
     found = []
     for key in keys:
-        ground = _ground([colours[fill][key] for fill in stack])
-        if ground is None:
-            continue
+        shown = _drawn_fills(stack, colours, key)
+        ground = _ground([colours[fill][key] for fill in shown])
         ink = colours[role][key] if role is not None else BLACK
+        if ground is None or ink is None:
+            continue
         ratio = tokens.contrast_ratio(ink, ground)
         if ratio < minimum:
             found.append(
                 Finding(
-                    "contrast-drawn",
+                    CONTRAST_DRAWN,
                     FAILS,
-                    f"`{role or 'black'}` on `{stack[-1]}` has the contrast {ratio:.2f} in "
-                    f"the combination `{key}`, below the {minimum} a text of {size:g} px "
-                    f"needs (`{level}`)",
+                    f"`{role or 'black'}` on `{shown[-1]}` has the contrast {ratio:.2f} in "
+                    f"the combination `{key}`, below the {minimum} {what} needs (`{level}`)",
                     file=pl.PIECE_FILE,
                     where=str(text["id"]),
                     fix="change the colour roles of the text or of what lies under it, in "
                     "the component, its content's `override`, or the brand",
+                    extra={"combinations": (key,)},
+                )
+            )
+    return found
+
+
+def _sign_contrast(
+    path: Mapping[str, Any],
+    x: float,
+    y: float,
+    painted: Sequence[tuple[Mapping[str, Any], float, float]],
+    colours: Mapping[str, Mapping[str, Any]],
+    keys: Sequence[str],
+) -> list[Finding]:
+    """A sign part's path measured against the fills under its middle, in each combination
+    `keys` names, at WCAG's level for other marks: it holds where its fill or its stroke
+    reaches that level (DEC-036 point 8). One that paints neither shows nothing, which
+    fails as well. One over a picture is not measured, nor one with nothing under it. The
+    paths drawn before it are among those fills, and it among those of what follows."""
+    width, height = float(path.get("width", 0)), float(path.get("height", 0))
+    middle = (x + float(path.get("x", 0)) + width / 2, y + float(path.get("y", 0)) + height / 2)
+    stack = _under(middle, painted)
+    if not stack or any(fill not in colours for fill in stack):
+        return []  # over a picture, over nothing, or over a colour the brand lacks
+    paints = [path.get("fill")]
+    if float(path.get("stroke-width", 1)) > 0:
+        paints.append(path.get("stroke"))
+    inks = [str(role) for role in paints if role is not None]
+    fix = (
+        "change the colour roles of the sign or of what lies under it, in the component, its "
+        "content's `override`, or the brand"
+    )
+    where = str(path["id"])
+    if not inks:
+        message = "the sign paints neither a fill nor a stroke, so it shows nothing"
+        return [Finding(CONTRAST_DRAWN, FAILS, message, file=pl.PIECE_FILE, where=where, fix=fix)]
+    if any(role not in colours for role in inks):
+        return []  # a colour role the brand lacks is a finding of its own
+    minimum, found = tokens.LEVELS[MARKS], []
+    for key in keys:
+        shown = _drawn_fills(stack, colours, key)
+        ground = _ground([colours[fill][key] for fill in shown])
+        inked = [role for role in inks if colours[role][key] is not None]
+        if ground is None or not inked:
+            continue
+        ratios = [tokens.contrast_ratio(colours[role][key], ground) for role in inked]
+        if max(ratios) < minimum:
+            measured = " and ".join(
+                f"`{role}` ({ratio:.2f})" for role, ratio in zip(inked, ratios, strict=True)
+            )
+            message = (
+                f"the sign paints {measured} on `{shown[-1]}` in the combination `{key}`, and "
+                f"none reaches the {minimum} a sign needs (`{MARKS}`)"
+            )
+            found.append(
+                Finding(
+                    CONTRAST_DRAWN,
+                    FAILS,
+                    message,
+                    file=pl.PIECE_FILE,
+                    where=where,
+                    fix=fix,
+                    extra={"combinations": (key,)},
                 )
             )
     return found
@@ -2745,6 +4029,14 @@ def _under(
     return stack
 
 
+def _drawn_fills(
+    stack: Sequence[str], colours: Mapping[str, Mapping[str, Any]], key: str
+) -> list[str]:
+    """The fills of `stack` that draw in the combination `key`, bottom first: one with no
+    colour there draws nothing, so what lies under it shows."""
+    return [fill for fill in stack if colours[fill][key] is not None]
+
+
 def _ground(stack: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
     """The colour a stack of fills shows, bottom first; None when nothing opaque lies under
     a translucent one."""
@@ -2766,9 +4058,15 @@ def _ground(stack: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
 
 
 def _holds(element: Mapping[str, Any], x: float, y: float, point: tuple[float, float]) -> bool:
+    """Whether `element`, drawn in a parent whose origin lies at `x y`, covers `point`: a
+    box or an image by its frame, an ellipse by the ellipse its frame bounds, and a path by
+    its outline and the rule that fills it, whose numbers lie in its parent's frame."""
     left, top = x + float(element.get("x", 0)), y + float(element.get("y", 0))
     width, height = float(element.get("width", 0)), float(element.get("height", 0))
     px, py = point
+    if element.get("type") == "path":
+        rule = str(element.get("fill-rule") or "nonzero")
+        return outlines.fills(str(element["d"]), rule, (px - x, py - y))
     if element.get("type") == "ellipse":
         if width <= 0 or height <= 0:
             return False
@@ -2786,7 +4084,9 @@ def _unknown_colours(
         painted = [element]
         for runs in element.get("paragraphs", []) if element.get("type") == "text" else []:
             painted.extend(runs)  # each run of a text holds its own paint (DEC-012)
-        for prop, role in [(p, each.get(p)) for each in painted for p in ("fill", "stroke")]:
+        # A run's ground is a paint too (DEC-036 point 3).
+        props = ("fill", "stroke", "ground")
+        for prop, role in [(p, each.get(p)) for each in painted for p in props]:
             if role is not None and role not in colours:
                 found.append(
                     Finding(
@@ -2852,13 +4152,40 @@ def renderers(piece: pl.Piece) -> list[str]:
     return sorted({PREVIEWS, *(renderer for renderer in found if renderer is not None)})
 
 
+def not_drawn(prop: str, kind: str) -> bool:
+    """Whether `prop`, on an element of the type `kind`, is one no element draws
+    (`NOT_DRAWN`)."""
+    if prop not in NOT_DRAWN:
+        return False
+    types = NOT_DRAWN[prop]
+    return types is None or kind in types
+
+
 def losses(scene: Mapping[str, Any], declaration: Mapping[str, Any]) -> list[seam.Loss]:
     """What a renderer will lose of a scene, known from its declaration before it runs
-    (DEC-005 point 9): a primitive it does not draw it refuses, and a property it does not
-    draw it leaves out."""
+    (DEC-005 point 9): a primitive it does not draw it refuses, and a drawn property it does
+    not draw it leaves out. It passes over the tree, an element's type and a group's
+    children, and over what no element draws, of which no renderer reports a loss (DEC-078
+    points 1 and 2). One whose format has a physical page and does not map the physical
+    size the scene's root holds onto it draws each page at its own unit, an approximation
+    it names at the top; one whose format has none loses nothing (DEC-034 point 3)."""
     plugin = str(declaration["name"])
     draws: Mapping[str, Mapping[str, Any]] = declaration.get("draws", {})
     found: list[seam.Loss] = []
+    physical = scene.get("physical-size")
+    held: Mapping[str, Any] = declaration.get("physical-size", {})
+    if isinstance(physical, Mapping) and held.get("page") is True and held.get("maps") is not True:
+        children = scene.get("children") or [{}]
+        size = f"{physical.get('width')} by {physical.get('height')} mm"
+        found.append(
+            seam.Loss(
+                plugin,
+                str(children[0].get("id", "")),
+                seam.APPROXIMATED,
+                f"the {plugin} renderer draws each page at its own unit, not at the top's "
+                f"physical size of {size}",
+            )
+        )
     for element, _, _ in _walk(scene.get("children", [])):
         kind, what = str(element.get("type")), str(element.get("id"))
         if kind not in draws:
@@ -2867,7 +4194,9 @@ def losses(scene: Mapping[str, Any], declaration: Mapping[str, Any]) -> list[sea
             )
             continue
         for prop in element:
-            if prop not in _STRUCTURE and prop not in draws[kind]:
+            if prop in _TREE or not_drawn(prop, kind):
+                continue
+            if prop not in draws[kind]:
                 found.append(
                     seam.Loss(
                         plugin,
@@ -2881,9 +4210,22 @@ def losses(scene: Mapping[str, Any], declaration: Mapping[str, Any]) -> list[sea
 
 def loss_finding(loss: seam.Loss) -> Finding:
     """A renderer's loss nobody accepted, which asks the piece's author for attention
-    (DEC-005 point 14), at the trace of what it loses. Whether the piece accepts a loss,
-    `accepted` says (`findings.accepted`)."""
-    return _loss_finding(loss, "renderer", file=pl.PIECE_FILE, where=loss.what)
+    (DEC-005 point 14), at the trace of what it loses, which keeps the loss's plugin and what
+    it loses. Whether the piece accepts a loss, `accepted` says (`findings.accepted`)."""
+    found = _loss_finding(loss, "renderer", file=pl.PIECE_FILE, where=loss.what)
+    return dataclasses.replace(found, extra={"plugin": loss.plugin, "what": loss.what})
+
+
+def _unaccepted(piece: pl.Piece, scene: Mapping[str, Any]) -> list[seam.Loss]:
+    """What each renderer that draws `piece` loses of `scene`, known from its declaration
+    before it runs, that the piece does not accept (DEC-005 point 9)."""
+    found = []
+    for renderer in renderers(piece):
+        declared = seam.declaration(renderer, seam.RENDERER)
+        found.extend(
+            loss for loss in losses(scene, declared) if not accepted(loss, piece.accepted_losses)
+        )
+    return found
 
 
 # --- the validator's document -------------------------------------------------------------------

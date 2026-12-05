@@ -38,6 +38,7 @@ KINDS = (
     "config",
     "piece",
     "content",
+    "brief",
     "library",
     "component",
     "roles",
@@ -48,6 +49,7 @@ KINDS = (
     "findings",
     "exports",
     "code",
+    "review",
 )
 
 SCHEMA_FIELD = "pkit_schema"

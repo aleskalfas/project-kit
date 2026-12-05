@@ -10,7 +10,8 @@ the check read too, does not.
 
 1. **The declaration.** `piece.yaml` declares each produced output under
    `produced.<output>`: the producer, its inputs, each naming a role by its token path,
-   and the pixel size of each variant. The piece's lock says which brand version the
+   never a component token, which only its component reads (DEC-035 point 3), and the
+   pixel size of each variant. The piece's lock says which brand version the
    values come from. A piece with no lock yet is refused: a draft's first render writes
    one, a published piece is set back to a draft for it, and a final piece takes no run.
 2. **The values and the variants.** Each role the inputs name is resolved in every
@@ -92,7 +93,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, fingerprint, keys, libraries, records, tokens, values
+from _lib import copies, fingerprint, keys, libraries, places, records, tokens, values
 from _lib import location as loc
 from _lib.files import (
     FORMAT,
@@ -106,7 +107,7 @@ from _lib.files import (
 )
 from _lib.findings import ATTENTION, FAILS, Finding, accepted, loss_finding
 from _lib.libraries import FOUNDATIONS
-from _lib.names import is_name, is_token_path
+from _lib.names import COMPONENT, is_name, is_token_path
 from _lib.plugins import seam
 from _lib.reading import ReadError, load_yaml, sha256
 from _lib.root import LOCAL
@@ -740,6 +741,12 @@ def _declaration(data: Mapping[str, Any], piece: str, output: str) -> Declaratio
                 f"role of the brand by its token path, such as `accent`, never a raw value",
                 declared=True,
             )
+        if role.split(".")[0] == COMPONENT:
+            raise Refused(
+                f"the input `{key}` of {at} names `{role}`, a component token, which only its "
+                f"component reads: name a role, such as `accent`",
+                declared=True,
+            )
     size = _size(pixels)
     if size is None:
         raise Refused(f"{at} has no `pixels` of a whole `width` and `height`", declared=True)
@@ -766,7 +773,7 @@ def _check_inputs(declaration: Declaration, plugin: Mapping[str, Any], brand: to
             hint = f" (did you mean `{near}`?)" if near else ""
             raise Refused(
                 f"the input `{key}` names `{role}`, which is no role of the brand "
-                f"{brand.name} {brand.version}{hint}",
+                f"{brand.said}{hint}",
                 declared=True,
             )
         wanted, found = properties[key][ROLE], brand.type_of(role)
@@ -795,17 +802,22 @@ def _brand(
 ) -> tuple[tokens.Brand, dict[str, str]]:
     """The brand version the piece's lock names, read against the shared roles the locked
     foundations declare, as the pipeline reads them; with the lock of the two, which is
-    the brand and what it builds on in format 1. Raises Refused."""
-    if not isinstance(name, str) or not is_name(name):
+    the brand and what it builds on in format 1. The piece names its brand by its name or
+    its place (DEC-084 point 4), and each message names a library by both. Raises Refused."""
+    if not isinstance(name, str):
         raise Refused(f"the piece `{piece}` names no `brand`")
     held = libraries.Held(root, location) if held is None else held
+    try:
+        name = held.name_of(places.library_reference(name, (places.BRAND,)))
+    except places.Unresolved as exc:
+        raise Refused(f"the `brand` of `{piece}`: {exc}: {exc.fix}") from exc
     found: dict[str, libraries.Library] = {}
     for library in (name, FOUNDATIONS):
         text = lock.get(library)
         if text is None:
             raise Refused(
-                f"the lock of `{piece}` names no version of `{library}`: run `{RENDER} {piece}` "
-                f"to move it"
+                f"the lock of `{piece}` names no version of {held.said(library)}: run "
+                f"`{RENDER} {piece}` to move it"
             )
         try:
             version = libraries.Version.parse(text)
@@ -813,7 +825,9 @@ def _brand(
             raise Refused(f"the lock of `{piece}` names `{library}: {text}`: {exc}") from exc
         why = held.unreadable(library, version)
         if why is not None:
-            raise Refused(f"{library}@{version}, which the lock of `{piece}` names: {why}")
+            raise Refused(
+                f"{held.said(library, version)}, which the lock of `{piece}` names: {why}"
+            )
         found[library] = held.library(library, version)
     brand, foundations = found[name], found[FOUNDATIONS]
     roles = foundations.folder / "roles.yaml"
@@ -821,9 +835,15 @@ def _brand(
         shared = tokens.read_declarations(
             roles, library=foundations.label, shown=roles.relative_to(root).as_posix()
         )
-        read = tokens.read_brand(brand.folder, shared, fonts=root / location / FONTS, root=root)
+        read = tokens.read_brand(
+            brand.folder,
+            tokens.Scope(shared, placed=held.places),
+            fonts=root / location / FONTS,
+            root=root,
+            name=brand.name,
+        )
     except tokens.TokenError as exc:
-        raise Refused(f"the brand {brand.label} cannot be read: {exc}") from exc
+        raise Refused(f"the brand {held.said(name, brand.version)} cannot be read: {exc}") from exc
     return read, {library: str(found[library].version) for library in sorted(found)}
 
 

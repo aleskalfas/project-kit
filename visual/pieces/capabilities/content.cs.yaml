@@ -1,0 +1,142 @@
+pkit_schema: visual-communication:content
+schema_version: 1
+
+# The Czech file has the same ids as the English one. A capability keeps its English name.
+slides:
+  - id: cover
+    layout: cover
+    title: Co přinášejí capabilities pkitu
+    subtitle: "project-kit: volitelné části, které si vybíráte, a co do projektu přinášejí dvě z nich"
+    author: Aleš Kalfas
+    link: github.com/aleskalfas/project-kit
+
+  - id: why
+    layout: slide
+    title: Proč má pkit capabilities
+    lead: Jádro pkitu obsahuje jen to, co potřebuje každý projekt, takže žádný projekt nenese, co nepoužívá. Zbytek tvoří capabilities, které si vyberete.
+    visual:
+      use: starter/table
+      inset: none
+      rows:
+        - id: heads
+          cells:
+            - {id: layer}
+            - {id: core, head: "Jádro pkitu: v každém projektu", text: ".pkit/"}
+            - {id: capability, head: "Capability: jedna složka k instalaci", text: ".pkit/capabilities/<name>/"}
+        - id: decisions
+          cells:
+            - {id: layer, head: Rozhodnutí}
+            - {id: core, text: decisions/}
+            - {id: capability, text: decisions/}
+        - id: rules
+          cells:
+            - {id: layer, head: "Pravidla, schémata, procesy"}
+            - {id: core, text: "rule-sets/  schemas/  process/"}
+            - {id: capability, text: "rule-sets/  schemas/"}
+        - id: skills
+          cells:
+            - {id: layer, head: "Skilly, agenti, oprávnění"}
+            - {id: core, text: "skills/  agents/  permissions/"}
+            - {id: capability, text: "skills/  agents/  permissions/"}
+        - id: commands
+          cells:
+            - {id: layer, head: Příkazy a kontroly}
+            - {id: core, text: cli/}
+            - {id: capability, text: "scripts/  package.yaml"}
+    limit: "V rámci závislostí: software-engineering se nainstaluje až po project-management."
+    documents: [.pkit/decisions/core/COR-017-capability-pattern.md, .pkit/capabilities/software-engineering/package.yaml]
+
+  - id: connect
+    layout: slide
+    title: Jak capability spolupracují
+    lead: "Capability v roli otevírá sloty; ostatní je plní přes roli, takže ji lze vyměnit."
+    visual:
+      use: pkit-parts/wiring
+      role: [{text: "role: ", style: kind}, {text: sledování práce, style: name}]
+      role-id: "pkit::work-tracking"
+      plays: hraje ji, otevírá její sloty
+      opener:
+        - id: project-management
+          concept: pkit-notation/capability
+          name: [{text: "capability: ", style: kind}, {text: project-management, style: name}]
+      slots:
+        - {id: doc-check, name: doc-check, text: [{text: "slot: ", style: kind}, které dokumenty změna musí upravit]}
+        - {id: fixers, name: fixers, text: [{text: "slot: ", style: kind}, který agent opraví jaký dokument], fill: tint, concept: pkit-notation/proof}
+        - {id: use-cases, name: use-cases, text: [{text: "slot: ", style: kind}, případy užití k plánování]}
+      fillers:
+        - id: living-docs
+          concept: pkit-notation/capability
+          name: [{text: "capability: ", style: kind}, {text: living-docs, style: name}]
+        - id: software-analysis
+          concept: pkit-notation/capability
+          name: [{text: "capability: ", style: kind}, {text: software-analysis, style: name}]
+      tie: {use: starter/connector, route: corners, override: {line: text-secondary}}
+      ties:
+        - {id: living-docs-doc-check, from: {item: "fillers[living-docs]"}, to: {item: "slots[doc-check]"}}
+        - {id: living-docs-fixers, from: {item: "fillers[living-docs]"}, to: {item: "slots[fixers]"}}
+        - {id: software-analysis-fixers, from: {item: "fillers[software-analysis]"}, to: {item: "slots[fixers]"}}
+        - {id: software-analysis-use-cases, from: {item: "fillers[software-analysis]"}, to: {item: "slots[use-cases]"}}
+      evidence:
+        use: starter/code
+        text: [
+          {text: "pkit::work-tracking:fixers", concept: pkit-notation/proof}, {text: "  # z pkit status\n", style: comment},
+          "    bound    software-analysis (contributes)\n",
+          "    bound    living-docs (contributes)"]
+      gains:
+        use: pkit-parts/callout
+        concept: pkit-notation/info
+        head: Co vám to dá
+        text: "Capability vyměníte v téže roli.\nInstalujete jen to, co potřebujete."
+    footer: "V project-kitu: každou ze 4 rolí zatím hraje jedna capability, výměna je tedy navržená, ne vyzkoušená."
+    documents: [.pkit/decisions/core/COR-053-connection-points.md]
+
+  - id: pm
+    layout: slide
+    title: Co přináší project-management
+    lead: Jeden agent, který založí práci, naplánuje ji a pro každý Task spustí builder. Vy schválíte plán a každý merge.
+    visual:
+      use: piece/network
+      columns: three
+      left:
+        - {id: you-plan, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: Vy, text: "Zadáte. Schválíte plán.", concept: pkit-notation/yours, fill: tint}}
+        - {id: manager, head: project-manager, text: "Plánuje a zakládá."}
+      middle:
+        - {id: builder-a, head: "Builder: Task A"}
+        - {id: builder-b, head: "Builder: Task B"}
+        - {id: builder-c, head: "Builder: Task C"}
+      right:
+        - {id: reviewers, head: Reviewery, text: "Musí schválit všichni."}
+        - {id: you-merge, use: pkit-parts/bar, concept: pkit-notation/yours, held: {use: starter/card, head: Vy, text: "Řeknete ano. Pak proběhne merge.", concept: pkit-notation/yours, fill: tint}}
+      ties:
+        - {from: {item: "left[you-plan]"}, to: {item: "left[manager]"}}
+        - {from: {item: "left[manager]"}, to: {item: "middle[builder-a]"}}
+        - {from: {item: "left[manager]"}, to: {item: "middle[builder-b]"}}
+        - {from: {item: "left[manager]"}, to: {item: "middle[builder-c]"}}
+        - {from: {item: "middle[builder-a]"}, to: {item: "right[reviewers]"}}
+        - {from: {item: "middle[builder-b]"}, to: {item: "right[reviewers]"}}
+        - {from: {item: "middle[builder-c]"}, to: {item: "right[reviewers]"}}
+        - {from: {item: "right[reviewers]"}, to: {item: "right[you-merge]"}}
+    limit: Funguje jen na GitHubu; souběžné buildery potřebují topologii seatů.
+    documents: [.pkit/capabilities/project-management/decisions/DEC-057-purpose.md, .pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md]
+
+  - id: se
+    layout: slide
+    title: Co přináší software-engineering
+    lead: Builder, který dodržuje vaše konvence, a tři reviewery, kteří kontrolují jeho kód.
+    visual:
+      use: piece/network
+      columns: three
+      left:
+        - {id: conventions, head: Vaše konvence, text: "Zapíšete je jednou. Bez nich agenti použijí obecnou dobrou praxi."}
+      middle:
+        - {id: builder, head: software-engineer, text: "Staví kód podle nich."}
+      right:
+        - {id: code, head: code-reviewer, text: "Je kód v pořádku?"}
+        - {id: security, head: security-reviewer, text: "Tajné klíče, injekce?"}
+        - {id: docs, head: docs-reviewer, text: "Platí dokumentace?"}
+      ties:
+        - {from: {item: "left[conventions]"}, to: {item: "middle[builder]"}}
+        - {from: {item: "middle[builder]"}, to: {item: "right[code]"}}
+        - {from: {item: "middle[builder]"}, to: {item: "right[security]"}}
+        - {from: {item: "middle[builder]"}, to: {item: "right[docs]"}}
+    documents: [.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md]

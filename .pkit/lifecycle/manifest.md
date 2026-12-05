@@ -18,8 +18,10 @@ pkit:
         - src/project_kit/sync.py
         - src/project_kit/release.py
         - src/project_kit/capabilities.py
+        - src/project_kit/capability_fetch.py
         - src/project_kit/scaffolds.py
         - src/project_kit/package_validate.py
+        - src/project_kit/write_categories.py
         - src/project_kit/backbone_schemas.py
         - src/project_kit/validators.py
         - src/project_kit/command_runner.py
@@ -38,6 +40,7 @@ pkit:
         - src/project_kit/changesets.py
         - src/project_kit/connections.py
         - src/project_kit/data_points.py
+        - src/project_kit/slot_commands.py
         - src/project_kit/point_questions.py
         - src/project_kit/capability_plans.py
         - src/project_kit/status.py
@@ -47,7 +50,44 @@ pkit:
         - src/project_kit/router.py
         - .pkit/capabilities/living-docs/scripts/validate.py
         - .pkit/capabilities/living-docs/scripts/resolve-source.py
-      record: [COR-010, COR-013, COR-017, COR-019, COR-021, COR-030, COR-031, "COR-033#P7", COR-036, COR-038, COR-041, COR-049, COR-050, COR-051, COR-052, COR-053, "COR-054#2", COR-055, COR-056, COR-061, "COR-062#2", "COR-070#2", ADR-009, ADR-050, ADR-056, ADR-057, ADR-058, ADR-059, ADR-065, ADR-066, ADR-076]
+      record:
+        - COR-010
+        - COR-013
+        - COR-017
+        - COR-019
+        - COR-021
+        - COR-030
+        - COR-031
+        - "COR-033#P7"
+        - COR-036
+        - COR-038
+        - COR-041
+        - COR-049
+        - COR-050
+        - COR-051
+        - COR-052
+        - COR-053
+        - "COR-054#2"
+        - COR-055
+        - COR-056
+        - COR-061
+        - "COR-062#2"
+        - "COR-070#2"
+        - COR-073
+        - ADR-009
+        - ADR-050
+        - ADR-056
+        - ADR-057
+        - ADR-058
+        - ADR-059
+        - ADR-065
+        - ADR-066
+        - ADR-076
+        - ADR-088
+        - ADR-040
+        - "ADR-097#2"
+        - "ADR-097#3"
+        - ADR-111
 ---
 
 # Manifest schema
@@ -97,6 +137,7 @@ The backbone manifest carries:
   - **How it is written:** each of the two keys is written by an edit of its own line, so neither write re-serialises the manifest. Both stay top-level scalars in every `schema_version`, and no manifest-schema migration moves them, so a pkit that reads only `backbone_version` still finds the target. The key needs no schema bump. The manifest's writer has kept a key it does not know since the first published release.
   - **Who writes it:** first install writes it last, and so does a transition of the backbone. In the methodology's own source repository, where no transition runs, its release step writes it beside `backbone_version`.
 - **`components`:** the registry. Each entry is a `{kind, name, manifest}` triple pointing at a per-component manifest file, optionally carrying an **`origin`** marker (below). A capability's entry names `.pkit/capabilities/<name>/project/manifest.yaml`, whatever its origin. An entry an older release wrote may name the capability's root instead ("Where a capability's manifest lives", below).
+- **`agent_choices`:** the project's choice between capabilities that ship an agent of one name, a capability for each agent's name. It is absent until a choice is recorded, and the registry's own writes keep it ([`component-registry.md`](component-registry.md) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 
 ### Capability origin (COR-031)
 
@@ -105,6 +146,7 @@ A capability-kind registry entry may carry an **`origin`** field recording where
 - **`kit-shipped`** (the default): the capability ships in the kit source and was copied into the adopter on `capabilities install`. This is the status quo COR-017 describes.
   - **The field is omitted when it holds this default.** An absent `origin` reads as `kit-shipped`, so every registration written before this field existed keeps its behaviour with no re-tagging. The change is purely additive, with no migration (COR-031 D2).
 - **`incubated-in-repo`:** the capability was authored in the adopter's *own* repo and registered in place via `capabilities register`, with no copy. Its subtree is adopter-owned content, not a copy of anything the kit ships.
+- **`externally-sourced`:** the capability is authored in another git repository, and `capabilities install <name> --from <git URL> --ref <tag or commit>` copied it in whole. Its per-component manifest records the pin it was copied at (COR-041). Its subtree outside `project/` is a copy of that pin's content, which `sync` brings back to the pin and never reads as kit-shipped.
 
 Origin lives **here, in lifecycle-owned install-state, never inside the capability's own subtree** (COR-031 D2). An incubated capability's subtree, its authored `package.yaml` included, is entirely adopter-owned. For an incubated capability, no kit-written per-component `manifest.yaml` is stamped at all. Its version of record is its authored `package.yaml`, and dependency gating reads from there.
 
@@ -128,11 +170,25 @@ backend_state:
     name: adopter-kit
 ```
 
+An externally-sourced capability's manifest records its pin beside its version: its source, its ref and the commit the ref named at install:
+
+```yaml
+pin:
+  source: git@github.com:example/capabilities.git
+  ref: v1.4.0               # a tag, or a commit's full id
+  commit: 9fceb02d0ae598e95dc970b74767f19372d61af8   # the commit's full id
+```
+
 Its sections:
 
 - **`schema_version`:** the version of *this* component-manifest schema. Bumping it triggers a component manifest-schema migration.
 - **`component`:** kind, name, recorded version, install timestamp.
 - **`requires_backbone`:** a semver range pinned to this version of the component. It is recorded into the manifest at install and upgrade, so the next upgrade run can verify compatibility.
+- **`pin`:** what an externally-sourced capability's install fetched, in three keys. Install writes it, and `sync` reads it to bring the copy to the pin, writing no manifest. Moving a pin is not built yet.
+  - **`source`:** the git source.
+  - **`ref`:** the ref the install fetched, a tag or a commit's full id.
+  - **`commit`:** the full id of the commit the ref named. Sync takes that commit only: where the tag now names another, it keeps the copy and warns. A pin that records no `commit`, as one written by hand may, follows its tag.
+  - **No credential** is passed in an argument, recorded here or printed, since a source whose URL carries one is refused at install.
 - **`backend_state`:** opaque backend identifiers the kit cannot rederive, such as board UUIDs and webhook IDs. It is empty, `{}`, for components that have none.
   - **`backend_state.skipped`:** in a capability's manifest, the skills and agents the project chose to skip on a naming collision (COR-017), each as a `{kind, name}` entry. A refresh reads them back from here, and leaves those artefacts out of its copy. A skip chosen in a transition is recorded here before the copy, so a transition a migration stops does not ask again. A name recorded here is never a new collision ([`upgrade-flow.md`, "A new collision"](upgrade-flow.md#a-new-collision) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
   - **A restamp** changes the version, the timestamp and the range. It replaces `skipped` with the skips in force, and keeps every other key of `backend_state`. It reads the manifest after the capability's migrations, so a key a migration wrote stays. A manifest that does not parse, such as one left with merge-conflict markers, is replaced by a new one, and the refresh says so.
@@ -206,7 +262,7 @@ runtime_ignore:
 
 # Optional, an adapter's alone: how its harness reaches each installed
 # capability's loaded file. The backbone renders
-# `.pkit/rules/capabilities.md` from it; the adapters README says how.
+# `.pkit/rules/capabilities.md` from it; the rules reference says how.
 loaded_rules:
   entry: "@{file}"
   host: CLAUDE.md
@@ -246,12 +302,13 @@ The table lists every key `.pkit/schemas/backbone/package.schema.json` knows, wi
 | `friction.held` | A list of `{location, path}` plus optional `description`. `path` is a folder inside the declared location `location` names, or a glob of folders at one depth there, such as `*/revalidations`. A glob may stand only before the folder's own name: its last segment is plain, and it holds no `**`. A glob holds every file beneath each folder it names. Its files are the component's held documents, which no place reads as artefacts, its own component's places included. | COR-050 point 1 |
 | `friction.kinds` | A mapping from an anchor kind to its entry. The kind is a word, as an anchor block and a rule's cited source write it. `command` is required: a command reference naming the leaf of this component's `commands:` tree that resolves an anchor of the kind. The leaf must exist and declare `query-contract: true`. The block is read for installed capabilities only. An adapter's entry registers nothing, and the packages check refuses it at the entry. How the backbone runs the resolver and reads its answer: "How a registered anchor kind is resolved" below. | COR-050 point 2 |
 | `project_rule_set` | The one project rule set a capability declares, which its install creates ("The declared project rule set", in [`component-registry.md`, "Install pre-flight checks"](component-registry.md#install-pre-flight-checks) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). `name` is the set's name. `inherits` is the name of one of the capability's own method sets, written bare. `scope` holds `types` alone, since a capability cannot know a project's paths. Each type is one the capability's own `friction.types` declares, written `<capability>:<type>`. `title` is one line for the created file's heading. All four are required. The packages check refuses an `inherits` that names no method set the capability ships under `rule-sets/`, or one whose version does not read. It also refuses a `name` one of the capability's own sets takes, a type the capability does not declare, and the key on an adapter. | COR-017 |
-| `loaded_rules` | An adapter's alone. What it declares, and how the backbone renders the capabilities' rules index from it: [the adapters README, "How a capability's rules reach a session"](../adapters/README.md#how-a-capabilitys-rules-reach-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. | COR-070 point 2 |
+| `write_categories` | A capability's alone: the overlay categories it declares for its agents' writes, a mapping from a category to its entry. A key is the category's whole name, the capability's name, a dot, then a word. The same string is the placeholder in the owner's `owns` and the key in the agents overlay. `owner` is required: the one agent the capability ships that owns the category. `default-query` is optional: a command reference naming a leaf of `commands:` that declares the query contract and no `reads`. That leaf answers the default install writes, and a category without one has no default. What the query prints, and how install and the fill commands write its answer: [the agents README, "A capability's write categories"](../agents/README.md#a-capabilitys-write-categories) <!-- unanchored: points the reader on to the page that says how a default is written, a pointer and no statement of it -->. | COR-073. |
+| `loaded_rules` | An adapter's alone. What it declares: [the adapters README, "How a capability's rules reach a session"](../adapters/README.md#how-a-capabilitys-rules-reach-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. How the backbone renders the capabilities' rules index from it: [the rules reference, "The capabilities' rules index"](../rules/README.md#the-capabilities-rules-index) <!-- unanchored: points the reader on to a page whose anchors lead back to this one, through the lifecycle reference's upgrade flow, so an anchor on it would make a cycle -->. | COR-070 point 2 |
 
 What holds across the table:
 
 - **Two kinds of `schema_version`.** At the top level it versions the package file. Everywhere else it is the *point's* version, an integer from 1. Everywhere else means a data point, an offered point, a contribution, a subscription and a `depends-on` entry. Two versions are compatible when they are equal (COR-053 point 5).
-- **Command references** are a path through the `commands:` tree, tokens separated by single spaces (`create page`), landing on a leaf that exists. They are `command` on an offered event, a contribution, a subscription, a validator entry or an anchor kind's entry, and a data point's `question`.
+- **Command references** are a path through the `commands:` tree, tokens separated by single spaces (`create page`), landing on a leaf that exists. They are `command` on an offered event, a contribution, a subscription, a validator entry or an anchor kind's entry. They are also a data point's `question` and a write category's `default-query`.
 - **Paths** are relative, with no `..` segment: every `script`, `schema`, `docs.locations` path, `friction` place, held folder and surface entry, and every `footprint` and `runtime_ignore` entry. The repository check names the offending segment.
 - **Role names and addresses are words.** Every part of a qualified role `<publisher>::<role>` and of a point address `<publisher>::<role>:<point>` is a word, `[a-z][a-z0-9-]*`. That holds in `connections.roles`, the keys of `accepts` and `offers`, a contribution's or subscription's `point`, and a generated `depends-on` entry's `process`. These are the words the configuration file's selection keys admit and the filler mapping below needs. The word is defined once, as the citation grammar's (COR-019).
 - **Values are the point's.** A `default.value` or a contribution's `value` is any YAML the point's companion schema admits. The package schema does not type it, and the data point's resolution judges it ("How a data point resolves").
@@ -286,8 +343,10 @@ Two callers run the validation on the same code: `pkit validate`, as its **`pack
   - An accepted data point's (and an offered event's) companion `schema` exists under the capability's `schemas/`.
   - Every command a point or extension names exists in `commands:`.
   - Every command a validator names, every command filler a contribution names, and every resolver an anchor kind names, exists there and declares the query contract. A data point's question does not declare it.
+  - A command a data point's entry names is not checked here. Only the point's resolution knows which entries name one, so the `connections` member reports it ("A command a data point's entry names").
   - A kind the backbone resolves itself (`path`, `record`, `artefact`) is refused at its `friction.kinds` entry.
   - A contribution names `command` or `value`, not both.
+  - A write category's key holds a dot, and its part before the dot is the capability's name. Its `owner` is an agent the capability ships, whose `owns` names the category, and no other agent of the capability names it there. Its `default-query` names a leaf that declares the query contract and no `reads`. The key on an adapter is refused.
   - `docs.locations` paths, `friction` places, held folders and surface entries, and `footprint` and `runtime_ignore` entries are relative sub-paths, with no absolute path and no `..`. Every command `script` path is relative.
   - A place's or held folder's `location` is a declared one. A held folder names one, holds no `**` and ends in no glob. A tree without the package schema gets these from this check.
   - An offered process point names a definition of the component, by its `id`. Its `schema_version` equals that definition's `interface.version` where the definition declares one. A difference is located at the point's `schema_version`, and names both values and both files (COR-053 point 5).
@@ -472,7 +531,7 @@ The deadline every run tells its command is named here too. So is the declaratio
 
 | In the records | Here | Where it is written |
 |---|---|---|
-| The one constant declaration that a command honours the query contract — bounded, deterministic, read-only, needing no network (COR-050 point 2) | **`query-contract: true`** | On a `commands:` leaf, beside `script` and `help`. Required on the command a validator names, which validation runs as a query (COR-055 point 3). Required on a command filler and on an anchor kind's resolver too. The `packages` member reports one without it. The runner — the validator registry, the data points' resolution, the anchor-kind registry the friction checks and rule-set validation read — refuses to start such a command. |
+| The one constant declaration that a command honours the query contract — bounded, deterministic, read-only, needing no network (COR-050 point 2) | **`query-contract: true`** | On a `commands:` leaf, beside `script` and `help`. Required on the command a validator names, which validation runs as a query (COR-055 point 3). Required on a command filler and on an anchor kind's resolver too. Required as well on a command a capability registers for a data point's entry to name ("A command a data point's entry names"). The `packages` member reports one without it, and the `connections` member reports an entry that names one without it. The runner — the validator registry, the data points' resolution, the anchor-kind registry the friction checks and rule-set validation read — refuses to start such a command. |
 | The offline marker, by which a well-behaved command can tell that it runs offline | **`PKIT_OFFLINE=1`**, with **`UV_OFFLINE=1`** beside it | The environment of every query command the backbone starts — validators, command fillers and anchor-kind resolvers. `PKIT_OFFLINE` is what a command reads. `UV_OFFLINE` is honoured by `uv`, so a script with a `uv run --script` shebang resolves its dependencies from uv's cache and never fetches. |
 | The deadline every run tells its command | **`PKIT_COMMAND_DEADLINE`**, seconds since the epoch, to the millisecond | The environment of every command the backbone's runner starts — queries, predicates and the report's context read alike. A command may read it to know by when anything it starts must have ended ("A run inside a run" below). **`PKIT_COMMAND_STRAYS`**, set beside it, and **`PKIT_RUN_CACHE`**, set for the length of a `pkit validate` run, are the runner's own: no command reads or sets them. |
 | Which state a command filler reads beyond the working tree — history, settled state, or both (COR-052 point 6) | **`reads:`**, a list of **`history`** and **`settled`** | On a command filler's `commands:` leaf, beside `query-contract: true`. `history` is the current history, read at HEAD. `settled` is the default branch as the backbone resolves it, never a base named for one run. Absent, the working tree only. The schema refuses any other value, an empty list and a value twice. The `packages` member refuses a leaf that declares it without `query-contract: true` ("How a data point resolves"). |
@@ -519,8 +578,8 @@ The backbone runs the commands a component registers through one runner: one loo
   A process predicate's `run:` names a leaf by its own name rather than its path (the process README, "The predicate runner").
 - **The run.** The leaf's script is started and read by these rules:
   - **How it starts:** with an explicit argument list, never a shell string, from the project root. It runs in its own process group, or inside another run in the outermost run's ("A run inside a run" below).
-  - **What is captured:** standard output and standard error. Standard output is the answer, one JSON document and nothing else unless the policy reads it as text. Standard error is diagnostics.
-  - **The bound:** the run is **bounded by thirty seconds**, a fixed backbone constant, not a setting. The one exception is an agent run, whose bound is the run's own limit and thirty seconds more (the agent-run row below).
+  - **What is captured:** standard output and standard error. Standard output is the answer, one JSON document and nothing else unless the policy reads it as text. Standard error is diagnostics, which a policy may also pass on to a person as it arrives.
+  - **The bound:** the run is **bounded by thirty seconds**, a fixed backbone constant, not a setting. Two policies set another bound. An agent run's is the run's own limit and thirty seconds more. A data point's entry declares the bound of the command it names (the rows below).
   - **Past the bound:** exceeding the bound **kills the whole process group**. A script with a `uv run --script` shebang starts its interpreter as a grandchild, which killing the script alone would leave running. An interrupt of `pkit` itself kills the group too.
   - **Never an answer:** a run that does not start, exits non-zero, overruns, or prints anything but the answer its policy reads. What it is instead is the policy's.
   - **What a report of such a run shows:** where a policy reports such a run, it names how the run ended. It may show what the command wrote on standard error, never the stream whole. It shows only the last 10 non-blank lines, and at most 1500 bytes of them, every terminal escape sequence and control character removed.
@@ -559,8 +618,9 @@ The backbone runs the commands a component registers through one runner: one loo
   | query | `pkit validate`, for a component's validator, a query with no subject (COR-055 point 3). | `--json`. The offline marker set ("The methodology's literals" above). The base override (`PKIT_CHECK_BASE`) and the change's own head (`PKIT_CHECK_HEAD`) removed. A validator answers about the project's state, never about a base named for one run (COR-055 point 2). The leaf must declare `query-contract: true`, or it is not started. | the findings document (the `validators` row above). | an error finding naming how the run ended (COR-055 point 6). For an exit, it comes with the tail of what the command wrote on standard error. Its lines are joined on the finding's one line. |
   | query, for a filler | the data points' resolution, for a contribution's `command`. Read by `pkit validate` and `pkit status`, and by `pkit connections resolve` for its one point's fillers only. | `--json` alone: a filler takes no parameter ([COR-052](../decisions/core/COR-052-slots.md) point 6). The offline marker set, and the base override and the change's own head removed, whichever command started the resolution. A filler reads state, never a base named for one run (the same point). The leaf must declare `query-contract: true`, or it is not started. A leaf that declares it reads settled state is not started while the default branch resolves to no commit ("How a data point resolves"). | the filler envelope, `{"schema_version": <the point's version>, "value": <the point's value>}` and nothing else — no `remove`, which is the project's alone — whose value fits the point's schema whole. | the filler inert, never an empty or a partial value: the point follows its inert policy ("How a data point resolves"). The inert reason names a run that gave no answer as the validator's finding does. |
   | query, for a resolver | the friction checks and rule-set validation, for an anchor (or a cited source) of a kind a capability registers. Once per anchor value for a run, and not again in it once it overran its bound ("How a registered anchor kind is resolved" below). | `--json`, the end-of-options marker `--`, then the anchor value, its one subject ([COR-052](../decisions/core/COR-052-slots.md) point 6). The value comes last, so that no value is read as an option. The offline marker set, and the base override and the change's own head removed. The leaf must declare `query-contract: true`, or it is not started. | `{"paths": [...]}` and nothing else: the files the anchor stands on, in the state the check reads. | the anchor unresolved, never resolved, and never dead. The change check fails on it and its artefact is not judged (`no-answer`). A cited source fails rule-set validation (`unanswered-source`), the reason naming the run as the validator's finding does. |
+  | query, for a data point's entry | `pkit connections run`, the means through which a data point's consumer runs a command an entry names ("A command a data point's entry names" below). | `--json` alone, and the input on standard input: the one JSON document the consumer gave, as it gave it. The offline marker set, and the base override and the change's own head removed. Bounded by the longer of the entry's bound and the consumer's, never thirty seconds. Inside another run, bounded by the time that run has left. What the command writes on standard error passes to the means' own, line by line as it arrives. Every terminal escape sequence and control character is removed. The means refuses an entry the `connections` member reports, so it never starts one without the declaration. | what the command printed on standard output, read as text rather than parsed, and passed on whole in the means' envelope. The consumer parses it and checks it against the point's schema itself. | the envelope's `ending`, one of `refused`, `not-started`, `exited`, `overran` and `unreadable`, with no output passed on. The envelope carries the tail of what the command wrote on standard error, bounded as every report's is. |
   | context read | `pkit report`, for the workstream on a report's context line. | none. The environment unchanged but for the run's deadline — the verb asks the tracker. | the value it prints, read as text rather than parsed: the verb prints it bare, not as a JSON document. Output that is not UTF-8 is no value. | the workstream omitted, silently where the verb is absent or printed nothing. Where the verb failed, the report names how it ended in a warning, with the tail of what it wrote on standard error. The verb failed where it did not start, exited non-zero, overran, or printed output that is not UTF-8. The report then goes on without the workstream. |
-  | agent run | `pkit agents run`, for the runner an adapter registers. | none, and the run's request on standard input. The environment unchanged but for the run's deadline. A confined run's runner is the one its clone registers, run from the clone's root with `PYTHONDONTWRITEBYTECODE=1`. So no import leaves a cached file in the clone that the check after the run would read as a change. Bounded by the run's limit and thirty seconds more, the time the runner keeps to end the harness and answer. On overrun, or an interrupt, the runner is asked to stop with `SIGTERM`, and is killed two seconds later. Inside another command's run it is refused before anything else: that run's kill asks nothing first, so the harness would outlive it. | the runner's answer, the document [the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> specifies. | a run with no answer (`no-answer`), the reason naming how the runner ended and the last line it wrote on standard error. A runner that cannot start is `not-started`, and one past its bound is `timed-out`. |
+  | agent run | `pkit agents run`, for the runner an adapter registers. | none, and the run's request on standard input. The environment unchanged but for the run's deadline. A confined run's runner is the one its clone registers, run from the clone's root with `PYTHONDONTWRITEBYTECODE=1`. So no import leaves a cached file in the clone that the check after the run would read as a change. An unconfined run's runner is the one its folder registers, run from the folder, where the folder is a project's root. So a run in a clone at a commit gets that commit's runner. Bounded by the run's limit and thirty seconds more, the time the runner keeps to end the harness and answer. On overrun, or an interrupt, the runner is asked to stop with `SIGTERM`, and is killed two seconds later. Inside another command's run it is refused before anything else: that run's kill asks nothing first, so the harness would outlive it. | the runner's answer, the document [the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> specifies. | a run with no answer (`no-answer`), the reason naming how the runner ended and the last line it wrote on standard error. A runner that cannot start is `not-started`, and one past its bound is `timed-out`. |
 
   The report builder is bounded like every other run, not exempt.
 
@@ -570,6 +630,7 @@ The backbone runs the commands a component registers through one runner: one loo
   | Reading command | What a script reads it for |
   |---|---|
   | `pkit connections resolve <address> --json`, [its section](../cli/README.md#connections-resolve-address---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> | one data point, as it resolves ("Reading one point from a script" below) |
+| `pkit connections run <address> <entry> [--bound <seconds>]`, [its section](../cli/README.md#connections-run-address-entry---bound-seconds) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> | the run of a command an entry of its own data point names. A consumer runs one only through this command ("A command a data point's entry names" below) |
   | `pkit friction artefacts --json`, [its section](../cli/README.md#friction-artefacts---at-rev---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> | where the artefacts are |
   | `pkit repository base --json`, [its section](../cli/README.md#repository-base---base-ref---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> | settled state, and the history at hand |
   | `pkit rule-sets reach --json`, [its section](../cli/README.md#rule-sets-reach-path---at-rev---preview---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle --> | which accepted rules bind on each artefact ([COR-051](../decisions/core/COR-051-rule-sets.md) point 7) |
@@ -917,8 +978,8 @@ A defect of the project's own filler is an error whatever the policy (above), an
 
 | Severity | Finding |
 |---|---|
-| error | a project filler that does not parse, a malformed envelope, a value its point's schema refuses, or a `remove` on a `single` point. The envelope at another version is the `versions` member's `[project filler version]`. Two capabilities supplying one id to a `union` point, and any collision in an `additive` point. An inert filler of a `fail` point |
-| warning | an inert capability filler or default of a `fallback` point. An out-of-step contribution is the `versions` member's warning, not repeated. A file under the fillers prefix that names no point. A point whose companion schema cannot be applied, which does not resolve |
+| error | a project filler that does not parse, a malformed envelope, a value its point's schema refuses, or a `remove` on a `single` point. Each entry of the project's that a resolution set aside, located at the entry ("A command a data point's entry names"). The envelope at another version is the `versions` member's `[project filler version]`. Two capabilities supplying one id to a `union` point, and any collision in an `additive` point. An inert filler of a `fail` point |
+| warning | an inert capability filler or default of a `fallback` point. An out-of-step contribution is the `versions` member's warning, not repeated. A file under the fillers prefix that names no point. A point whose companion schema cannot be applied, which does not resolve. A schema that marks the fields of an entry's command in a form the backbone does not read is one |
 | info | a removal override that matches no entry of the other fillers |
 | report | a project filler whose point no active provider defines: inert, its envelope checked, its value not read |
 
@@ -938,14 +999,17 @@ Each of these is the `packages` member's error:
     - a `single` point's answer, with the filler that gave it
     - each entry of a `union` or `additive` point, with its origin and what it replaced
   - each removal override, with its reason and the fillers it removed from
+  - each entry of the project's that the resolution set aside, with its reason
   - every filler considered, `taken`, `inert` or `passed over`, with the reason. A command filler says whether its command declares the query contract. Once asked, it also says what it read beyond the working tree, and at which commit.
 
 **Reading one point from a script.** `pkit connections resolve <address> --json` prints the same resolution of one point as a stable document ([the CLI README, "Connections commands"](../cli/README.md#connections-resolve-address---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It is how a component's own script reads a point it defines, before applying the value itself. A capability script runs in its own environment and does not import the backbone. The consumer, not the point, knows what the value is applied to.
 
-- **A consumer dispatches on `outcome`, never on `why`.** `outcome` says how the resolution ended, as one value from a closed set: `resolved`, `unfilled`, `collision` and the rest the CLI README lists. `why` is that ending's sentence for people, and its wording is no contract. The filler states alone cannot tell the endings apart: a collision looks like a point nothing fills.
+- **A consumer dispatches on `outcome`, never on `why`.** `outcome` says how the resolution ended, as one value from a listed set: `resolved`, `unfilled`, `collision` and the rest the CLI README lists. `why` is that ending's sentence for people, and its wording is no contract. The filler states alone cannot tell the endings apart: a collision looks like a point nothing fills.
   - A consumer that turns a rule off when nothing fills the point reads `unfilled`, not the absence of a taken filler.
   - A value it does not know means it could not tell how the point ended: never `resolved`, never `unfilled`.
-- **`resolved` does not say every filler answered.** A point that resolved with an inert filler among several is `resolved` too. So a consumer that only reports checks that no `fillers[].state` is `inert` before it draws a finding from an entry's absence. What an inert filler would have supplied is unknown, not absent (COR-052 point 6).
+- **`resolved` does not say every filler answered.** A point that resolved with an inert filler among several is `resolved` too. So a consumer that only reports checks two things before it draws a finding from an entry's absence:
+  - The document lists `fillers`.
+  - Each `fillers[].state` is `taken` or `passed over`. A filler in any other state, `inert` or one the consumer does not know, may not have answered. What such a filler would have supplied is unknown, not absent (COR-052 point 6).
 - **The command resolves that point alone.** Only its fillers are asked, so no other point's command filler starts. Reading one point costs what that point costs, however many others the project has. `pkit validate` and `pkit status` still resolve every point.
   - Within one run, each point resolves at most once, whichever reader asks first, sharing the run's one wiring and filler files.
   - Points never read one another, so a point resolved alone is the point resolved among all.
@@ -955,6 +1019,38 @@ Each of these is the `packages` member's error:
   - **What is not written:** a resolution in which a command filler gave no answer for want of the time its asker had. The filler overran the time its caller had left, or had none left to start in. A reader with more time might get an answer, so the next reader resolves the point itself.
   - **A point already there:** `pkit connections resolve`, inside the run, prints the point from the cache without resolving anything, not even the wiring. It says so in its document's `from` (the CLI README, "Connections commands"). Otherwise it resolves the point, writes it there, and its `from` says so.
   - **Once per validate:** whichever process of the run asks first resolves a point. So its command fillers run once per validate, however many validators read it. They run again only after an asker ran short of time.
+
+### A command a data point's entry names
+
+An entry of a `union` or `additive` data point may name a command for the point's consumer to run ([COR-052](../decisions/core/COR-052-slots.md) point 8). The command is one the entry's capability registers, or, where the point admits it, a file of the project's own. The consumer runs it only through the backbone's means, `pkit connections run` ([the CLI reference](../cli/README.md#connections-run-address-entry---bound-seconds) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The backbone reads such entries by marks in the point's companion schema, and judges each entry before the point resolves.
+
+- **The marks.** The schema of an entry carries one annotation, **`x-pkit-entry-command`**, an object with these keys:
+  - `command`, `file`, `declaration` and `bound`, each the name of a field of the entry, all four given and no two alike
+  - `project-files`: `true` where the project's entries may name a file, else `false`
+  - `project-id-prefix`: optional, the prefix every id of the project's entries carries, and no capability's entry carries
+
+  The schema of an entry is the array's `items`, written there or as a `$ref` to one of the schema's `$defs`. The marks go there and nowhere else, on a `union` or `additive` point only.
+- **The fixed form.** The backbone reads the marks only where the schema of an entry also holds all of these:
+  - `type: object`
+  - the bound's field in `required`, typed `type: number` with `exclusiveMinimum: 0` and a finite `maximum` above 0
+  - `oneOf` of exactly `{"required": [<command>]}`, then `{"required": [<file>, <declaration>]}` where `project-files` is `true`, each branch holding `required` alone
+
+  So an entry the schema admits names one command and a finite bound. The backbone checks the schema's shape, never what an arbitrary schema admits. Marks anywhere else, or without this form, make the point's schema one it cannot apply, and the point does not resolve.
+- **The judgement of a capability's entry.** Before it merges, the resolution judges each entry a capability's filler gives. It refuses an entry that:
+  - names a file, rather than a command in its command field
+  - names a command its capability does not register, or one whose leaf lacks `query-contract: true`
+  - carries the project's prefix in its id, where the point marks one
+
+  A refused entry makes its filler inert, with no answer, and the point follows its inert policy ("How a data point resolves").
+- **The judgement of a project's entry.** It refuses an entry of the project's filler file whose id lacks the prefix, and one that names a registered command. It refuses one that names a file where the point admits none. Otherwise, it refuses a file that:
+  - lies outside the repository once links are followed, or does not exist
+  - the core or a capability owns, not the project: under `.pkit/`, off the project's own tier (the lifecycle README, "The ownership predicates")
+  - the repository's version control does not track, or that is not executable
+  - does not start with a `#!` line naming its interpreter
+  - its entry names without the declaration field set to `true`
+- **A set-aside entry.** An entry of the project's that the judgement refuses, or that the point's schema refuses, is **set aside** alone. The point resolves from the rest, with an error finding at the entry. A set-aside entry keeps its id. So in a `union` point it still hides a capability's entry with that id, and in an `additive` point it still collides.
+- **Where each reader sees it.** The status report lists each set-aside entry with its reason. `pkit connections resolve --json` carries them as `set_aside`. The means refuses a set-aside entry and an absent one alike, by the `refusal` its envelope gives.
+- **The run.** The means runs the entry's command under the query policy for a data point's entry ("How a registered command is run"). It names in one line, just before the start, the point, the entry and the bound it applies. Its envelope says how the run ended, and passes on what the command printed only where it answered.
 
 ### A data point's question
 

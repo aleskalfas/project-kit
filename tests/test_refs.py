@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -12,8 +13,19 @@ from click.testing import CliRunner
 from project_kit import refs
 from project_kit.cli import main
 from tests.adopter_repo import MakeAdopterRepo
+from tests.adr_folders import (
+    FOLDER,
+    NAMES_NONE,
+    OVERLAY,
+    UNTOLD,
+    leave_untold,
+    name_adr_folder,
+)
+from tests.agent_definitions_support import stage_picker
+from tests.backbone_manifest import register_capabilities
 
 REPO = Path(__file__).resolve().parents[1]
+READER = REPO / ".pkit" / "agents" / "tool_access.py"
 
 # --- fixtures -------------------------------------------------------
 
@@ -25,6 +37,14 @@ def kit_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for area in ("agents", "skills", "decisions"):
         for ns in ("core", "project"):
             (tmp_path / ".pkit" / area / ns).mkdir(parents=True)
+    # The reader of an agent's tool access, as sync copies it (ADR-086 point 1), and
+    # the picker of an agent's definition with the reader of the records (ADR-087).
+    shutil.copy2(READER, tmp_path / ".pkit" / "agents" / READER.name)
+    stage_picker(tmp_path / ".pkit")
+    # The ownership module, whose rule the check of owners compares paths by
+    # (ADR-110 point 1).
+    (tmp_path / ".pkit" / "lifecycle").mkdir(exist_ok=True)
+    shutil.copy2(REPO / ".pkit" / "lifecycle" / "ownership.py", tmp_path / ".pkit" / "lifecycle")
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -85,6 +105,13 @@ def test_parser_extracts_hook_names() -> None:
     refs_ = refs.extract_body_refs(body)
     assert "workflow.promote-issue" in refs_.hooks
     assert "workflow.github.create-pr" in refs_.hooks
+
+
+def test_parser_does_not_flag_a_capability_categorys_placeholder_as_a_hook() -> None:
+    """A capability's category holds a dot (COR-073 point 1), so its placeholder is no hook."""
+    body = "You write within `<drawing.work>`, and <drawing.work> again; call `drawing.work`."
+    refs_ = refs.extract_body_refs(body)
+    assert refs_.hooks == frozenset({"drawing.work"})
 
 
 def test_parser_skips_fenced_code_blocks() -> None:
@@ -916,6 +943,72 @@ def test_resolve_record_in_a_listing_finds_only_a_file_of_the_records_folder(
     assert refs.resolve_record(kit_target, "PRJ-005", files=files) is None
 
 
+def _adr_folder_with_a_proposed_ground(kit_target: Path) -> None:
+    """An ADR folder the overlay names, holding the accepted ADR-001 and the proposed
+    ADR-002, and an accepted PRJ-001 whose body cites ADR-002, a ground `refs rot` lists."""
+    folder = name_adr_folder(kit_target)
+    for record, status in (("ADR-001", "accepted"), ("ADR-002", "proposed")):
+        (folder / f"{record}-decided.md").write_text(
+            f"---\nid: {record}\ntitle: T\nstatus: {status}\ndate: 2026-01-01\nauthor: t\n---\n",
+            encoding="utf-8",
+        )
+    (kit_target / ".pkit" / "decisions" / "project" / "PRJ-001-rests.md").write_text(
+        "---\nid: PRJ-001\ntitle: T\nstatus: accepted\ndate: 2026-01-01\nauthor: t\n---\n\n"
+        "It rests on ADR-002.\n",
+        encoding="utf-8",
+    )
+
+
+def test_an_adr_folder_the_overlay_names_is_read(kit_target: Path) -> None:
+    _adr_folder_with_a_proposed_ground(kit_target)
+    assert refs.lookup(kit_target, "ADR-001").paths == (f"{FOLDER}/ADR-001-decided.md",)
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    (rot,) = refs.find_rot(kit_target, refs.load_artifacts(kit_target))
+    assert "cites proposed record 'ADR-002'" in rot.diagnosis
+
+
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_adr_folder_that_cannot_be_told_is_said_and_never_read_as_none(
+    kit_target: Path, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, a lookup of an ADR, the check and
+    the rot listing each say they cannot tell, naming why, rather than reading the
+    project as having no ADR (ADR-110 point 1)."""
+    _adr_folder_with_a_proposed_ground(kit_target)
+    leave_untold(kit_target, way)
+
+    looked_up = refs.lookup(kit_target, "ADR-001")
+    assert looked_up.problem is not None
+    assert looked_up.problem.startswith(
+        "'ADR-001' cannot be looked up: cannot tell which folder holds the ADR records: "
+    )
+    said = "cannot tell which records the ADR id-space holds, so no citation of an ADR "
+    (untold,) = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    assert untold.location == location and untold.diagnosis.startswith(said)
+    errors = [f for f in refs.outcome(kit_target).errors if f.message.startswith(said)]
+    assert [f.location for f in errors] == [location]
+    assert refs.find_rot(kit_target, refs.load_artifacts(kit_target)) == [untold]
+
+    shown = CliRunner().invoke(main, ["refs", "lookup", "ADR-001"])
+    assert shown.exit_code == 1 and "cannot be looked up" in shown.output
+    rot = CliRunner().invoke(main, ["refs", "rot"])
+    assert rot.exit_code == 0, rot.output
+    assert f"  {location}\n    → {said}" in rot.output
+    assert "no rotten references found." in rot.output
+
+
+def test_an_overlay_naming_no_adr_folder_is_no_issue_to_refs(kit_target: Path) -> None:
+    """An overlay the reader reads, naming no ADR folder: the project has no ADR, which
+    is no issue, and an ADR's id matches no record."""
+    _adr_folder_with_a_proposed_ground(kit_target)
+    (kit_target / OVERLAY).write_text(NAMES_NONE, encoding="utf-8")
+
+    assert refs.lookup(kit_target, "ADR-001").problem == "no record matches 'ADR-001'"
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.ADR_FOLDER]
+    assert refs.find_rot(kit_target, refs.load_artifacts(kit_target)) == []
+
+
 def test_resolve_hook_picks_project_over_core(kit_target: Path) -> None:
     providers = [
         refs.Provider(hook="x.y", tier="core", source="core-skill", implementation="/core-skill"),
@@ -1295,7 +1388,8 @@ Body never mentions the storyboard path.
 
 
 def test_validate_storyboards_flags_missing_read_tool(kit_target: Path) -> None:
-    """Declaring storyboards without Read in tools is a violation — runtime can't load them."""
+    """Declaring storyboards under a grant without Read is a violation — runtime can't load
+    them."""
     storyboard = kit_target / ".pkit" / "agents" / "project" / "a" / "storyboard.md"
     storyboard.parent.mkdir(parents=True)
     storyboard.write_text("# Storyboard\n", encoding="utf-8")
@@ -1316,7 +1410,353 @@ Body cites `.pkit/agents/project/a/storyboard.md`.
     )
 
     issues = refs.validate_corpus(kit_target)
-    assert any("Read" in i.diagnosis and "tools" in i.diagnosis for i in issues)
+    assert any("tool access does not give it `Read`" in i.diagnosis for i in issues)
+
+
+def _storyboarded(root: Path, access: str) -> list[refs.Issue]:
+    """The storyboard findings for agent `a`, which declares and cites its storyboard,
+    with *access* as its tool access."""
+    storyboard = root / ".pkit" / "agents" / "project" / "a" / "storyboard.md"
+    storyboard.parent.mkdir(parents=True)
+    storyboard.write_text(
+        "---\nconsumers:\n  - kind: agent\n    name: a\n    namespace: project\n---\n",
+        encoding="utf-8",
+    )
+    (storyboard.parent / "a.md").write_text(
+        f"---\nname: a\ndescription: test\n{access}storyboards:\n"
+        "  - .pkit/agents/project/a/storyboard.md\n---\n"
+        "Load `.pkit/agents/project/a/storyboard.md` at session start.\n",
+        encoding="utf-8",
+    )
+    return [i for i in refs.validate_corpus(root) if i.kind == refs.STORYBOARD]
+
+
+@pytest.mark.parametrize(
+    "access",
+    ["", "withheld: [Workflow, SendMessage]\n", "tools: [Read(src/**), Edit]\n", "withheld:\n"],
+)
+def test_the_storyboard_check_passes_an_agent_its_tool_access_gives_read(
+    kit_target: Path, access: str
+) -> None:
+    """No grant gives `Read`, and neither does a withheld list that leaves it out; a
+    grant naming `Read` with an argument holds it (ADR-085 point 2)."""
+    assert _storyboarded(kit_target, access) == []
+
+
+@pytest.mark.parametrize(
+    "access", ["withheld: [Workflow, Read]\n", "tools: []\n", "tools: Edit, Bash\n"]
+)
+def test_the_storyboard_check_fails_an_agent_its_tool_access_denies_read(
+    kit_target: Path, access: str
+) -> None:
+    issues = _storyboarded(kit_target, access)
+    assert [i.diagnosis.split(":")[0] for i in issues] == [
+        "declares storyboards but its tool access does not give it `Read`"
+    ]
+
+
+# --- tool access (ADR-086) --------------------------------------------
+
+
+def test_a_tool_access_the_reader_refuses_is_an_error(kit_target: Path) -> None:
+    _write_agent(
+        kit_target,
+        "project",
+        "both",
+        "---\nname: both\ntools: [Read]\nwithheld: [Workflow]\n---\n# Both\n",
+    )
+    found = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.TOOL_ACCESS]
+    assert [i.location for i in found] == [".pkit/agents/project/both.md"]
+    assert "its tool access is refused: it names both `tools` and `withheld`" in found[0].diagnosis
+    outcome = refs.outcome(kit_target)
+    assert any(f.severity.value == "error" and "names both" in f.message for f in outcome.findings)
+
+
+def test_a_tool_access_in_a_form_the_reader_does_not_read_is_an_error(kit_target: Path) -> None:
+    _write_agent(kit_target, "project", "a", "---\nname: a\ntools: [Read,\n  Grep]\n---\n# A\n")
+    found = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.TOOL_ACCESS]
+    assert len(found) == 1
+    assert "goes on over more than one line" in found[0].diagnosis
+
+
+def test_a_key_outside_a_definitions_fields_is_a_warning(kit_target: Path) -> None:
+    _write_agent(
+        kit_target,
+        "project",
+        "a",
+        "---\nname: a\ndescription: x\ndisallowedTools: [Workflow]\ncolor: blue\n---\n# A\n",
+    )
+    found = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.UNKNOWN_FIELD]
+    assert [i.diagnosis.split(",")[0] for i in found] == [
+        "holds `disallowedTools`",
+        "holds `color`",
+    ]
+    assert refs.UNKNOWN_FIELD in refs.WARNING_KINDS
+    outcome = refs.outcome(kit_target)
+    assert {f.severity.value for f in outcome.findings} == {"warning"}
+
+
+def test_a_skills_own_keys_are_no_definition_fields_finding(kit_target: Path) -> None:
+    _write_skill(kit_target, "project", "s", "---\nname: s\nargument-hint: x\n---\n# S\n")
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.UNKNOWN_FIELD]
+
+
+def test_an_unreachable_reader_is_one_error_where_there_is_an_agent_to_read(
+    kit_target: Path,
+) -> None:
+    (kit_target / ".pkit" / "agents" / "tool_access.py").unlink()
+    assert not [i for i in refs.validate_corpus(kit_target) if i.kind == refs.TOOL_ACCESS]
+    for name in ("a", "b"):
+        _write_agent(kit_target, "project", name, f"---\nname: {name}\n---\n# A\n")
+    found = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.TOOL_ACCESS]
+    assert [i.location for i in found] == [".pkit/agents/tool_access.py"]
+    assert "holds no reader of an agent's tool access" in found[0].diagnosis
+    assert "run `pkit sync`" in found[0].diagnosis
+
+
+def test_a_reader_without_a_function_the_validator_calls_is_an_error(kit_target: Path) -> None:
+    (kit_target / ".pkit" / "agents" / "tool_access.py").write_text(
+        "def tool_access(text):\n    return None\n", encoding="utf-8"
+    )
+    _write_agent(kit_target, "project", "a", "---\nname: a\n---\n# A\n")
+    found = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.TOOL_ACCESS]
+    assert len(found) == 1
+    assert "has no holds, Refused, which this command calls" in found[0].diagnosis
+
+
+# --- what an adapter that deploys agents refuses (ADR-086 point 6) -----------------------------
+
+CLAUDE_CODE = REPO / ".pkit" / "adapters" / "claude-code"
+
+
+def _adapters(root: Path, *adapters: tuple[str, str]) -> None:
+    """Register each adapter of *adapters*, as `(name, how)`: `deploy` ships a deploy of
+    agents, `runner` registers an agent runner, and `neither` does neither. Each holds the
+    Claude Code adapter's declaration of tool access and support declaration, which a test
+    then changes or removes."""
+    (root / ".pkit" / "schemas").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        REPO / ".pkit" / "schemas" / "harness-support.schema.json",
+        root / ".pkit" / "schemas" / "harness-support.schema.json",
+    )
+    for name, how in adapters:
+        folder = root / ".pkit" / "adapters" / name
+        folder.mkdir(parents=True)
+        package = f"schema_version: 1\ncomponent:\n  kind: adapter\n  name: {name}\n"
+        if how == "deploy":
+            (folder / "deploy-agents.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        if how == "runner":
+            (folder / "run-agent.py").write_text("", encoding="utf-8")
+            package += "commands:\n  run-agent:\n    script: run-agent.py\n    help: Run.\n"
+        (folder / "package.yaml").write_text(package, encoding="utf-8")
+        for declaration in ("tool-access.json", "harness-support.yaml"):
+            shutil.copy2(CLAUDE_CODE / declaration, folder / declaration)
+    (root / ".pkit" / "manifest.yaml").write_text(
+        "schema_version: 1\nbackbone_version: 2.1.0\ncomponents:\n"
+        + "".join(
+            f"  - kind: adapter\n    name: {name}\n    manifest: m.yaml\n" for name, _ in adapters
+        ),
+        encoding="utf-8",
+    )
+
+
+def _access_findings(root: Path, access: str = "") -> list[refs.Issue]:
+    _write_agent(root, "project", "a", f"---\nname: a\ndescription: x\n{access}---\n# A\n")
+    return [i for i in refs.validate_corpus(root) if i.kind == refs.TOOL_ACCESS]
+
+
+@pytest.mark.parametrize(
+    ("access", "cause"),
+    [
+        ("withheld: [Wrokflow]\n", "`withheld` names `Wrokflow`, which this adapter does not know"),
+        ("withheld: ['Bash(rm:*)']\n", "measured to withhold only a whole built-in tool"),
+        ("tools: [read-file]\n", "a name in a form Claude Code does not take"),
+        ("withheld: [Workflow]\ndisallowedTools: [Monitor]\n", "own key `disallowedTools`"),
+    ],
+)
+def test_a_tool_access_an_adapter_refuses_is_an_error_naming_the_adapter(
+    kit_target: Path, access: str, cause: str
+) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    found = _access_findings(kit_target, access)
+    assert [i.location for i in found] == [".pkit/agents/project/a.md"]
+    assert found[0].diagnosis.startswith(
+        "the claude-code adapter refuses its tool access, since Claude Code cannot enforce or "
+        "translate it: "
+    )
+    assert cause in found[0].diagnosis
+    outcome = refs.outcome(kit_target)
+    assert any(f.severity.value == "error" and cause in f.message for f in outcome.findings)
+
+
+@pytest.mark.parametrize("access", ["", "withheld: [Workflow, Monitor]\n", "tools: [Read]\n"])
+def test_a_tool_access_every_adapter_takes_is_no_finding(kit_target: Path, access: str) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    assert _access_findings(kit_target, access) == []
+
+
+def test_a_definition_passes_only_where_every_adapter_that_deploys_agents_takes_it(
+    kit_target: Path,
+) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"), ("other", "runner"))
+    declaration = kit_target / ".pkit" / "adapters" / "other" / "tool-access.json"
+    document = json.loads(declaration.read_text(encoding="utf-8"))
+    document.update(harness="Other", withheld_admits=[])
+    declaration.write_text(json.dumps(document), encoding="utf-8")
+    found = _access_findings(kit_target, "withheld: [Workflow]\n")
+    assert [i.diagnosis.split(",")[0] for i in found] == [
+        "the other adapter refuses its tool access"
+    ]
+    assert "Other was not measured to withhold any tool" in found[0].diagnosis
+
+
+@pytest.mark.parametrize("how", ["deploy", "runner"])
+def test_an_adapter_that_deploys_agents_with_no_declaration_is_an_error(
+    kit_target: Path, how: str
+) -> None:
+    _adapters(kit_target, ("claude-code", how))
+    (kit_target / ".pkit" / "adapters" / "claude-code" / "tool-access.json").unlink()
+    found = _access_findings(kit_target)
+    assert [i.location for i in found] == [".pkit/adapters/claude-code/tool-access.json"]
+    assert "the claude-code adapter deploys agents and declares no tool access" in (
+        found[0].diagnosis
+    )
+
+
+def test_an_adapter_that_deploys_no_agents_owes_no_declaration(kit_target: Path) -> None:
+    _adapters(kit_target, ("claude-code", "neither"))
+    (kit_target / ".pkit" / "adapters" / "claude-code" / "tool-access.json").unlink()
+    assert _access_findings(kit_target, "withheld: [Wrokflow]\n") == []
+
+
+def test_a_declaration_the_reader_cannot_read_is_an_error(kit_target: Path) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    (kit_target / ".pkit" / "adapters" / "claude-code" / "tool-access.json").write_text(
+        '{"schema_version": 2}', encoding="utf-8"
+    )
+    found = _access_findings(kit_target, "withheld: [Wrokflow]\n")
+    assert [i.location for i in found] == [".pkit/adapters/claude-code/tool-access.json"]
+    assert "its declaration of tool access cannot be read: its schema version is 2" in (
+        found[0].diagnosis
+    )
+
+
+@pytest.mark.parametrize(
+    ("support", "why"),
+    [
+        (None, "does not answer `session-agent-withheld-tools` as achievable"),
+        ("[]", "does not answer `session-agent-withheld-tools` as achievable"),
+        ("not-achievable", "does not answer `session-agent-withheld-tools` as achievable"),
+        ("unparsable", "its support declaration cannot be read"),
+    ],
+)
+def test_admitting_a_withheld_entry_the_support_declaration_does_not_answer_is_an_error(
+    kit_target: Path, support: str | None, why: str
+) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    path = kit_target / ".pkit" / "adapters" / "claude-code" / "harness-support.yaml"
+    text = path.read_text(encoding="utf-8")
+    if support is None:
+        path.unlink()
+    elif support == "[]":
+        path.write_text(
+            text.replace('harness_versions: ["2.1.319", "2.1.319"]', "harness_versions: []"),
+            encoding="utf-8",
+        )
+    elif support == "not-achievable":
+        answer = text.index("  session-agent-withheld-tools:")
+        path.write_text(
+            text[:answer]
+            + "  session-agent-withheld-tools:\n    grade: not-achievable\n"
+            + "    harness_versions: unbounded\n    evidence: e\n",
+            encoding="utf-8",
+        )
+    else:
+        path.write_text("requirements: [\n", encoding="utf-8")
+    found = _access_findings(kit_target)
+    assert [i.location for i in found] == [
+        ".pkit/adapters/claude-code/tool-access.json/withheld_admits"
+    ]
+    assert "declaration of tool access admits a withheld entry, while" in found[0].diagnosis
+    assert why in found[0].diagnosis
+
+
+def test_the_shipped_adapters_declarations_agree(kit_target: Path) -> None:
+    """The Claude Code adapter admits a withheld entry, and its support declaration answers
+    a session's agent withheld tools from a measurement."""
+    _adapters(kit_target, ("claude-code", "deploy"))
+    assert _access_findings(kit_target) == []
+
+
+def test_a_reader_that_reads_no_declaration_is_an_error_where_an_adapter_deploys_agents(
+    kit_target: Path,
+) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    reader = kit_target / ".pkit" / "agents" / "tool_access.py"
+    text = reader.read_text(encoding="utf-8")
+    reader.write_text(text.replace("def read_declaration(", "def _read_declaration("), "utf-8")
+    found = _access_findings(kit_target)
+    assert [i.location for i in found] == [".pkit/agents/tool_access.py"]
+    assert "has no read_declaration, which this command calls" in found[0].diagnosis
+
+
+# --- a backbone manifest that does not parse (#3008) ------------------------------------------
+
+
+def _unparsed_manifest(root: Path) -> None:
+    """An adapter that deploys agents registered, then the manifest broken, and an agent
+    whose tool access the reader refuses, holding a key outside a definition's fields and
+    citing a rule and an address, each of which a check reads the manifest for."""
+    _adapters(root, ("claude-code", "deploy"))
+    (root / ".pkit" / "manifest.yaml").write_text("components: [\n", encoding="utf-8")
+    _write_agent(
+        root,
+        "project",
+        "a",
+        "---\nname: a\ndescription: x\ntools: [Read]\nwithheld: [Workflow]\ncolor: blue\n---\n"
+        "# A\nFollows RS-OPS-001 through [project-management::tracker].\n",
+    )
+
+
+def test_a_manifest_that_does_not_parse_is_one_error_and_the_checks_go_on(
+    kit_target: Path,
+) -> None:
+    _unparsed_manifest(kit_target)
+
+    found = refs.validate_corpus(kit_target)
+
+    at_manifest = [i for i in found if i.location == ".pkit/manifest.yaml"]
+    assert [i.kind for i in at_manifest] == [refs.UNPARSED_MANIFEST]
+    assert at_manifest[0].diagnosis.startswith(".pkit/manifest.yaml does not parse (")
+    assert "so nothing it registers is read" in at_manifest[0].diagnosis
+    assert {i.kind for i in found} == {refs.UNPARSED_MANIFEST, refs.TOOL_ACCESS, refs.UNKNOWN_FIELD}
+    access = [i for i in found if i.kind == refs.TOOL_ACCESS]
+    assert "its tool access is refused: it names both `tools` and `withheld`" in (
+        access[0].diagnosis
+    )
+    outcome = refs.outcome(kit_target)
+    assert any(
+        f.severity.value == "error" and "does not parse" in f.message for f in outcome.findings
+    )
+
+
+@pytest.mark.parametrize("module", ["tool_access.py", "definition_source.py"])
+def test_a_manifest_that_does_not_parse_leaves_an_unreachable_module_reported(
+    kit_target: Path, module: str
+) -> None:
+    """Telling which side is behind reads the manifest's version, which one that does not
+    parse records none of."""
+    _unparsed_manifest(kit_target)
+    (kit_target / ".pkit" / "agents" / module).unlink()
+
+    found = refs.validate_corpus(kit_target)
+
+    assert [i.kind for i in found if i.location == ".pkit/manifest.yaml"] == [
+        refs.UNPARSED_MANIFEST
+    ]
+    unreachable = [i for i in found if i.location == f".pkit/agents/{module}"]
+    assert len(unreachable) == 1
+    assert "the project's backbone (not recorded)" in unreachable[0].diagnosis
 
 
 def _make_storyboarded_agent(
@@ -2351,3 +2791,99 @@ Calls workflow.do-thing.
     result = runner.invoke(main, ["hooks", "who-needs", "workflow.do-thing"])
     assert result.exit_code == 0
     assert "consumer" in result.output
+
+
+# --- which definition is the agent (ADR-087 point 3) -------------------------------------
+
+
+def _picked_agent(root: Path, place: str, name: str, *, front_name: str | None = None) -> Path:
+    """A definition of *name* at *place*: `core`, `project` or a capability's name."""
+    folder = (
+        root / ".pkit" / "agents" / place
+        if place in ("core", "project")
+        else root / ".pkit" / "capabilities" / place / "agents"
+    )
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.md"
+    path.write_text(
+        f"---\nname: {front_name or name}\ndescription: t\n---\n\n# {name}\n", encoding="utf-8"
+    )
+    return path
+
+
+def _findings(root: Path, kind: str) -> list[tuple[str, str]]:
+    return [(i.location, i.diagnosis) for i in refs.validate_corpus(root) if i.kind == kind]
+
+
+def test_a_collision_no_choice_settles_is_a_warning(kit_target: Path) -> None:
+    register_capabilities(kit_target, "beta", "alpha")
+    _picked_agent(kit_target, "alpha", "twin")
+    _picked_agent(kit_target, "beta", "twin")
+
+    found = _findings(kit_target, refs.AGENT_CHOICE)
+
+    assert len(found) == 1
+    assert found[0][0] == ".pkit/manifest.yaml"
+    assert "shipped by capabilities alpha, beta" in found[0][1]
+    assert "capability alpha's is, the first by name" in found[0][1]
+    assert refs.AGENT_CHOICE in refs.WARNING_KINDS
+
+
+def test_a_choice_that_decides_nothing_is_a_warning(kit_target: Path) -> None:
+    register_capabilities(kit_target, "alpha")
+    path = kit_target / ".pkit" / "manifest.yaml"
+    path.write_text(path.read_text(encoding="utf-8") + "agent_choices:\n  ghost: alpha\n", "utf-8")
+    _picked_agent(kit_target, "alpha", "real")
+
+    found = _findings(kit_target, refs.AGENT_CHOICE)
+
+    assert [diagnosis for _, diagnosis in found] == [
+        "the project's choice of capability alpha for agent 'ghost' decides nothing: "
+        "capability alpha ships no agent named ghost (COR-017). Record another with "
+        "`pkit agents choose`, or remove the entry under `agent_choices`."
+    ]
+
+
+def test_a_winning_place_holding_both_layouts_is_an_error(kit_target: Path) -> None:
+    _picked_agent(kit_target, "project", "twice")
+    folder = kit_target / ".pkit" / "agents" / "project" / "twice"
+    folder.mkdir()
+    (folder / "twice.md").write_text("---\nname: twice\ndescription: t\n---\n", "utf-8")
+
+    found = _findings(kit_target, refs.AGENT_DEFINITION)
+
+    assert [location for location, _ in found] == [".pkit/agents/project/twice.md"]
+    assert "the project ships two texts of it" in found[0][1]
+
+
+def test_a_definition_naming_another_agent_is_an_error(kit_target: Path) -> None:
+    _picked_agent(kit_target, "core", "named", front_name="other")
+
+    found = _findings(kit_target, refs.AGENT_DEFINITION)
+
+    assert [location for location, _ in found] == [".pkit/agents/core/named.md"]
+    assert "its front matter names the agent 'other', not 'named'" in found[0][1]
+
+
+def test_a_name_the_picker_cannot_tell_is_an_error(kit_target: Path) -> None:
+    register_capabilities(kit_target, "alpha")
+    broken = kit_target / ".pkit" / "capabilities" / "alpha" / "project" / "manifest.yaml"
+    broken.parent.mkdir(parents=True)
+    broken.write_text("backend_state: [\n", encoding="utf-8")
+    _picked_agent(kit_target, "alpha", "from-cap")
+    _picked_agent(kit_target, "core", "from-core")
+
+    found = _findings(kit_target, refs.AGENT_DEFINITION)
+
+    assert [location for location, _ in found] == [".pkit/capabilities/alpha/agents/from-cap.md"]
+    assert "cannot tell which is the agent" in found[0][1]
+
+
+def test_a_picker_the_command_cannot_reach_is_an_error(kit_target: Path) -> None:
+    (kit_target / ".pkit" / "agents" / "definition_source.py").unlink()
+    _picked_agent(kit_target, "core", "lonely")
+
+    found = _findings(kit_target, refs.AGENT_DEFINITION)
+
+    assert [location for location, _ in found] == [".pkit/agents/definition_source.py"]
+    assert "run `pkit sync`" in found[0][1]

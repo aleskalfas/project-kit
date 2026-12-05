@@ -12,12 +12,30 @@ queries:
   paths, not placeholders) and cross-agent path overlaps are flagged.
 - Agent policy: every `model:` / `effort:` an agent's front matter declares,
   or the overlay sets for one, is a value the harness accepts (#1047).
+- Tool access: every agent's tool access is one the tree's reader,
+  `.pkit/agents/tool_access.py`, reads, and one every registered adapter that
+  deploys agents takes, by that adapter's declaration of tool access; such an
+  adapter with no readable declaration, or admitting a withheld entry its support
+  declaration does not answer as achievable, is reported, and so is a reader the
+  command cannot reach; a key outside an agent definition's fields is warned of
+  (ADR-086).
 - Pattern form: every `reads.patterns` entry of an agent is a `<category>`
   placeholder the deploy resolves, or a path; a bare category name is reported
   (#2481).
 - Unknown overrides: every entry under the overlay's `overrides:` names an agent
   some source ships, and a category its definition references; one the deploy
   ignores is warned of (#2468).
+- Agent definitions: from the picker's answer and the definitions alone, never
+  from deployed copies (ADR-087 point 3): a collision between capabilities no
+  choice settles, and a choice that decides nothing, are warned of; a name whose
+  winning place holds both layouts, a definition whose front matter gives
+  another name than its file's, a name the picker cannot tell, and a picker the
+  command cannot reach are errors.
+- Backbone manifest: one that does not parse is one error at its path, and the
+  run goes on without what it registers (`_unparsed_manifest`).
+- The ADR folder: where which folder the overlay names for the ADR id-space cannot
+  be told, the check, the rot listing and a lookup of an ADR each say so, naming why,
+  and none reads it as no folder (`adr_folder_untold`; ADR-110 point 1).
 - Read-only lookups: show outgoing refs, reverse lookup, record-ID
   resolution, hook resolution by precedence.
 
@@ -51,32 +69,43 @@ from prose, so the warning never fails a command.
 from __future__ import annotations
 
 import fnmatch
+import functools
 import io
 import itertools
 import os
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Literal
 
 import click
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 from project_kit import (
+    agent_definitions,
+    agent_overlay_values,
     agent_policy,
+    agent_tool_access,
     agents_overlay,
     connections,
+    decisions,
+    harness_support,
     lifecycle_ownership,
     record_points,
     rule_sets,
+    write_categories,
 )
 from project_kit.backbone_schemas import ADDRESS_WORD_PATTERN
 from project_kit.line_breaks import universal_newlines
+from project_kit.manifest import read_backbone_manifest
 from project_kit.package_validate import POINT_SEPARATOR, ROLE_QUALIFIER
 from project_kit.validators import Finding, Outcome, Severity, counts_line, location_of
 
 if TYPE_CHECKING:
+    from types import ModuleType
+
     from project_kit.document_parts import Body
 
 Kind = Literal["agent", "skill"]
@@ -100,6 +129,31 @@ class Declared:
     # (sub-procedure markdown, script, template, reference doc).
     # Validated for existence; not bidirectional-checked against body refs.
     composes: frozenset[str] = field(default_factory=frozenset)
+
+
+#: The fields of an agent's definition (ADR-066 point 3; the agents README,
+#: "Frontmatter schema"): those of `Declared`, the shape agents and skills share
+#: (COR-013 point 2, COR-016), with `reads` holding its three lists, and an
+#: agent's name, description, tool access (COR-013 point 7), model and effort.
+#: The validator warns on any other key of an agent's definition (ADR-086 point
+#: 2), and the agent runner refuses one; a test holds the runner's set to this.
+DEFINITION_FIELDS = frozenset(
+    {
+        "name",
+        "description",
+        "tools",
+        "withheld",
+        "model",
+        "effort",
+        "reads",
+        "owns",
+        "needs",
+        "answers",
+        "gates",
+        "storyboards",
+        "composes",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -144,6 +198,12 @@ class Artifact:
     # The execution-policy keys the front matter sets (`model`, `effort` —
     # #1047), as written. Not references: carried for the value check only.
     policy: dict[str, Any] = field(default_factory=dict)
+    # Every top-level key of the front matter, as written: an agent's key outside
+    # `DEFINITION_FIELDS` is reported (ADR-086 point 2).
+    fields: tuple[str, ...] = ()
+    # The name the front matter gives, as written, or None where it gives none: an
+    # agent's that is not its file's name is reported (COR-013 point 8).
+    named: str | None = None
 
 
 @dataclass(frozen=True)
@@ -184,8 +244,64 @@ OPERATIONAL_CITATION = "operational-rule-citation"
 # (#2468). The agent deploys as if it were absent, so a warning.
 UNKNOWN_OVERRIDE = "unknown-override"
 
+# A dotted category of the overlay, at the top level or in an override, that no
+# installed capability declares (ADR-088 point 1), such as one an uninstall left.
+# Nothing deploys from it, so a warning, beside the unknown overrides.
+UNDECLARED_CATEGORY = "undeclared-category"
+
+# An agent's tool access the tree's reader refuses, or an adapter that deploys
+# agents refuses; such an adapter with no declaration of tool access the reader
+# reads, or one admitting a withheld entry its support declaration does not answer
+# as achievable; or a reader the command cannot reach where it has a definition to
+# read (ADR-086 points 2, 5 and 6): the deploy and the runner refuse the agent, or
+# would, so an error.
+TOOL_ACCESS = "tool-access"
+
+# A key of an agent's definition that is none of a definition's fields
+# (`DEFINITION_FIELDS`), such as a harness's own key. The deploy copies it through
+# and the agent deploys, so a warning (ADR-086 point 2).
+UNKNOWN_FIELD = "unknown-field"
+
+# A collision between capabilities over an agent's name that no choice of the
+# project's settles, or a choice that decides nothing (ADR-087 point 3): the first
+# capability by name wins, or the choice is idle, and an agent deploys, so a warning.
+AGENT_CHOICE = "agent-choice"
+
+# A name whose winning place holds both layouts, a definition whose front matter
+# gives another name than its file's, a name the picker cannot tell, or a picker the
+# command cannot reach (ADR-087 point 3): the deploy refuses the agent or changes
+# nothing for it, so an error.
+AGENT_DEFINITION = "agent-definition"
+
+# A backbone manifest that does not parse: nothing it registers can be read, so the
+# checks that read it go without, and an error (`_unparsed_manifest`).
+UNPARSED_MANIFEST = "unparsed-manifest"
+
+# An agents overlay that does not read, or a reader of overlay values the command
+# cannot reach (ADR-110 point 1): what the overlay gives no category can be told,
+# and the deploy changes no copy, so the checks that rest on a value go without,
+# and an error (`_overlay_reading`).
+OVERLAY_VALUES = "overlay-values"
+
+# A tree where which folder the overlay names for the ADR id-space cannot be told
+# (ADR-110 point 1): no ADR is found, so no citation of one is checked, and an error
+# rather than a pass (`adr_folder_untold`).
+ADR_FOLDER = "adr-folder"
+
+#: The backbone manifest, from the root, where a finding about it is reported.
+MANIFEST = (Path(".pkit") / "manifest.yaml").as_posix()
+
 #: The kinds of finding that warn and never fail `pkit refs validate`.
-WARNING_KINDS = frozenset({POINT_CITATION, OPERATIONAL_CITATION, UNKNOWN_OVERRIDE})
+WARNING_KINDS = frozenset(
+    {
+        POINT_CITATION,
+        OPERATIONAL_CITATION,
+        UNKNOWN_OVERRIDE,
+        UNDECLARED_CATEGORY,
+        UNKNOWN_FIELD,
+        AGENT_CHOICE,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -290,8 +406,9 @@ def load_hook_providers(target_root: Path) -> list[Provider]:
 
 def validate_corpus(target_root: Path) -> list[Issue]:
     """Run bidirectional consistency + hook closure + same-tier collision + exactly-one-owner +
-    storyboard + capability-, rule-, address- and point-citation + composes + agent-policy +
-    `reads.patterns` form + unknown-override checks."""
+    tool-access + definition-field + storyboard + capability-, rule-, address- and
+    point-citation + composes + agent-policy + `reads.patterns` form + unknown-override +
+    undeclared-category checks."""
     artifacts = load_artifacts(target_root)
     providers = load_hook_providers(target_root)
     return check_corpus(artifacts, providers, target_root)
@@ -300,23 +417,117 @@ def validate_corpus(target_root: Path) -> list[Issue]:
 def check_corpus(
     artifacts: list[Artifact], providers: list[Provider], target_root: Path
 ) -> list[Issue]:
-    """Every check over an already-loaded corpus, each finding tagged with its kind."""
-    issues: list[Issue] = []
-    issues.extend(_kind(_validate_bidirectional(artifacts, target_root), DRIFT))
-    issues.extend(_kind(_validate_ownership(artifacts, target_root), OWNERSHIP))
+    """Every check over an already-loaded corpus, each finding tagged with its kind.
+
+    Where the backbone manifest does not parse, that is one finding at its path, and
+    the checks that read what it registers go without it: each agent's tool access is
+    read with no adapter's declaration, and the citations of rules and addresses, the
+    citations of operational rules and the overlay's categories are not checked.
+    Where which folder the overlay names for the ADR id-space cannot be told, that is
+    one finding at what could not be read (`adr_folder_untold`), since no citation of
+    an ADR is then checked.
+    """
+    unparsed = _unparsed_manifest(target_root)
+    manifest_parses = not unparsed
+    picked, unreachable = _picked(artifacts, target_root)
+    agents = agent_definitions.agents(picked) if picked is not None else {}
+    placeholder, overlay, overlay_issues = _overlay_reading(artifacts, target_root)
+    issues: list[Issue] = _kind(unparsed, UNPARSED_MANIFEST)
+    issues.extend(_kind(overlay_issues, OVERLAY_VALUES))
+    untold = adr_folder_untold(target_root)
+    if untold is not None:
+        issues.append(untold)
+    if placeholder is not None:
+        issues.extend(_kind(_validate_bidirectional(artifacts, target_root, placeholder), DRIFT))
+    issues.extend(_kind(unreachable, AGENT_DEFINITION))
+    if picked is not None:
+        issues.extend(_kind(_validate_agent_definitions(picked, target_root), AGENT_DEFINITION))
+        issues.extend(_kind(_validate_agent_choices(picked), AGENT_CHOICE))
+    issues.extend(_kind(_validate_agent_names(artifacts, target_root), AGENT_DEFINITION))
+    if overlay is not None:
+        issues.extend(
+            _kind(_validate_ownership(artifacts, target_root, agents, overlay), OWNERSHIP)
+        )
     issues.extend(_kind(_validate_hook_closure(artifacts, providers), HOOK_CLOSURE))
     issues.extend(_kind(_validate_same_tier_collisions(providers), COLLISION))
-    issues.extend(_kind(_validate_storyboards(artifacts, target_root), STORYBOARD))
+    holds, access_issues = _tool_accesses(artifacts, target_root, manifest_parses=manifest_parses)
+    issues.extend(_kind(access_issues, TOOL_ACCESS))
+    issues.extend(_kind(_validate_definition_fields(artifacts, target_root), UNKNOWN_FIELD))
+    issues.extend(_kind(_validate_storyboards(artifacts, target_root, holds, agents), STORYBOARD))
     issues.extend(_kind(_validate_capability_citations(artifacts, target_root), CITATION))
-    issues.extend(_kind(_validate_rule_citations(artifacts, target_root), CITATION))
-    issues.extend(_kind(_validate_address_citations(artifacts, target_root), CITATION))
+    if manifest_parses:
+        issues.extend(_kind(_validate_rule_citations(artifacts, target_root), CITATION))
+        issues.extend(_kind(_validate_address_citations(artifacts, target_root), CITATION))
     issues.extend(_kind(_validate_point_citations(artifacts, target_root), POINT_CITATION))
-    issues.extend(_kind(_validate_operational_citations(target_root), OPERATIONAL_CITATION))
+    if manifest_parses:
+        issues.extend(_kind(_validate_operational_citations(target_root), OPERATIONAL_CITATION))
     issues.extend(_kind(_validate_composes(artifacts, target_root), COMPOSES))
-    issues.extend(_kind(_validate_agent_policy(artifacts, target_root), AGENT_POLICY))
-    issues.extend(_kind(_validate_reads_patterns(artifacts, target_root), READS_PATTERN))
-    issues.extend(_kind(_validate_unknown_overrides(target_root), UNKNOWN_OVERRIDE))
+    issues.extend(_kind(_validate_agent_policy(artifacts, target_root, overlay), AGENT_POLICY))
+    if placeholder is not None:
+        issues.extend(
+            _kind(_validate_reads_patterns(artifacts, target_root, placeholder), READS_PATTERN)
+        )
+    if picked is not None and overlay is not None:
+        issues.extend(_kind(_validate_unknown_overrides(target_root), UNKNOWN_OVERRIDE))
+    if manifest_parses and overlay is not None:
+        issues.extend(_kind(_validate_undeclared_categories(target_root), UNDECLARED_CATEGORY))
     return issues
+
+
+def _overlay_reading(
+    artifacts: list[Artifact], target_root: Path
+) -> tuple[Callable[[object], str | None] | None, agents_overlay.OverlayValues | None, list[Issue]]:
+    """The reader of overlay values' test of a placeholder, the overlay as it reads
+    it, and the error findings where either cannot be had (ADR-110 point 1).
+
+    The reader is loaded only where some definition could name a category. Where it
+    cannot be reached, the error is at its path and the checks that test a
+    placeholder go without it. Where the overlay does not read, the error is at the
+    overlay's path, and no check passes a judgement that rests on a value.
+    """
+    if not any(art.kind in ("agent", "skill") for art in artifacts):
+        return None, None, []
+    try:
+        reader = agent_overlay_values.load(target_root)
+    except agent_overlay_values.Unreachable as exc:
+        location = (Path(".pkit") / agent_overlay_values.READER).as_posix()
+        return None, None, [Issue(location=location, diagnosis=exc.message)]
+
+    def placeholder(entry: object) -> str | None:
+        found: Any = reader.placeholder(entry)
+        return None if found is None else str(found)
+
+    try:
+        overlay = agents_overlay.load_overlay_values(target_root)
+    except agent_overlay_values.OverlayUnread as exc:
+        unread = Issue(location=str(agents_overlay.OVERLAY_PATH), diagnosis=exc.message)
+        return placeholder, None, [unread]
+    return placeholder, overlay, []
+
+
+def _unparsed_manifest(target_root: Path) -> list[Issue]:
+    """One finding at the backbone manifest where it does not parse, else none.
+
+    What it registers, the adapters and the capabilities installed, is read by the
+    checks of tool access, of the citations of rules, addresses and operational rules,
+    and of the overlay's categories, each through its own reader, which lets the
+    parser's error escape. So the run reads the manifest once first, and those checks
+    go without it (`check_corpus`) rather than end the run.
+    """
+    try:
+        read_backbone_manifest(target_root)
+    except YAMLError as exc:
+        cause = " ".join(str(exc).split())
+        return [
+            Issue(
+                location=MANIFEST,
+                diagnosis=f"{MANIFEST} does not parse ({cause}), so nothing it registers is "
+                "read: no agent is checked against what an adapter that deploys agents "
+                "refuses, and no citation of a rule, an address or an operational rule, nor "
+                "a category of the overlay, is checked.",
+            )
+        ]
+    return []
 
 
 def _kind(issues: list[Issue], kind: str) -> list[Issue]:
@@ -331,14 +542,23 @@ def outcome(target_root: Path) -> Outcome:
     declare — is a **warning**: the artifact deploys and resolves regardless,
     and the body parser is a heuristic (a dotted configuration key reads as a
     hook). Every other finding — a path owned twice or by nobody, a hook no
-    provider answers, two providers at a hook's winning tier, a missing storyboard, a
+    provider answers, two providers at a hook's winning tier, an agent's tool access
+    the reader or an adapter that deploys agents refuses, such an adapter with no
+    readable declaration of tool access or one admitting a withheld entry it was not
+    measured to withhold, a reader the command cannot reach, a missing storyboard, a
     citation that does not resolve, a sub-procedure that does not exist, a
     model or effort the harness does not accept, an agent's `reads.patterns`
-    entry that is neither a placeholder nor a path — is an **error**. A citation of
-    a point its record does not hold is a **warning** too, read from prose as
-    drift is, and so is an override the deploy ignores, since the agent deploys as
-    if it were absent. `pkit refs validate`, the focused surface, keeps its
-    stricter exit: it fails on any finding but those last two.
+    entry that is neither a placeholder nor a path, a name whose winning place
+    holds both layouts, a definition whose front matter gives another name than
+    its file's, a name the picker cannot tell, a picker the command cannot reach, a
+    backbone manifest that does not parse, a folder of the ADR records that cannot be
+    told — is an **error**. A citation of a point its record does not hold is a
+    **warning** too, read from prose as drift is, and
+    so are an override the deploy ignores, a key outside an agent definition's
+    fields, a collision between capabilities no choice settles and a choice that
+    decides nothing, since the agent deploys regardless. `pkit refs validate`,
+    the focused surface, keeps its stricter exit: it fails on any finding but those
+    warnings.
     """
     artifacts = load_artifacts(target_root)
     providers = load_hook_providers(target_root)
@@ -571,19 +791,35 @@ def _capability_decision(
 
 
 def _adr_records_dir_or_none(target_root: Path) -> Path | None:
-    """Soft variant of `decisions.resolve_adr_records_dir` for read-only uses.
+    """The ADR-records directory, or None where the project has none to read, for
+    `resolve_record` and the status-indexer, so reference validation doesn't
+    hard-fail on adopters who haven't opted into ADRs yet.
 
-    Returns None instead of raising when the overlay is missing/misconfigured
-    or the directory doesn't exist. Used by `resolve_record` and the status-
-    indexer so reference validation doesn't hard-fail on adopters who haven't
-    opted into ADRs yet.
+    A folder that cannot be told is None here too, and never read as no folder: each
+    part that answers from it says so, naming why (`adr_folder_untold`; ADR-110
+    point 1).
     """
-    from project_kit.decisions import resolve_adr_records_dir
-
     try:
-        return resolve_adr_records_dir(target_root)
-    except Exception:  # soft resolve; any failure means "not configured"
+        return decisions.adr_records_dir_or_none(target_root)
+    except decisions.AdrFolderUntold:
         return None
+
+
+def adr_folder_untold(target_root: Path) -> Issue | None:
+    """Why which records the ADR id-space holds cannot be told, as an error at what
+    could not be read, or `None` where it can (ADR-110 point 1): no ADR is then found,
+    so none is checked."""
+    untold = decisions.adr_folder_untold(target_root)
+    if untold is None:
+        return None
+    return Issue(
+        location=untold.location,
+        diagnosis=(
+            "cannot tell which records the ADR id-space holds, so no citation of an ADR "
+            f"is checked: {untold.why}"
+        ),
+        kind=ADR_FOLDER,
+    )
 
 
 #: Each provider tier's rank in the precedence a hook binds by, the highest first
@@ -851,6 +1087,11 @@ def lookup_citations(target_root: Path, citations: Collection[str]) -> list[Look
             continue
         record, point = record_points.split_anchor(citation)
         path = resolve_record(target_root, record)
+        adr = path is None and record.startswith("ADR-") and RECORD_RE.match(record)
+        untold = decisions.adr_folder_untold(target_root) if adr else None
+        if untold is not None:
+            found.append(Lookup(citation, problem=f"{record!r} cannot be looked up: {untold}"))
+            continue
         if path is None:
             found.append(Lookup(citation, problem=f"no record matches {record!r}"))
             continue
@@ -1154,9 +1395,13 @@ def find_rot(target_root: Path, artifacts: list[Artifact]) -> list[Issue]:
       is still `proposed` (`find_proposed_grounds`), against the acceptance
       gate of `.pkit/decisions/README.md`.
 
-    External URLs and template placeholders are not checked here.
+    External URLs and template placeholders are not checked here. Where which folder
+    the overlay names for the ADR id-space cannot be told, the first issue says so,
+    of kind `ADR_FOLDER` (`adr_folder_untold`): no ADR's status is then read, so a
+    citation of a superseded or proposed ADR is not found.
     """
-    issues: list[Issue] = []
+    untold = adr_folder_untold(target_root)
+    issues: list[Issue] = [untold] if untold is not None else []
     record_status_index = _index_decision_statuses(target_root)
     dropped_slugs = _index_dropped_scratchpad_slugs(target_root)
 
@@ -1839,6 +2084,11 @@ def extract_body_refs(body: str) -> BodyRefs:
         start = match.start()
         if start > 0 and stripped[start - 1] in ("/", ".", "$"):
             continue
+        # A capability's category is named with a dot (COR-073 point 1), so its
+        # placeholder, `<visual-communication.work>`, holds a hook-shaped name.
+        # It names an overlay category, not a hook.
+        if stripped[start - 1 : start] == "<" and stripped[match.end() : match.end() + 1] == ">":
+            continue
         hooks.add(token)
 
     return BodyRefs(
@@ -1952,6 +2202,8 @@ def _load_one(
         body_refs=body_refs,
         capability=capability,
         policy={key: fm[key] for key in agent_policy.POLICY_KEYS if fm.get(key) is not None},
+        fields=tuple(str(key) for key in fm),
+        named=str(fm["name"]) if fm.get("name") is not None else None,
     )
 
 
@@ -2014,8 +2266,13 @@ def _read_yaml_str(text: str) -> Any:
 # ---------------------------------------------------------------- checks
 
 
-def _validate_bidirectional(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
-    """Forward (frontmatter → body) + backward (body → frontmatter) coverage."""
+def _validate_bidirectional(
+    artifacts: list[Artifact],
+    target_root: Path,
+    placeholder: Callable[[object], str | None],
+) -> list[Issue]:
+    """Forward (frontmatter → body) + backward (body → frontmatter) coverage. A
+    `<category>` entry is told by *placeholder*, the reader of overlay values' test."""
     issues: list[Issue] = []
     for art in artifacts:
         loc = (
@@ -2026,7 +2283,9 @@ def _validate_bidirectional(artifacts: list[Artifact], target_root: Path) -> lis
 
         # A path written under `reads.patterns` is a declared path like any other,
         # never a category the pattern block below looks for.
-        pattern_paths = frozenset(p for p in art.declared.reads_patterns if _is_pattern_path(p))
+        pattern_paths = frozenset(
+            p for p in art.declared.reads_patterns if _is_pattern_path(p, placeholder)
+        )
         declared_paths_all = (
             art.declared.reads_paths | art.declared.owns | art.declared.storyboards | pattern_paths
         )
@@ -2036,9 +2295,7 @@ def _validate_bidirectional(artifacts: list[Artifact], target_root: Path) -> lis
         # pattern declarations the parser never extracted. Drop pattern-shaped
         # entries from the literal-path set; they're checked via the pattern
         # block below.
-        declared_paths_all = frozenset(
-            p for p in declared_paths_all if not (p.startswith("<") and p.endswith(">"))
-        )
+        declared_paths_all = frozenset(p for p in declared_paths_all if placeholder(p) is None)
         declared_records_all = art.declared.reads_records | art.declared.gates
         declared_hooks_all = art.declared.needs | art.declared.answers
 
@@ -2112,17 +2369,20 @@ def _validate_bidirectional(artifacts: list[Artifact], target_root: Path) -> lis
         # Pattern tokens may live in `reads.patterns` or as `<...>` entries
         # in `owns:` and other path-buckets. Walk the union.
         # `reads.patterns` names a category either bare (`code-paths`) or as
-        # the placeholder the deploy reads (`<project-conventions>`,
-        # `agents_overlay.placeholder_category`); the placeholder must appear
+        # the placeholder the deploy reads (`<project-conventions>`, the reader
+        # of overlay values' `placeholder`); the placeholder must appear
         # in the file — a bare name in the body, a bracketed declaration
         # already does, like an `owns:` placeholder. A bare name in an agent's
         # `reads.patterns` is `_validate_reads_patterns`'s finding as well.
         pattern_names: set[str] = {
-            p.strip("<>") for p in art.declared.reads_patterns if not _is_pattern_path(p)
+            p.strip("<>")
+            for p in art.declared.reads_patterns
+            if not _is_pattern_path(p, placeholder)
         }
         for p in art.declared.reads_paths | art.declared.owns:
-            if p.startswith("<") and p.endswith(">"):
-                pattern_names.add(p.strip("<>"))
+            category = placeholder(p)
+            if category is not None:
+                pattern_names.add(category)
         file_text = art.path.read_text(encoding="utf-8")
         for pat in pattern_names:
             if f"<{pat}>" not in file_text:
@@ -2263,6 +2523,8 @@ def _is_intra_capability_path(path: str, art: Artifact, target_root: Path) -> bo
 def resolved_owns(
     art: Artifact,
     overlay: agents_overlay.OverlayValues,
+    target_root: Path,
+    ownership: ModuleType,
 ) -> dict[str, str | None]:
     """One agent's `owns:` set as *resolved* paths → the category each came from.
 
@@ -2271,9 +2533,10 @@ def resolved_owns(
     single overlay helper, so it applies exactly the rules the deploy primitive
     applies (a per-agent `overrides:` entry replaces the top-level default).
 
-    Paths are normalised for comparison (leading `./` and trailing `/` dropped);
-    the mapped value is the overlay category the path came from, or None when
-    the entry was already a literal path. Categories the overlay does not
+    Paths are normalised for comparison by the one rule for comparing a repository
+    path (`ownership.repository_path`, ADR-110 point 1); an entry that names no path
+    in the repository is left out. The mapped value is the overlay category the path
+    came from, or None when the entry was already a literal path. Categories the overlay does not
     define contribute nothing — see :func:`_validate_ownership` for why that is
     clean rather than an error.
     """
@@ -2282,27 +2545,19 @@ def resolved_owns(
     )
     owned: dict[str, str | None] = {}
     for entry in entries:
-        path = _normalize_owned_path(entry.value)
-        if not path:
+        path: Any = ownership.repository_path(target_root, entry.value)
+        if path is None:
             continue
-        owned.setdefault(path, entry.category)
+        owned.setdefault(str(path), entry.category)
     return owned
 
 
-def _normalize_owned_path(path: str) -> str:
-    """Comparison form of an owned path: no leading `./`, no trailing `/`."""
-    normalized = path.strip()
-    while normalized.startswith("./"):
-        normalized = normalized[2:]
-    return normalized.rstrip("/")
-
-
-def _paths_overlap(left: str, right: str) -> bool:
-    """True when the two paths are equal or one contains the other."""
-    return left == right or left.startswith(right + "/") or right.startswith(left + "/")
-
-
-def _validate_ownership(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
+def _validate_ownership(
+    artifacts: list[Artifact],
+    target_root: Path,
+    agents: Mapping[str, tuple[str, Path]],
+    overlay: agents_overlay.OverlayValues,
+) -> list[Issue]:
     """Exactly-one-owner over agents' *resolved* `owns:` paths (per COR-013 rule 5).
 
     COR-013's overlay rule fixes that the consistency check operates on resolved
@@ -2322,22 +2577,30 @@ def _validate_ownership(artifacts: list[Artifact], target_root: Path) -> list[Is
       deploy primitive already surfaces that loudly by skipping the agent
       (`pkit agents` reports it); failing here as well would punish an
       upgraded-not-yet-remediated install twice for one gap.
-    - **Only the agent that actually deploys counts as an owner.** Name-collision
-      precedence (project > capability > core) means a shadowed same-name source
-      is never deployed, so it is not a second owner of its paths.
+    - **Only the agent counts as an owner.** At most one definition of a name is
+      the agent, the one the picker names in *agents* (ADR-087), so a shadowed
+      same-name definition, one that does not count and a refused one are never
+      deployed, and none is a second owner of its paths.
     """
-    overlay = agents_overlay.load_overlay_values(target_root)
-    winners = agents_overlay.discover_kit_agents(target_root)
-
+    owners = [
+        art
+        for art in artifacts
+        if art.kind == "agent"
+        and art.declared.owns
+        and (winner := agents.get(art.name)) is not None
+        and winner[1].resolve() == art.path.resolve()  # else not the agent: never deployed
+    ]
+    if not owners:
+        return []
+    try:
+        ownership = lifecycle_ownership.require_ownership(target_root)
+    except lifecycle_ownership.Unreachable as exc:
+        location = lifecycle_ownership.OWNERSHIP_MODULE.as_posix()
+        return [Issue(location=location, diagnosis=exc.message)]
     owned_by_agent: dict[str, dict[str, str | None]] = {}
     locations: dict[str, str] = {}
-    for art in artifacts:
-        if art.kind != "agent" or not art.declared.owns:
-            continue
-        winner = winners.get(art.name)
-        if winner is not None and winner[1].resolve() != art.path.resolve():
-            continue  # shadowed by name-collision precedence — never deployed
-        owned = resolved_owns(art, overlay)
+    for art in owners:
+        owned = resolved_owns(art, overlay, target_root, ownership)
         if not owned:
             continue
         owned_by_agent.setdefault(art.name, {}).update(owned)
@@ -2347,7 +2610,7 @@ def _validate_ownership(artifacts: list[Artifact], target_root: Path) -> list[Is
     for first, second in itertools.combinations(sorted(owned_by_agent), 2):
         for first_path, first_category in sorted(owned_by_agent[first].items()):
             for second_path, second_category in sorted(owned_by_agent[second].items()):
-                if not _paths_overlap(first_path, second_path):
+                if not write_categories.overlap(first_path, second_path):
                     continue
                 issues.append(
                     Issue(
@@ -2412,13 +2675,168 @@ def _infer_target_root(path: Path) -> Path | None:
     return None
 
 
-def _validate_storyboards(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
+def _tool_accesses(
+    artifacts: list[Artifact], target_root: Path, *, manifest_parses: bool
+) -> tuple[dict[Path, Callable[[str], bool]], list[Issue]]:
+    """Whether each agent holds a tool, by its file, as the tree's reader answers it.
+
+    The reader, `.pkit/agents/tool_access.py`, reads each definition's tool access
+    from its text (ADR-086 point 2), and makes an adapter's refusals against the
+    adapter's declaration of tool access (point 4). Its findings come back beside:
+    a definition it refuses, or that an adapter which deploys agents refuses, and
+    such an adapter's own findings (`_adapter_declarations`, point 6). Where there
+    is an agent to read and the command cannot reach the reader, they are one
+    finding at the reader's path (point 5). The adapters are read only where there
+    is an agent to read, since it is the reader that reads their declarations, and
+    only where *manifest_parses*, since the backbone manifest registers them. An
+    agent whose access could not be read is left out of the answer, so no check
+    reads it.
+    """
+    agents = [art for art in artifacts if art.kind == "agent"]
+    if not agents:
+        return {}, []
+    adapters = agent_tool_access.agent_adapters(target_root) if manifest_parses else []
+    functions = ("tool_access", "holds", "Refused")
+    if adapters:
+        functions += ("read_declaration", "declaration_path", "harness_refusal", "BadDeclaration")
+    try:
+        reader = agent_tool_access.load_reader(target_root, functions)
+    except agent_tool_access.Unreachable as exc:
+        return {}, [Issue(location=agent_tool_access.READER.as_posix(), diagnosis=f"{exc}.")]
+    declarations, issues = _adapter_declarations(reader, adapters, target_root)
+    holds: dict[Path, Callable[[str], bool]] = {}
+    for art in agents:
+        try:
+            access = reader.tool_access(art.path.read_text(encoding="utf-8"))
+        except reader.Refused as exc:
+            issues.append(
+                Issue(
+                    location=_location(art, target_root),
+                    diagnosis=f"its tool access is refused: {exc}. The deploy and the agent "
+                    "runner refuse the agent until it is mended (COR-013 point 7).",
+                )
+            )
+            continue
+        holds[art.path] = functools.partial(reader.holds, access)
+        for adapter, declaration in declarations:
+            problem = reader.harness_refusal(access, art.fields, declaration)
+            if problem is None:
+                continue
+            issues.append(
+                Issue(
+                    location=_location(art, target_root),
+                    diagnosis=f"the {adapter} adapter refuses its tool access, since "
+                    f"{declaration.harness} cannot enforce or translate it: {problem}. Its "
+                    "deploy and agent runner refuse the agent until it is mended (ADR-086 "
+                    "point 6).",
+                )
+            )
+    return holds, issues
+
+
+def _adapter_declarations(
+    reader: ModuleType, adapters: list[str], target_root: Path
+) -> tuple[list[tuple[str, Any]], list[Issue]]:
+    """The declaration of tool access of each adapter in *adapters*, which deploy
+    agents, as the reader reads it, beside a finding for each such adapter that
+    declares none, whose declaration cannot be read, or that admits a withheld entry
+    while its support declaration does not answer a session's agent withheld tools
+    as achievable for some version (ADR-085 point 3, ADR-086 point 6)."""
+    declarations: list[tuple[str, Any]] = []
+    issues: list[Issue] = []
+    for adapter in adapters:
+        folder = target_root / ".pkit" / "adapters" / adapter
+        location = Path(reader.declaration_path(folder)).relative_to(target_root).as_posix()
+        try:
+            declaration = reader.read_declaration(folder)
+        except reader.BadDeclaration as exc:
+            issues.append(
+                Issue(
+                    location=location,
+                    diagnosis=f"the {adapter} adapter deploys agents, and its declaration of tool "
+                    f"access cannot be read: {exc}. So no agent is checked against what its "
+                    "deploy and agent runner refuse (ADR-086 point 6).",
+                )
+            )
+            continue
+        if declaration is None:
+            issues.append(
+                Issue(
+                    location=location,
+                    diagnosis=f"the {adapter} adapter deploys agents and declares no tool access, "
+                    "so no agent is checked against what its deploy and agent runner refuse "
+                    "(ADR-086 point 6). An adapter the methodology ships gets its declaration "
+                    "from `pkit sync`. An adapter of the project's own declares its harness's "
+                    'terms here (the adapters README, "What an adapter declares as data").',
+                )
+            )
+            continue
+        declarations.append((adapter, declaration))
+        if declaration.withheld_admits:
+            unmeasured = _unmeasured_admission(target_root, adapter)
+            if unmeasured is not None:
+                issues.append(Issue(location=f"{location}/withheld_admits", diagnosis=unmeasured))
+    return declarations, issues
+
+
+def _unmeasured_admission(target_root: Path, adapter: str) -> str | None:
+    """Why *adapter* may not admit a withheld entry: its support declaration does not
+    answer a session's agent withheld tools as achievable for some version, or
+    cannot be read. None where it answers it so."""
+    requirement = agent_tool_access.SESSION_AGENT_WITHHELD
+    try:
+        if harness_support.answers_achievable(target_root, adapter, requirement):
+            return None
+        why = (
+            f"its support declaration does not answer `{requirement}` as achievable for any version"
+        )
+    except harness_support.SupportError as exc:
+        why = f"its support declaration cannot be read ({exc})"
+    return (
+        f"the {adapter} adapter's declaration of tool access admits a withheld entry, while "
+        f"{why}. A withheld entry its harness was not measured to withhold fails open "
+        "(ADR-085 point 3, ADR-086 point 6): admit none, or answer the requirement from a "
+        "measurement."
+    )
+
+
+def _validate_definition_fields(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
+    """Each key of an agent's definition that is none of a definition's fields (ADR-086
+    point 2), such as a harness's own key."""
+    issues: list[Issue] = []
+    for art in artifacts:
+        if art.kind != "agent":
+            continue
+        for key in art.fields:
+            if key in DEFINITION_FIELDS:
+                continue
+            issues.append(
+                Issue(
+                    location=_location(art, target_root),
+                    diagnosis=f"holds `{key}`, which is none of an agent definition's fields "
+                    '(the agents README, "Frontmatter schema"). The deploy copies it through '
+                    "unread, a confined run refuses it, and no check reads it as the agent's "
+                    "tool access.",
+                )
+            )
+    return issues
+
+
+def _validate_storyboards(
+    artifacts: list[Artifact],
+    target_root: Path,
+    holds: Mapping[Path, Callable[[str], bool]],
+    agents: Mapping[str, tuple[str, Path]],
+) -> list[Issue]:
     """Validate the storyboard relationship per COR-016 (two-sided).
 
     Consumer side (today: agents):
     - Each declared storyboard path exists on disk.
     - The consumer body cites the path (load-bearing reference).
-    - `Read` is in `tools` so the runtime can load the file.
+    - The agent's tool access gives it `Read`, so the runtime can load the file:
+      its grant names `Read`, or it names no grant and does not withhold `Read`
+      (ADR-085 point 2). *holds* answers it, from the tree's reader; an agent
+      whose access could not be read is reported by the tool-access check.
 
     Storyboard side (frontmatter `consumers:`), for every storyboard in an
     agent folder — the agents area's or a capability's:
@@ -2441,14 +2859,15 @@ def _validate_storyboards(artifacts: list[Artifact], target_root: Path) -> list[
             continue
         loc = _location(art, target_root)
         file_text = art.path.read_text(encoding="utf-8")
-        fm, body = _split_frontmatter(file_text)
-        tools = fm.get("tools") or []
-        if isinstance(tools, list) and "Read" not in tools:
+        _, body = _split_frontmatter(file_text)
+        holds_tool = holds.get(art.path)
+        if holds_tool is not None and not holds_tool("Read"):
             issues.append(
                 Issue(
                     location=loc,
-                    diagnosis="declares storyboards but `Read` is not in `tools`. "
-                    "The runtime needs Read to load storyboards at session start.",
+                    diagnosis="declares storyboards but its tool access does not give it "
+                    "`Read`: its grant leaves `Read` out, or its withheld list names it. The "
+                    "runtime needs Read to load storyboards at session start.",
                 )
             )
         for sb_path in sorted(art.declared.storyboards):
@@ -2524,7 +2943,7 @@ def _validate_storyboards(artifacts: list[Artifact], target_root: Path) -> list[
                     )
                 )
                 continue
-            consumer = _find_agent(artifacts, name, ns)
+            consumer = _find_agent(artifacts, name, ns, agents)
             if consumer is None:
                 issues.append(
                     Issue(
@@ -2622,23 +3041,40 @@ def _walk_storyboard_files(target_root: Path) -> list[Path]:
 
 
 def _find_agent(
-    artifacts: list[Artifact], name: str | None, namespace: str | None
+    artifacts: list[Artifact],
+    name: str | None,
+    namespace: str | None,
+    agents: Mapping[str, tuple[str, Path]],
 ) -> Artifact | None:
     """The agent a storyboard's `consumers:` entry names.
 
     `namespace` is `core` or `project` for an agent in the agents area, or the
     capability's name for a capability's agent — capability agents load with
-    `namespace="core"`, so their capability is what identifies them.
+    `namespace="core"`, so their capability is what identifies them. An entry
+    naming no namespace names the agent of its name, the definition the picker
+    names in *agents* (ADR-087).
     """
     if not name:
         return None
+    if namespace is None:
+        winner = agents.get(name)
+        if winner is None:
+            return None
+        return next(
+            (
+                art
+                for art in artifacts
+                if art.kind == "agent" and art.path.resolve() == winner[1].resolve()
+            ),
+            None,
+        )
     for art in artifacts:
         if art.kind != "agent":
             continue
         if art.name != name:
             continue
         where = art.capability if art.capability is not None else art.namespace
-        if namespace is not None and where != namespace:
+        if where != namespace:
             continue
         return art
     return None
@@ -3168,7 +3604,11 @@ def _validate_composes(artifacts: list[Artifact], target_root: Path) -> list[Iss
     return issues
 
 
-def _validate_agent_policy(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
+def _validate_agent_policy(
+    artifacts: list[Artifact],
+    target_root: Path,
+    overlay: agents_overlay.OverlayValues | None,
+) -> list[Issue]:
     """Every model and effort an agent's front matter declares, or the overlay
     sets for one, is a value the harness accepts (#1047).
 
@@ -3184,7 +3624,8 @@ def _validate_agent_policy(artifacts: list[Artifact], target_root: Path) -> list
             problem = agent_policy.value_problem(key, value)
             if problem is not None:
                 issues.append(Issue(location=_location(art, target_root), diagnosis=f"{problem}."))
-    overlay = agents_overlay.load_overlay_values(target_root)
+    if overlay is None:
+        return issues  # the overlay does not read: its own finding says so
     for agent, block in sorted(overlay.policy.items()):
         for key, value in block.items():
             if value is None:
@@ -3198,6 +3639,104 @@ def _validate_agent_policy(artifacts: list[Artifact], target_root: Path) -> list
                     )
                 )
     return issues
+
+
+def _picked(artifacts: list[Artifact], target_root: Path) -> tuple[Any | None, list[Issue]]:
+    """The picker's answer for the tree, or None and the error that it cannot be
+    reached, at the picker's own path (ADR-087 point 5).
+
+    Asked only where some place ships an agent, as the reader of tool access is
+    loaded only where it has a definition to read: a tree with none has no name
+    to pick, and None stands for its empty answer.
+    """
+    if not any(art.kind == "agent" for art in artifacts):
+        return None, []
+    try:
+        return agent_definitions.answer(target_root), []
+    except agent_definitions.Unreachable as exc:
+        location = (Path(".pkit") / agent_definitions.PICKER).as_posix()
+        return None, [Issue(location=location, diagnosis=f"{exc.message}.")]
+
+
+def _validate_agent_definitions(picked: Any, target_root: Path) -> list[Issue]:
+    """Each name whose agent has no one text, from the picker's answer alone
+    (ADR-087 point 3).
+
+    A name whose winning place holds both layouts is refused by the deploy and
+    the runner, and no other definition stands in. A name the picker cannot tell
+    is one the deploy changes nothing for, until the record it names is mended.
+    Each is reported at the first of the name's definitions.
+    """
+    issues: list[Issue] = []
+    for name, pick in sorted(picked.picks.items()):
+        why = pick.refused or pick.untold
+        if why is None:
+            continue
+        first = pick.definitions[0].files[0]
+        issues.append(
+            Issue(
+                location=_relative(first, target_root),
+                diagnosis=f"agent {name!r}: {why}.",
+            )
+        )
+    return issues
+
+
+def _validate_agent_choices(picked: Any) -> list[Issue]:
+    """Each collision between capabilities no choice settles, and each choice that
+    decides nothing, at the backbone manifest where a choice is recorded
+    (ADR-087 point 3, COR-017)."""
+    issues: list[Issue] = []
+    for collision in picked.collisions:
+        others = ", ".join(collision.capabilities)
+        issues.append(
+            Issue(
+                location=MANIFEST,
+                diagnosis=(
+                    f"agent {collision.name!r} is shipped by capabilities {others}, and no "
+                    f"choice of the project's settles which is the agent: capability "
+                    f"{collision.winner}'s is, the first by name (COR-017). Record a choice "
+                    f"with `pkit agents choose {collision.name} <capability>`."
+                ),
+            )
+        )
+    for idle in picked.idle_choices:
+        issues.append(
+            Issue(
+                location=MANIFEST,
+                diagnosis=(
+                    f"the project's choice of capability {idle.capability} for agent "
+                    f"{idle.name!r} decides nothing: {idle.why} (COR-017). Record another "
+                    f"with `pkit agents choose`, or remove the entry under `agent_choices`."
+                ),
+            )
+        )
+    return issues
+
+
+def _validate_agent_names(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
+    """Each agent's definition whose front matter gives another name than its
+    file's: the deploy and the runner refuse it (COR-013 point 8)."""
+    return [
+        Issue(
+            location=_relative(art.path, target_root),
+            diagnosis=(
+                f"its front matter names the agent {art.named!r}, not {art.name!r}, the name "
+                f"of its file (COR-013 point 8): write `name: {art.name}`, or rename the file "
+                "to the name it gives."
+            ),
+        )
+        for art in artifacts
+        if art.kind == "agent" and art.named is not None and art.named != art.name
+    ]
+
+
+def _relative(path: Path, target_root: Path) -> str:
+    """*path* relative to *target_root* where it lies there, else as it is."""
+    try:
+        return path.relative_to(target_root).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def _validate_unknown_overrides(target_root: Path) -> list[Issue]:
@@ -3219,19 +3758,37 @@ def _validate_unknown_overrides(target_root: Path) -> list[Issue]:
     ]
 
 
-def _is_pattern_path(entry: str) -> bool:
-    """Whether a `reads.patterns` entry is a path: no `<category>` placeholder, and
-    holding a `/` or a `.`, such as `docs/` or `CLAUDE.md`.
+def _validate_undeclared_categories(target_root: Path) -> list[Issue]:
+    """Each dotted category of the overlay no installed capability declares, at
+    `overlay.yaml` and naming its key (ADR-088 point 1). A dotted name is a
+    capability's alone, so nothing deploys from it: a warning."""
+    return [
+        Issue(
+            location=str(agents_overlay.OVERLAY_PATH),
+            diagnosis=f"`{found.key}` names <{found.category}>, a capability's category that no "
+            "installed capability declares. Remove it, or install the capability that declares "
+            "it.",
+        )
+        for found in agents_overlay.undeclared_capability_categories(target_root)
+    ]
+
+
+def _is_pattern_path(entry: str, placeholder: Callable[[object], str | None]) -> bool:
+    """Whether a `reads.patterns` entry is a path: no `<category>` placeholder, as
+    *placeholder* tests it, and holding a `/` or a `.`, such as `docs/` or
+    `CLAUDE.md`.
 
     The deploy resolves a placeholder through the overlay and writes any other entry
     as it stands, so a path still names something on disk in the deployed copy.
     """
-    return agents_overlay.placeholder_category(entry) is None and any(
-        mark in entry for mark in "/."
-    )
+    return placeholder(entry) is None and any(mark in entry for mark in "/.")
 
 
-def _validate_reads_patterns(artifacts: list[Artifact], target_root: Path) -> list[Issue]:
+def _validate_reads_patterns(
+    artifacts: list[Artifact],
+    target_root: Path,
+    placeholder: Callable[[object], str | None],
+) -> list[Issue]:
     """Every `reads.patterns` entry of an agent is a `<category>` placeholder or a
     path (#2481).
 
@@ -3246,7 +3803,7 @@ def _validate_reads_patterns(artifacts: list[Artifact], target_root: Path) -> li
         if art.kind != "agent":
             continue
         for entry in sorted(art.declared.reads_patterns):
-            if agents_overlay.placeholder_category(entry) is None and not _is_pattern_path(entry):
+            if placeholder(entry) is None and not _is_pattern_path(entry, placeholder):
                 issues.append(
                     Issue(
                         location=_location(art, target_root),

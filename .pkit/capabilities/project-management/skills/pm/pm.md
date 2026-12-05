@@ -20,6 +20,7 @@ reads:
     - COR-021
     - COR-064
     - COR-066
+    - COR-076
   paths:
     - .pkit/capabilities/project-management/README.md
     - .pkit/capabilities/project-management/schemas/issue-types.yaml
@@ -82,6 +83,8 @@ After capability upgrades that ship migration manifests under `migrations/`, the
 .pkit/capabilities/project-management/scripts/migrate.py
 ```
 
+The install's bootstrap also asks the person, at a terminal, whether to turn the checks of waits on ([project-management:DEC-085-issue-waits] point 11). Run by the project-manager, with no terminal, it asks nothing and writes nothing, and says so: surface that line to the person, and pass `--waits-checks` or `--no-waits-checks` only on their own word.
+
 Bootstrap is additive and idempotent; migrate is destructive on per-change confirmation. Both are programmatic — the project-manager **does not perform their work itself**, it invokes the script and surfaces the output. See [project-management:DEC-017-prerequisites-bootstrap-migrate-discipline] for the full discipline.
 
 ## Pick the operation
@@ -92,8 +95,8 @@ The three operations don't overlap — they answer different questions. Pick by 
 |---|---|---|
 | **Create a new issue** | A new EPIC, Feature, Umbrella, Task, or Milestone needs to be filed. Stamps the title, the body skeleton per the type's required sections, the classification axes, and the native sub-issue parent link. | create-issue |
 | **Validate an existing issue body** | An existing issue's body is being edited, or the project-manager is checking an inherited issue at first interaction. Walks every body rule the methodology mandates and surfaces issues by severity. Used as a pre-check before any transition. | validate-body |
-| **Transition an issue's state** | Move an issue forward (Todo → Backlog → In Progress → Review) or close it (Review → Done via PR merge; any-state → Done via won't-do; cascade-eligibility close for parents). Runs the cascade after every state change. Its review step requests the reviewer verdicts on the PR of an issue in Review. | transition-state |
-| **Run the fixers after a merge** | A pull request merged into the default branch: start the granted fixers on what it left out of date, bring their proposals to the person in one batch, record what the person refuses or answers, and apply what they accept through an ordinary pull request ([project-management:DEC-056-drift-fixers]). Also when the person asks what the fixers proposed. | fix-drift |
+| **Transition an issue's state** | Move an issue forward (Todo → Backlog → In Progress → Review) or close it (Review → Done via PR merge; any-state → Done via won't-do; cascade-eligibility close for parents). Runs the cascade after every state change. It starts work on a Task, or on several at once, each in a worktree of its own. Its review step requests the reviewer verdicts on the PR of an issue in Review. | transition-state |
+| **Run the fixers after a merge** | A pull request merged into the default branch: show the person what it left out of date and the command that starts the granted fixers at their terminal, bring the fixers' proposals to the person in one batch, record what the person refuses or answers, and apply what they accept through an ordinary pull request ([project-management:DEC-056-drift-fixers]). Also when the person asks what the fixers proposed. | fix-drift |
 | **Take a seat and run its role** | At the start of each session: take a seat of the project's topology where the session was started for one, and while the clone holds one, run its role's loop. A planner slices and files work with no owner, through batch-plan. A worker takes the next ready Task, builds it in its clone and opens its pull request ([project-management:DEC-059-topology-of-seats]). | work-loop |
 
 The project-manager typically invokes them in sequence: create-issue (file) → validate-body (after any edit) → transition-state (advance/close). A project-manager session first runs work-loop's first step, and a session that holds a seat then runs its role's loop, which composes the others. After each merge into the default branch, it runs fix-drift in the same session. For one-off operator use, pick the single relevant one. After picking, open the matching sub-procedure file in this folder and follow its walkthrough.
@@ -120,7 +123,7 @@ The schemas are the source of truth. Don't paraphrase rules from prose; read the
 Every validation in every operation is tagged with a severity token read from the relevant schema entry. Three classes exist, defined by the validation-severity schema:
 
 - **`hard-reject`** — refuse the operation; surface the failed rule and the failing input; end. No `--bypass` form.
-- **`bypassable-with-audit`** — refuse by default. With `--bypass "<reason>"` carrying a non-empty reason, post the audit comment template from the validation-severity schema on the affected issue or PR (filled with name + email + reason) **before** the mutation runs, then run the mutation.
+- **`bypassable-with-audit`** — refuse by default. With `--bypass "<reason>"` carrying a non-empty reason, post the audit comment template from the validation-severity schema on the affected issue or PR (filled with the reason) **before** the mutation runs, then run the mutation. The comment names no authoriser beside the account that posts it, and no email ([project-management:DEC-078-one-actor-per-act] point 2).
 - **`warning`** — emit the one-line warning, complete the operation, move on.
 
 Operations never aggregate severities silently — every triggered rule produces its own response. Hard rejects abort early; bypassable rules wait for the user; warnings emit but proceed.

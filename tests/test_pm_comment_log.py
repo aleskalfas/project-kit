@@ -87,6 +87,46 @@ def test_an_author_github_no_longer_has_reads_as_none(repo) -> None:
     assert comment_log.read_log(7, repo).comments[0].author is None
 
 
+def test_the_log_keeps_the_type_github_records_for_each_author(repo) -> None:
+    """A guard reads an author's kind from the log (DEC-079; ADR-094 point 3)."""
+    repo.post(7, "by an app")["user"] = {"login": "robot[bot]", "type": "Bot"}
+    repo.post(7, "by a person", author="alice")["user"]["type"] = "User"
+    repo.post(7, "no type", author="carol")
+    log = comment_log.read_log(7, repo)
+    assert [(c.author, c.author_type) for c in log.comments] == [
+        ("robot[bot]", "Bot"),
+        ("alice", "User"),
+        ("carol", None),
+    ]
+
+
+def test_a_comment_keeps_its_authors_association_its_last_edit_and_its_address() -> None:
+    """The fields the views of comments show (DEC-088 point 7), parsed once for both readers."""
+    entry = {
+        "id": 9,
+        "user": {"login": "alice", "type": "User"},
+        "author_association": "MEMBER",
+        "created_at": "2026-11-29T10:00:00Z",
+        "updated_at": "2026-11-30T08:00:00Z",
+        "html_url": "https://github.com/o/r/issues/7#issuecomment-9",
+        "body": "x",
+    }
+    comment = comment_log.parse_comment(entry)
+    assert comment is not None
+    assert comment.author_association == "MEMBER"
+    assert comment.updated_at == "2026-11-30T08:00:00Z"
+    assert comment.url == "https://github.com/o/r/issues/7#issuecomment-9"
+    bare = comment_log.parse_comment({"id": 10, "user": None, "body": None})
+    assert bare is not None
+    assert (bare.author, bare.author_association, bare.updated_at, bare.url, bare.body) == (
+        None,
+        None,
+        None,
+        None,
+        "",
+    )
+
+
 def test_the_ownership_seam_reads_its_log_through_the_same_reader(repo) -> None:
     body = instance_ownership.format_event_comment(event="claim", instance=2)
     repo.post(7, body, author="alice")

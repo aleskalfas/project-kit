@@ -17,11 +17,16 @@ pieces (DEC-002 points 1 and 2).
 - **Refused:** the repository's top itself, a path outside the repository, under `.pkit/`,
   under a hidden folder, reached through a link, or not a folder. An empty `location:` is
   refused too, by reading and writing commands alike, rather than read as no location.
+- **Moving the work** is a person's: no command moves a recorded location. Each message
+  that says how to move it names the designer's grant in the agents overlay too, the line a
+  person moves with it, and nothing here writes the overlay (DEC-030 point 5).
 
 The files of a folder are listed as git sees them: tracked, and untracked but not ignored.
 Outside a git repository, the folder is walked. A link is listed only where a caller asks
 for links too (`listed`), as the reading of a picture file does, to tell a name that finds a
-link from one that finds nothing. What a commit holds is read from git alone (`files_at`,
+link from one that finds nothing. The paths of the whole repository that content may name
+are listed as git lists them, without asking whether the working tree holds each
+(`repository_files`). What a commit holds is read from git alone (`files_at`,
 `file_at`). Whether a path is one git keeps is git's word too (`ignored`), and so is whether
 git hands it to a large-file store (`in_store`).
 """
@@ -34,7 +39,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from _lib import config_text
+from _lib import config_text, grant
 from _lib.files import Change, is_of_format
 from _lib.reading import ReadError, read_yaml
 from _lib.root import CONFIG
@@ -178,7 +183,8 @@ def for_reading(root: Path) -> Location | None:
         if found is not None:
             raise LocationRefused(
                 f"{CONFIG} records the location `{recorded}`, which {found}: restore the "
-                f"folder, or change the `{KEY}:` line to where the work lies"
+                f"folder, or change the `{KEY}:` line to where the work lies, and move "
+                f"{grant.moved_with(root)}"
             )
         return Location(recorded, recorded=True)
     if (root / DEFAULT).is_dir() and problem(root, DEFAULT) is None and holds_marker(root, DEFAULT):
@@ -195,12 +201,14 @@ def for_writing(root: Path, given: str | None = None, cwd: Path | None = None) -
         if given is not None and normalise(root, given, cwd) != recorded:
             raise LocationRefused(
                 f"{CONFIG} records the location `{recorded}`; a command never moves it. To "
-                f"move the work, move the folder and change the `{KEY}:` line"
+                f"move the work, move the folder, change the `{KEY}:` line, and move "
+                f"{grant.moved_with(root)}"
             )
         if not (root / recorded).is_dir():
             raise LocationRefused(
                 f"{CONFIG} records the location `{recorded}`, which does not exist: restore "
-                f"the folder, or change the `{KEY}:` line to where the work lies"
+                f"the folder, or change the `{KEY}:` line to where the work lies, and move "
+                f"{grant.moved_with(root)}"
             )
         return ForWriting(recorded, record=False)
     if given is not None:
@@ -237,7 +245,7 @@ def record(change: Change, where: ForWriting) -> str | None:
     origin = " (the default, at the repository's top)" if where.path == DEFAULT else ""
     return (
         f"recorded the location `{where.path}`{origin} in {CONFIG}; to move the work, move "
-        f"the folder and change the `{KEY}:` line there"
+        f"the folder, change the `{KEY}:` line there, and move {grant.moved_with(change.root)}"
     )
 
 
@@ -276,6 +284,18 @@ def listed(root: Path, folder: str) -> list[str]:
     found = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", folder)
     entries = {entry for entry in found.decode("utf-8").split("\0") if entry}
     return sorted(rel for rel in entries if _plain_file(root / rel) or (root / rel).is_symlink())
+
+
+def repository_files(root: Path) -> list[str]:
+    """Every path git lists in the repository at `root`, relative to it, in path order: one
+    its index holds, whether or not the working tree holds it, as where a sparse checkout
+    leaves it out, and one not yet tracked and not ignored. The file system is never asked
+    (visual-communication DEC-056 point 2). Outside a git repository, the files that lie
+    under `root`, walked. Raises GitFailed."""
+    if not _in_repository(root):
+        return walked(root, "")
+    found = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    return sorted({entry for entry in found.decode("utf-8").split("\0") if entry})
 
 
 def files_at(root: Path, commit: str, folder: str) -> list[str]:

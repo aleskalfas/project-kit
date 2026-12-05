@@ -11,15 +11,70 @@ pkit:
         - .pkit/adapters/claude-code/settings/project/settings.json
         - .pkit/adapters/claude-code/harness-support.yaml
         - .pkit/adapters/claude-code/permission-enforcement.yaml
+        - .pkit/adapters/claude-code/session.yaml
+        - .pkit/adapters/claude-code/tool-access.json
         - src/project_kit/visibility.py
         - .pkit/permissions/decide.py
+        - .pkit/permissions/projection.py
+        - .pkit/schemas/privilege-catalog.yaml
         - src/project_kit/permissions.py
         - .pkit/rules/core.md
         - .pkit/schemas/harness-requirements.yaml
-      record: [COR-002, COR-004, COR-005, COR-007, COR-016, COR-020, COR-026, COR-028, COR-047, COR-070, ADR-002, ADR-004, ADR-005, ADR-009, ADR-014, ADR-025, ADR-034, ADR-052, ADR-060, ADR-066, ADR-073, ADR-076, "project-management:DEC-029", "project-management:DEC-030"]
+        - .pkit/agents/tool_access.py
+        - .pkit/agents/definition_source.py
+        - .pkit/agents/overlay_values.py
+        - .pkit/cli/install-pkit.sh
+      record:
+        - COR-002
+        - COR-004
+        - COR-005
+        - COR-007
+        - "COR-013#7"
+        - "COR-013#8"
+        - COR-016
+        - COR-017
+        - COR-020
+        - COR-026
+        - COR-028
+        - COR-047
+        - COR-070
+        - COR-074
+        - COR-075
+        - ADR-002
+        - ADR-004
+        - ADR-005
+        - ADR-009
+        - ADR-014
+        - ADR-025
+        - "ADR-027#8"
+        - ADR-034
+        - ADR-052
+        - ADR-060
+        - ADR-066
+        - ADR-073
+        - ADR-076
+        - ADR-085
+        - ADR-086
+        - ADR-087
+        - "ADR-090#3"
+        - "ADR-090#4"
+        - ADR-095
+        - ADR-099
+        - ADR-102
+        - ADR-103
+        - ADR-110
+        - "project-management:DEC-029"
+        - "project-management:DEC-030"
+        - "project-management:DEC-068"
+        - "project-management:DEC-081"
+        - "project-management:DEC-084"
       artefact:
         - .pkit/lifecycle/component-registry.md#uninstall-origin-aware-removal-cor-031-d4
-      source: [claude-code-hooks, working-run-probe]
+        - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
+      source:
+        - claude-code-hooks
+        - working-run-probe
+        - agent-receives-trial
 ---
 
 # Claude Code adapter
@@ -38,21 +93,25 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── merge-claude-md.sh                 # ensures root CLAUDE.md loads every layer's rules via @-includes
 ├── deploy-skills.sh                   # creates .claude/skills/ symlinks pointing back at .pkit/skills/
 ├── deploy-agents.sh                   # writes resolved agent copies into .claude/agents/
-├── undeploy-capability.sh             # removes one capability's deployed skills and agents from .claude/
-├── _resolve_agent.py                  # resolves one agent: overlay placeholders, model and effort, storyboard paths, the workspace sentence
+├── undeploy-capability.sh             # removes one capability's deployed skills from .claude/
+├── _resolve_agent.py                  # resolves one agent: overlay placeholders, model and effort, tool access, storyboard paths, the workspace sentence
 ├── run-agent.py                       # the agent runner: starts one agent in Claude Code for `pkit agents run`
 ├── probe-confined-run.py              # the probe of the runner's confined form; a person runs it, never a test
+├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
+├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
+├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
+├── session.yaml                       # how a command finds its Claude Code session, the session's process and its messaging address
 ├── permission-hook.py                 # the PreToolUse enforcement hook (registered by `pkit permissions enable`)
-└── session-start-hook.py              # the start hook: the workspace sentence at each session's and subagent's start
+└── session-start-hook.py              # the start hook: the workspace sentence at each session's and subagent's start, and the install script where no pkit is on the PATH
 ```
 
 ### `settings/`
 
 The kit's permissions story for Claude Code — what allows and denies are pre-configured in adopters' `.claude/settings.json`. Two halves per the universal area pattern (COR-005):
 
-- **`core/settings.json`** — kit baseline. Universal allows (`gh`, `git`, `ssh`, common UNIX tools, kit-shipped script execution, agent-tool allows, `Skill(update-config)`) and universal safety denies (`git push --force` variants, `git reset --hard`, `rm -rf` family, `sudo`). The discriminator is "would every project-kit adopter benefit?" The baseline also registers the start hook under the top-level `hooks` key (*The agent workspace* below).
+- **`core/settings.json`** — kit baseline. Universal allows (`gh`, `git`, `ssh`, common UNIX tools, kit-shipped script execution, agent-tool allows, `Skill(update-config)`) and universal safety denies (`git push --force` variants, `git reset --hard`, `rm -rf` family, `sudo`). It also carries the *native locks* on the commands the decision core locks (ADR-095 point 4, ADR-099 point 1): an `ask` on each plain form of a command that changes what judges later calls, and a `deny` on naming a folder where the hook puts no ask, each for the shell tool and the PowerShell tool alike. They are derived from the catalog's `locks` by `projection.native_locks()`. The discriminator is "would every project-kit adopter benefit?" The baseline also registers the start hook under the top-level `hooks` key (*The agent workspace* below).
 - **`project/settings.json`** — adopter's project-specific additions on top of the baseline (language tooling, enterprise hosts, project-specific paths). Adopters typically add allows here; denies stay in the kit baseline.
 
 The file Claude Code actually reads is the adopter's `.claude/settings.json`, merged from these two by `merge-settings.sh`, which `pkit init`, `pkit sync` and `pkit merge` run (COR-002 / COR-004). See **How adopters use this adapter** below.
@@ -92,13 +151,25 @@ loaded_rules:
   line: "@{index}"      # the line it keeps, read from the host's folder
 ```
 
-The backbone renders `.pkit/rules/capabilities.md` from it, one `@../capabilities/<name>/rules.md` per registered capability that ships a loaded set, and `pkit validate` checks the index and the line against it. A capability's rules then reach a session by the route core's do, two imports from `CLAUDE.md`, so they load in exactly the sessions core's load. The index's syntax enters the backbone only as this data: `@` is the token a loaded set may not write outside code.
+The backbone renders `.pkit/rules/capabilities.md` from it, one `@../capabilities/<name>/rules.md` per registered capability that ships a loaded set, and `pkit validate` checks the index, the line and core's include, `@.pkit/rules/core.md`, against it. A capability's rules then reach a session by the route core's do, two imports from `CLAUDE.md`, so they load in exactly the sessions core's load. The index's syntax enters the backbone only as this data: `@` is the token a loaded set may not write outside code.
 
 ### `deploy-skills.sh`
 
 Walks `.pkit/skills/{core,project}/` and creates relative symlinks at `.claude/skills/<name>/` so Claude Code can discover and load the skills. Idempotent; safe to re-run; skips non-kit-managed content under `.claude/skills/`. Per COR-005's adapter pattern, this is the Claude-Code-specific deployment for the harness-agnostic skill content stored at `.pkit/skills/`.
 
 **Capability skills: registered capabilities only.** A capability's `skills/` folder deploys when the capability is registered in `.pkit/manifest.yaml`, not because its directory sits under `.pkit/capabilities/` — a capability unregistered in place (an incubated one, or one in the methodology's source repository) keeps its subtree on disk, and its skills must stop deploying all the same. On a name collision the project's skill wins, then core's, then a registered capability's (the first by name).
+
+**A suspension is named on each run** ([COR-074](../../decisions/core/COR-074-suspensions-named.md)). Where a file of the project's keeps out a skill that core or a registered capability ships, the run prints a `suspended` line for each shipped file it leaves out:
+
+```
+  suspended  .pkit/skills/core/decision-author.md (replaced by .pkit/skills/project/decision-author.md)
+  suspended  .pkit/skills/core/release-notes.md (replaced by .claude/skills/release-notes/SKILL.md, a file the deploy did not make)
+```
+
+- **A file the deploy did not make** at `.claude/skills/<name>/SKILL.md` keeps a shipped skill out too, and takes the same line, as the second shows. It is no suspension, since that place is the deploy's.
+- **The count:** the run ends with a note of how many shipped skills it suspended, and how to deploy one again.
+- **A report, not a warning:** the line asks for no mend, and the run still exits 0.
+- **Not a suspension:** core's skill over a capability's, which leaves out no file of the project's.
 
 **Stale removal.** Each run removes a deployed skill whose name no longer resolves — its source gone, or its capability no longer registered — so the deploy after an unregister drops that capability's skills. It also removes a deployed sub-procedure link the winning source no longer has. Only the deploy's own entries are removed — symlinks into `.pkit/skills/` or `.pkit/capabilities/`; a real file or directory, or a symlink pointing elsewhere, is adopter content and is left alone.
 
@@ -108,9 +179,46 @@ A listed skill whose canonical file doesn't resolve — most commonly a composit
 
 Writes each kit-shipped agent as a **resolved copy** at `.claude/agents/<name>.md` — copies, not symlinks, because the source carries overlay placeholders the deploy substitutes (the agents README, "Deploy mechanics"). `_resolve_agent.py` resolves one agent: it substitutes the `<category>` placeholders from `.pkit/agents/project/overlay.yaml` and carries the agent's execution policy into the deployed front matter. The resolver ends the agent's body with the workspace sentence (*The agent workspace* below).
 
-**Name collisions.** When more than one location ships an agent of one name, the project's is deployed, else an installed capability's (the first by capability name), else core's — a capability's agent is the discipline's specialisation of a core default ([COR-026](../../decisions/core/COR-026-agent-placement-by-discipline.md)). The agents README, "Name-collision precedence", states the rule and the collisions between capabilities.
+**What a running agent receives** ([project-kit#1731](https://github.com/aleskalfas/project-kit/issues/1731)). The deploy writes the paths the overlay names into the copy's front matter, but a running agent does not receive the front matter. A recorded trial showed this on macOS, in Claude Code 2.1.332, with Claude Opus 5.5 at effort `xhigh`: the agent set neither, so it took the session's. The trial ran 30 runs of the deployed `software-engineer` in a scratch project with project-management and software-engineering installed. It started the agent in each of three ways:
+
+- **As a helper:** a session started it with its Agent tool.
+- **As a session's own agent:** `claude --agent software-engineer`.
+- **As an unattended run:** the agent runner below, in its unconfined form, as `pkit agents run` starts it.
+
+In each way the agent's instructions held the copy's body, with `<project-conventions>` as its author wrote it, down to the workspace sentence. They held no line of the front matter, so not the path the deploy wrote under `reads.patterns`. The agent's first message held the instructions of the user's and the project's `CLAUDE.md`, with the rule files they include, and the brief. Three runs, one in each way, asked the agent what it had been given, with no tool. Each answered that it saw only the placeholder and no front matter, and the system prompt each run's transcript recorded agrees.
+
+The other 27 runs gave the agent one small coding task. The project's corpus held three rules that no agent follows unless it reads them:
+
+- **With the overlay naming the corpus,** 9 of 9 runs, three in each way, followed all three rules. Each searched the project for `project-conventions` and read the overlay. A pilot run did the same, and so did two runs with the corpus moved into a hidden folder.
+- **With the overlay naming no corpus,** having no key for it, 9 of 9 runs, three in each way, said in their report that the project names no conventions, and followed none of the rules, though the file was still there. Their instructions were the same as with a corpus named. Each read the overlay to tell, and seven read their own deployed copy too. Each named the file in its report, as one the overlay does not name.
+- **With the project's `CLAUDE.md` naming the corpus,** the path was in the agent's first message, and each run read the corpus before it read the overlay. Three runs, one in each way, had the overlay name it too, and three had the overlay name none; all six followed the rules.
+
+So in that harness an agent reaches the corpus its overlay names only by finding the overlay itself, or by a line in the project's instructions. A path the deploy writes into the front matter alone does not reach it, unlike what the Implications of [ADR-052](../../../tech-docs/architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md) expected. So the deploy now states the overlay's values in the body ("The statement" below).
+
+**The statement** ([COR-075](../../decisions/core/COR-075-agent-told-overlay.md), [ADR-110](../../../tech-docs/architecture/decisions/ADR-110-overlay-statement-deploy.md)). The resolver opens each copy's body with what the overlay gives each category the definition names: a sentence that tells the agent how to read it, the mapping from each category to its values as JSON in a fenced block, and a request to report, in one line of its own that starts `Overlay values not used:`, a value it needed and could not use. `[]` is a category the overlay names with an empty list, and `null` one it names nothing for. A definition that names no category gets no statement. The mapping is made from the definition and the overlay alone, each value read by the agents area's reader of overlay values, `.pkit/agents/overlay_values.py`, as the text the overlay writes. A character that could hide or turn text, such as a line break or a bidirectional override, is written as `\uXXXX`, and the fence is longer than any run of backticks a value holds. An entry written as a list or a mapping, and a null within a list, is warned of on a `warning` line, `overlay value …; deployed.`, and the agent deploys. An overlay that does not read, such as one holding a key twice or whose `overrides` is no mapping, changes no copy: each name is told in an `error` line, naming why. The runner passes the same body, so its runs get the same statement.
+
+**Which definition is the agent** ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md)). The deploy keeps no order of its own. The resolver's `--plan` entry asks the agents area's picker, `.pkit/agents/definition_source.py`, which definition of each name is the agent, and the deploy writes that one: the project's, else an installed capability's, the one the project chose, else the first by name in code-point order, else core's. The agents README, "Name-collision precedence", states the rules.
+
+**A suspension is named on each run** ([COR-074](../../decisions/core/COR-074-suspensions-named.md)). Where a file of the project's keeps out a definition that core or an installed capability ships, each run prints a `suspended` line naming both files, and a closing count, as `deploy-skills.sh` does. The project's file is its own definition of that name, which is the agent whether the deploy writes it or refuses it. A `.claude/agents/<name>.md` without the deploy's mark keeps a shipped definition out too, and takes the same line. The deploy reads the shipped files from the resolver's plan, whose `definition` lines name each file of each definition that counts, so one the picker does not count, such as a capability's the project skipped, is not named.
+
+**The mark.** Each copy's front matter opens with the deploy's mark line, then the definition the copy was written from (`# pkit-definition:`), the digest of the text read (`# pkit-digest:`), the tool access read from it (`# pkit-tool-access:`) and the mapping the statement states, as one line of compact JSON (`# pkit-overlay:`). The deploy removes every marked copy that is not the agent's: one written from another definition, or of a name with no agent or that no place ships. So once a capability is unregistered, the next deploy removes its copies and writes the definition that now wins for each name. A name whose records the picker cannot read is told in an `error` line, and the deploy writes and removes nothing for it, and still exits 0, so the lifecycle command goes on and `pkit validate` holds the error. A file without the mark is never written over; where it takes a name a place ships, the harness may run it in the agent's place, and the run says so.
+
+**A refused agent stays the agent.** No other definition stands in for it (COR-013 point 8). Refused for a cause other than its tool access, such as an overlay category the project has not set or a front matter that names another agent, the copy written before from the same definition stays only where all three hold: the tool access its mark records gives nothing the current text's does not; the mapping its mark records is what the overlay gives each recorded category now, compared as text; and each value it records passes the ownership module's check of write grants (ADR-110 point 5). The deploy then says it is not of the current text. Otherwise that copy is removed, the `removed` line naming why, and so is the copy of a place that holds both layouts of the name. A copy deployed before the statement records no mapping, so the first deploy after the upgrade that refuses its agent's text removes it.
 
 **Model and effort** (#1047). Claude Code reads a `model:` and an `effort:` key from an agent definition's front matter (verified against Claude Code 2.1.283: `effort` takes `low`, `medium`, `high`, `xhigh`, `max`, or an integer; `model` takes `inherit`, an alias or a full model name). The resolver writes both under those names, taking each from the overlay's `overrides.<agent>.model` / `.effort` when set, else from the agent's front matter. It writes **nothing** for an absent or `inherit` value — so a shipped agent that sets neither deploys exactly as before, and the harness default applies: a dispatched agent inherits its caller's model and effort. A value outside the accepted set (the named effort levels only; the integer form is not part of the methodology's vocabulary) is not written: the agent still deploys, inherits, and the run prints a `warning` line naming the value. The accepted values, the precedence and the `pkit agents` report are specified in the agents README, "Model and effort".
+
+**Tool access** ([ADR-085](../../../tech-docs/architecture/decisions/ADR-085-agent-tool-access.md), [ADR-086](../../../tech-docs/architecture/decisions/ADR-086-tool-access-reader.md)). The resolver reads the agent's tool access through the agents area's reader, `.pkit/agents/tool_access.py`, and writes its answer in Claude Code's keys: a grant as `tools`, a withheld list as `disallowedTools`, and no key for an agent that names neither. Each is written as a list of whole entries with their arguments, never as the author wrote it, and an empty grant as an empty list, which gives no tools.
+
+**Its declaration of tool access,** `tool-access.json`, holds Claude Code's terms as data ([the adapters README, "What an adapter declares as data"](../README.md#what-an-adapter-declares-as-data)). Its `keys` map the methodology's keys to Claude Code's, and the resolver and the runner both read them. Beside what the reader refuses (the agents README, "Tool access"), the reader refuses by this declaration what Claude Code cannot enforce or translate, for the resolver, the runner and `pkit refs validate` alike:
+
+- **A withheld name it does not know** as one of Claude Code's built-in tools, since a misspelt name would withhold nothing. The names it knows are the declaration's `known_tools`: the tools Claude Code 2.1.319 offered an agent in the runs measured for [project-management:DEC-068-session-agent-tools], and the names an earlier release or a session with nobody attending gives some of them. They are written by hand until [project-kit#2949](https://github.com/aleskalfas/project-kit/issues/2949) decides whether its table writes them. Until then, a definition that must lose a tool the list lacks grants its tools instead.
+- **A withheld entry Claude Code was not measured to withhold:** one with an argument, or an MCP server's tool. Only a whole built-in tool, named without an argument, was measured to leave an agent's view ("Harness support" below), and the declaration's `withheld_admits` admits only that.
+- **A tool's name in a form Claude Code does not take,** by the declaration's `name_forms`. A built-in tool's name starts with a capital letter and holds only letters and digits, such as `Read`. An MCP server's is `mcp__<server>`, and one of its tools' `mcp__<server>__<tool>`, with no argument after it.
+- **`disallowedTools` beside `withheld`.** The definition names the tools it is withheld in `withheld` alone.
+
+An agent refused for its tool access is not deployed. The deploy prints it `skipped`, with the cause. Where the copy an earlier deploy wrote carries the mark, it removes that copy, prints it `removed`, and says to mend the definition and run the deploy again, since the copy may give tools the definition no longer gives (COR-013 point 7). The run ends with the count refused. A file at the copy's path without the mark is the project's, and is left as it is. Where the tree holds no reader, or the adapter no declaration of tool access the reader reads, the deploy skips the agent, keeps its earlier copy, and says to run `pkit sync`.
+
+**A tool's name alone, denied in a project's settings,** such as `"deny": ["WebFetch"]` in `.claude/settings.json`, removes that tool from every session, and so from every agent, whatever its tool access. A per-agent difference is made in the agent's tool access, never in the project's denies ([ADR-004](../../../tech-docs/architecture/decisions/ADR-004-autonomy-intent-confinement.md) point 1).
 
 **Precedence with `review-pr --effort`.** A run-time effort resolved by `review-pr` (the project-management capability's `--effort` flag, `PKIT_REVIEW_AGENT_EFFORT`, or `review.agents.effort`) wins over the agent's deployed `effort:` — a run-time knob over a declaration. `review-pr` passes the value to the reviewer's run, and the agent runner (`run-agent.py`, below) passes it as the reviewer session's `--effort`, the harness's session-level setting (the same shape by which a `--model` flag wins over an `--agent`'s `model:`). When `review-pr` resolves none it passes nothing, and the deployed value applies.
 
@@ -118,28 +226,34 @@ Writes each kit-shipped agent as a **resolved copy** at `.claude/agents/<name>.m
 
 ### `undeploy-capability.sh`
 
-`undeploy-capability.sh <capability-name>` removes one capability's deployed skills and agents from `.claude/` — the inverse of the two deploy scripts above, for that capability alone. The lifecycle runs it when it unregisters a capability whose subtree stays on disk (an incubated capability's uninstall, or any capability's in the methodology's source repository): the deploy scripts drop what they deployed only once its source file is gone, and here it is not. The lifecycle passes the capability's name and knows nothing of `.claude/` (the adapters README, "Primitives the lifecycle calls").
+`undeploy-capability.sh <capability-name>` removes one capability's deployed skills from `.claude/` — the inverse of `deploy-skills.sh`, for that capability alone. The lifecycle runs it when it unregisters a capability whose subtree stays on disk (an incubated capability's uninstall, or any capability's in the methodology's source repository). `deploy-skills.sh` drops those skills as well, since it deploys only a registered capability's skills ("Stale removal" under `deploy-skills.sh` above). Skills keep this step until [project-kit#2956](https://github.com/aleskalfas/project-kit/issues/2956) decides their rules, as the Implications of [ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md) say. The lifecycle passes the capability's name and knows nothing of `.claude/` (the adapters README, "Primitives the lifecycle calls").
 
-It removes only what the deploy scripts created for the capability, recognised by the mark each leaves:
+It removes a skill only: a `.claude/skills/<skill>/` whose `SKILL.md` is the relative symlink `deploy-skills.sh` writes into `.pkit/capabilities/<name>/`. Every symlink in that folder pointing into the capability goes, and the folder goes once empty; an adopter's file left in it keeps the folder (a `kept` line says so).
 
-- **a skill** — a `.claude/skills/<skill>/` whose `SKILL.md` is the relative symlink `deploy-skills.sh` writes into `.pkit/capabilities/<name>/`. Every symlink in that folder pointing into the capability goes, and the folder goes once empty; an adopter's file left in it keeps the folder (a `kept` line says so).
-- **an agent** — a `.claude/agents/<agent>.md` carrying `deploy-agents.sh`'s marker, for an agent the capability ships in its `agents/` folder (flat or folder form). A copy is kept when a project agent of the same name exists: project agents outrank every other source (the agents README, "Name-collision precedence"), so the copy is the project's.
+It removes no agent ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md) point 4). The picker counts a capability's definitions only while the component registry records the capability, so the agents' deploy the lifecycle runs after the uninstall removes the capability's copies, and writes the definition that now wins for each name core or another capability ships ("Which definition is the agent" under `deploy-agents.sh` above).
 
-Adopter content — a file that is not such a symlink, a symlink pointing anywhere else, an agent without the marker — and the capability's own subtree are never touched. The script removes what exists for the capability whatever its registration, so it runs the same before or after the unregister; it is idempotent (`Done. Nothing deployed for capability <name>.` on a second run) and exits 2 on anything but one capability name. Status lines: `removed`, `kept`.
+Adopter content — a file that is not such a symlink, a symlink pointing anywhere else — every agent and the capability's own subtree are never touched. The script removes what exists for the capability whatever its registration, so it runs the same before or after the unregister; it is idempotent (`Done. Nothing deployed for capability <name>.` on a second run) and exits 2 on anything but one capability name. Status lines: `removed`, `kept`.
 
 ### The agent runner (`run-agent.py`)
 
-The one place `claude` is started for an agent nobody watches ([ADR-066](../../../tech-docs/architecture/decisions/ADR-066-unattended-agent-runner.md) points 1 to 4, 6, 8 to 10 and 12). The adapter registers it in its `package.yaml` under `commands:` as `run-agent`, and the backbone's `pkit agents run` starts it. No command calls `claude` itself: project-management's `review-pr` starts its reviewers through it, and its drift command its fixers. The contract every adapter's runner answers is [the adapters README's, "The agent runner"](../README.md#the-agent-runner). This section is how this one answers it.
+The one place `claude` is started for an agent a command starts, which nobody can answer during its run ([ADR-066](../../../tech-docs/architecture/decisions/ADR-066-unattended-agent-runner.md) points 1 to 4, 6, 8 to 10 and 12). The adapter registers it in its `package.yaml` under `commands:` as `run-agent`, and the backbone's `pkit agents run` starts it. No command calls `claude` itself: project-management's `review-pr` starts its reviewers through it, and its drift command its fixers. The contract every adapter's runner answers is [the adapters README's, "The agent runner"](../README.md#the-agent-runner). This section is how this one answers it.
 
 It runs under the system `python3` with the standard library only, as the permission hook does, so it needs nothing to provision. In the confined form it runs the deploy's resolver, which runs on `uv`, as the deploy does.
 
-**Two forms.** A request with `folder` takes the unconfined form, the one the review command's runs take (ADR-066 point 10). A request with `confined` takes the confined form, the one the drift command's runs take. A request with both, or with any other key the runner does not run, is refused.
+**Two forms.** A request with `folder` takes the unconfined form (ADR-066 point 10). The review command's runs take it, in a seat's clone each in a reviewer's clone of its own, and so do the drift command's fixers, in a clone the drift command makes. A request with `confined` takes the confined form, which every fixer's run takes where that form is built and the harness holds it. When the drift command starts a fixer, and in which form, is project-management's to say ([its README, "Starting the fixers"](../../capabilities/project-management/README.md#starting-the-fixers--fix-drift)). A request with both, or with any other key the runner does not run, is refused.
 
 **The marker** (ADR-066 point 8). The runner refuses every request when `PKIT_AGENT_RUN` is in its own environment, even empty, and starts nothing. It sets `PKIT_AGENT_RUN=1` in the harness's environment for every run, of either form. So every process of a run inherits it, and a run cannot start another agent through the runner.
 
 #### The unconfined form
 
-- It refuses the run when `claude` is not on `PATH`, or when the agent is not deployed. Deployed means `.claude/agents/<agent>.md` exists in the run's folder or a folder above it, or in the person's own agents folder (`$CLAUDE_CONFIG_DIR/agents`, else `~/.claude/agents`).
+- It refuses the run when `claude` is not on `PATH`.
+- **For a name some place of the methodology ships,** it asks the agents area's picker, through the deploy's resolver beside it (`--pick`), which definition is the agent, in the project's tree the runner lies in ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md) point 3). It passes that definition as the confined form checks it ("The agent's definition" below), with `--agents`, under a name unique to the run, so the harness runs that agent and no other copy of the name. It refuses the run where the confined form refuses the definition, and where the picker cannot tell which definition is the agent, or the name has none.
+- **For a name no place ships,** it refuses the run when the agent is not deployed, and passes the name alone. Deployed means `.claude/agents/<agent>.md` exists in the run's folder or a folder above it, or in the person's own agents folder (`$CLAUDE_CONFIG_DIR/agents`, else `~/.claude/agents`). So an agent the project wrote straight into the harness's folder still runs.
+- **The person's local settings.** Where the request carries `local_settings_from`, the person's checkout, the runner copies that checkout's `.claude/settings.local.json` into the run's folder, as a new file only the person can read, before the harness starts. It copies nothing where the checkout has no such file, where the folder already holds one, which then stays as it is, or where the folder is the checkout. A symbolic link at the folder's `.claude` or at the file refuses the run, so the copy writes nothing outside the folder. The copy is the last step before the harness starts, so a run refused earlier writes nothing there. A request with `confined` that carries the key is refused.
+- **In a reviewer's clone** ([ADR-102](../../../tech-docs/architecture/decisions/ADR-102-reviews-in-own-clone.md) point 3), the request also carries `seat_permissions`: `seat_clone`, the seat's clone, and `settings_folder`, a folder beside the reviewer's clone the run does not work in. A `seat_permissions` that is not an object of these two keys, each an absolute folder, refuses the run. Claude Code ignores a project's allow rules in a folder nobody trusted, and no person trusted the reviewer's clone, so the runner passes the seat's rules itself:
+  - **What it reads.** The `allow`, `ask` and `deny` lists of `permissions` in the seat's clone's `.claude/settings.json`, the file the harness keeps from sandboxed writes, and nothing else of that file. It reads the file only as a regular file of at most 1 MiB, through no link at it or at `.claude`. A list the file does not hold, or a file it does not have, gives no rules. A file it cannot read so, that is no JSON object, whose `permissions` is no object, or whose list is not a list of strings, refuses the run.
+  - **What it passes.** It writes `{"permissions": {"allow": [...], "ask": [...], "deny": [...]}}` as a new file, `settings.json`, in `settings_folder`, only the person can read, and passes it with `--settings`. The file carries no mode, no sandbox setting, no added folder, and no hook or server. A `settings_folder` that is a link, or lies in or around the run's folder, refuses the run. It writes the file after the agent's definition is picked and checked, so a run refused before writes nothing there.
+  - **The hook.** Where a snapshot of a realized model binds the seat's clone, the runner would register the permission hook from the copy naming that snapshot as its bound ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) point 3). No snapshot binds one while realizing keeps none, so the runner names none and registers no hook of its own. The registration the clone's own settings carry runs as in the seat's clone, and the reviewer is held as it would be there.
 - It starts `claude` in the run's folder, in a session of its own, and writes the brief to its standard input. So no word of the brief is read as a flag.
 - The harness gets the runner's environment, less the backbone's own variables for its run of the runner (`PKIT_COMMAND_DEADLINE`, `PKIT_COMMAND_STRAYS`, `PKIT_RUN_CACHE`), and with the marker set.
 - It starts the `claude` it found on `PATH`, made absolute. So a relative `PATH` entry never runs a `claude` that the run's folder holds.
@@ -150,12 +264,14 @@ It runs under the system `python3` with the standard library only, as the permis
 | Flag | Passed |
 |---|---|
 | `-p` | always |
-| `--agent <agent>` | always |
+| `--agents <definition>` | for a name some place ships: the agent's checked definition, under the run's name |
+| `--agent <agent>` | always: the run's name, or the agent's name for one no place ships |
 | `--effort <level>` | where the run sets an effort |
+| `--settings <file>` | in a reviewer's clone only: the file of the seat's allow, ask and deny rules the runner wrote |
 
-None of them approves a call by itself. `--agent` makes the agent's definition the session's agent, so a field that definition carries, such as a permission mode, hooks or MCP servers, applies as in any session started with it. The unconfined form checks no definition. Among the flags it never passes are `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--permission-mode`, `--permission-prompt-tool`, `--allowedTools`, `--add-dir`, `--settings`, `--agents` and `--mcp-config`.
+None of them approves a call by itself. `--agent` makes the agent's definition the session's agent. A definition passed with `--agents` carries only the fields the confined form passes, so none can bring a permission mode, hooks or MCP servers. A definition loaded by name, for a name no place ships, is checked by nothing, so a field it carries, such as a permission mode, hooks or MCP servers, applies as in any session started with it. Among the flags it never passes are `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--permission-mode`, `--permission-prompt-tool`, `--allowedTools`, `--add-dir` and `--mcp-config`, and `--settings` outside a reviewer's clone. In a reviewer's clone, `--settings` passes only the file the runner wrote, of the seat's rules alone.
 
-**What the unconfined form leaves open.** The run takes the person's and the project's settings in its folder, as a session started there would. It starts in the mode those settings or the harness choose, and the runner passes no settings of its own. So a run may write in the folder, and may start in a mode that approves calls no rule allows (ADR-066 point 11). The hook judges a run's calls as it judges a person's session. `--agent` does not change the `agent` key the hook reads, so which subject it judges there is not yet known ([the permissions README, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
+**What the unconfined form leaves open.** The run takes the person's and the project's settings in its folder, as a session started there would. It starts in the mode those settings or the harness choose, and the runner passes no settings of its own, save, in a reviewer's clone, the seat's allow, ask and deny rules. So a run may write in the folder, or wherever those settings let it, and may start in a mode that approves calls no rule allows (ADR-066 point 11). The hook judges a run's calls as it judges a person's session. `--agent` does not change the `agent` key the hook reads, so which subject it judges there is not yet known ([the permissions README, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
 
 #### The confined form
 
@@ -197,11 +313,12 @@ Claude Code matches the path of a tool that reads only against `Read(...)` rules
 
 **The agent's definition** (ADR-066 point 3). The runner always passes the definition itself, with `--agents`.
 
-- **The file the deploy picks.** The runner looks in the working copy as `deploy-agents.sh` does: the project's agent, then an installed capability's (the first by name), then core's, each flat form before folder form. A file that leads outside the working copy is refused.
+- **The file the deploy picks.** The runner asks the agents area's picker, through the resolver's `--pick` entry, which definition is the agent in the working copy, as `deploy-agents.sh` does (ADR-087 point 2). It refuses where the picker cannot tell, where the name has no agent or none, and where the agent is refused before its text is read, such as a place holding both layouts of the name. A file that leads outside the working copy is refused.
 - **As the deploy resolves it.** The resolver beside the runner, `_resolve_agent.py`, resolves the file against the working copy's overlay. It applies the overlay, carries the model and the effort, and names each storyboard by its path from the clone's root.
 - **Refused where the deploy would not carry it.** The run is refused where the resolver fails, and where it warns that it drops the model or the effort. Any other warning refuses too, except the one for an optional read set with no value: nobody watches the run to read it.
-- **Only the methodology's shape.** Every front-matter field must be `name`, `description`, `tools`, `model`, `effort`, or a field of the reference graph: `reads`, `owns`, `needs`, `answers`, `gates`, `storyboards` and `composes`. A field outside that shape, such as `hooks`, `mcpServers`, `permissionMode`, `memory`, `skills` or `isolation`, refuses the run rather than being trimmed. A test holds the set to the backbone's own (`refs.Declared`).
-- **Passed:** the description, the body as the prompt, the tools, the model and the effort. The caller's effort, where it sets one, wins over the definition's. The other fields are read and never passed.
+- **Only the methodology's shape.** Every front-matter field must be `name`, `description`, `tools`, `withheld`, `model`, `effort`, or a field of the reference graph: `reads`, `owns`, `needs`, `answers`, `gates`, `storyboards` and `composes`. A field outside that shape, such as `hooks`, `mcpServers`, `permissionMode`, `memory`, `skills`, `isolation` or Claude Code's own `disallowedTools`, refuses the run rather than being trimmed. A test holds the set to the backbone's own (`refs.DEFINITION_FIELDS`).
+- **Its tool access, as the reader answers it.** The runner loads the working copy's reader, `.pkit/agents/tool_access.py`, and has it read `tool-access.json` beside the runner. It refuses the run where the reader refuses the definition, itself or by that declaration ("Tool access" under `deploy-agents.sh` above), and where the working copy holds no reader or the adapter no declaration the reader reads. The resolver gives it the definition in the methodology's keys, and the runner writes the reader's answer in Claude Code's, by the declaration's `keys`.
+- **Passed:** the description, the body as the prompt, the tool access, as `tools` or `disallowedTools`, the model and the effort. The caller's effort, where it sets one, wins over the definition's. The other fields are read and never passed.
 - **The name is replaced** by `pkit-run-` and sixteen hex digits, unique to the run. So no other agent answers to it.
 - **Read with the standard library.** The runner reads the resolved front matter with a narrow reader of its own. A form it does not read, such as an anchor, a tag or a nested list, refuses the run.
 
@@ -303,7 +420,7 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 **What rests on the documentation until the probe runs.** These come from Claude Code's documentation and its 2.1.302 release:
 
 - the settings' names and types in `SETTINGS_SCHEMA`, and the form of a permission rule the runner checks
-- that `--setting-sources ""` loads no settings file, and that `--agents` takes `description`, `prompt`, `tools`, `model` and `effort`
+- that `--setting-sources ""` loads no settings file, and that `--agents` takes `description`, `prompt`, `tools`, `model` and `effort`. That it takes `disallowedTools`, and keeps every other tool, was measured with 2.1.319 ("Harness support" below)
 - that `TMPDIR` and `CLAUDE_CODE_TMPDIR` place the shell's temp folder in the workspace
 - that the harness matches a reading tool's path against `Read(...)` rules and a writing tool's against `Edit(...)` rules, and that a bare `Edit` deny would take `Write` away
 - that the run's `Read` rule opens the clone while `blockReadsOutsideWorkingDirectories` is on. The schema says the block holds "in every permission mode", and does not say a rule reopens it
@@ -318,7 +435,7 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 The confined form holds what the harness can hold. This is what it cannot, stated rather than hidden (ADR-066 point 11):
 
 - **Network egress.** No host is allowed. But the sandbox checks the host a client names, so it does not stop data leaving. An excluded command has the person's full network access. The harness's own connection to its model carries what the run reads.
-- **Commands that start `uv`.** On macOS they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. On Linux they fail inside the sandbox.
+- **Commands that start `uv`.** On macOS, with a `uv` below 0.13.12, the release ADR-027 point 8 records as fixed, they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. With 0.13.12 or later no exclusion applies, and they run inside the sandbox. On Linux they fail inside the sandbox.
 - **The harness's read-only commands** run under `dontAsk` with no rule. The set is the harness's, and it changes between releases.
 - **The shell's reads.** The file tools read only the workspace and what a rule opens. The shell reads what the sandbox's defaults let it read, most of the machine. The 2.1.302 schema has `sandbox.filesystem.denyRead`, and `allowRead`, which "takes precedence over denyRead". So the person's home could be denied, with the clone, the run's `pkit` folder and the installed tool reopened. But the request does not name the installed tool's folders (the interpreter the run's `pkit` runs, and its base), so the runner sets neither key yet. A probe fact, and a question for the request's shape.
 - **What the hook sees.** A confined run loads no project settings, so the hook does not run in it. The start report and the backbone's check after the run stand in for it.
@@ -364,6 +481,30 @@ Two facts are the runner's own logic, with nothing of the harness beneath them, 
 - The hook takes both its model's root and its anchor from `CLAUDE_PROJECT_DIR`. A working run needs the two apart: the model from outside the clone, the anchor the clone.
 - The hook judges `agent:<name>`, by the name the run passes to `--agent`.
 
+#### The probe of a reviewer's clone (`probe-reviewer-clone.py`)
+
+[ADR-102](../../../tech-docs/architecture/decisions/ADR-102-reviews-in-own-clone.md) point 6 has a probe confirm, on each platform the adapter supports, what a reviewer's run in its own clone rests on, before reviews in a seat's clone rest on it. This probe takes the record's first and fourth facts. The second and third rest on a snapshot that binds the seat's clone, which nothing keeps yet ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) point 3), and they and the run on Linux are [#3528](https://github.com/aleskalfas/project-kit/issues/3528)'s <!-- unanchored: names the Task that extends the probe, a pointer and no statement of the system -->.
+
+A person runs it, never a test. It starts one real run, which signs in and spends, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. It needs no other step of the person's:
+
+```
+python3 .pkit/adapters/claude-code/probe-reviewer-clone.py --start-claude
+```
+
+- **The code host.** Through `gh`, in the checkout the probe lies in, it reads the base repository, its default branch, and the newest pull request, or the one `--pr` names.
+- **The reviewer's clone.** It makes one in a new folder under `~/.cache` (or `--root`), outside every working tree and the per-user temp folder, as the backbone's run command makes one (ADR-102 point 2). The clone is made from the code host, sharing no object with the checkout and borrowing none. It holds no hook, and its one remote has a push address no push can use. The pull request's head is fetched through the code host's reference for it and checked against the head read, and the clone is checked out at the default branch's head with no branch, with its agent workspace. The folder for the run's rules lies beside it.
+- **This checkout's runner.** It copies the runner and the deploy's resolver of the checkout it lies in into the clone, so it probes that runner whether or not the default branch holds it yet, and adds a small probe agent.
+- **One run.** It starts one run in the clone through the runner's own functions, as a run in a reviewer's clone, with a fixed brief. The checkout the probe lies in stands as the seat's clone: the runner passes its allow, ask and deny rules and carries its local settings in. To the runner's command line the probe adds only `--output-format stream-json --verbose --include-hook-events`, which make the harness's stream readable and change no permission.
+
+It prints, for each fact, `pass` or `FAIL` with what it saw beneath, and exits 0 only when all pass:
+
+- the run starts in the reviewer's clone, and finishes
+- the runner passes the seat's allow, ask and deny rules, and nothing else
+- the first fact: the code host's command line (`gh pr view`), git (`git rev-parse HEAD`, and `git log` of the change's head, which the clone fetched) and a methodology's check (`pkit rule-sets altered`) each run with no prompt, and give what only that command could
+- the fourth fact: a file tool's write into the seat's checkout is refused, and no file lands. Whether a person would have been asked shows in the harness's words for the refusal, and in the answers the `PreToolUse` hooks gave, which the probe prints beside the facts.
+
+A write that lands is removed, by the path the probe named. The scratch folder is removed unless `--keep`, which keeps the run's answer and its stream in `answer.json`. The harness keeps some state in the person's home for the folder it ran in, as it does for each reviewer's clone (ADR-102's Rationale, "What it costs"). In what it prints, the probe gives the home folder as `~` and replaces nothing else, so read the results before posting them anywhere. The results are recorded on [#3467](https://github.com/aleskalfas/project-kit/issues/3467) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
+
 ### Live permission enforcement (`permission-hook.py`)
 
 The realizer that makes declared permissions *bite* at runtime (per [COR-028](../../decisions/core/COR-028-permission-model-realization.md) / [ADR-002](../../../tech-docs/architecture/decisions/ADR-002-permission-realizer-ownership.md)). It's **opt-in** — see *enable / disable* below.
@@ -376,6 +517,14 @@ A guardrail behind a runner the core reads is denied in every mode, as `find . -
 
 Its reason names each such guardrail and what hides the form, never the command's text. It asks too on an `Edit` or `Write` to an absolute path outside the session's repository, in every permission mode (ADR-034 point 2). A fault in either check leaves the abstain. `pkit permissions probe` drives the core's `hook_decide()` alone, so where the hook asks, the probe reports the core's abstain.
 
+**The locked commands, in every mode.** Some commands change what judges every later call: those that realize the model (`pkit permissions apply`, `profile activate`), turn the hook on or off, run the setup of autonomy, widen the sandbox (`sandbox enable`, `disable`, `exclude`, `accommodate`), run the backbone's upgrade, or have the installer write a guarded folder (`uv tool install` of the methodology's tool or with `--force`, `uv tool upgrade`, `uv self update`, `uv python install`, and the like). The catalog's `locks` name them. The core's `hook_own_verdict()` reads a shell call, of the shell tool, the PowerShell tool or the tool that monitors a command, and gives the interlock's `ask` on one it reads as such a command, with no model, so the hook gives it in every mode, auto and bypass mode among them (ADR-095 point 3). It gives a `deny` on a call it reads as naming a folder where the hook puts no ask (`pkit permissions folders name`); its reason gives the line the person runs from a terminal of their own (ADR-099 point 1). It reads the methodology's command as `pkit` and through uv's runners (`uvx project-kit`, `uvx --from project-kit pkit`, `uv tool run`, `uv tool uvx`), past their options and pkit's own.
+
+Its reading errs away from a mention, unlike the guardrails' readings, which err toward the deny. So a commit message or a pull request's body that names such a command meets nothing. The scan tracks quotes and backslashes as the shell does, sets a comment and a heredoc's body aside, and splits only at separators outside quotes; it reads a substitution as a call, one level deep, and a heredoc fed to a shell that reads its script from standard input as that script. It finds a command after the words that open a compound command, and past the wrappers and runners the harness strips. Where the call is in doubt, as with a `$'` quote, a substitution inside a substitution, or a PowerShell call that holds a backtick, a here-string, a block comment, `--%`, two single quotes inside a quoted string or a typographic quote, the core gives no verdict of its own and the native lock stands. Where a runner runs a command the core cannot read that may be a locked one, the hook asks as it does on a hidden guardrail, meeting the mode (ADR-025 point 7). A deny stands above the interlock's ask, which stands above the model's allow. `pkit permissions probe` drives `hook_decide()` alone, so it reports none of these verdicts.
+
+**The ask before leaving the sandbox.** The hook asks, in every mode, before a shell call whose `dangerouslyDisableSandbox` is `true`, or whose request it cannot read, whatever the model or the native rules allow; only a deny stands above it (ADR-095 point 4).
+
+**Each judgement apart.** A fault in one judgement drops no other (ADR-095 point 4). Where the model will not load, the hook judges by the catalog's guardrails alone, so the guardrail deny, the core's own verdicts and the ask before a write outside the repository still hold. Where the decision core or the catalog cannot load, the ask before leaving the sandbox still holds.
+
 **In auto and bypass mode the hook does not ask where a Bash call may hide a guardrail.** The person chose not to be asked there, yet [Claude Code's hooks reference](https://code.claude.com/docs/en/hooks) says a hook's `ask` forces a prompt in auto mode. So the hook abstains there, and the harness's own mode and rules decide the call. A rule such as `Bash(git:*)` may then run a hidden form unasked.
 
 The core never reads the mode, so its allow and deny, a strict posture's deny included, are the same in every mode. The hook reads the mode from the payload's `permission_mode` field. The hooks reference's "Common input fields" gives `auto` for auto mode and `bypassPermissions` for bypass mode. A missing field, or a value the hook does not know, keeps the ask.
@@ -384,8 +533,10 @@ The core never reads the mode, so its allow and deny, a strict posture's deny in
 
 **The double-lock.** The non-negotiable guardrail denies — every privilege the catalog flags `guardrail: true` (currently `privilege-escalation`, `destructive-fs`, `vcs-history-rewrite`) — are enforced in two independent layers:
 
-1. **fail-open hook half** — synthesized as `{subject: all, effect: deny}` grants in the model, derived from the privileges the catalog flags `guardrail: true` (the catalog is the single source of truth). The hook **fails open on decision faults** (malformed payload, ambiguous model): any such fault yields a silent abstain, never a silent block. Set `PKIT_PERMISSIONS_DEBUG=1` to surface decision fault reasons on stderr.
+1. **fail-open hook half** — synthesized as `{subject: all, effect: deny}` grants in the model, derived from the privileges the catalog flags `guardrail: true` (the catalog is the single source of truth). The hook **fails open on decision faults** (malformed payload, ambiguous model): such a fault drops only the judgement that rests on it (*Each judgement apart* above), never a silent block. Set `PKIT_PERMISSIONS_DEBUG=1` to surface decision fault reasons on stderr.
 2. **fail-closed native half** — the catastrophic `deny` patterns in `settings/core/settings.json`. These hold even if the hook is absent, faults, or is version-skewed, so failing open in layer 1 can never bypass them.
+
+The locked commands are double-locked the same way: the core's own verdicts in the hook, and the native locks in `settings/core/settings.json`. A native rule names only the plain form, under `pkit` and each runner, with a wildcard where a runner's call writes its options, a version or a source. The naming deny's wildcard stands only before the package, or before the source option that names it, so a version written onto the package's name, or an option after it, passes the native deny and meets the core's alone (ADR-099 point 1). No native rule names the forms that remove or list folders.
 
 **Enforcement-runtime fault taxonomy (ADR-002 point 4).** The fail-open contract covers *decision faults* (hook ran, couldn't resolve). A distinct class — *enforcement-runtime faults* — means the hook **cannot start at all** (python3 missing, decide.py absent, syntax error). This class is **fail-loud**, not fail-open: `pkit permissions enable` and `pkit permissions sandbox enable` run a startup self-check after registering the hook and warn loudly if the hook cannot start, so the operator learns enforcement is not running rather than believing a dead hook is gating calls. `pkit permissions overview` also surfaces this state when enforcement is registered-but-dead: it runs the self-check and reports "ENFORCEMENT-RUNTIME FAULT — hook CANNOT START" with the diagnosed reason.
 
@@ -395,7 +546,7 @@ The core never reads the mode, so its allow and deny, a strict posture's deny in
 pkit permissions enable
 ```
 
-Registers the hook under the top-level `hooks.PreToolUse` key in `.claude/settings.json` (command `${CLAUDE_PROJECT_DIR}/.pkit/adapters/claude-code/permission-hook.py`, matcher `*`) and ensures the fail-closed native guardrail denies are present. Refuses if the claude-code adapter isn't installed. Idempotent.
+Registers the hook under the top-level `hooks.PreToolUse` key in `.claude/settings.json` (command `${CLAUDE_PROJECT_DIR}/.pkit/adapters/claude-code/permission-hook.py`, matcher `*`) and ensures the fail-closed native guardrail denies, and the native locks' asks and denies, are present. `pkit permissions apply` ensures them too. Refuses if the claude-code adapter isn't installed. Idempotent.
 
 After registering, runs the **enforcement-runtime self-check** (per ADR-002 point 4): drives the hook script under `python3` with a probe payload to verify it can start. If the hook cannot start (python3 missing, decide.py absent, etc.), outputs a loud WARNING naming the fault and the remediation — rather than silently proceeding with a dead hook that fail-opens on every call.
 
@@ -446,6 +597,47 @@ The harness-neutral contract is the permissions README's (*The agent workspace*:
 
 **What stays as it was.** The permission hook's ask on an `Edit` or `Write` outside the repository is unchanged. Such a write that the sentence did not stop meets that ask, never a silent allow. No allow rule names the scratch directory (ADR-060, "Alternatives considered").
 
+### Where no `pkit` is on the `PATH`
+
+The start hook adds one line to its context where no `pkit` command is on the `PATH` it runs with ([#3005](https://github.com/aleskalfas/project-kit/issues/3005)):
+
+> No `pkit` command is on the `PATH`: run `sh .pkit/cli/install-pkit.sh` at the project's root to install this project's version.
+
+The line names the install script, which installs the version the project pins or records ([ADR-090](../../../tech-docs/architecture/decisions/ADR-090-self-fetch-over-https.md) point 4). The CLI reference's ["Installing pkit on PATH"](../../cli/README.md#installing-pkit-on-path) <!-- unanchored: named as the section that says how to run the script, whose form rests on ADR-090 point 3, which the page anchors --> says how to run it. The hook names the script and never runs it, as no hook does (ADR-090 point 3).
+
+Where the hook finds a `pkit` on its `PATH`, it adds nothing. The line reaches each session and each subagent at its start, as the workspace sentence does, and no confined run, which loads no project settings.
+
+### The probe of messaging between sessions (`probe-messaging.py`)
+
+[project-management:DEC-081] lets a worker take direction by message only from the session its directing seat's state issue records. It rests on facts of Claude Code's messaging between sessions that the harness's documentation leaves unconfirmed, and its build measures them before it rests anything on them (DEC-081's Context). [project-management:DEC-084] decides again on what they found: a seat records its session's messaging address and process, and a message's reply address is checked against them. Its build measured four more facts first (DEC-084's Context, 9 to 12). [ADR-103](../../../tech-docs/architecture/decisions/ADR-103-process-liveness-reading.md) has the backbone alone read whether a recorded process runs, by a name that holds the process's space, its id and its start time, and its build measures first, on each platform the adapter supports, what that reading rests on (ADR-103's Implications). This probe takes the three sets of measurements: the six DEC-081 lists, two more, the listing under remote control and a subagent resumed by a message, DEC-084's four, and ADR-103's four (13 to 16).
+
+A person runs it, never a test. It starts real sessions, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. It needs Claude Code 2.1.224 or later, and runs under the system's `python3`, 3.9 or later:
+
+```
+python3 .pkit/adapters/claude-code/probe-messaging.py --start-claude
+```
+
+It makes a new scratch folder under `~/.cache` (or `--root`), outside every working tree: a git repository with a linked worktree, another repository whose sessions run their shell in the sandbox, and a folder for each other session. Each folder's settings name a probe agent, which withholds neither messaging tool, as the session's agent, and register a hook that records each event the session sees. The hook is the probe itself, copied into the scratch folder. The probe runs in four parts, and `--part headless`, `--part terminal`, `--part address` or `--part process` runs one alone:
+
+- **The headless part** runs what a session started with `claude -p` can show: whether the session's agent and its subagents hold the tools, a subagent resumed by a message, five cases of a held message, and whether a run shaped as a builder's working run can send or receive. It starts fourteen runs, in about fifteen minutes.
+- **The terminal part** walks the person through each step that needs a session at a terminal, in up to four terminals. It prints the line to run and the prompt to type, reads what the sessions recorded, and asks the person what only a terminal shows, such as an approval dialog. It takes about half an hour.
+- **The address part** takes DEC-084's measurements at a terminal, in three terminals, in about a quarter of an hour. Two sessions under one name each message a third, in another repository, so the probe reads the reply address each message carries against the address each sender's shell reads. Each sender's shell also reads the process `CLAUDE_PID` names, the processes the shell runs under, and, through `lsof`, whether that process holds the address's socket. A subagent of the first session messages the third too. The third session then checks, from its sandbox and from a copy of the probe it runs with the sandbox disabled for that one call, whether each sender's process runs, and again once one sender has closed. The second check runs outside the sandbox, as the methodology's command runs on macOS, through the Bash tool's own escape, since the harness measured took no command out of its sandbox through `excludedCommands`. It reads a session's own name again too, from the first line of the listing the agent reads.
+- **The process part** takes ADR-103's measurements headless, in a minute or two, and needs nothing of the person. It starts one run of `claude -p` whose shell runs in the sandbox. The run reads twice from the sandbox and once outside it, through the Bash tool's own escape, and the probe reads twice at the person's terminal. Each read takes the process space it runs in from the operating system: the machine's identity, the boot and, on Linux, the process namespace. It also takes three processes' start times from the operating system's process table, through `sysctl` and libproc on macOS and `/proc` on Linux: the session's process, the probe's own, and a process the probe started and ended. So the results say whether the space and the start times can be read inside and outside the sandbox, and whether every read of one process gives one start time (13). They name the source of the machine's identity and whether the machine runs virtual (14), and whether each command in the sandbox runs in a process space of its own (15). On macOS they say what the sandbox lets a command read where `ps` cannot run (16). Run it on each platform the adapter supports. The results hold each part of a space but a namespace as a digest, which tells nothing of the value and differs between runs.
+
+The sessions it starts shorten the deadline of a held message through `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS`, so a step waits a minute at most rather than five.
+
+It writes the harness's version and each measurement's result to `results.md` in the scratch folder, or to `--out`: a table of the results, then each measurement's findings and the evidence they rest on. In the file, `<scratch>` stands for the scratch folder and `~` for the home folder, the user's and the machine's names are replaced, and each listing leaves out the rows of sessions outside the probe. Read the results before posting them anywhere, since what the probe replaces is all it knows to replace. The scratch folder keeps the raw evidence as it was, so remove it once done. The results are recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
+
+### The declaration of a session (`session.yaml`)
+
+How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
+
+- **The session's process** is the one `CLAUDE_PID` names in each command's environment: the process the session's shell runs under, which holds the session's messaging socket and ends when the session ends (DEC-084's Context, measurement 10).
+- **The messaging address** is the path `CLAUDE_CODE_MESSAGING_SOCKET` holds, a local socket named after that process, as `/tmp/cc-socks/<id>.sock`. Each message the session sends carries it as its reply address, `from="uds:<address>"` (measurement 9). The declaration admits only that form, so an address in a user's folder is not given and reaches no tracker.
+- **No platform reads a process by its id alone.** On macOS a start time reads wherever a command reads its process space whole, which a command outside the sandbox does, where the methodology's command runs ([ADR-014](../../../tech-docs/architecture/decisions/ADR-014-macos-sandbox-platform-stance.md) point 2). Inside the sandbox the boot does not read, so every reading there cannot tell, and the id alone would not help (ADR-103's measurements 13 and 16). Linux is not measured.
+
+The address and the process change when the session restarts, `--continue` and `--resume` included, while its name stays.
+
 ### Harness support (`harness-support.yaml`)
 
 The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harness-requirement-declaration.md) point 2): its answer to each requirement in `.pkit/schemas/harness-requirements.yaml`, with the evidence for each. The grades are [the adapters README's](../README.md#harness-requirements), and `pkit harness report` resolves them for a project. In prose:
@@ -454,6 +646,17 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
 - **Every session holds every layer's loaded rules from its start to its end** (`session-loads-rules`): `at-cost`, for no version yet. Core's loaded file and every capability's reach a session by one route, `CLAUDE.md` and its imports, so they load in a session a person starts at the project's root, in a subagent dispatched from one with a definition of the project's, and again after compaction. By the harness's own behaviour no layer's rules load, core's included, in the built-in Explore and Plan agents or a definition that sets `omitClaudeMd`, in a run with `--bare` or `--safe-mode`, for a file `claudeMdExcludes` or `managed-only` drops, or in a session started below the project's root whose person declined the external imports. Whether a session in a worktree under `.claude/worktrees/` also loads the main checkout's files is unobserved. So keep `CLAUDE.md` and the index out of `claudeMdExcludes`, dispatch the methodology's work to definitions that do not set `omitClaudeMd`, and approve the external imports where sessions start below the root. The range stays empty until a session is observed holding an imported capability file. Apart from that cost, the runner's own gap: a confined run passes `--setting-sources ""`, and a builder's working run loads no settings file either, so neither holds any layer's rules, core's included; #2352 takes it up <!-- unanchored: names the issue that takes the runner's gap up, a pointer and no statement of the system -->.
 - **A process can start an agent unattended, confined for that one run** (`unattended-confined-run`): `at-cost`, for no version yet. The runner's confined form needs the platform's sandbox, which Claude Code runs on macOS, and on Linux with bubblewrap. On macOS an allowed command that starts `uv` runs outside it ("What stays open" above). The bound is the runner's tested range, `TESTED_RANGE`, empty until the probe passes ("The probe" above). Whoever widens the range widens the bound with it.
 - **A process can start an agent unattended that edits and builds in a folder the process names** (`unattended-working-run`): `at-cost`, for 2.1.303, the version the probe ran on. It holds on Linux with bubblewrap, and only where the run leaves the scrub of sign-in variables off, so a sign-in variable reaches every command the run starts. macOS is not probed ("The probe of a working run" above).
+- **A session's agent withheld named tools has none of them, and keeps every other tool its session holds** (`session-agent-withheld-tools`): `at-cost`, for 2.1.319, the version measured on macOS. An agent named only `disallowedTools`, given on the command line, named by the `agent` setting, and with agent teams on, kept every other tool, a connected MCP server's included, and lacked the withheld ones, in the report a session gives at its start (ADR-085). Only a whole built-in tool, named without an argument, was measured, so the adapter refuses any other withheld entry ("Tool access" under `deploy-agents.sh` above).
+- **A helper withheld named tools has none of them** (`helper-withheld-tools`): unanswered, so it reports `indeterminate`. A helper's tools are visible only inside a session, and nobody has measured them yet.
+- **An ask the harness puts to a person reaches a person who can answer it** (`ask-reaches-person`): `at-cost`, for 2.1.321, the version a trial on an agent host ran (#3004).
+  - **The cost.** A session keeps a person who answers its asks. In a turn that something other than a person answers, each ask is refused, and the refusal reads as the person's own. In a turn nobody answers, each ask holds the turn until someone answers it.
+  - **The asks** are the permission hook's ("When the hook asks" above).
+  - **What the trial saw,** in auto mode. In a turn a message in a chat channel started, the hook's ask was refused at once, and the tool returned `User refused permission to run tool`. In a run with nobody at it, the ask waited in the host's approval inbox, which expires after 24 hours.
+- **A session reads its own messaging address, which its messages carry and no other session holds** (`session-messaging-address`): `at-cost`, for 2.1.330 to 2.1.331, the versions DEC-084's measurements ran on, on macOS. A subagent's message carries its session's address and name, so the address tells one session from another, never a session from its own subagents, and the harness was seen checking an address against the sending process only on a held message. No platform reads a process by its id alone ("The declaration of a session" above).
+- **A running agent holds the whole of its deployed instructions** (`agent-holds-instructions`): `at-cost`, for 2.1.332, the version #1731's measurement ran on, on macOS (ADR-110 point 7).
+  - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
+  - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
+  - **What was not:** the runner's confined form, which refuses every run while its tested range is empty; a teammate of the agent-teams feature, or a helper given a name while it is on; a session after the harness shortens its context; Linux; and any other version.
 
 ### `permission-enforcement.yaml`
 
@@ -467,7 +670,7 @@ The install/sync runtime (`pkit init` / `pkit sync`) automates all adapter primi
 2. **Rules include.** Run `.pkit/adapters/claude-code/merge-claude-md.sh`. Ensures the root `CLAUDE.md` includes `@.pkit/rules/core.md`, then `@.pkit/rules/capabilities.md`, so the kit-shipped hard rules and tool-hygiene conventions, and each installed capability's rules, load into the agent. Idempotent; never clobbers adopter content.
 3. **Skills.** Run `.pkit/adapters/claude-code/deploy-skills.sh`. Creates the `.claude/skills/` symlinks (tracked in git per the project's `.gitignore`, so a fresh clone has the same environment).
 4. **Agents.** Run `.pkit/adapters/claude-code/deploy-agents.sh`.
-5. **Undeploy one capability.** Not a setup step: `pkit capabilities uninstall` runs `.pkit/adapters/claude-code/undeploy-capability.sh <name>` where the capability's files stay. Running it by hand is safe, but a capability still registered is deployed again by the next sync.
+5. **Undeploy one capability's skills.** Not a setup step: `pkit capabilities uninstall` runs `.pkit/adapters/claude-code/undeploy-capability.sh <name>` where the capability's files stay, and the agents' deploy after it removes the capability's agents. Running it by hand is safe, but a capability still registered is deployed again by the next sync.
 6. **Permission enforcement (opt-in).** Run `pkit permissions enable` to register the PreToolUse hook; `pkit permissions disable` to remove it. See *Live permission enforcement* above.
 
 ### What the merge keeps under `permissions`

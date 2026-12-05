@@ -20,15 +20,24 @@ uninstall gate enforce this contract; an optional dependency never blocks
 uninstalling the capability it names. See ``check_capability_dependencies``
 and ``find_declared_dependents``.
 
-Mandatory process connections (COR-053 point 6): an entry of a capability's
-generated ``depends-on`` list may carry a mandatory mark — its upstream process
-definition must exist, at a compatible interface version when the entry names
-one. The lifecycle is that mark's one reader, with COR-030's direction split:
-install, register and the single-capability upgrade refuse the capability
-carrying an unmet mark (``unmet_mandatory_upstreams``); upgrading or
-uninstalling the capability it targets warns, naming each counterpart, and
-proceeds only under ``--force`` (``mandatory_counterparts_left_unmet``). Both
-judge through the wiring resolver, never by reading process definitions.
+Mandatory connections (COR-053 point 6): an entry of a capability's generated
+``depends-on`` list may carry a mandatory mark — its upstream process definition
+must exist, at a compatible interface version when the entry names one — and so
+may a contribution to a data point, whose point must exist at its version
+(software-engineering:DEC-005 point 4). The lifecycle reads both marks, with
+COR-030's direction split: install, register and the single-capability upgrade
+refuse the capability carrying an unmet mark (``unmet_mandatory_upstreams``);
+upgrading or uninstalling the capability it targets warns, naming each
+counterpart, and proceeds only under ``--force``
+(``mandatory_counterparts_left_unmet``). Both judge through the wiring resolver,
+never by reading process definitions.
+
+Externally-sourced capabilities (COR-041, ADR-040): a capability pulled whole
+from another git repository at a pin. ``capability_fetch`` stages it; this
+module installs the staged tree with its pin (``install_capability``), brings
+an installed copy to the pin's content (``copy_fetched_capability``), reads the
+pin back (``read_capability_pin``), and removes the copy, keeping its
+``project/`` tier (``uninstall_capability``).
 """
 
 from __future__ import annotations
@@ -43,15 +52,17 @@ from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any, cast
 
 import click
-from packaging.version import InvalidVersion, Version
 from ruamel.yaml import YAML
 
-from project_kit import treecopy
-from project_kit.agents import agent_locations, carries_deploy_mark
+from project_kit import agent_definitions, treecopy
+from project_kit.agents import carries_deploy_mark
+from project_kit.capability_fetch import shown as shown_source
 from project_kit.changesets import BACKBONE
 from project_kit.manifest import (
+    ORIGIN_EXTERNALLY_SOURCED,
     ORIGIN_INCUBATED_IN_REPO,
     ORIGIN_KIT_SHIPPED,
+    CapabilityPin,
     ComponentKind,
     ComponentManifest,
     ComponentRegistryEntry,
@@ -70,6 +81,7 @@ from project_kit.manifest import set_capability_origin as _manifest_set_capabili
 from project_kit.migrations import (
     execute_migration_scripts,
     pending_migration_scripts,
+    public_version,
     report_pending_migrations,
 )
 from project_kit.schemas_validate import CORE_SCHEMAS_OWNER
@@ -166,8 +178,11 @@ _COMPONENT_AREAS: dict[ComponentKind, str] = {"adapter": "adapters", "capability
 # no-shared-files invariant, COR-001): never overwritten or removed on
 # refresh, and never seeded from the source either — the source's own
 # `project/` tree is that project's instance data, not a template (#812).
-# See `_copy_capability_tree`.
+# See `_copy_capability_tree`. A folder is that tier in whatever case its name is
+# written (`_is_project_tier`).
 _CAPABILITY_PROJECT_SUBTREE = "project"
+# What an install stubs in that tier, so the folder is there to be written into.
+_PROJECT_STUB = ".gitkeep"
 
 
 # The key that marks a `requires_capabilities` entry optional (COR-030).
@@ -326,16 +341,78 @@ def authored_in_source(target_root: Path, source_kit: Path, name: str) -> bool:
 
 
 # Which source a caller wants when a name resolves in more than one place.
-CapabilityOrigin = str  # "kit-shipped" | "incubated-in-repo"
+CapabilityOrigin = str  # "kit-shipped" | "incubated-in-repo" | "externally-sourced"
 
 # The origin string values have a single canonical definition in
 # `manifest.py` (COR-031 D2 — origin is lifecycle-owned install-state, so the
 # manifest layer owns it). These module-level names are stable aliases kept
 # here so capability callers can keep referring to `caps.KIT_SHIPPED` /
-# `caps.INCUBATED_IN_REPO`; both bind to the manifest constants, so there is
-# one source of truth for the strings themselves.
+# `caps.INCUBATED_IN_REPO` / `caps.EXTERNALLY_SOURCED`; each binds to the
+# manifest constant, so there is one source of truth for the strings themselves.
 KIT_SHIPPED: CapabilityOrigin = ORIGIN_KIT_SHIPPED
 INCUBATED_IN_REPO: CapabilityOrigin = ORIGIN_INCUBATED_IN_REPO
+EXTERNALLY_SOURCED: CapabilityOrigin = ORIGIN_EXTERNALLY_SOURCED
+
+# The mark `pkit status` and `pkit capabilities list` give an installed capability
+# whose origin is not the default, so that a reader tells from them alone whether
+# its folder is the project's own source (incubated, COR-031) or a copy pulled from
+# another repository (externally sourced, COR-041).
+_ORIGIN_MARKS: dict[str, str] = {
+    ORIGIN_INCUBATED_IN_REPO: "incubated",
+    ORIGIN_EXTERNALLY_SOURCED: "externally-sourced",
+}
+
+
+def origin_mark(origin: str) -> str | None:
+    """The mark of an installed capability of *origin*, or None for a kit-shipped one,
+    which `pkit status` leaves unmarked."""
+    return _ORIGIN_MARKS.get(origin)
+
+
+def pin_text(pin: CapabilityPin) -> str:
+    """A pin as pkit prints it: `<source> at <ref>`, a credential in the source never shown."""
+    return f"{shown_source(pin.source)} at {pin.ref}"
+
+
+def read_capability_pin(target_root: Path, name: str) -> CapabilityPin | None:
+    """The pin an externally-sourced capability's manifest records (ADR-040 point 3).
+
+    Read from the manifest under its ``project/``, where its install wrote it, out
+    of every copy's reach. None where there is no manifest, or it records no pin.
+    """
+    path = capability_manifest_path(target_root, name)
+    if not path.is_file() or _load_mapping(path) is None:
+        return None
+    manifest = read_component_manifest(path)
+    return manifest.pin if manifest is not None else None
+
+
+def fetched_capability(path: Path, name: str) -> CapabilitySource | None:
+    """The capability a fetch staged at *path*, or None where its ``package.yaml``
+    does not read as capability *name*'s."""
+    return _resolve_capability_dir(path, name)
+
+
+def landing_held(target_root: Path, name: str) -> str | None:
+    """What holds *name* at its landing path, ``.pkit/capabilities/<name>/``, or None.
+
+    The registered capability of that name, of any origin, or files outside the
+    folder's ``project/`` tier, such as a capability authored in this repository
+    and not registered. An externally-sourced install never lands over either
+    (ADR-040 point 6). A folder holding its ``project/`` tier alone, as an
+    uninstall of an externally-sourced capability leaves it, holds nothing.
+    """
+    origin = installed_capability_origins(target_root).get(name)
+    if origin is not None:
+        return f"the {origin_mark(origin) or KIT_SHIPPED} capability {name!r} installed here"
+    landing = target_root / ".pkit" / "capabilities" / name
+    if not landing.is_dir():
+        return None
+    if not any(not _is_project_tier(entry.name) for entry in landing.iterdir()):
+        return None
+    if find_capability_in_repo(target_root, name) is not None:
+        return f"the capability {name!r} authored in this repository at .pkit/capabilities/{name}/"
+    return f"the files at .pkit/capabilities/{name}/"
 
 
 @dataclass(frozen=True)
@@ -483,8 +560,8 @@ def installed_capability_origins(target_root: Path) -> dict[str, str]:
 
     Reads origin from lifecycle-owned install-state (the backbone manifest's
     component registry), where an absent origin reads as ``kit-shipped``.
-    Lets `list` / status mark each installed capability as kit-shipped or
-    incubated-in-repo without the caller re-deriving the default.
+    Lets `list` / status mark each installed capability by its origin
+    (`origin_mark`) without the caller re-deriving the default.
     """
     backbone = read_backbone_manifest(target_root)
     if backbone is None:
@@ -538,51 +615,62 @@ class CapabilityRecord:
     at_root: bool = False
 
 
-def read_capability_record(target_root: Path, name: str) -> CapabilityRecord:
+def read_capability_record(
+    target_root: Path, name: str, *, release: Path | None = None
+) -> CapabilityRecord:
     """Read what the project records for capability *name* (ADR-065 point 2).
 
     The one reader behind the version and the skips: the capability downgrade
-    check, the dependency gates and a refresh read through it. The manifest
-    read is the root one where it exists, then the one under ``project/``. A
-    manifest that does not parse reads as recording nothing, and the version
-    then falls back to the installed ``package.yaml``, the version of record
-    for an incubated capability, which has no manifest (COR-031 D2). A
-    refresh's restamp then writes a new manifest (`_stamp_component_manifest`).
+    check, the dependency gates and a refresh read through it. The version is
+    `read_capability_version`'s. The skips are the lifecycle's reader's,
+    `.pkit/lifecycle/capability_records.py` (ADR-087 point 1), loaded from
+    *release*, the `.pkit/` tree of the release a transition brings, where
+    given, else from the project's tree; a manifest that does not read records
+    no skip there, and a refresh's restamp then writes a new manifest
+    (`_stamp_component_manifest`), which project-kit#2958 takes up.
     """
     manifest = recorded_capability_manifest(target_root, name)
-    raw = _load_mapping(manifest) if manifest is not None else None
-    version: str | None = None
-    skipped: tuple[tuple[str, str], ...] = ()
-    if raw is not None:
-        component = raw.get("component")
-        if isinstance(component, dict):
-            recorded = cast("dict[str, Any]", component).get("version")
-            if isinstance(recorded, str):
-                version = recorded
-        state = raw.get("backend_state")
-        if isinstance(state, dict):
-            skipped = _parse_skipped(cast("dict[str, Any]", state).get(SKIPPED_KEY))
-    if version is None:
-        package_path = target_root / ".pkit" / "capabilities" / name / "package.yaml"
-        package = _read_package_yaml(package_path) if package_path.is_file() else None
-        if package is not None:
-            version = package.version
     return CapabilityRecord(
         name=name,
-        version=version,
-        skipped=skipped,
+        version=read_capability_version(target_root, name),
+        skipped=agent_definitions.skips(target_root, name, release=release),
         at_root=manifest is not None
         and manifest == capability_root_manifest_path(target_root, name),
     )
 
 
-def read_capability_records(target_root: Path) -> dict[str, CapabilityRecord]:
-    """The record of every registered capability, by name (``read_capability_record``)."""
+def read_capability_version(target_root: Path, name: str) -> str | None:
+    """The version the project records for capability *name* (ADR-065 point 2).
+
+    The manifest read is the root one where it exists, then the one under
+    ``project/``. A manifest that does not parse records no version, and the
+    version then falls back to the installed ``package.yaml``, the version of
+    record for an incubated capability, which has no manifest (COR-031 D2).
+    None where neither gives one.
+    """
+    manifest = recorded_capability_manifest(target_root, name)
+    raw = _load_mapping(manifest) if manifest is not None else None
+    if raw is not None:
+        component = raw.get("component")
+        if isinstance(component, dict):
+            recorded = cast("dict[str, Any]", component).get("version")
+            if isinstance(recorded, str):
+                return recorded
+    package_path = target_root / ".pkit" / "capabilities" / name / "package.yaml"
+    package = _read_package_yaml(package_path) if package_path.is_file() else None
+    return package.version if package is not None else None
+
+
+def read_capability_records(
+    target_root: Path, *, release: Path | None = None
+) -> dict[str, CapabilityRecord]:
+    """The record of every registered capability, by name (``read_capability_record``),
+    its skips read by the lifecycle's reader loaded from *release* where given."""
     backbone = read_backbone_manifest(target_root)
     if backbone is None:
         return {}
     return {
-        entry.name: read_capability_record(target_root, entry.name)
+        entry.name: read_capability_record(target_root, entry.name, release=release)
         for entry in backbone.components
         if entry.kind == "capability"
     }
@@ -800,20 +888,27 @@ def declared_dependencies(
     return tuple(dep for dep in pkg.requires_capabilities if dep.name == dep_name)
 
 
+#: The counterparts whose mandatory mark the lifecycle reads (COR-053 point 6): a
+#: process connection, and a contribution to a data point.
+_LIFECYCLE_MARKED = frozenset({"depends-on", "contributes"})
+
+
 @dataclass(frozen=True)
 class MandatoryUpstream:
-    """A mandatory process connection a wiring leaves unmet (COR-053 point 6).
+    """A mandatory connection a wiring leaves unmet (COR-053 point 6).
 
     `capability` carries the mark: one of its generated `depends-on` entries names
-    `process` as mandatory, for `reason`; `problem` says why the upstream is not
-    met in the wiring the operation would leave — missing, or at another
-    interface version.
+    the process `target` as mandatory, or one of its contributions the data point
+    `target`, for `reason`; `problem` says why the target is not met in the wiring
+    the operation would leave — missing, or at another version. `contributes` tells
+    a contribution from a process connection.
     """
 
     capability: str
-    process: str
+    target: str
     reason: str
     problem: str
+    contributes: bool = False
 
 
 def unmet_mandatory_upstreams(
@@ -839,7 +934,7 @@ def unmet_mandatory_upstreams(
     after = cx.resolve_wiring_with(target_root, add=[candidate], remove=[candidate.name])
     return [
         _mandatory_upstream(binding, after)
-        for binding in after.unmet_marks(cx.CounterpartKind.DEPENDENCY)
+        for binding in _lifecycle_marks_unmet(after)
         if binding.counterpart.capability == candidate.name
     ]
 
@@ -850,7 +945,7 @@ def mandatory_counterparts_left_unmet(
     *,
     replacement: CapabilitySource | None = None,
 ) -> list[MandatoryUpstream]:
-    """The other capabilities' mandatory process connections that uninstalling
+    """The other capabilities' mandatory connections that uninstalling
     `name` — or, with `replacement`, upgrading it to that source — would leave
     unmet: met, or at least not unmet, in the live wiring and unmet after. The
     side targeted by the marks, which the lifecycle warns about and lets
@@ -863,10 +958,10 @@ def mandatory_counterparts_left_unmet(
     after = cx.resolve_wiring_with(
         target_root, add=[c for c in added if c is not None], remove=[name]
     )
-    unmet_before = {_mark_key(b) for b in before.unmet_marks(cx.CounterpartKind.DEPENDENCY)}
+    unmet_before = {_mark_key(b) for b in _lifecycle_marks_unmet(before)}
     return [
         _mandatory_upstream(binding, after)
-        for binding in after.unmet_marks(cx.CounterpartKind.DEPENDENCY)
+        for binding in _lifecycle_marks_unmet(after)
         if binding.counterpart.capability != name and _mark_key(binding) not in unmet_before
     ]
 
@@ -874,7 +969,7 @@ def mandatory_counterparts_left_unmet(
 def marks_a_transition_leaves_unmet(
     target_root: Path, sources: Sequence[CapabilitySource]
 ) -> tuple[list[MandatoryUpstream], list[MandatoryUpstream]]:
-    """The mandatory process connections a transition moving *sources* would leave
+    """The mandatory connections a transition moving *sources* would leave
     unmet (COR-053 point 6, ADR-065 point 6), in COR-030's direction split.
 
     The wiring judged is the one the transition would leave: each capability of
@@ -897,13 +992,13 @@ def marks_a_transition_leaves_unmet(
         return [], []
     moving = {c.name for c in candidates}
     after = cx.resolve_wiring_with(target_root, add=candidates, remove=moving)
-    unmet = after.unmet_marks(cx.CounterpartKind.DEPENDENCY)
+    unmet = _lifecycle_marks_unmet(after)
     carried = [_mandatory_upstream(b, after) for b in unmet if b.counterpart.capability in moving]
     staying = [b for b in unmet if b.counterpart.capability not in moving]
     if not staying:
         return carried, []
     before = cx.resolve_wiring(target_root)
-    unmet_before = {_mark_key(b) for b in before.unmet_marks(cx.CounterpartKind.DEPENDENCY)}
+    unmet_before = {_mark_key(b) for b in _lifecycle_marks_unmet(before)}
     left = [_mandatory_upstream(b, after) for b in staying if _mark_key(b) not in unmet_before]
     return carried, left
 
@@ -923,12 +1018,19 @@ def _mark_key(binding: Binding) -> tuple[str, str]:
     return (binding.counterpart.capability, binding.counterpart.pointer)
 
 
+def _lifecycle_marks_unmet(wiring: Wiring) -> list[Binding]:
+    """The bindings whose mandatory mark the lifecycle reads and `wiring` leaves unmet."""
+    return [b for b in wiring.unmet_marks() if b.counterpart.kind.value in _LIFECYCLE_MARKED]
+
+
 def _mandatory_upstream(binding: Binding, wiring: Wiring) -> MandatoryUpstream:
-    """An unmet mandatory `depends-on` binding, with why its upstream is not met."""
+    """An unmet mandatory binding, with why its target is not met."""
     from project_kit import connections as cx
 
     counterpart = binding.counterpart
     status = binding.status
+    if counterpart.kind is cx.CounterpartKind.CONTRIBUTION:
+        return _mandatory_contribution(binding, wiring)
     capability, _, process_id = counterpart.target.partition(":")
     if status is cx.BindingStatus.NOT_INSTALLED:
         problem = f"its capability {capability!r} is not installed"
@@ -950,9 +1052,41 @@ def _mandatory_upstream(binding: Binding, wiring: Wiring) -> MandatoryUpstream:
         problem = f"{capability!r} neither offers nor defines process {process_id!r}"
     return MandatoryUpstream(
         capability=counterpart.capability,
-        process=counterpart.target,
+        target=counterpart.target,
         reason=counterpart.mandatory or "",
         problem=problem,
+    )
+
+
+def _mandatory_contribution(binding: Binding, wiring: Wiring) -> MandatoryUpstream:
+    """An unmet mandatory contribution, with why its data point is not met."""
+    from project_kit import connections as cx
+
+    counterpart = binding.counterpart
+    status = binding.status
+    if status is cx.BindingStatus.NO_ACTIVE_PROVIDER:
+        problem = f"no installed capability provides role {counterpart.role!r}"
+    elif status is cx.BindingStatus.INERT_VERSION and binding.point is not None:
+        problem = (
+            f"{binding.point.provider!r} defines it at version {binding.point.version}, and "
+            f"the contribution targets version {counterpart.version}"
+        )
+    elif counterpart.role_form:
+        role = wiring.role(counterpart.role or "")
+        provider = role.active if role is not None else None
+        problem = (
+            f"{provider!r}, the active provider of role {counterpart.role!r}, defines no "
+            f"data point at that address"
+        )
+    else:
+        capability = counterpart.target.partition(":")[0]
+        problem = f"its capability {capability!r} is not installed or defines no such point"
+    return MandatoryUpstream(
+        capability=counterpart.capability,
+        target=counterpart.target,
+        reason=counterpart.mandatory or "",
+        problem=problem,
+        contributes=True,
     )
 
 
@@ -964,12 +1098,24 @@ class CollisionFinding:
     artifact_name: str  # the colliding name
     source_path: Path  # the capability's file
     target_path: Path  # the existing file the new one would collide with
+    # For an agent: each counting definition of the name that is neither the
+    # project's nor the capability's own, as (who ships it, its file): `core`, or
+    # another installed capability's name, in the picker's order (ADR-087).
+    others: tuple[tuple[str, Path], ...] = ()
+
+    @property
+    def chosen_over(self) -> tuple[str, ...]:
+        """The other capabilities an override of this agent's name records the
+        project's choice over (COR-017)."""
+        return tuple(owner for owner, _ in self.others if owner != "core")
 
 
 def detect_collisions(
     target_root: Path,
     capability_source: CapabilitySource,
     exclude: str | None = None,
+    *,
+    release: Path | None = None,
 ) -> list[CollisionFinding]:
     """Find naming collisions between a capability's artifacts and already-installed content.
 
@@ -977,21 +1123,80 @@ def detect_collisions(
     (`artefact_names`, COR-015). Capability decisions are namespaced
     by the capability's directory name, so they cannot collide.
 
-    `exclude` is threaded to `_collect_existing_artifact_names` to skip a
-    capability's own installed tree in the existing-names walk (see #225);
-    existing callers default to None and are unaffected.
+    An agent collides with each definition of its name that counts, the
+    project's, another installed capability's or core's, as the picker answers
+    it, loaded from *release*, the release the command brings (ADR-087 point
+    2); a definition in a capability folder the registry does not record does
+    not count. A skill collides with each folder that ships its name, by its
+    own walk until project-kit#2956 decides the skills' rules.
+
+    `exclude` names a capability whose own definitions never collide: for
+    skills it is threaded to `_collect_existing_artifact_names` to skip its
+    installed tree (see #225), and for agents its place is left out.
     """
     findings: list[CollisionFinding] = []
     for kind, area in _ARTEFACT_AREAS.items():
         shipped = artefact_names(capability_source.path / area)
         if not shipped:
             continue
-        existing = _collect_existing_artifact_names(target_root, area, exclude=exclude)
+        if kind == "agent":
+            own = exclude if exclude is not None else capability_source.name
+            existing = _agent_definitions_beside(target_root, own, release=release)
+            for name, source_path in shipped.items():
+                found = existing.get(name)
+                if found is not None:
+                    findings.append(CollisionFinding(kind, name, source_path, *found))
+            continue
+        existing_skills = _collect_existing_artifact_names(target_root, area, exclude=exclude)
         for name, source_path in shipped.items():
-            target_path = existing.get(name)
+            target_path = existing_skills.get(name)
             if target_path is not None:
                 findings.append(CollisionFinding(kind, name, source_path, target_path))
     return findings
+
+
+def _agent_definitions_beside(
+    target_root: Path,
+    own: str,
+    *,
+    release: Path | None,
+    left_out: Collection[str] = (),
+    with_core: bool = True,
+) -> dict[str, tuple[Path, tuple[tuple[str, Path], ...]]]:
+    """Each agent's name a definition that counts ships beside capability *own*'s,
+    with the file a collision names and the definitions an override leaves.
+
+    Read from the picker's answer (ADR-087), loaded from *release* where given.
+    A definition counts as the picker says: the project's and core's always, an
+    installed capability's while the project has not skipped it. Left out:
+    *own*'s place, each capability in *left_out*, and core's unless *with_core*.
+    The file named is the project's where it ships the name, else the agent's
+    where it is among them, else the first of them.
+    """
+    picked = agent_definitions.answer(target_root, release=release)
+    found: dict[str, tuple[Path, tuple[tuple[str, Path], ...]]] = {}
+    for name, pick in picked.picks.items():
+        beside = [
+            definition
+            for definition in pick.definitions
+            if definition.counts
+            and (owner := agent_definitions.place_owner(definition.place)) != own
+            and owner not in left_out
+            and (with_core or owner != "core")
+        ]
+        if not beside:
+            continue
+        named = next(
+            (d for d in beside if d.place == "project"),
+            pick.agent if pick.agent in beside else beside[0],
+        )
+        others = tuple(
+            (agent_definitions.place_owner(d.place), d.files[0])
+            for d in beside
+            if d.place != "project"
+        )
+        found[name] = (named.files[0], others)
+    return found
 
 
 # The area folder under `.pkit/` that holds artefacts of each kind a collision
@@ -1103,12 +1308,20 @@ def resolve_collision_interactive(
     Before each prompt it names what `override` would do: each path of the
     project's own artefact of that name it removes, which the caller removes
     (`apply_overrides`), and each artefact core or another capability ships,
-    which it leaves. `override` is refused, and the prompt asked again, while
-    git could not give the project's artefact back as it stands.
+    which it leaves. For an agent another installed capability ships, it says
+    that override records the project's choice of *capability* for the name,
+    which the caller records (`record_agent_choices`), and that core's
+    definition yields to a capability's (COR-013 point 8, COR-017). `override`
+    is refused, and the prompt asked again, while git could not give the
+    project's artefact back as it stands.
     """
     kind, name = finding.artifact_kind, finding.artifact_name
     replaced = project_artefact_paths(target_root, kind, name)
-    left = shipped_artefact_paths(target_root, kind, name, capability=capability)
+    left = (
+        ()
+        if kind == "agent"
+        else shipped_artefact_paths(target_root, kind, name, capability=capability)
+    )
     while True:
         click.echo(
             f"  - {kind} '{name}' collides with existing "
@@ -1129,6 +1342,18 @@ def resolve_collision_interactive(
                 f"    override leaves {path.relative_to(target_root)}: it is not the "
                 "project's, and the deploy's name precedence picks which one deploys"
             )
+        for owner, path in finding.others:
+            if owner == "core":
+                click.echo(
+                    f"    override leaves {path.relative_to(target_root)}: core's definition "
+                    "yields to a capability's (COR-013 point 8)"
+                )
+            else:
+                click.echo(
+                    f"    override leaves {path.relative_to(target_root)} and records the "
+                    f"project's choice of capability {capability} for agent {name} over "
+                    f"capability {owner}'s (COR-017)"
+                )
         choice = click.prompt(
             "    [override / skip / inspect]",
             type=click.Choice(["override", "skip", "inspect"]),
@@ -1168,6 +1393,35 @@ def apply_overrides(target_root: Path, paths: Sequence[Path], *, dry_run: bool) 
         click.echo(f"  {verb:<12} {path.relative_to(target_root)} (override; git keeps it)")
 
 
+def overridden_agent_choices(
+    findings: Iterable[CollisionFinding], overridden: Collection[str], capability: str
+) -> dict[str, str]:
+    """The choices an override records: for each agent's name among *overridden*
+    that another installed capability ships, *capability* (COR-017)."""
+    return {
+        finding.artifact_name: capability
+        for finding in findings
+        if finding.artifact_kind == "agent"
+        and finding.artifact_name in overridden
+        and finding.chosen_over
+    }
+
+
+def record_agent_choices(target_root: Path, choices: Mapping[str, str], *, dry_run: bool) -> None:
+    """Record each choice an override made of a capability for an agent's name, in
+    the backbone manifest, naming each (COR-017, ADR-087 point 1)."""
+    from project_kit.manifest import record_agent_choice
+
+    verb = "would record" if dry_run else "recorded"
+    for agent, capability in sorted(choices.items()):
+        if not dry_run:
+            record_agent_choice(target_root, agent, capability)
+        click.echo(
+            f"  {verb:<12} the project's choice of capability {capability!r} for agent "
+            f"{agent!r} (override)"
+        )
+
+
 def show_unified_diff(existing: Path, incoming: Path) -> None:
     """Show a unified diff between the existing file and the incoming one."""
     try:
@@ -1199,6 +1453,7 @@ def install_capability(
     *,
     skipped_artifacts: tuple[tuple[str, str], ...] = (),
     dry_run: bool = False,
+    pin: CapabilityPin | None = None,
 ) -> Path:
     """Copy the capability subtree into the adopter and register it.
 
@@ -1206,6 +1461,13 @@ def install_capability(
     pairs the adopter chose to skip during interactive collision
     resolution. These files are NOT copied from source; their absence
     is recorded in the per-component manifest's `backend_state`.
+
+    *pin* installs a capability a fetch staged from another repository
+    (`capability_fetch`): it is registered `externally-sourced`, and its
+    manifest records the pin beside its version (ADR-040 point 3). Without
+    one the capability is the running pkit's, registered `kit-shipped`.
+    Either way the copy lands outside the subtree's ``project/`` tier, which
+    arrives empty.
 
     Returns the installed path: `<target_root>/.pkit/capabilities/<name>/`.
 
@@ -1227,10 +1489,12 @@ def install_capability(
     _copy_capability_tree(capability_source.path, dest, skipped_artifacts)
 
     # Register in the backbone manifest.
-    _register_in_backbone_manifest(target_root, capability_source.name)
+    origin = KIT_SHIPPED if pin is None else EXTERNALLY_SOURCED
+    _register_in_backbone_manifest(target_root, capability_source.name, origin=origin)
 
-    # Stamp per-component manifest with version + install timestamp + skip state.
-    _stamp_component_manifest(target_root, capability_source, skipped_artifacts)
+    # Stamp per-component manifest with version + install timestamp + skip state,
+    # and the pin of an externally-sourced one.
+    _stamp_component_manifest(target_root, capability_source, skipped_artifacts, pin=pin)
 
     return dest
 
@@ -1351,28 +1615,14 @@ def read_prior_skipped_artifacts(
 ) -> tuple[tuple[str, str], ...]:
     """The skips the project chose for a capability, from its manifest's `backend_state.skipped`.
 
-    Read where they are written (``_stamp_component_manifest``), by
-    ``read_capability_record``. Returns an empty tuple when no manifest exists
-    or it's malformed — the worst case is the next refresh copies the
+    Read where they are written (``_stamp_component_manifest``), by the
+    lifecycle's reader (``agent_definitions.skips``, ADR-087 point 1), loaded
+    from the project's tree. Returns an empty tuple when no manifest exists or
+    it's malformed — the worst case is the next refresh copies the
     previously-skipped file, which the adopter can re-skip on the next install
     with the interactive resolver if needed.
     """
-    return read_capability_record(target_root, capability_name).skipped
-
-
-def _parse_skipped(raw: object) -> tuple[tuple[str, str], ...]:
-    """`backend_state.skipped` as `(kind, name)` pairs; a malformed item is left out."""
-    if not isinstance(raw, list):
-        return ()
-    out: list[tuple[str, str]] = []
-    for item in cast("list[object]", raw):
-        if isinstance(item, dict):
-            entry = cast("dict[str, object]", item)
-            kind = entry.get("kind")
-            name = entry.get("name")
-            if isinstance(kind, str) and isinstance(name, str):
-                out.append((kind, name))
-    return tuple(out)
+    return agent_definitions.skips(target_root, capability_name)
 
 
 def _load_mapping(path: Path) -> dict[str, Any] | None:
@@ -1520,6 +1770,7 @@ def detect_new_collisions(
     *,
     skipped: Iterable[tuple[str, str]] = (),
     released: Collection[str] = (),
+    release: Path | None = None,
 ) -> list[CollisionFinding]:
     """The new collisions a capability's target version brings (ADR-065 point 6, COR-017).
 
@@ -1536,6 +1787,11 @@ def detect_new_collisions(
     (`shipped_capability_names`), since a clash between two artefacts one
     release ships is the release's to prevent, and a collision with
     externally-sourced content, which surfaces as COR-041 sets. Read-only.
+
+    For agents, which definitions count is the picker's, loaded from *release*,
+    the release the transition brings (ADR-087 point 2): a capability folder
+    the registry does not record, and a definition the project skipped, ship
+    nothing to collide with.
     """
     own = capability_source.name
     installed = target_root / ".pkit" / "capabilities" / own
@@ -1547,6 +1803,26 @@ def detect_new_collisions(
         if not shipped:
             continue
         held = artefact_names(installed / area)
+        if kind == "agent":
+            outside = {
+                name
+                for name, origin in origins.items()
+                if origin not in (KIT_SHIPPED, INCUBATED_IN_REPO)
+            }
+            agents = _agent_definitions_beside(
+                target_root,
+                own,
+                release=release,
+                left_out={*released, *outside},
+                with_core=False,
+            )
+            for artefact, source_path in shipped.items():
+                if artefact in held or (kind, artefact) in already_chosen:
+                    continue
+                found = agents.get(artefact)
+                if found is not None:
+                    findings.append(CollisionFinding(kind, artefact, source_path, *found))
+            continue
         existing = _artefacts_outside_the_release(
             target_root, area, own=own, released=released, origins=origins
         )
@@ -1588,6 +1864,8 @@ def _artefacts_outside_the_release(
 def detect_incubated_collisions(
     target_root: Path,
     capability_source: CapabilitySource,
+    *,
+    release: Path | None = None,
 ) -> list[CollisionFinding]:
     """Detect collisions for an incubated (in-repo) register: skip self-collisions.
 
@@ -1606,7 +1884,7 @@ def detect_incubated_collisions(
     own_dir = target_root / ".pkit" / "capabilities" / capability_source.name
     findings: list[CollisionFinding] = []
     for finding in detect_collisions(
-        target_root, capability_source, exclude=capability_source.name
+        target_root, capability_source, exclude=capability_source.name, release=release
     ):
         # `exclude` above is the primary guard; this post-hoc filter is a
         # harmless belt-and-suspenders against any future self-collision path.
@@ -1625,6 +1903,7 @@ def refresh_capability(
     dry_run: bool = False,
     record: CapabilityRecord | None = None,
     overridden: Sequence[Path] = (),
+    chosen: Mapping[str, str] | None = None,
 ) -> Path:
     """Move an installed capability to its source version: a transition of one capability.
 
@@ -1640,10 +1919,13 @@ def refresh_capability(
     2. **The manifest** still at the capability's root moves under its
        ``project/`` (`move_capability_manifest`), where the copy cannot prune
        it. Where *skipped_artifacts* differ from the skips it records, they are
-       recorded there before the copy (`record_skips`), and each artefact in
-       *overridden* is removed (`apply_overrides`). So each answer holds when
-       a migration stops the refresh: the next one does not ask again, and the
-       name it then finds in the installed copy is no longer a collision.
+       recorded there before the copy (`record_skips`), each artefact in
+       *overridden* is removed (`apply_overrides`), and each choice in
+       *chosen*, of a capability for an agent's name an override made against
+       another capability's, is recorded in the backbone manifest
+       (`record_agent_choices`). So each answer holds when a migration stops
+       the refresh: the next one does not ask again, and the name it then
+       finds in the installed copy is no longer a collision.
     3. **The copy** replaces the kit-owned part of the installed subtree with
        the source's, leaving out *skipped_artifacts*. It creates no seed path,
        so it stubs no ``project/``. Then `.pkit/.gitignore` is rendered, so a
@@ -1672,7 +1954,11 @@ def refresh_capability(
     _refuse_copy_onto_itself(capability_source.path, dest)
 
     if record is None:
-        record = read_capability_record(target_root, name)
+        # The source capability lies at `<release>/capabilities/<name>`, so its
+        # release's tree is two levels up (ADR-087 point 2).
+        record = read_capability_record(
+            target_root, name, release=capability_source.path.parents[1]
+        )
     move = (
         f"the manifest of capability {name!r}: "
         f"{capability_root_manifest_path(target_root, name).relative_to(target_root)} -> "
@@ -1685,6 +1971,7 @@ def refresh_capability(
         if record.at_root:
             click.echo(f"  would move {move}")
         apply_overrides(target_root, overridden, dry_run=True)
+        record_agent_choices(target_root, chosen or {}, dry_run=True)
         migrate_copied_capability(target_root, capability_source, in_force, dry_run=True)
         return dest
 
@@ -1696,6 +1983,7 @@ def refresh_capability(
         version = record.version or capability_source.package.version
         record_skips(target_root, name, in_force.skipped, version=version)
     apply_overrides(target_root, overridden, dry_run=False)
+    record_agent_choices(target_root, chosen or {}, dry_run=False)
 
     _copy_capability_tree(capability_source.path, dest, in_force.skipped, stub_project=False)
     from project_kit import visibility
@@ -1728,6 +2016,27 @@ def copy_shipped_capability(
     return dest
 
 
+def copy_fetched_capability(
+    target_root: Path,
+    capability_source: CapabilitySource,
+    skipped_artifacts: tuple[tuple[str, str], ...],
+) -> Path:
+    """Bring an externally-sourced capability's copy to its pin's content (ADR-040 point 3).
+
+    Match-the-pin, the propagation sync runs for this origin (COR-041, COR-059
+    point 2): *capability_source*, the subtree a fetch staged at the pin,
+    replaces everything of the installed copy outside its ``project/`` tier, and
+    a file the pin's content does not hold is removed. The artefacts the project
+    skipped at install stay out. It writes no manifest, so the recorded pin and
+    version never move, and it creates no seed path, so a missing ``project/``
+    stays missing.
+    """
+    dest = target_root / ".pkit" / "capabilities" / capability_source.name
+    _refuse_copy_onto_itself(capability_source.path, dest)
+    _copy_capability_tree(capability_source.path, dest, skipped_artifacts, stub_project=False)
+    return dest
+
+
 def migrate_copied_capability(
     target_root: Path,
     capability_source: CapabilitySource,
@@ -1752,7 +2061,7 @@ def migrate_copied_capability(
     """
     name = capability_source.name
     bundled = capability_source.package.version
-    recorded = _release_version(record.version)
+    recorded = _recorded_version(record.version)
     if recorded is not None:
         if dry_run:
             _report_pending_migrations(capability_source, recorded, dry_run=True)
@@ -1769,15 +2078,12 @@ def migrate_copied_capability(
     click.echo(f"    {verb:<12} capability {name!r} at {bundled} ({origin})")
 
 
-def _release_version(text: str | None) -> str | None:
-    """*text* as the `X.Y.Z` a migration window reads, or None when it is no version."""
-    if not text:
-        return None
-    try:
-        parsed = Version(text)
-    except InvalidVersion:
-        return None
-    return f"{parsed.major}.{parsed.minor}.{parsed.micro}"
+def _recorded_version(text: str | None) -> str | None:
+    """*text* as the public version a migration window reads, the pre-release kept
+    and a local segment dropped (`migrations.public_version`), or None when it is
+    no version."""
+    parsed = public_version(text)
+    return None if parsed is None else str(parsed)
 
 
 def _read_installed_capability_version(target_root: Path, name: str) -> str | None:
@@ -1800,7 +2106,7 @@ def _read_installed_capability_version(target_root: Path, name: str) -> str | No
     that as "no migrations to run" / "version unreadable" rather than
     failing.
     """
-    return read_capability_record(target_root, name).version
+    return read_capability_version(target_root, name)
 
 
 def _pending_migration_scripts(
@@ -1873,6 +2179,10 @@ class UninstallOutcome:
       the files (``files_deleted=False``), unless the caller opts in to a
       purge.
 
+    - an ``externally-sourced`` capability's copy is removed too, everything
+      outside its ``project/`` tier with its manifest, and the rest of that
+      tier, the project's own, stays (``project_tier_kept``).
+
     Where the subtree is the capability's source (``in_source``, #1107) it is
     kept whatever the origin.
 
@@ -1882,10 +2192,13 @@ class UninstallOutcome:
     """
 
     cap_dir: Path  # the capability's subtree path (deleted or kept)
-    origin: str  # kit-shipped | incubated-in-repo
+    origin: str  # kit-shipped | incubated-in-repo | externally-sourced
     files_deleted: bool  # whether the subtree was (or would be) removed
     in_source: bool = False  # the subtree is the capability's source (`authored_in_source`)
     adapters_without_undeploy: tuple[str, ...] = ()  # adapters that could not undeploy it
+    # The `project/` tier an externally-sourced copy's removal keeps, holding the
+    # project's own files; None where nothing of it stays.
+    project_tier_kept: Path | None = None
 
 
 def uninstall_capability(
@@ -1909,9 +2222,21 @@ def uninstall_capability(
     - **incubated-in-repo** — the subtree is the adopter's only copy of
       authored work; *unregister in place* and leave the files on disk
       (the destroy-adopter-work hazard COR-031 exists to prevent). Its
-      deployed skills and agents are removed through each installed
-      adapter's undeploy primitive (``install.undeploy_capability_from_adapters``),
-      since a deploy re-run cannot see a surviving subtree as gone.
+      deployed skills are removed through each installed adapter's undeploy
+      primitive (``install.undeploy_capability_from_adapters``), since a
+      skills deploy re-run cannot see a surviving subtree as gone. Its
+      agents are removed by the deploy the caller re-runs: once the
+      capability is unregistered, none of its definitions counts (ADR-087
+      point 4).
+    - **externally-sourced** — everything outside the ``project/`` tier is a
+      copy pulled from the pinned source (ADR-040 point 3), so it is deleted,
+      and so is the manifest that records the pin. The rest of the ``project/``
+      tier is the project's own and stays (`_remove_fetched_copy`). The
+      caller's deploy re-run drops the harness entries, as for a kit-shipped
+      one.
+
+    The same write that unregisters the capability drops the project's
+    choices of it (COR-017).
 
     ``purge=True`` is the explicit opt-in that deletes an incubated
     capability's files anyway (the caller must confirm first, honouring the
@@ -1953,18 +2278,22 @@ def uninstall_capability(
         )
 
     adapters_without_undeploy: tuple[str, ...] = ()
-    if delete_files:
+    project_tier_kept: Path | None = None
+    if delete_files and origin == ORIGIN_EXTERNALLY_SOURCED:
+        project_tier_kept = _remove_fetched_copy(target_root, name)
+    elif delete_files:
         if cap_dir.is_dir():
             shutil.rmtree(cap_dir)
         # The subtree is gone, so the deploy primitives' own stale-removal
         # drops the harness entries on the caller's deploy re-run.
     else:
         # Kept in place (incubated, or the source): the subtree survives, so a
-        # deploy re-run, keyed on whether the source file exists, would not drop
-        # the capability's harness entries. Each adapter's undeploy primitive
+        # skills deploy re-run, keyed on whether the source file exists, would
+        # not drop the capability's skills. Each adapter's undeploy primitive
         # does (COR-031 D4: uninstall drops them though the files stay). It runs
         # before the unregister, so a failing adapter leaves the capability
-        # registered and the uninstall re-runnable.
+        # registered and the uninstall re-runnable. Agents are the deploy's,
+        # which the caller re-runs after the unregister (ADR-087 point 4).
         from project_kit import install
 
         ctx = install.InstallContext(target_root=target_root, source_kit=source_kit, dry_run=False)
@@ -1977,10 +2306,44 @@ def uninstall_capability(
         files_deleted=delete_files,
         in_source=in_source,
         adapters_without_undeploy=adapters_without_undeploy,
+        project_tier_kept=project_tier_kept,
     )
 
 
-def find_references(target_root: Path, capability_name: str) -> list[tuple[Path, str]]:
+def _remove_fetched_copy(target_root: Path, name: str) -> Path | None:
+    """Remove an externally-sourced capability's copy, keeping its ``project/`` tier.
+
+    Deletes every entry of ``.pkit/capabilities/<name>/`` but ``project/``, the
+    copy a fetch wrote (ADR-040 point 3), then the manifest under ``project/``
+    that records the pin and the version. The rest of ``project/`` is the
+    project's own and stays. Where nothing of the project's stays there, only
+    the stub its install made or nothing at all, the folder goes whole.
+
+    Returns the kept ``project/`` folder, or None where the folder went whole.
+    """
+    cap_dir = target_root / ".pkit" / "capabilities" / name
+    if not cap_dir.is_dir():
+        return None
+    for entry in cap_dir.iterdir():
+        if _is_project_tier(entry.name):
+            continue
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+    capability_manifest_path(target_root, name).unlink(missing_ok=True)
+    project = cap_dir / _CAPABILITY_PROJECT_SUBTREE
+    if project.is_dir() and any(
+        entry.name != _PROJECT_STUB or entry.is_dir() for entry in project.iterdir()
+    ):
+        return project
+    shutil.rmtree(cap_dir)
+    return None
+
+
+def find_references(
+    target_root: Path, capability_name: str, *, release: Path | None = None
+) -> list[tuple[Path, str]]:
     """Find references to the capability in the adopter's tree.
 
     Three kinds of references count:
@@ -1990,6 +2353,9 @@ def find_references(target_root: Path, capability_name: str) -> list[tuple[Path,
     - Inheritance: a project rule set that inherits one of the capability's
       method sets, read as data from its `inherits` (COR-017), however the
       list is written. The set the capability's install created is one.
+
+    *release* is the `.pkit/` tree of the release the command brings, which an
+    uninstall loads the picker from (ADR-087 point 2).
 
     Returns a list of (file_path, snippet) pairs describing each match.
     Scans the project tree but skips `.pkit/capabilities/<name>/` itself
@@ -2016,9 +2382,7 @@ def find_references(target_root: Path, capability_name: str) -> list[tuple[Path,
     citation_re = re.compile(rf"\[{re.escape(capability_name)}:[^\]]+\]")
     path_re = re.compile(rf"\.pkit/capabilities/{re.escape(capability_name)}/")
     self_path = (target_root / ".pkit" / "capabilities" / capability_name).resolve()
-    shipped_agents = frozenset(
-        name for _, folder in agent_locations(target_root) for name in artefact_names(folder)
-    )
+    shipped_agents = frozenset(agent_definitions.answer(target_root, release=release).picks)
 
     ignored_dirs = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache"}
 
@@ -2063,7 +2427,8 @@ def _is_deployed_agent_copy(target_root: Path, path: Path, shipped_agents: Colle
     agents, under the definition's name and with the deploy mark in its front
     matter (the agents README, "Deploy mechanics"). Which folder that is, is the
     adapter's knowledge (COR-013), so the copy is known by its name and its mark.
-    *shipped_agents* are the names the agents folders ship (`agent_locations`).
+    *shipped_agents* are the names some place ships, as the picker lists them
+    (ADR-087).
 
     A file under `.pkit/` is never such a copy, even with the mark: where the
     reference scan reads one, it is the project's own, such as a definition
@@ -2254,16 +2619,27 @@ def _collect_existing_artifact_names(
     return out
 
 
+def _is_project_tier(name: str) -> bool:
+    """True iff *name*, a folder at a capability's root, is its ``project/`` tier.
+
+    The name is compared ignoring case: on a filesystem that ignores case, such
+    as macOS's default, ``PROJECT/`` is the same folder, so a copy that wrote a
+    source's ``PROJECT/manifest.yaml`` would overwrite the project's own manifest.
+    """
+    return name.casefold() == _CAPABILITY_PROJECT_SUBTREE
+
+
 def _capability_owned(rel: PurePath) -> bool:
     """Ownership predicate for a capability tree (relative to the capability root).
 
     The capability's **top-level** ``project/`` subtree is adopter-owned (the
     no-shared-files invariant, COR-001) — positional, matching the
-    ``.pkit/<area>/project/`` convention `_is_kit_propagated_path` enforces.
-    A ``project`` segment nested below a kit-owned subdir is *not* adopter-
-    owned (it refreshes), by the same positional rule.
+    ``.pkit/<area>/project/`` convention `_is_kit_propagated_path` enforces,
+    and in any case (`_is_project_tier`). A ``project`` segment nested below a
+    kit-owned subdir is *not* adopter-owned (it refreshes), by the same
+    positional rule.
     """
-    return bool(rel.parts) and rel.parts[0] == _CAPABILITY_PROJECT_SUBTREE
+    return bool(rel.parts) and _is_project_tier(rel.parts[0])
 
 
 def _copy_capability_tree(
@@ -2346,7 +2722,7 @@ def _copy_capability_tree(
     # use it, and materialising the source's nested dirs would leak its shape.
     project_dir = dest / _CAPABILITY_PROJECT_SUBTREE
     project_dir.mkdir(parents=True, exist_ok=True)
-    keep = project_dir / ".gitkeep"
+    keep = project_dir / _PROJECT_STUB
     if not any(project_dir.iterdir()):
         keep.touch()
 
@@ -2362,7 +2738,7 @@ def _register_in_backbone_manifest(
 
     The entry names the capability's manifest under its ``project/``
     (``manifest.capability_manifest_rel``), whatever the origin. Only a
-    kit-shipped install writes a manifest there.
+    kit-shipped or an externally-sourced install writes a manifest there.
     """
     backbone = read_backbone_manifest(target_root)
     if backbone is None:
@@ -2391,14 +2767,15 @@ def set_capability_origin(target_root: Path, name: str, origin: str) -> bool:
 
 
 def _unregister_from_backbone_manifest(target_root: Path, name: str) -> None:
-    """Remove the `kind: capability, name: X` entry from the backbone manifest."""
+    """Remove the `kind: capability, name: X` entry from the backbone manifest, and
+    the project's choices of the capability in the same write (COR-017)."""
     backbone = read_backbone_manifest(target_root)
     if backbone is None:
         return
     backbone.components = [
         c for c in backbone.components if not (c.kind == "capability" and c.name == name)
     ]
-    write_backbone_manifest(target_root, backbone)
+    write_backbone_manifest(target_root, backbone, dropping_choices_of=name)
 
 
 def _stamp_component_manifest(
@@ -2407,13 +2784,15 @@ def _stamp_component_manifest(
     skipped_artifacts: tuple[tuple[str, str], ...],
     *,
     restamp: bool = False,
+    pin: CapabilityPin | None = None,
 ) -> None:
     """Write the capability's manifest under its ``project/`` (ADR-065 point 2).
 
     Records the version, the install timestamp and the range of
     *capability_source*, and the skips in force in ``backend_state.skipped``,
     for the next refresh to read back (`read_prior_skipped_artifacts`), and
-    points the registry entry at the path written.
+    points the registry entry at the path written. An externally-sourced
+    capability's install records its *pin* beside them (ADR-040 point 3).
 
     A *restamp*, after a refresh's migrations and copy, keeps every key of the
     manifest's ``backend_state`` but the skips, which *skipped_artifacts*
@@ -2453,6 +2832,7 @@ def _stamp_component_manifest(
         installed_at=_dt.datetime.now(_dt.UTC).isoformat(),
         requires_backbone=capability_source.package.requires_backbone,
         backend_state=backend_state,
+        pin=pin,
     )
     write_component_manifest(path, manifest)
     set_component_manifest_path(target_root, "capability", name, capability_manifest_rel(name))

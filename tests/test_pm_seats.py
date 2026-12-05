@@ -96,9 +96,17 @@ def _backbone(tip: str | None = TIP, problem: str | None = None) -> Any:
                 "source": "default",
                 "ref": "origin/main",
                 "commit": tip,
+                "resolved": "remote" if tip else None,
+                "problem": problem,
+                "unborn": False,
+            },
+            "base": {
+                "ref": "origin/main",
+                "tip": tip,
+                "fork": tip,
+                "resolved": "remote" if tip else None,
                 "problem": problem,
             },
-            "base": {"ref": "origin/main", "tip": tip, "fork": tip, "problem": problem},
         }
         return subprocess.CompletedProcess(argv, 0, json.dumps(document), "")
 
@@ -290,6 +298,72 @@ def test_no_seat_is_taken_where_the_default_branch_declares_no_topology(root: Pa
     assert repo.calls == []
 
 
+#: Why `gh api user` named no account, as the identity carries it (#3162).
+FORBIDDEN = "`gh api user` failed: gh: Resource not accessible by integration (HTTP 403)"
+
+
+def test_no_seat_is_taken_where_pkit_cannot_tell_the_account_and_it_says_why(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo()
+    assert _take(root, repo, login=None, login_cause=FORBIDDEN) == 1
+    assert repo.calls == []
+    assert capsys.readouterr().err == (
+        f"[refused] take-seat: pkit cannot tell which account is acting, since {FORBIDDEN}, "
+        "so no seat is taken.\n"
+    )
+
+
+# ---- take-seat under a credential that names no user's account (DEC-076 point 6) ----
+
+#: The bot's account an App installation's token acts as, as the reading spells it.
+APP = "robot[bot]"
+
+
+def test_an_apps_clone_takes_a_planners_seat_behind_a_closed_gate_that_names_it(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo()
+    repo.author = APP  # GitHub records the claim as the App's account's
+    rc = _take(root, repo, login=APP, names_user=False, git=_git(members=("me", APP)))
+    assert rc == 0
+    assert instance_identity.read_seat_hint(root) == "planner"
+    assert "this clone took the seat planner" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("asked", [{"name": "worker-1"}, {"role": "worker"}])
+def test_an_apps_clone_takes_no_seat_that_builds(
+    root: Path, capsys: pytest.CaptureFixture[str], asked: dict
+) -> None:
+    repo = _repo()
+    rc = _take(root, repo, login=APP, names_user=False, git=_git(members=("me", APP)), **asked)
+    assert rc == 1
+    assert instance_identity.read_seat_hint(root) is None
+    err = capsys.readouterr().err
+    assert "takes no worker's seat, since none of its claims on a Task would count" in err
+
+
+def test_an_apps_clone_takes_no_seat_behind_an_open_gate(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo()
+    rc = _take(root, repo, login=APP, names_user=False, git=_git(members=()))
+    assert rc == 1
+    assert instance_identity.read_seat_hint(root) is None
+    assert "leave the membership gate open, so this clone takes no seat" in (
+        capsys.readouterr().err
+    )
+
+
+def test_an_apps_clone_takes_no_seat_where_no_member_names_its_account(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo()
+    rc = _take(root, repo, login=APP, names_user=False, git=_git(members=("me", "robot")))
+    assert rc == 1
+    assert "no member the default branch holds names it" in capsys.readouterr().err
+
+
 def test_a_seat_whose_state_issue_is_not_named_or_cannot_be_read_is_not_taken(
     root: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -354,6 +428,24 @@ def test_a_clone_releases_the_seat_it_holds_and_forgets_it(
     assert _holder(repo, 13, "worker-2") is None
     assert instance_identity.read_seat_hint(root) is None
     assert "stops counting, with no write to those issues" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("by_force", [False, True], ids=["own", "by-force"])
+def test_no_seat_is_released_where_pkit_cannot_tell_the_account_and_it_says_why(
+    root: Path, capsys: pytest.CaptureFixture[str], by_force: bool
+) -> None:
+    repo = _repo(worker_2=("me", _key(root)))
+    unresolved = {"login": None, "login_cause": FORBIDDEN}
+    code = (
+        _force(root, repo, "worker-2", **unresolved)
+        if by_force
+        else _release(root, repo, **unresolved)
+    )
+    assert code == 1
+    assert repo.calls == []
+    assert capsys.readouterr().err == (
+        f"[refused] release-seat: pkit cannot tell which account is acting, since {FORBIDDEN}.\n"
+    )
 
 
 def test_a_clone_that_holds_no_seat_releases_nothing(root: Path) -> None:
@@ -427,11 +519,56 @@ def test_the_listing_shows_each_seat_its_role_and_its_holder(
     assert f"seats: the topology of origin/main at {TIP}, 5 seat(s), 1 retired" in out
     assert "  1. planner (planner, agent project-manager, organizer), #11: held by @me" in out
     assert out.splitlines()[1].endswith("← this clone")
-    assert "  2. worker-1 (worker, agent project-manager), #12: held by @you, clone k7" in out
-    assert "  3. worker-2 (worker, agent project-manager), #13: free" in out
-    assert "  4. tester (worker, agent test-writer, scope: types test), #14: free" in out
+    assert (
+        "  2. worker-1 (worker, agent project-manager, directed by no seat), #12: held by @you, "
+        "clone k7" in out
+    )
+    assert "  3. worker-2 (worker, agent project-manager, directed by no seat), #13: free" in out
+    assert (
+        "  4. tester (worker, agent test-writer, scope: types test, directed by no seat), #14: free"
+        in out
+    )
     assert "  5. old (worker, agent project-manager, retired), #15: free" in out
     assert repo.writes() == []
+
+
+def test_the_listing_shows_each_workers_directing_seat(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seats = [dict(seat) for seat in SEATS]
+    seats[1]["directed_by"] = "planner"
+    assert _list(root, _repo(), git=_git(seats)) == 0
+    out = capsys.readouterr().out
+    assert "  2. worker-1 (worker, agent project-manager, directed by planner), #12: free" in out
+    assert "  3. worker-2 (worker, agent project-manager, directed by no seat), #13: free" in out
+    assert "  1. planner (planner, agent project-manager, organizer), #11: free" in out
+
+
+def test_the_listing_shows_the_session_each_held_seat_recorded(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """DEC-081 point 4: `seats` shows each seat's recorded session, and a free
+    seat none, since its release cleared it."""
+    repo = _repo(planner=("me", _key(root)), worker_1=("you", "k7"))
+    session = audit_log.event(
+        si.SESSION,
+        key="planner",
+        clone=_key(root),
+        name="planner",
+        machine="laptop",
+        address="/tmp/cc-socks/41.sock",
+        process="p1:aaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbb:-:41:1795515261.273034",
+    )
+    repo.post(11, audit_log.build(session, versions=VERSIONS), author="me")
+    assert _list(root, repo) == 0
+    out = capsys.readouterr().out
+    assert (
+        "#11: held by @me, clone "
+        f"{_key(root)}, at host:/clone; session planner on laptop, /tmp/cc-socks/41.sock, "
+        "process p1:aaaaaaaaaaaaaaaa:bbbbbbbbbbbbbbbb:-:41:1795515261.273034  ← this clone" in out
+    )
+    assert "#12: held by @you, clone k7, at host:/clone; no session recorded" in out
+    assert "#13: free\n" in out
 
 
 def test_the_listing_names_the_state_issues_no_seat_names(
@@ -571,7 +708,10 @@ def test_a_seat_its_own_clone_took_again_frees_none_of_the_claims_it_released(
     repo.prs = {60: "feat/50-add-the-dispatcher"}
     assert _list(root, repo) == 0
     out = capsys.readouterr().out
-    assert "  2. worker-1 (worker, agent project-manager), #12: held by @you, clone k7" in out
+    assert (
+        "  2. worker-1 (worker, agent project-manager, directed by no seat), #12: held by @you, "
+        "clone k7" in out
+    )
     assert f"{LEFT_HEADING}\n  seat worker-1, clone k7 of @you:\n" in out
     assert "    #50 Add the dispatcher: pull request #60" in out
 
@@ -651,7 +791,10 @@ def test_the_listing_warns_of_what_it_cannot_read_and_lists_the_rest(
 ) -> None:
     assert _list(root, _repo(), git=_git(extra=UNREAD)) == 0
     captured = capsys.readouterr()
-    assert "  2. worker-1 (worker, agent project-manager), #12: free" in captured.out
+    assert (
+        "  2. worker-1 (worker, agent project-manager, directed by no seat), #12: free"
+        in captured.out
+    )
     assert "this code cannot read the topology in full" in captured.err
 
 
@@ -720,7 +863,10 @@ def test_the_listing_shows_the_pools_and_counts_the_tasks_they_hold_back(
     repo.add(42, "## What\n\nx\n", title="[Task] in alpha", labels=("state:backlog",), milestone=3)
     assert _list(schemas, repo, git=_git(POOLED, extra=POOLS)) == 0
     captured = capsys.readouterr()
-    assert "  2. worker-1 (worker, agent project-manager, pools: alpha), #12: free" in captured.out
+    assert (
+        "  2. worker-1 (worker, agent project-manager, pools: alpha, directed by no seat), "
+        "#12: free" in captured.out
+    )
     assert "  alpha: #3 Sprint 3: auth" in captured.out
     _stranded(captured.err)
     assert "warn: 1 Task(s) in Backlog are in no pool" in captured.err
@@ -731,6 +877,28 @@ def test_the_listing_shows_the_pools_and_counts_the_tasks_they_hold_back(
     assert logs_read & {"40", "41", "42"} == {"41"}
 
 
+def test_where_summaries_are_kept_the_listing_reads_the_owner_from_the_summary(
+    schemas: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """DEC-086 point 3: the listing reads the owner the Task's summary names,
+    from the one call that lists the issues, and reads no Task's log for it."""
+    repo = _repo(tester=("you", "k4"))
+    repo.milestones = MILESTONES
+    _task(repo, 41, "[Task] owned outside", state="backlog")
+    repo.issues[41].milestone = 3
+    repo.issues[41].labels.append(ownership.seat_label_name("tester"))
+    repo.issues[41].label_descriptions[ownership.seat_label_name("tester")] = (
+        ownership.seat_label_description("tester")
+    )
+    settings = {**POOLS, "settings": {"owner_summary": ownership.SUMMARY_SEAT_LABEL}}
+    assert _list(schemas, repo, git=_git(POOLED, extra=settings)) == 0
+    assert "warn: the seat tester owns 1 Task(s) in Backlog outside the pools it serves" in (
+        capsys.readouterr().err
+    )
+    logs_read = {argv[2].split("/")[4] for argv in repo.calls if "/comments?per_page=" in argv[2]}
+    assert "41" not in logs_read
+
+
 def test_the_listing_exits_3_where_the_milestones_cannot_be_read(
     schemas: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -738,7 +906,10 @@ def test_the_listing_exits_3_where_the_milestones_cannot_be_read(
     repo.failing.add("milestones")
     assert _list(schemas, repo, git=_git(POOLED, extra=POOLS)) == 3
     captured = capsys.readouterr()
-    assert "  2. worker-1 (worker, agent project-manager, pools: alpha), #12: free" in captured.out
+    assert (
+        "  2. worker-1 (worker, agent project-manager, pools: alpha, directed by no seat), "
+        "#12: free" in captured.out
+    )
     assert "the open milestones could not be read" in captured.err
     assert "the pool bravo is served by no seat" in captured.err
 

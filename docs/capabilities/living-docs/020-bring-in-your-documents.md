@@ -8,7 +8,11 @@ pkit:
         - .pkit/capabilities/living-docs/agents/living-docs/living-docs.md
         - .pkit/capabilities/living-docs/agents/living-docs/storyboard.md
         - .pkit/capabilities/living-docs/scripts/validate.py
-      record: ["living-docs:DEC-001", "COR-050#1", "COR-050#6", "COR-050#8"]
+      record:
+        - "living-docs:DEC-001"
+        - "COR-050#1"
+        - "COR-050#6"
+        - "COR-050#8"
       artefact:
         - UC-047
         - ACT-adopter

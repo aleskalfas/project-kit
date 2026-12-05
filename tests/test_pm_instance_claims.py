@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.pm_ownership_support import (
+    EARLIEST_TAKE,
     FakeGitHub,
     seat_issue,
     seat_snapshot,
@@ -32,6 +33,11 @@ from tests.pm_state_issue_fakes import FakeRepo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts"
+
+#: Why `gh api user` named no account, as the identity carries it (#3162), and
+#: the report a line words from it.
+FORBIDDEN = "`gh api user` failed: gh: Resource not accessible by integration (HTTP 403)"
+CANNOT_TELL = f"pkit cannot tell which account is acting, since {FORBIDDEN}"
 
 
 @pytest.fixture(scope="module")
@@ -542,7 +548,6 @@ def _guard(ic, gh: FakeGitHub, clone, bypass: str | None = None, dry_run: bool =
         verb="edit-issue",
         flag="--bypass-owner",
         bypass=bypass,
-        invoker=ME,
         dry_run=dry_run,
         run=gh,
     )
@@ -631,7 +636,7 @@ def test_a_bypass_posts_its_reason_once(ic, root: Path) -> None:
     assert first.bypassed and second.bypassed
     assert not first.refused
     (audit,) = _audits(gh)
-    assert audit.startswith("<!-- pkit-audit -->\nBypassed by me <me@example.com>: its session")
+    assert audit.startswith("<!-- pkit-audit -->\nBypassed: its session")
     assert "The clash guard was bypassed: #7 is owned by instance 3, and this clone" in audit
     assert first.line.startswith("[warn] ownership: #7 is owned by instance 3, and --bypass-owner")
 
@@ -665,11 +670,175 @@ def test_say_guard_puts_a_refusal_on_stderr_and_a_pass_nowhere(ic, capsys) -> No
     assert err == "[refused] no\n"
 
 
+# ---- an account pkit cannot tell (#3162) -----------------------------------------
+#
+# Where `gh api user` refuses, as under a GitHub App installation's token
+# (#3004), the clone carries why. A line that claims nothing, or keeps or refuses
+# since the claim may be this clone's own, says pkit cannot tell, and why. What
+# each function writes is as it was.
+
+
+def _untold(ic, root: Path):
+    """Instance 2, whose account pkit cannot tell."""
+    return ic.Clone(2, "comment", None, root, login_cause=FORBIDDEN)
+
+
+def test_a_numbered_clone_carries_why_its_account_cannot_be_told(
+    ic, root: Path, no_topology
+) -> None:
+    importlib.import_module("_lib.instance_identity").write_instance_id(root, 2)
+    assert ic.this_clone(root, None, login_cause=FORBIDDEN) == _untold(ic, root)
+
+
+def test_a_claim_says_why_it_claims_nothing(ic, root: Path) -> None:
+    gh = FakeGitHub()
+    gh.add(7)
+    result = ic.claim(7, _untold(ic, root), {}, run=gh)
+    assert result.outcome == ic.NOT_CLAIMED
+    assert result.line == f"[note] ownership: #7 is not claimed: {CANNOT_TELL}."
+    assert gh.calls == []
+
+
+def test_the_plan_says_why_nothing_is_claimed(ic, root: Path) -> None:
+    clone = _untold(ic, root)
+    assert ic.claim_plan(clone) == f"not claimed: {CANNOT_TELL}"
+    assert ic.claim_plan(clone, "someone-else", filing=True) == f"not claimed: {CANNOT_TELL}"
+
+
+def test_the_guard_says_why_an_owner_of_this_clones_number_may_be_its_own(ic, root: Path) -> None:
+    gh = FakeGitHub()
+    gh.add(7, assignees=("someone-else",))
+    gh.post(7, _stamp(ic, "claim", 2), author="someone-else")
+    decision = _guard(ic, gh, _untold(ic, root))
+    assert decision.refused
+    assert decision.line.startswith(
+        f"[refused] edit-issue #7: #7 is owned by instance 2 of @someone-else, and "
+        f"{CANNOT_TELL}, and this clone is instance 2. The clash guard refuses"
+    )
+    assert gh.writes() == []
+
+
+def test_the_guard_gives_no_cause_for_an_owner_of_another_number(ic, root: Path) -> None:
+    gh = FakeGitHub()
+    gh.add(7, assignees=("someone-else",))
+    gh.post(7, _stamp(ic, "claim", 3), author="someone-else")
+    decision = _guard(ic, gh, _untold(ic, root))
+    assert decision.refused
+    assert "cannot tell" not in decision.line
+
+
+def test_a_bypass_posts_the_audit_comment_it_posted_before(ic, root: Path) -> None:
+    gh = FakeGitHub()
+    gh.add(7, assignees=("someone-else",))
+    gh.post(7, _stamp(ic, "claim", 2), author="someone-else")
+    assert _guard(ic, gh, _untold(ic, root), bypass="why").bypassed
+    (audit,) = _audits(gh)
+    assert "The clash guard was bypassed: #7 is owned by instance 2 of @someone-else, and " in (
+        audit
+    )
+    assert "cannot tell" not in audit
+
+
+def test_a_release_says_why_a_claim_it_keeps_may_be_this_clones(ic, root: Path) -> None:
+    gh = FakeGitHub()
+    gh.add(7, assignees=("someone-else",))
+    gh.post(7, _stamp(ic, "claim", 2), author="someone-else")
+    result = ic.release(7, _untold(ic, root), {}, run=gh)
+    assert result.outcome == ic.NOT_RELEASED
+    assert result.line == (
+        "[note] ownership: #7 is owned by @someone-else's instance 2, which only that "
+        f"account's clone can release, and {CANNOT_TELL}."
+    )
+    assert _events(gh, 7) == ["claim 2"]
+
+
+def test_an_owner_this_clone_may_be_says_why_it_is_not_released(ic, root: Path) -> None:
+    gh = FakeGitHub()
+    gh.add(7, assignees=("someone-else",))
+    gh.post(7, _stamp(ic, "claim", 1), author="someone-else")
+    kept = ic.cannot_release(7, _untold(ic, root), {}, capability_root=root, login=None, run=gh)
+    assert kept == ic.Unreleasable(
+        "#7 is owned by instance 1 of @someone-else, a claim on the comment log that only a "
+        f"clone of @someone-else can release (DEC-043 point 3), and {CANNOT_TELL}",
+        "run this from a clone of @someone-else, or once that account's clone released it",
+    )
+    assert gh.writes() == []
+
+
+# ---- the whole log, paged to its end (ADR-041 point 1, #2214) -------------------
+#
+# Each fold reads the issue's whole comment log through the shared reader, never
+# the comments a read of the issue gives, which GitHub may cut short. Here a read
+# of the issue gives its first two comments, and the log comes two to a page.
+
+
+def _long_log(ic, monkeypatch, gh: FakeGitHub, last: str) -> None:
+    """Issue #7 with three comments and then `last`, on the log's second page and
+    past what a read of the issue gives."""
+    monkeypatch.setattr(ic.ownership.comment_log, "PAGE_SIZE", 2)
+    gh.view_comments = 2
+    gh.add(7)
+    for n in range(3):
+        gh.post(7, f"comment {n}")
+    gh.post(7, last)
+
+
+def test_a_claim_on_a_later_page_of_the_log_counts(ic, root, monkeypatch, no_topology) -> None:
+    """The guard, the claim, the shared pool, the move back's question and the
+    release each fold the whole log, so a claim past the first page owns the
+    issue."""
+    gh = FakeGitHub()
+    _long_log(ic, monkeypatch, gh, _stamp(ic, "claim", 3))
+    clone = _clone(ic, root)
+    refused = _guard(ic, gh, clone)
+    assert refused.refused and "#7 is owned by instance 3" in refused.line
+    claimed = ic.claim(7, clone, {}, run=gh)
+    assert (claimed.outcome, claimed.winner) == (ic.ELSEWHERE, 3)
+    owner = ic.read_owner(7, clone, {}, run=gh)
+    assert owner is not None and owner.owners == frozenset({3})
+    kept = _cannot(ic, gh, None, root)
+    assert kept is not None and kept.why.startswith("#7 is owned by instance 3 of @me")
+    assert ic.release(7, clone, {}, run=gh).outcome == ic.RELEASED
+    assert _events(gh, 7) == ["claim 3", "release 3"]
+
+
+def test_a_log_that_cannot_be_read_whole_is_never_a_pass(ic, root, monkeypatch) -> None:
+    """A read cut short could miss a claim. The guard refuses as on a claim it
+    cannot judge, a bypass included, the move back's question refuses, and the
+    claim, the release and the shared pool write nothing."""
+    gh = FakeGitHub()
+    _long_log(ic, monkeypatch, gh, "comment 3")
+    clone = _clone(ic, root)
+    why = "#7's comment log could not be read whole (HTTP 502: Bad Gateway)"
+    gh.failing.add("page")
+    refused = _guard(ic, gh, clone)
+    assert refused.refused
+    assert f"[refused] edit-issue #7: {why}, so whose it is cannot be told" in refused.line
+    gh.failing.add("page")
+    claimed = ic.claim(7, clone, {}, run=gh)
+    assert claimed.outcome == ic.FAILED
+    assert claimed.line == f"[warn] ownership: {why}, so it is not claimed."
+    gh.failing.add("page")
+    released = ic.release(7, clone, {}, run=gh)
+    assert released.outcome == ic.FAILED
+    assert released.line == f"[warn] ownership: {why}, so it is not released."
+    gh.failing.add("page")
+    assert ic.read_owner(7, clone, {}, run=gh) is None
+    gh.failing.add("page")
+    kept = _cannot(ic, gh, clone, root)
+    assert kept is not None and kept.why == f"{why}, so whose it is cannot be told"
+    assert gh.writes() == []
+    gh.failing.add("page")
+    assert _guard(ic, gh, clone, bypass="its log cannot be read").bypassed
+    (audit,) = _audits(gh)
+    assert f"The clash guard was bypassed: {why}, so whose it is" in audit
+
+
 # ---- a project with a topology of seats (DEC-059) -------------------------------
 
 
 def _held(ic, login: str = "me", key: str = "k2"):
-    return ic.ownership.Holder(ic.ownership.SEAT_HELD, login, key)
+    return ic.ownership.Holder(ic.ownership.SEAT_HELD, login, key, EARLIEST_TAKE)
 
 
 def _seat_clone(ic, root: Path, *, role: str = "worker", holders: dict | None = None):
@@ -736,6 +905,27 @@ def test_a_planner_files_with_no_owner(ic, root: Path, role: str, claims: bool) 
     assert ic.claim_plan(clone) == "claimed for seat worker-2, instance 2 (comment substrate)"
 
 
+@pytest.mark.parametrize(
+    ("role", "claims", "refused"),
+    [("planner", False, False), ("worker", True, True), ("lead", False, False)],
+)
+def test_a_lead_files_for_its_workers_with_no_owner(
+    ic, root: Path, role: str, claims: bool, refused: bool
+) -> None:
+    """DEC-081 point 3: a lead owns only what it files for itself to build, and
+    `--for-workers` is a lead's, or a planner's, whose filing it already is."""
+    clone = _seat_clone(ic, root, role=role)
+    assert ic.claims_at_filing(clone, "me", for_workers=True) is claims
+    assert (ic.for_workers_refusal(clone) is not None) is refused
+    plan = ic.claim_plan(clone, "me", filing=True, for_workers=True)
+    assert plan.startswith("not claimed: seat worker-2") is not claims
+
+
+def test_a_clone_with_no_seat_files_nothing_for_workers(ic, root: Path) -> None:
+    assert ic.for_workers_refusal(None) is not None
+    assert "holds no seat" in (ic.for_workers_refusal(ic.Clone(2, "comment", "me", root)) or "")
+
+
 def test_a_seats_claim_names_the_seat_its_number_and_the_key(ic, root: Path) -> None:
     """DEC-059 point 9, in the audit-log facility's stamp, with DEC-052's footer."""
     gh = FakeGitHub()
@@ -765,7 +955,7 @@ def test_with_no_topology_a_claim_names_no_seat(ic, root: Path) -> None:
     "holder",
     [
         pytest.param(("free", None, None), id="its-seat-is-free"),
-        pytest.param(("held", "me", "k3"), id="another-clone-took-its-seat"),
+        pytest.param(("held", "me", "k3", EARLIEST_TAKE), id="another-clone-took-its-seat"),
     ],
 )
 def test_a_claim_whose_clone_lost_its_seat_is_no_claim(ic, root, holder) -> None:
@@ -833,6 +1023,39 @@ def test_the_guard_refuses_another_seats_task_and_passes_a_void_claim(ic, root) 
     assert _guard(ic, gh, _seat_clone(ic, root, holders=freed)).outcome == ic.PASSED
 
 
+def test_the_merge_comment_names_the_seat_that_landed_another_seats_task(ic, root) -> None:
+    """DEC-093 point 1: a merge of another seat's Task is not refused, and its comment
+    names the owner and the seat the landing clone holds, and no path on its machine.
+    The planner's clone posts it once, however many runs complete the merge."""
+    gh = FakeGitHub()
+    gh.add(7)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"))
+    held = {"worker-1": _held(ic, key="k1"), "worker-2": _held(ic)}
+    planner = _seat_clone(ic, root, role=ic.PLANNER, holders=held)
+    found = ic.owned_elsewhere(7, planner, {}, run=gh)
+    assert found == ic.Elsewhere(owner="seat worker-1, instance 1")
+    assert ic.post_merge_comment(7, 496, found.owner, planner, {}, run=gh)
+    assert ic.post_merge_comment(7, 496, found.owner, planner, {}, run=gh)
+    comments = [c["body"] for c in gh.issues[7].comments if c["body"].startswith("[merge]")]
+    assert len(comments) == 1
+    assert comments[0].startswith(
+        "[merge] PR #496 merged for #7, which seat worker-1, instance 1 owns, from a clone "
+        "that holds seat worker-2."
+    )
+    assert str(root) not in comments[0]
+    # Its own Task, or one no claim holds, is no other instance's.
+    gh.add(8)
+    gh.post(8, _seat_stamp(ic, "worker-2", 2, "k2"))
+    assert ic.owned_elsewhere(8, planner, {}, run=gh) == ic.Elsewhere()
+    gh.add(9)
+    assert ic.owned_elsewhere(9, planner, {}, run=gh) == ic.Elsewhere()
+
+
+def test_the_merge_comment_says_a_clone_with_no_seat_holds_none(ic, root) -> None:
+    _key, body = ic.merge_comment(7, 496, "instance 3", _clone(ic, root))
+    assert "from a clone that holds no seat." in body
+
+
 def test_the_guard_refuses_a_claim_it_cannot_judge(ic, root) -> None:
     gh = FakeGitHub()
     gh.add(7)
@@ -868,13 +1091,13 @@ def test_a_release_judges_claims_as_the_claim_and_the_guard_do(ic, root) -> None
 # the key `k2`, and took `worker-2`, the topology's third seat.
 
 
-def _doc(*, retired: bool = False, scope: dict | None = None) -> dict:
+def _doc(*, retired: bool = False, scope: dict | None = None, worker_1_issue: int = 12) -> dict:
     worker_2 = {"name": "worker-2", "role": "worker", "state_issue": 13, "retired": retired}
     if scope is not None:
         worker_2["scope"] = scope
     seats = [
         {"name": "planner", "role": "planner", "organizer": True, "state_issue": 11},
-        {"name": "worker-1", "role": "worker", "state_issue": 12},
+        {"name": "worker-1", "role": "worker", "state_issue": worker_1_issue},
         worker_2,
     ]
     return {"schema_version": 1, "seats": seats}
@@ -1038,7 +1261,27 @@ def test_a_seat_taken_again_by_its_clone_revives_none_of_its_claims(ic, root, mo
     assert owner is not None and owner.owners == frozenset()
     judged = owner.judgement(2)
     assert judged is not None and judged.verdict == ic.ownership.VOID
-    assert judged.reason == "its seat was released after it was made"
+    assert judged.reason == "it was made before its seat's current take"
+
+
+def test_a_take_moved_with_no_release_voids_a_claim_made_before_it(ic, root, monkeypatch) -> None:
+    """A reviewed change names a new state issue for `worker-1`, and its clone
+    takes the seat there, with no release. The claim it made before is void, and
+    its reason names the take, since no release happened (ADR-041 point 7)."""
+    _snap, repo = _seated(ic)
+    gh = FakeGitHub()
+    gh.add(7)
+    gh.post(7, _seat_stamp(ic, "worker-1", 2, "k1"))
+    seat_issue(ic, repo, 14, "worker-1", ("me", "k1"))
+    snap = seat_snapshot(ic, _doc(worker_1_issue=14), repo)
+    snapshot_with(ic, monkeypatch, snap, hint="worker-2")
+    clone = ic.this_clone(root, "me")
+    assert clone is not None
+    owner = ic.read_owner(7, clone, {}, run=gh)
+    assert owner is not None and owner.owners == frozenset()
+    judged = owner.judgement(2)
+    assert judged is not None and judged.verdict == ic.ownership.VOID
+    assert judged.reason == "it was made before its seat's current take"
 
 
 def test_a_task_taken_over_while_its_seat_was_free_stays_the_takers(ic, root, monkeypatch) -> None:
@@ -1112,7 +1355,10 @@ def test_a_seat_the_topology_does_not_hold_refuses(ic, root, monkeypatch) -> Non
 
 @pytest.mark.parametrize(
     ("login", "key", "said"),
-    [("me", "", "keeps no key"), ("", "k2", "GitHub account could not be resolved")],
+    [
+        ("me", "", "and it keeps no key, so"),
+        ("", "k2", "and pkit cannot tell which account is acting, so"),
+    ],
 )
 def test_a_clone_with_no_key_or_account_cannot_confirm_its_seat(
     ic, root, monkeypatch, login, key, said
@@ -1122,6 +1368,21 @@ def test_a_clone_with_no_key_or_account_cannot_confirm_its_seat(
     snapshot_with(ic, monkeypatch, snap, hint="worker-2", key=key or None)
     with pytest.raises(ic.Unconfirmed, match=said):
         ic.this_clone(root, login or None)
+
+
+def test_a_seat_whose_account_pkit_cannot_tell_says_why_it_is_not_confirmed(
+    ic, root, monkeypatch
+) -> None:
+    """The refusal words the identity's report, with its cause (#3162)."""
+    _snap, repo = _seated(ic)
+    snap = seat_snapshot(ic, _doc(), repo, login="", key="k2")
+    snapshot_with(ic, monkeypatch, snap, hint="worker-2", key="k2")
+    with pytest.raises(ic.Unconfirmed) as refused:
+        ic.this_clone(root, None, login_cause=FORBIDDEN)
+    assert str(refused.value) == (
+        f"this clone took the seat worker-2, and {CANNOT_TELL}, so its seat cannot be "
+        "confirmed on the seat's state issue."
+    )
 
 
 def test_a_retired_seat_is_released_at_its_clones_next_command(
@@ -1318,3 +1579,93 @@ def test_read_owner_of_an_issue_it_cannot_read_is_none(ic, root: Path) -> None:
     gh = FakeGitHub(failing={"view"})
     gh.add(7)
     assert ic.read_owner(7, _clone(ic, root), {}, run=gh) is None
+
+
+# ---- a credential that names no user's account (DEC-076 point 4) ------------------
+
+#: The credential of an App installation's token, which names no user's account.
+AN_APP = SimpleNamespace(names_user=False, unresolved=False)
+#: A credential GitHub gave no answer for.
+UNANSWERED = SimpleNamespace(names_user=False, unresolved=True)
+
+READS_ONLY = (
+    "a clone under a credential that names no user's account takes no part in instance "
+    "ownership, since none of its claims would count (DEC-076 point 4)"
+)
+
+
+def _no_user(ic, root: Path, credential=AN_APP):
+    return ic.this_clone(root, None, credential=ic.credential_of(credential))
+
+
+def test_an_apps_clone_with_an_instance_id_only_reads(ic, root: Path, no_topology) -> None:
+    importlib.import_module("_lib.instance_identity").write_instance_id(root, 2)
+    clone = _no_user(ic, root)
+    assert clone is not None
+    assert (clone.instance, clone.login, clone.reads_only, clone.quiet) == (
+        ic.NO_INSTANCE,
+        None,
+        True,
+        False,
+    )
+    assert clone.named() == "a clone under a credential that names no user's account"
+
+
+def test_an_apps_clone_with_no_id_only_reads_and_says_nothing(ic, root: Path, no_topology) -> None:
+    clone = _no_user(ic, root)
+    assert clone is not None and clone.reads_only and clone.quiet
+
+
+def test_an_apps_clone_claims_and_releases_nothing_and_asks_github_nothing(
+    ic, root: Path, no_topology
+) -> None:
+    importlib.import_module("_lib.instance_identity").write_instance_id(root, 2)
+    clone = _no_user(ic, root)
+    gh = FakeGitHub()
+    gh.add(7)
+    claimed = ic.claim(7, clone, {}, run=gh)
+    released = ic.release(7, clone, {}, run=gh)
+    assert claimed.outcome == ic.NOT_CLAIMED
+    assert claimed.line == f"[note] ownership: #7 is not claimed: {READS_ONLY}."
+    assert released.outcome == ic.NOT_RELEASED
+    assert released.line == f"[note] ownership: #7 is not released: {READS_ONLY}."
+    assert ic.claim_plan(clone) == f"not claimed: {READS_ONLY}"
+    assert gh.calls == []
+
+
+def test_a_quiet_clone_that_only_reads_prints_no_line(ic, root: Path, no_topology, capsys) -> None:
+    gh = FakeGitHub()
+    gh.add(7)
+    ic.say(ic.claim(7, _no_user(ic, root), {}, run=gh))
+    assert capsys.readouterr() == ("", "")
+
+
+def test_the_guard_reads_the_owner_for_an_apps_clone(ic, root: Path, no_topology) -> None:
+    """The clone claims nothing, yet an issue an instance owns is refused it as any
+    clone is refused it (DEC-076 point 4)."""
+    gh = FakeGitHub()
+    gh.add(7, assignees=("alice",))
+    gh.post(7, _stamp(ic, "claim", 3), author="alice")
+    decision = _guard(ic, gh, _no_user(ic, root))
+    assert decision.outcome == ic.REFUSED
+    assert "#7 is owned by instance 3 of @alice" in decision.line
+    assert "this clone is a clone under a credential that names no user's account" in (
+        decision.line
+    )
+
+
+def test_an_unresolved_identity_on_a_clone_with_an_id_acts_as_no_instance(
+    ic, root: Path, no_topology
+) -> None:
+    importlib.import_module("_lib.instance_identity").write_instance_id(root, 2)
+    with pytest.raises(ic.Unconfirmed, match="this clone holds an instance id"):
+        ic.this_clone(root, None, login_cause=FORBIDDEN, credential=ic.credential_of(UNANSWERED))
+
+
+def test_an_unresolved_identity_on_a_clone_with_no_id_only_reads(
+    ic, root: Path, no_topology
+) -> None:
+    clone = ic.this_clone(
+        root, None, login_cause=FORBIDDEN, credential=ic.credential_of(UNANSWERED)
+    )
+    assert clone is not None and clone.reads_only and clone.quiet

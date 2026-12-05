@@ -50,6 +50,35 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
+    "reference": {
+      "description": "A component as a person writes it in a piece (DEC-084 point 4): a use, `<library>/<component>`, two segments, by the library's name, or `<place>/<component>`, three segments or more, by the library's place, its owners, then a kind word. That a place's owners end at its first kind word, and that no component takes a kind word as its name, the capability's reader judges.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)+$"
+    },
+    "brand-reference": {
+      "description": "A brand as a person names it in a piece (DEC-084 point 4): its library's name, one segment, or its place, its owners, then the kind word `brand`, joined by `/`. That no owner is a reserved word, the capability's reader judges.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/library-name"
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)*/brand$"
+        }
+      ]
+    },
+    "notation-reference": {
+      "description": "A notation as a person names it in a piece (DEC-084 point 4): its library's name, one segment, or its place, its owners, then the kind word `notation`, joined by `/`. That no owner is a reserved word, the capability's reader judges.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/library-name"
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)*/notation$"
+        }
+      ]
+    },
     "library-name": {
       "description": "A library's name: a name, other than `piece` and `component`, which no library takes (DEC-002 point 4, DEC-004 point 7). That no library takes a top group of the shared roles, the capability's check judges.",
       "allOf": [
@@ -460,6 +489,35 @@
           }
         }
       ]
+    },
+    "outline": {
+      "description": "A sign's outline (DEC-036 point 1): one outline in SVG's path data, filled by the rule it names, within a square whose side it names. Its numbers are lengths within that square, so no brand gives it a value.",
+      "type": "object",
+      "required": [
+        "d",
+        "fill-rule",
+        "square"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "d": {
+          "description": "The outline's path, in SVG's path data, starting with a move.",
+          "type": "string",
+          "minLength": 1
+        },
+        "fill-rule": {
+          "description": "The rule that fills the outline, as SVG names it.",
+          "enum": [
+            "nonzero",
+            "evenodd"
+          ]
+        },
+        "square": {
+          "description": "The side of the square the path's numbers lie within.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
     }
   }
 }

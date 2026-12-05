@@ -7,6 +7,7 @@ the import a run makes when it draws."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -79,8 +80,14 @@ PLACE = "docs/images"
 LOCAL = ".pkit/capabilities/visual-communication/project/local"
 DRAWN = f"{LOCAL}/before-after/{PIECE}"
 FILES = [f"{PIECE}.en.colour-scheme.dark.svg", f"{PIECE}.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
-NEW = "foundations 1.0.0, test-brand 1.0.0, tests 1.1.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
+NEW = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.1.0` (at `tests/parts`)"
+)
 MOVED = {**LOCK, "tests": "1.1.0"}
 WROTE = "the lock of version 1, which wrote the current copy"
 LEFT = (
@@ -127,7 +134,7 @@ def released(root: Path) -> None:
 def newer(root: Path, version: str = "1.1.0") -> None:
     """The `tests` library at `version` too, which draws a step's head otherwise, listed
     released."""
-    changed_tests(root / "visual/libraries/tests" / version, version)
+    changed_tests(root / "visual/libraries/tests/parts" / version, version)
     released(root)
 
 
@@ -381,6 +388,43 @@ def test_a_number_named_is_let_through_and_the_record_keeps_it(tmp_path: Path) -
     ]
 
 
+# --- an element of a switching file that differs (DEC-018 point 1) ------------------------------
+
+
+def differing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The piece published as switching files and exported once, the `tests` library at 1.1.0
+    too, and the switching file's rules, from now to the end of the test, repainting nothing,
+    so each element a rule repaints differs from its one-key file in the dark scheme."""
+    root = published(tmp_path, exports=["svg-modes"])
+    monkeypatch.setattr(svg.Switching, "_key_rules", lambda self, key: "")
+    return root
+
+
+def test_an_element_that_differs_stops_it_and_names_the_line_that_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = differing(tmp_path, monkeypatch)
+    said = refused(root, "--use-differing", "figure/caption")
+    assert said.startswith(
+        "error: a switching file paints a combination otherwise than the SVG renderer's file "
+        "of that combination: `figure/background` of `flow.v2.en.default.svg` in "
+        "`colour-scheme.dark`: "
+    )
+    [line] = re.findall(r"`(pkit visual upgrade [^`]*)`\n$", said)
+    named = line.removeprefix("pkit visual upgrade flow ").split(" ")
+    assert named[:2] == ["--use-differing", "figure/background"]
+    assert set(named[0::2]) == {"--use-differing"}
+    assert "figure/caption" in named
+    done = lines(root, *named)
+    let_through = [each for each in done if each.startswith("let through: `figure/")]
+    assert len(let_through) == len(named) // 2
+    assert record_of(root)["versions"][-1]["recorded"]["differing"][0] == {
+        "file": "flow.v2.en.default.svg",
+        "key": "colour-scheme.dark",
+        "element": "figure/background",
+    }
+
+
 def test_it_draws_no_preview_and_keeps_its_look_ahead_in_the_local_folder(tmp_path: Path) -> None:
     root = published(tmp_path)
     said = lines(root)
@@ -411,7 +455,7 @@ def test_it_states_each_newer_version_it_held_back_with_why(tmp_path: Path) -> N
     newer(root, "2.0.0")
     said = lines(root)
     assert f"after: what a run would propose: {NEW}" in said
-    assert any(line.startswith("held back: tests@2.0.0: ") for line in said)
+    assert any(line.startswith("held back: `tests@2.0.0` (at `tests/parts`): ") for line in said)
 
 
 def test_no_library_version_travels_in_it(tmp_path: Path) -> None:
@@ -474,7 +518,7 @@ def test_nothing_to_move_still_states_what_it_held_back(tmp_path: Path) -> None:
     root = exported(tmp_path)
     newer(root, "2.0.0")
     said = lines(root)
-    assert said[0].startswith("held back: tests@2.0.0: ")
+    assert said[0].startswith("held back: `tests@2.0.0` (at `tests/parts`): ")
     assert said[-1].startswith("nothing to move: ")
 
 
@@ -570,9 +614,9 @@ def test_a_lock_moved_by_hand_and_a_new_version_gone_are_no_edit(tmp_path: Path)
 def test_a_library_version_gone_from_the_project_stops_nothing(tmp_path: Path) -> None:
     """The version the copy's lock named left the project: its files are left out."""
     root = published(tmp_path)
-    for path in sorted((root / "visual/libraries/tests/1.0.0").rglob("*"), reverse=True):
+    for path in sorted((root / "visual/libraries/tests/parts/1.0.0").rglob("*"), reverse=True):
         path.rmdir() if path.is_dir() else path.unlink()
-    (root / "visual/libraries/tests/1.0.0").rmdir()
+    (root / "visual/libraries/tests/parts/1.0.0").rmdir()
     released(root)
     said = lines(root)
     assert f"lock: {NEW}" in said and "no before: " in "\n".join(said)
@@ -833,7 +877,7 @@ def test_a_name_of_another_form_refuses(tmp_path: Path) -> None:
 
 def test_a_version_the_project_does_not_hold_refuses(tmp_path: Path) -> None:
     said = refused(published(tmp_path), "tests@9.0.0")
-    assert "the project does not hold tests@9.0.0: bring it in" in said
+    assert "the project does not hold `tests@9.0.0`: bring it in" in said
 
 
 def test_a_version_not_released_refuses(tmp_path: Path) -> None:
@@ -842,12 +886,12 @@ def test_a_version_not_released_refuses(tmp_path: Path) -> None:
     data = reading.read_yaml(path)
     data["libraries"]["tests"]["versions"]["1.1.0"] = {"released": False}
     write(path, yaml_text(data))
-    assert "tests@1.1.0 is not released" in refused(root, "tests@1.1.0")
+    assert "`tests@1.1.0` (at `tests/parts`) is not released" in refused(root, "tests@1.1.0")
 
 
 def test_a_library_the_piece_does_not_use_refuses(tmp_path: Path) -> None:
     root = published(tmp_path)
-    folder = root / "visual/libraries/other/1.0.0"
+    folder = root / "visual/libraries/other/brand/1.0.0"
     copy_library(root, TEST_BRAND, "other", "1.0.0")
     edit(root, f"{folder.relative_to(root)}/library.yaml", "name: test-brand", "name: other")
     list_drawing_libraries(root, released=True, other="project")
@@ -859,8 +903,8 @@ def test_a_library_the_piece_does_not_use_refuses(tmp_path: Path) -> None:
 
 def renamed(root: Path) -> None:
     """The `tests` library at 2.0.0, whose card calls its head `title`, listed released."""
-    changed_tests(root / "visual/libraries/tests/2.0.0", "2.0.0")
-    card = "visual/libraries/tests/2.0.0/components/card.yaml"
+    changed_tests(root / "visual/libraries/tests/parts/2.0.0", "2.0.0")
+    card = "visual/libraries/tests/parts/2.0.0/components/card.yaml"
     edit(root, card, "required: [head]", "required: [title]")
     edit(root, card, "    head:\n      type: string", "    title:\n      type: string")
     edit(root, card, "content: head", "content: title")

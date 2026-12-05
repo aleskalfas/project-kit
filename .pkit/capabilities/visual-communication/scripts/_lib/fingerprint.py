@@ -33,8 +33,9 @@ from the fields an input names:
 - `findings-key`, the key of a piece's findings record: the piece's own files, each locked
   library version's files, and each font of the location's `fonts/` the piece's scenes
   read. A piece's own files are every file of its folder but `findings.yaml`,
-  `exports.yaml` and any file under `handed-out/` or `current-copy/`; under `produced/`,
-  only each output's `record.yaml` is one, since it holds the hash of each of its pictures.
+  `exports.yaml`, its brief, `brief.yaml`, which no scene reads (DEC-029 point 4), and any
+  file under `handed-out/` or `current-copy/`; under `produced/`, only each output's
+  `record.yaml` is one, since it holds the hash of each of its pictures.
 - `produced-record`, a produced output's record: its declaration, the part of `piece.yaml`
   at `[produced, <output>]`; each value it read, in each combination it serves; each
   variant's pixel size; and the producer's version.
@@ -88,6 +89,10 @@ HASH = "sha256"
 #: export rewrite.
 _PIECE_RECORDS = ("findings.yaml", "exports.yaml")
 
+#: A piece's brief, which no renderer, export or producer reads (DEC-029 point 4), so it is
+#: no input of its scenes either: a change to it moves no lock and stales no output.
+BRIEF = "brief.yaml"
+
 #: The folder of a piece that holds the files of the version handed out, and the one that
 #: holds a published piece's current copy (DEC-016 point 3).
 HANDED_OUT = "handed-out"
@@ -104,6 +109,7 @@ PIECE_FIELDS_LEFT_OUT = (
     "audience",
     COPY_PLACE,
     "explains",
+    "media",
     "pinned",
     "shown",
     "state",
@@ -300,27 +306,42 @@ def fingerprint(inputs: Iterable[Input], format: int = FORMAT) -> dict[str, Any]
     }
 
 
-def changes(recorded: Mapping[str, Any], inputs: Iterable[Input]) -> list[str]:
-    """What differs between a fingerprint and the inputs read now, each named; empty when
-    it verifies. A fingerprint whose value does not match its own inputs is refused too."""
+#: How a line names a library's version, from its name and its version, such as by its
+#: place too (`libraries.Held.said`, DEC-084 point 4).
+Naming = Callable[[str, str], str]
+
+
+def _by_label(library: str, version: str) -> str:
+    return f"{library}@{version}"
+
+
+def changes(
+    recorded: Mapping[str, Any], inputs: Iterable[Input], *, said: Naming = _by_label
+) -> list[str]:
+    """What differs between a fingerprint and the inputs read now, each named, a library's
+    version as `said` names it; empty when it verifies. A fingerprint whose value does not
+    match its own inputs is refused too."""
     fault = _inputs_fault(recorded)
     if fault is not None:
         return [fault]
     then = {canonical_json(_identity(entry)): entry["sha256"] for entry in recorded["inputs"]}
-    return [said for _, said in _differing(then, {item.text: item.sha256 for item in inputs})]
+    now = {item.text: item.sha256 for item in inputs}
+    return [line for _, line in _differing(then, now, said)]
 
 
-def _differing(then: Mapping[str, str], now: Mapping[str, str]) -> list[tuple[str, str]]:
+def _differing(
+    then: Mapping[str, str], now: Mapping[str, str], said: Naming = _by_label
+) -> list[tuple[str, str]]:
     """Each input, by its identity's canonical text, whose hash differs between `then` and
     `now`, or that only one of them reads, with what differs in words."""
     found = []
     for text in sorted(set(then) | set(now)):
         if text not in now:
-            found.append((text, f"{describe(text)} is no longer read"))
+            found.append((text, f"{describe(text, said)} is no longer read"))
         elif text not in then:
-            found.append((text, f"{describe(text)} is read now"))
+            found.append((text, f"{describe(text, said)} is read now"))
         elif then[text] != now[text]:
-            found.append((text, f"{describe(text)} changed"))
+            found.append((text, f"{describe(text, said)} changed"))
     return found
 
 
@@ -340,15 +361,16 @@ def _inputs_fault(recorded: Mapping[str, Any]) -> str | None:
     return None
 
 
-def describe(text: str) -> str:
-    """An input's identity, from its canonical text, in words."""
+def describe(text: str, said: Naming = _by_label) -> str:
+    """An input's identity, from its canonical text, in words, a library's version as
+    `said` names it."""
     identity = load_json(text)
     if "keys" in identity:
         return f"`{identity['file']}` at `{'.'.join(identity['keys'])}`"
     if "file" in identity:
         return f"`{identity['file']}`"
     if "library" in identity:
-        return f"`{identity['path']}` of {identity['library']}@{identity['version']}"
+        return f"`{identity['path']}` of {said(identity['library'], identity['version'])}"
     if "font" in identity:
         return f"the font {identity['font'][:FONT_NAME]}"
     if "plugin" in identity:
@@ -393,13 +415,13 @@ def library_version_inputs(
 
 def piece_files(piece: Path, files: Iterable[Path]) -> list[Path]:
     """A piece's own files, among every file of its folder: all but its findings and
-    exports records, and any file under the folders of the version handed out and the
-    current copy, whatever its name; and, under `produced/`, only each output's
+    exports records, its brief, and any file under the folders of the version handed out
+    and the current copy, whatever its name; and, under `produced/`, only each output's
     `record.yaml`, which holds the hash of each of its pictures."""
     own = []
     for path in files:
         parts = path.relative_to(piece).parts
-        if len(parts) == 1 and parts[0] in _PIECE_RECORDS:
+        if len(parts) == 1 and parts[0] in (*_PIECE_RECORDS, BRIEF):
             continue
         if len(parts) > 1 and parts[0] in (HANDED_OUT, CURRENT_COPY):
             continue
@@ -578,11 +600,13 @@ def _kept_fields(recorded: Mapping[str, Any]) -> dict[str, list[str]]:
     return kept
 
 
-def verify(recorded: Mapping[str, Any], kind: str, **sources: Any) -> list[str]:
+def verify(
+    recorded: Mapping[str, Any], kind: str, *, said: Naming = _by_label, **sources: Any
+) -> list[str]:
     """What no longer matches a fingerprint of `kind`, its input set worked out from
-    `sources` under the form the fingerprint names; empty when it verifies. An export's
-    file is read without the fields its kept input names, whatever the list holds today
-    (DEC-016 point 4)."""
+    `sources` under the form the fingerprint names, a library's version as `said` names
+    it; empty when it verifies. An export's file is read without the fields its kept input
+    names, whatever the list holds today (DEC-016 point 4)."""
     fault = _form_fault(recorded) or _format_fault(recorded)
     if fault is not None:
         return [fault]
@@ -592,7 +616,7 @@ def verify(recorded: Mapping[str, Any], kind: str, **sources: Any) -> list[str]:
         inputs = INPUT_SETS[recorded["form"]][kind](format=recorded["format"], **sources)
     except FingerprintError as exc:
         return [str(exc)]
-    return changes(recorded, inputs)
+    return changes(recorded, inputs, said=said)
 
 
 def _format_fault(recorded: Mapping[str, Any]) -> str | None:

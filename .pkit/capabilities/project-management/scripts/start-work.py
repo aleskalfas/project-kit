@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — start-work (DEC-026 workflow wrapper).
@@ -10,11 +11,24 @@
 Transitions an issue Backlog → In Progress by creating the feature
 branch + setting the assignee. Per DEC-026:
 
-    start-work <N> [--bypass "<reason>"]
+    start-work <N> [--bypass "<reason>"] [--bypass-waits "<reason>"]
+               [--bypass-idle "<reason>" [--bypass-idle-for <days>]]
 
 Gates per DEC-026:
   - Current user is a team member (DEC-021); open-mode degrades to no-op.
   - Issue not assigned to someone else (hard refusal points at handoff-issue).
+    "Someone else" is told apart from the person whose work this is, as the
+    backbone compares accounts (ADR-094 point 3): the user's account GitHub
+    answers the credential acts as, or, under a credential that names no
+    user's account, the person the agent works for, `PM_INVOKER_LOGIN`
+    (DEC-076 points 3 and 4). Where neither names a person, start-work
+    refuses, saying why and how the session names one.
+  - Under a credential that names no user's account (DEC-076 points 4 and 6):
+    in a project with a topology, start-work refuses, since such a clone holds
+    no seat that builds; under an unresolved identity, a clone that holds an
+    instance id refuses, and is run again once GitHub answers. Otherwise the
+    clone claims nothing, and the clash guard reads the owner for it, whatever
+    id it holds.
   - Issue's current state can move to In Progress per workflow.yaml (or is
     already there). Checked before any mutation, so a refused move leaves no
     branch or assignee behind (#942). From Todo, move to Backlog first. The
@@ -36,6 +50,33 @@ Gates per DEC-026:
   - Code that cannot read the topology in full (DEC-061 point 9): a clone
     that holds a seat starts no work, and the refusal, before anything is
     written, says what this code did not understand.
+  - Where the topology records where owner summaries live (DEC-086), a
+    clone whose take of its seat has not cleared every summary of the seat
+    yet starts no work, and the refusal names each issue left (point 6). The
+    guard and the claim decide from the issue's comments, never its summary,
+    and each writes the summary its fold gives: the claim that wins, or the
+    seat whose claim holds the issue where the summary does not name it.
+  - The start gate on the Task's waits ([project-management:DEC-085-issue-waits]
+    point 8), once the project turns the checks of waits on with `waits_checks`,
+    as the default branch holds it once fetched: a Task is refused, before
+    anything is written, while one of its waits is open, its own or an
+    ancestor's, while its waits cannot be read in full, or while it declares
+    neither its waits nor that it waits for nothing, and where the key cannot be
+    read (`_lib/wait_gates`). Bypassable-with-audit (DEC-014): `--bypass-waits
+    "<reason>"` posts the reason on the issue as an audit comment, and the
+    composed move-issue is handed the same reason, so it posts no second one.
+    A Task built in one change with the issue it waits on starts by the bypass,
+    with that as its reason (DEC-085, Rationale).
+  - The gate on new work (DEC-094 point 1), before anything is written:
+    while the account that runs it has an idle pull request of its own
+    (`_lib/idle_gate`), the start is refused, listing each with how long it has
+    been idle and the ways to deal with it. Where the project runs seats, only
+    those that close a Task this clone's seat owns count. Bypassable-with-audit
+    (DEC-014): `--bypass-idle "<reason>"`, for `--bypass-idle-for` whole days
+    (one where not given, at most seven), posts its audit on the Task once the
+    run is confirmed, before the branch is cut, naming each pull request passed
+    over and when the bypass ends; later starts by the account pass those over
+    until then. `idle_change_days: 0` turns it off (point 3).
   - The take's own check of the Task's pool (DEC-061 point 5), where the
     topology declares pools of workers and the clone's seat builds: a Task
     outside the seat's pools, or one whose Milestone's pool cannot be read,
@@ -44,7 +85,8 @@ Gates per DEC-026:
 Side-effects:
   - Creates branch `<type>/<N>-<kebab-slug>` (type from issue's type:*
     label; slug from the issue title).
-  - Sets assignee to the current invoker.
+  - Sets the assignee to the person whose work this is, where the issue has
+    none (DEC-076 point 4), confirmed as any assignee is (DEC-079 point 1).
   - With an instance id set (`set-instance`, DEC-035 point 1), claims the
     issue for this clone once the assignee is set, where no instance owns it
     (DEC-035 point 3), through `_lib/instance_claims`. The claim re-reads the
@@ -73,9 +115,17 @@ Exit codes:
      board carries the state, a card whose Status does not place the issue, or
      a board that cannot be read / another
      instance claimed the issue in the same instant and keeps it, or claimed
-     it first, so this clone did not move the issue / the clash guard refused
+     it first, so this clone did not move the issue / the start gate refused a
+     Task its waits hold back, or the key of waits could not be read / the clash guard refused
      an issue another instance owns / this clone's seat could not be confirmed
-     / this code cannot read the topology in full (DEC-061 point 9)
+     / this code cannot read the topology in full (DEC-061 point 9) / the
+     account it would assign refused, as a bot's account or one GitHub did not
+     confirm as a user's (DEC-079 point 1) / no person is named whose work this
+     is, or, under a credential that names no user's account, the project has
+     a topology (DEC-076 points 3 and 6) / this clone's take of its seat has not
+     cleared every owner summary of the seat yet (DEC-086 point 6) / the account
+     has an idle pull request of its own no bypass passes over, or the audit of
+     `--bypass-idle` could not be posted (DEC-094)
   *  a failed composed move-issue passes its exit code through
 """
 
@@ -92,21 +142,26 @@ from ruamel.yaml import YAML
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
+    accounts,
     axis_labels,
     bootstrap_gate,
     classification_rules,
     composed_move,
     default_branch,
+    idle_gate,
     instance_claims,
     issue_branch,
     issue_position,
     pools,
     session_guard,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
+from _lib.assignees import refusal as assignee_refusal
 from _lib.gh import gh_get_issue, gh_run, load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
+    Identity,
     check_membership,
     resolve_capability_root,
     resolve_invoker_identity,
@@ -158,8 +213,24 @@ def main() -> int:
             "and the work starts unclaimed."
         ),
     )
+    parser.add_argument(
+        wait_gates.START_BYPASS,
+        dest="bypass_waits",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Bypass the start gate, which refuses a Task while its waits hold it back, "
+            "once the project turns the checks of waits on (bypassable-with-audit per "
+            "DEC-014, DEC-085 point 8): the reason is posted on the issue as an audit "
+            "comment before anything is written, and handed to the move."
+        ),
+    )
+    idle_gate.add_arguments(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
+    wrong = idle_gate.argument_error(args)
+    if wrong is not None:
+        parser.error(wrong)
 
     capability_root = resolve_capability_root(args.capability_root)
     if capability_root is None:
@@ -194,20 +265,25 @@ def main() -> int:
     if issue is None:
         return 2
 
-    # Gate: not assigned to someone else.
-    assignees = issue.get("assignees") or []
-    other_assignees = [
-        a.get("login")
-        for a in assignees
-        if isinstance(a, dict) and a.get("login") and a.get("login") != invoker.github_login
-    ]
-    if other_assignees:
+    # Whose work this is: the user's account GitHub answered, or, under a
+    # credential that names no user's account, the person the agent works for.
+    # Without one, start-work refuses (DEC-076 point 3).
+    person = invoker.person
+    if person is None:
         print(
-            f"error: issue #{args.issue_number} is assigned to "
-            f"{', '.join('@' + a for a in other_assignees)}. "
-            f"Use `handoff-issue {args.issue_number}` to take ownership.",
+            f"[refused] start-work #{args.issue_number}: {invoker.no_person()}. "
+            "Nothing was written.",
             file=sys.stderr,
         )
+        return 2
+
+    # Gate: not assigned to someone else, told apart from the person as the
+    # backbone compares accounts; one it cannot tell apart counts as another.
+    assignees = issue.get("assignees") or []
+    logins = [a.get("login") for a in assignees if isinstance(a, dict) and a.get("login")]
+    other_assignees, already_assigned = _others(logins, person)
+    if other_assignees:
+        print(_assigned_refusal(args.issue_number, other_assignees, invoker), file=sys.stderr)
         return 2
 
     title = str(issue.get("title", ""))
@@ -299,7 +375,12 @@ def main() -> int:
     # A seat is confirmed on its state issue before anything is written.
     try:
         clone = instance_claims.this_clone(
-            capability_root, invoker.github_login, config, dry_run=args.dry_run
+            capability_root,
+            invoker.github_login,
+            config,
+            dry_run=args.dry_run,
+            login_cause=invoker.unresolved_cause,
+            credential=instance_claims.credential_of(invoker),
         )
     except instance_claims.Unconfirmed as exc:
         instance_claims.say_unconfirmed("start-work", args.issue_number, exc)
@@ -312,10 +393,67 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    # A seat's take clears the seat's owner summaries, and its clone takes no
+    # work until each clear has landed (DEC-086 point 6, ADR-108 point 5).
+    if clone is not None and clone.summary is not None:
+        pending = instance_claims.clears_pending(capability_root)
+        if pending is not None:
+            print(
+                f"[refused] start-work #{args.issue_number}: {pending} Nothing was written.",
+                file=sys.stderr,
+            )
+            return 2
+    # Under a credential that names no user's account, a clone in a project
+    # with a topology starts no Task: it holds no seat that builds, and a Task
+    # it started would stand In Progress with no claim that counts (DEC-076
+    # point 6).
+    if clone is not None and clone.holders is not None and not invoker.names_user:
+        print(
+            f"[refused] start-work #{args.issue_number}: the project has a topology of "
+            "seats, and a clone under a credential that names no user's account holds no "
+            "seat that builds, so it starts no Task (DEC-076 point 6). Nothing was written.",
+            file=sys.stderr,
+        )
+        return 2
     # The take's own check of the Task's pool: a warning, never a gate (DEC-061 point 5).
-    if clone is not None:
+    if clone is not None and not clone.reads_only:
         for line in pools.check_take(issue, clone, config):
             print(f"[warn] start-work #{args.issue_number}: {line}", file=sys.stderr)
+
+    # The gate on new work (DEC-094 point 1), before anything is written: the author's
+    # own idle pull requests refuse the start, unless a bypass passes them over, whose
+    # audit is posted once the run is confirmed, before the branch is cut.
+    idle = idle_gate.check(capability_root, config, clone=clone, person=person)
+    for note in idle.notes:
+        print(f"[warn] idle: {note}; the gate passes", file=sys.stderr)
+    if idle.refuses and args.bypass_idle is None:
+        again = f"pkit pm start-work {args.issue_number}"
+        print(
+            idle_gate.refusal("start-work", args.issue_number, idle, again=again), file=sys.stderr
+        )
+        return 2
+
+    # The start gate (DEC-085 point 8), before anything is written, so a refusal
+    # leaves no branch or assignee behind: a Task is refused while its waits hold
+    # it back, once the project turns the checks of waits on. A bypass posts its
+    # reason, and is handed to the move, which finds the comment posted.
+    waits_bypass: str | None = None
+    if current == "backlog":
+        start = wait_gates.start_gate(
+            capability_root,
+            config,
+            args.issue_number,
+            verb="start-work",
+            bypass=args.bypass_waits,
+            dry_run=args.dry_run,
+        )
+        if start.refusal is not None:
+            print(f"{start.refusal}\n  Nothing was written.", file=sys.stderr)
+            return 2
+        if start.note is not None:
+            print(start.note, file=sys.stderr if start.bypassed else sys.stdout)
+        if start.bypassed:
+            waits_bypass = args.bypass_waits
 
     # The clash guard (DEC-035 point 6), before anything is written: an issue
     # another instance owns is refused, unless a bypass posts its reason.
@@ -328,7 +466,6 @@ def main() -> int:
             verb="start-work",
             flag="--bypass",
             bypass=args.bypass,
-            invoker=invoker,
             dry_run=args.dry_run,
         )
         instance_claims.say_guard(decision)
@@ -337,18 +474,42 @@ def main() -> int:
         if decision.bypassed:
             owner_bypass = args.bypass
 
+    # The person this run would assign names a person: never a bot's account,
+    # and a bare login only where GitHub answers that it names a user's account
+    # (DEC-079 point 1). Asked before anything is written.
+    assignee = person if not already_assigned else f"{person} (already assigned)"
+    if not already_assigned:
+        refused = assignee_refusal(person, invoker, config)
+        if refused:
+            print(f"error: {refused}", file=sys.stderr)
+            return 2
     print(f"start-work: #{args.issue_number}")
     print(f"  branch:    {branch_name}")
     print(f"  base:      {base}")
-    print(f"  assignee:  {invoker.github_login or '(unknown invoker)'}")
+    print(f"  assignee:  {assignee}")
     if clone is not None and owner_bypass is not None:
         print("  ownership: not claimed, since --bypass starts the work unclaimed")
-    elif clone is not None:
-        print(f"  ownership: {instance_claims.claim_plan(clone)}, where no instance owns it")
+    elif clone is not None and not clone.quiet:
+        # A clone that claims nothing says why in its plan.
+        claims = clone.login is not None and not clone.reads_only
+        where = ", where no instance owns it" if claims else ""
+        print(f"  ownership: {instance_claims.claim_plan(clone)}{where}")
+    for line in idle.passed_lines():
+        print(line)
+    if args.bypass_idle is not None and not idle.refuses:
+        print(
+            f"  idle:      no idle pull request to pass over, so {idle_gate.BYPASS} posts nothing"
+        )
 
     if args.dry_run:
+        if idle.refuses:
+            print(
+                f"  idle:      {idle_gate.BYPASS} would post its audit on #{args.issue_number}, "
+                f"passing over {'; '.join(idle.listed())}"
+            )
+        assigning = "" if already_assigned else " set assignee,"
         print(
-            f"(dry-run: would create branch off {base}, set assignee, and call move-issue --to "
+            f"(dry-run: would create branch off {base},{assigning} and call move-issue --to "
             "in-progress.)"
         )
         return 0
@@ -358,6 +519,25 @@ def main() -> int:
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
             return 0
+
+    # The bypass of the gate on new work posts its audit on the Task, before the
+    # branch is cut (DEC-094 point 2, DEC-014).
+    if idle.refuses and args.bypass_idle is not None:
+        until = idle_gate.post_bypass(
+            capability_root, config, args.issue_number, args.bypass_idle, args.bypass_idle_for, idle
+        )
+        if until is None:
+            print(
+                f"[refused] start-work #{args.issue_number}: the audit comment "
+                f"{idle_gate.BYPASS} posts could not be written, so nothing was done.",
+                file=sys.stderr,
+            )
+            return 2
+        print(
+            f"[warn] idle: {idle_gate.BYPASS} passed over {'; '.join(idle.listed())} until "
+            f"{idle_gate.stamp(until)}. The reason is on #{args.issue_number}.",
+            file=sys.stderr,
+        )
 
     # Create branch (idempotent — git checkout -b on existing branch fails;
     # we check existence first).
@@ -369,14 +549,11 @@ def main() -> int:
     else:
         print(f"  branch {branch_name!r} already in repo; skipping creation")
 
-    # Set assignee. "Written" means this run added it: an invoker who was
+    # Set assignee. "Written" means this run added it: a person who was
     # already assigned is not something this run left behind.
-    already_assigned = any(
-        isinstance(a, dict) and a.get("login") == invoker.github_login for a in assignees
-    )
     assignee_written = False
-    if invoker.github_login and not already_assigned:
-        if _set_assignee(args.issue_number, invoker.github_login, config):
+    if not already_assigned:
+        if _set_assignee(args.issue_number, person, config):
             assignee_written = True
         else:
             print(
@@ -419,6 +596,7 @@ def main() -> int:
         capability_root_arg=args.capability_root,
         allow_foreign_repo=args.allow_foreign_repo,
         **({"bypass_owner": owner_bypass} if owner_bypass else {}),
+        **({"bypass_waits": waits_bypass} if waits_bypass else {}),
     )
     if rc != 0:
         print(
@@ -431,7 +609,7 @@ def main() -> int:
                     args.issue_number,
                     branch_name=branch_name if branch_created else None,
                     base=base,
-                    assignee=invoker.github_login if assignee_written else None,
+                    assignee=person if assignee_written else None,
                 ),
                 nothing_left="This run created no branch and wrote no assignee.",
                 reuses="the branch",
@@ -452,6 +630,40 @@ def _gh_get_issue(issue_number: int, config: dict) -> dict | None:
     (`issue_position.ISSUE_FIELDS`)."""
     fields = f"title,labels,assignees,state,body,milestone,{issue_position.ISSUE_FIELDS}"
     return gh_get_issue(issue_number, config, fields=fields)
+
+
+def _others(logins: list[str], person: str) -> tuple[list[str], bool]:
+    """The assignees ``logins`` that are someone other than ``person``, and
+    whether ``person`` is among them. Each is compared with the person as the
+    backbone compares accounts, in one call (ADR-094 point 3): an assignee from
+    the issue's assignees, a field of users' accounts, against the person as a
+    value pkit holds. Only *one account* is the person; an assignee the
+    comparison cannot tell apart counts as someone else, which refuses."""
+    if not logins:
+        return [], False
+    asked = accounts.ask(
+        pairs=[(accounts.users_field(login), accounts.entry(person)) for login in logins]
+    )
+    answers = zip(logins, asked.pairs, strict=True)
+    others = [login for login, answer in answers if answer != accounts.ONE]
+    return others, len(others) < len(logins)
+
+
+def _assigned_refusal(issue_number: int, others: list[str], invoker: Identity) -> str:
+    """The refusal of an issue assigned to ``others``, accounts other than the
+    person whose work this is, pointing at `handoff-issue` (DEC-026). Under a
+    credential that names no user's account, it names the person the agent
+    works for, against whom it compared (DEC-076 point 4)."""
+    named = ", ".join(f"@{login}" for login in others)
+    against = (
+        ""
+        if invoker.names_user
+        else f", not to @{invoker.person}, the person the agent works for (DEC-076 point 4)"
+    )
+    return (
+        f"error: issue #{issue_number} is assigned to {named}{against}. "
+        f"Use `handoff-issue {issue_number}` to take ownership."
+    )
 
 
 def _claim_lost_message(

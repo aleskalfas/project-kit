@@ -4,12 +4,14 @@ widths come from the width they get and from what their text measures, never fro
 of their own. Each part's form changes where a size leaves it too little room: a navigation
 is a row or a column, a header moves its navigation under its title, and a section stands
 its picture beside its text or under it. A row of links given too little room is reported at
-that size. A section shows the picture file its content names, sections lie in order, and a
-table's text breaks within its cells. A form holds no action, and a field in error and a
-button that cannot be pressed take their colour family. A line's length is capped by a
-shared role with a default, a brand restyles a button through a role of the starter's, and
-a header shows the brand's logo where the brand gives one. A site that draws every part
-draws under both brands from one set of content files.
+that size. A section shows the picture file its content names, sections lie in order, a
+table's text breaks within its cells, and a table with no inset of its own reaches the edges
+of the width it gets. A form holds no action, and a field in error and a button that cannot
+be pressed take their colour family. A line's length is capped by a shared role with a
+default, a brand restyles a button through a role of the starter's, and a header shows the
+brand's logo where the brand gives one. A site that draws every part draws under both brands
+from one set of content files, and each of its pages draws its title, in a type of its own,
+larger than every other text on the page (DEC-068 point 3).
 
 The pieces are the web parts' reference pieces under `tests/fixtures/visual-communication/
 starter/`, and the site of every part under `tests/fixtures/visual-communication/web/`. The
@@ -177,8 +179,9 @@ def test_each_frame_lies_inside_its_page_at_each_size(
 
 # --- widths from the width a part gets ---------------------------------------------------------
 
-#: A number written in a formula: digits that start no name and follow none.
-NUMBER = re.compile(r"(?<![\w.@:-])\d+(?:\.\d+)?")
+#: A number written in a formula: digits that start no name and follow none, other than a
+#: zero alone, which scales a role to no length and so sets no width.
+NUMBER = re.compile(r"(?<![\w.@:-])(?!0(?![\d.]))\d+(?:\.\d+)?")
 #: A role a formula reads, as `@<role>`.
 ROLE = re.compile(r"@[A-Za-z0-9_.-]*[A-Za-z0-9_-]")
 #: What a part measures: a part's width, or one of its edges across.
@@ -233,7 +236,8 @@ def test_no_width_place_or_gap_holds_a_number_of_its_own(name: str) -> None:
     """A width, a place across and a gap read roles and what the part measures, never a
     number written in the file (DEC-022 point 5). A width reads the width the part gets or
     what its text measures, so a role may adjust it, as an inset, or cap it, but never sets
-    the width a part needs in order to fit."""
+    the width a part needs in order to fit. A zero may scale a role to no length, as a
+    table with no inset of its own does, since it sets no width."""
     component = starter.COMPONENTS[name]
     values = component.get("values") or {}
     read_any = 0
@@ -447,6 +451,40 @@ def test_a_tables_text_breaks_within_its_cells_and_one_more_row_makes_it_taller(
         assert after[size]["site/pages[head]"] > page["site/pages[head]"], size
 
 
+def test_a_table_with_no_inset_of_its_own_reaches_the_edges_of_the_width_it_gets(
+    scenes: Mapping[tuple[str, str, str], Mapping[str, Any]],
+) -> None:
+    """With `inset` `own`, the default, a table's head and its rows stand inside its own
+    inset, as a web part's do. With `none`, the head and each row start at the table's left
+    edge, each row reaches its right edge, and the table ends where its last row ends: so on
+    a slide, whose layout keeps the margin, its first column starts on the title's edge."""
+    checked = 0
+    for (name, language, size), scene in scenes.items():
+        if name != "table":
+            continue
+        content = read(starter.PIECES / "table" / f"content.{language}.yaml")
+        drawn = framed(scene)
+        for page, own in (("head", True), ("no-inset", False)):
+            [main] = [each["main"] for each in content["pages"] if each["id"] == page]
+            held = f"site/pages[{page}]/main"
+            table, head = drawn[held], drawn[f"{held}/head"]
+            rows = [drawn[f"{held}/rows[{row['id']}]"] for row in main["rows"]]
+            where = (language, size, page)
+            if own:
+                assert all(part[0] > table[0] + ROUNDING for part in (head, *rows)), where
+                assert all(row[2] < table[2] - ROUNDING for row in rows), where
+                assert table[3] > rows[-1][3] + ROUNDING, where
+            else:
+                assert all(
+                    part[0] == pytest.approx(table[0], abs=ROUNDING) for part in (head, *rows)
+                ), where
+                assert all(row[2] == pytest.approx(table[2], abs=ROUNDING) for row in rows), where
+                assert head[1] == pytest.approx(table[1], abs=ROUNDING), where
+                assert table[3] == pytest.approx(rows[-1][3], abs=ROUNDING), where
+            checked += 1
+    assert checked == len(starter.LANGUAGES) * 3 * 2
+
+
 def test_a_form_holds_labels_fields_and_buttons_and_no_action(
     scenes: Mapping[tuple[str, str, str], Mapping[str, Any]],
 ) -> None:
@@ -601,8 +639,8 @@ def test_a_brand_rounds_its_buttons_through_a_role_with_no_part_changed(
             if str(element.get("id", "")).endswith("]/box") and "/buttons" in element["id"]
         ]
         assert all(box["rx"] != BUTTON_CORNER for box in earlier), key
-    assert starter.files_of(root / "visual/libraries/starter") == starter.files_of(
-        location / "visual/libraries/starter"
+    assert starter.files_of(root / "visual/libraries/standard/parts") == starter.files_of(
+        location / "visual/libraries/standard/parts"
     )
 
 
@@ -649,7 +687,11 @@ def test_a_site_of_every_part_draws_under_both_brands_from_one_set_of_content_fi
 ) -> None:
     """The site places every web part, in its header, its main parts and its footer. Each
     brand draws it at each of its sizes with no finding, from the same content files, and it
-    passes the check with no finding but the brand's fact that it gives no logo."""
+    passes the check with no finding but the brand's fact that it gives no logo, beside the
+    reference pieces' calls for attention on their concepts' signs and on the places the
+    checks of boxes name. Those in the site lie between groups alone (visual-communication
+    DEC-067), such as a narrow header's links beside a page's buttons: its siblings take
+    none."""
     placed = {
         str(element.get("component", "")).removeprefix("starter/")
         for (name, _, _), scene in scenes.items()
@@ -664,7 +706,139 @@ def test_a_site_of_every_part_draws_under_both_brands_from_one_set_of_content_fi
     found = [
         (finding.code, finding.file)
         for finding, level in report.judged
-        if finding.code != "component-experimental"
+        if finding.code not in starter.APART
     ]
     assert [code for code, _ in found] == ["picture-role-unvalued"]
+    assert starter.on_signs(report.judged) == starter.UNSIGNED
+    assert ("fact", "visual/pieces/site/piece.yaml", "media") in starter.unmeasured(report.judged)
+    assert starter.box_levels(report.judged) <= {"attention"}
+    in_the_site = {
+        finding.code
+        for finding, _ in report.judged
+        if finding.code in starter.BOX_LABELS and finding.file == "visual/pieces/site/piece.yaml"
+    }
+    assert in_the_site <= {"near-alignment-between-groups"}
     assert not report.failed()
+
+
+# --- a page's title, apart from every other head -------------------------------------------------
+
+#: The starter's type of a page's title, which its `title` alone sets (DEC-008 point 2).
+TITLE_TYPE = "starter.type.title"
+
+
+def runs(element: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each run of a text element, in its order."""
+    return [run for paragraph in element.get("paragraphs") or [] for run in paragraph]
+
+
+def texts(page: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each text a page draws."""
+    return [element for element in starter.elements(page) if element.get("type") == "text"]
+
+
+def test_a_pages_title_takes_a_type_of_its_own_which_no_other_component_reads() -> None:
+    """The starter gives a page's title a type of its own, which only its `title` reads. Its
+    default is the shared type of a page's title, which a brand released before it owes no
+    value, since it defaults to the heading (DEC-004 point 7, DEC-008 point 2)."""
+    components = starter.COMPONENTS.items()
+    readers = sorted(name for name, component in components if TITLE_TYPE in json.dumps(component))
+    assert readers == ["title"]
+    assert starter.OWN[TITLE_TYPE] == {"type": "typography", "default": "{type.title}"}
+    assert starter.SHARED["type.title"] == {"type": "typography", "default": "{type.heading}"}
+
+
+def test_each_page_of_the_site_draws_its_title_larger_than_every_other_text(
+    under: Path, scenes: Mapping[tuple[str, str, str], Mapping[str, Any]]
+) -> None:
+    """Each page of the site opens with its title, the one text it sets in the starter's type
+    of a page's title. Under each brand, at each size and in each language, the title is
+    larger than every other text the page draws: each section's head, the form's and the
+    table's, the heads of the table's cells, and the site's own title in the header and the
+    head in the footer. So the page's head stands apart from every head of its parts by its
+    size, never by its place alone (visual-communication DEC-068 point 3). The colour scheme
+    and the contrast change colours alone, and in every combination of them, at each size,
+    the type of the title is larger than every other type the site draws."""
+    drawn_in: set[str] = set()
+    checked = 0
+    for (name, language, size), scene in scenes.items():
+        if name != "site":
+            continue
+        for page in pages(scene):
+            found = texts(page)
+            titles = [text for text in found if any(r["style"] == TITLE_TYPE for r in runs(text))]
+            assert [text["id"] for text in titles] == [f"{page['id']}/main/sections[head]/title"]
+            [title] = titles
+            assert {run["style"] for run in runs(title)} == {TITLE_TYPE}
+            smallest = min(float(run["font-size"]) for run in runs(title))
+            for text in found:
+                if text is title:
+                    continue
+                drawn_in |= {str(run["style"]) for run in runs(text)}
+                for run in runs(text):
+                    assert float(run["font-size"]) < smallest, (language, size, text["id"])
+            checked += 1
+    assert checked == 3 * len(starter.LANGUAGES) * 3
+    assert "starter.type.head" in drawn_in
+    values = drawn_piece(under, "site").values()
+    resolved = {path: token["values"] for path, token in values["tokens"].items()}
+    for key in values["keys"]:
+        title = resolved[TITLE_TYPE][key]["fontSize"]
+        for style in sorted(drawn_in):
+            other = resolved[style][key]["fontSize"]
+            assert other["unit"] == title["unit"], (key, style)
+            assert other["value"] < title["value"], (key, style)
+
+
+# --- a page's lead, in the lead type ---------------------------------------------------------
+
+#: The starter's type of the lead under a page's title, which its `title` alone sets
+#: (visual-communication DEC-072 point 3).
+LEAD_TYPE = "starter.type.lead"
+
+
+def test_a_pages_lead_takes_a_type_of_its_own_which_no_other_component_reads() -> None:
+    """The starter gives the lead under a page's title a type of its own, which only its
+    `title` reads. Its default is the shared type of running text read before the body,
+    which a brand released before it owes no value, since it defaults to the body
+    (visual-communication DEC-072 points 1 and 3)."""
+    components = starter.COMPONENTS.items()
+    readers = sorted(name for name, component in components if LEAD_TYPE in json.dumps(component))
+    assert readers == ["title"]
+    assert starter.OWN[LEAD_TYPE] == {"type": "typography", "default": "{type.lead}"}
+    assert starter.SHARED["type.lead"] == {"type": "typography", "default": "{type.body}"}
+
+
+def test_each_page_of_the_site_sets_its_lead_alone_in_the_lead_type(
+    under: Path, scenes: Mapping[tuple[str, str, str], Mapping[str, Any]]
+) -> None:
+    """Each page of the site sets the lead under its title, and no other text, in the
+    starter's type of the lead, at each size and in each language. The neutral brand gives
+    the lead type a size above its body's, so it draws the lead larger than a section's
+    text, set in the body, in every combination. The test brand gives it none, so it sets
+    the lead as the body (`files.md`, *The neutral brand*; visual-communication DEC-072
+    point 3)."""
+    checked = 0
+    for (name, language, size), scene in scenes.items():
+        if name != "site":
+            continue
+        for page in pages(scene):
+            leads = [
+                text for text in texts(page) if any(r["style"] == LEAD_TYPE for r in runs(text))
+            ]
+            assert [text["id"] for text in leads] == [f"{page['id']}/main/sections[head]/lead"], (
+                language,
+                size,
+            )
+            checked += 1
+    assert checked == 3 * len(starter.LANGUAGES) * 3
+    drawn = drawn_piece(under, "site")
+    values = drawn.values()
+    resolved = {path: token["values"] for path, token in values["tokens"].items()}
+    for key in values["keys"]:
+        lead, body = resolved[LEAD_TYPE][key], resolved["type.body"][key]
+        if drawn.piece.data["brand"] == "neutral":
+            assert lead["fontSize"]["unit"] == body["fontSize"]["unit"], key
+            assert lead["fontSize"]["value"] > body["fontSize"]["value"], key
+        else:
+            assert lead == body, key

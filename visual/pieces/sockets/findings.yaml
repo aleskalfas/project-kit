@@ -8,138 +8,210 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: 43c102ba20a3cbe9e72d01f0dca31ab9209defd662d575cccc1f9d213272a022
+  value: cb8a62254c9d53a0f767e159e530ae69993fada52b1919fb66a5df49b332ebd4
   inputs:
     - file: content.cs.yaml
-      sha256: dba4143c6cece44b78b2f02ad0845bfd876313aab71a9a043904434b7e6cbdcb
+      sha256: d2e2f1d687827f9250f895ca6638f1e44a06ab723a1c71ebaf9824d4f6108b51
     - file: content.en.yaml
-      sha256: 328f670af0ffaa39d042e47d6f3b2f5d9b2ed1e97623e962626b70fdcaa39481
+      sha256: b63d71c0552da4e918caba5591ab68a4329696b4d947a405fdc8861f4c23c71f
     - file: piece.yaml
-      sha256: 30fb30da8c34c96378540ca5a4884b443bf9a54e8dd6226cce5b784e54985937
+      sha256: 6a190935339839b6c3b480c8a7e02ec444abb7fe2983fa19da36c213998482c7
     - library: foundations
-      version: 1.0.0
+      version: 1.2.0
       path: components/deck.yaml
-      sha256: ca873f7ffebd71d2d91aae6c98feae0838c17bd0696927ba0753b6e00fe48c1e
+      sha256: cd91efbeba9726101242b550d6e4e3ec143ba92045b80d80db26ecd017db8cb5
     - library: foundations
-      version: 1.0.0
+      version: 1.2.0
       path: components/figure.yaml
-      sha256: 6fe389ad65196cf8d16ee4f09231ae2719608f9487e6418bba6d803eb09dc6a4
+      sha256: 63b950b44b44b55cd699c55124ad69cea4e06709d8047660b2fbc28e5f47ff2a
     - library: foundations
-      version: 1.0.0
+      version: 1.2.0
+      path: components/site.yaml
+      sha256: 84816856beb9ad6ff9b14b4999a9934f379c9fda28a4d6fd6279ebb2e606d12c
+    - library: foundations
+      version: 1.2.0
       path: library.yaml
-      sha256: 5232f7c279e8a693b956b1f7a35e2d2050ef71d1fd95c5722f7784e7c3e1471a
+      sha256: 5cc6876906d13ece00cefc7accaed17dcc5a5fac52dd88b8a71a16f666cf22ca
     - library: foundations
-      version: 1.0.0
+      version: 1.2.0
       path: roles.yaml
-      sha256: 8c5c29cd8d9797a7527fb2979fc830415c14f09bfa9ed47f96bceeb6d609d92a
+      sha256: cc33840c1b3f8e22d6876f5ba6b528f56d64aed8216ad370569d80c60f4bee68
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: fonts/LICENSE-Source-Code-Pro.txt
       sha256: 1036668c56392d012c81aa1c84cd8aacea3e767c52190f789d14857b3d0a5765
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: fonts/LICENSE-Source-Sans-Pro.txt
       sha256: 653aaf9819e33cf1e2b3523c5d4d6c3dae925d770cb4563030f96655321ca2e9
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: fonts/SourceCodePro-Regular.ttf
       sha256: f144137f557805c7327fc4b14d1d730f6e1822e0124170251ff1bcd723a693f1
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: fonts/SourceSansPro-Regular.otf
       sha256: 6b096b47206d8f78a2c49af2f2ae46b35d93b0e3cf105a9febef59144aa2eae2
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: fonts/SourceSansPro-Semibold.otf
       sha256: ee3ba5c88400b22b880d85202ce82143dc5e19861bf7880b7f4c32d4263e96d5
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: library.yaml
-      sha256: ad60b9ab10c1f568c1344041461a62efc635ddd4b36081d67f02cf3aab3e793e
+      sha256: f5d31a7f46e55253df6eb265f99a4ef71349196fa63df5f11308f643829c60c6
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: neutral.resolver.json
-      sha256: 9ec655e88f85b6ece8593816112656266c41bb9e74699981d04944bbb5e8b915
+      sha256: c525ca751d872eada9edd46e2ffee1788deeb7e00128ffc9e4cc9528e03e1cce
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: tokens/base.tokens.json
-      sha256: 5ea3f8571dfb8050b947079651d1530843a412a7861b2a4fa1e6cfba4f5f2798
+      sha256: 9815aa3f3b2f36b6894e71efbbdeb01525209d058659ea6b862d9c820c80d470
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: tokens/dark.tokens.json
-      sha256: 288184af74169ab9fc00dc25c1b61ecdbc01c5a3b7029a2fccff180c89e45996
+      sha256: f7f8159c3aa612a3ccefab4dc1c8fcb226a3ce25f6e21d59d190805edefa3601
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: tokens/high-contrast.tokens.json
-      sha256: babc4ab4183caa0266b9811c1a69583d70f15f25ddd0c2d1bfbb894f52983799
+      sha256: 796c538b649a5b0dbfbc90a177a1422c8dc03fc379cbac7cd5b4cb38a15b014d
     - library: neutral
-      version: 1.0.0
+      version: 1.1.0
       path: tokens/palette.tokens.json
-      sha256: 1c7c09942b89937709875c44cfc3b088706bfb69817843a8149b7492d921b782
-    - library: pkit
+      sha256: 1ba2d4fbdc3807df10d8c5a3beae7bc7783c4b48272eeb4fb26cf6e6f421b65e
+    - library: neutral
+      version: 1.1.0
+      path: tokens/phone.tokens.json
+      sha256: e8128d0bbef32a175171e747b11edd966bd6517bf587828467b394fd7fafb455
+    - library: neutral
+      version: 1.1.0
+      path: tokens/projector.tokens.json
+      sha256: 7116e6692fc990db4b0ab46b02b2559ea28ba812db9efedd5bea59d6dd9debe2
+    - library: neutral
+      version: 1.1.0
+      path: tokens/tablet.tokens.json
+      sha256: b364b75494770b5bf79728f4226ccad1f57c8e37306daba4336ed1726a2e5c99
+    - library: pkit-notation
       version: 1.0.0
       path: library.yaml
-      sha256: 35fa0fd64c692720c8fa2e3e597fd59c0af3d28c1691e0444209195ce2b292f6
-    - library: pkit
+      sha256: e08282af3b2568f36ce9050649e348783a994c6737ea7dcd07a94cbd7ccf60f0
+    - library: pkit-notation
       version: 1.0.0
       path: notation.yaml
-      sha256: 84054c2eb8aede31b8a5d6ec6111d5d55be24fe4e5082f41beb54d3353f331fb
+      sha256: c4dc6bc74a7fedef6c6afdc4775842a543677d111c21d576e7ecc37415044aff
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
       path: README.md
-      sha256: dee9e1d5c6c0017471f1263225823cdfa7268a00c15ea46f2323bc44bdb827bf
+      sha256: d7a5f368b82d425de9393cd7c722b239b4bbbb2aaa474f9c7879bc5cafb95547
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
       path: components/aside.yaml
-      sha256: d146fb3313ebe69b310a7110430086d77c3a1730dc629ddd1b9af06a4d7ab36a
+      sha256: 9afac3ed065da2f3a20ecc6d88cec592e460555712a62503102344c9a6743339
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/button.yaml
+      sha256: b0ca039fcda87ce1b7bc6e5f475aa192d5c02ebd9adb7dd50461a6c6f1aef8fd
+    - library: starter
+      version: 1.1.0
       path: components/card.yaml
-      sha256: e619126a1660995bdcfc982cb297ce02bd02267150e763bbec3b0348fccd1257
+      sha256: 5e6ebf5aaa8762d7a0de4eb4eda333d005a451d2f7c11ea38cfefaa16830a9b9
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/cell.yaml
+      sha256: 54b5836023e1c4ab9eb8c4da54af4d0fbb14a167a0ae29465fc4bd660b22a824
+    - library: starter
+      version: 1.1.0
       path: components/code.yaml
-      sha256: 3e6a2f4ec3b80615bf9a2c9e4741590f4cca03806e70a289ad36eede5c2e0091
+      sha256: e0ac757ab6d7ef35ebc0c0c523cf9fc260eb09c66e6a97224ecaba90ad6d973a
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
       path: components/connector.yaml
-      sha256: 5cd6d3368c7567cac75db10977411e9cda9a6527afb743fbb1d8d105b8af094f
+      sha256: a439aaf28f8c816cf8a3cac38b7a6c77e68cce2472aa4876900c073843c531da
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/field.yaml
+      sha256: f8f793968a2ad26dac7ef1001bcb712a55a5756a953dc5e19435b83207c0ec47
+    - library: starter
+      version: 1.1.0
+      path: components/form.yaml
+      sha256: 1527833e38694cc6c0ba70ab022c045432996561bbdc05689bffe90803177027
+    - library: starter
+      version: 1.1.0
       path: components/group.yaml
-      sha256: 143f41db915237bf1043b67b1b4ea6bb6f6ad9520f0b7b4c2e5beccc099af04d
+      sha256: fb69bbb14c6c4f102a4a476d379e4fae332d4ac5dda478e4f895aa608064a736
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
       path: components/groups.yaml
-      sha256: 37debaaaaf13cdcbc1f298bbdd4062adf92f586c6a996a0397d6be96da99aa36
+      sha256: 185c57fd4a23c0c0ecf0cf003d8ce541682b47753a7e568d68cb2b857c536ca0
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/header.yaml
+      sha256: 52d3e5738ee391eb095cd483168c6c4b21cca4259c7feb1939462a80c7acf085
+    - library: starter
+      version: 1.1.0
       path: components/layers.yaml
-      sha256: 0473b6d1ae11ee5d5f7f6bbe39d717f72e6514b2f51cbf9ea8192c6a340be730
+      sha256: 0aaff4cff00034209d5c414409e251ac0cf2726959459cbc8ac634368765414b
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/legend.yaml
+      sha256: 04a839254a5548115b1a7ee69f3184b7c4e434ffe7650c5584ddcc26f1c6307d
+    - library: starter
+      version: 1.1.0
+      path: components/level.yaml
+      sha256: d37170a88b1a29821b426b6bd54b8accc6f7f90f2d721d35a89cb234a4dab20e
+    - library: starter
+      version: 1.1.0
+      path: components/link.yaml
+      sha256: bb5a52162987ea7af9ae4ffbdd1dd0a2900bbe753e4fbb3aefd2d63c95998e79
+    - library: starter
+      version: 1.1.0
       path: components/list.yaml
       sha256: edde107e8f1600bdea6dccab77ec2e0e20f4da1e746441319b2fd46c3cdb91f7
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/navigation.yaml
+      sha256: a4631213b1569855d284b2e8e9628754530139f3cebd961cf3cd068c56dea454
+    - library: starter
+      version: 1.1.0
       path: components/network.yaml
       sha256: 574d764434208251df9d59f6a0bb1215722603debb0c7f21c222ab4ba0db47f0
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
       path: components/panels.yaml
       sha256: e69eacf30582338572ac3329e1c9bf433f479960982f85380a8821e5ebc6e35a
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/row.yaml
+      sha256: 5a6256d45d86913f296f325c260de04adff1f75af4a37f30c8b4b41281a857ef
+    - library: starter
+      version: 1.1.0
+      path: components/section.yaml
+      sha256: 653d0f6cadf02fb120175f22c8bcd5a94e8e57d08740f17855870ddb5feee1dc
+    - library: starter
+      version: 1.1.0
+      path: components/sections.yaml
+      sha256: e170684f6819f0ea993065a127ca9784274ae51dac764d7efa8d48301acb4ea1
+    - library: starter
+      version: 1.1.0
+      path: components/table.yaml
+      sha256: dca1cef275ae4826bec65697c9707bdd885a3ff685691e9c4f3fe0dc83045d5a
+    - library: starter
+      version: 1.1.0
       path: components/tag.yaml
-      sha256: adc7ad1f9f74417fcd37f77fea07dfb9534414490847981588ab203143f764d3
+      sha256: 869eebf4dd39a3cdda0523d2d21d801a0885d6b3810c50f40bad20ff7f73bf3f
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
+      path: components/title.yaml
+      sha256: 4b56795e784c59ce8b8ffc8722324ad733e1a954e171aeb6ca5ebd1b04dc672c
+    - library: starter
+      version: 1.1.0
       path: library.yaml
-      sha256: f95417dd798f27428bc27f91dab7effeecf598e7f8b42b9b9748d6d4628efe90
+      sha256: f0199e2c8f8f78046a1f9a46cb95be0588555afc42ff3b3fe5e17b1da29364f7
     - library: starter
-      version: 1.0.0
+      version: 1.1.0
       path: roles.yaml
-      sha256: 79b92318a8086e32ea86f9eea75a246b9283357324492d2cd7a89f6ff9c6c4a0
+      sha256: c8166929a7b094b1db6e86396b63981b8ac73a6651cbb7f81a11bef2b2f54a4a
 findings:
   - code: component-experimental
     level: fact
@@ -151,6 +223,27 @@ findings:
     message: 'the piece uses `starter/network`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: figure/body
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `figure/body/left` and `figure/body/right`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `figure/body/left[living-docs]/sign` and `figure/body/right[slots]/groups[project-management]/items[doc-check]/box`, their tops 1.6 px apart; `figure/body/left[living-docs]/tag/box` and `figure/body/right[slots]/groups[project-management]/items[doc-check]/box`, their middles 2.4 px apart; `figure/body/left[living-docs]/tag/label` and `figure/body/right[slots]/groups[project-management]/items[doc-check]/box`, their middles 2.4 px apart"
+    file: piece.yaml
+    where: figure/body/left
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `figure/body/left` and `figure/body/right`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `figure/body/left[living-docs]/text` and `figure/body/right[slots]/groups[project-management]/items[doc-check]/box`, their bottoms 3.2 px apart; `figure/body/left[software-analysis]/box` and `figure/body/right[slots]/groups[project-management]/items[fixers]/tag/box`, their tops 3.2 px apart; `figure/body/left[software-analysis]/sign` and `figure/body/right[slots]/groups[project-management]/items[fixers]/box`, their middles 3.2 px apart; `figure/body/left[software-analysis]/head` and `figure/body/right[slots]/groups[project-management]/items[fixers]/box`, their middles 3.2 px apart"
+    file: piece.yaml
+    where: figure/body/left
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `figure/body/left` and `figure/body/right`, parts of different groups nearly line up down, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `figure/body/left[software-analysis]/tag/box` and `figure/body/right[slots]/groups[project-management]/items[fixers]/box`, their bottoms 3.2 px apart"
+    file: piece.yaml
+    where: figure/body/left
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `starter/card`, which is experimental: its library may still change it in any release'
@@ -171,8 +264,20 @@ findings:
     message: 'the piece uses `starter/group`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: figure/body/right[slots]/groups[project-management]
+  - code: near-alignment-between-groups
+    level: attention
+    message: "at `figure/body/right[slots]/groups[project-management]/items[doc-check]` and `figure/body/right[slots]/groups[project-management]/items[use-cases]`, parts of different groups nearly line up across, by more than a pixel of rounding and less than the brand's smallest step of space, `space.1`, 4 px: `figure/body/right[slots]/groups[project-management]/items[doc-check]/tag/box` and `figure/body/right[slots]/groups[project-management]/items[use-cases]/tag/label`, their centres 1.82 px apart; `figure/body/right[slots]/groups[project-management]/items[doc-check]/tag/label` and `figure/body/right[slots]/groups[project-management]/items[use-cases]/tag/box`, their centres 1.82 px apart"
+    file: piece.yaml
+    where: figure/body/right[slots]/groups[project-management]/items[doc-check]
+    fix: where it is a fault, put the parts on one line, or a step of space apart, where its fix belongs; where it is meant, leave it
+    who: the reviewer, `graphic-design-reviewer`, who judges on the image whether the place is a fault or is meant
   - code: component-experimental
     level: fact
     message: 'the piece uses `starter/connector`, which is experimental: its library may still change it in any release'
     file: piece.yaml
     where: figure/body/ties[docs-doc-check]
+  - code: text-size-unmeasured
+    level: fact
+    message: the piece names no medium it is shown in under `media`, so no text's size was measured, in any language or at any size
+    file: piece.yaml
+    where: media
