@@ -48,7 +48,7 @@ The person who will use it stated these expectations, accepted on 2026-12-05. A 
 ### What this map rests on, and what that blocks
 
 - **lean-business is not on main yet.** It exists on the branch of its pull request (#3810, Task #3426), with its records accepted there. Any record this note produces rests on lean-business's records, so it lands no earlier than #3426 (core rule 2).
-- **The seam from lean-business is undecided.** The hand-off (#3806) is open. It asks for a record that decides what a downstream document cites, when the hand-off happens (at shortlisting or at planning a cycle), and what the downstream side reads. Nothing below may rest on a form of it until that record is accepted; where this map says "the variant handed over", it means whatever #3806 decides.
+- **The seam from lean-business is decided** by lean-business DEC-007, accepted on the branch of #3810: the person hands a variant over as a numbered, versioned specification exported into a folder, whose `.json` file is its only contract with a reader, and neither side names the other. Where this map says "the variant handed over", it means that specification. It rests on lean-business's records, so it lands no earlier than #3810.
 
 ### What lean-business already claims
 
@@ -161,8 +161,8 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
 
 ### The seams, both ways
 
-- **lean-business to the product's route:** the variant handed over, in the form #3806 decides.
-- **lean-business to B:** the intended experience overlaps the canvas's value proposition, so #3806's record should name what B reads from the variant handed over, not only what a route reads.
+- **lean-business to the product's route:** the variant handed over, as lean-business DEC-007 decides.
+- **lean-business to B:** the intended experience overlaps the canvas's value proposition. B reads the specification's `.json` file: who the variant is for, its value proposition, and the assumptions still unproven, which a design must still bear out (DEC-007 point 5).
 - **The route to lean-business:** a step that tests the business model is a lean-business experiment, declared there; the route reads its result through `pkit lean status --json` and writes nothing of lean-business's.
 - **The route to the work tracker:** a step's work becomes issues, sliced by batch planning.
 - **B to evidence:** each principle cites evidence records in evidence's own form; B requires evidence, as lean-business does (DEC-006 point 3).
@@ -181,6 +181,40 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
 
 **E3. Checks hold within one repository.** Accept it as a design constraint, not a gap to be closed later; lifting it means superseding COR-050's no-network rule for resolvers or its rule that a synced tree is never a place.
 
+## B's method and its sources
+
+**The person chose on 2026-12-05:**
+- ***Vision in Design* (ViP),** Paul Hekkert and Matthijs van Dijk (BIS Publishers, 2011; 2nd edition 2014), as B's main source, the way *Running Lean* is lean-business's. It is field-neutral, built for products, services and interactions alike. It gives B:
+  - principles as a kind of fact of their own, stable patterns in how people behave, kept apart from trends and passing states;
+  - the intended experience stated before any product idea, then the interaction, then the product's qualities;
+  - every design choice explainable from that vision;
+  - taking an existing product apart to see why it works, and borrowing an interaction by analogy from another situation.
+- ***Lean UX*,** Jeff Gothelf and Josh Seiden, for testing a design with people: each design choice as a hypothesis with how it will be known, to which B adds a "because" naming the principle, so a test checks the reason as well as the result.
+- ***Lean Customer Development*,** Cindy Alvarez, for interviewing people without leading them.
+
+**What B adds, since ViP lacks it:**
+1. **Testing with people.** ViP lets people judge only the final proposal, and is sceptical of what they say, since they reason from what exists today. B's design checks come from Lean UX, with the "because".
+2. **Sources.** In ViP a fact may simply be true for the designer. B's principles cite research, as lean-business's research cites evidence.
+3. **A trace from each design choice to its principles.** ViP traces a choice to the vision only.
+4. **An argument for carrying a principle over:** a principle names its setting, the mechanism by which it works and the outcome, the form of realist evaluation (Pawson and Tilley, 1997) and of design propositions (Denyer, Tranfield and van Aken, 2008). It carries into a new setting where its mechanism still holds there.
+5. **Principles kept across products.** ViP builds each project's context afresh.
+
+**The order differs.** ViP derives the intended experience from a researched picture of the future context, and warns against starting from a fixed idea. The person starts from the experience. So B treats a stated experience as a hypothesis, and checks it against the researched context.
+
+**The books' wording and examples stay out of B,** as *Running Lean*'s stay out of lean-business: B states the method in its own words.
+
+## What each trial release is checked against
+
+The person's product tries B from a release candidate (E1). Each candidate is checked against these, not against an author's word:
+1. **General.** B's records and commands speak of a product and its people, never of software or one field. The habit app and a physical product walk through it alike.
+2. **In from lean-business.** B reads a variant handed over (DEC-007): who it is for, its value proposition and its unproven assumptions.
+3. **Out to visual-communication.** B hands a design over in a form a designer turns into a brief, each reason naming its principle.
+4. **Out to software-engineering.** The same hand-off becomes Features and Tasks through project-management, since that is how software-engineering takes work. To be checked when the hand-off is designed.
+5. **Principles.** Each cites its sources, names its setting, mechanism and outcome, and the design choices that rest on it.
+6. **Testing.** A design check states its hypothesis and its "because" before it runs, and its outcome strengthens or weakens the principle.
+7. **Carrying over.** A principle moved to another product carries the argument that its mechanism holds there.
+8. **Its shape.** Where a trial shows B should be two capabilities, such as the method and the knowledge it keeps, that is a finding of the trial, not a failure.
+
 ## Records it would need
 
 - **B, as capability decisions:**
@@ -190,7 +224,7 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
   - the point that accepts researchers;
   - the dependency on evidence, required as in lean-business DEC-006 point 3.
 - **visual-communication, by its own record:** a role and a point that accepts principles, or the brief as an anchored artefact.
-- **lean-business:** #3806's hand-off record, naming B as a reader of the variant handed over; the stage gates and the rollout plan each by their own record later (DEC-001 point 2).
+- **lean-business:** none for the seam, which DEC-007 decides without naming a reader; the stage gates and the rollout plan each by their own record later (DEC-001 point 2).
 - **evidence:** only if way (b) of scoping evidence is chosen.
 - **Core:** none on the leaning as it stands; a COR-031 graduation record only if E1(b) is chosen and B later moves; a COR-050 supersession only if E3 is overturned.
 - **Architecture records of project-kit:** none; nothing here changes how the backbone is built.
@@ -200,7 +234,7 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
 1. **B first, thin, as a capability of its own, if the person accepts E1,** and in which of E1's two ways. It ships the intended experience, the principle, design checks, its own research save and a guide through the chain, and starts on the person's first product.
 2. **No shipped A now.** The first product runs its own route: a playbook in a small capability the project owns, issues by batch planning, a project skill as the guide. A is extracted after two or three products.
 3. **lean-business grows its stage gates and rollout plan** when the first product reaches them, by its own records.
-4. **Every record here lands after lean-business (#3426), and the seam waits on the hand-off record (#3806).**
+4. **Every record here lands after lean-business (#3426, with its hand-off, DEC-007).**
 5. **C, putting a product live and running it,** waits until a product nears it.
 
 ## Open questions
