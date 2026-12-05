@@ -88,6 +88,7 @@ from _lib import (
     fingerprint,
     full_read,
     libraries,
+    library_folder,
     location,
     places,
     records,
@@ -423,7 +424,7 @@ def _release_shipped(root: Path, name: str) -> int:
         raise ReleaseRefused(str(exc)) from exc
     with _scratch(root) as work:
         held, shown = _work_location(root, work, every, planned)
-        report = checks.check(work)
+        report = checks.check(work, ships=library_folder.shipped_places(folder))
         _judge(held, label, report.judged, "checked on released bases", shown)
         read = _read_in_full(held, name, built.version, shown)
         on = f" on {', '.join(bases)}" if bases else ""

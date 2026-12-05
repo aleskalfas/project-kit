@@ -1747,13 +1747,20 @@ def test_a_library_that_is_no_notation_or_holds_none_fails_once_where_it_lies(
     write(unparsed / NOTATION / "notation.yaml", "concepts: [\n")
 
     assert failing(checks.check(kind)) == [
+        # The library folder's layout holds its kind to its kind word, apart from the pieces.
+        (
+            "library-kind",
+            f"{NOTATION}/library.yaml#kind",
+            "`test-notation/notation` (`test-notation`) 1.0.0 declares the kind `components`, "
+            "and its kind word `notation` holds a library of the kind `notation`",
+        ),
         (
             "notation-kind",
             f"{NOTATION}/library.yaml#kind",
             "`test-notation@1.0.0` (at `test-notation/notation`) is not a notation (`kind: "
             "components`), yet a piece names it "
             "under `notations`",
-        )
+        ),
     ]
     assert failing(checks.check(absent)) == [
         (

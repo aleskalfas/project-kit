@@ -14,7 +14,9 @@ and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
   (`grant_findings`, DEC-030 point 5);
-- the library folder and its list (`libraries.Held.findings`), and each copy of a library
+- the library folder and its list (`libraries.Held.findings`), the folder against the
+  layout by owner and kind and what a run of the migration left there
+  (`library_folder.findings`, DEC-084 points 1 to 4, 6 and 7), and each copy of a library
   the capability ships against what the installed capability ships under its number
   (`copies.compare`, DEC-013 point 6);
 - each reference a piece's files give, by a library's name or its place: a place that holds
@@ -185,6 +187,7 @@ from _lib import (
     keys,
     layout,
     letters,
+    library_folder,
     location,
     names,
     outlines,
@@ -369,10 +372,18 @@ def deadline_from(environ: Mapping[str, str]) -> float | None:
 # --- the check ----------------------------------------------------------------------------------
 
 
-def check(root: Path, *, only: str | None = None, deadline: float | None = None) -> Report:
+def check(
+    root: Path,
+    *,
+    only: str | None = None,
+    deadline: float | None = None,
+    ships: Mapping[str, places.Place] | None = None,
+) -> Report:
     """The check of the project at `root`: every piece, or the piece `only`. The
     configuration is judged in every run, and the designer's grant in every run without a
-    piece named."""
+    piece named. `ships` gives the place of each library the capability ships, by name, which
+    `standard` alone holds: the installed capability's unless given, as a release gives the
+    capability it releases from (`library_folder.shipped_places`)."""
     found: list[Finding] = []
     config = _config_findings(root) + (grant_findings(root) if only is None else [])
     try:
@@ -387,7 +398,7 @@ def check(root: Path, *, only: str | None = None, deadline: float | None = None)
             f"No visual work: {CONFIG} records no location, and `{location.DEFAULT}/` holds none."
         ]
         return Report(summary, _plain(config))
-    run = _Run(root, where.path, deadline)
+    run = _Run(root, where.path, deadline, ships)
     try:
         run.all(only)
     except location.GitFailed as exc:
@@ -557,10 +568,17 @@ class Reading:
 class _Run:
     """One run of the check over a location."""
 
-    def __init__(self, root: Path, location_path: str, deadline: float | None) -> None:
+    def __init__(
+        self,
+        root: Path,
+        location_path: str,
+        deadline: float | None,
+        ships: Mapping[str, places.Place] | None = None,
+    ) -> None:
         self.root = root
         self.location = location_path
         self.deadline = deadline
+        self.ships = ships
         self.found: list[Finding] = []
         self.held = Held(root, location_path)
         self.pieces: list[str] = []
@@ -606,6 +624,8 @@ class _Run:
         if only is None:
             self._bindings(files)
             for finding in self.held.findings(self.compared.restored):
+                self._once(finding)
+            for finding in library_folder.findings(self.held, self.ships):
                 self._once(finding)
             self.found.extend(self.compared.findings)
             self._alone_pass()
