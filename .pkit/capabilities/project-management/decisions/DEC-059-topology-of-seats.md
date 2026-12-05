@@ -77,7 +77,7 @@ A clone under a credential that names no user's account takes no seat that build
 
 ### 7. Work reaches agents through one shared pool
 
-By default, a worker takes the next ready Task from one pool that every seat shares, the highest in priority first ([project-management:DEC-012-classification-axes]). The owner keeps two agents off one Task ([project-management:DEC-035-instance-ownership] point 6). A worker with an idle pull request takes no Task until it deals with it or the person bypasses the gate (refinement per [project-management:DEC-094-idle-changes-gate-new-work]). A ready Task is one of two kinds:
+By default, a worker takes the next ready Task from one pool that every seat shares, the highest in priority first ([project-management:DEC-012-classification-axes]). The owner keeps two agents off one Task ([project-management:DEC-035-instance-ownership] point 6). A worker with an idle pull request takes no Task until it deals with it or the person bypasses the gate (refinement per [project-management:DEC-094-idle-changes-gate-new-work]). The pool withholds from a worker a Task that carries a discipline, which is built where the person is at hand (refinement per [project-management:DEC-095-builder-by-discipline] point 3). A ready Task is one of two kinds:
 
 - an open Task in Backlog, with no owner, that declares its waits and has none open, its ancestors' among them, and whose waits could be read in full ([project-management:DEC-085-issue-waits]). Until a project turns on DEC-085's checks, the Task is instead one whose `## Dependencies` section names no open issue
 - a Task In Progress whose claim no longer counts, since it lapsed or its seat was released (point 9). The worker takes it over and goes on from its branch ([project-management:DEC-035-instance-ownership] point 4).
@@ -94,7 +94,7 @@ How the pool is filled:
 A seat's scope is an optional filter on that seat's own pool, and reserves nothing for it:
 
 - **What a scope names:** workstreams ([project-management:DEC-045-named-per-user-instances] point 3), Task types from the type axis such as `test` or `docs` ([project-management:DEC-012-classification-axes]), or both. A Task falls in the scope where it matches each part the scope names. A type, like a workstream, is referenced and never rebound.
-- **What waits:** a discipline the type axis does not carry, such as design, waits for a record that decides how a Task carries it.
+- **What waits:** a scope that names a discipline the type axis does not carry, such as design. A Task carries its discipline on an axis of its own (refinement per [project-management:DEC-095-builder-by-discipline] point 1).
 - **Who may take a Task:** every seat that builds and has no scope, and every seat whose scope the Task falls in. A workstream that no seat may take is warned of and never blocked ([project-management:DEC-045-named-per-user-instances] point 4). Several seats that may take one workstream are the shared pool, and draw no warning.
 - **The expected owner** of a Task is the seat that alone may take it. The guard warns when another instance takes it ([project-management:DEC-045-named-per-user-instances] point 5).
 

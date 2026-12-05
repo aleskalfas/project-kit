@@ -91,7 +91,7 @@ What an issue waits on is recorded in one of two forms: the tracker's own blocke
 
 ### 5. Readiness is reckoned once
 
-In a project with a topology, which Tasks are ready in sequence is the shared pool's answer ([DEC-059] point 7), and the capability reckons readiness only through the pool. Where the topology declares pools of workers, that answer routes through each seat's pools ([project-management:DEC-061-pools-of-workers]). In a project with no topology, whoever hands out the work reads each issue's dependencies the same way, as the manual discipline does. Readiness reckons nothing from the code a Task touches, and a clash over code is caught before a review runs and before a merge (refinement per DEC-090).
+In a project with a topology, which Tasks are ready in sequence is the shared pool's answer ([DEC-059] point 7), and the capability reckons readiness only through the pool. Where the topology declares pools of workers, that answer routes through each seat's pools ([project-management:DEC-061-pools-of-workers]). The pool withholds from a worker a Task that carries a discipline, which is built where the person is at hand (refinement per [project-management:DEC-095-builder-by-discipline] point 3). In a project with no topology, whoever hands out the work reads each issue's dependencies the same way, as the manual discipline does. Readiness reckons nothing from the code a Task touches, and a clash over code is caught before a review runs and before a merge (refinement per DEC-090).
 
 ### 6. Lane lifecycle — leaner than DEC-018
 

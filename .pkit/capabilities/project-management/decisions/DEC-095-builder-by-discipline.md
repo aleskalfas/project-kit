@@ -1,7 +1,7 @@
 ---
 id: DEC-095
 title: A Task's discipline chooses its producer, and a Task with a discipline is built where the person is at hand
-status: proposed
+status: accepted
 date: 2026-12-05
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
