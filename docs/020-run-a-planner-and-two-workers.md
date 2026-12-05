@@ -26,6 +26,7 @@ pkit:
         - "project-management:DEC-058"
         - "project-management:DEC-059"
         - "project-management:DEC-090"
+        - "project-management:DEC-093"
       artefact:
         - .pkit/capabilities/project-management/README.md#adopter-setup
         - .pkit/capabilities/project-management/README.md#2-author-the-project-side-config
@@ -381,19 +382,24 @@ Once #10 landed, worker-1's next session merged `main` into #11, kept both sides
 
 ## 8. Land each pull request
 
-Land each pull request from the clone of the worker that built it, where its branch and its claim are. From another clone, the merge refuses another seat's Task. The recorded run tried it from the planner's clone:
+Land each pull request from any clone, such as the planner's. Whose Task it is decides no step of the landing, since your authorisation decides the merge (project-management DEC-093 point 1).
 
-```text
-[refused] done-work #6: #6 is owned by seat worker-1, instance 2, and this clone is seat planner, instance 1. The clash guard refuses an ordinary command on another instance's issue (DEC-035 point 6). Leave it to its owner, or pass --bypass-owner "<reason>" to act anyway: the reason is posted on the issue as an audit comment.
-```
-
-In a project whose pull requests run checks, `land-work` reviews and merges in one command. Run it without `--yes` first. Its `ready:` line names the head, and the command that merges it ([the reference, "Landing a pull request in one command"](../.pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)):
+`land-work` reviews and merges in one command. Run it without `--yes` first. Its `ready:` line names the head, and the command that merges it ([the reference, "Landing a pull request in one command"](../.pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)):
 
 ```sh
 pkit pm land-work 6
 ```
 
-The recorded run's project runs no checks on pull requests. There, `land-work` waited 30 minutes for a check nobody reports, and stopped. With `--no-wait`, it stops at once. So review and merge in two commands instead, each giving the Task's number:
+- **A clone with no branch for the Task,** such as the planner's, stops first. It names the open pull request, and the `git fetch` that makes its branch here with no checkout. Run that fetch, then `land-work` again.
+- **A project whose pull requests run no checks** says so with `pull_request_checks: false` in project-management's configuration. `land-work` then finds no workflow that runs on the pull request, no check the base requires and none reported. It goes on to the review without waiting.
+
+The recorded run came before landing from any clone, and before the declaration. From the planner's clone, the merge refused another seat's Task:
+
+```text
+[refused] done-work #6: #6 is owned by seat worker-1, instance 2, and this clone is seat planner, instance 1. The clash guard refuses an ordinary command on another instance's issue (DEC-035 point 6). Leave it to its owner, or pass --bypass-owner "<reason>" to act anyway: the reason is posted on the issue as an audit comment.
+```
+
+Its project runs no checks on pull requests, and declared nothing. So `land-work` waited 30 minutes for a check nobody reports, and stopped. The run then reviewed and merged in two commands, each giving the Task's number:
 
 ```sh
 pkit pm review-pr 6

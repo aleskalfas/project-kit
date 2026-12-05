@@ -141,7 +141,10 @@ reason its own guard was bypassed with, and the comment is posted once. In a
 project with a topology, a claim whose clone no longer holds its seat is no
 claim, and one that cannot be judged refuses (DEC-059 point 9). Before the
 guard, a clone that took a seat confirms it on the seat's state issue, and the
-move refuses where it cannot (DEC-059 point 6).
+move refuses where it cannot (DEC-059 point 6). A move `done-work` makes to land a
+PR, after its merge or, under `land-work`, before it, names the PR with
+`--for-merge` and is outside the guard, since the person's authorisation decides
+the merge ([project-management:DEC-093-landing-anywhere-without-ci] point 1).
 
 Self-contained via PEP 723; runs via
   uv run --script .pkit/capabilities/project-management/scripts/move-issue.py 42 --to in-progress
@@ -383,6 +386,18 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--for-merge",
+        type=int,
+        default=None,
+        metavar="PR",
+        help=(
+            "With --to review or --to done only: the move done-work makes to land PR, "
+            "after its merge, or before it under land-work. Such a move is outside the "
+            "clash guard, since the person's authorisation decides the merge "
+            "(project-management DEC-093 point 1). done-work passes it."
+        ),
+    )
+    parser.add_argument(
         "--no-cascade",
         action="store_true",
         help="Skip the forward cascade on the issue's ancestors.",
@@ -412,6 +427,12 @@ def main() -> int:
     if args.merged_pr is not None and args.to != "done":
         print(
             f"error: --merged-pr applies to --to done only (got --to {args.to}).",
+            file=sys.stderr,
+        )
+        return 2
+    if args.for_merge is not None and args.to not in ("review", "done"):
+        print(
+            f"error: --for-merge applies to --to review and --to done only (got --to {args.to}).",
             file=sys.stderr,
         )
         return 2
@@ -604,7 +625,9 @@ def main() -> int:
         if refused is not None:
             return refused
 
-    if clone is not None:
+    # A move done-work makes to land a PR is outside the guard: the person's
+    # authorisation decides the merge (DEC-093 point 1).
+    if clone is not None and args.for_merge is None:
         decision = instance_claims.guard(
             args.issue_number,
             clone,
