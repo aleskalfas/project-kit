@@ -15,7 +15,7 @@ One script of project-kit's own does three things:
 
 The pages stay hand-written. They hold what the code cannot: what each command reads, writes and refuses, its exit codes, the rules it keeps, examples and concepts. Each command's section links its usage entry.
 
-Three things are not decided here: the capabilities' commands, how the command reference splits into topic pages, and the form of its headings.
+Four things are not decided here: the capabilities' commands, how the command reference splits into topic pages, the form of its headings, and where the Surface table's "Mutates?" and "Idempotent?" facts live once the table goes.
 
 ## Context
 
@@ -108,7 +108,7 @@ The help text the usage file shows cites no project-kit ADR, PRJ record or issue
 
 The command reference holds an index of every backbone command that runs. The same script writes it, between two markers.
 - **Its form:** one row for each command. The row holds the command in code, a link to the command's hand-written section and a link to its usage entry, and no help text. So no help edit changes the index, and no citation the help carries reaches it.
-- **Each row has an address of its own.** The script writes an HTML id into each row, built from the command's full path as the usage entries' addresses are, such as `cmd-friction-check`. A page that links a backbone command has, in the row, an address that carries no option signature, so it holds when a heading's options change, and it is the command-only address the split will need. No check verifies a link's fragment today, so the script that writes the ids alone keeps them stable.
+- **Each row has an address of its own.** The script writes an HTML id into each row, built from the command's full path as the usage entries' addresses are, such as `cmd-friction-check`. A page that links a backbone command has, in the row, an address that carries no option signature, so it holds when a heading's options change, and it is the command-only address the split will need. No check resolves a link's fragment to a row today, so the script that writes the ids alone keeps them stable.
 - **It follows the headings.** A row's link to the command's section is the address of its heading. Until the split settles a heading form (point 1), a change to a heading's options changes that link, and so the index. The script reads the headings through the parse point 3 shares with the coverage test.
 - **The Surface table stays.** The command reference's Surface table lists every command with two facts the code does not state, "Mutates?" and "Idempotent?". It stays beside the index until a record decides where those two facts live.
 
@@ -134,7 +134,7 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
 - **A lean index.** An index that carried each command's help line would change on each help edit, and carry the help's citations into the command reference. Commands and links alone change only when a command, or until the split a heading, changes.
 - **Failing on citations, mending at the source.** A citation of project-kit's own records or an issue is one an adopter's agent cannot follow, and the reason applies as much to `--help` as to a page. So the help is mended where it is written, and the script's check keeps the projected part from carrying a new one. Cleaning in the script would leave `--help` and the usage file saying different things.
 - **A script, not a command.** The rule-set generator is a `pkit` command because a project may author a loaded set of its own (ADR-075 point 6). No project authors the backbone's commands, so the contents generator's shape fits instead.
-- **Links reach the index's rows, not the usage file.** An address in the usage file changes when a command is regrouped, while a row of the index keeps its command-only id. So a page that links a backbone command has a stable address in the row. The index sits in the CLI area's README, so a capability's page that links a row keeps RS-REWORK-004, which has a page another component ships link a backbone page only through its area's README. No rule says "never the usage file": the usage file is no page, so the rule-set reviewer could not judge such a rule page by page (ADR-069 point 4). The row's stable id makes it the address a page reaches for.
+- **The index's rows give a link a stable address.** An address in the usage file changes when a command is regrouped, while a row of the index keeps its command-only id. So a page that links a backbone command has a stable address in the row. The index sits in the CLI area's README, so a capability's page that links a row keeps RS-REWORK-004, which has a page another component ships link a backbone page only through its area's README. No rule says "never the usage file": the usage file is no page, so the rule-set reviewer could not judge such a rule page by page (ADR-069 point 4). The row's stable id makes it the address a page reaches for.
 - **No rule for the index.** No rule asks for a command index, and the command reference is not in the rework rule set's scope. So there is no rule part to name the script as the check of. The script's check in `scripts/check.sh` keeps the index fresh without one.
 
 ### Alternatives considered
@@ -181,6 +181,6 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
   - whether living-docs' mention check reads the index or the topic pages, which makes the index's form an interface across backbone versions.
 
   The split's record decides these, and this record's index form is its starting point. Where the split brings the command reference into the rework rule set's scope, that change also has the set's header name the script as the writer of the index between its markers, as it names the contents generator, so no reviewer judges the index as hand-written text.
-- **The capabilities' commands** keep their hand-written usage until a record decides how their usage is projected.
+- **The capabilities' commands** keep their hand-written usage; how their usage is held is not decided here.
 - **The design note is retired** as having produced this record, once it is accepted. The retiring change also mends the note's stale pointer to its old section "What the maintainer must decide".
 - **Changesets.** The usage file is a new shipped file under a propagated area, so the change that first writes it declares a backbone changeset. A change to a help text alone is no surface change under PRJ-002, since `--help` already shows it. (The friction surface of point 2 is another thing: code a page should describe.)
