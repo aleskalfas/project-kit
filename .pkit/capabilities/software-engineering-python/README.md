@@ -13,9 +13,11 @@ pkit:
         - .pkit/capabilities/software-engineering/scripts/_lib/**
         - tests/test_software_engineering_floor.py
         - tests/test_software_engineering_floor_comparison.py
+        - tests/test_software_engineering_python_*.py
         - pyproject.toml
       record:
         - "software-engineering-python:DEC-001"
+        - "software-engineering-python:DEC-002"
         - "software-engineering:DEC-005"
       artefact:
         - .pkit/capabilities/software-engineering/README.md#not-built-yet
@@ -26,7 +28,7 @@ pkit:
 This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes Python and has software-engineering installed installs it.
 
 > [!WARNING]
-> **Partly built.** ruff and the counter run today. project-kit#3636 builds the type checker, pyright ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)). project-kit#3790 builds the finder of copies, so the bundle reports no copy finding yet.
+> **Partly built.** ruff, the counter and the finder of copies run today. project-kit#3636 builds the type checker, pyright ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)).
 
 ## What it holds
 
@@ -35,13 +37,16 @@ The floor's check runs these tools on the Python files a change touches, pyright
 - **ruff**, which lints and formats the code.
 - **pyright**, which checks types in its standard mode.
 - **A counter of its own**, which measures each `.py` file's lines, and each function's statements, complexity and parameters.
-- **A finder of copies of its own**, which finds duplicated code on Python's syntax tree, over the whole program, once project-kit#3790 builds it.
+- **A finder of copies of its own**, which finds duplicated code on Python's syntax tree, over the whole program.
+
+The command, `scripts/check.py`, runs on the bare `python3`; the counter and the finder run on the project's own interpreter, as `python -I <scripts> count` and `python -I <scripts> find`. Each reaches the code the bundle shares, under `scripts/_lib/`, by its name: the command because its own folder is `scripts/`, the counter and the finder because the interpreter runs the `scripts/` folder itself. No script adds a folder to the import path. `_lib/__init__.py` names which modules each interpreter runs.
 
 Its starting numbers are the ones Python's linters ship as their defaults, in its `settings/limits.toml`:
 
 - **A file:** 1,000 lines, `file-lines`, counted as the file has them.
 - **A function:** 50 statements, `function-statements`, and a complexity of 10, `complexity`.
 - **Parameters:** five for each function, `parameters`. A test function's parameters, and a fixture's, are not counted, since its fixtures arrive through them.
+- **A copy:** a run of eight statements, `duplicate-run`, or a function copied whole from two statements in its body, `duplicate-function`.
 
 The project may change any number. Each loosening needs its reason.
 
@@ -54,6 +59,16 @@ The counter counts each measure as the ruff rule that ships its default counts i
 - **Parameters** as PLR0913: positional and keyword-only ones, but neither `*args` nor `**kwargs`, nor a method's `self` or `cls`, nor a name ruff reads as a dummy, such as `_`.
 
 A function is named by its qualified name, such as `Account.deposit`, and an accessor after its property, such as `Account.balance.setter`. A declaration under `typing.overload` is not measured. Other definitions of one name in one scope are one item, at the largest of their values. A stub file, `.pyi`, is linted and not measured. A test file and a test function are those pytest collects, by its defaults or by the `python_files` and `python_functions` its settings give. A fixture is a function its decorator names as one, under any name it is imported as.
+
+## How the finder finds copies
+
+The finder reads every `.py` file of the program, never a stub, `.pyi`: in a checkout, each file git tracks or would add, and in a copy of a commit, each file in the tree. A file that does not parse is read as no original. Two pieces of code are alike where their syntax trees are the same once layout, comments and docstrings are set aside, and each name the code binds, its parameters among them, is compared by the order it first appears in rather than by its spelling. Every other name, each attribute and each constant must be the same. An import is in no stretch.
+
+- **A run** is consecutive statements of one body alike consecutive statements elsewhere, taken as far before and after as the two stay alike, where that holds eight statements or more, counted as the counter counts a function's.
+- **A function copied whole** is a function whose parameters and body are alike another's, its body two statements or more, from its `def` line to its last line. A declaration under `typing.overload` is not counted.
+- **A block** is the stretches of one file that share a line. The finder reports each block alike other code on its first line, with its lines of code, those that are neither blank, nor a comment alone, nor a docstring's, and each stretch alike a part of it, by file and lines.
+
+The finder reports every block, the same way at the change and at its base, and software-engineering's floor tells the copy a change wrote from the code it copied, from where each block's lines came at the base ([software-engineering:DEC-012-copy-findings-by-origin]). Asked for the base's touched files formatted, the command prints each as ruff's formatter writes it; asked for its copy findings alone, it runs only the finder.
 
 ## A module loaded by its file path
 
@@ -71,6 +86,7 @@ Each form names its rules and gives its reason after it, on its line. The floor'
 
 - **An exception for one line:** ruff's `# noqa: F401  # the plugin loader imports it`.
 - **An exception for one item:** the counter's `# floor: allow[parameters]  # the protocol's signature`, on a function's `def` line, or, for a file's lines, on a line of its own before the file's first statement. It names one or more of `file-lines`, `function-statements`, `complexity` and `parameters`.
+- **An exception for one copy:** the finder's `# floor: allow[duplicate-code]  # the two parsers must stay apart`, on any line of the copy's block, by custom its first, or, for every copy in a file, on a line of its own before the file's first statement. The finder still reports the block, marked excepted, and the floor's check reports the form with its reason.
 - **A loosening for a whole file:** ruff's `# ruff: noqa: E501  # generated tables`.
 - **A loosening for the formatter:** `# fmt: skip  # <reason>` after a statement. `# fmt: off` and `# yapf: disable` stand alone on their line, so their reason is a comment on the line directly above.
 
@@ -78,7 +94,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
 
 ## What a project needs
 
-- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock, such as with `uv add --dev ruff`. The counter runs on the environment's own interpreter, its `bin/python`. The capability installs nothing, and its checks reach no network.
+- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock, such as with `uv add --dev ruff`. The counter and the finder run on the environment's own interpreter, its `bin/python`. The capability installs nothing, and its checks reach no network.
 - **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing, and the `software-engineer` agent adds each missing line in the change it builds, with a `pyproject.toml` and the lock where the project has none. ruff's line, in the `[tool.ruff]` table of `pyproject.toml` or at the top of `ruff.toml`:
 
   ```toml
@@ -86,7 +102,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
   ```
 
 - **The capability's banned calls restated, where it bans calls of its own.** A project's own `[lint.flake8-tidy-imports.banned-api]` table replaces the capability's rather than adding to it. So a project that bans a call of its own copies each of the capability's entries into its table beside it. Each it leaves out is a loosening, named as `TID251[sys.path.insert]`, whose reason goes in software-engineering's floor's project file.
-- **Its own numbers, where it wants others.** The counter takes no line. A project sets a number in the `[tool.software-engineering-python]` table of the `pyproject.toml` at its root, under the measure's name. A higher number than the capability's is a loosening, whose reason goes in software-engineering's floor's project file. A key that names no measure, or a value that is not a whole number from 0, is a finding of the rule `unknown-number`, which fails the change that writes it.
+- **Its own numbers, where it wants others.** The counter and the finder take no line. A project sets a number in the `[tool.software-engineering-python]` table of the `pyproject.toml` at its root, under its name. A higher number than the capability's is a loosening, whose reason goes in software-engineering's floor's project file. A key that names no number, or a value that is not a whole number from 0, is a finding of the rule `unknown-number`, which fails the change that writes it.
 
   ```toml
   [tool.software-engineering-python]
@@ -99,7 +115,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
 
 - **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it, its `per-file-ignores` and its banned-api table among them. It names the files to ruff with `--no-force-exclude`, so a path ruff's own settings leave out is checked all the same: the floor's exclusions are the floor's project file's.
 - **pyright:** written for pyright 1.1.409, once project-kit#3636 builds it.
-- **Python:** the bundle's command and its counter run on Python 3.9 or newer, with the standard library alone. The counter runs on the project's own interpreter, so it reads the syntax of the Python the project writes. The tools run from the project's environment, whatever Python it holds.
+- **Python:** the bundle's command, its counter and its finder run on Python 3.9 or newer, with the standard library alone. The counter and the finder run on the project's own interpreter, so they read the syntax of the Python the project writes. The tools run from the project's environment, whatever Python it holds.
 
 ## The project's environment
 

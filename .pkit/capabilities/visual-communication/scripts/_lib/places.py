@@ -33,6 +33,10 @@ finds a library by the name in each version's `library.yaml` (DEC-084 point 5).
   name. Which library a place holds the location's versions say (`libraries.Held.name_of`).
 - **A message names a library by both** (`said`): its name, and its place where it lies at
   one.
+- **A library a project starts or moves** lies at a place of its own (`own_place`): no
+  owner `standard`, nor any other reserved word, and no `foundations`; an owner it moves
+  goes under owners of its own the same way (`own_owners`). A library's name is proposed
+  from its place (`name_from`), such as `boardgame-chess-brand` (DEC-084 points 4 and 6).
 
 Standard library only.
 """
@@ -93,6 +97,9 @@ class Place:
 #: The capability's brand, which a brand under a top owner builds on, or on none.
 STANDARD_BRAND = Place((STANDARD,), BRAND)
 
+#: The capability's foundations, which only `standard` holds.
+STANDARD_FOUNDATIONS = Place((STANDARD,), FOUNDATIONS)
+
 
 def _place(parts: Sequence[str]) -> Place | None:
     """The place `parts` spell, owners then a kind word, or None."""
@@ -136,6 +143,66 @@ def library_path(location: str, place: Place) -> str:
 def version_path(location: str, place: Place, version: object) -> str:
     """The folder of a version of the library at `place`, relative to the project root."""
     return f"{library_path(location, place)}/{version}"
+
+
+def own_place(text: str) -> Place:
+    """The place `text` gives a library of a project's own, which a person starts or moves
+    there (DEC-084 points 1, 2 and 6): at least one owner, then a kind word, no owner a
+    reserved word, and a kind word other than `foundations`, which only `standard` holds.
+    Raises Unresolved, saying which of these it breaks."""
+    parts = text.split("/")
+    if len(parts) < 2 or parts[-1] not in KIND_WORDS:
+        raise Unresolved(
+            f"`{text}` is no library's place: a place is its owners, then a kind word, "
+            f"{_words(KIND_WORDS)}, such as `acme/brand` or `boardgame/chess/parts`",
+            "name the owners, then the kind word of the library",
+        )
+    owners, word = _own_owners(parts[:-1], text), parts[-1]
+    if word == FOUNDATIONS:
+        raise Unresolved(
+            f"`{text}` lies under the kind word `{FOUNDATIONS}`, which only `{STANDARD}` holds: "
+            f"the foundations are the capability's own",
+            f"name a component library of the project's at `{Place(owners, PARTS)}`",
+        )
+    return Place(owners, word)
+
+
+def own_owners(text: str) -> tuple[str, ...]:
+    """The owners `text` names, outermost first, for an owner of a project's own, which a
+    person moves there (DEC-084 points 1 and 6): each a name, and none a reserved word, so
+    neither `standard` nor a kind word. Raises Unresolved, saying which of these it breaks."""
+    return _own_owners(text.split("/"), text)
+
+
+def _own_owners(owners: Sequence[str], text: str) -> tuple[str, ...]:
+    """`owners`, which `text` names, where each is an owner of a project's own. Raises
+    Unresolved."""
+    for owner in owners:
+        if owner == STANDARD:
+            raise Unresolved(
+                f"`{text}` lies under `{STANDARD}`, which holds the capability's own libraries "
+                f"alone",
+                "name an owner of the project's",
+            )
+        if owner in RESERVED:
+            raise Unresolved(
+                f"`{text}` names the owner `{owner}`, a reserved word, which no owner takes: "
+                f"the kind words name libraries' folders, and `{PIECE}` names the piece itself",
+                "name the owner with a name that is no reserved word",
+            )
+        if not is_name(owner):
+            raise Unresolved(
+                f"`{text}` names the owner `{owner}`, which is no name of lower-case words "
+                f"joined by hyphens",
+                "name each owner with lower-case words of letters and digits",
+            )
+    return tuple(owners)
+
+
+def name_from(place: Place) -> str:
+    """The name a library started at `place` is proposed (DEC-084 point 4): its owners, then
+    its kind word, joined by hyphens, such as `boardgame-chess-brand`."""
+    return "-".join((*place.owners, place.word))
 
 
 def word_of(kind: str, name: str) -> str:

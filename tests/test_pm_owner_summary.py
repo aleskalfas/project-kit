@@ -891,10 +891,6 @@ def test_a_clear_that_fails_is_named_and_fails_nothing(
 # ---- the pool (DEC-086 point 7) -------------------------------------------------------
 
 
-def _candidate(number: int, state: str = task_pool.BACKLOG) -> task_pool.Candidate:
-    return task_pool.Candidate(number, "t", state, None, None, None, 0, assigned=True)
-
-
 def _offers(rows: list[dict], regions: dict, among: bool = True) -> dict[int, task_pool.Offer]:
     asked: list[Any] = []
 
@@ -904,7 +900,7 @@ def _offers(rows: list[dict], regions: dict, among: bool = True) -> dict[int, ta
 
     out = task_pool.summary_offers(
         rows,
-        [_candidate(r["number"]) for r in rows],
+        [r["number"] for r in rows],
         place=LABEL,
         seats=SEAT_NAMES,
         own_seat="worker-2",

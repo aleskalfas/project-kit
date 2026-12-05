@@ -39,7 +39,7 @@ from ruamel.yaml import YAML
 from project_kit import default_branch as db
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.in_process import load
-from tests.software_engineering_floor_support import run_check
+from tests.software_engineering_floor_support import python_environment, run_check
 
 SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
 RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
@@ -402,21 +402,21 @@ def test_a_noqa_is_read_as_ruff_reads_it_and_its_reason_only_after_a_second_hash
 def test_the_command_reads_the_projects_numbers_and_pytests_settings(tmp_path: Path) -> None:
     """DEC-001 point 9: the project's own numbers over the bundle's, a key that names no
     measure a finding; and pytest's settings from the first file that holds its table."""
-    (check,) = load("software-engineering-python", "check.py")
+    limits, counter_run = load("software-engineering-python", "limits", "counter_run")
     (tmp_path / "pyproject.toml").write_text(
         "[tool.ruff]\nline-length = 100\n\n[tool.software-engineering-python]\n"
         '"file-lines" = 1200  # generated parsers\ncomplexity = 8\nfile-line = 3\n\n'
         "[tool.pytest.ini_options]\npython_files = ['check_*.py']\n",
         encoding="utf-8",
     )
-    numbers, findings = check.read_numbers(tmp_path)
+    numbers, findings = limits.read_numbers(tmp_path)
     assert numbers["file-lines"] == (1200, 1000, "pyproject.toml")
     assert numbers["complexity"] == (8, 10, "pyproject.toml")
     assert numbers["parameters"] == (5, 5, None)
     assert [(f["rule"], f["line"]) for f in findings] == [("unknown-number", 7)]
-    assert check.read_tests(tmp_path) == {"files": ["check_*.py"], "functions": []}
+    assert counter_run.read_tests(tmp_path) == {"files": ["check_*.py"], "functions": []}
     (tmp_path / "pytest.ini").write_text("[pytest]\npython_functions = should_\n", "utf-8")
-    assert check.read_tests(tmp_path) == {"files": [], "functions": ["should_"]}
+    assert counter_run.read_tests(tmp_path) == {"files": [], "functions": ["should_"]}
 
 
 # --- the comparison -----------------------------------------------------------------------------
@@ -626,12 +626,7 @@ def test_the_check_reads_the_floors_project_file_through_read_floor() -> None:
 
 @pytest.fixture
 def environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """An environment whose `bin/ruff` and `bin/python` are this interpreter's."""
-    folder = tmp_path_factory.mktemp("environment")
-    (folder / "bin").mkdir()
-    (folder / "bin" / "ruff").symlink_to(Path(sys.executable).parent / "ruff")
-    (folder / "bin" / "python").symlink_to(sys.executable)
-    return folder
+    return python_environment(tmp_path_factory.mktemp("environment"))
 
 
 def _pyproject(**numbers: int) -> str:
