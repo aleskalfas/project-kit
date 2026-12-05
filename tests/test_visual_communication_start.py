@@ -152,6 +152,7 @@ def test_the_topmost_brand_of_a_chain_names_the_standard_brand_or_none_on_reques
     ran = started(root, other, "--no-base")
     assert base_of(root, other) is None
     assert "it builds on no brand, as asked" in ran.stdout
+    assert "every shared role but a picture role" in ran.stdout
 
 
 def test_no_base_is_refused_for_a_brand_with_a_brand_above_it(tmp_path: Path) -> None:

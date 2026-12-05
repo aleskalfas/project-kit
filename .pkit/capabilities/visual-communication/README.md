@@ -145,6 +145,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#the-brief
         - .pkit/capabilities/visual-communication/files.md#picture-files
         - .pkit/capabilities/visual-communication/files.md#brands
+        - .pkit/capabilities/visual-communication/files.md#the-resolver-document
         - .pkit/capabilities/visual-communication/files.md#notations
         - .pkit/capabilities/visual-communication/files.md#the-binding
         - .pkit/capabilities/visual-communication/files.md#the-clones-local-folder
@@ -558,7 +559,7 @@ Starts a library of a kind under an owner, and makes each owner on the way that 
 
 - **Takes** a place, its owners then its kind word, such as `acme/brand` or `boardgame/chess/parts`. The library's name is its place's words joined by hyphens, such as `boardgame-chess-parts`, unless `--name <name>` gives another. A name stays once given, whatever later moves the library.
 - **Writes** the library's first version, `1.0.0`, not released, at its place, and lists it in `libraries/libraries.yaml` from the source `project` ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)). Its `library.yaml` builds on the foundations the location holds. A brand adds an empty Resolver document, so it draws as its base until you give it values. A notation adds an empty `notation.yaml`.
-- **A brand's base** is the one the folders give it: the nearest brand above it, such as `boardgame/brand` for `boardgame/chess/brand`. A brand with no brand above it, at any depth, builds on `standard/brand`, or on none with `--no-base`. A brand on none gives every shared role a value of its own before the check passes.
+- **A brand's base** is the one the folders give it: the nearest brand above it, such as `boardgame/brand` for `boardgame/chess/brand`. A brand with no brand above it, at any depth, builds on `standard/brand`, or on none with `--no-base`. A brand on none gives every shared role but a picture role a value of its own before the check passes ([The Resolver document](files.md#the-resolver-document)).
 - **A brand that stays.** Starting `boardgame/brand` gives `boardgame/chess/brand` a new base by the folders. Where that brand has no released version, the command rewrites the base its versions name, and the diff shows it. Where it has one, the command refuses, since a released brand keeps the base it was released with. `--switch <brand>`, by its name or its place, switches it on purpose: the command starts that brand's next major version on the new base, not released, and leaves its released versions as they were.
 - **Prints** the version it started, its base, each brand it rewrote or started, what it listed, and what to write next.
 - **Refuses** a place under `standard`, of `foundations`, or with a reserved word as an owner; a place that holds a library already, since an owner holds one library of each kind; a name another library takes; a brand whose base, or the foundations, the location lacks, naming `pkit visual add`; `--no-base` for a brand with a brand above it; a released brand that stays whose base would change, unswitched; and a switch of a brand the start leaves alone.

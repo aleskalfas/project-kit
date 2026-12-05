@@ -789,9 +789,10 @@ libraries:
 - **`versions`** maps each version to `released: true` or `false`. A released version carries `hash`, its fingerprint over every file of its folder (*The fingerprint* in *What the check reports*). A version not released carries none.
 - **One library to a name:** a second library of one name is refused (DEC-003 point 4).
 
-Three commands write the list:
+Four commands write the list:
 
 - **`pkit visual add`** lists each shipped version it copies. A released version takes `released: true` and the hash the library's record keeps, copied as it is. The version being built takes `released: false`, with no hash. A copy not yet released that the command replaces with a released version is listed released, with its hash. Where the location holds no list, the command writes one whole, under a comment that says what the file is.
+- **`pkit visual start`** lists the library it starts, from the source `project`, and each version a `--switch` starts, each not released, with no hash. Where the location holds no list, the command writes one whole, under the same comment.
 - **`pkit visual release`** lists a version of the project's own library released: `released: true`, with the version's `hash`.
 - **`pkit visual prune`** takes out the entry of each version it removes ([A version that lies behind](#a-version-that-lies-behind)).
 
