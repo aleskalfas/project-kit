@@ -210,7 +210,7 @@ answers:
       - 20261205T012357Z-857fe331.yaml
       - 20261205T031542Z-eb754fc3.yaml
     revalidated:
-      at: 2026-12-05T13:51:02Z
+      at: 2026-12-05T16:41:14Z
       outcome: updated
   - artefact: docs/020-run-a-planner-and-two-workers.md
     read:
@@ -225,7 +225,7 @@ answers:
       - 20261205T012357Z-857fe331.yaml
       - 20261205T031542Z-eb754fc3.yaml
     revalidated:
-      at: 2026-12-05T13:51:17Z
+      at: 2026-12-05T16:41:18Z
       outcome: updated
   - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md
     read:
@@ -265,6 +265,6 @@ answers:
       - 20261203T115619Z-c47fefd8.yaml
       - 20261204T213355Z-0c9b87d8.yaml
     revalidated:
-      at: 2026-12-05T13:51:33Z
+      at: 2026-12-05T16:41:22Z
       outcome: unchanged
-      unchanged-because: create-seats still creates each new seat's state issue, keyed by its name, and writes its number, as step 6 says; the label it now adds afterwards, under DEC-095, is a view for a person's filter that no step or guarantee of this use case reads, so nothing it states becomes untrue
+      unchanged-because: create-seats still creates each new seat's state issue, keyed by its name, and writes its number, as step 6 says, after the gates at its entry. Under DEC-095 it now prints the filter of unlocked issues that hides the state issues, reads the account's rights and asks one question about the seats' labels before it creates anything, and stops on a label that fails to be created; none of these is a step, variant or guarantee this use case names, so nothing it states becomes untrue

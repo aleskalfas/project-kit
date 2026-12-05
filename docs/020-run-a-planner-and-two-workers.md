@@ -262,9 +262,7 @@ check-topology: project/topology.yaml, 3 seat(s)
 [ok] no problem found.
 ```
 
-`create-seats` now also asks you, before it creates anything, about the labels the seats use, saying what each gives you. With your yes it creates the label `state-issue` and puts it on each state issue. The filter `-label:state-issue` then hides them from GitHub's list.
-
-If you may not create labels, the seats work without them. The run then prints each label's name and description, to give whoever manages the repository ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)). The recorded run came before that question, so its lines above do not show it.
+`create-seats` now also prints a filter for GitHub's list of issues, `is:issue is:open is:unlocked`. Each state issue is locked as it is created, so the filter hides them. The filter also hides any issue of work you locked by hand ([the reference, "State issues"](../.pkit/capabilities/project-management/README.md#state-issues--shared-state-that-changes-while-agents-work-per-project-managementdec-058-state-issues)). The recorded run came before that line, so its lines above do not show it.
 
 Commit the file, and merge the branch through a pull request. Then pull `main` in each worker's clone. `pkit pm seats` there lists the three seats free, as in "A first look" above.
 

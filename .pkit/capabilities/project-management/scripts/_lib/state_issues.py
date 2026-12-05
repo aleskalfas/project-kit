@@ -67,15 +67,10 @@ that session; whether a session may replace another is the caller's to judge
 (DEC-084 point 3). After each event the seam rewrites the
 description's region whole, from the fold of its next read, through the
 provenance seam ([pkit:ADR-037]). A write to a closed state issue reopens it
-first, save the label a person filters state issues by, which goes only on an
-open one and reopens none (DEC-095 point 5). Where the topology records that
-owner summaries live on a seat's label, a take writes the seat's label on its
-state issue (:func:`write_label`), built by the ownership seam's constructor,
-which the caller passes (ADR-108 points 7 and 8). Where the setup asks,
-:func:`add_label` puts the label a person filters by, which the caller names,
-on a state issue that the rows of :func:`list_open` show open and whose
-description's marker names the kind and key, reading none of its labels first
-(DEC-095 point 5). :func:`create` makes a new one: a title, the description, a lock of its
+first. Where the topology records that owner summaries live on a seat's
+label, a take writes the seat's label on its state issue (:func:`write_label`),
+built by the ownership seam's constructor, which the caller passes (ADR-108
+points 7 and 8). :func:`create` makes a new one: a title, the description, a lock of its
 conversation to collaborators, then the marker's comment and the filing comment.
 :func:`finish` completes a creation left half done, where an author who may write
 opened the issue, and adopts no issue that one who may not write opened. The lock
@@ -88,8 +83,8 @@ GitHub's search index, the description as the state, a state issue's labels,
 type, parent, assignee, milestone or board fields, GitHub's association of an
 author, a time, an issue of work, the topology, any configuration and the
 clone's runtime file, or a process. The caller passes the number, the kind and
-key, who may write, the clone's key and place, a session it records, the label
-to add, and the versions the provenance footer names.
+key, who may write, the clone's key and place, a session it records, and the
+versions the provenance footer names.
 
 Failure-posture neutral: every read and write reports its outcome, and the
 caller decides what it means (ADR-071 point 9). A state issue is never an input
@@ -584,17 +579,16 @@ class Listed:
     cut: bool = False
 
 
-def list_open(gh: Gh, *, limit: int = OPEN_LIMIT) -> Listed:
+def list_open(run: StateRun, *, limit: int = OPEN_LIMIT) -> Listed:
     """Ask the one read of issues for the state issues among the open ones
-    (ADR-071 point 2), never GitHub's search, whose results lag. It judges no
-    author, so it takes the ``gh`` runner rather than a run."""
+    (ADR-071 point 2), never GitHub's search, whose results lag."""
     try:
         from _lib import issue_list
     except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
         import issue_list  # type: ignore[no-redef]
 
     def gh_call(argv: list[str], _config: Any, **_kwargs: Any) -> Any:
-        return gh(argv)
+        return run.gh(argv)
 
     try:
         listing = issue_list.list_issues(
@@ -839,8 +833,7 @@ def rewrite_view(after: StateRead, run: StateRun, *, previous: Fold | None = Non
 
 @dataclass(frozen=True)
 class Write:
-    """What one write did: WROTE, ALREADY (the act had landed), FAILED, or
-    NO_STATE_ISSUE where the issue is no open state issue of the state named."""
+    """What one write did: WROTE, ALREADY (the act had landed) or FAILED."""
 
     outcome: str
     cause: str | None = None
@@ -1230,41 +1223,6 @@ def write_label(remove: list[str], add: list[str], run: StateRun) -> Write:
     return added
 
 
-def label_args(number: int, name: str) -> list[str]:
-    """The ``gh`` call that puts the label ``name`` on the state issue ``number``."""
-    return ["gh", "issue", "edit", str(number), "--add-label", name]
-
-
-def add_label(
-    number: int, kind: str, key: str, name: str, rows: Iterable[dict[str, Any]], gh: Gh
-) -> Write:
-    """Put the label ``name``, which a person filters state issues by, on the
-    state issue ``number`` ([project-management:DEC-095-state-issue-label]
-    point 5), where ``rows``, the open state issues :func:`list_open` gave,
-    hold it with a description whose marker names ``kind`` and ``key``. So a
-    wrong number in configuration labels no issue of work, and a closed state
-    issue is neither labelled nor reopened, since the label is no state.
-
-    One write, which changes nothing where the label is there already, so the
-    seam reads no state issue's labels first. It judges no author, so it takes
-    the ``gh`` runner rather than a run. WROTE, NO_STATE_ISSUE with why, or
-    FAILED and why."""
-    body = next(
-        (
-            str(row.get("body") or "")
-            for row in rows
-            if isinstance(row, dict) and row.get("number") == number
-        ),
-        None,
-    )
-    if body is None:
-        return Write(NO_STATE_ISSUE, f"#{number} is no open state issue")
-    marker = read_marker(body)
-    if marker is None or not marker.names(kind, key):
-        return Write(NO_STATE_ISSUE, f"#{number} is no state issue for the {kind} {key!r}")
-    return _gh_write(label_args(number, name), gh)
-
-
 def _not_there(cause: str | None) -> bool:
     """Whether a failed removal of a label says the label is not on the issue."""
     said = (cause or "").lower()
@@ -1299,12 +1257,8 @@ def _with_file(body: str, call: Callable[[str], Any]) -> tuple[Any, str | None]:
 
 
 def _run_write(argv: list[str], run: StateRun) -> Write:
-    return _gh_write(argv, run.gh)
-
-
-def _gh_write(argv: list[str], gh: Gh) -> Write:
     try:
-        proc = gh(argv)
+        proc = run.gh(argv)
     except FileNotFoundError:
         return Write(FAILED, "`gh` is not on PATH")
     return _outcome(proc)
