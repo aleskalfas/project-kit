@@ -134,6 +134,17 @@ def test_names_a_module_level_run_binds_are_renamed_and_names_bound_elsewhere_ke
     assert _found(tmp_path, {"a.py": _statements("a", 8), "b.py": calls_other})["copies"] == []
 
 
+def test_a_module_level_run_grows_past_windows_that_are_not_alike_alone(tmp_path: Path) -> None:
+    """Each window after the first reads the name the first statement binds, so it is not
+    alike alone. `a.py` holds the coarse form of the window that starts at the ninth
+    statement, so that window is tried as a seed before the run's first window is."""
+    copy = "x = load()\n" + "".join(f"a_{n} = compute(x, {n})\n" for n in range(1, 17))
+    unrelated = "".join(f"p_{n} = other(q, {n})\n" for n in range(8, 16))
+    renamed = copy.replace("x", "y").replace("a_", "b_")
+    found = _found(tmp_path, {"a.py": unrelated, "b.py": copy, "c.py": renamed})
+    assert _blocks(found) == {("b.py", 1): [("c.py", 1, 17)], ("c.py", 1): [("b.py", 1, 17)]}
+
+
 def test_shared_imports_give_no_stretch_and_an_import_splits_a_run(tmp_path: Path) -> None:
     imports = "".join(f"import module_{n}\n" for n in range(10))
     assert _found(tmp_path, {"a.py": imports, "b.py": imports})["copies"] == []

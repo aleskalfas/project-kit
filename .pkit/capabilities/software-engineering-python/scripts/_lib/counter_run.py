@@ -18,9 +18,6 @@ from _lib import answer, plain_toml, tools
 #: The bundle's entry that runs the counter on the project's interpreter.
 ENTRY = "count"
 
-#: The rule of a file the counter cannot parse.
-INVALID_SYNTAX = "invalid-syntax"
-
 #: Where pytest reads its settings, in the order it looks for them: the file and its table.
 PYTEST_SETTINGS = (
     ("pytest.ini", "pytest"),
@@ -58,7 +55,9 @@ def part(
     findings = list(counted["findings"])
     for path, why in sorted(counted["unparsed"].items()):
         findings.append(
-            answer.finding(answer.COUNTER, INVALID_SYNTAX, path, None, f"cannot parse: {why}")
+            answer.finding(
+                answer.COUNTER, answer.INVALID_SYNTAX, path, None, f"cannot parse: {why}"
+            )
         )
     read = [f for f in files if f not in counted["unparsed"]]
     exceptions = list(counted["exceptions"])

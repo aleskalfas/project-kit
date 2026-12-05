@@ -41,9 +41,6 @@ INSTALL = (
     "and commit the lock"
 )
 
-#: The rule ruff gives a file that does not parse.
-INVALID_SYNTAX = "invalid-syntax"
-
 #: The rule of a file the formatter would change.
 FORMAT = "format"
 
@@ -127,8 +124,8 @@ def ruff_lint(ruff: Path, tree: Path, files: list[str]) -> tuple[list[dict[str, 
     unparsed: set[str] = set()
     for item in reported:
         file = relative(str(item.get("filename", "")), tree)
-        rule = item.get("code") or INVALID_SYNTAX
-        if rule == INVALID_SYNTAX:
+        rule = item.get("code") or answer.INVALID_SYNTAX
+        if rule == answer.INVALID_SYNTAX:
             if file in unparsed:
                 continue
             unparsed.add(file)

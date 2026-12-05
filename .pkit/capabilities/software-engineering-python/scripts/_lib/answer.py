@@ -3,9 +3,10 @@ command's side and the project interpreter's side share
 ([software-engineering-python:DEC-001-python-floor] points 4, 7 and 9;
 [software-engineering-python:DEC-002-duplicate-code-check] points 3 and 5).
 
-Data alone: the tools' names, the counter's measures, the finder's rule, the names a
-`# floor: allow[...]` takes and the numbers of `settings/limits.toml`, each by the tool it
-belongs to, a finding's form, and one part of the full answer.
+Data alone: the tools' names, the rule of a file that does not parse, the counter's
+measures, the finder's rule, the names a `# floor: allow[...]` takes and the numbers of
+`settings/limits.toml`, each by the tool it belongs to, a finding's form, and one part of
+the full answer.
 """
 
 from __future__ import annotations
@@ -19,6 +20,9 @@ COUNTER = "counter"
 FINDER = "finder"
 #: The project's interpreter, which runs the counter and the finder.
 PYTHON = "python"
+
+#: The rule of a file that does not parse, as ruff names it and the counter names it too.
+INVALID_SYNTAX = "invalid-syntax"
 
 #: The counter's measures (DEC-001 point 4).
 FILE_LINES = "file-lines"

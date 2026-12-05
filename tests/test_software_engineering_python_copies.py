@@ -179,12 +179,16 @@ def test_the_finder_runs_where_no_file_is_to_check(tmp_path: Path, environment: 
     assert code == 0
     _valid(document)
     assert sorted(_copies(document)) == [("a.py", 1), ("b.py", 1)]
+    assert document["exceptions"] == []
 
 
 @pytest.mark.process(PROCESS)
 def test_the_full_answer_is_unchanged_for_a_program_with_no_copies(
     tmp_path: Path, environment: Path
 ) -> None:
+    """With a file to check, the answer holds the keys it held before the finder. Where no
+    file is to check, it now holds `exceptions` too, the finder's, a known difference that
+    `test_the_finder_runs_where_no_file_is_to_check` asserts."""
     tree = tmp_path / "tree"
     _checkout(tree, {"pyproject.toml": "[tool.ruff]\n", "a.py": "import os\n\nx = 1\n"})
     code, document, _ = _run(tree, environment, ["a.py"], checkouts=[tree])

@@ -13,9 +13,10 @@ point 3; [software-engineering:DEC-012-copy-findings-by-origin] point 1).
    statements, docstrings set aside. Windows are indexed by their coarse forms. Each pair of
    windows that collide, and share no line, is a seed. A seed alike under `alike.Pairing` is
    grown backward and forward while both sides stay alike and share no line, and is kept as
-   a run. Each pair of statements a run covers is recorded, kept or not, so a seed on it is
-   never walked again, and no run grows into one: in a body that repeats one statement, each
-   pair is walked once.
+   a run. Each pair of statements a run covers is recorded, so a seed on it is never walked
+   again, and no run grows into one: in a body that repeats one statement, each pair is
+   walked once. A seed that is not alike is not recorded: a window not alike alone may lie
+   inside a run that binds, before the window, a name the window reads.
 3. **It finds functions copied whole:** definitions, none under `typing.overload`, whose
    body counts the function's number of statements or more, grouped by `alike.function_form`.
    Each function of a group of two or more is a stretch from its `def` line to its last,
@@ -211,7 +212,6 @@ class _Grower:
         if not all(
             pairing.extend(left.forms[one[1] + k], right.forms[other[1] + k]) for k in range(length)
         ):
-            self.covered.add((one, other))
             return
         before = 0
         while self._grows(pairing, one, other, -(before + 1), length + before + 1):
