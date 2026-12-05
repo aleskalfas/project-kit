@@ -6,7 +6,7 @@ date: 2026-12-05
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** each backbone command's usage is held by its definition in the code. Usage means its usage line, its arguments, its options with their defaults and fixed choices, and each option's help. No page restates it by hand, except where this record lets a page keep it until the page is split.
+**In plain terms:** each backbone command's usage is held by its definition in the code. Usage means its usage line, its arguments, its options with their defaults and fixed choices, and each option's help. Once the generated copy lands, no page restates it by hand, save the headings, which keep their option signatures until the page is split.
 
 One script of project-kit's own does three things:
 - it writes a generated copy of that usage into one file in a folder of its own, `.pkit/cli/usage/`;
@@ -36,7 +36,7 @@ Four accepted records and settings bear on it:
 - **COR-004** says the list of commands and their flags belongs to the specification, not to a record, and places that specification in `.pkit/cli/README.md`. COR-012 and PRJ-008's "Surface — the split" place a command's flags or spec there too.
 - **ADR-069 point 5** says a generated file kept fresh by a test is no page, and sits in a folder of its own.
 - **The rework rule set** has the contents generator write a page's contents list between markers, and names the generator as the check of that part of the rule (RS-REWORK-005).
-- **The friction surface** in `.pkit/project/config.yaml` holds `.pkit/cli/**`. That is code a page should describe. `tests/test_self_host_documentation.py` holds every file under that tree either to the surface or to a reason in its `NOT_SURFACE` list.
+- **The friction surface** (COR-050 point 8) in `.pkit/project/config.yaml` holds `.pkit/cli/**`: code a page should describe. `tests/test_self_host_documentation.py` holds every file under that tree either to the surface or to a reason in its `NOT_SURFACE` list, never both. The command reference anchors `.pkit/cli/**` too.
 
 ## Decision
 
@@ -50,7 +50,8 @@ A backbone command's **usage** is:
 - its options, with each option's default where the definition gives one and its fixed choices;
 - each option's help.
 
-Its definition in the code holds it, and no page restates it by hand.
+Its definition in the code holds it, and once the usage file lands (point 2), no page restates it by hand.
+- **When the rule binds.** It binds from the change that lands the usage file, which lands no earlier than the location refinement (Implications). Until then the coverage test holds each option to a bullet or a heading of its command's section, and a change that adds an option documents it that way.
 - **What usage is not:** a command's own help text, the paragraphs under its name. That text may say what the command does, and a page may say the same in more depth.
 - **What stays by hand:**
   - what the command reads, writes and refuses, and why;
@@ -59,9 +60,9 @@ Its definition in the code holds it, and no page restates it by hand.
   - the concepts across commands.
 
   A page names an option only where the option's behaviour goes past its help.
-- **Until the split, the headings keep their option signatures.** A heading's form is the split's to decide, and a heading is also the address that pages and the index link. So until the split's record decides a heading form, a heading of the command reference may keep the option signature it carries.
+- **Headings keep their option signatures until the split,** a longer stretch of the same interim. A heading's form is the split's to decide, and a heading is also the address that pages and the index link. So until the split's record decides a heading form, a heading of the command reference may keep the option signature it carries.
 - **What the build removes, and what waits:**
-  - The build removes the option bullets and the sentences that only restate an option's help, a default or a choice.
+  - The build removes the option bullets and the sentences that only restate an option's help, a default or a choice, landing with the coverage test's change or after it, never before.
   - Headings wait on the split.
 - **The backbone's commands only:** the click commands under `pkit`, never a capability's. A capability's commands are defined by its scripts' parsers, which a generator cannot reach today. Their usage is projected once a record decides how.
 
@@ -73,7 +74,10 @@ The usage of every backbone command is written into one file, `.pkit/cli/usage/c
 - **No artefact and no page:**
   - The file opens with a line saying it is generated, by what and from what.
   - It has no front matter, so it is no artefact (COR-050 point 1) and no page (ADR-069 point 5, living-docs DEC-001 point 4).
-  - It is also not surface: the documentation test's `NOT_SURFACE` list holds `.pkit/cli/usage/**`, with the reason "generated from the commands' definitions", as it holds a capability's generated `rules.md`. No page anchors the file. Otherwise every help edit would ask that page for an answer.
+  - **It is not friction surface, and no anchor reads it.** No page anchors a generated copy: it anchors the definition the copy comes from, or every help edit would ask the page for an answer twice. The change that lands the file makes three settings say so, in the same change, since the documentation test fails on a file under `.pkit/cli/` that is sorted nowhere:
+    - `friction.exclude` gains `.pkit/cli/usage/`, beside the generated files it already leaves out, such as the capabilities' rules index. Exclusion is what enforces it: an excluded file is in no anchor's file set (COR-050 point 7), so the command reference's own `.pkit/cli/**` anchor never reads the copy, and neither measure counts it.
+    - `friction.surface`'s `.pkit/cli/**` narrows to the files it names today: the command reference, the `pkit` launcher and `install-pkit.sh`. The surface cannot subtract a folder, and the documentation test refuses a file that is both surface and left out.
+    - The test's `NOT_SURFACE` list gains `.pkit/cli/usage/**`, "generated from the commands' definitions", and the surface's comment in the configuration gives the same reason, as both do for a capability's generated `rules.md`. The test reads the working tree's files, not `friction.exclude`, so the exclusion alone would leave the file sorted as surface.
 - **One file, not one for each command:**
   - A reader of a command's usage follows one link to one entry, and needs no list of files to find it.
   - Moving or hiding a command changes the file's content, never its set of files. So the folder ships one stable path, which a project's sync replaces whole.
@@ -84,10 +88,10 @@ The usage of every backbone command is written into one file, `.pkit/cli/usage/c
 
 One script of project-kit's own, under `scripts/`, writes the usage file and the command index (point 5). It has a check mode, which `scripts/check.sh` runs, as it runs the contents generator. The check mode fails, naming the script to run:
 - on any difference between what it would write and what is there;
-- where the text it projects cites a project-kit ADR, a PRJ record or an issue (point 4).
+- where the text it projects cites a project-kit ADR, a PRJ record or an issue, or links a path under `tech-docs/` (point 4).
 
 The script and its check have these properties:
-- **One walk of the command tree.** The script, its check and the coverage test read the commands through one function. It reads each group's `commands`, never `list_commands`, as the coverage test does today, so installed capabilities never leak into the output. The script holds that function, and the test imports it.
+- **One walk of the command tree, and one heading parse.** The script, its check and the coverage test read the commands through one function. It reads each group's `commands`, never `list_commands`, as the coverage test does today, so installed capabilities never leak into the output. They read the command reference's headings through one parse of their signatures too, since the index links the headings (point 5). The script holds both, and the test imports them: one decision, one place (ADR-057 point 2).
 - **Deterministic.** The script projects click's objects, never rendered `--help` text, so its output depends on no terminal width.
   - The usage line and each option's form are click's rendering.
   - So the check is judged under the click that `uv.lock` resolves, and a change that moves that version runs the script and commits what changed.
@@ -96,16 +100,16 @@ The script and its check have these properties:
 
 ### 4. The help the copy shows cites no record of project-kit's own, and no issue
 
-The help text the usage file shows cites no project-kit ADR, PRJ record or issue. An adopter's agent reading the shipped file cannot follow such a citation, the same reason the rework rule set gives for the pages (RS-REWORK-003). The script's check mode fails on such a citation.
-- **Mended at the source.** The help is mended in the definition, never cleaned by the script. So what the usage file shows is what `--help` shows for the same parts.
+The help text the usage file shows cites no project-kit ADR, PRJ record or issue, and links nothing under `tech-docs/`. An adopter's agent reading the shipped file cannot follow such a citation, the same reason the rework rule set gives for the pages (RS-REWORK-003). The script's check mode fails on one.
+- **Mended at the source.** The help is mended in the definition, never cleaned by the script. So, under the click version `uv.lock` pins (point 3), what the usage file shows is what `--help` shows for the same parts. An install that resolves another click may render a usage line differently.
 - **The rest of `--help` is not checked.** A command's help beyond its first paragraph reaches no page and no check. Whether it sheds its citations, or shrinks to a summary, is not decided here.
 
 ### 5. The command reference carries a lean command index
 
 The command reference holds an index of every backbone command that runs. The same script writes it, between two markers.
 - **Its form:** one row for each command. The row holds the command in code, a link to the command's hand-written section and a link to its usage entry, and no help text. So no help edit changes the index, and no citation the help carries reaches it.
-- **It follows the headings.** A row's first link is the address of the command's heading. Until the split settles a heading form (point 1), a change to a heading's options changes the index too. The script reads the commands' headings by the same signature parse the coverage test uses.
-- **A capability's page reaches the usage file only through the command reference.** It links the command's row or section, never the usage file. An address in the usage file changes when a command is regrouped, and the command reference's address is the one RS-REWORK-004 keeps stable for a page that names a backbone command.
+- **Each row has an address of its own.** The script writes an HTML id into each row, built from the command's full path as the usage entries' addresses are, such as `cmd-friction-check`. A page that names a backbone command links that row. Its address carries no option signature, so it holds when a heading's options change, and it is the command-only address the split will need.
+- **It follows the headings.** A row's link to the command's section is the address of its heading. Until the split settles a heading form (point 1), a change to a heading's options changes that link, and so the index. The script reads the headings through the parse point 3 shares with the coverage test.
 - **The Surface table stays.** The command reference's Surface table lists every command with two facts the code does not state, "Mutates?" and "Idempotent?". It stays beside the index until a record decides where those two facts live.
 
 ### 6. Every command keeps a hand-written section
@@ -113,7 +117,7 @@ The command reference holds an index of every backbone command that runs. The sa
 Each backbone command that runs has a hand-written section, which links its usage entry. That includes the commands whose only home today is a row of the Surface table: each gets a section holding what the row says beyond the help.
 
 The coverage test changes in three ways:
-- It **keeps** asking for a section for each command.
+- It **now asks for a heading section** for each command, where a row of the Surface table was enough before.
 - It **keeps** failing on an option a page names that the code does not have, since pages still name options where behaviour goes past the help.
 - It **stops** asking for each option to be named, since the usage file names them all.
 
@@ -121,7 +125,7 @@ It also asks that each command's section link the command's own usage entry.
 
 ### 7. An area's reference may include a generated copy
 
-This refines ADR-069 point 5. A generated file kept fresh by a check is no page, and sits in a folder of its own. Such a file may still be part of an area's reference, which the area's README links. Another component reaches it through that README, never directly. The command line's usage file is the first.
+This refines ADR-069 point 5. A generated file kept fresh by a check is no page, and sits in a folder of its own. Such a file may still be part of an area's reference, which the area's README links. The command line's usage file is the first.
 
 ## Rationale
 
@@ -130,6 +134,7 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
 - **A lean index.** An index that carried each command's help line would change on each help edit, and carry the help's citations into the command reference. Commands and links alone change only when a command, or until the split a heading, changes.
 - **Failing on citations, mending at the source.** A citation of project-kit's own records or an issue is one an adopter's agent cannot follow, and the reason applies as much to `--help` as to a page. So the help is mended where it is written, and the script's check keeps the projected part from carrying a new one. Cleaning in the script would leave `--help` and the usage file saying different things.
 - **A script, not a command.** The rule-set generator is a `pkit` command because a project may author a loaded set of its own (ADR-075 point 6). No project authors the backbone's commands, so the contents generator's shape fits instead.
+- **Links reach the index's rows, not the usage file.** An address in the usage file changes when a command is regrouped, while a row of the index keeps its command-only id. So a page that names a backbone command links the row, as RS-REWORK-004 asks a page to name a backbone command stably. No rule says "never the usage file": the usage file is no page, so the rule-set reviewer could not judge such a rule page by page (ADR-069 point 4). The row's stable id makes it the address a page reaches for.
 - **No rule for the index.** No rule asks for a command index, and the command reference is not in the rework rule set's scope. So there is no rule part to name the script as the check of. The script's check in `scripts/check.sh` keeps the index fresh without one.
 
 ### Alternatives considered
@@ -141,12 +146,12 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
 - **Nothing but `--help`.** Rejected: an agent would have to run the binary to see a command's options, and nothing could link one.
 - **One usage file for each top-level command.** Rejected for the reasons in point 2: a reader needs no list of files, and the shipped path stays stable when a command moves.
 - **A rule in the core.** Rejected: no adopter authors the backbone's commands, so the rule fails universal applicability (COR-014). A core rule would have to cover every command, the capabilities' included, which no generator reaches today.
-- **Bring the location refinements into this record's change.** Rejected: they are core and project records, and the split owes refinements of the same sentences. One change of their own, which the maintainer accepts word for word, keeps each record's edit in one place.
+- **Bring the location refinements into this record's change.** Rejected: they refine shipped core records, whose words the maintainer accepts word for word on their own, apart from an architecture record of project-kit's own.
 
 ## Implications
 
 - **An edit to an accepted record this change makes, after this record is accepted:**
-  - **ADR-069 point 5** gains, after its last bullet: "**A generated copy in an area's reference:** such a file may still be part of an area's reference, which the area's README links, and another component reaches it through that README, never directly (refinement per [ADR-115](ADR-115-command-usage-from-definition.md))."
+  - **ADR-069 point 5** gains, after its last bullet: "**A generated copy in an area's reference:** such a file may still be part of an area's reference, which the area's README links (refinement per [ADR-115](ADR-115-command-usage-from-definition.md))."
 - **Where a command's flags live, owed before the usage file lands.**
   - **This departs from the design note,** which said the "yes" answer changes no core record.
   - **Three records place a command's flags in the command reference:**
@@ -155,20 +160,19 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
     - PRJ-008, "Surface — the split": "spec'd once in `.pkit/cli/README.md`".
   - Once the options live in `.pkit/cli/usage/`, that place is wrong. So each is refined to place a command's flags in "the CLI area's reference, led by its README".
   - The refinements cite no ADR: a core record shipped to an adopter cannot follow a citation of project-kit's own records.
-  - They are core and project records, shown to the maintainer word for word in a change of their own. This record does not make them, and the usage file (point 2) lands no earlier than that change.
+  - They are core and project records, shown to the maintainer word for word in a change of their own. This record does not make them, and the usage file (point 2), with point 1's rule against restating, lands no earlier than that change.
+  - Their wording names the area's reference, not one file, so it holds after the split too.
   - COR-005, COR-021, the decisions README, PRJ-003 and PRJ-004 name the command reference in passing, or cover what no generator projects. They stay the split's to mend.
 - **The build, as Tasks under the documentation rework (#1928), in this order:**
-  1. **Before anything else, depending on nothing:**
-     - mending the help texts that cite project-kit's own records or an issue (point 4);
-     - the hand-written sections for the commands whose only home is a Surface row (point 6).
-  2. **The location refinement** of COR-004, COR-012 and PRJ-008 above.
-  3. **The usage file, its script and its check** (points 2 to 4):
-     - the `NOT_SURFACE` entry for `.pkit/cli/usage/**`;
-     - the coverage test's change (point 6);
-     - each section's link to its usage entry;
-     - removing the option bullets and the restating sentences (point 1);
+  1. **Two Tasks that depend on nothing, and may run side by side:**
+     - mending the help texts that cite project-kit's own records or an issue, or link under `tech-docs/` (point 4), with the hand-written sections for the commands whose only home is a Surface row (point 6);
+     - the location refinement of COR-004, COR-012 and PRJ-008 above.
+  2. **The usage file, its script and its check** (points 2 to 4), once both land:
+     - the three settings of point 2, in the same change as the file;
+     - the coverage test's change, and each section's link to its usage entry (point 6);
      - the script's section in `CONTRIBUTING.md`.
-  4. **The command index** (point 5).
+  3. **Removing the option bullets and the restating sentences** (point 1), about 11,000 words judged by hand, in a Task of its own. It lands with the coverage test's change or after it, never before.
+  4. **The command index** (point 5), after the usage file.
 - **A decision of its own:** where a command's "Mutates?" and "Idempotent?" live once the Surface table goes. The note suggested declaring both in each command's definition. That is a choice later work builds on, so it starts with its own record (core rule 23). Until then, the command reference carries the index and the Surface table both.
 - **Not decided here, and left to the page's split, under #1928:**
   - the topic pages;
@@ -176,7 +180,7 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
   - splitting `cli.py` by command group;
   - whether living-docs' mention check reads the index or the topic pages, which makes the index's form an interface across backbone versions.
 
-  The split's record decides these, and this record's index form is its starting point.
+  The split's record decides these, and this record's index form is its starting point. Where the split brings the command reference into the rework rule set's scope, that change also has the set's header name the script as the writer of the index between its markers, as it names the contents generator, so no reviewer judges the index as hand-written text.
 - **The capabilities' commands** keep their hand-written usage until a record decides how their usage is projected.
 - **The design note is retired** as having produced this record, once it is accepted. The retiring change also mends the note's stale pointer to its old section "What the maintainer must decide".
-- **Changesets.** The usage file is a new shipped file under a propagated area, so the change that first writes it declares a backbone changeset. A change to a help text alone adds no surface, since `--help` already shows it.
+- **Changesets.** The usage file is a new shipped file under a propagated area, so the change that first writes it declares a backbone changeset. A change to a help text alone is no surface change under PRJ-002, since `--help` already shows it. (The friction surface of point 2 is another thing: code a page should describe.)
