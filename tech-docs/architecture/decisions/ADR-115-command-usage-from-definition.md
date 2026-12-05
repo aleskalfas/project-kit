@@ -51,7 +51,7 @@ A backbone command's **usage** is:
 - each option's help.
 
 Its definition in the code holds it, and once the usage file lands (point 2), no page restates it by hand.
-- **When the rule binds.** It binds from the change that lands the usage file, which lands no earlier than the location refinement (Implications). Until then the coverage test holds each option to a bullet or a heading of its command's section, and a change that adds an option documents it that way.
+- **When the rule binds.** From the usage file's change, no change adds a restatement; those already there stand until the Task that removes them lands. The usage file's change lands no earlier than the location refinement (Implications). Until it lands, a change that adds an option documents it where the coverage test asks.
 - **What usage is not:** a command's own help text, the paragraphs under its name. That text may say what the command does, and a page may say the same in more depth.
 - **What stays by hand:**
   - what the command reads, writes and refuses, and why;
@@ -64,7 +64,7 @@ Its definition in the code holds it, and once the usage file lands (point 2), no
 - **What the build removes, and what waits:**
   - The build removes the option bullets and the sentences that only restate an option's help, a default or a choice, landing with the coverage test's change or after it, never before.
   - Headings wait on the split.
-- **The backbone's commands only:** the click commands under `pkit`, never a capability's. A capability's commands are defined by its scripts' parsers, which a generator cannot reach today. Their usage is projected once a record decides how.
+- **The backbone's commands only:** the click commands under `pkit`, never a capability's. A capability's commands are defined by its scripts' parsers, which a generator cannot reach today. How their usage is held is not decided here.
 
 ### 2. The generated copy sits in one file of its own
 
@@ -76,7 +76,7 @@ The usage of every backbone command is written into one file, `.pkit/cli/usage/c
   - It has no front matter, so it is no artefact (COR-050 point 1) and no page (ADR-069 point 5, living-docs DEC-001 point 4).
   - **It is not friction surface, and no anchor reads it.** No page anchors a generated copy: it anchors the definition the copy comes from, or every help edit would ask the page for an answer twice. The change that lands the file makes three settings say so, in the same change, since the documentation test fails on a file under `.pkit/cli/` that is sorted nowhere:
     - `friction.exclude` gains `.pkit/cli/usage/`, beside the generated files it already leaves out, such as the capabilities' rules index. Exclusion is what enforces it: an excluded file is in no anchor's file set (COR-050 point 7), so the command reference's own `.pkit/cli/**` anchor never reads the copy, and neither measure counts it.
-    - `friction.surface`'s `.pkit/cli/**` narrows to the files it names today: the command reference, the `pkit` launcher and `install-pkit.sh`. The surface cannot subtract a folder, and the documentation test refuses a file that is both surface and left out.
+    - `friction.surface`'s `.pkit/cli/**` narrows to `.pkit/cli/*`: the files directly in the folder, today the command reference, the `pkit` launcher and `install-pkit.sh`, and not the usage folder, since a `*` crosses no `/`. The surface cannot subtract a folder, and the documentation test refuses a file that is both surface and left out.
     - The test's `NOT_SURFACE` list gains `.pkit/cli/usage/**`, "generated from the commands' definitions", and the surface's comment in the configuration gives the same reason, as both do for a capability's generated `rules.md`. The test reads the working tree's files, not `friction.exclude`, so the exclusion alone would leave the file sorted as surface.
 - **One file, not one for each command:**
   - A reader of a command's usage follows one link to one entry, and needs no list of files to find it.
@@ -108,7 +108,7 @@ The help text the usage file shows cites no project-kit ADR, PRJ record or issue
 
 The command reference holds an index of every backbone command that runs. The same script writes it, between two markers.
 - **Its form:** one row for each command. The row holds the command in code, a link to the command's hand-written section and a link to its usage entry, and no help text. So no help edit changes the index, and no citation the help carries reaches it.
-- **Each row has an address of its own.** The script writes an HTML id into each row, built from the command's full path as the usage entries' addresses are, such as `cmd-friction-check`. A page that names a backbone command links that row. Its address carries no option signature, so it holds when a heading's options change, and it is the command-only address the split will need.
+- **Each row has an address of its own.** The script writes an HTML id into each row, built from the command's full path as the usage entries' addresses are, such as `cmd-friction-check`. A page that links a backbone command has, in the row, an address that carries no option signature, so it holds when a heading's options change, and it is the command-only address the split will need. No check verifies a link's fragment today, so the script that writes the ids alone keeps them stable.
 - **It follows the headings.** A row's link to the command's section is the address of its heading. Until the split settles a heading form (point 1), a change to a heading's options changes that link, and so the index. The script reads the headings through the parse point 3 shares with the coverage test.
 - **The Surface table stays.** The command reference's Surface table lists every command with two facts the code does not state, "Mutates?" and "Idempotent?". It stays beside the index until a record decides where those two facts live.
 
@@ -134,7 +134,7 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
 - **A lean index.** An index that carried each command's help line would change on each help edit, and carry the help's citations into the command reference. Commands and links alone change only when a command, or until the split a heading, changes.
 - **Failing on citations, mending at the source.** A citation of project-kit's own records or an issue is one an adopter's agent cannot follow, and the reason applies as much to `--help` as to a page. So the help is mended where it is written, and the script's check keeps the projected part from carrying a new one. Cleaning in the script would leave `--help` and the usage file saying different things.
 - **A script, not a command.** The rule-set generator is a `pkit` command because a project may author a loaded set of its own (ADR-075 point 6). No project authors the backbone's commands, so the contents generator's shape fits instead.
-- **Links reach the index's rows, not the usage file.** An address in the usage file changes when a command is regrouped, while a row of the index keeps its command-only id. So a page that names a backbone command links the row, as RS-REWORK-004 asks a page to name a backbone command stably. No rule says "never the usage file": the usage file is no page, so the rule-set reviewer could not judge such a rule page by page (ADR-069 point 4). The row's stable id makes it the address a page reaches for.
+- **Links reach the index's rows, not the usage file.** An address in the usage file changes when a command is regrouped, while a row of the index keeps its command-only id. So a page that links a backbone command has a stable address in the row. The index sits in the CLI area's README, so a capability's page that links a row keeps RS-REWORK-004, which has a page another component ships link a backbone page only through its area's README. No rule says "never the usage file": the usage file is no page, so the rule-set reviewer could not judge such a rule page by page (ADR-069 point 4). The row's stable id makes it the address a page reaches for.
 - **No rule for the index.** No rule asks for a command index, and the command reference is not in the rework rule set's scope. So there is no rule part to name the script as the check of. The script's check in `scripts/check.sh` keeps the index fresh without one.
 
 ### Alternatives considered
