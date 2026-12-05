@@ -33,7 +33,9 @@ Steps:
    exclusion and each loosening is reported with its reason; one with no reason fails
    where the change made it so. A missing tool, a bundle that gives no answer, and a
    configuration that does not extend the bundle's settings fail, the last with the line
-   that extends them (DEC-005 point 9).
+   that extends them (DEC-005 point 9). Each copy finding takes its standing block by
+   block, from where its lines came at the base as the head's formatter writes it
+   (`_lib.copy_step`; DEC-012).
 
 Standard library only, on Python 3.9, under the bare `python3`, so it keeps the
 environment the person has active and passes it to each bundle (`_lib`). It writes only
@@ -60,7 +62,7 @@ _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 
 from _lib import bundles as bundles_mod
-from _lib import change, floor_file, judge, origins, patterns, reach
+from _lib import change, contract, copy_step, floor_file, judge, origins, patterns, reach
 from _lib import report as rep
 
 #: The variable that names the environment a run has active.
@@ -114,6 +116,7 @@ def run_check(start: Path, base_ref: str | None, head_named: str | None) -> rep.
     }
     report.head = {"commit": head.commit, "named": head.named}
     floor = reach.Reach(root)
+    changed = frozenset(t.path for t in touched)
     touched = _within_reach(report, floor, touched)
     try:
         point = bundles_mod.read_point()
@@ -123,7 +126,7 @@ def run_check(start: Path, base_ref: str | None, head_named: str | None) -> rep.
         return report
     _report_the_point(report, point)
     try:
-        _run_bundles(report, root, base, head, touched, point.bundles, floor)
+        _run_bundles(report, root, base, head, touched, changed, point.bundles, floor)
     except change.BaseUnreadable as exc:
         report.findings.append(rep.Finding(rep.NEW, rep.UNREADABLE, str(exc)))
     _report_uncovered(report, touched, point.bundles)
@@ -214,9 +217,12 @@ def _run_bundles(
     base: change.Base,
     head: change.Head,
     touched: list[change.Touched],
+    changed: frozenset[str],
     installed: list[bundles_mod.Bundle],
     floor: reach.Reach,
 ) -> None:
+    """Each bundle run on its files and judged; `touched` is the touched files within the
+    floor's reach, and `changed` every path the change touched."""
     if not installed:
         return
     base_commit = change.base_commit(root, base, head)
@@ -233,39 +239,46 @@ def _run_bundles(
     if not any(plan.files for plan in plans):
         return
     checkouts = change.checkouts(root)
+    environment = sorted({p for plan in plans for p in plan.bundle.environment})
+    head_environment = [p for p in every_head if patterns.matches_any(p, environment)]
+    base_environment = [p for p in every_base if patterns.matches_any(p, environment)]
+    scope = _scope(plans, touched, changed)
     with change.Workspace(root) as workspace:
         head_tree = root if head.commit is None else workspace.copy_of(root, head.commit, "head")
         base_tree = workspace.copy_of(root, base_commit, "base")
-        traced = _trace(plans, touched, head_tree, base_tree)
-        environment = sorted({p for plan in plans for p in plan.bundle.environment})
-        change.overlay(
-            base_tree,
-            head_tree,
-            [p for p in every_head if patterns.matches_any(p, environment)],
-            [p for p in every_base if patterns.matches_any(p, environment)],
-        )
-        sides = judge.Sides(root, head_tree, base_tree, checkouts, _active_environment())
+        texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})
+        traced = origins.trace(texts.head, texts.base, scope.renamed)
+        change.overlay(base_tree, head_tree, head_environment, base_environment)
+        sides = contract.Sides(root, head_tree, base_tree, checkouts, _active_environment())
+        copying = copy_step.Context(sides, scope, texts, traced, floor, workspace)
         for plan in plans:
             if not plan.files:
                 continue
-            judge.run_plan(report, plan, sides, traced, floors, workspace, base_commit)
+            judge.run_plan(report, plan, sides, traced, floors, workspace, base_commit, copying)
 
 
-def _trace(
-    plans: list[judge.Plan],
-    touched: list[change.Touched],
-    head_tree: Path,
-    base_tree: Path,
-) -> origins.Origins:
-    """Each checked head line's origin at the base, from the base's copy before it takes the
-    head's environment."""
-    head_files = sorted({path for plan in plans for path in plan.files})
-    base_files = sorted({path for plan in plans for path in plan.base_files})
-    renamed = {t.path: t.origin for t in touched if t.status in ("R", "C") and t.origin}
-    return origins.trace(
-        {path: change.read_lines(head_tree, path) for path in head_files},
-        {path: change.read_lines(base_tree, path) for path in base_files},
-        renamed,
+def _scope(
+    plans: list[judge.Plan], touched: list[change.Touched], changed: frozenset[str]
+) -> origins.Scope:
+    """The files the trace reads on each side, every bundle's, with the renames among the
+    touched files and every path the change touched."""
+    return origins.Scope(
+        head=sorted({path for plan in plans for path in plan.files}),
+        base=sorted({path for plan in plans for path in plan.base_files}),
+        renamed={t.path: t.origin for t in touched if t.status in ("R", "C") and t.origin},
+        touched=changed,
+    )
+
+
+def _read(
+    scope: origins.Scope, head_tree: Path, base_tree: Path, replaced: set[str]
+) -> origins.Texts:
+    """The lines of the scope's files on each side, read from the base's copy before it takes
+    the head's environment; `replaced` is the paths it then takes from the head or loses."""
+    return origins.Texts(
+        head={path: change.read_lines(head_tree, path) for path in scope.head},
+        base={path: change.read_lines(base_tree, path) for path in scope.base},
+        replaced=frozenset(replaced),
     )
 
 

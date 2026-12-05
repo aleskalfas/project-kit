@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-kit/capabilities/software-engineering/code-checks-bundles.schema.json",
   "title": "The bundles of the floor of checks — the value of pkit::code-checks:bundles, version 1",
-  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-005 point 4). The value is the bundles the floor's check runs: each what one capability brings for one language, or what the project brings as a check of its own. The point is `additive`, keyed by the bundle's id, so a bundle leaves only through the project's removal override with its reason. Beside the entry, under `$defs`, the schema gives what the floor's check and a bundle's command rely on in each other: the document the command takes on standard input (`input`), what it prints (`answer`) and the form of a finding (`finding`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
+  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-005 point 4). The value is the bundles the floor's check runs: each what one capability brings for one language, or what the project brings as a check of its own. The point is `additive`, keyed by the bundle's id, so a bundle leaves only through the project's removal override with its reason. Beside the entry, under `$defs`, the schema gives what the floor's check and a bundle's command rely on in each other: the document the command takes on standard input (`input`), what it prints (`answer`, and `formatted-answer` asked for its files formatted), the form of a finding (`finding`) and of a copy finding (`copy`). The point's version covers them all, and rises on a change that breaks any of them (COR-053 point 5).",
   "type": "array",
   "items": { "$ref": "#/$defs/bundle" },
   "$defs": {
@@ -190,11 +190,15 @@
         "environment": {
           "description": "The absolute path of the environment the run had active where the floor's check was started, or null where it had none. A bundle that runs its tools from the project's environment reads it here, since a runner between the check and the command may have changed the variables that name it.",
           "type": ["string", "null"]
+        },
+        "ask": {
+          "description": "What the call asks beside the full run; absent, it asks the full run. The floor's check asks only a capability's bundle whose entry names a formatter, and only where its answer at the head holds a copy finding (DEC-012 point 3). `formatted`: the files to check as its formatter writes them, answered in the form `formatted-answer`. `copies`: its copy findings alone, its duplicate-code check run and none of its other tools, answered as `findings` alone, each a copy finding.",
+          "enum": ["formatted", "copies"]
         }
       }
     },
     "answer": {
-      "description": "What a bundle's command prints on standard output, one JSON document, and nothing else. A project's bundle prints its findings alone (DEC-005 point 4). Anything else is no answer, which fails the check (DEC-005 point 6).",
+      "description": "What a bundle's command prints on standard output, one JSON document, and nothing else. A project's bundle prints its findings alone (DEC-005 point 4), and so does a capability's bundle asked for its copy findings alone (`ask` `copies`). Asked for the files formatted, it prints `formatted-answer` instead. Anything else is no answer, which fails the check (DEC-005 point 6).",
       "type": "object",
       "additionalProperties": false,
       "required": ["findings"],
@@ -260,7 +264,7 @@
           }
         },
         "exceptions": {
-          "description": "Each form of suppression the files to check hold: an exception for one line or one item, or a loosening wider than a line, with its reason or null (DEC-005 point 8). The floor's check reports each. One with no reason is also one of the bundle's findings, which the check counts as any other.",
+          "description": "Each form of suppression the files to check hold, and the form excepting each excepted copy the answer reports, in whatever file it lies: an exception for one line or one item, or a loosening wider than a line, with its reason or null (DEC-005 point 8; DEC-012 point 2). The floor's check reports each. One with no reason is also one of the bundle's findings, which the check counts as any other.",
           "type": "array",
           "items": {
             "type": "object",
@@ -359,7 +363,60 @@
         "measure": { "type": "string" },
         "limit": { "type": "number" },
         "value": { "type": "number" },
-        "item": { "type": "string" }
+        "item": { "type": "string" },
+        "copy": { "$ref": "#/$defs/copy" }
+      }
+    },
+    "copy": {
+      "description": "What makes a finding a copy finding: one for each block of code alike other code, on the block's first line, where the stretches that share a line in one file form one block (software-engineering:DEC-012 point 1). A bundle reports every block, at the head and at the base, an excepted one among them, from the code alone. The floor's check counts no copy finding: it gives each block its standing from where its lines of code came at the base (DEC-012 point 2).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines", "alike"],
+      "properties": {
+        "lines": {
+          "description": "The block's lines of code, from 1: the lines that hold code the comparison reads, so a blank line, or a comment the comparison sets aside, is none of them.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "alike": {
+          "description": "Each stretch alike a part of the block, by its file and its first and last lines, which the finding's message names.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "start", "end"],
+            "properties": {
+              "file": { "$ref": "#/$defs/path" },
+              "start": { "type": "integer", "minimum": 1 },
+              "end": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "excepted": {
+          "description": "Whether an exception the bundle's record allows excepts the block; absent, it does not. At the full run, a bundle that sets it lists the form excepting the copy, with its reason, under `exceptions`, in whatever file the copy lies. Asked for its copy findings alone, it sets it as at the full run and lists no forms. A project's bundle prints no exceptions, so it gives no copy finding this field.",
+          "type": "boolean"
+        }
+      }
+    },
+    "formatted-answer": {
+      "description": "What a bundle's command prints asked for the files as its formatter writes them (`ask` `formatted`): every file asked for, as its formatter writes it under the environment in force or, where its formatter cannot read the file, as it stands. It changes no file and prints no findings. Anything other than exactly the files asked for is no answer (DEC-005 point 6; DEC-012 point 3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formatted"],
+      "properties": {
+        "formatted": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "text"],
+            "properties": {
+              "file": { "$ref": "#/$defs/path" },
+              "text": { "description": "The file's text.", "type": "string" }
+            }
+          }
+        }
       }
     }
   }

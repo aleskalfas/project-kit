@@ -26,7 +26,7 @@ pkit:
 This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes Python and has software-engineering installed installs it.
 
 > [!WARNING]
-> **Partly built.** ruff and the counter run today. project-kit#3636 builds the type checker, pyright ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)).
+> **Partly built.** ruff and the counter run today. project-kit#3636 builds the type checker, pyright ([software-engineering's reference, "Not built yet"](../software-engineering/README.md#not-built-yet)). project-kit#3790 builds the finder of copies, so the bundle reports no copy finding yet.
 
 ## What it holds
 
@@ -35,6 +35,7 @@ The floor's check runs these tools on the Python files a change touches, pyright
 - **ruff**, which lints and formats the code.
 - **pyright**, which checks types in its standard mode.
 - **A counter of its own**, which measures each `.py` file's lines, and each function's statements, complexity and parameters.
+- **A finder of copies of its own**, which finds duplicated code on Python's syntax tree, over the whole program, once project-kit#3790 builds it.
 
 Its starting numbers are the ones Python's linters ship as their defaults, in its `settings/limits.toml`:
 
