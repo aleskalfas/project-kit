@@ -107,11 +107,12 @@ The terms the capability's records use:
 
 **Words it does not use.** For a group of customers it says *side* or *segment*, never *actor*, and it names nothing a *journey*. Those words are the software-analysis capability's, for the roles that use a system and their paths through it ([software-analysis:DEC-001-software-analysis-discipline] point 1). A canvas models a business, not a system.
 
-### 8. Independent, with three seams
+### 8. Independent, with four seams (refinement per [lean-business:DEC-007-hand-off])
 
 The capability works with no other capability installed, and declares no dependency (COR-030).
 - **Work tracking.** Where a work tracker is installed, the capability meets it only through the work-tracking role, never by a capability's name (COR-053). By default an experiment and a cycle link to no work item. Whether one is tracked as a work item, or beside one, is decided by a later record, once a real use asks for it.
 - **Evidence.** An experiment's result says where its evidence lies, in words or by a link. A later record may let a result cite the evidence capability's records, in that capability's own form ([evidence:DEC-001-citation-discipline]).
+- **Building what a variant describes.** A person hands a variant to the work that builds it as a specification the capability exports into a folder, and the capability never names who reads it, nor reads anything back (refinement per [lean-business:DEC-007-hand-off]).
 - **A view beyond the terminal.** The terminal is the capability's view. A page, drawn by a capability that draws pages or by a command of this one, is a later record's choice, and reads the status's structured form, whose version keeps such a reader from breaking (DEC-002 point 15).
 
 ### 9. Shipped with the methodology, and a project's ideas stay the project's
