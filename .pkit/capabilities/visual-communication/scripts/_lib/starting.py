@@ -35,13 +35,10 @@ from typing import Any
 
 from _lib import places, rebasing, records
 from _lib.files import (
-    FORMAT,
-    SCHEMA_FIELD,
-    VERSION_FIELD,
     Change,
     FileError,
+    binding,
     refuse_links,
-    schema_of,
 )
 from _lib.libraries import (
     LIST_HEADER,
@@ -303,7 +300,7 @@ def _files(
     if base is not None:
         entries.append({"name": base.name, "major": base.major, "base": True})
     library: dict[str, Any] = {
-        **_binding("library"),
+        **binding("library"),
         "name": name,
         "version": str(FIRST),
         "kind": place.kind,
@@ -321,7 +318,7 @@ def _files(
     if place.word == BRAND:
         files[resolver] = _resolver(name)
     elif place.word == NOTATION:
-        notation = {**_binding("notation"), "concepts": {}}
+        notation = {**binding("notation"), "concepts": {}}
         files[NOTATION_FILE] = records.text(notation, (), apart=False).encode("utf-8")
     return files
 
@@ -332,10 +329,6 @@ def _resolver(name: str) -> bytes:
     return f'{{"version": "{DTCG_VERSIONS[-1]}", "name": "{name}", {sets}}}\n'.encode()
 
 
-def _binding(kind: str) -> dict[str, Any]:
-    return {SCHEMA_FIELD: schema_of(kind), VERSION_FIELD: FORMAT}
-
-
 def _list_text(held: Held, name: str, started: Collection[tuple[str, Version, Place]]) -> str:
     """The list's text once it takes the library started, and each version a switch starts,
     not released, every other byte kept; written whole where the location holds none. Raises
@@ -343,7 +336,7 @@ def _list_text(held: Held, name: str, started: Collection[tuple[str, Version, Pl
     entry = {"source": {"kind": PROJECT_SOURCE}, "versions": {str(FIRST): {"released": False}}}
     path = held.root / held.list_path
     if not path.is_file():
-        record = {**_binding("libraries"), "libraries": {name: entry}}
+        record = {**binding("libraries"), "libraries": {name: entry}}
         text = records.text(record, LIST_HEADER)
     else:
         try:
