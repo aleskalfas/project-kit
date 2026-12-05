@@ -43,15 +43,23 @@ values:
   beside: "=over + min(over, @space.2)"
 
 parts:
+  # The bar lies on the aside's edge, as a card's left bar does: a box in the family's line
+  # down the aside's left side, as tall as the aside and with its corners, under the aside's
+  # box, which stands the bar's thickness in from the left, so the bar follows both rounded
+  # corners from top to bottom. It reaches past the box's rounded corners by a corner's
+  # radius, so its right edge lies under the box: the box draws no edge of its own, and an
+  # edge of the bar's along the box's would show as a thin line round it.
+  bar:
+    box: {fill: ":colour.line", rx: "=@starter.corner"}
+    width: "=min(:width, @starter.bar + 2 * @starter.corner)"
+    height: "=:height"
   box:
+    lies-over: [bar]
     box:
       fill: ":colour.fill"
       rx: "=@starter.corner"
-    width: "=:width"
-    height: "=:height"
-  bar:
-    box: {fill: ":colour.line", rx: "=@starter.corner"}
-    width: "=@starter.bar"
+    x: "=@starter.bar"
+    width: "=:width - @starter.bar"
     height: "=:height"
   # The concept's sign, at the end of the head's row, or of the first row of what the
   # aside holds where it has no head, as a card draws its own, in the family's text. An

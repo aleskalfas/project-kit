@@ -177,7 +177,7 @@ A block draws one item of a pattern, or stands alone where content places it.
 - **Fields:** `head`, `tag` and `text`, each optional. `text` is a field of runs, its words `plain` and `strong`, `plain` the default.
 - **Options:**
   - `fill`: `plain`, the default, lies on the surface; `tint` lies on its colour family's fill, its texts in the family's text.
-  - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has.
+  - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has. A left bar, the side bar, lies on the card's edge: it is a box in the family's line down the card's left side, as tall as the card and with its corners, under the card's box, which stands the bar's thickness in from the left. The bar is what shows between the two, so it follows both rounded corners from top to bottom, at any width and height.
 
 ### `level`
 
@@ -209,7 +209,7 @@ A block draws one item of a pattern, or stands alone where content places it.
 
 ### `aside`
 
-- **Form:** a box with rounded corners on its colour family's fill, with a bar in the family's line along its left side. It holds a head, a command and a text, one under another, each where the content gives it. The command stands in a `code` block, as one plain run.
+- **Form:** a box with rounded corners on its colour family's fill, with a bar in the family's line along its left side, drawn on its edge as a card's side bar is ([`card`](#card)). It holds a head, a command and a text, one under another, each where the content gives it. The command stands in a `code` block, as one plain run.
 - **Fields:** `head`, `command` and `text`, each optional.
 - **Options:** none. Its code block stays `neutral`, as a card's tag does.
 
