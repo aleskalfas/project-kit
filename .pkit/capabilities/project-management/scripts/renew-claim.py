@@ -107,7 +107,7 @@ def main() -> int:
     if capability_root is None:
         print(f"error: {CAPABILITY_NAME} capability not found.", file=sys.stderr)
         return 2
-    if not bootstrap_gate.enforce(VERB, capability_root=capability_root):
+    if not bootstrap_gate.enforce("renew-claim", capability_root=capability_root):
         return 2
     config = load_adopter_config(capability_root)
     invoker = resolve_invoker_identity(config=config)
