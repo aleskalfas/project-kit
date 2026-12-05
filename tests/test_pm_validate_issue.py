@@ -3066,7 +3066,9 @@ def _stage_main(vi, tmp_path, monkeypatch, *, map_text: str | None = None) -> No
 
     root = tmp_path / ".pkit" / "capabilities" / "project-management"
     shutil.copytree(
-        REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "schemas", root / "schemas"
+        REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "schemas",
+        root / "schemas",
+        ignore=shutil.ignore_patterns("__pycache__"),
     )
     (root / "project").mkdir(parents=True)
     (root / "project" / "config.yaml").write_text(

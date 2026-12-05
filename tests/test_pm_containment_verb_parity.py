@@ -133,8 +133,10 @@ _CASES = [
 
 def _stage(tmp_path: Path, map_text: str | None) -> Path:
     root = tmp_path / ".pkit" / "capabilities" / "project-management"
-    shutil.copytree(CAPABILITY / "schemas", root / "schemas")
-    shutil.copytree(CAPABILITY / "templates", root / "templates")
+    for folder in ("schemas", "templates"):
+        shutil.copytree(
+            CAPABILITY / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__")
+        )
     (root / "project").mkdir(parents=True)
     (root / "project" / "config.yaml").write_text(
         "schema_version: 1\ndefault_branch: main\nworkstreams: [ws]\n", encoding="utf-8"
