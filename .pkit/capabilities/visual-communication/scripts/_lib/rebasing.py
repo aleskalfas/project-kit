@@ -1,11 +1,11 @@
-"""A brand that stays where it lies while a change to the library folder, such as a start, gives
-it another base by the folders (visual-communication DEC-084 point 6, refined by
-project-kit#3784). Which base the folders give a brand is `places.folder_bases`'; this module
-works out what the change writes so each brand that stays keeps to it.
+"""A brand that stays where it lies while a change to the library folder, such as a start or a
+move, gives it another base by the folders, and a brand the change moves (visual-communication
+DEC-084 point 6, refined by project-kit#3784). Which base the folders give a brand is
+`places.folder_bases`'; this module works out what the change writes so each brand keeps to it.
 
-- **Which brands** (`rebase`): each brand the location holds, at the same place before and
-  after the change, whose bases the folders give differ between the brands' places before and
-  after it, such as `boardgame/chess/brand` once `boardgame/brand` is started above it.
+- **Which brands stay** (`rebase`): each brand the location holds, at the same place before and
+  after the change, whose bases the folders give name other brands before and after it, such as
+  `boardgame/chess/brand` once `boardgame/brand` is started above it.
 - **Its versions not released** each name the new base, by its name and the major it fits,
   rewritten in their `library.yaml` in the change's diff, which the person reviews. A version
   that names one of the bases the folders give it already is left as it is.
@@ -15,15 +15,21 @@ works out what the change writes so each brand that stays keeps to it.
   released, as a copy of its newest version, and leaves every released version as it was.
   Where its newest version is not released and of a major above every released one, that
   version, rewritten, is the next major already, and no other is started.
-- **Each version started** is listed not released, which the caller writes into the list.
+- **A brand the change moves** keeps the base its released versions name: the change is
+  refused where the folders give it, at its new place, a base other than the one a released
+  version of it names, and no switch is for it. Its versions not released are rewritten to
+  name the base the folders give it there, as a brand's that stays are.
+- **Each version started** is listed not released, which the caller writes into the list
+  (`with_listed`).
 
-Nothing here writes: the caller adds what `Rebased` holds to its change.
+Nothing here writes: the caller adds what `Rebased` holds to its change. A version of a brand
+the change moves is rewritten at the path it lies at before the change.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from _lib import places, records
@@ -72,36 +78,50 @@ def rebase(
     named: Mapping[Place, Base],
     switched: Collection[str],
     why: str,
+    moved: Mapping[Place, Place] | None = None,
 ) -> Rebased:
-    """What a change writes for each brand that stays where it lies, `held` reading the
-    location before the change and `after` giving the places that hold a brand once it is made.
-    `named` gives the brand at each place the change brings, which `held` does not hold yet;
-    `switched` names, by name, each brand the person switches on purpose; `why` says what the
-    change does, in a refusal and in what it says. Raises RebaseRefused, naming every released
-    brand the change would give another base, and a brand switched that it would not."""
+    """What a change writes for each brand that stays where it lies, and each it moves, `held`
+    reading the location before the change and `after` giving the places that hold a brand once
+    it is made. `named` gives the brand at each place the change brings, which `held` does not
+    hold yet; `moved` gives the place each brand the change moves goes to; `switched` names, by
+    name, each brand that stays the person switches on purpose; `why` says what the change does,
+    in a refusal and in what it says. Raises RebaseRefused, naming every released brand the
+    change would give another base, and a brand switched that it would not, or that it moves."""
+    moved = moved or {}
     before = sorted(place for place in held.places.values() if place.word == BRAND)
-    run = _Run(held, named, why)
+    run = _Run(held, named, {new: old for old, new in moved.items()}, why)
     refused: list[str] = []
-    moved: set[str] = set()
+    rebased: set[str] = set()
     for place in before:
+        name = _name_at(held, place)
+        if place in moved:
+            refusal = run.carry(name, moved[place], places.folder_bases(moved[place], after))
+            if refusal is not None:
+                refused.append(refusal)
+            continue
         if place not in after:
             continue
         given = places.folder_bases(place, after)
-        if places.folder_bases(place, before) == given:
+        if run.names(places.folder_bases(place, before)) == run.names(given):
             continue
-        name = _name_at(held, place)
-        moved.add(name)
-        base = run.base(given[0])
+        rebased.add(name)
         released = [each for each in held.versions(name) if held.released(name, each)]
         if released and name not in switched:
-            refused.append(_refusal(held, name, place, base, why))
+            refused.append(_refusal(held, name, place, run.base(given[0]), why))
             continue
-        run.rewrite(name, given, base)
+        run.rewrite(name, place, given)
         if released:
-            run.next_major(name, place, released, base)
+            run.next_major(name, place, released, run.base(given[0]))
     if refused:
         raise RebaseRefused("; ".join(refused))
-    unasked = sorted(set(switched) - moved)
+    carried = sorted(set(switched) & {_name_at(held, place) for place in moved})
+    if carried:
+        shown = ", ".join(held.said(each) for each in carried)
+        raise RebaseRefused(
+            f"{SWITCH} names {shown}, which moves once {why}: a switch is for a brand that stays "
+            f"where it lies, and a brand that moves keeps the base its released versions name"
+        )
+    unasked = sorted(set(switched) - rebased)
     if unasked:
         shown = ", ".join(held.said(each) for each in unasked)
         raise RebaseRefused(
@@ -133,6 +153,15 @@ def base_of(held: Held, place: Place) -> Base:
     return Base(name, found[0].version.major, place)
 
 
+def switched_brand(held: Held, text: str) -> str:
+    """The brand a person switches on purpose, named by its name or its place, by its name.
+    Raises RebaseRefused where it names no brand the location holds."""
+    try:
+        return held.name_of(places.library_reference(text, (BRAND,)))
+    except places.Unresolved as exc:
+        raise RebaseRefused(f"{SWITCH} {exc}: {exc.fix}") from exc
+
+
 def builds_on(library: Sequence[BuildsOn], base: Base | None) -> list[dict[str, object]]:
     """`builds-on` naming `base` as the brand's base, or no base where it is None: each library
     of `library` that is no base and not `base` itself, kept, then `base`."""
@@ -147,11 +176,15 @@ def builds_on(library: Sequence[BuildsOn], base: Base | None) -> list[dict[str, 
 
 
 class _Run:
-    """What a rebase writes and says, gathered brand by brand."""
+    """What a rebase writes and says, gathered brand by brand. `arrived` gives, for each place a
+    brand the change moves goes to, the place it lies at before the change."""
 
-    def __init__(self, held: Held, named: Mapping[Place, Base], why: str) -> None:
+    def __init__(
+        self, held: Held, named: Mapping[Place, Base], arrived: Mapping[Place, Place], why: str
+    ) -> None:
         self.held = held
         self.named = named
+        self.arrived = arrived
         self.why = why
         self.rewritten: dict[Path, bytes] = {}
         self.started: dict[Path, Mapping[str, Path | bytes]] = {}
@@ -162,20 +195,54 @@ class _Run:
         """The brand at `place` as a base, or None for no base."""
         if place is None:
             return None
-        return self.named[place] if place in self.named else base_of(self.held, place)
+        if place in self.named:
+            return self.named[place]
+        if place in self.arrived:
+            return replace(base_of(self.held, self.arrived[place]), place=place)
+        return base_of(self.held, place)
 
-    def rewrite(self, name: str, given: tuple[Place | None, ...], base: Base | None) -> None:
-        """Each version of `name` not released that names none of the bases `given`, rewritten
-        to name `base`."""
-        names = {self._name(each) for each in given}
+    def names(self, given: Sequence[Place | None]) -> tuple[str | None, ...]:
+        """The names of the brands at the places `given`, None for no base, or no brand there."""
+        return tuple(self._name(each) for each in given)
+
+    def carry(self, name: str, place: Place, given: tuple[Place | None, ...]) -> str | None:
+        """The brand `name`, which the change moves to `place`, where the folders give it the
+        bases `given`: the refusal where a released version of it names none of them; else each
+        version not released rewritten to name the first, and None."""
+        names = self.names(given)
+        for version in self.held.versions(name):
+            if not self.held.released(name, version):
+                continue
+            library = _library(self.held, name, version)
+            base = library.base.name if library.base else None
+            if base not in names:
+                there = " or ".join(
+                    "no base" if at is None else places.said(each, at) if each else f"`{at}`"
+                    for at, each in zip(given, names, strict=True)
+                )
+                was = self.held.said(base) if base is not None else "no base"
+                return (
+                    f"{places.said(f'{name}@{version}', self.held.place(name))} is released on "
+                    f"{was}, and at `{place}` the folders give it {there} as its base, once "
+                    f"{self.why}, while a released brand keeps the base it was released with: "
+                    f"move it where the folders give it that base"
+                )
+        self.rewrite(name, place, given)
+        return None
+
+    def rewrite(self, name: str, place: Place, given: tuple[Place | None, ...]) -> None:
+        """Each version of `name`, which lies at `place` once the change is made, not released
+        and naming none of the bases `given`, rewritten to name the first."""
+        names = set(self.names(given))
         for version in self.held.versions(name):
             if self.held.released(name, version):
                 continue
             library = _library(self.held, name, version)
             if (library.base.name if library.base else None) in names:
                 continue
+            base = self.base(given[0])
             path = self.held.folders[name][version] / LIBRARY_FILE
-            said = self.held.said(name, version)
+            said = places.said(f"{name}@{version}", place)
             self.rewritten[path] = _with(path, said, builds_on(library.builds_on, base))
             self.lines.append(
                 f"rewrote the base of {said} to {_shown(base)}, as the folders give it once "
@@ -215,10 +282,24 @@ class _Run:
             return None
         if place in self.named:
             return self.named[place].name
+        held = self.arrived.get(place, place)
         try:
-            return self.held.name_of(places.Reference(str(place), place=place))
+            return self.held.name_of(places.Reference(str(held), place=held))
         except places.Unresolved:
             return None
+
+
+def with_listed(text: str, shown: str, listed: Sequence[tuple[str, Version, Place]]) -> str:
+    """`text`, the list's, with each version `listed` entered not released, every other byte
+    kept; `shown` names the list in a refusal. Raises RebaseRefused where it cannot take one
+    as text."""
+    for library, version, _ in listed:
+        path = ["libraries", library, "versions"]
+        try:
+            text = records.with_entry(text, path, str(version), {"released": False}, each="version")
+        except records.RecordError as exc:
+            raise RebaseRefused(f"{shown} cannot take `{version}` as text: {exc}") from exc
+    return text
 
 
 def _name_at(held: Held, place: Place) -> str:
