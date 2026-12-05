@@ -252,14 +252,21 @@ def test_the_members_come_from_the_default_branch(
     assert "does not read as the seat's state issue" in capsys.readouterr().err
 
 
-# ---- the filter and the seats' labels (DEC-095) -------------------------------------
+# ---- the filter, the seats' labels and the place of owner summaries (DEC-095) -------
 
 #: The seats in use of TOPOLOGY, whose labels an owner summaries' setup uses.
 IN_USE = ("planner", "worker-1", "tester")
 
-#: The rights of an account that may not create labels, as the read of the
-#: repository gives them.
+#: The rights of an account below write access, as the read of the repository
+#: gives them. Such an account likely may not create labels, though a role
+#: such as GitHub's Moderate one may still.
 TRIAGE = {"admin": False, "maintain": False, "push": False, "triage": True, "pull": True}
+
+#: The question that lets the person choose where owner summaries live.
+CHOICE = "Owner summaries on seat-label or description? [seat-label/description/N] "
+
+LABEL = ownership.SUMMARY_SEAT_LABEL
+BLOCK = ownership.SUMMARY_DESCRIPTION
 
 
 def _created_labels(repo: FakeRepo) -> list[str]:
@@ -279,6 +286,21 @@ def _answering(monkeypatch: pytest.MonkeyPatch, answer: str) -> list[str]:
     return asked
 
 
+def _recorded(root: Path) -> str | None:
+    topology = tp.read_working_tree(root)
+    assert topology is not None
+    return topology.owner_summary
+
+
+def _recording(root: Path, place: str) -> None:
+    """The topology records ``place`` as where owner summaries live."""
+    file = tp.path(root)
+    file.write_text(
+        file.read_text(encoding="utf-8") + f"settings:\n  owner_summary: {place}\n",
+        encoding="utf-8",
+    )
+
+
 def test_creating_state_issues_prints_the_filter_that_hides_them(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -292,29 +314,43 @@ def test_creating_state_issues_prints_the_filter_that_hides_them(
     assert not any(argv[1] == "label" for argv in repo.calls)
 
 
-def test_the_setup_asks_once_naming_each_seats_label_before_it_creates_anything(
+def test_the_setup_asks_once_and_the_person_chooses_the_seats_labels(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """One question, before anything is created, names each seat's label with
-    what it gives, what the seats do without it, and the exact name and
-    description to create it by; no step after it asks again."""
+    """One question, before anything is created, says what each place gives,
+    names each seat's label with the exact text to create it by, and takes the
+    person's choice; the labels come first, and no step after it asks again."""
     root = _capability(tmp_path)
     repo = FakeRepo()
-    asked = _answering(monkeypatch, "y")
+    asked = _answering(monkeypatch, "seat-label")
     assert _create(root, repo, yes=False, owner_summaries=True) == 0
-    assert asked == ["Proceed? [y/N] "]
+    assert asked == [CHOICE]
     out = capsys.readouterr().out
+    assert "    seat-label, on the seats' labels:" in out
+    assert "    description, in a block of each Task's description:" in out
     for seat in IN_USE:
         assert f"    seat:{seat}: create it" in out
         assert f"description: {ownership.seat_label_description(seat)}" in out
-    assert out.count("with it, ") == 3 and out.count("without it, ") == 3
     assert "word for word" in out
     assert sorted(_created_labels(repo)) == sorted(f"seat:{seat}" for seat in IN_USE)
     first_issue = next(i for i, a in enumerate(repo.calls) if a[1:3] == ["issue", "create"])
     last_label = max(i for i, a in enumerate(repo.calls) if a[1:3] == ["label", "create"])
     assert last_label < first_issue
-    topology = tp.read_working_tree(root)
-    assert topology is not None and topology.owner_summary == "seat-label"
+    assert _recorded(root) == LABEL
+
+
+def test_an_account_that_may_create_labels_may_choose_the_description(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The person chooses where owner summaries live, whatever the read of
+    rights says: no label is created, and the description is recorded."""
+    root = _capability(tmp_path)
+    repo = FakeRepo()  # write access
+    _answering(monkeypatch, "description")
+    assert _create(root, repo, yes=False, owner_summaries=True) == 0
+    assert _created_labels(repo) == []
+    assert _numbers(root)["worker-1"] == 101
+    assert _recorded(root) == BLOCK
 
 
 def test_a_refusal_creates_nothing_and_leaves_the_text_to_ask_for(
@@ -332,26 +368,24 @@ def test_a_refusal_creates_nothing_and_leaves_the_text_to_ask_for(
     assert f"description: {ownership.seat_label_description('worker-1')}" in out
 
 
-def test_an_account_that_may_not_create_labels_is_told_before_it_answers(
+def test_the_read_of_rights_only_advises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The rights are read before the question, which says what each answer
-    does; a yes goes on without the labels, trying none."""
+    """Below write access, the question says the account likely may not create
+    labels; a role such as Moderate may still, so where the person chooses the
+    labels, the run tries them, and records them once created."""
     root = _capability(tmp_path)
     repo = FakeRepo()
     repo.permissions = TRIAGE
-    asked = _answering(monkeypatch, "y")
+    asked = _answering(monkeypatch, "seat-label")
     assert _create(root, repo, yes=False, owner_summaries=True) == 0
-    assert len(asked) == 1
+    assert asked == [CHOICE]
     out = capsys.readouterr().out
     question = out[: out.index("owner summaries live on")]
-    assert "your account may not create labels" in question
-    assert "Answer y to go on without them, or N to stop" in question
+    assert "it likely" in question and "may not create labels" in question
     assert "name: seat:tester" in question
-    assert _created_labels(repo) == []
-    assert _numbers(root)["worker-1"] == 101
-    topology = tp.read_working_tree(root)
-    assert topology is not None and topology.owner_summary == "description"
+    assert len(_created_labels(repo)) == 3
+    assert _recorded(root) == LABEL
 
 
 def test_a_label_that_fails_to_be_created_stops_the_run_before_anything_else(
@@ -359,17 +393,18 @@ def test_a_label_that_fails_to_be_created_stops_the_run_before_anything_else(
 ) -> None:
     """Whatever GitHub said, a failure is never read as a want of rights: the
     run exits 3 having created no state issue and recorded nothing, names the
-    labels for whoever manages the repository, and the next run goes on."""
+    labels for whoever manages the repository and the way to go without them,
+    and the next run goes on."""
     root = _capability(tmp_path)
     repo = FakeRepo()
     repo.failing.add("label-create")  # an HTTP 403
-    assert _create(root, repo, owner_summaries=True) == 3
+    assert _create(root, repo, owner_summaries=True, place=LABEL) == 3
     assert repo.writes() == [] and _numbers(root)["worker-1"] is None
-    topology = tp.read_working_tree(root)
-    assert topology is not None and topology.owner_summary is None
+    assert _recorded(root) is None
     err = capsys.readouterr().err
     assert "HTTP 403" in err and "name: seat:tester" in err
-    assert _create(root, repo, owner_summaries=True) == 0
+    assert "--owner-summaries=description" in err
+    assert _create(root, repo, owner_summaries=True, place=LABEL) == 0
     assert _numbers(root)["worker-1"] == 101
 
 
@@ -379,19 +414,111 @@ def test_rights_github_does_not_give_are_said_and_the_labels_tried(
     root = _capability(tmp_path)
     repo = FakeRepo()
     repo.permissions = None  # a credential that is no person's
-    assert _create(root, repo, owner_summaries=True) == 0
+    assert _create(root, repo, owner_summaries=True, place=LABEL) == 0
     assert "GitHub did not say whether your credential may create labels" in (
         capsys.readouterr().out
     )
     assert len(_created_labels(repo)) == 3
 
 
-def test_a_read_of_rights_that_fails_creates_nothing(tmp_path: Path) -> None:
+def test_a_read_of_rights_that_fails_only_says_it_cannot_tell(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The read only advises, so its failure stops nothing."""
     root = _capability(tmp_path)
     repo = FakeRepo()
     repo.failing.add("repo")
-    assert _create(root, repo, owner_summaries=True) == 3
+    assert _create(root, repo, owner_summaries=True, place=LABEL) == 0
+    assert "GitHub did not say whether your credential may create labels (" in (
+        capsys.readouterr().out
+    )
+    assert len(_created_labels(repo)) == 3
+
+
+def test_under_yes_the_place_must_be_chosen_where_none_is_recorded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _capability(tmp_path)
+    repo = FakeRepo()
+    assert _create(root, repo, owner_summaries=True) == 1
+    assert repo.writes() == [] and _recorded(root) is None
+    err = capsys.readouterr().err
+    assert "--owner-summaries=seat-label or --owner-summaries=description" in err
+
+
+def test_under_yes_the_recorded_place_stands(tmp_path: Path) -> None:
+    root = _capability(tmp_path)
+    _recording(root, BLOCK)
+    repo = FakeRepo()
+    assert _create(root, repo, owner_summaries=True) == 0
+    assert _created_labels(repo) == [] and _recorded(root) == BLOCK
+
+
+def test_off_a_terminal_without_yes_nobody_chooses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _capability(tmp_path)
+    repo = FakeRepo()
+    monkeypatch.setattr(consent, "at_a_terminal", lambda: False)
+    assert _create(root, repo, yes=False, owner_summaries=True) == 1
     assert repo.writes() == [] and _created_labels(repo) == []
+    assert "no terminal is here to ask them" in capsys.readouterr().err
+
+
+def test_a_later_run_moves_the_summaries_from_the_description_to_the_labels(
+    tmp_path: Path,
+) -> None:
+    """A place recorded is no place for good: choosing the labels later
+    creates them and records them."""
+    root = _capability(tmp_path)
+    _recording(root, BLOCK)
+    repo = FakeRepo()
+    assert _create(root, repo, owner_summaries=True, place=LABEL) == 0
+    assert len(_created_labels(repo)) == 3 and _recorded(root) == LABEL
+
+
+def test_a_label_without_the_seats_marker_is_named_while_the_person_chooses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The question names it; the description goes on, and the labels are
+    refused, since the label may be the project's own."""
+    root = _capability(tmp_path)
+    repo = FakeRepo()
+    repo.repo_labels["seat:tester"] = "the project's own"
+    _answering(monkeypatch, "seat-label")
+    assert _create(root, repo, yes=False, owner_summaries=True) == 1
+    assert "seat:tester: held without the seat's marker" in capsys.readouterr().out
+    assert repo.writes() == [] and _recorded(root) is None
+    _answering(monkeypatch, "description")
+    assert _create(root, repo, yes=False, owner_summaries=True) == 0
+    assert _recorded(root) == BLOCK and repo.repo_labels["seat:tester"] == "the project's own"
+
+
+def test_where_the_labels_are_recorded_the_dry_run_shows_the_question(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An account below write access, with a seat's label missing, is told so
+    in the question, and the dry run prints it whole and writes nothing."""
+    root = _capability(tmp_path)
+    _recording(root, LABEL)
+    repo = FakeRepo()
+    repo.permissions = TRIAGE
+    assert _create(root, repo, dry_run=True) == 0
+    out = capsys.readouterr().out
+    assert "may not create labels" in out and "--owner-summaries=description" in out
+    assert repo.writes() == [] and _created_labels(repo) == []
+
+
+def test_the_flag_names_the_place_or_leaves_it_to_be_chosen() -> None:
+    """`--owner-summaries=PLACE` chooses ahead, bare it leaves the place to the
+    question, and a place it does not know is a usage error."""
+    parse = CS.arguments().parse_args
+    assert parse(["--owner-summaries=description"]).owner_summaries == BLOCK
+    assert parse(["--owner-summaries", "seat-label"]).owner_summaries == LABEL
+    assert parse(["--owner-summaries", "--yes"]).owner_summaries is True
+    assert parse([]).owner_summaries is None
+    with pytest.raises(SystemExit):
+        parse(["--owner-summaries=labels"])
 
 
 def test_a_run_that_sets_nothing_up_asks_nothing(

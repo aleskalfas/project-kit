@@ -6,14 +6,18 @@ body: >
   `create-seats` prints the filter that hides the seats' state issues from
   GitHub's list of issues, `is:issue is:open is:unlocked`, when it creates
   state issues: each one is locked as it is created (DEC-095). The filter also
-  hides an issue of work locked by hand. The seats' setup now asks one
-  question, before it creates anything, in place of the two it asked with
-  `--owner-summaries`. Where it uses the seats' labels (`seat:<name>`), the
-  question names each, with what it gives you, what the seats do without it,
-  and the exact name and description to create it by, word for word. It reads
-  first whether your account may create labels: where it may not, the
-  question says so, a yes goes on without them, and owner summaries live in
-  each Task's description. A label that fails to be created now stops the run
-  with exit 3, whatever GitHub said, before anything else is created, and no
-  longer records the summaries in the description. A run that sets nothing up
-  asks nothing.
+  hides an issue of work whose conversation someone locked. The seats' setup
+  now asks one question, before it creates anything, in place of the two it
+  asked with `--owner-summaries`. With owner summaries, you choose there
+  where they live, on the seats' labels or in each Task's description, told
+  what each gives; `--owner-summaries=seat-label` or
+  `--owner-summaries=description` chooses ahead, and a later setup may choose
+  the other place. Under `--yes`, the bare `--owner-summaries` keeps the place
+  the topology records, and is refused where it records none. Where the
+  seats' labels may be used, the question names each, with the exact name and
+  description to create it by, word for word. It reads first whether your
+  account is likely to create labels, and says so where it likely may not,
+  but that read only advises: it no longer chooses the description for you. A
+  label that fails to be created now stops the run with exit 3, whatever
+  GitHub said, before anything else is created, and no longer records the
+  summaries in the description. A run that sets nothing up asks nothing.

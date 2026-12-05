@@ -721,13 +721,18 @@ def _recorded(root: Path) -> str | None:
     return tree.owner_summary
 
 
-def _setup(root: Path, repo: FakeRepo, place: str | None = None) -> int:
+def _setup(
+    root: Path, repo: FakeRepo, place: str | None = None, *, chosen: str | None = LABEL
+) -> int:
+    """The setup under --yes, over a topology that records ``place``, with
+    ``chosen`` the place --owner-summaries names, or None for the bare flag."""
     _write_topology(root, place)
     return CREATE.create_seats(
         root,
         gh=repo,
         yes=True,
         owner_summaries=True,
+        place=chosen,
         run=_backbone(),
         git=_git(place),
         versions=VERSIONS,
@@ -760,18 +765,17 @@ def test_the_setups_sweep_writes_the_seat_whose_claim_counts(root: Path) -> None
     assert repo.issues[30].labels == ["seat:worker-2"]
 
 
-def test_the_setup_falls_back_to_the_description_where_the_account_may_not_create_labels(
+def test_the_setup_records_the_description_where_the_person_chooses_it(
     root: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The read of rights, before the question, says the account may not
-    create labels: the setup creates none, and records the description."""
+    """An account that may create labels may still keep owner summaries in
+    each Task's description: the setup creates no label (DEC-095 point 2)."""
     repo = _seat_repo(labels=False)
-    repo.permissions = {"admin": False, "maintain": False, "push": False, "triage": True}
-    assert _setup(root, repo) == 0
+    assert _setup(root, repo, chosen=BLOCK) == 0
     assert _recorded(root) == BLOCK
     assert repo.repo_labels == {}
     assert not any(argv[1:3] == ["label", "create"] for argv in repo.calls)
-    assert "may not create the seats' labels" in capsys.readouterr().out
+    assert "owner summaries live on: description, as chosen" in capsys.readouterr().out
 
 
 def test_the_setup_records_nothing_where_a_seats_label_fails_to_be_created(
@@ -799,21 +803,22 @@ def test_where_the_labels_are_recorded_a_seat_whose_label_cannot_be_created_stop
 ) -> None:
     repo = _seat_repo(labels=False)
     repo.failing.add("label-create")
-    assert _setup(root, repo, LABEL) == 3
+    assert _setup(root, repo, LABEL, chosen=None) == 3
 
 
-def test_where_the_labels_are_recorded_an_account_that_may_not_create_one_stops_first(
+def test_where_the_labels_are_recorded_the_read_of_rights_stops_nothing(
     root: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The run stops before it asks or creates anything, and names the labels
-    for whoever manages the repository."""
+    """Below write access, the account likely may not create a seat's label,
+    and the question says so; the read only advises, so the run tries the
+    labels, which a role such as GitHub's Moderate one may create."""
     repo = _seat_repo(labels=False)
     repo.permissions = {"admin": False, "maintain": False, "push": False}
-    assert _setup(root, repo, LABEL) == 3
-    assert repo.writes() == [] and repo.repo_labels == {}
-    err = capsys.readouterr().err
-    assert "name: seat:worker-1" in err
-    assert f"description: {ownership.seat_label_description('worker-1')}" in err
+    assert _setup(root, repo, LABEL, chosen=None) == 0
+    assert set(repo.repo_labels) == {f"seat:{s['name']}" for s in SEATS}
+    out = capsys.readouterr().out
+    assert "may not create labels" in out
+    assert f"description: {ownership.seat_label_description('worker-1')}" in out
 
 
 # ---- the pool (DEC-086 point 7) -------------------------------------------------------
