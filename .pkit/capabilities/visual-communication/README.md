@@ -32,9 +32,14 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/new.py
         - .pkit/capabilities/visual-communication/scripts/prune.py
         - .pkit/capabilities/visual-communication/scripts/place-libraries.py
+        - .pkit/capabilities/visual-communication/scripts/start.py
+        - .pkit/capabilities/visual-communication/scripts/owners.py
         - .pkit/capabilities/visual-communication/scripts/_lib/files.py
         - .pkit/capabilities/visual-communication/scripts/_lib/copies.py
         - .pkit/capabilities/visual-communication/scripts/_lib/stamping.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/starting.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/rebasing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/owners.py
         - .pkit/capabilities/visual-communication/scripts/_lib/before_after.py
         - .pkit/capabilities/visual-communication/scripts/_lib/looks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/marking.py
@@ -118,7 +123,9 @@ pkit:
         - visual-communication:DEC-083#5
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#2
+        - visual-communication:DEC-084#3
         - visual-communication:DEC-084#4
+        - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
         - COR-017
         - COR-070#1
@@ -270,7 +277,7 @@ A library the capability ships reaches the location only through [`pkit visual a
 
 The skill `visual-author` walks steps 1 to 6 with you, or with the agent that draws for you, such as [the designer](#the-designer). `pkit sync` deploys it with the other skills, in Claude Code as `.claude/skills/visual-author/` ([the Claude Code adapter's README, `deploy-skills.sh`](../../adapters/claude-code/README.md#deploy-skillssh)). Its `piece.md` starts a piece, and its `build-loop.md` renders, checks, reads and mends it until it can stop.
 
-1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. Put each other library version a piece uses there yourself, at its library's place, `<owner>/<kind word>/<version>/`, and list it ([The library folder](files.md#the-library-folder)). A piece needs a brand: bring the neutral brand, or write the project's own ([Brands](files.md#brands)).
+1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. Start each library of the project's own with [`pkit visual start <place>`](#pkit-visual-start-place), such as `acme/brand` or `acme/parts`: it makes the owner, writes the library's first version and lists it ([The library folder](files.md#the-library-folder)). An owner may hold owners, such as a platform's games: `pkit visual start boardgame/chess/brand` makes `chess` under `boardgame`, and its brand builds on `boardgame/brand` where that brand lies. [`pkit visual owners`](#pkit-visual-owners) lists the owners as a tree. A piece needs a brand: bring the neutral brand, or start the project's own ([Brands](files.md#brands)).
 2. **Write the piece.** A piece is a folder under `pieces/`: its `piece.yaml` names its libraries, languages, modes and exports, and its content names the components that draw it ([A piece](files.md#a-piece)). It names a part by its place, such as `standard/parts/card`, or `boardgame/chess/parts/piece` for a part of a nested owner's, and its brand and notations by their places, such as `standard/brand`. A two-segment reference, such as `starter/card`, still reads by the library's name, and so does a brand or a notation named in one word. Its lock keeps the libraries' names ([A part by its place](components.md#a-part-by-its-place)). [`pkit visual new <piece>`](#pkit-visual-new-piece) stamps its first files from your choices, and you fill its content and its brief. A picture it shows, such as a photo, lies in its `pictures/` folder ([Picture files](files.md#picture-files)). Its brief, where it keeps one, says what each page must show and why its design is as it is ([The brief](files.md#the-brief)).
 3. **Draw it.** `pkit visual render <piece>` writes the piece's lock, computes its scenes, keeps their findings in `findings.yaml`, and draws an SVG preview of each scene. Open the previews under `.pkit/capabilities/visual-communication/project/local/previews/<piece>/` ([The clone's local folder](files.md#the-clones-local-folder)).
 4. **See it.** [`pkit visual look <piece>`](#pkit-visual-look-piece) draws each page as an image, with a report of what the images cannot show ([The viewing step](outputs.md#the-viewing-step)). [The reviewer](#the-reviewer) can read them for you.
@@ -282,7 +289,7 @@ A brand's values reach code the same way: a declaration under the location's `co
 
 ## Commands
 
-Every command runs from anywhere in the project: it finds the project root as the nearest folder, from where it runs upwards, that holds the installed capability. `add`, `new`, `render`, `produce`, `export`, `mark-final`, `take-up`, `upgrade` and `prune` write in the location, so where none is recorded they take `visual/` and record it, or the path `--location <path>` names ([How a command finds it](files.md#how-a-command-finds-it)). `release` writes in a location that holds the library already, and records none, and so does `place-libraries`. With `--shipped` it writes in the capability's own folder and `.changes/unreleased/` instead. `look` and `before-after` write only in the clone's local folder, and record no location. A library a command takes, such as `release`'s or a version `upgrade` names, may be named by its place, such as `tests/parts` or `tests/parts@1.2.0`, or by its name, and every message names a library by both, as in `` `tests@1.2.0` (at `tests/parts`) `` ([A part by its place](components.md#a-part-by-its-place)). A command prints `error: …` and exits 1 when it refuses, or when a write fails. Every check that can refuse runs before its first write, so a refused command has written nothing. Where a write fails, the error names the file the command could not write and why, and the command leaves every file as it was before the run: it removes each file the run made, writes back each file it changed, puts back each folder it replaced or removed, and takes back the location it recorded. It names each file it could not put back. Two commands write before they can refuse. `produce` hands the producer its inputs in the capability's local folder, outside the location, and that hand-over stays as it was written ([Produced pictures](outputs.md#produced-pictures)). `look` holds the fonts it hands its tool in a temporary folder there, which the run removes, and it may leave the local folder itself ([The viewing step](outputs.md#the-viewing-step)). Through a browser it holds the page files and the browser's profile there in the same way ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
+Every command runs from anywhere in the project: it finds the project root as the nearest folder, from where it runs upwards, that holds the installed capability. `add`, `start`, `new`, `render`, `produce`, `export`, `mark-final`, `take-up`, `upgrade` and `prune` write in the location, so where none is recorded they take `visual/` and record it, or the path `--location <path>` names ([How a command finds it](files.md#how-a-command-finds-it)). `release` writes in a location that holds the library already, and records none, and so does `place-libraries`. With `--shipped` it writes in the capability's own folder and `.changes/unreleased/` instead. `look` and `before-after` write only in the clone's local folder, and record no location. A library a command takes, such as `release`'s or a version `upgrade` names, may be named by its place, such as `tests/parts` or `tests/parts@1.2.0`, or by its name, and every message names a library by both, as in `` `tests@1.2.0` (at `tests/parts`) `` ([A part by its place](components.md#a-part-by-its-place)). A command prints `error: …` and exits 1 when it refuses, or when a write fails. Every check that can refuse runs before its first write, so a refused command has written nothing. Where a write fails, the error names the file the command could not write and why, and the command leaves every file as it was before the run: it removes each file the run made, writes back each file it changed, puts back each folder it replaced or removed, and takes back the location it recorded. It names each file it could not put back. Two commands write before they can refuse. `produce` hands the producer its inputs in the capability's local folder, outside the location, and that hand-over stays as it was written ([Produced pictures](outputs.md#produced-pictures)). `look` holds the fonts it hands its tool in a temporary folder there, which the run removes, and it may leave the local folder itself ([The viewing step](outputs.md#the-viewing-step)). Through a browser it holds the page files and the browser's profile there in the same way ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
 
 ### `pkit visual status`
 
@@ -544,6 +551,24 @@ Moves each library folder of the earlier layout, `libraries/<name>/<version>/`, 
 - **Acts** only on a folder at the top of the library folder that the list names as a library, and that holds version folders. How it moves them, and what it leaves where it lies, is the library folder's ([The library folder](files.md#the-library-folder)).
 - **Says so** where nothing is to move.
 - **Exits** 0 when it moved what it could place, or found nothing to move; 1 when the location cannot be read, or a move failed, naming the folder, every move before it kept ([Commands](#commands)).
+
+### `pkit visual start <place>`
+
+Starts a library of a kind under an owner, and makes each owner on the way that is new ([The library folder](files.md#the-library-folder)).
+
+- **Takes** a place, its owners then its kind word, such as `acme/brand` or `boardgame/chess/parts`. The library's name is its place's words joined by hyphens, such as `boardgame-chess-parts`, unless `--name <name>` gives another. A name stays once given, whatever later moves the library.
+- **Writes** the library's first version, `1.0.0`, not released, at its place, and lists it in `libraries/libraries.yaml` from the source `project` ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)). Its `library.yaml` builds on the foundations the location holds. A brand adds an empty Resolver document, so it draws as its base until you give it values. A notation adds an empty `notation.yaml`.
+- **A brand's base** is the one the folders give it: the nearest brand above it, such as `boardgame/brand` for `boardgame/chess/brand`. A brand with no brand above it, at any depth, builds on `standard/brand`, or on none with `--no-base`. A brand on none gives every shared role a value of its own before the check passes.
+- **A brand that stays.** Starting `boardgame/brand` gives `boardgame/chess/brand` a new base by the folders. Where that brand has no released version, the command rewrites the base its versions name, and the diff shows it. Where it has one, the command refuses, since a released brand keeps the base it was released with. `--switch <brand>`, by its name or its place, switches it on purpose: the command starts that brand's next major version on the new base, not released, and leaves its released versions as they were.
+- **Prints** the version it started, its base, each brand it rewrote or started, what it listed, and what to write next.
+- **Refuses** a place under `standard`, of `foundations`, or with a reserved word as an owner; a place that holds a library already, since an owner holds one library of each kind; a name another library takes; a brand whose base, or the foundations, the location lacks, naming `pkit visual add`; `--no-base` for a brand with a brand above it; a released brand that stays whose base would change, unswitched; and a switch of a brand the start leaves alone.
+- **Exits** 0 when it started the library; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)); 2 on a usage error.
+
+Then write the library's contents, and release it with [`pkit visual release <library>`](#pkit-visual-release-library).
+
+### `pkit visual owners`
+
+Lists the location's owners as a tree. Each owner lies under the owner that holds it, with its libraries by kind word: each library's name and place, its versions, the newest first, each released or not, and for a brand the base its versions name. Where a brand's versions name different bases, as when a switch started a new major, each base is shown with the versions that name it. It writes nothing, and exits 1 only when the location cannot be read.
 
 ### `pkit visual write-code <name>`
 

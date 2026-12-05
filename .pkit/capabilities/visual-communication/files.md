@@ -36,6 +36,9 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/library_folder.py
         - .pkit/capabilities/visual-communication/scripts/_lib/placing.py
         - .pkit/capabilities/visual-communication/scripts/place-libraries.py
+        - .pkit/capabilities/visual-communication/scripts/start.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/starting.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/rebasing.py
         - .pkit/capabilities/visual-communication/migrations/0.5.0/002-libraries-by-owner-and-kind.sh
         - .pkit/capabilities/visual-communication/scripts/_lib/copies.py
         - .pkit/capabilities/visual-communication/scripts/_lib/before_after.py
@@ -303,9 +306,10 @@ browser: ~/browsers/chromium/chrome
 
 ## What the location holds
 
-The location holds four folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration. Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Four commands change the library folder, and no other does:
+The location holds four folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration. Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Five commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
+- **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
 - **`pkit visual release`** writes into a version of the project's own library the release it needs ([`library.yaml`](#libraryyaml)).
 - **`pkit visual prune`** removes a version that lies behind, whole ([A version that lies behind](#a-version-that-lies-behind)).
 - **`pkit visual place-libraries`** moves each library folder of the earlier layout to its place, whole ([The library folder](#the-library-folder)).
@@ -314,9 +318,9 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 
 | File, in the location | Schema | Written by |
 |---|---|---|
-| `libraries/libraries.yaml` | `libraries` | a person; `pkit visual add` lists each version it copies, and lists as released each copy it replaces with a released version; `pkit visual release` lists as released each version it releases; `pkit visual prune` takes out the entry of each version it removes |
-| `libraries/<place>/<version>/`, a version's folder | each file's own | the library's releaser; `pkit visual add` copies a version the capability ships, whole; `pkit visual prune` removes a version that lies behind, whole |
-| `libraries/<place>/<version>/library.yaml` | `library` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual release` writes the release a version needs |
+| `libraries/libraries.yaml` | `libraries` | a person; `pkit visual add` lists each version it copies, and lists as released each copy it replaces with a released version; `pkit visual start` lists each version it writes, not released; `pkit visual release` lists as released each version it releases; `pkit visual prune` takes out the entry of each version it removes |
+| `libraries/<place>/<version>/`, a version's folder | each file's own | the library's releaser; `pkit visual add` copies a version the capability ships, whole; `pkit visual start` writes a library's first version, and a switched brand's next major; `pkit visual prune` removes a version that lies behind, whole |
+| `libraries/<place>/<version>/library.yaml` | `library` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes a version it starts, and rewrites the base a version not released names; `pkit visual release` writes the release a version needs |
 | `libraries/<place>/<version>/roles.yaml` | `roles` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships |
 | `libraries/<place>/<version>/notation.yaml` | `notation` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships |
 | `libraries/<place>/<version>/components/<component>.yaml` | `component` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships |
