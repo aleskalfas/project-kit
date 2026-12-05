@@ -127,13 +127,21 @@ def test_a_later_version_of_the_stamp_reads_as_nothing() -> None:
 
 
 def test_the_families_name_each_seams_types() -> None:
-    assert audit_log.OWNERSHIP_EVENTS == ("claim", "handoff", "abandon", "release")
+    assert audit_log.OWNERSHIP_EVENTS == ("claim", "handoff", "abandon", "release", "renew")
     assert audit_log.STATE_EVENTS == (
         "state-claim",
         "state-release",
         "state-force-release",
         "state-session",
     )
+
+
+def test_a_renewal_names_its_claims_seat_and_key_on_one_line() -> None:
+    """A Task's work renews its claim often, so its renewal reads as one line,
+    which floods no timeline (DEC-044 point 4, DEC-059 point 9)."""
+    ev = audit_log.event("renew", instance=2, seat="worker-2", seat_number=2, clone="k2")
+    assert audit_log.render(ev) == "🔄 renew — instance 2 · seat `worker-2` (number 2) · clone `k2`"
+    assert audit_log.parse(audit_log.build(ev)) == ev
 
 
 def test_a_sessions_event_names_the_session_and_no_folder() -> None:

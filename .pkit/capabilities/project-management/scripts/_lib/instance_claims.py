@@ -34,8 +34,12 @@ claims, with no write, even where the same clone takes the seat again (point
 A planner's seat files with no owner, so its work enters the shared
 pool, and a lead's seat files with no owner the work it leaves to its workers
 ([project-management:DEC-081-delegation-between-seats] point 3). Every other
-filing claims at filing; a worker claims at ``start-work`` (point 7). Renewal, lapse and parking
-are not built yet. The reading carries the pools the topology declares, and
+filing claims at filing; a worker claims at ``start-work`` (point 7). The
+reading carries what decides a claim's lapse (``_lib/claim_lapse``): the
+topology's limit and GitHub's time of reading, read once in the run, and each
+fold of an issue passes them with whether the issue is a Task In Progress, so a
+claim its work has not renewed within the limit no longer counts (point 9).
+Parking is not built yet. The reading carries the pools the topology declares, and
 the seat the pools it serves ([project-management:DEC-061-pools-of-workers]
 point 1). Where this code cannot read the topology in full, the reading
 carries the clause a command that takes refuses with (DEC-061 point 9): the
@@ -80,7 +84,10 @@ came before the other's claim keeps its claim, and the fold shows both.
 ``bypassable-with-audit`` (DEC-014): a bypass carries a reason, posted on the
 issue as an audit comment before the command writes. In a project with a
 topology, a claim that does not count is no claim, and one the fold cannot
-judge refuses as one that counts (ADR-041 point 5). The landing command's whole
+judge refuses as one that counts (ADR-041 point 5). Where it passes a command
+on a Task In Progress this clone's claim holds, it renews the claim, where its
+last renewal is older than a part of the limit (``_lib/claim_renewal``,
+DEC-059 point 9). The landing command's whole
 run, and ``done-work``'s merge and the moves after it, are outside the guard,
 since the person's authorisation decides a merge
 ([project-management:DEC-093-landing-anywhere-without-ci] point 1). A merge of an
@@ -171,7 +178,16 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from _lib import audit, issue_list, provenance, state_issues, summary_retries, topology
+from _lib import (
+    audit,
+    claim_lapse,
+    claim_renewal,
+    issue_list,
+    provenance,
+    state_issues,
+    summary_retries,
+    topology,
+)
 from _lib import instance_ownership as ownership
 from _lib.comment import post_audit_once
 from _lib.instance_identity import (
@@ -187,9 +203,12 @@ from _lib.membership import format_unresolved
 SETTINGS_RELATIVE = "project/instance-ownership.yaml"
 
 #: The fields a read of an issue takes beside its comment log: who it is
-#: assigned to, its labels and its body (the mirror's home). The log, the event
-#: log a fold reads, is read whole through the shared reader (ADR-041 point 1).
-VIEW_FIELDS = "assignees,labels,body"
+#: assigned to, its labels and its body (the mirror's home), and what tells
+#: whether it is a Task In Progress, whose claim lapses (``_lib/claim_lapse``):
+#: its title, state and milestone, and the node id and address by which its
+#: card is read where the board carries the state. The log, the event log a fold
+#: reads, is read whole through the shared reader (ADR-041 point 1).
+VIEW_FIELDS = "assignees,labels,body,title,state,milestone,id,url"
 
 # Outcomes. A claim ends CLAIMED, HELD, ELSEWHERE, NOT_CLAIMED, LOST or FAILED; a
 # release ends RELEASED, NOTHING, NOT_RELEASED or FAILED.
@@ -260,6 +279,9 @@ class Topology:
     #: The topology's seats, in its order, each with its number: where a
     #: handoff finds the seat it hands to by its number (DEC-059 point 6).
     seats: tuple[topology.Seat, ...] = ()
+    #: What decides a claim's lapse, read once in the run, or None where no
+    #: lapse is judged (DEC-059 point 9).
+    lapse: claim_lapse.Reading | None = None
 
 
 @dataclass(frozen=True)
@@ -319,6 +341,9 @@ class Clone:
     summary: str | None = None
     #: The topology's seats, in its order, where the clone holds one of them.
     seats: tuple[topology.Seat, ...] = ()
+    #: What decides a claim's lapse, read once in the run, or None where the
+    #: fold judges no lapse (DEC-059 point 9).
+    lapse: claim_lapse.Reading | None = None
 
     @property
     def files_unowned(self) -> bool:
@@ -525,6 +550,7 @@ def no_user_clone(
         refusal=reading.refusal if reading is not None else None,
         login_cause=login_cause,
         reads_only=True,
+        lapse=reading.lapse if reading is not None else None,
         quiet=reading is None and not holds and hint is None,
     )
 
@@ -548,6 +574,7 @@ def seat_clone(reading: Topology, capability_root: Path, login: str | None) -> C
         refusal=reading.refusal,
         summary=reading.summary,
         seats=reading.seats,
+        lapse=reading.lapse,
     )
 
 
@@ -627,6 +654,9 @@ def read_topology(
             s.name: s.state_issue for s in snap.topology.seats if s.state_issue is not None
         },
         seats=snap.topology.seats,
+        lapse=claim_lapse.Reading(
+            capability_root, config, snap.topology.claim_lapse, _runner(config)
+        ),
     )
 
 
@@ -1069,7 +1099,7 @@ def guard(
     else:
         found = _other_owner(issue, clone)
         if found is None:
-            return Guard(PASSED)
+            return Guard(PASSED, notes=() if dry_run else _renew_when_due(gh, n, issue, clone))
         resolution, first, account = found
         # Another seat's claim holds the issue: a summary that does not name it
         # is mended, from this fold (DEC-086 point 5). A dry run writes nothing.
@@ -1113,6 +1143,32 @@ def guard(
         "The reason is on the issue.",
         notes,
     )
+
+
+def _renew_when_due(gh: Run, n: int, issue: dict, clone: Clone) -> tuple[str, ...]:
+    """Renew this clone's claim on ``issue``, a Task In Progress its claim
+    holds, where the claim's last renewal is older than a part of the limit, as
+    a command that acts as the Task's owner does (DEC-059 point 9). The line of
+    a renewal posted or failed, or none."""
+    seat, lapse = clone.seat, clone.lapse
+    if seat is None or lapse is None or clone.key is None or clone.login is None:
+        return ()
+    decided = claim_renewal.decide(
+        _resolve(issue, clone.login, clone), clone.instance, n, only_when_due=True
+    )
+    if decided.outcome != claim_renewal.RENEW:
+        return ()
+    posted = claim_renewal.post(
+        gh,
+        n,
+        instance=clone.instance,
+        seat=seat.name,
+        seat_number=seat.number,
+        key=clone.key,
+        limit=lapse.limit,
+        versions=_versions(clone),
+    )
+    return (posted.line,)
 
 
 def _other_owner(
@@ -2077,13 +2133,16 @@ def _write_body(gh: Run, n: int, body: str) -> str | None:
 def _resolve(issue: dict, account: str | None, clone: Clone) -> ownership.OwnershipResolution:
     """The issue's owners, folded by the seam: the markers ``account`` wrote,
     or the labels, as the clone's substrate selects. In a project with a
-    topology, each claim is judged against the seats' holders."""
+    topology, each claim is judged against the seats' holders, and, where the
+    run reads what decides a lapse, whether it lapsed (DEC-059 point 9)."""
+    lapse = clone.lapse.of(issue) if clone.lapse is not None and clone.holders is not None else None
     return ownership.resolve_owner(
         comments=_comments(issue),
         labels=_labels(issue),
         assignee_login=account,
         selector=clone.substrate,
         holders=clone.holders,
+        lapse=lapse,
     )
 
 
@@ -2107,7 +2166,7 @@ def _read(gh: Run, n: int) -> tuple[dict | None, str]:
     log = ownership.read_log(n, gh)
     if not log.complete:
         return None, f"#{n}'s comment log could not be read whole ({log.cause})"
-    return {**data, "comments": list(log.comments)}, ""
+    return {**data, "number": n, "comments": list(log.comments)}, ""
 
 
 def _assignees(issue: dict) -> list[str]:

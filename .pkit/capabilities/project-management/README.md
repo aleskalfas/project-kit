@@ -1035,6 +1035,14 @@ The owner is the assignee paired with an instance number. So a clone claims only
 
 The guard does not refuse on a claim that no longer counts, and refuses on one whose seat it could not read. Each command reads a seat's holder from the seat's state issue the first time a claim names that seat, and keeps it for the rest of its run.
 
+**A claim on a Task In Progress lapses once its work stops renewing it** ([project-management:DEC-059-topology-of-seats] point 9). A renewal is an ownership event, a `renew` comment that names the claim's seat, its number and the clone's key, and reads as one line. Each renewal, and the claim itself, starts the limit again, which the topology sets in hours (`settings.claim_lapse_hours`, a day by default, below). Once no renewal came within it, by GitHub's comment times, the claim no longer counts, and the pool offers the Task ("Taking the next ready Task" below).
+
+- **Only a claim on a Task In Progress lapses.** A claim on a Task in Review or in Backlog never lapses, since such a Task waits on others, nor one on a container. A build that waits on a question or on its hand-back will keep its claim too, once the build command that names such a wait is built (#2287)
+- **The time of reading is GitHub's,** the `Date` of its answer to `gh api --include rate_limit`, never a clone's clock. A run reads it once, and only where it folds a Task In Progress, or one whose state it could not read. Where the time of reading cannot be read, a claim on such a Task cannot be judged, and where only its state cannot be read, a claim not renewed within the limit cannot be. The guard refuses on a claim it cannot judge, and the pool skips its Task
+- **The commands that act as the Task's owner renew it.** Each command the clash guard guards renews this clone's own claim on a Task In Progress as it passes, once a quarter of the limit has passed since the last renewal, so a chain of commands posts one renewal. A dry run renews nothing
+- **A worker renews it while it builds:** `pkit pm renew-claim <N>`, before each push and at least once within a quarter of the limit, which its line names. It renews only this clone's claim where it still holds the Task, since a renewal would revive a claim another clone may have taken over. Exit 0: renewed, or the Task is not In Progress, so its claim does not lapse. Exit 4: the claim no longer holds the Task, since it lapsed or another claim beats it, so nothing was posted: push nothing, and tell the person. Exit 3: GitHub failed, or the claim could not be judged. Exit 2: this clone holds no seat. Exit 1: membership was refused, or the seat could not be confirmed
+- **A release still releases a lapsed claim,** as it releases one that cannot be judged
+
 **Owner summaries** ([project-management:DEC-086-owner-summary]). Where the topology records `settings.owner_summary`, each open issue of work carries a summary of its owner:
 
 - **Who reads it.** The listings read each Task's owner from its summary, in the one call that lists the issues, with no read of a log, save where `seats` names the Tasks in Review a released seat left, which summaries do not change ("The Tasks in Review a released seat left" below). `list-issues` does not read summaries yet, and folds each issue's log. A summary decides nothing: the commands that allow or refuse a write on one issue still fold its whole log ([project-management:DEC-086-owner-summary] point 1)
@@ -1075,7 +1083,7 @@ Three things no code enforces, for a person to watch once seats are in use:
 
 - **After an account loses its access or is deleted,** its comments stop counting. A seat's holder may then change, since a void claim may hold, or an earlier holder return. Check the listing of seats, and release by force each seat whose holder changed
 - **A seat's take can move with no release,** even where its holder stays: where a comment on the seat's state issue stops counting, as when it is deleted, an edit removes its stamp or its author loses access, or where a merged change names a new state issue for the seat. Claims then count by the new take, so a live claim may stop counting, as at a release, and a released one may count again. Release such a seat by force
-- **A Task that a board's automation moves back to In Progress** renews no claim, since only an ownership event renews one, and a board's automation posts none. Once claims lapse ([project-management:DEC-059-topology-of-seats] point 9), such a Task's claim may lapse at once
+- **A Task that a board's automation moves back to In Progress** renews no claim, since only an ownership event renews one, and a board's automation posts none. So where its last renewal is older than the limit, its claim lapses at once ([project-management:DEC-059-topology-of-seats] point 9)
 
 #### Topologies of seats — `create-seats` / `check-topology` / `take-seat` / `release-seat` / `seats` (per [project-management:DEC-059-topology-of-seats])
 
@@ -1087,6 +1095,7 @@ schema_version: 1
 settings:
   release_mode: tolerant      # the only mode built
   owner_summary: seat-label   # optional: seat-label or description, by create-seats --owner-summaries
+  claim_lapse_hours: 24       # optional: the limit after which a claim on a Task In Progress lapses
 pools: [alpha, bravo]         # optional pools of workers
 seats:
   - name: planner             # unique, and never renamed
@@ -1111,6 +1120,7 @@ seats:
 - **A scope narrows the work of its own seat,** and reserves nothing for that seat. It names workstreams that `project/workstreams.yaml` declares, values of the type axis, or both
 - **The organizer seat's clone** may release another seat by force. At most one seat is the organizer seat
 - **Each seat names its state issue,** which says who holds the seat. The topology never says who holds a seat
+- **The limit after which a claim lapses** is `settings.claim_lapse_hours`, a whole number of hours, at least one. It defaults to 24, which outlasts a session paused at a usage limit or overnight. `check-topology` reports a value it cannot read, and until it is mended, the limit is the default and the topology cannot be read in full ("Code that cannot read the topology in full" below)
 - **Pools of workers are optional.** Where the topology declares `pools`, each seat that builds names the pools it serves, and takes its work only from them. A planner names no pool ("Pools of workers" below)
 - **A worker's seat may name the seat that directs it,** by `directed_by`: one planner's or lead's seat, not retired ([project-management:DEC-081-delegation-between-seats] point 3). A directing seat directs only the workers whose seats name it, and a planner's or a lead's seat names none, since the person directs it. So directing has one level. A worker that names none counts no message as a directive, and works from the Tasks it may take alone. A change of who directs a worker binds once it merges, as the rest of the topology does, so no message can name another directing seat
 
@@ -1227,7 +1237,7 @@ A worker takes only from its pools (`next-task`, below), and a close rolls its o
 A ready Task is one of two kinds:
 
 - **An open Task in Backlog with no owner,** ready in sequence: with the checks of waits off, its `## Dependencies` section names no open issue; with them on, its waits hold it back nowhere ("How dependencies are read" below)
-- **A Task In Progress whose claim no longer counts,** in a project with a topology, since the seat that claimed it was released. No claim lapses yet
+- **A Task In Progress whose claim no longer counts,** in a project with a topology, since the seat that claimed it was released, or its work did not renew it within the limit, so it lapsed ("A claim on a Task In Progress lapses" above). Its take then claims it, and its claim holds the Task beside the lapsed one
 
 **This clone's own Tasks.** A Task in Backlog that this clone's instance owns is this clone's own work, outside the pool, as a lead owns what it files for itself to build. Such a Task comes first where it is ready in sequence and it falls in the seat's scope.
 
@@ -1241,7 +1251,7 @@ What else holds a Task back:
 
 - **An assignee of another account,** since `start-work` refuses such a Task and points to `handoff-issue`
 - **Another instance's claim,** folded as the clash guard folds it, and an owner that cannot be read
-- **Where owner summaries are kept,** a Task whose summary names another seat that holds it. The listing's summaries, and the regions of the seats' state issues it returns with them, choose ("Owner summaries" above): a summary that names no owner, two seats, or a seat whose state issue shows it free, held by an account that is not among the Task's assignees, or unreadable, cannot hold, and the Task is offered. A Task whose summary names this clone's seat is its own. The take's check then folds the whole log of the Task it offers. Not built yet: a summary unchanged longer than a limit, since no claim lapses yet
+- **Where owner summaries are kept,** a Task whose summary names another seat that holds it. The listing's summaries, and the regions of the seats' state issues it returns with them, choose ("Owner summaries" above): a summary that names no owner, two seats, or a seat whose state issue shows it free, held by an account that is not among the Task's assignees, or unreadable, cannot hold, and the Task is offered. A Task whose summary names this clone's seat is its own. The take's check then folds the whole log of the Task it offers. Not built yet: a Task whose summary names a seat that holds it is passed by even where its claim lapsed, since the offer of a summary unchanged longer than the limit is #3831's
 - **The scope of the seat,** in a project with a topology. A Task falls in the scope where it matches each part the scope names: its workstream and its type
 - **Priority or workstream, where the map binds it to the board,** which is not read. A Task whose priority only a board holds ranks last, and a scope's part on such an axis takes no Task
 

@@ -16,6 +16,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -650,6 +651,60 @@ def test_a_task_whose_seat_was_released_is_taken_over(run, nt, monkeypatch, caps
     rc, starts = run(pool)
     assert (rc, starts) == (0, [(10, False)])
     assert "(priority Medium, In Progress, its claim no longer counting)" in capsys.readouterr().out
+
+
+def _seat_with_lapse(nt, monkeypatch, pool: Pool) -> None:
+    """This clone holds `worker-2`, and `worker-1` is held by its clone `k1`: a
+    run that reads what decides a lapse, with a limit of a day."""
+    claims = nt.instance_claims
+    ownership = claims.ownership
+    holders = {
+        "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+        "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+    }
+    reading = claims.claim_lapse.Reading(CAP_ROOT, {}, timedelta(hours=24), pool.github)
+    seat = claims.Seat("worker-2", 2, "worker")
+    topology_with(claims, monkeypatch, claims.Topology(seat, holders, lapse=reading), key="k2")
+
+
+@pytest.mark.parametrize(
+    ("renewed", "taken"),
+    [
+        pytest.param(None, True, id="lapsed"),
+        pytest.param("2026-10-26T20:00:00Z", False, id="renewed-within-the-limit"),
+    ],
+)
+def test_a_task_whose_claim_lapsed_is_taken_over(
+    run, nt, monkeypatch, capsys, renewed, taken
+) -> None:
+    """DEC-059 points 7 and 9: a Task In Progress whose seat's clone still holds
+    the seat, but whose work has not renewed its claim within the limit, returns
+    to the pool. One whose work renewed it stays its seat's."""
+    ownership = nt.instance_claims.ownership
+    pool = Pool()
+    pool.add(10, state="in-progress", assignees=("me",))
+    pool.github.post(
+        10,
+        ownership.format_event_comment(
+            event="claim", instance=1, seat="worker-1", seat_number=1, clone="k1"
+        ),
+        created="2026-10-25T00:00:00Z",
+    )
+    if renewed is not None:
+        pool.github.post(
+            10,
+            ownership.format_event_comment(
+                event="renew", instance=1, seat="worker-1", seat_number=1, clone="k1"
+            ),
+            created=renewed,
+        )
+    _seat_with_lapse(nt, monkeypatch, pool)
+    rc, starts = run(pool)
+    if taken:
+        assert (rc, starts) == (0, [(10, False)])
+        assert "In Progress, its claim no longer counting" in capsys.readouterr().out
+    else:
+        assert (rc, starts) == (nt.EXIT_NONE_READY, [])
 
 
 def test_a_task_in_progress_whose_claim_counts_is_left_alone(run, nt, monkeypatch) -> None:
