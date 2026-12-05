@@ -579,7 +579,7 @@ Lists the location's owners as a tree. Each owner lies under the owner that hold
 Moves a library, or an owner with all it holds, to another place, keeping every name ([The library folder](files.md#the-library-folder)). Use it to gather your libraries under the owners you choose, such as after the capability's upgrade put each at `<name>/<kind word>`, or to nest an owner under another, such as a game under its platform.
 
 - **Takes** what moves and where it goes: a library by its place, such as `acme/parts`, to another place under the same kind word, such as `games/acme/parts`; or an owner, such as `boardgame/chess`, to other owners, such as `chess`, with every library and owner it holds.
-- **Keeps every name.** The folder moves whole, and a library's name does not change, so no lock, no library version, no entry of the list and no written code changes, and each piece draws as before.
+- **Keeps every name.** The folder moves whole, and a library's name does not change, so no library's name, lock or written code changes, and no version and no entry of the list changes but as the bases below say. Each piece draws as before.
 - **Rewrites the pieces' places.** Each place a piece's `top`, `brand`, `notations` or a content file's `use` gives a library it moves becomes the new place, every other byte of the file kept. A reference by name stays as it is.
 - **Removes** each owner folder the move leaves empty. One that still holds anything stays.
 - **A brand it moves** keeps the base its released versions name: the move is refused where the folders would give it another. Its versions not released are rewritten to the base the folders give it at its new place.
