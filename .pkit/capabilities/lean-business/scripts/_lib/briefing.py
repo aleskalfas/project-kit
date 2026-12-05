@@ -82,7 +82,7 @@ from _lib import suspensions as rules
 from _lib.engine import Engine, EngineFailed
 from _lib.fingerprint import STEPS
 from _lib.model import Cycle, IdeaModel
-from _lib.reading import as_list, as_mapping, day
+from _lib.reading import as_list, as_mapping, as_text, day
 from _lib.timeline import Span, span_text
 
 #: The version of the structured form.
@@ -145,10 +145,6 @@ PLAN = (
 
 def _iso(when: date | None) -> str | None:
     return when.isoformat() if when is not None else None
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) else None
 
 
 def _among(value: object, values: Sequence[str]) -> str | None:
@@ -384,7 +380,7 @@ class CycleStatus:
             return None
         return {
             "step": _among(held.get("step"), canvas_words.FACTORY_STEPS),
-            "evidence": _text(held.get("evidence")),
+            "evidence": as_text(held.get("evidence")),
         }
 
     def suspensions(self) -> list[object] | None:
@@ -411,7 +407,7 @@ class CycleStatus:
                 if window is not None
                 else None
             ),
-            "objective": _text(as_mapping(as_mapping(data).get("objective")).get("statement")),
+            "objective": as_text(as_mapping(as_mapping(data).get("objective")).get("statement")),
             "key_results": self.key_results(),
             "constraint": self.constraint(),
             "suspensions": (
@@ -445,7 +441,7 @@ class CycleStatus:
         # A window not yet started has no day of it gone to show.
         gone = f", day {counted} of {days}" if counted and days is not None else ""
         out = [f"    {self.at.id}: {self.at.where}{gone}; window {falls}"]
-        objective = _text(as_mapping(data.get("objective")).get("statement"))
+        objective = as_text(as_mapping(data.get("objective")).get("statement"))
         out.append(
             f"      objective: {objective}"
             if objective is not None
@@ -482,7 +478,7 @@ def _suspension(entry: object) -> dict[str, Any]:
     suspension is ongoing too, so a None there does not alone say that it is."""
     held = as_mapping(entry)
     return {
-        "reason": _text(held.get("reason")),
+        "reason": as_text(held.get("reason")),
         "first_day": _iso(day(held.get("first-day"))),
         "resumed": _iso(day(as_mapping(held.get("resumed")).get("day"))),
         "recorded": _iso(day(held.get("when"))),
@@ -526,7 +522,7 @@ def _fit(fit: object) -> Expectation:
     """A generative experiment's fit: the count its result is held against, and what it
     counts."""
     held = as_mapping(fit)
-    count, counts = _number(held.get("count")), _text(held.get("of"))
+    count, counts = _number(held.get("count")), as_text(held.get("of"))
     return Expectation.of(
         f"a fit of {count} {counts}", ("its fit's count", count), ("what its fit counts", counts)
     )
@@ -681,7 +677,7 @@ class NoteStatus:
 
     @property
     def question(self) -> str | None:
-        return _text(as_mapping(self.data).get("question"))
+        return as_text(as_mapping(self.data).get("question"))
 
     @property
     def when(self) -> str | None:
@@ -748,7 +744,7 @@ def goal_data(goal: Mapping[str, Any] | None) -> dict[str, Any] | None:
     return {
         "revenue": _number(revenue.get("amount")),
         "per": _among(revenue.get("per"), estimates.PERIODS),
-        "currency": _text(goal.get("currency")),
+        "currency": as_text(goal.get("currency")),
         "years": _number(goal.get("years")),
     }
 
@@ -845,7 +841,7 @@ def _assumptions(
         if not isinstance(entry, Mapping):
             found.append(AssumptionStatus(None, None, None))
             continue
-        named = _text(entry.get("id"))
+        named = as_text(entry.get("id"))
         rank = entry.get("rank")
         ranked = rank if isinstance(rank, int) and not isinstance(rank, bool) else None
         outcome = readings.assumption_outcome(named, tested) if named is not None else None

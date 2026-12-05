@@ -24,6 +24,7 @@ from typing import Any
 
 from _lib import editing, fingerprint, layout
 from _lib.fingerprint import Fingerprint
+from _lib.reading import as_text
 from _lib.root import CAPABILITY
 
 #: The schema a hand-off's record is bound to.
@@ -46,10 +47,6 @@ class Recorded:
         return {"version": self.version, "by": self.by, "when": self.when, "folder": self.folder}
 
 
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) else None
-
-
 def of_variant(variant: layout.Variant) -> list[Recorded]:
     """The records of `variant`'s hand-offs whose files read, by version."""
     found: list[Recorded] = []
@@ -61,9 +58,9 @@ def of_variant(variant: layout.Variant) -> list[Recorded]:
             Recorded(
                 version,
                 file.rel,
-                _text(data.get("by")),
-                _text(data.get("when")),
-                _text(data.get("folder")),
+                as_text(data.get("by")),
+                as_text(data.get("when")),
+                as_text(data.get("folder")),
                 fingerprint.read(data.get("fingerprint")),
             )
         )

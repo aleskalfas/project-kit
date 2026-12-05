@@ -89,6 +89,12 @@ def as_list(value: object) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def as_text(value: object) -> str | None:
+    """`value` where it is a string, else None, so a file that holds something else where
+    text belongs reads as holding none there."""
+    return value if isinstance(value, str) else None
+
+
 def written_as_day(value: object) -> bool:
     """Whether `value` is written in the shape of a day, `YYYY-MM-DD`, whether or not the
     calendar holds it."""
