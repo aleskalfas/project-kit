@@ -180,6 +180,7 @@ class IdeaCheck:
             for kind, file in (("canvas", variant.canvas), ("assumptions", variant.assumptions)):
                 if file is not None:
                     files.append((kind, file))
+            files.extend(("hand-off", file) for _, file in sorted(variant.hand_offs.items()))
         files.extend(("experiment", file) for file in idea.experiments.values())
         files.extend(("cycle", file) for file in idea.cycles.values())
         files.extend(("research-note", file) for file in idea.research.values())

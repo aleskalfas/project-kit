@@ -63,7 +63,18 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from _lib import acts, estimates, fingerprint, grid, ids, model, positions, readings, timeline
+from _lib import (
+    acts,
+    estimates,
+    fingerprint,
+    grid,
+    handoff_records,
+    ids,
+    model,
+    positions,
+    readings,
+    timeline,
+)
 from _lib import canvases as canvas_words
 from _lib import cycles as cycle_words
 from _lib import engine as engines
@@ -266,13 +277,15 @@ class AssumptionStatus:
 class VariantStatus:
     """A variant's position, each of its judgements gone stale, its canvas, None where its
     file does not read, and its assumptions, the riskiest first, or the file that holds
-    them where it, or the list it holds, does not read."""
+    them where it, or the list it holds, does not read; and where its hand-offs stand, None
+    where it was never handed over (DEC-007 point 4)."""
 
     at: Standing
     stale: tuple[str, ...] = ()
     canvas: Mapping[str, Any] | None = None
     assumptions: tuple[AssumptionStatus, ...] = ()
     assumptions_unread: str | None = None
+    hand_offs: handoff_records.Standing | None = None
 
     @property
     def in_play(self) -> bool:
@@ -287,11 +300,13 @@ class VariantStatus:
             "assumptions": (
                 [a.as_data() for a in self.assumptions] if self.assumptions_unread is None else None
             ),
+            "hand_offs": self.hand_offs.as_data() if self.hand_offs is not None else None,
         }
 
     def lines(self) -> list[str]:
         stale = f"; stale: {', '.join(self.stale)}" if self.stale else ""
-        out = [f"    {self.at.id}: {self.at.where}{stale}"]
+        handed = f"; {self.hand_offs.words()}" if self.hand_offs is not None else ""
+        out = [f"    {self.at.id}: {self.at.where}{stale}{handed}"]
         if self.assumptions_unread is not None:
             out.append(f"      its assumptions, in `{self.assumptions_unread}`, cannot be read")
         out.extend(assumption.line() for assumption in self.assumptions)
@@ -705,7 +720,7 @@ class IdeaStatus:
     def as_data(self) -> dict[str, Any]:
         return {
             "id": self.id,
-            "goal": _goal_data(self.goal),
+            "goal": goal_data(self.goal),
             "goal_why": self.goal_why,
             "dropped": self.dropped,
             "last_act": self.last_act.as_data() if self.last_act is not None else None,
@@ -725,7 +740,7 @@ class IdeaStatus:
         return f"the idea's goal at `{self.goal_unread}` cannot be read"
 
 
-def _goal_data(goal: Mapping[str, Any] | None) -> dict[str, Any] | None:
+def goal_data(goal: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """The goal's values, each None where it does not read as the value it is."""
     if goal is None:
         return None
@@ -858,7 +873,7 @@ def _dropped(idea: IdeaModel) -> bool | None:
 def _acts(idea: IdeaModel) -> Iterator[tuple[date, str]]:
     """Each act recorded on the idea, with its day, in words: those the check judges
     (`acts.recorded`), the goal set, each cycle's and each experiment's; and besides them
-    each variant's verdicts and outcome, and each cycle's suspensions and their
+    each variant's verdicts, outcome and hand-offs, and each cycle's suspensions and their
     resumptions, which no gate judges as acts."""
 
     def at(value: object, what: str) -> Iterator[tuple[date, str]]:
@@ -880,6 +895,11 @@ def _acts(idea: IdeaModel) -> Iterator[tuple[date, str]]:
             else f"an outcome of `{variant}` whose kind cannot be read"
         )
         yield from at(outcome.get("when"), given)
+    for own, variant_files in sorted(idea.idea.variants.items()):
+        for recorded in handoff_records.of_variant(variant_files):
+            yield from at(
+                recorded.when, f"hand-off version {recorded.version} of `{idea.qualified(own)}`"
+            )
     for cycle in idea.cycles:
         named = idea.qualified(cycle.own)
         for entry in cycle_words.suspensions_of(cycle.data):
@@ -1129,7 +1149,7 @@ def lines(idea: IdeaStatus) -> list[str]:
         out.extend(f"  {each}" for each in idea.offer.lines())
     if idea.last_act is not None:
         out.append(f"  last act: on {idea.last_act.day}, {', '.join(idea.last_act.what)}")
-    goal = _goal_data(idea.goal)
+    goal = goal_data(idea.goal)
     if idea.goal_why is not None:
         out.append(f"  goal: {idea.goal_why}")
     elif goal is None:

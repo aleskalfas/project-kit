@@ -24,7 +24,16 @@ SCHEMAS = REPO_ROOT / ".pkit/capabilities/lean-business/schemas"
 FIXTURES = Path(__file__).resolve().parent / "fixtures/lean-business"
 IDEA = FIXTURES / ".repo/lean-business/meal-plan"
 
-DOCUMENTS = ("config", "goal", "canvas", "assumptions", "experiment", "cycle", "research-note")
+DOCUMENTS = (
+    "config",
+    "goal",
+    "canvas",
+    "assumptions",
+    "experiment",
+    "cycle",
+    "research-note",
+    "hand-off",
+)
 
 
 def _registry() -> Registry[Any]:
@@ -131,6 +140,7 @@ def test_the_days_the_check_reads_are_each_day_the_schemas_hold() -> None:
     assert "outcome/when" in places("canvas")
     assert places("assumptions") == set()
     assert places("research-note") == {"when"}
+    assert places("hand-off") == {"when"}
 
 
 def test_a_day_the_calendar_does_not_hold_is_found_where_the_shapes_put_a_day() -> None:

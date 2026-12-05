@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hand-off.schema.json",
+  "title": "The record of a hand-off — lean-business capability",
+  "description": "Formal shape of `<location>/<idea>/variants/<variant>/hand-offs/<idea>--<variant>--v<NNN>.yaml` (lean-business DEC-007 point 4): one version of a variant's specification, handed by a person to the work that builds it and exported into a folder. It holds who handed it over, when, the folder relative to the repository's root, and the fingerprint of what was handed over, whose form is the version of what the specification covers, apart from DEC-002 point 13's form. The version is the file's name, three digits or more. The hand-off is the person's act and changes no file the person modelled. The specification's own files are no idea's files, and no schema of the capability binds to them. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "by",
+    "when",
+    "folder",
+    "fingerprint"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `lean-business:hand-off`.",
+      "const": "lean-business:hand-off"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "by": {
+      "description": "Who handed the variant over.",
+      "$ref": "shapes.schema.json#/$defs/person"
+    },
+    "when": {
+      "description": "The day the variant was handed over.",
+      "$ref": "shapes.schema.json#/$defs/day"
+    },
+    "folder": {
+      "description": "The folder the specification was written into, relative to the repository's root.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "fingerprint": {
+      "description": "The fingerprint of the specification handed over, its heading and its \"what changed\" section aside: the version of what the specification covers, and the digest taken by the canonical form's code (DEC-007 point 4).",
+      "$ref": "shapes.schema.json#/$defs/fingerprint"
+    }
+  }
+}

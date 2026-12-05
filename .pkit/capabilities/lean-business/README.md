@@ -46,11 +46,13 @@ pkit:
         - .pkit/capabilities/lean-business/scripts/review_cycle.py
         - .pkit/capabilities/lean-business/scripts/research_open.py
         - .pkit/capabilities/lean-business/scripts/research_add.py
+        - .pkit/capabilities/lean-business/scripts/hand_off.py
         - .pkit/capabilities/lean-business/scripts/_lib/*.py
         - .pkit/capabilities/lean-business/schemas/*.schema.json
         - .pkit/capabilities/lean-business/schemas/*.yaml
         - .pkit/capabilities/lean-business/skills/lean-business/lean-business.md
         - .pkit/capabilities/lean-business/skills/lean-business/research.md
+        - .pkit/capabilities/lean-business/skills/lean-business/hand-off.md
         - .pkit/capabilities/lean-business/agents/lean-coach.md
         - .pkit/capabilities/lean-business/agents/business-researcher.md
         - .pkit/capabilities/lean-business/permissions/*.yaml
@@ -103,6 +105,12 @@ pkit:
         - lean-business:DEC-006#5
         - lean-business:DEC-006#6
         - lean-business:DEC-006#7
+        - lean-business:DEC-007#1
+        - lean-business:DEC-007#2
+        - lean-business:DEC-007#3
+        - lean-business:DEC-007#4
+        - lean-business:DEC-007#5
+        - COR-050
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#data-validate-path
@@ -135,6 +143,7 @@ lean-business guides a person through the lean method of validating a business m
   - [lean-business:DEC-004-lean-business-coach]: the lean coach, and, for any agent that follows the skill, whose answer it records and how it explains the method.
   - [lean-business:DEC-005-no-guess]: an experiment's estimate may be a deliberate "no guess", and each person's is final.
   - [lean-business:DEC-006-business-researcher]: the business researcher, its research notes and the evidence they cite, and why research informs and never validates.
+  - [lean-business:DEC-007-hand-off]: a variant handed to the work that builds it, as a versioned specification exported into a folder.
 
 - `schemas/` — the shape of each file of an idea and of the capability's configuration, each with its reference instance ([lean-business:DEC-002-lean-business-data-model]; "An idea's folder" below). `shapes.schema.json` holds the shapes they share: the ids, the references, a day, a person and a fingerprint.
 - `schemas/desk-stage.yaml`, `schemas/experiment-lifecycle.yaml` and `schemas/cycle-lifecycle.yaml` — the definitions of the three processes the process engine runs: a variant's stage at the desk, an experiment's life and a cycle's ([lean-business:DEC-003-lean-business-process]).
@@ -192,6 +201,43 @@ Research is desk work on the field an idea's canvas lies in: its competitors and
 
 A call allowed neither way prompts in the coach's conversation, since Claude Code shows a background agent's prompts there. Such a prompt is a researcher's, and you refuse it: its saves need none, and a write outside its folder meets an ask, not a refusal. The skill says so when it proposes a batch.
 
+## Handing a variant over
+
+Building what a variant describes is the work of others: a designer, an agent, a colleague or another capability. `pkit lean hand-off <variant>` gives that work what the method learned about the variant, as a *specification* it can read without lean-business ([lean-business:DEC-007-hand-off]).
+
+- **Where it goes.** Into `handoff/<idea>--<variant>/` at the repository's root, the same folder for every version, so you name no folder and a reader always finds the latest there. `--to <folder>` names another, read against the repository's root. The command refuses a folder outside the repository, in the ideas' location, under `.pkit/`, hidden, in a documentation root the backbone's configuration records (or `docs/` where it records none), in the folder another installed capability records as its `location`, or reached through a link. It refuses a folder holding another variant's specification, naming whose it is, and one holding files but no specification of this variant (point 3).
+- **The files.** Three of one content, each named `<idea>--<variant>--v<NNN>`, the version in three digits or more, so a copy taken out of the folder still says what it specifies and which version it holds: a readable `<idea>--<variant>--v<NNN>.md`, a `.json` file for commands, and a `.html` page that loads nothing from outside, which a browser prints or saves as a PDF. The readable files open with "version N, handed over <day> by <name>", and say that the command wrote them and that a change belongs in the idea, never in the file. Their layout is for reading, and only the `.json` file's fields are promised.
+- **Versions.** Each hand-off is the next version, the number after the highest the variant's hand-offs folder holds, recorded beside its canvas as `hand-offs/<idea>--<variant>--v<NNN>.yaml`. The hand-off is your act: the command asks, or takes `--person-decided`, records who and when, and counts as your last act. It moves no subject, and a variant may be handed over any number of times. Where what would be handed over now matches the latest version and the folder holds its files, it writes nothing; where only the folder's files differ, it writes them again under the same version and records nothing (point 1).
+- **The latest version only.** The folder keeps the latest version's files: the files the command wrote for another version of the variant are removed, and every other file in the folder is left as it is. An earlier version lives in the repository's history, where you committed it.
+- **What changed.** Each specification lists what changed since the version the folder held before: each subject added, removed or changed, by its kind and id, and an assumption's move in rank. The first version says it is the first. Where the folder held no specification of the variant, or one whose `schema_version` the command cannot read, it says why the changes cannot be listed.
+- **What it holds:** where the variant stands at the desk; the goal and who the variant is for; the canvas, entry by entry with its links, the estimate's inputs and the traction target; the desk verdicts with their reasons, each marked where stale; the assumptions in rank order, each with its outcome and the experiments that test it; those experiments, with their declarations, results worked out and decisions; the cycles that explore the variant, with their reviews; the idea's research notes, each source in full, its address, the day it was read and its excerpt; the check's findings on the variant's files and its experiments'; what is still unproven, the riskiest first; and the Lean Canvas credit line. It holds nothing read against today, such as an experiment running or a window's days counted. A draft waiting on an estimate, one of its authors having given none, shows no bar and no estimate, and while any draft of the idea waits, the research notes' findings and sources are left out, so no one estimates after reading another's guess or a finding (point 2).
+- **As public as the repository.** The specification carries the idea's content. It is no idea file, so the lean coach does not commit it: you commit the folder, or leave it out of version control. Copying the folder to another repository is your own act; the command never writes outside this one.
+- **The status says when it moved on.** `pkit lean status <idea>` names each variant's latest hand-off on the variant's line, and says where what would be handed over now differs from it ("The status" below). Running the command again hands over the next version. Nothing waits on you for it, and the check finds nothing in it (point 4).
+
+**The `.json` file's fields,** which a reader may depend on:
+
+- `schema_version`: 1. A change that would break a reader raises it; an added field leaves it.
+- `capability`: `lean-business`; `kind`: `hand-off-specification`. No schema of the capability binds to the file, so no validation reads it as an idea's file.
+- `idea` and `variant`: the ids of what it specifies.
+- `version`: the version it holds.
+- `handed_over`: the `day` and who it was handed over `by`.
+- `fingerprint`: the `form`, the version of what the specification covers, and the `sha256` of what was handed over, its heading and its list of what changed aside. A reader may name in its own files the fingerprint it started from, and compare it with the `.json` file when the folder is refreshed.
+- `changes`: `first`, `true` for the first version; `since`, the version the changes are listed against, or `null`; `items`, each a `kind` (`variant`, `goal`, `entry`, `inputs`, `traction`, `verdict`, `assumption`, `experiment`, `cycle`, `research-note` or `finding`), its `id`, its `change` (`added`, `removed`, `changed` or `moved`), and for an assumption whose rank moved, its `rank` `from` and `to`; `null` where they cannot be listed; and `why`, why they cannot be listed, else `null`.
+- `specification`: the content, each part a key:
+  - `variant`: its `id`, its `state` at the desk and `why`, as the status's structured form gives them, its `stale` judgements, its `archetype`, `sides`, the variant it `comes_from`, its `authors` and its `outcome`;
+  - `goal`: as the status's structured form gives it;
+  - `canvas`: its `boxes`, each box's entries as the canvas holds them, with their links; the estimate's inputs, `viability`; and its `traction` target;
+  - `verdicts`: each a `step`, its `answer`, its `note`, `by`, `when` and whether it is `stale`;
+  - `assumptions`: in rank order, each its `id`, `rank` and `outcome` as the status's structured form gives them, its `statement`, `kind`, `source`, and the experiments it is `tested_by`;
+  - `experiments`: each its `id`, `kind`, `assumption`, `cycle`, what it `expected` in words and its `outcome`, as the status's structured form gives them; its stored `fields`; its `declared` record; whether its stopping rule was `stopped`; its `result`; its `decision`; and whether its bar and estimates are `withheld`;
+  - `cycles`: each its `id`, `objective`, `key_results`, `constraint`, `suspensions` and `review`, as the status's structured form gives them, the review with its `reasons` and `by`, and its `window` as planned, its `start` and `days`;
+  - `research`: each its `id`, `question` and `when`, as the status's structured form gives them, its `findings`, its `sources`, each record's `id`, `source_url`, `fetched_at` and `excerpt`, and whether they are `withheld`;
+  - `findings`: each a `severity`, `location`, `message` and `label`, as `pkit lean check --json` gives them;
+  - `unproven`: the ids of the assumptions neither supported nor refuted, the riskiest first;
+  - `credit`: the Lean Canvas credit line.
+
+**For the work that reads it.** It reads the folder, the `.json` file for its structure and the `.md` file for its prose, and lean-business reads nothing back, nor names who reads it (point 5). A reader whose documents are checked for friction (COR-050) may anchor on the folder's `.md` file by a pattern that matches whichever version the folder holds, such as `handoff/meal-plan--direct/meal-plan--direct--v*.md`, so a refresh, which replaces the file, asks it to look again. It owes answers only when you commit a refreshed folder.
+
 ## An idea's folder
 
 Each idea is a folder of the location, named by the idea's id. Each file names its schema in `pkit_schema`:
@@ -200,6 +246,8 @@ Each idea is a folder of the location, named by the idea's id. Each file names i
 <location>/<idea>/goal.yaml                            lean-business:goal
 <location>/<idea>/variants/<variant>/canvas.yaml       lean-business:canvas
 <location>/<idea>/variants/<variant>/assumptions.yaml  lean-business:assumptions
+<location>/<idea>/variants/<variant>/hand-offs/<idea>--<variant>--v<NNN>.yaml
+                                                       lean-business:hand-off
 <location>/<idea>/experiments/<experiment>.yaml        lean-business:experiment
 <location>/<idea>/cycles/<cycle>.yaml                  lean-business:cycle
 <location>/<idea>/research/<note>.yaml                 lean-business:research-note
@@ -209,6 +257,7 @@ Each idea is a folder of the location, named by the idea's id. Each file names i
 - **The goal** is the idea's revenue goal over a number of years, against which its variants' viability and feasibility are judged. It names the idea's currency, such as `EUR`, the unit of every sum the idea's files hold.
 - **A canvas** is one variant of the business model: its archetype, its sides where it serves more than one, its twelve boxes, the inputs of its viability, its traction target, the person's verdict on each step at the desk, and its outcome, shortlisted, shelved or split. A price among the inputs is what the business keeps from one active customer, on average, each month or year: a one-off sale counts what a customer pays over their lifetime, spread over that lifetime, and a marketplace's side counts what the business keeps from it, not what flows through it ([lean-business:DEC-002-lean-business-data-model] point 4).
 - **The assumptions** of a variant are its risks, ranked, each from an entry of its canvas or an input of its viability.
+- **A hand-off's record** is one version of the variant handed to the work that builds it: who handed it over, when, the folder its specification was written into, and the fingerprint of what was handed over ("Handing a variant over" below). Its name is that version's, its number in three digits or more.
 - **An experiment** tests one assumption, inside one cycle. It is declared before it runs; its result and the person's decision are recorded after.
 - **A cycle** explores one or more shortlisted variants over a window toward an objective. Its suspensions move where the window falls, and its review records the person's decision.
 - **A research note** is what a business researcher found about the idea's field: the question it looked into, its findings, each claim citing an evidence record as `[ev:<slug>]`, and the day it was saved. The records lie in the research folder's `evidence.yaml`, the folder's own evidence scope, which carries the evidence capability's `schema_version` and is that capability's schema's to check ([lean-business:DEC-006-business-researcher] point 2). An idea may hold only its research, with no goal or variant yet, while you scan its field.
@@ -230,7 +279,7 @@ Each finding carries a label:
 | Label | Severity | What it finds |
 |---|---|---|
 | `location` | error | The configuration cannot be read, or records a location that is refused, such as the repository's top, a folder under `.pkit/` or a hidden one, or one reached through a link; or git cannot list the files. |
-| `layout` | error | A file of the capability's where an idea's folder has no place for it, a folder named by no id, or a variant's assumptions without its canvas; a file of the location ending in `.yml` that lies where the layout puts a `.yaml` file, or that names a schema of the capability's; or a file anywhere else that `pkit validate` reads and that names a schema of the capability's, save the configuration in its place. |
+| `layout` | error | A file of the capability's where an idea's folder has no place for it, a folder named by no id, a hand-off's record not named `<idea>--<variant>--v<NNN>.yaml` for its variant, or a variant's assumptions without its canvas; a file of the location ending in `.yml` that lies where the layout puts a `.yaml` file, or that names a schema of the capability's; or a file anywhere else that `pkit validate` reads and that names a schema of the capability's, save the configuration in its place. |
 | `unreadable` | error | A file of the layout that cannot be read as YAML. |
 | `binding` | error | A file at a place of the layout that names another schema, or none. |
 | `day` | error | A value written as a day, `YYYY-MM-DD`, at a place its schema puts a day, that names no day of the calendar, such as `2026-02-30`. |
@@ -297,6 +346,7 @@ Checks the files of the location, as "The check" above says.
 | `set-location <path>` | Records the folder that holds the ideas, relative to the repository's top. Refused for a folder the location's rules refuse, as for the check's `location` label, and while the location in use holds an idea: move its folder first. Naming the location in use, the default while none is recorded, records it as it stands. | content |
 | `set-goal <idea> [--revenue <amount>] [--per month\|year] [--currency <code>] [--years <n>]` | Sets the idea's goal, or changes what it is given; a first goal needs every flag, and creates the idea's folder. Refused while a cycle of the idea is planned, running or suspended, and a change of currency while a declared experiment is undecided. | act |
 | `status [<idea>] [--json]` | Where the ideas stand and what waits on you ("The status" below). | read-only |
+| `hand-off <variant> [--to <folder>]` | Writes the next version of the variant's specification into `handoff/<idea>--<variant>/`, or the folder `--to` names, and records it beside the variant's canvas ("Handing a variant over" above). Writes nothing where the latest version is current and its files are in place, and writes them again under the same version, recording nothing, where only they differ. Warns on a shelved or split variant. Refused: a variant whose canvas or assumptions cannot be read as their schemas describe, and a folder the rules above refuse. | act |
 
 ### The desk's commands
 
@@ -406,7 +456,7 @@ A side that pays nothing counts at nothing. A model with several paying sides is
 2. **Your last act:** its day, and each act recorded that day.
 3. **The goal,** or which of its values cannot be read, or that its file cannot be read, so whether the idea has a goal cannot be told.
 4. **The cycles.** The one not yet decided comes in full: where it stands; the days of its window gone by today, the suspended days not counted; where its window falls as its suspensions move it; its objective; each key result with its target and, once reviewed, what it reached; its constraint; and each suspension with its days, its reason and the day it was recorded. A decided one comes in a line, with its decision and its winning variant.
-5. **The variants,** each with where it stands, each of its judgements gone stale, a verdict by its step or its shortlisting, and its assumptions, the riskiest first, each with its rank and its outcome ([lean-business:DEC-003-lean-business-process] point 8):
+5. **The variants,** each with where it stands, each of its judgements gone stale, a verdict by its step or its shortlisting, its latest hand-off's version and day, where it was handed over, with whether what would be handed over now matches it or differs from it, and that a release changed what the specification covers where the hand-off's form is older ([lean-business:DEC-007-hand-off] point 4), and its assumptions, the riskiest first, each with its rank and its outcome ([lean-business:DEC-003-lean-business-process] point 8):
    - *untested,* while no declared experiment tests it;
    - *being tested,* while one that tests it is declared, running or due;
    - otherwise, from the one that tests it and was decided last: *supported* where its result worked out to a pass, *refuted* where to a fail, and *inconclusive* where to neither.
@@ -443,7 +493,7 @@ Each position is the process engine's ([lean-business:DEC-002-lean-business-data
     - an experiment's, of [`schemas/experiment-lifecycle.yaml`](schemas/experiment-lifecycle.yaml): `drafted`, `declared`, `running`, `due` or `decided`.
 
     Where the engine could not tell where the subject stands, `state` is `null` and `why` says what stopped it; otherwise `why` is `null`. Each also has:
-    - a variant: `stale`, its judgements gone stale, each a step, `desirability`, `viability` or `feasibility`, or `shortlisting`. Where the goal's file does not read, whether a verdict judged against the goal, or the shortlisting, is stale cannot be told, and `stale` holds neither. And its `assumptions`, the riskiest first, each its `id`, its `rank` and its `outcome`: `untested`, `being-tested`, `supported`, `refuted` or `inconclusive`, `null` where it cannot be told. `assumptions` is `null` where the variant's file of assumptions, or the list it holds, cannot be read, and empty where it has none. An entry of the list that cannot be read is listed all the same, its `id`, `rank` and `outcome` each `null`;
+    - a variant: `hand_offs`, `null` where it was never handed over, else each of its `versions`, the latest last, each its `version`, who handed it over, `by`, `when` and its `folder`; whether what would be handed over now `differs` from the latest, `null` where that cannot be told; and `form_older`, `true` where the latest was taken under an older form of what the specification covers. And `stale`, its judgements gone stale, each a step, `desirability`, `viability` or `feasibility`, or `shortlisting`. Where the goal's file does not read, whether a verdict judged against the goal, or the shortlisting, is stale cannot be told, and `stale` holds neither. And its `assumptions`, the riskiest first, each its `id`, its `rank` and its `outcome`: `untested`, `being-tested`, `supported`, `refuted` or `inconclusive`, `null` where it cannot be told. `assumptions` is `null` where the variant's file of assumptions, or the list it holds, cannot be read, and empty where it has none. An entry of the list that cannot be read is listed all the same, its `id`, `rank` and `outcome` each `null`;
     - a cycle: `window`, its `start` and `end` as its suspensions move it, the `days` it holds and the days of it `counted` by today; its `objective`; its `key_results`, each a `variant`, a `metric`, the step of the customer factory it counts, `acquisition`, `activation`, `retention`, `revenue` or `referral`, a `target`, and what it `reached`, `null` before the review; its `constraint`, a `step`, one of the same five, and its `evidence`; its `suspensions`, each a `reason`, its `first_day`, the day it `resumed` and the day it was `recorded`, where `resumed` is `null` while the suspension is ongoing, and also where its resumption, or the entry, cannot be read; and its `review`, the `decision`, `persevere`, `pivot` or `pause`, the `winning` variant and `when`, or `null` before the review. `key_results` and `suspensions` are each `null` where the list cannot be read, and an entry of either that cannot be read is listed all the same, each of its values `null`, save a key result's `reached`: the review records it apart, so a key result that cannot be read still gives what the review recorded at its place;
     - an experiment: its `kind`, `generative` or `evaluative`; the `assumption` it tests; its `cycle`; its `time_box`, a `start` and an `end`, as its cycle's suspensions move it; what it `expected`, in words, `null` where a value of it cannot be read; and its `outcome` once its result is recorded, `pass`, `fail` or `neither`, else `null`;
   - `research`: the idea's research notes, each its `id`, its `question` and `when` it was saved, `null` where the note's file, or the value, cannot be read;

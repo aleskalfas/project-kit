@@ -42,6 +42,15 @@ _VARIANT = {
     "assumptions[].id": "str|null",
     "assumptions[].rank": "int|null",
     "assumptions[].outcome": "str|null",
+    "hand_offs": "object|null",
+    "hand_offs.versions": "list",
+    "hand_offs.versions[]": "object",
+    "hand_offs.versions[].version": "int",
+    "hand_offs.versions[].by": "str|null",
+    "hand_offs.versions[].when": "str|null",
+    "hand_offs.versions[].folder": "str|null",
+    "hand_offs.differs": "bool|null",
+    "hand_offs.form_older": "bool",
 }
 _CYCLE = {
     "window": "object|null",
@@ -252,6 +261,9 @@ def test_the_status_document_holds_its_contract(
     ), every
     assert any(cycle["key_results"] is None for idea in every["ideas"] for cycle in idea["cycles"])
     assert any(idea["goal_why"] is not None for idea in every["ideas"]), every
+    # A variant handed over, whose hand-offs the status names.
+    handed = world.run("hand_off", "meal-plan--direct", "--person-decided")
+    assert handed.code == 0, handed.err
     reviewed = _printed(world, "meal-plan")
     # The idea's cycle running and quiet since it was planned, so the briefing offers to
     # record the silence, and a verdict of its variant gone stale.

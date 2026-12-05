@@ -5,6 +5,8 @@ The location holds one folder for each idea, named by the idea's id:
     <location>/<idea>/goal.yaml                            lean-business:goal
     <location>/<idea>/variants/<variant>/canvas.yaml       lean-business:canvas
     <location>/<idea>/variants/<variant>/assumptions.yaml  lean-business:assumptions
+    <location>/<idea>/variants/<variant>/hand-offs/<idea>--<variant>--v<NNN>.yaml
+                                                           lean-business:hand-off
     <location>/<idea>/experiments/<experiment>.yaml        lean-business:experiment
     <location>/<idea>/cycles/<cycle>.yaml                  lean-business:cycle
     <location>/<idea>/research/<note>.yaml                 lean-business:research-note
@@ -16,7 +18,10 @@ evidence capability's own file, which is the folder's evidence scope (DEC-006 po
 it names no schema of the capability's; `read` reads it as that capability's file, and an
 idea whose folder holds only research is an idea all the same (DEC-002 point 2). A
 folder's name, and an experiment's, a cycle's or a note's file name without `.yaml`, is the
-subject's own part of its id (`ids`). Each file names its schema in `pkit_schema` (COR-023).
+subject's own part of its id (`ids`). A variant's hand-offs lie in a folder beside its
+canvas, one file for each version, named by the variant's id and the version in three
+digits or more (`hand_off_stem`), as the specification's files are (lean-business DEC-007
+point 4). Each file names its schema in `pkit_schema` (COR-023).
 
 - **What a location holds** (`read`), as it lies: the files at each place, each read as
   its value, and each file of the capability's that lies where the layout gives it no
@@ -34,6 +39,7 @@ subject's own part of its id (`ids`). Each file names its schema in `pkit_schema
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -50,6 +56,7 @@ ASSUMPTIONS = "assumptions.yaml"
 EXPERIMENTS = "experiments"
 CYCLES = "cycles"
 RESEARCH = "research"
+HAND_OFFS = "hand-offs"
 SUFFIX = ".yaml"
 
 #: The evidence capability's file in the research folder, which the notes cite.
@@ -67,6 +74,7 @@ SCHEMA = {
     "experiment": f"{CAPABILITY}:experiment",
     "cycle": f"{CAPABILITY}:cycle",
     "research-note": f"{CAPABILITY}:research-note",
+    "hand-off": f"{CAPABILITY}:hand-off",
 }
 
 #: Each kind of file, in words.
@@ -77,7 +85,12 @@ WHAT = {
     "experiment": "an experiment",
     "cycle": "a cycle",
     "research-note": "a research note",
+    "hand-off": "a hand-off's record",
 }
+
+#: A hand-off's version in a name: `v` and its number, three digits or more, so the names
+#: sort in order (DEC-007 point 4).
+_VERSION = re.compile(r"--v([0-9]{3,})")
 
 #: The configuration's schema, the one file of the capability's that lies outside the
 #: location.
@@ -108,11 +121,13 @@ class File:
 
 @dataclass
 class Variant:
-    """A variant's folder: its name, and its canvas and assumptions where it holds them."""
+    """A variant's folder: its name, its canvas and assumptions where it holds them, and the
+    records of its hand-offs, by version."""
 
     name: str
     canvas: File | None = None
     assumptions: File | None = None
+    hand_offs: dict[int, File] = field(default_factory=dict)
 
 
 @dataclass
@@ -184,6 +199,19 @@ def read(root: Path, location: str, idea: str | None = None) -> Contents:
             what = kind.replace("-", " ")
             contents.strays.append(Stray(rel, f"the {what}'s own name, `{own}`, is no id"))
             continue
+        version = None
+        if kind == "hand-off":
+            assert own is not None
+            version = hand_off_version(parts[-1][: -len(SUFFIX)], ids.qualify(idea_name, own))
+            if version is None:
+                contents.strays.append(
+                    Stray(
+                        rel,
+                        f"a hand-off's record is named `{ids.qualify(idea_name, own)}--v<NNN>"
+                        f"{SUFFIX}`, its version in three digits or more",
+                    )
+                )
+                continue
         found = _read_evidence(root, rel) if kind == "evidence" else _read(root, rel, kind)
         held = contents.ideas.setdefault(idea_name, Idea(idea_name, f"{location}/{idea_name}"))
         if kind == "evidence":
@@ -193,6 +221,9 @@ def read(root: Path, location: str, idea: str | None = None) -> Contents:
             held.research[own] = found
         elif kind == "goal":
             held.goal = found
+        elif kind == "hand-off":
+            assert own is not None and version is not None
+            held.variants.setdefault(own, Variant(own)).hand_offs[version] = found
         elif kind in ("canvas", "assumptions"):
             assert own is not None
             variant = held.variants.setdefault(own, Variant(own))
@@ -217,6 +248,13 @@ def _place(parts: tuple[str, ...]) -> tuple[str, str, str | None] | None:
         return "goal", parts[0], None
     if len(parts) == 4 and parts[1] == VARIANTS and parts[3] in (CANVAS, ASSUMPTIONS):
         return ("canvas" if parts[3] == CANVAS else "assumptions"), parts[0], parts[2]
+    if (
+        len(parts) == 5
+        and parts[1] == VARIANTS
+        and parts[3] == HAND_OFFS
+        and parts[4].endswith(SUFFIX)
+    ):
+        return "hand-off", parts[0], parts[2]
     if len(parts) == 3 and parts[1] in (EXPERIMENTS, CYCLES) and parts[2].endswith(SUFFIX):
         kind = "experiment" if parts[1] == EXPERIMENTS else "cycle"
         return kind, parts[0], parts[2][: -len(SUFFIX)]
@@ -335,6 +373,34 @@ def path_of(location: str, kind: str, qualified: str) -> str:
         return f"{location}/{idea}/{VARIANTS}/{own}/{name}"
     folder = {"experiment": EXPERIMENTS, "cycle": CYCLES}.get(kind, RESEARCH)
     return f"{location}/{idea}/{folder}/{own}{SUFFIX}"
+
+
+def hand_off_stem(variant: str, version: int) -> str:
+    """The name, without its suffix, of a variant's hand-off of `version`: its record's and
+    each file of its specification's, such as `meal-plan--direct--v003` (DEC-007 points 2
+    and 4)."""
+    return f"{variant}--v{version:03d}"
+
+
+def hand_off_version(stem: str, variant: str) -> int | None:
+    """The version a name without its suffix gives a hand-off of the variant `variant`, or
+    None where it is no such name, as one written `v3` for `v003` is not."""
+    if not stem.startswith(variant):
+        return None
+    found = _VERSION.fullmatch(stem[len(variant) :])
+    if found is None:
+        return None
+    version = int(found.group(1))
+    return version if version >= 1 and hand_off_stem(variant, version) == stem else None
+
+
+def hand_off_path(location: str, variant: str, version: int) -> str:
+    """The path, relative to the project root, of the record of the variant `variant`'s
+    hand-off of `version`. Raises IdRefused for an id that is no variant's."""
+    if not ids.is_idea_qualified(variant):
+        raise IdRefused(f"`{variant}` is no variant's id, `<idea>--<variant>`")
+    folder = f"{location}/{ids.idea_of(variant)}/{VARIANTS}/{ids.own(variant)}/{HAND_OFFS}"
+    return f"{folder}/{hand_off_stem(variant, version)}{SUFFIX}"
 
 
 def research_folder(location: str, idea: str) -> str:

@@ -1205,6 +1205,7 @@ def test_status_json_is_its_documented_structured_form(world: lb.World) -> None:
             "why": None,
             "stale": [],
             "assumptions": direct_assumptions,
+            "hand_offs": None,
         },
         {
             "id": "meal-plan--two-sided",
@@ -1212,6 +1213,7 @@ def test_status_json_is_its_documented_structured_form(world: lb.World) -> None:
             "why": None,
             "stale": [],
             "assumptions": [],
+            "hand_offs": None,
         },
     ]
     (cycle,) = idea["cycles"]

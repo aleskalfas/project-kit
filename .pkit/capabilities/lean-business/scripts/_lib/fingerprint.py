@@ -196,12 +196,18 @@ def _empty(value: Any) -> bool:
     return value is None or value == [] or value == {}
 
 
+def digest(covered: Any) -> str:
+    """The SHA-256 of `covered`'s canonical text, in lower-case hexadecimal: the one digest
+    every fingerprint takes, a hand-off's among them (DEC-007 point 4). Raises
+    FingerprintError for a value it has no text for."""
+    return hashlib.sha256(canonical_text(covered).encode("utf-8")).hexdigest()
+
+
 def take(covered: Any, form: int = FORM) -> Fingerprint:
     """The fingerprint of `covered` under `form`. Raises FingerprintError."""
     if form not in FORMS:
         raise FingerprintError(f"no canonical form {form!r} is known to this version")
-    text = canonical_text(covered)
-    return Fingerprint(form, hashlib.sha256(text.encode("utf-8")).hexdigest())
+    return Fingerprint(form, digest(covered))
 
 
 # --- what each kind covers --------------------------------------------------------------------

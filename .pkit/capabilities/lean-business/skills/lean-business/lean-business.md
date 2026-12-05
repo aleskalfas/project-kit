@@ -42,6 +42,7 @@ metadata:
     - pkit lean resume
     - pkit lean review-cycle
     - pkit lean research open
+    - pkit lean hand-off
 composes:
   - return.md
   - goal.md
@@ -57,6 +58,7 @@ composes:
   - suspend.md
   - review.md
   - research.md
+  - hand-off.md
 gates:
   - COR-017
   - COR-020
@@ -72,6 +74,7 @@ reads:
     - .pkit/capabilities/lean-business/decisions/DEC-004-lean-business-coach.md
     - .pkit/capabilities/lean-business/decisions/DEC-005-no-guess.md
     - .pkit/capabilities/lean-business/decisions/DEC-006-business-researcher.md
+    - .pkit/capabilities/lean-business/decisions/DEC-007-hand-off.md
     - .pkit/capabilities/lean-business/README.md
 ---
 
@@ -135,6 +138,7 @@ Then open `goal.md` or `sketch.md`, whichever the person starts with.
 | Record that life stopped a cycle, or resume it | `suspend.md` | `suspend`, `resume` |
 | Review a cycle at its end | `review.md` | `review-cycle` |
 | Research an idea's field, on the web | `research.md` | `research open`, then the business researcher's `research add` |
+| Hand a variant to the work that builds it | `hand-off.md` | `hand-off` |
 
 Each command runs as `pkit lean <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
 
@@ -165,6 +169,7 @@ Two kinds of command write an idea's files, and you treat them differently (DEC-
   - **before a test:** the ranking, a cycle's plan, an estimate (DEC-002 point 9) and a declaration
   - **after it:** a stopping rule reached, a result, a next action and a cycle's decision
   - **when life intervenes:** a suspension and a resumption
+  - **to build it:** a hand-off (DEC-007 point 1)
 
 ### The person's words
 
