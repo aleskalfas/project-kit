@@ -77,7 +77,7 @@ A clone under a credential that names no user's account takes no seat that build
 
 ### 7. Work reaches agents through one shared pool
 
-By default, a worker takes the next ready Task from one pool that every seat shares, the highest in priority first ([project-management:DEC-012-classification-axes]). The owner keeps two agents off one Task ([project-management:DEC-035-instance-ownership] point 6). A ready Task is one of two kinds:
+By default, a worker takes the next ready Task from one pool that every seat shares, the highest in priority first ([project-management:DEC-012-classification-axes]). The owner keeps two agents off one Task ([project-management:DEC-035-instance-ownership] point 6). A worker with an idle pull request takes no Task until it deals with it or the person bypasses the gate (refinement per [project-management:DEC-094-idle-changes-gate-new-work]). A ready Task is one of two kinds:
 
 - an open Task in Backlog, with no owner, that declares its waits and has none open, its ancestors' among them, and whose waits could be read in full ([project-management:DEC-085-issue-waits]). Until a project turns on DEC-085's checks, the Task is instead one whose `## Dependencies` section names no open issue
 - a Task In Progress whose claim no longer counts, since it lapsed or its seat was released (point 9). The worker takes it over and goes on from its branch ([project-management:DEC-035-instance-ownership] point 4).

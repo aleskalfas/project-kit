@@ -2534,6 +2534,44 @@ def test_a_change_held_behind_a_change_ahead_runs_no_reviewer(
     assert "in `b.txt`" in err
 
 
+def test_an_idle_change_ahead_goes_back_to_draft_and_the_review_runs(
+    rpr, monkeypatch, tmp_path, capsys
+) -> None:
+    """On real git: PR #12, ahead in line, edits the line PR #99 edits but has had no
+    work for ten days and its reviewers have not approved it, so the review returns
+    it to draft and runs (project-management DEC-092 point 2)."""
+    from datetime import timedelta
+
+    from tests.clash_repo import T0
+
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 5, 5)
+    clashes = rpr.clashes
+    idle = clashes.idle_changes
+    [ahead, mine] = clashes.read_line("main", {}).changes
+    signs = idle.Signs(last_activity=T0 - timedelta(days=10))
+    line = (clashes.Change(ahead.number, ahead.head, ahead.place, ahead.title, signs), mine)
+    monkeypatch.setattr(clashes, "read_line", lambda base, config: clashes.Line(base, line))
+    monkeypatch.setattr(clashes, "read_days", lambda root: idle.Days(7, "absent, so 7"))
+    monkeypatch.setattr(idle, "_all_approve", lambda number, config, root: False)
+    drafted: list[str] = []
+
+    def gh(argv, config, check=False):
+        drafted.append(" ".join(argv))
+        return subprocess.CompletedProcess(argv, 0, "[]", "")
+
+    monkeypatch.setattr(idle, "gh_run", gh)
+    monkeypatch.setattr(idle.comment, "post_audit_once", lambda *args, **kwargs: True)
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked, heads=[head] * 9)
+    assert rpr.main() == 0
+    assert invoked == ["reviewer"]
+    assert drafted == ["gh pr ready 12 --undo"]
+    out = capsys.readouterr().out
+    assert "clash: PR #12 went back to draft" in out
+    assert "it held PR #99 in `b.txt`" in out
+
+
 def test_a_change_clear_of_the_line_is_reviewed(rpr, monkeypatch, tmp_path, capsys) -> None:
     resolution = rpr.Resolution(required_local=("reviewer",))
     invoked: list[str] = []

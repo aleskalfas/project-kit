@@ -144,7 +144,8 @@ still moves to Review (exits 4 to 6); where none is, the run only reports a hold
 `review-pr` holds the reviewers. A test that cannot be made is reported, and holds
 nothing. `--bypass-clash "<reason>"` is a person's word: a held change goes ahead of
 the one that holds it, and a change past a third clash goes on, each posted on the PR
-as an audit comment.
+as an audit comment. A change ahead that clashes and is idle goes back to draft, with a
+comment, and the test runs again without it (DEC-092).
 """
 
 from __future__ import annotations
