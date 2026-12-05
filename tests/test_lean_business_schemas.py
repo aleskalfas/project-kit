@@ -171,6 +171,26 @@ def test_a_day_with_a_line_feed_after_it_is_not_written_as_a_day() -> None:
     assert not reading.written_as_day("2026-10-01\n")
 
 
+def test_each_read_of_a_text_is_a_value_of_its_own() -> None:
+    # A text is parsed once in a process, so a reader that changes what it read must leave
+    # the next read of the same text as the text writes it.
+    text = "pkit_schema: goal\nsides: [players]\nset-on: 2026-10-01\n"
+    first = reading.load_yaml(text)
+    first["sides"].append("publishers")
+    first["set-on"] = "2027-01-01"
+    assert reading.load_yaml(text) == {
+        "pkit_schema": "goal",
+        "sides": ["players"],
+        "set-on": "2026-10-01",
+    }
+
+
+def test_a_text_that_does_not_parse_is_refused_on_each_read() -> None:
+    for _ in range(2):
+        with pytest.raises(reading.ReadError, match=r"goal\.yaml: does not parse as YAML"):
+            reading.load_yaml("sides: [players\n", "goal.yaml")
+
+
 # --- what is refused ----------------------------------------------------------------------------
 
 
