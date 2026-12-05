@@ -385,10 +385,25 @@ class Held:
         and its place, where it lies at one (`places.said`, DEC-084 point 4)."""
         if version is None:
             return places.said(name, self.places.get(name))
-        # A version the location does not hold lies at no place, even where another
-        # version of its library does, so a message names it by its name alone.
+        return places.said(f"{name}@{version}", self.place_of(name, version))
+
+    def place_of(self, name: str, version: Version | str) -> places.Place | None:
+        """The place the version `version` of `name` lies at; None where the location does
+        not hold it. A version the location does not hold lies at no place, even where
+        another version of its library does, so a message names it by its name alone."""
         held = any(str(each) == str(version) for each in self.folders.get(name, {}))
-        return places.said(f"{name}@{version}", self.places.get(name) if held else None)
+        return self.places.get(name) if held else None
+
+    def lock_said(self, lock: Mapping[str, str]) -> str:
+        """A lock in words: each version it names, in name order, as a message names it
+        (`said`)."""
+        return ", ".join(self.said(name, version) for name, version in sorted(lock.items()))
+
+    def said_label(self, label: str) -> str:
+        """The version `label`, `<name>@<version>`, or a library's name, as a message names
+        it (`said`)."""
+        name, _, version = label.partition("@")
+        return self.said(name, version or None)
 
     def name_of(self, reference: places.Reference) -> str:
         """The library `reference` names, by its name: the name it gives, or the name of the
@@ -441,7 +456,7 @@ class Held:
             folder = self.folders.get(name, {}).get(version)
             if folder is None:
                 self._libraries[key] = LibraryError(
-                    f"the project holds no version {version} of `{name}`"
+                    f"the project holds no version {version} of {self.said(name)}"
                 )
             else:
                 try:
@@ -474,7 +489,7 @@ class Held:
         if (library.name, library.version) != (name, version):
             return (
                 f"its `library.yaml` says {library.label}, but it lies in the folder of "
-                f"{name}@{version}"
+                f"{self.said(name, version)}"
             )
         return None
 
@@ -736,8 +751,9 @@ class Held:
             Finding(
                 "list-place",
                 FAILS,
-                f"the list gives `{name}` a place, which the folders give in a location: only "
-                f"the record of releases of a library the capability ships names one",
+                f"the list gives {self.said(name)} a place, which the folders give in a "
+                f"location: only the record of releases of a library the capability ships "
+                f"names one",
                 file=self.list_path,
                 where=f"libraries.{name}.place",
                 fix=f"take `place` out of `libraries.{name}`",

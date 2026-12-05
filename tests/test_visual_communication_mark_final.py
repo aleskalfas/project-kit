@@ -65,7 +65,10 @@ FINDINGS = f"{PIECE_FOLDER}/findings.yaml"
 HANDED_OUT = f"{PIECE_FOLDER}/handed-out"
 COPY = f"{PIECE_FOLDER}/current-copy"
 V1 = ["flow.v1.en.colour-scheme.dark.svg", "flow.v1.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
 PUT_BACK = f"lock of version 1 put back: {OLD}"
 CONFLICT = "pkit_schema: visual-communication:exports\n<<<<<<< HEAD\nversions: []\n"
 

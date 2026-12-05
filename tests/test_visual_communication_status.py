@@ -39,8 +39,8 @@ def test_the_default_holding_work_is_shown_unrecorded_with_its_pieces(tmp_path: 
         f"location: visual (the default, not recorded yet; the first command that writes "
         f"there records it in {CONFIG})",
         "pieces:",
-        "  chart: draft, pinned; lock foundations 1.0.0",
-        "  flow: draft; lock foundations 1.0.0, test-brand 1.0.0",
+        "  chart: draft, pinned; lock `foundations@1.0.0`",
+        "  flow: draft; lock `foundations@1.0.0`, `test-brand@1.0.0`",
         "  new: draft; no lock yet (its first render writes one)",
     ]
 
@@ -55,9 +55,9 @@ def test_each_state_is_shown_and_a_pin_is_read_of_a_draft_alone(tmp_path: Path) 
     shown = run(root)
     assert shown.returncode == 0, shown.stderr
     assert shown.stdout.splitlines()[2:] == [
-        "  draft: draft; lock foundations 1.0.0",
-        "  final: final; lock foundations 1.0.0",
-        "  published: published; lock foundations 1.0.0",
+        "  draft: draft; lock `foundations@1.0.0`",
+        "  final: final; lock `foundations@1.0.0`",
+        "  published: published; lock `foundations@1.0.0`",
     ]
 
 

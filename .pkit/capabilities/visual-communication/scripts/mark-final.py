@@ -84,7 +84,7 @@ def _mark(root: Path, name: str, number: int, given: str | None) -> int:
     marking.write(planned, change)
     if said is not None:
         print(said)
-    for line in marking.report(planned):
+    for line in marking.report(planned, held):
         print(line)
     return 0
 

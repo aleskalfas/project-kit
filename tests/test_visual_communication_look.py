@@ -2791,7 +2791,10 @@ def test_where_no_browser_runs_the_report_says_what_stopped_it_under_which_lock(
         f"stopped: no image; the page files and report.json lie in "
         f"{viewing.folder_of(PIECE, 'html')}/"
     )
-    assert lines[2] == "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+    assert lines[2] == (
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
+    )
     assert lines[4:] == [
         *(f"go on: {way}" for way in viewing.ways_on(PIECE)),
         f"for an agent: {viewing.FOR_AN_AGENT}",

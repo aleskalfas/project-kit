@@ -172,7 +172,7 @@ class _Placer:
         if name in self._failed:
             raise _Unplaced(self._failed[name])
         if name in self._placing:
-            raise _Unplaced(f"its chain of bases comes back to `{name}`")
+            raise _Unplaced(f"its chain of bases comes back to {self.held.said(name)}")
         self._placing.add(name)
         try:
             place = self._place(name)
@@ -194,11 +194,11 @@ class _Placer:
         if flat is None:
             if at is not None:
                 return at
-            raise _Unplaced(f"the location holds no version of `{name}`")
+            raise _Unplaced(f"the location holds no version of {self.held.said(name)}")
         if self._source(name) == SHIPPED_SOURCE:
             library = self.ships.get(name)
             if library is None:
-                raise _Unplaced(f"the installed capability no longer ships `{name}`")
+                raise _Unplaced(f"the installed capability no longer ships {self.held.said(name)}")
             try:
                 place = at or library.project_place()
             except (shipped.ShippedError, LibraryError) as exc:
@@ -227,7 +227,9 @@ class _Placer:
         """The place of a project's brand: under its base's owner where that base is not
         shipped, else at the top."""
         if len(flat.bases) != 1:
-            named = ", ".join(sorted(f"`{base}`" if base else "none" for base in flat.bases))
+            named = ", ".join(
+                sorted(self.held.said(base) if base else "none" for base in flat.bases)
+            )
             raise _Unplaced(f"its versions name different bases: {named}")
         (base,) = flat.bases
         if base is None or self._source(base) == SHIPPED_SOURCE or base in self.ships:
@@ -237,7 +239,9 @@ class _Placer:
         try:
             above = self.place(base)
         except _Unplaced as exc:
-            raise _Unplaced(f"its base `{base}` is left where it lies: {exc}") from exc
+            raise _Unplaced(
+                f"its base {self.held.said(base)} is left where it lies: {exc}"
+            ) from exc
         if above.word != places.BRAND:
             raise _Unplaced(f"its base `{base}` lies at `{above}`, which holds no brand")
         return Place((*above.owners, name), places.BRAND)

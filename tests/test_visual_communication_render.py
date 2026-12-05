@@ -139,7 +139,8 @@ def test_it_draws_a_figure_of_steps_and_a_callout_over_a_produced_picture(
     # Without a lock, the piece's picture cannot be produced: the first render writes it.
     assert shown.stdout.splitlines()[:2] == [
         LOCATION,
-        "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0",
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)",
     ]
     assert (root / PIECE_FOLDER / "piece.yaml").read_text(encoding="utf-8") == (
         piece_yaml + "lock:\n  foundations: 1.0.0\n  test-brand: 1.0.0\n  tests: 1.0.0\n"
@@ -252,7 +253,10 @@ def test_a_drafts_lock_moves_to_the_newest_in_its_major_keeping_every_other_byte
     before = path.read_text(encoding="utf-8")
     shown = run(root, PIECE)
     assert shown.returncode == 0, shown.stderr
-    assert "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.1.0" in shown.stdout
+    assert (
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.1.0` (at `tests/parts`)"
+    ) in shown.stdout
     assert path.read_text(encoding="utf-8") == before.replace("tests: 1.0.0", "tests: 1.1.0")
     assert files.shape_problems(reading.read_yaml(path), "piece") == []
 
@@ -687,7 +691,9 @@ def test_a_loss_only_both_newest_versions_show_holds_back_the_later_library_alon
     assert shown.returncode == 0, shown.stderr
     lines = shown.stdout.splitlines()
     assert lines[1:3] == [
-        f"lock: foundations 1.0.0, {BLOCKS} 1.0.0, {PATTERNS} 1.1.0, test-brand 1.0.0",
+        f"lock: `foundations@1.0.0` (at `standard/foundations`), "
+        f"`{BLOCKS}@1.0.0` (at `{BLOCKS}/parts`), "
+        f"`{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`), `test-brand@1.0.0` (at `test-brand/brand`)",
         f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, the "
         "end `from` of the "
         "tie `body.links[ab]` would not be found; the end `to` of the tie `body.links[ab]` "

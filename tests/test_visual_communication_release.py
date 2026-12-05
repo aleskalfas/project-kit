@@ -231,7 +231,7 @@ def test_a_later_version_is_compared_with_the_previous_release(tmp_path: Path) -
 
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines()[1:3] == [
-        "parts 1.0.0 to 1.1.0: the number needs at least a minor",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs at least a minor",
         "  addition: `parts/badge`: is new (DEC-003 point 1)",
     ]
     assert libraries.Held(root, "visual").released("parts", libraries.Version(1, 1, 0))
@@ -261,7 +261,8 @@ def test_a_break_of_a_stable_component_in_a_minor_is_refused_and_released_in_a_m
         "error: `parts@1.1.0` (at `ours/parts`) keeps the major of its previous release, "
         "`parts@1.0.0` (at `ours/parts`), and breaks "
         "what it promises: raise its number to 2.0.0, or take each break back:",
-        "parts 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps "
+        "major 1",
         "  break: `parts/label`, field `note`: is removed (DEC-003 point 6)",
     ]
     assert files_under(root / "visual") == before
@@ -277,7 +278,9 @@ def test_a_break_of_a_stable_component_in_a_minor_is_refused_and_released_in_a_m
     major = own(root, "parts")
 
     assert major.returncode == 0, major.stderr
-    assert "parts 1.0.0 to 2.0.0: the number needs a major" in major.stdout.splitlines()
+    assert "`parts` (at `ours/parts`) 1.0.0 to 2.0.0: the number needs a major" in (
+        major.stdout.splitlines()
+    )
 
 
 def test_a_component_no_piece_places_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
@@ -783,7 +786,8 @@ def test_a_break_in_a_minor_is_refused(repository: Repository) -> None:
         "`foundations@1.1.0` (at `standard/foundations`) keeps the major of its previous release, "
         "`foundations@1.0.0` (at `standard/foundations`), and "
         "breaks what it promises: raise its number to 2.0.0, or take each break back:",
-        "foundations 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
+        "`foundations` (at `standard/foundations`) 1.0.0 to 1.1.0: the number needs a major, "
+        "and 1.1.0 keeps major 1",
         "  break: `foundations/label`, field `note`: is removed (DEC-003 point 6)",
     ]
 

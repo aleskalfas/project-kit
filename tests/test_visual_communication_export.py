@@ -2310,7 +2310,8 @@ def test_a_page_file_whose_first_key_changes_goes_or_is_left_behind_as_any_file_
 #: What the export says of a lock that differs from that of the version that wrote its copy.
 DIFFERS = (
     "error: the lock of visual/pieces/flow/piece.yaml differs from the lock of version 1, which "
-    "wrote the piece's current copy: foundations@1.0.0, test-brand@1.0.0, tests@1.0.0. Run "
+    "wrote the piece's current copy: `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`). Run "
     "`pkit visual upgrade flow` to propose a move of the lock, or write that lock back, which "
     "is no move of it\n"
 )

@@ -192,7 +192,7 @@ def _judge(
         count = f"{len(failing)} finding{'s' if len(failing) != 1 else ''}"
         fail = "fails" if len(failing) == 1 else "fail"
         raise ReleaseRefused(
-            f"{_said(held, label)} is not released: {count} that {fail} "
+            f"{held.said_label(label)} is not released: {count} that {fail} "
             f"where it is {step}, each to mend in the version first:\n" + "\n".join(failing)
         )
 
@@ -219,11 +219,11 @@ def _compared(
     it finds a break and the number keeps the previous release's major (DEC-003 point 7,
     DEC-004 point 5). A first release is compared with none, and says so. Each message names
     the library by its place too, as `held` holds it."""
-    said = _said(held, read.label)
+    said = held.said_label(read.label)
     if previous is None:
         print(f"{said} is the library's first release, so it is compared with none")
         return
-    before = _said(held, previous.label)
+    before = held.said_label(previous.label)
     try:
         found = comparison.compare(previous, read)
     except comparison.ComparisonError as exc:
@@ -249,12 +249,6 @@ def _checked_on(held: libraries.Held, read: full_read.FullRead) -> str:
         if name != read.name
     ]
     return f" on {', '.join(others)}" if others else ""
-
-
-def _said(held: libraries.Held, label: str) -> str:
-    """The version `label`, `<name>@<version>`, as a message names it: by its place too."""
-    name, _, version = label.partition("@")
-    return held.said(name, version or None)
 
 
 def _named(held: libraries.Held, text: str) -> str:
@@ -623,7 +617,9 @@ def _work_location(
         try:
             released = library.released
         except shipped.ShippedError as exc:
-            raise ReleaseRefused(f"the released versions of `{library.name}`: {exc}") from exc
+            raise ReleaseRefused(
+                f"the released versions of {places.said(library.name, placed[library.name])}: {exc}"
+            ) from exc
         for each in released:
             sources = {path.relative_to(each.place).as_posix(): path for path in each.files()}
             hold(each.name, each.version, sources)

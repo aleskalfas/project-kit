@@ -131,13 +131,13 @@ def write(planned: Planned, change: Change) -> None:
     change.commit()
 
 
-def report(planned: Planned) -> list[str]:
+def report(planned: Planned, held: Held) -> list[str]:
     """What a mark says, a line each: each file kept, the lock put back, what does not follow
     its brand where it names another, what else changed, each text and each element of a
     switching file let through, what no longer holds of the lock, the current copy, and the
-    version recorded."""
+    version recorded. `held` names each version the lock puts back by its place too."""
     piece, number = planned.piece, planned.number
-    locked = ", ".join(f"{library} {planned.lock[library]}" for library in sorted(planned.lock))
+    locked = held.lock_said(planned.lock)
     said = [f"handed out: {piece.file(f'{HANDED_OUT}/{name}')}" for name in planned.files]
     said.append(f"lock of version {number} put back: {locked}")
     said.extend(planned.rebranded)
@@ -294,6 +294,7 @@ def _rebranded(piece: pl.Piece, held: Held, lock: Mapping[str, str]) -> tuple[st
     brands = rebranding.moved(held, piece.lock, lock)
     if brands is None:
         return ()
+    was, now = (held.said(brand) for brand in brands)
     try:
         read = pl.read_piece(piece.root, piece.location, piece.name)
         under = pl.Piece(
@@ -301,8 +302,8 @@ def _rebranded(piece: pl.Piece, held: Held, lock: Mapping[str, str]) -> tuple[st
         )
         results = pl.Project(under, lock, held).scenes(facts=under.stand_ins)
     except (pl.Refused, tokens.TokenError, MissingFont) as exc:
-        return tuple(rebranding.said(*brands, (), why=str(exc)))
-    return tuple(rebranding.said(*brands, rebranding.unfollowed(results)))
+        return tuple(rebranding.said(was, now, (), why=str(exc)))
+    return tuple(rebranding.said(was, now, rebranding.unfollowed(results)))
 
 
 def _copy_writer(piece: pl.Piece, record: Mapping[str, Any], number: int) -> int | None:

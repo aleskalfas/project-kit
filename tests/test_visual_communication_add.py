@@ -286,7 +286,8 @@ def test_a_list_that_cannot_take_the_version_as_text_is_refused(
     added = run(root, "foundations")
     assert added.returncode == 1
     assert added.stderr == (
-        f"error: {LIST} cannot take foundations@1.0.0 as text: write `libraries` as a block "
+        f"error: {LIST} cannot take `foundations@1.0.0` (at `standard/foundations`) as text: "
+        f"write `libraries` as a block "
         f"mapping, one library an entry\n"
     )
     assert tree(root) == before
@@ -322,8 +323,15 @@ def test_a_copy_whose_files_lack_their_binding_is_refused(
     root = project(tmp_path)
     added = run(root, "foundations")
     assert added.returncode == 1
+    # A version whose `library.yaml` cannot be read gives no kind, so no place, and is named
+    # by its name alone.
+    said = (
+        "`foundations`"
+        if file == "library.yaml"
+        else "`foundations@1.0.0` (at `standard/foundations`)"
+    )
     assert added.stderr.startswith(
-        f"error: the shipped `foundations` cannot be copied: {file} names no schema: add "
+        f"error: the shipped {said} cannot be copied: {file} names no schema: add "
         f"`pkit_schema: visual-communication:"
     )
     assert not (root / "visual").exists()
@@ -632,7 +640,8 @@ def test_a_number_the_capability_releases_no_version_of_is_refused(
     assert added.returncode == 1
     assert added.stderr == (
         "error: the capability releases no foundations@1.1.0; it releases 1.0.0. "
-        "`--being-built` takes the version being built, foundations@1.1.0\n"
+        "`--being-built` takes the version being built, `foundations@1.1.0` (at "
+        "`standard/foundations`)\n"
     )
     assert run(root, "foundations@1.0.0", "--being-built").stderr.startswith(
         "error: `foundations@1.0.0` names a released version, and `--being-built` asks for"
@@ -669,7 +678,8 @@ def test_released_files_that_no_longer_match_their_hash_are_refused(
     added = run(root, "foundations")
     assert added.returncode == 1
     assert added.stderr.startswith(
-        "error: the capability's foundations@1.0.0 no longer matches the hash its record keeps: "
+        "error: the capability's `foundations@1.0.0` (at `standard/foundations`) no longer "
+        "matches the hash its record keeps: "
     )
     assert not (root / "visual").exists()
     assert not (root / CONFIG).exists()
@@ -830,7 +840,8 @@ def test_a_hash_the_list_keeps_that_differs_from_the_records_is_refused_naming_b
     added = run(root, "foundations", "--being-built")
     assert added.returncode == 1
     assert added.stderr == (
-        f"error: {LIST} keeps the hash `{'0' * 64}` for foundations@1.0.0, released, and the "
+        f"error: {LIST} keeps the hash `{'0' * 64}` for `foundations@1.0.0` (at "
+        f"`standard/foundations`), released, and the "
         f"capability records `{entry['hash']['value']}`: two contents carry one released "
         f"number\n"
     )
@@ -877,7 +888,7 @@ def test_a_copy_of_a_number_the_capability_does_not_ship_stays_as_it_is(
     assert {"old": tree(old), "unlisted": tree(unlisted)} == before
     assert added.stdout.splitlines()[1:] == [
         "left `foundations@2.0.0` (at `standard/foundations`) as it is: the installed capability "
-        "ships no foundations@2.0.0",
+        "ships no version of its number",
         f"left `foundations@1.5.0` (at `standard/foundations`) as it is: {LIST} does not name it",
         "left `foundations@1.0.0` (at `standard/foundations`) as it is: released, and its files "
         "match its hash",
@@ -1110,26 +1121,26 @@ def test_a_lock_that_cannot_be_read_holds_the_copy_and_offers_no_command_to_name
     [
         pytest.param(
             ("--piece", "other"),
-            "the pinned draft `other` locks no copy of `foundations` this run would replace: it "
-            "locks starter@1.0.0, test-brand@1.0.0",
+            "the pinned draft `other` locks no copy of `foundations` (at `standard/foundations`) "
+            "this run would replace: it locks `starter@1.0.0`, `test-brand@1.0.0`",
             id="another library",
         ),
         pytest.param(
             ("--piece", "older"),
-            "the pinned draft `older` locks no copy of `foundations` this run would replace: it "
-            "locks foundations@2.0.0",
+            "the pinned draft `older` locks no copy of `foundations` (at `standard/foundations`) "
+            "this run would replace: it locks `foundations@2.0.0`",
             id="another number",
         ),
         pytest.param(
             ("--piece", "empty"),
-            "the pinned draft `empty` locks no copy of `foundations` this run would replace: it "
-            "locks nothing",
+            "the pinned draft `empty` locks no copy of `foundations` (at `standard/foundations`) "
+            "this run would replace: it locks nothing",
             id="no lock",
         ),
         pytest.param(
             ("--declaration", "other"),
-            "the declaration `other` of written code locks no copy of `foundations` this run "
-            "would replace: it locks test-brand@1.0.0",
+            "the declaration `other` of written code locks no copy of `foundations` (at "
+            "`standard/foundations`) this run would replace: it locks `test-brand@1.0.0`",
             id="a declaration",
         ),
         pytest.param(
@@ -1180,8 +1191,9 @@ def test_a_piece_that_locks_a_released_copy_is_refused_since_restoring_it_names_
     added = run(root, "foundations", "--piece", "poster")
     assert added.returncode == 1
     assert added.stderr == (
-        "error: the pinned draft `poster` locks no copy of `foundations` this run would replace: "
-        "it locks foundations@1.0.0\n"
+        "error: the pinned draft `poster` locks no copy of `foundations` (at "
+        "`standard/foundations`) this run would replace: it locks `foundations@1.0.0` (at "
+        "`standard/foundations`)\n"
     )
 
 

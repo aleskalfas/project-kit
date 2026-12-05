@@ -402,7 +402,7 @@ def test_the_owner_of_a_version_from_another_repository_is_asked(tmp_path: Path)
     root = piece_with(tmp_path, word=False)
     release(root, "test-brand", **ELSEWHERE)
     [(_, _, _, _, who, _)] = judged(root)
-    assert who == findings.owner_of("test-brand@1.0.0")
+    assert who == findings.owner_of("test-brand@1.0.0", said="`test-brand` (at `test-brand/brand`)")
 
 
 def test_a_word_in_a_released_version_that_gives_the_step_makes_the_letters_a_fact(

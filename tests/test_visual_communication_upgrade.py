@@ -80,8 +80,14 @@ PLACE = "docs/images"
 LOCAL = ".pkit/capabilities/visual-communication/project/local"
 DRAWN = f"{LOCAL}/before-after/{PIECE}"
 FILES = [f"{PIECE}.en.colour-scheme.dark.svg", f"{PIECE}.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
-NEW = "foundations 1.0.0, test-brand 1.0.0, tests 1.1.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
+NEW = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.1.0` (at `tests/parts`)"
+)
 MOVED = {**LOCK, "tests": "1.1.0"}
 WROTE = "the lock of version 1, which wrote the current copy"
 LEFT = (

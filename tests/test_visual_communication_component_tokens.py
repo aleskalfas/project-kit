@@ -1112,9 +1112,14 @@ def test_a_part_of_a_brand_outside_the_chain_reading_a_token_with_no_value_fails
         findings.FAILS,
         {"piece": True},
     )
-    assert f"`@{OTHER_GAP}`, a component token of the brand {OTHER}@1.0.0" in finding.message
-    assert f"the piece's brand is neither `{OTHER}` nor built on it" in finding.message
-    assert f"draw the piece under `{OTHER}` or a brand built on it" in finding.fix
+    said = f"`{OTHER}@1.0.0` (at `{OTHER}/brand`)"
+    assert f"`@{OTHER_GAP}`, a component token of the brand {said}" in finding.message
+    assert f"the piece's brand is neither `{OTHER}` (at `{OTHER}/brand`) nor built on it" in (
+        finding.message
+    )
+    assert f"draw the piece under `{OTHER}` (at `{OTHER}/brand`) or a brand built on it" in (
+        finding.fix
+    )
 
 
 # --- a version read in full ----------------------------------------------------------------------

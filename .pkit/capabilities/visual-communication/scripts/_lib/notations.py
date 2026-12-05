@@ -39,6 +39,8 @@ from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FAILS, Finding
 from _lib.names import is_name
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
+from _lib.places import Place
+from _lib.places import said as place_said
 from _lib.reading import ReadError
 
 #: The kind of library a notation is.
@@ -97,18 +99,18 @@ def read_notation(
     shapes: Mapping[str, Outline],
     root: Path | None = None,
     name: str | None = None,
-    said: str | None = None,
+    place: Place | None = None,
 ) -> Notation:
     """The notation `name` whose version folder is `folder`, read against the colour
     families and the shapes the foundations declare. A version folder at its place in a
     location, `<place>/<version>/`, does not give the library's name, so a reader of a
     location names it; without one, it is the name of the folder above `folder`, as in a
     folder named for its library. Findings name its files relative to `root` when given,
-    else to the version folder, and the version as `said` gives it, by its place too (DEC-084
-    point 4), else by its label. Never raises: what cannot be read is a finding."""
+    else to the version folder, and the version and its owner by its `place` too, where it
+    lies at one (DEC-084 point 4). Never raises: what cannot be read is a finding."""
     name = folder.parent.name if name is None else name
     label = f"{name}@{folder.name}"
-    said = label if said is None else said
+    said = place_said(label, place)
     shown = folder.relative_to(root).as_posix() + "/" if root is not None else ""
 
     def finding(
@@ -169,7 +171,7 @@ def read_notation(
                 "piece tells it apart by its colour alone"
             )
             fix = "give the concept an `icon`, or map it to a `shape` the foundations declare"
-            who = f"the owner of `{name}`"
+            who = f"the owner of {place_said(name, place)}"
             where = f"concepts.{concept}"
             unsigned = finding(CONCEPT_UNSIGNED, message, FILE, where, ATTENTION, fix=fix, who=who)
             found.append(unsigned)

@@ -1011,8 +1011,8 @@ def test_where_a_base_serves_a_top_the_brand_built_on_it_draws_none_of_it_and_th
     found = [(f, level) for f, level in stated(root, layout.DRAWING_BASE_SERVES) if level == "fact"]
     assert [(f.file, f.where) for f, _ in found] == [(PIECE_FILE, "lock")] * 2
     assert [f.message for f, _ in found] == [
-        f"the drawing `test-edition/{name}` draws nothing under this lock: test-brand@1.1.0, "
-        "which its brand builds on, serves `foundations/deck`, and keeps its form"
+        f"the drawing `test-edition/{name}` draws nothing under this lock: {BRAND}, which its "
+        "brand builds on, serves `foundations/deck`, and keeps its form"
         for name in ("cover", "slide")
     ]
 
@@ -1097,7 +1097,7 @@ def test_no_drawing_of_a_top_a_brand_holds_draws_and_the_check_fails_it(
     assert group(result, "poster")["component"] == "test-brand/poster"
     [(finding, level)] = stated(root, layout.DRAWING_HELD_TOP)
     assert (level, finding.file, finding.where) == ("fails", f"{into}/look.yaml", "draws")
-    assert "a top the brand test-brand@1.1.0 holds" in finding.message
+    assert f"a top the brand {BRAND} holds" in finding.message
     # It takes no other finding of a drawing that draws nothing, nor of what it lacks.
     others = (layout.DRAWING_BASE_SERVES, layout.DRAWING_UNNAMED, layout.DRAWING_LACKS)
     assert [f for f, _ in checks.check(root).judged if f.code in others] == []
@@ -1161,8 +1161,11 @@ def test_a_top_a_brand_holds_under_another_brand_asks_its_author_for_attention(
 # --- the brand checked alone -------------------------------------------------------------------
 
 
-#: The test brand's version, its folder, and the file of its drawing of the deck's cover.
-BRAND = "test-brand@1.1.0"
+#: The test brand's version as a message names it, its folder, and the file of its drawing of
+#: the deck's cover.
+BRAND = "`test-brand@1.1.0` (at `test-brand/brand`)"
+#: Who a finding of the test brand asks.
+OWNER = "the owner of `test-brand` (at `test-brand/brand`)"
 BRAND_FOLDER = "visual/libraries/test-brand/brand/1.1.0"
 COVER_FILE = f"{BRAND_COMPONENTS}/cover.yaml"
 
@@ -1233,7 +1236,7 @@ def test_what_a_drawing_does_not_take_asks_the_brands_owner_for_attention(
         "test-brand/cover: does not take the field `link`, of what `foundations/deck` gives "
         "`cover`: the top's own drawing draws each instance that gives it"
     )
-    assert finding.who == "the owner of `test-brand`"
+    assert finding.who == OWNER
 
 
 def test_a_drawing_of_a_top_whose_library_the_brand_does_not_name_fails_once(
@@ -1247,7 +1250,7 @@ def test_a_drawing_of_a_top_whose_library_the_brand_does_not_name_fails_once(
     assert alone(root, layout.DRAWING_UNNAMED) == [(layout.DRAWING_UNNAMED, "fails", file, "draws")]
     assert ("fails", file, "draws") not in judged(root, layout.DRAWING_SHAPE)
     [message] = messages(root, layout.DRAWING_UNNAMED)
-    assert "test-brand@1.1.0 does not name `lab` among the libraries it builds on" in message
+    assert f"{BRAND} does not name `lab` among the libraries it builds on" in message
     codes_read = [f.code for f in read_in_full(root).findings if f.file == file]
     assert codes_read == [layout.DRAWING_UNNAMED]
 
@@ -1286,11 +1289,11 @@ def test_a_drawing_of_a_top_its_base_serves_asks_the_brands_owner_to_remove_it(
     ) in alone(root, layout.DRAWING_BASE_SERVES)
     [finding] = [f for f, _ in stated(root, layout.DRAWING_BASE_SERVES) if f.file == edition_cover]
     assert finding.message == (
-        "test-edition/cover: draws `cover` of `foundations/deck`, which test-brand@1.1.0, a "
-        "brand test-edition@1.0.0 builds on, serves: the brand nearest the root that serves a "
-        "top keeps its form, so the drawing draws nothing"
+        f"test-edition/cover: draws `cover` of `foundations/deck`, which {BRAND}, a brand "
+        "`test-edition@1.0.0` (at `test-brand/test-edition/brand`) builds on, serves: the brand "
+        "nearest the root that serves a top keeps its form, so the drawing draws nothing"
     )
-    assert finding.who == "the owner of `test-edition`"
+    assert finding.who == "the owner of `test-edition` (at `test-brand/test-edition/brand`)"
     assert [f.file for f, _ in stated(root, layout.BRAND_SERVES)] == [
         f"{BRAND_FOLDER}/library.yaml"
     ]
@@ -1322,7 +1325,7 @@ def test_in_a_released_brand_a_drawing_that_would_fail_asks_its_owner_for_attent
     released(root, "test-brand", "1.1.0")
     [(finding, level)] = stated(root, layout.DRAWING_UNNAMED)
     assert level == "attention"
-    assert finding.who == "the owner of `test-brand`, who corrects it in a new release"
+    assert finding.who == f"{OWNER}, who corrects it in a new release"
 
 
 #: A top of the foundations' copy whose one layout is the whole top, with a list of ties
@@ -1387,7 +1390,7 @@ def edged(default: str = "{surface}") -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("kept", "level", "who"),
     [
-        ("", "attention", "the owner of `test-brand`"),
+        ("", "attention", OWNER),
         ("given", "fact", ""),
         ("opened", "fact", ""),
     ],

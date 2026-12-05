@@ -919,10 +919,10 @@ def test_a_failing_finding_in_a_released_version_asks_its_owner_for_attention(
     report = checks.check(root)
     [(finding, level)] = [(f, level) for f, level in report.judged if f.code == "library-name"]
     assert level == "attention"
-    assert finding.who == "the owner of `line`, who corrects it in a new release"
+    assert finding.who == "the owner of `line` (at `line/parts`), who corrects it in a new release"
     assert checks.said(finding).startswith(
         "`line` is a top group of the shared roles, so no library takes it — for the owner of "
-        "`line`, who corrects it in a new release — "
+        "`line` (at `line/parts`), who corrects it in a new release — "
     )
 
 
@@ -991,7 +991,9 @@ def test_a_stand_in_that_overflows_in_another_repositorys_released_version_asks_
     assert level == "attention"
     assert finding.where == "figure/body/narrow"
     assert finding.file == "visual/libraries/stamps/parts/1.0.0/components/stamp.yaml"
-    assert finding.who == "the owner of `stamps`, who corrects it in a new release"
+    assert finding.who == (
+        "the owner of `stamps` (at `stamps/parts`), who corrects it in a new release"
+    )
 
 
 def test_a_finding_lowered_in_a_released_version_names_the_owner_and_is_never_stored() -> None:
@@ -2024,8 +2026,9 @@ def test_a_fault_only_a_lock_shows_lies_at_that_lock_and_fails(tmp_path: Path) -
         assert level == "fails"
         assert (finding.file, finding.where, finding.library) == (TAGS_FILE, "lock", "")
         assert finding.message.startswith(
-            f"under this lock, test-brand@1.0.0 shows what it does not alone ({BRAND_FOLDER}/, "
-            "`test-parts.warning`): the brand names `test-parts`"
+            "under this lock, `test-brand@1.0.0` (at `test-brand/brand`) shows what it does not "
+            f"alone ({BRAND_FOLDER}/, `test-parts.warning`): the brand names `test-parts` (at "
+            "`test-parts/parts`)"
         )
 
 
@@ -2201,9 +2204,9 @@ def test_a_part_reading_a_library_role_with_no_value_lies_at_the_lock_that_combi
             (f"{TAGS_FILE}#lock", "", "fails")
         ] * 2
         assert sorted(f.message for f, _ in found) == [
-            f"under this lock, {part} reads `@test-parts.{role}`, a role of test-parts@1.0.0 "
-            "that has no value: its chain of defaults reaches none, and the brand does not "
-            "name `test-parts` to give it one"
+            f"under this lock, {part} reads `@test-parts.{role}`, a role of `test-parts@1.0.0` "
+            "(at `test-parts/parts`) that has no value: its chain of defaults reaches none, and "
+            "the brand does not name `test-parts` (at `test-parts/parts`) to give it one"
             for part, role in (
                 ("`test-parts/tag`, at `parts.label.x`,", "inset"),
                 ("the text `figure/body/label` of `test-parts/tag`", "type"),
@@ -3184,7 +3187,9 @@ def test_each_run_is_measured_against_the_fill_under_it_in_its_own_paint() -> No
 # --- a copy of a library the capability ships (DEC-013 point 6) --------------------------------
 
 #: Who a finding in a copy of the library `line`, listed from the source `shipped`, names.
-MAINTAINER = "whoever maintains the capability, who corrects `line` where it is authored"
+MAINTAINER = (
+    "whoever maintains the capability, who corrects `line` (at `line/parts`) where it is authored"
+)
 
 
 @pytest.mark.parametrize("released", [False, True], ids=["not-released", "released"])
@@ -3218,7 +3223,11 @@ def test_a_finding_lowered_in_a_shipped_copy_names_its_maintainer_and_is_never_s
     finding = findings_.Finding("text-overflow", "fails", "too wide", library="line@1.0.0")
     for released in (False, True):
         lowered, level = findings_.as_read(finding, released, shipped=True)
-        assert (level, lowered.who) == ("attention", MAINTAINER)
+        # Given no place, it names the library by its name alone.
+        assert (level, lowered.who) == (
+            "attention",
+            "whoever maintains the capability, who corrects `line` where it is authored",
+        )
     assert finding.who == "" and finding.level == "fails"
     unversioned = findings_.Finding("lock-missing", "fails", "no lock")
     assert findings_.as_read(unversioned, False, shipped=True) == (unversioned, "fails")

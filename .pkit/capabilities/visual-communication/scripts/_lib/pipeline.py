@@ -595,7 +595,7 @@ class Project:
                 shapes=self.foundations.shapes,
                 root=self.root,
                 name=name,
-                said=self.said(name),
+                place=held.place_of(name, self.lock[name]),
             )
             for name in piece.notations
         }
@@ -788,7 +788,8 @@ def chain_of(brand: tokens.Brand) -> list[tokens.Brand]:
 @dataclass(frozen=True)
 class Kept:
     """A brand's drawing that draws nothing, since a brand nearer the root of its chain
-    serves its top (DEC-009 point 4): the top, and the label of the brand that serves it."""
+    serves its top (DEC-009 point 4): the top, and the brand that serves it, as a message
+    names it, by its place too (`tokens.Brand.said`, DEC-084 point 4)."""
 
     top: str
     by: str
@@ -828,7 +829,7 @@ def brand_drawings(brand: tokens.Brand) -> Drawings:
             elif len(uses) == 1:
                 drawn.drawings[top, layout_name] = uses[0]
         for top in [*(top for top, _ in own), *held]:
-            serving.setdefault(top, link.label)
+            serving.setdefault(top, link.said)
     return drawn
 
 
@@ -1173,6 +1174,9 @@ class ProjectEnv:
     def library_version(self, library: str) -> str:
         return self._project.lock[library]
 
+    def library_place(self, library: str) -> places.Place | None:
+        return self._project.held.place_of(library, self._project.lock[library])
+
 
 def read_component(path: Path | None) -> tuple[dict[str, Any] | None, str | None]:
     """A component's data from its file at `path`; None where there is no such file. Where
@@ -1210,10 +1214,13 @@ class LibraryEnv:
         self._folders: dict[str, pictures.Folder] = {}
 
     def brand_of(self, use: str) -> str | None:
-        """The label of the brand, among the versions the library is checked with, that
-        holds the component `use`; None where its library is none of them, or no brand."""
+        """The version of the brand, among the versions the library is checked with, that
+        holds the component `use`, as a message names it, by its place too (`tokens.Scope.said`,
+        DEC-084 point 4); None where its library is none of them, or no brand."""
         version = self._versions.get(use.partition("/")[0])
-        return version.label if version is not None and version.kind == "brand" else None
+        if version is None or version.kind != "brand":
+            return None
+        return self._scope.said(version.name, version.version)
 
     def component(self, use: str) -> dict:
         if use not in self._components:
@@ -1275,8 +1282,9 @@ class LibraryEnv:
             return pictures.Judged(None)
         if holder not in self._folders:
             label = f"{holder}@{version.version}"
+            said = self._scope.said(holder, version.version)
             self._folders[holder] = pictures.Folder(
-                version.folder, "", f"the version {label}", label
+                version.folder, "", f"the version {said}", label
             )
         return self._folders[holder].judge(name, named=named, file="", where=where)
 
@@ -1295,6 +1303,9 @@ class LibraryEnv:
 
     def library_version(self, library: str) -> str:
         return str(self._versions[library].version)
+
+    def library_place(self, library: str) -> places.Place | None:
+        return self._scope.placed.get(library)
 
 
 def held_top_findings(
@@ -1347,7 +1358,8 @@ def brand_findings(
     A drawing that fails as one that draws nothing, of a top a brand holds
     (`held_top_findings`), of no layout of a top, unnamed or twice, takes none of the
     others. A file that cannot be read is the engine's to report."""
-    label, who = brand.label, f"the owner of `{brand.name}`"
+    label, said = brand.label, brand.said
+    who = f"the owner of {brand.scope.said(brand.name)}"
     declared, held = _declared(brand)
     kept = brand_drawings(brand).kept
     found: list[Finding] = []
@@ -1382,9 +1394,10 @@ def brand_findings(
                     use,
                     layout.DRAWING_UNNAMED,
                     FAILS,
-                    f"draws `{drawn}` of `{top}`, and {label} does not name `{library}` among "
-                    "the libraries it builds on: a brand draws a layout only of a top whose "
-                    "library it names, so the drawing draws nothing",
+                    f"draws `{drawn}` of `{top}`, and {said} does not name "
+                    f"{brand.scope.said(library)} among the libraries it builds on: a brand "
+                    "draws a layout only of a top whose library it names, so the drawing draws "
+                    "nothing",
                     layout.DRAWS,
                     f"name `{library}` by its major under `builds-on`, or take the drawing "
                     "out, in a version of its own",
@@ -1423,7 +1436,7 @@ def brand_findings(
                     use,
                     layout.DRAWING_BASE_SERVES,
                     ATTENTION,
-                    f"draws `{drawn}` of `{top}`, which {kept[use].by}, a brand {label} builds "
+                    f"draws `{drawn}` of `{top}`, which {kept[use].by}, a brand {said} builds "
                     "on, serves: the brand nearest the root that serves a top keeps its form, "
                     "so the drawing draws nothing",
                     layout.DRAWS,
@@ -1472,7 +1485,7 @@ def _serves(
             layouts.add(name)
     found = []
     for top in sorted({*drawn, *held}):
-        said = f"{brand.label} serves `{top}`"
+        said = f"{brand.said} serves `{top}`"
         if top in held:
             said += ", a top it holds, and the top's own drawing draws each of its layouts"
         else:
@@ -1845,6 +1858,10 @@ class _FitEnv:
 
     def library_version(self, library: str) -> str:
         return str(self._versions[library].version)
+
+    def library_place(self, library: str) -> places.Place | None:
+        """None: no message names a library of the fit of versions."""
+        return None
 
 
 # --- drawing ------------------------------------------------------------------------------------

@@ -142,6 +142,11 @@ class Released:
         return f"{self.name}@{self.version}"
 
     @property
+    def said(self) -> str:
+        """The version as a message names it, by its name and its place too (`said`)."""
+        return said(Shipped(self.folder, self.name), self.version)
+
+    @property
     def place(self) -> Path:
         """The released version's folder, `releases/<library>/<version>/`."""
         return place_of(self.folder, self.name, self.version)
@@ -156,12 +161,15 @@ class Released:
         return files_of(self.folder, self.name, self.version)
 
     def hash_changes(self) -> list[str]:
-        """What no longer matches the hash the record keeps; empty when it verifies."""
+        """What no longer matches the hash the record keeps, each file of the version named
+        with the version by its place too (`said`); empty when it verifies."""
         if not self.place.is_dir():
             return ["the capability no longer holds its place"]
+        named = self.said
         return fingerprint.verify(
             self.hash,
             "library-version",
+            said=lambda _, __: named,
             library=self.name,
             version=str(self.version),
             folder=self.place,
@@ -254,11 +262,11 @@ class Shipped:
         shown = self.record.relative_to(self.folder).as_posix()
         source = library.get("source")
         if source != {"kind": "shipped"}:
-            raise ShippedError(f"{shown} does not name `{self.name}`'s source `shipped`")
+            raise ShippedError(f"{shown} does not name the source `shipped` of {said(self)}")
         versions = library.get("versions")
         if not isinstance(versions, Mapping) or not versions:
             raise ShippedError(
-                f"{shown} lists no released version of `{self.name}`, and a library with "
+                f"{shown} lists no released version of {said(self)}, and a library with "
                 f"none has no record"
             )
         found = []
@@ -273,7 +281,7 @@ class Shipped:
                 or not isinstance(entry.get("hash"), Mapping)
             ):
                 raise ShippedError(
-                    f"{shown} lists {self.name}@{version} otherwise than as released, with its hash"
+                    f"{shown} lists {said(self, version)} otherwise than as released, with its hash"
                 )
             found.append(Released(self.folder, self.name, version, entry))
         return tuple(sorted(found, key=lambda each: each.version, reverse=True))
@@ -312,7 +320,7 @@ class Shipped:
         shown = self.releases.relative_to(self.folder).as_posix()
         for version in sorted(listed - set(self.places())):
             found.append(
-                f"{shown}/{RECORD} lists {self.name}@{version}, whose place {shown}/{version}/ "
+                f"{shown}/{RECORD} lists {said(self, version)}, whose place {shown}/{version}/ "
                 f"is missing"
             )
         for version in sorted(set(self.places()) - listed):
@@ -474,7 +482,9 @@ def plan_release(library: Shipped, built: Library, needs: str) -> Release:
             )
         except (OSError, UnicodeDecodeError, records.RecordError) as exc:
             shown = library.record.relative_to(library.folder).as_posix()
-            raise ShippedError(f"{shown} cannot take {name}@{version} as text: {exc}") from exc
+            raise ShippedError(
+                f"{shown} cannot take {said(library, version)} as text: {exc}"
+            ) from exc
     else:
         place = first_place(name, built.kind)
         whole = {

@@ -286,7 +286,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
-from _lib import colour_steps, names, trunks
+from _lib import colour_steps, names, places, trunks
 from _lib import formula as fm
 from _lib.env import (
     Env,
@@ -3252,7 +3252,7 @@ class Component:
 
 
 def unread_token_findings(
-    component: Component, *, file: str, library: str, kept: Collection[str] = ()
+    component: Component, *, file: str, library: str, kept: Collection[str] = (), said: str = ""
 ) -> list[Finding]:
     """A finding for each component token `component` declares that its file reads nowhere
     (DEC-035 point 9), in its file `file` of the library version `library`. A brand's value
@@ -3262,8 +3262,10 @@ def unread_token_findings(
     next major (DEC-035 point 6). A brand's drawing carries no status, so one of its tokens
     is kept only where it is among `kept`, the tokens its brand gives a value or opens,
     which it states as a fact, and asks the brand's owner for attention otherwise (DEC-034
-    point 8, DEC-044 point 4)."""
+    point 8, DEC-044 point 4). The owner is named by `said`, the library as a message names
+    it, by its name and its place (DEC-084 point 4), else by its name."""
     name = component.use.partition("/")[0]
+    said = said or f"`{name}`"
     drawing = component.draws is not None
     found = []
     for path in component.unread_tokens:
@@ -3288,7 +3290,7 @@ def unread_token_findings(
                 where=f"{TOKENS}.{path.rpartition('.')[2]}",
                 fix="" if promised else "read it where a part draws, or take it out of `tokens`",
                 library=library,
-                who="" if promised else f"the owner of `{name}`",
+                who="" if promised else f"the owner of {said}",
             )
         )
     return found
@@ -3313,9 +3315,9 @@ def held_top_drawing_finding(
     use: str, draws: tuple[str, str], holder: str, *, file: str, library: str
 ) -> Finding:
     """The finding on the brand's drawing `use` whose `draws` names a top that the brand
-    `holder`, by its label, holds, in its file `file` of the version `library` (DEC-034
-    points 4 and 10): that brand draws each of the top's layouts by the top's own drawing,
-    and no brand declares a drawing of it."""
+    `holder`, as a message names it, holds, in its file `file` of the version `library`
+    (DEC-034 points 4 and 10): that brand draws each of the top's layouts by the top's own
+    drawing, and no brand declares a drawing of it."""
     top, drawn = draws
     return Finding(
         DRAWING_HELD_TOP,
@@ -3505,6 +3507,16 @@ class Context:
         except KeyError:
             return library
 
+    def said(self, library: str, *, version: bool = True) -> str:
+        """The library `library`, or the version of it the lock names, as a message names
+        it: by its name and its place, where it lies at one (`places.said`, DEC-084 point 4)."""
+        try:
+            place = self.env.library_place(library)
+            label = f"{library}@{self.env.library_version(library)}" if version else library
+        except KeyError:
+            return places.said(library, None)
+        return places.said(label, place)
+
     def component(self, use: str) -> Component | None:
         """A component, read and checked once, its issues recorded; `None` where there is none,
         or where its file cannot be read, which is a finding in that file (`unreadable`)."""
@@ -3691,25 +3703,26 @@ class Context:
         if unvalued.reached:
             return
         library, role = unvalued.library, unvalued.role
+        locked, named = self.said(library), self.said(library, version=False)
         if unvalued.of_brand:
             message = (
                 f"under this lock, {part} reads `@{role}`, a component token of the brand "
-                f"{self.library(library)} that has no value: its chain of defaults reaches "
-                f"none, and the piece's brand is neither `{library}` nor built on it"
+                f"{locked} that has no value: its chain of defaults reaches none, and the "
+                f"piece's brand is neither {named} nor built on it"
             )
             fix = (
-                f"draw the piece under `{library}` or a brand built on it, or lock a version "
-                f"of `{library}` whose `@{role}` has a default that reaches a shared role"
+                f"draw the piece under {named} or a brand built on it, or lock a version "
+                f"of {named} whose `@{role}` has a default that reaches a shared role"
             )
         else:
             message = (
-                f"under this lock, {part} reads `@{role}`, a role of {self.library(library)} "
-                f"that has no value: its chain of defaults reaches none, and the brand does not "
-                f"name `{library}` to give it one"
+                f"under this lock, {part} reads `@{role}`, a role of {locked} that has no "
+                f"value: its chain of defaults reaches none, and the brand does not name "
+                f"{named} to give it one"
             )
             fix = (
-                f"lock a brand that names `{library}` and gives `@{role}` a value, or a version "
-                f"of `{library}` whose `@{role}` has a default that reaches a shared role"
+                f"lock a brand that names {named} and gives `@{role}` a value, or a version "
+                f"of {named} whose `@{role}` has a default that reaches a shared role"
             )
         self.add(
             Finding("unknown-role", FAILS, message, where="lock", fix=fix, extra={"piece": True})

@@ -310,8 +310,8 @@ def report(
     after, where it is not the before (`_rebranded`)."""
     name, lock = look.piece.name, look.before.lock
     if lock is not None:
-        yield f"before: {look.before.said}: {versions_said(lock)}"
-    yield f"after: {look.after_said}: {versions_said(look.after)}"
+        yield f"before: {look.before.said}: {look.held.lock_said(lock)}"
+    yield f"after: {look.after_said}: {look.held.lock_said(look.after)}"
     if lock == look.after:
         yield "the two locks are one"
     yield from _release(look)
@@ -340,7 +340,8 @@ def _rebranded(look: Look, after: Side, moved: Mapping[str, str] | None) -> Iter
     for lock in (look.before.lock, moved):
         brands = rebranding.moved(look.held, lock, look.after)
         if brands is not None:
-            yield from rebranding.said(*brands, after.unfollowed, why=after.why)
+            was, now = (look.held.said(brand) for brand in brands)
+            yield from rebranding.said(was, now, after.unfollowed, why=after.why)
             return
 
 
@@ -371,8 +372,3 @@ def _stale(before: Side, after: Side) -> Iterator[str]:
             said.setdefault((output, tuple(changes)), []).append(side)
     for (output, changes), named in sorted(said.items()):
         yield f"stale, {' and '.join(named)}: `{output}`: {'; '.join(changes)}"
-
-
-def versions_said(lock: Mapping[str, str]) -> str:
-    """A lock in words."""
-    return ", ".join(f"{library} {lock[library]}" for library in sorted(lock))

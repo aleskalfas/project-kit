@@ -175,11 +175,12 @@ def _render(root: Path, name: str, given: str | None) -> int:
     if said is not None:
         print(said)
     if locked is not None:
-        print(f"lock: {', '.join(f'{lib} {lock[lib]}' for lib in sorted(lock))}")
+        print(f"lock: {held.lock_said(lock)}")
     _print(_stated(piece, moved))
     brands = rebranding.moved(held, piece.lock, lock)
     if brands is not None:
-        for line in rebranding.said(*brands, rebranding.unfollowed(results)):
+        was, now = (held.said(brand) for brand in brands)
+        for line in rebranding.said(was, now, rebranding.unfollowed(results)):
             print(line)
     print(f"previews: {len(previews)} file(s) in {PREVIEWS}/{name}/")
     said = filling.said(exports.shown_stand_ins(previewed))

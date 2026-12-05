@@ -195,7 +195,9 @@ def test_a_version_the_capability_cannot_read_says_why(tmp_path: Path) -> None:
     found = held(root)
     assert "needs release 0.2.0" in (found.unreadable("charts", V("1.0.0")) or "")
     assert held(root, (0, 2, 0)).unreadable("charts", V("1.0.0")) is None
-    assert "lies in the folder of arrows@1.0.0" in (found.unreadable("arrows", V("1.0.0")) or "")
+    assert "lies in the folder of `arrows@1.0.0` (at `arrows/parts`)" in (
+        found.unreadable("arrows", V("1.0.0")) or ""
+    )
     assert "holds no version 2.0.0" in (found.unreadable("charts", V("2.0.0")) or "")
 
 
@@ -302,7 +304,7 @@ def test_a_library_yaml_not_read_as_its_folder_names_it_asks_its_owner_once_rele
     finding, level = unreadable_as_checked(tmp_path, cause, released)
     assert finding.library == "charts@1.0.0"
     if released:
-        owner = "the owner of `charts`, who corrects it in a new release"
+        owner = "the owner of `charts` (at `charts/parts`), who corrects it in a new release"
         assert (level, finding.who) == ("attention", owner)
     else:
         assert (level, finding.who) == ("fails", "")
@@ -1444,6 +1446,8 @@ def test_library_changed_names_the_command_only_on_a_copy_of_a_version_the_capab
     assert found == {"charts@1.0.0": restore, "foundations@1.0.0": add if release else restore}
 
 
+#: The copy of the foundations, as a message names it: by its name and its place.
+FOUNDATIONS_SAID = "`foundations@1.0.0` (at `standard/foundations`)"
 #: What the check says of a copy not released of a number the capability does not ship.
 UNSHIPPED = (
     "move each draft that locks it, on purpose, to a version the capability ships, by pinning "
@@ -1462,7 +1466,7 @@ ADD = (
     [
         pytest.param(
             "files",
-            "foundations@1.0.0, listed not released, holds other files than the installed "
+            f"{FOUNDATIONS_SAID}, listed not released, holds other files than the installed "
             "capability ships under its number, the version being built: `notes.txt` is not in "
             "what the capability ships; `roles.yaml` differs",
             ADD,
@@ -1470,14 +1474,14 @@ ADD = (
         ),
         pytest.param(
             "released",
-            "foundations@1.0.0 is listed not released, and the installed capability released it",
+            f"{FOUNDATIONS_SAID} is listed not released, and the installed capability released it",
             ADD,
             id="released",
         ),
         pytest.param(
             "unshipped",
-            "foundations@1.0.0 is listed not released, and the installed capability ships no "
-            "foundations@1.0.0",
+            f"{FOUNDATIONS_SAID} is listed not released, and the installed capability ships no "
+            "version of its number",
             UNSHIPPED,
             id="number-not-shipped",
         ),
@@ -1520,13 +1524,13 @@ def test_a_released_copy_whose_hash_differs_from_the_capabilitys_names_both(
     list_file = "visual/libraries/libraries.yaml"
     assert checks.place(finding) == f"{list_file}#libraries.foundations.versions.1.0.0.hash"
     assert finding.message == (
-        f"{list_file} keeps the hash `{entry['hash']['value']}` for foundations@1.0.0, released, "
+        f"{list_file} keeps the hash `{entry['hash']['value']}` for {FOUNDATIONS_SAID}, released, "
         f"and the installed capability records `{recorded}`: two contents carry one released "
         f"number"
     )
     assert entry["hash"]["value"] != recorded
     assert finding.fix == (
-        "choose which content foundations@1.0.0 holds: `pkit visual add foundations` refuses "
+        f"choose which content {FOUNDATIONS_SAID} holds: `pkit visual add foundations` refuses "
         "while the two hashes differ"
     )
     write(copy / "notes.txt", "Added after the release.\n")

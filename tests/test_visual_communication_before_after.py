@@ -70,8 +70,14 @@ from tests.visual_communication_project import (
 FOLDER = f"{before_after.FOLDER}/{PIECE}"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
 FILES = [f"{PIECE}.en.colour-scheme.dark.svg", f"{PIECE}.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
-NEW = "foundations 1.0.0, test-brand 1.0.0, tests 1.1.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
+NEW = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.1.0` (at `tests/parts`)"
+)
 WROTE = "the lock of version 1, which wrote the current copy"
 DIFFER = [f"drawn both ways in {FOLDER}/: 2 of 2 files differ"] + [f"differs: {f}" for f in FILES]
 SAME = [f"drawn both ways in {FOLDER}/: 0 of 2 files differ"]
@@ -570,7 +576,8 @@ def test_a_number_the_piece_shows_drops_out_of_what_differs(tmp_path: Path, show
     before = today()
     said = lines(run(root, PIECE, "--ahead"))
     assert said[1] == (
-        "after: what a run would propose: foundations 1.0.0, test-brand 1.1.0, tests 1.0.0"
+        "after: what a run would propose: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.1.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
     )
     assert said[2:] == SAME
     texts = {before, today()} if shows == "date" else {"v42"}
