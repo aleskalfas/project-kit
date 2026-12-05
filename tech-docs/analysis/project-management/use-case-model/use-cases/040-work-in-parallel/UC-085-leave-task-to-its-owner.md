@@ -28,6 +28,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/edit-issue.py
         - .pkit/capabilities/project-management/scripts/move-issue.py
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
+        - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
       record:
         - project-management:DEC-035
         - project-management:DEC-035#3

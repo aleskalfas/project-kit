@@ -28,6 +28,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/handoff-issue.py
         - .pkit/capabilities/project-management/scripts/list-issues.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
+        - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
+        - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
       record:
         - project-management:DEC-035#1
         - project-management:DEC-035#4
