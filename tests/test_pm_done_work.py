@@ -1733,7 +1733,9 @@ def _wire_main_seams(
         calls["order"].append(("merged", None))
         return True
 
-    def _stub_move(issue_number, target, cap_root_arg, *, confirmed, merged_pr=None):
+    def _stub_move(
+        issue_number, target, cap_root_arg, *, confirmed, merged_pr=None, for_merge=None
+    ):
         calls["moved"] = True
         calls["order"].append(("moved", None))
         return 0
@@ -2703,7 +2705,9 @@ def test_cleanup_still_runs_when_move_issue_fails(dw, monkeypatch, capsys):
     branch cleanup — the two are independent after the merge."""
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
 
-    def failing_move(issue_number, target, cap_root_arg, *, confirmed, merged_pr=None):
+    def failing_move(
+        issue_number, target, cap_root_arg, *, confirmed, merged_pr=None, for_merge=None
+    ):
         calls["order"].append(("moved", None))
         return 1
 
@@ -3183,6 +3187,7 @@ def _wire_lead_in(
         *,
         confirmed: bool,
         merged_pr: int | None = None,
+        for_merge: int | None = None,
     ) -> int:
         calls["order"].append(("moved", target))
         return move_rc if target == "review" else 0
@@ -3604,20 +3609,121 @@ def test_a_merge_releases_the_issues_instance_ownership(
     assert "event=claim instance=2 " in bodies[0]
     assert "completed by merged PR #496" in bodies[1]
     assert "event=release instance=2 " in bodies[2]
+    # The clone's own issue: no merge comment says who landed it (DEC-093 point 1).
+    assert len(bodies) == 3
     assert "[ok] ownership: #42 released (instance 2)." in run.out
     release = next(i for i, c in enumerate(run.calls) if "--body" in c and "release" in c[-1])
     assert release > run.calls_at_merge
 
 
-def test_the_clash_guard_refuses_to_land_another_instances_issue(
+def test_another_instances_issue_lands_with_a_merge_comment_naming_the_clone(
     dw: ModuleType,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
-    """DEC-035 point 6: refused before anything is posted, moved or merged."""
+    """DEC-093 point 1: the clash guard does not refuse the merge, nor the moves after
+    it, on an issue another instance owns. The issue is merged, moved to Done and
+    closed, the owner's claim, made under this clone's account, is released, and the
+    merge comment names the owner and that this clone holds no seat."""
     run = _run_done_work_end_to_end(
         dw, tmp_path, monkeypatch, capfd, "state:review", claimed_by=3, instance=2
+    )
+    assert run.rc == 0, run.out + run.err
+    assert run.calls_at_merge > 0
+    assert run.end["state"] == "CLOSED"
+    assert [label["name"] for label in run.end["labels"]] == ["state:done"]
+    assert "[refused]" not in run.err
+    bodies = [comment["body"] for comment in run.end["comments"]]
+    assert "event=release instance=3 " in bodies[2]
+    merge_comment = bodies[3]
+    assert merge_comment.startswith(
+        "[merge] PR #496 merged for #42, which instance 3 owns, from a clone that holds no seat."
+    )
+    assert "DEC-093-landing-anywhere-without-ci] point 1" in merge_comment
+    posted = next(i for i, c in enumerate(run.calls) if "--body" in c and "[merge]" in c[-1])
+    assert posted > run.calls_at_merge
+    assert "[ok] ownership: the merge comment on #42 names who landed it." in run.out
+
+
+def test_the_merge_comment_is_not_posted_twice_when_a_run_completes_the_merge(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """A run that completes a PR a queue merged posts the merge comment once: the
+    comment is keyed, and a later run finds it there."""
+    run = _run_done_work_end_to_end(
+        dw,
+        tmp_path,
+        monkeypatch,
+        capfd,
+        "state:review",
+        merged_by_queue=True,
+        claimed_by=3,
+        instance=2,
+    )
+    assert run.rc == 0, run.out + run.err
+    merge_comments = [c for c in run.end["comments"] if c["body"].startswith("[merge]")]
+    assert len(merge_comments) == 1
+    assert dw.instance_claims.post_merge_comment(
+        42,
+        496,
+        "instance 3",
+        dw.instance_claims.Clone(2, "comment", "octocat", tmp_path),
+        {},
+    )
+    state = json.loads(Path(os.environ["FAKE_GH_STATE"]).read_text(encoding="utf-8"))
+    assert [c["body"] for c in state["issues"]["42"]["comments"]].count(
+        merge_comments[0]["body"]
+    ) == 1
+
+
+def test_the_move_ahead_of_the_merge_stays_guarded_on_its_own(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """DEC-093 point 1 takes the merge and the moves after it out of the guard. On its
+    own, done-work's move of an In Progress Task to Review ahead of the merge is not
+    one of them: move-issue's guard refuses it, and nothing is merged."""
+    # The child move-issue resolves the same person as the stubbed parent does.
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.email")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "o@e.com")
+    run = _run_done_work_end_to_end(
+        dw, tmp_path, monkeypatch, capfd, "state:in-progress", claimed_by=3, instance=2
+    )
+    assert run.rc == 1
+    assert run.calls_at_merge == 0
+    assert run.end["state"] == "OPEN"
+    assert (
+        "[refused] move-issue #42: #42 is owned by instance 3, and this clone is instance 2."
+        in (run.err)
+    )
+    assert "so PR #496 was NOT merged" in run.err
+
+
+def test_the_clash_guard_refuses_a_bypass_audit_on_another_instances_issue(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """A run that posts a bypass's audit comment writes something besides the merge
+    and its moves, so the guard stays on it: refused before anything is posted,
+    moved or merged (DEC-035 point 6, DEC-093 point 1)."""
+    run = _run_done_work_end_to_end(
+        dw,
+        tmp_path,
+        monkeypatch,
+        capfd,
+        "state:review",
+        claimed_by=3,
+        instance=2,
+        extra=("--bypass", "the reviewer is away"),
     )
     assert run.rc == 1
     assert run.calls_at_merge == 0
@@ -3628,18 +3734,13 @@ def test_the_clash_guard_refuses_to_land_another_instances_issue(
     )
 
 
-def test_bypass_owner_lands_with_one_audit_comment(
+def test_bypass_owner_lets_a_bypass_audit_through_with_one_audit_comment(
     dw: ModuleType,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
-    """The reason is posted before the merge, and the move done-work composes
-    finds it posted, so the issue carries it once."""
-    # The child move-issue resolves the same person as the stubbed parent does.
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.email")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "o@e.com")
+    """The reason is posted before the merge, once."""
     run = _run_done_work_end_to_end(
         dw,
         tmp_path,
@@ -3648,7 +3749,12 @@ def test_bypass_owner_lands_with_one_audit_comment(
         "state:review",
         claimed_by=3,
         instance=2,
-        extra=("--bypass-owner", "instance 3's session is gone"),
+        extra=(
+            "--bypass",
+            "the reviewer is away",
+            "--bypass-owner",
+            "instance 3's session is gone",
+        ),
     )
     assert run.rc == 0, run.out + run.err
     key = "pkit-audit-key: ownership-guard"
@@ -4635,6 +4741,7 @@ def test_a_later_run_moves_an_issue_still_in_progress_through_review(
         *,
         confirmed: bool,
         merged_pr: int | None = None,
+        for_merge: int | None = None,
     ) -> int:
         targets.append(target)
         run.calls["order"].append(("moved", target))
