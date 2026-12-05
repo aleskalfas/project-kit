@@ -1,0 +1,76 @@
+schema_version: 1
+component:
+  kind: capability
+  name: software-engineering-python
+  version: 0.1.0
+description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, and a counter of its own holds files and functions to limits on size and complexity, from the project's own environment, under settings a project extends in one line.
+# The floor reads this capability's mandatory mark on its contribution at install,
+# upgrade and uninstall, which the backbone does from the release this capability
+# first ships with; its changeset raises the floor to it (`requires_backbone:
+# release`).
+requires_backbone: ">=2.2.0,<3.0.0"
+commands:
+  check:
+    script: scripts/check.py
+    help: "Python's bundle of the floor of checks (DEC-001): the command the floor's check runs through the backbone's means, one call for one side, with the point's input document on standard input; prints the point's answer. Runs ruff's lint and its formatter, and the counter on the project's interpreter, on the files to check, from the environment the check names as active or `.venv` at the root. Gives each item's measures with its limit, the forms of suppression the files hold, ruff's settings in force for each folder beside the bundle's own, and the numbers in force beside the bundle's. A tool not in the environment is missing, with how to install it. A query: read-only, offline, standard library only; it installs nothing and writes no cache."
+    query-contract: true
+
+# Connection points (COR-053): the bundle this capability brings to
+# software-engineering's floor of checks (software-engineering:DEC-005 point 4).
+connections:
+  extensions:
+    contributes:
+      - point: pkit::code-checks:bundles
+        schema_version: 1
+        description: Python's bundle — ruff's lint and format, and the counter's limits on size and complexity, on `.py` and `.pyi` files.
+        # A bundle does nothing without the floor's check, so the contribution needs
+        # the point at the version whose contract it keeps (COR-053 point 6), in
+        # place of a dependency on software-engineering (software-engineering:DEC-005
+        # point 4).
+        mandatory:
+          reason: A bundle of checks does nothing without the floor's check, which runs it through this point at the version whose contract the bundle keeps.
+        value:
+          - id: python
+            description: Python's checks — ruff's lint and format, and the counter's limits on size and complexity.
+            covers: ["**/*.py", "**/*.pyi"]
+            tools:
+              - name: ruff
+                reads: file
+                line:
+                  settings: .pkit/capabilities/software-engineering-python/settings/ruff.toml
+                  configuration: [pyproject.toml, ruff.toml, .ruff.toml]
+                  text: extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
+                  place: in the [tool.ruff] table of pyproject.toml, or at the top of ruff.toml
+                format-rule: format
+              # The counter's numbers take no line: the bundle's command reads them, and
+              # the project's own from [tool.software-engineering-python] (DEC-001 point 9).
+              - name: counter
+                reads: file
+                line: null
+            measures:
+              - name: file-lines
+                counts: file-lines
+              - name: function-statements
+                counts: function-lines
+              - name: complexity
+                counts: complexity
+              - name: parameters
+                counts: parameters
+            settings:
+              - .pkit/capabilities/software-engineering-python/settings/ruff.toml
+              - .pkit/capabilities/software-engineering-python/settings/limits.toml
+            environment:
+              - "**/pyproject.toml"
+              - "**/ruff.toml"
+              - "**/.ruff.toml"
+              - "**/pyrightconfig.json"
+              - "**/pytest.ini"
+              - "**/tox.ini"
+              - "**/setup.cfg"
+              - "**/.python-version"
+              - "**/uv.lock"
+              - "**/poetry.lock"
+              - "**/pdm.lock"
+              - .pkit/capabilities/software-engineering-python/settings/**
+            command: check
+            bound: 300

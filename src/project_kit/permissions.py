@@ -27,14 +27,14 @@ import importlib.util
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from ruamel.yaml import YAML
 
-from project_kit import cli_render, lifecycle_ownership
+from project_kit import cli_render, harness_support, lifecycle_ownership
 
 if TYPE_CHECKING:
     from packaging.version import Version
@@ -68,7 +68,7 @@ def _decide_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "decide.py"
     if not path.is_file():
         raise PermissionsError(f"decision core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)  # noqa: TID251  # the tree's own decision core, the code the hook runs (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"decision core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
@@ -84,7 +84,7 @@ def _projection_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "projection.py"
     if not path.is_file():
         raise PermissionsError(f"projection core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)  # noqa: TID251  # the tree's own projector, the code the hook's core uses (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"projection core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
@@ -662,11 +662,42 @@ def diff(target_root: Path, agent: str | None) -> tuple[str, bool]:
     return "\n".join(lines) + "\n", not extra
 
 
+#: An adapter's enforcement declaration, in the adapter's folder (COR-028 point 3).
+ENFORCEMENT_DECLARATION = "permission-enforcement.yaml"
+
+
+def _unenforced_by_adapter(target_root: Path) -> list[tuple[str, list[str] | None]]:
+    """Each adapter the backbone manifest registers, in its order, with the
+    dimensions its enforcement declaration declares enforced `none`. None where
+    the adapter declares nothing: no declaration in its folder, or one that names
+    no dimension, which is never read as every dimension enforced. A registered
+    name that is no plain name is never read as a path."""
+    found: list[tuple[str, list[str] | None]] = []
+    for adapter in harness_support.registered_adapters(target_root):
+        raw: Any = None
+        if harness_support.is_adapter(target_root, adapter):
+            path = target_root / ".pkit" / "adapters" / adapter / ENFORCEMENT_DECLARATION
+            raw = _load_yaml(path).get("dimensions")
+        if not isinstance(raw, Mapping) or not raw:
+            found.append((adapter, None))
+            continue
+        dimensions = cast(Mapping[str, Any], raw)
+        unenforced = [
+            name
+            for name, spec in dimensions.items()
+            if isinstance(spec, Mapping)
+            and cast(Mapping[str, Any], spec).get("enforcement") == "none"
+        ]
+        found.append((adapter, unenforced))
+    return found
+
+
 def _gap_report(target_root: Path, proj: dict[str, Any]) -> list[str]:
     """The shared out-of-harness gap report: model intent that does NOT realize
     into session-wide settings — grants the hook enforces at runtime, grants no
-    native layer expresses, and adapter-declared unenforceable dimensions. Used
-    by both `diff` and `apply` so the two never describe the gap differently."""
+    native layer expresses, and the dimensions each registered adapter declares
+    unenforceable, or that it declares nothing. Used by both `diff` and `apply`
+    so the two never describe the gap differently."""
     out: list[str] = []
     if proj["runtime"]:
         out.append(
@@ -678,17 +709,21 @@ def _gap_report(target_root: Path, proj: dict[str, Any]) -> list[str]:
             f"  {len(proj['unprojectable'])} grant(s) no native layer expresses "
             f"(scoped / recognizer-shape — see ADR-004)"
         )
-    enf = _load_yaml(
-        target_root / ".pkit" / "adapters" / "claude-code" / "permission-enforcement.yaml"
-    )
-    unenforceable = [
-        d for d, spec in enf.get("dimensions", {}).items() if spec.get("enforcement") == "none"
-    ]
-    if unenforceable:
-        out.append(
-            f"⚠ not natively enforceable (declare + enforce out-of-harness): "
-            f"{', '.join(unenforceable)}"
-        )
+    declared = _unenforced_by_adapter(target_root)
+    # A lone adapter's line needs no name; beside another, each names its adapter.
+    named = len(declared) > 1
+    for adapter, unenforced in declared:
+        if unenforced is None:
+            out.append(
+                f"⚠ {adapter} declares nothing (no dimension in its "
+                f"{ENFORCEMENT_DECLARATION}): none is known to be enforced"
+            )
+        elif unenforced:
+            by = f" by {adapter}" if named else ""
+            out.append(
+                f"⚠ not natively enforceable{by} (declare + enforce out-of-harness): "
+                f"{', '.join(unenforced)}"
+            )
     return out
 
 
@@ -1107,10 +1142,10 @@ def _settings_local_path(target_root: Path) -> Path:
     return target_root / ".claude" / "settings.local.json"
 
 
-def _core_settings_denies(target_root: Path) -> list[str]:
-    """The harness baseline's fail-closed native denies — the double-lock half
-    that holds even if the hook faults. Sourced from the adapter's canonical
-    core settings so there is no second hand-maintained deny list here."""
+def _core_settings_rules(target_root: Path, side: str) -> list[str]:
+    """The harness baseline's native rules on one side, `deny` or `ask`, from
+    the adapter's canonical core settings, so there is no second
+    hand-maintained list here."""
     core = (
         target_root / ".pkit" / "adapters" / "claude-code" / "settings" / "core" / "settings.json"
     )
@@ -1120,7 +1155,30 @@ def _core_settings_denies(target_root: Path) -> list[str]:
         data = json.loads(core.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
-    return list(data.get("permissions", {}).get("deny", []))
+    return list(data.get("permissions", {}).get(side, []))
+
+
+def _core_settings_denies(target_root: Path) -> list[str]:
+    """The harness baseline's fail-closed native denies — the double-lock half
+    that holds even if the hook faults: the guardrails' and the naming deny's
+    (ADR-099 point 1)."""
+    return _core_settings_rules(target_root, "deny")
+
+
+def _core_settings_asks(target_root: Path) -> list[str]:
+    """The harness baseline's native asks on the commands the interlock locks,
+    which hold even if the hook faults (ADR-095 point 4)."""
+    return _core_settings_rules(target_root, "ask")
+
+
+def _ensure_core_asks(perms: dict[str, Any], target_root: Path) -> list[str]:
+    """Add to a settings file's `permissions` each of the baseline's native asks
+    it lacks, after its own; return the asks added."""
+    present: list[str] = list(perms.get("ask") or [])
+    added = [a for a in _core_settings_asks(target_root) if a not in present]
+    if added:
+        perms["ask"] = present + added
+    return added
 
 
 def _adapter_installed(target_root: Path, name: str) -> bool:
@@ -1328,7 +1386,8 @@ def _confinement_write_probe() -> str:
 
 def enable(target_root: Path) -> str:
     """Register the PreToolUse enforcement hook, ensure the fail-closed native
-    guardrail denies are present (the double-lock), and run the startup
+    guardrail denies and the interlock's native asks are present (the
+    double-lock, ADR-095 point 4), and run the startup
     self-check to detect dead-hook enforcement-runtime faults loudly (per
     ADR-002 point 4). Idempotent."""
     if not _adapter_installed(target_root, "claude-code"):
@@ -1357,6 +1416,9 @@ def enable(target_root: Path) -> str:
         changes.append(f"ensured {len(added)} native guardrail deny(ies)")
     else:
         changes.append("native guardrail denies already present")
+    added_ask = _ensure_core_asks(perms, target_root)
+    if added_ask:
+        changes.append(f"ensured {len(added_ask)} native interlock ask(s)")
 
     _write_settings(target_root, settings)
     result = "live enforcement enabled: " + "; ".join(changes) + "."
@@ -2259,7 +2321,8 @@ def apply(target_root: Path) -> str:
     `_profile`-annotated grant layer. The profile-less projection
     (`committed_expected`) unions additively into the committed
     `.claude/settings.json` exactly as before — never removes or replaces
-    there — alongside the fail-closed guardrail denies (the double-lock).
+    there — alongside the fail-closed guardrail denies and the interlock's
+    native asks (the double-lock, ADR-095 point 4).
     Because `project()` is a per-grant monotone union, a rule derivable from
     BOTH the profile and a committed source lands in `committed_expected` and
     is never ledgered (ADR-046 condition 2) — a future refactor must preserve
@@ -2322,8 +2385,9 @@ def apply(target_root: Path) -> str:
     allow.extend(added_allow)
     added_deny = [d for d in _core_settings_denies(target_root) if d not in deny]
     deny.extend(added_deny)
+    added_ask = _ensure_core_asks(perms, target_root)
 
-    committed_changed = bool(added_allow or added_deny)
+    committed_changed = bool(added_allow or added_deny or added_ask)
     if committed_changed:
         _write_settings(target_root, settings)
 
@@ -2368,11 +2432,13 @@ def apply(target_root: Path) -> str:
 
     lines: list[str] = []
     if committed_changed:
-        parts = []
+        parts: list[str] = []
         if added_allow:
             parts.append(f"{len(added_allow)} allow rule(s)")
         if added_deny:
             parts.append(f"{len(added_deny)} guardrail deny(ies)")
+        if added_ask:
+            parts.append(f"{len(added_ask)} interlock ask(s)")
         lines.append(
             cli_render.style(
                 "strong",
@@ -3969,22 +4035,19 @@ def _widening_required_on_platform(tool: str, cmd: str) -> bool:
 
 # The macOS uv Seatbelt panic (ADR-014): a fixed SCDynamicStore mach-service
 # denial that no narrowing accommodation fixes, so the command must run OUTSIDE
-# the box. The panic is present in EVERY current uv release until an upstream fix
-# ships — so the auto-apply carve-out (ADR-027 condition 1) is gated on the
-# FIXED release, not on a known-bad ceiling: an installed uv is still affected
-# whenever it is BELOW the known-fixed release (and, while no fix is known, ALL
-# readable versions are affected). Gating on a known-bad ceiling would be wrong —
-# the day a still-broken uv ships above the first known-bad release, a ceiling
-# test would (incorrectly) stop auto-applying.
+# the box. The auto-apply carve-out (ADR-027 condition 1) is gated on the
+# known-FIXED release, not on a known-bad ceiling: an installed uv is still
+# affected whenever it is BELOW the known-fixed release. Gating on a known-bad
+# ceiling would be wrong — a still-broken uv above the first known-bad release
+# (0.9.8) would (incorrectly) stop auto-applying.
 #
-# There is no known-FIXED release yet (`None`) — when one ships, set
-# `_UV_KNOWN_FIXED_RELEASE` to it; a uv at or above it leaves the box able to
-# host the command, so auto-apply self-disables (and self-heal removes any entry
-# it previously applied). `_UV_KNOWN_BAD_FLOOR` records the FIRST observed
-# known-bad release for documentation/provenance only — it does NOT gate
-# auto-apply (see `_uv_required_exclusion`).
-_UV_KNOWN_BAD_FLOOR = "0.9.8"  # informational: first observed known-bad
-_UV_KNOWN_FIXED_RELEASE: str | None = None
+# `_UV_KNOWN_FIXED_RELEASE` is the release ADR-027 point 8 records: run under the
+# Seatbelt rules Claude Code sets up, it does not panic at the probe. A uv at or
+# above it leaves the box able to host the command, so auto-apply self-disables
+# (and self-heal removes any entry it previously applied). Earlier releases may
+# be fixed too, but none was run, so they keep the exclusion; to move the gate,
+# change ADR-027 point 8 and this value together.
+_UV_KNOWN_FIXED_RELEASE = "0.13.12"
 
 # Distinct provenance tag for the auto-applied platform-REQUIRED exclusion
 # (ADR-027 condition 3). NOT `_manual` (operator-set) — so status, teardown, and
@@ -4041,13 +4104,12 @@ def _uv_required_exclusion(target_root: Path) -> bool:
         where uv runs confined once its cache is accommodated — condition 2);
       - a uv repo marker is present (real project use — `uv.lock` / `pyproject`
         via the toolkit's own detect globs — condition 3, not bare PATH);
-      - the installed uv is BELOW the known-fixed release — i.e. the
-        SystemConfiguration panic still occurs. The panic is in every release
-        until a fix ships, so while `_UV_KNOWN_FIXED_RELEASE is None` EVERY
-        readable version qualifies (we do NOT gate on a known-bad ceiling — an
-        above-ceiling still-unfixed uv must keep auto-applying).
+      - the installed uv is BELOW the known-fixed release,
+        `_UV_KNOWN_FIXED_RELEASE` — i.e. the SystemConfiguration panic still
+        occurs (we do NOT gate on a known-bad ceiling — an above-ceiling
+        still-unfixed uv must keep auto-applying).
 
-    A uv at/above a known-fixed release returns False → the box can host the
+    A uv at/above the known-fixed release returns False → the box can host the
     command again, so auto-apply self-disables and self-heal (condition 6)
     removes any entry it previously applied. The looser platform+name predicate
     (`_widening_required_on_platform`) stays for the NUDGE path; this is the
@@ -4065,9 +4127,8 @@ def _uv_required_exclusion(target_root: Path) -> bool:
         # NOT auto-apply (the keystone is verified-not-believed). The nudge path
         # still surfaces the gesture for the operator to run by hand.
         return False
-    # Gate on the FIXED release: no fix known (None) → every readable version is
-    # affected → required; otherwise required iff still below the fix.
-    return _UV_KNOWN_FIXED_RELEASE is None or installed < Version(_UV_KNOWN_FIXED_RELEASE)
+    # Gate on the FIXED release: required iff still below the fix.
+    return installed < Version(_UV_KNOWN_FIXED_RELEASE)
 
 
 def uv_required_exclusion(target_root: Path) -> bool:
@@ -4707,12 +4768,13 @@ def _required_apply_lines(cmd: str) -> list[str]:
             "  ⚠ REQUIRED exclusion auto-applied: `uv` (and `pkit`, which runs "
             "via `uv run`) now runs OUTSIDE the OS box — UNCONFINED, with full "
             "host filesystem and network reach.",
-            "    macOS-mandatory and necessity-verified: uv "
-            f"{_UV_KNOWN_BAD_FLOOR}-class hits a fixed Seatbelt panic the box "
+            "    macOS-mandatory and necessity-verified: uv below "
+            f"{_UV_KNOWN_FIXED_RELEASE} hits a fixed Seatbelt panic the box "
             "cannot host (ADR-014/ADR-027). NOT recorded in any committed file "
             "(per-machine only); reported by `sandbox status` and counted by "
-            "`probe`; still gated by the permission hook. A fixed uv "
-            "self-disables this on the next setup run.",
+            "`probe`; still gated by the permission hook. A uv at "
+            f"{_UV_KNOWN_FIXED_RELEASE} or later self-disables this on the next "
+            "setup run.",
         ]
     if cmd == "gh":
         return [

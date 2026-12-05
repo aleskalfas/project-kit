@@ -1,0 +1,16 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The pm skill's review step counts a deferred build that a merge's close is
+  held for among the findings to judge, beside a reviewer's `[person]` finding
+  and an accepted record the change alters. Its usage line and the step that
+  runs the `ready:` line's command name the `--close-unmarked <point>`
+  go-ahead, and the skill says on every path that the flag is passed only on
+  the user's go-ahead on that point. The skill, the capability README and the
+  help text of `land-work`, `done-work`, `merge-pr` and `close-issue` now give
+  the hold and the go-ahead wherever they give the usage or the behaviour of a
+  merge that closes an issue, or of a completed, container or `--pr` close
+  through `close-issue`, and the skill no longer says a merge through
+  `done-work` is not held (#3722).

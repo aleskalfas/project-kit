@@ -20,7 +20,11 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
     "click>=8.1",
-    "ruamel.yaml>=0.18",
+    # The oldest version the reader of plain block YAML, `block_yaml`, is tested
+    # against: it copies the pure-Python loader's reading of that form, so it is off
+    # under a version it was not tested against, or where a part of the loader it takes
+    # is missing (`block_yaml.TESTED_VERSIONS`, #2410).
+    "ruamel.yaml>=0.19.1",
     "packaging>=24.0",
     "jsonschema>=4.20",
 ]
@@ -42,11 +46,17 @@ dev = [
     "pyright[nodejs]>=1.1.380",
     "pathspec>=0.12",  # used by check-doc-mapping.py (PM script); needed to import it under pytest
     "pytest-xdist>=3.8.0",  # scripts/check.sh runs the suite in parallel workers (#1182)
+    "uharfbuzz==0.57.0",  # visual-communication shapes text with it; pinned, since one release must give one scene
+    "fonttools==4.68.0",  # visual-communication reads font metrics with it; pinned likewise
+    "uniseg==0.10.1",  # visual-communication breaks lines by Unicode's rules with it; pinned likewise
+    "resvg-py==0.5.0",  # visual-communication draws a page as an image with it; pinned likewise
 ]
 
 [tool.hatch.version]
 path = ".pkit/VERSION"
-pattern = "^(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
+# A release version, or PEP 440's pre-release form of one, so a release candidate's
+# tree, whose `.pkit/VERSION` records `X.Y.ZrcN`, builds (ADR-089 point 9).
+pattern = "^(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:(?:a|b|rc)[0-9]+)?)$"
 
 [tool.hatch.build.targets.sdist]
 # EVERYTHING is excluded from the sdist's own walk and force-included by
@@ -231,8 +241,20 @@ src = ["src", "tests"]
 # `python3` inside the macOS sandbox (ADR-014) — Python 3.9 on a stock macOS.
 ".pkit/adapters/claude-code/permission-hook.py" = "py39"
 ".pkit/permissions/*.py" = "py39"
-# The agent runner runs under the same bare `python3` (ADR-066 point 1).
+# The agent runner runs under the same bare `python3` (ADR-066 point 1), and so
+# does the reader of an agent's tool access, which the runner loads (ADR-086).
 ".pkit/adapters/claude-code/run-agent.py" = "py39"
+".pkit/agents/tool_access.py" = "py39"
+# The probe of messaging between sessions is its own hook, so it runs under the
+# same bare `python3` in every session it starts.
+".pkit/adapters/claude-code/probe-messaging.py" = "py39"
+# The floor of checks' scripts run under the bare `python3`, not `uv run --script`,
+# which would replace the project's active environment with its own, the one the
+# Python bundle's tools must run from (software-engineering DEC-005 point 5).
+".pkit/capabilities/software-engineering/scripts/check.py" = "py39"
+".pkit/capabilities/software-engineering/scripts/check-settings.py" = "py39"
+".pkit/capabilities/software-engineering/scripts/_lib/*.py" = "py39"
+".pkit/capabilities/software-engineering-python/scripts/*.py" = "py39"
 
 [tool.ruff.lint]
 select = [
@@ -243,6 +265,7 @@ select = [
     "B",     # flake8-bugbear
     "SIM",   # flake8-simplify
     "RUF",   # ruff-specific
+    "TID251",  # banned-api: a module loaded by its file path (the table below)
 ]
 ignore = [
     # A nested `if` here separates a precondition from the check it guards —
@@ -267,7 +290,25 @@ allowed-confusables = ["–", "×", "−", "∪", "ℹ"]
 # A capability script runs by path and puts its own folder on `sys.path` before
 # it imports its `_lib` package, so code ahead of those imports is the script's
 # shape rather than a stray import (E402, module-import-not-at-top-of-file).
-".pkit/capabilities/**/scripts/**/*.py" = ["E402"]
+".pkit/capabilities/**/scripts/**/*.py" = ["E402", "TID251"]
+# The tests load the capability scripts by path, since a script's hyphenated name
+# cannot be imported by name, and put a script's folder on `sys.path` so its
+# `_lib` package imports as it does when the script runs (TID251, banned-api).
+"tests/**/*.py" = ["TID251"]
+
+# The calls software-engineering-python's floor bans, restated as its settings
+# hold them, since project-kit's settings do not extend the bundle's: the calls
+# that load or run a module from a file's path, and those that add a folder to
+# the import path (software-engineering-python DEC-001 point 6). A line whose
+# job is to load a file by its path excepts itself with its reason.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"importlib.util.spec_from_file_location".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"importlib.machinery.SourceFileLoader".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"importlib.machinery.SourcelessFileLoader".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"runpy.run_path".msg = "it runs a module by its file path. Import the module by its name, or run it with `python -m`; where running a file is the code's job, except the line with its reason."
+"sys.path.insert".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+"sys.path.append".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+"sys.path.extend".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
 
 # Type checking is gated by `scripts/check.sh` (PRJ-010): the package in pyright's
 # strict mode through a ratchet, everything else pyright checks in standard mode,

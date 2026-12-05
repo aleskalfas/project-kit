@@ -1,0 +1,31 @@
+{
+  "$description": "The test-brand's values on a phone, where they differ from a desktop's.",
+  "size": {
+    "$type": "dimension",
+    "site": {
+      "$value": {
+        "value": 320,
+        "unit": "px"
+      }
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "title": {
+      "$description": "A page's title on a phone: twice the body, so a long word still fits the page's width.",
+      "$value": {
+        "fontFamily": "{font.heading}",
+        "fontSize": {
+          "value": 32,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.25
+      }
+    }
+  }
+}

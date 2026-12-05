@@ -32,6 +32,7 @@ from project_kit.manifest import (
     write_backbone_manifest,
 )
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.agent_definitions_support import stage_picker
 
 ROLE = "pkit::tracking"
 GRANTS = f"{ROLE}:grants"
@@ -369,6 +370,7 @@ def kit_source(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mon
     (source / "capabilities").mkdir(parents=True)
     (source / "decisions").mkdir()
     (source / "VERSION").write_text(f"{_PROJECTS_VERSION}\n", encoding="utf-8")
+    stage_picker(source)
     monkeypatch.setattr(cli_mod, "find_source_kit", lambda: source)
     return source
 
@@ -511,7 +513,7 @@ def transition(repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch) -> Path:
     assert backbone is not None
     backbone.backbone_version = "0.1.0"
     write_backbone_manifest(repo.root, backbone)
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: None)
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: None)
     return repo.root
 
 
@@ -565,7 +567,7 @@ def test_a_project_already_current_asks_nothing(
     repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _stage(repo, "defs", defines={GRANTS: QUESTION})
-    monkeypatch.setattr(upgrade, "_latest_released_version", lambda: None)
+    monkeypatch.setattr(upgrade, "latest_released_version", lambda: None)
 
     upgrade.run_upgrade(repo.root, pin=False)
 

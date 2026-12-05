@@ -22,7 +22,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from tests import pm_lifecycle_world as lw
-from tests.pm_ownership_support import FakeGitHub, clone_with
+from tests.pm_ownership_support import FakeGitHub, clone_with, is_read
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = (
@@ -793,7 +793,7 @@ def _close(
     fake = github if github is not None else FakeGitHub()
 
     def ownership_gh(args: list[str], _config: dict):
-        if args[1:3] != ["issue", "view"]:
+        if not is_read(args):
             calls.append(args)
         return fake(args)
 
@@ -815,7 +815,9 @@ def _close(
     monkeypatch.setattr(ci, "load_adopter_config", lambda _root: {})
     monkeypatch.setattr(ci, "_read_members", lambda *a: [])
     monkeypatch.setattr(
-        ci, "resolve_invoker_identity", lambda **k: SimpleNamespace(github_login="me")
+        ci,
+        "resolve_invoker_identity",
+        lambda **k: SimpleNamespace(github_login="me", unresolved_cause=None),
     )
     monkeypatch.setattr(ci, "check_membership", lambda *a: SimpleNamespace(allowed=True))
     monkeypatch.setattr(ci.axis_labels, "load_substrate_map", lambda *_a, **_k: None)
@@ -967,8 +969,8 @@ def test_a_failed_release_leaves_the_close_standing(ci, monkeypatch, capsys) -> 
 # The issue's example, through the real scripts and the real engine fold against
 # an in-memory GitHub (`tests/pm_lifecycle_world.py`): the EPIC has two open
 # children. Closing the first reports the EPIC held by the second; closing the
-# second reports it eligible to close. The harness answers the fold's members
-# and membership predicates through the capability's own predicate code here.
+# second reports it eligible to close. The fold's members and membership
+# predicates run as every predicate of the world does, through their scripts.
 
 
 @pytest.fixture(scope="module")
@@ -987,16 +989,6 @@ def world(lifecycle_scripts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     s = lifecycle_scripts
     world = lw.World(lw.Tracker(), lw.make_engine_repo(tmp_path), s.ci, s.pi, s.mi, s.hist, s.cl)
     lw.wire(world, monkeypatch)
-    answer = lw._predicate_answer
-
-    def with_the_fold(run_name: str, number: int):
-        if run_name == "cascade-members":
-            return lw.predicates.cascade_members(number)
-        if run_name == "cascade-membership":
-            return lw.predicates.cascade_membership(number)
-        return answer(run_name, number)
-
-    monkeypatch.setattr(lw, "_predicate_answer", with_the_fold)
     return world
 
 

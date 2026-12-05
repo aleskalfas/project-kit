@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import os
+import shlex
+import shutil
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -44,6 +47,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     slices.configure(config)
+    # A capability reads the acting account through the backbone's account commands
+    # (ADR-094 point 1), which each test answers in its own process.
+    in_process.answer_accounts_everywhere()
 
 
 @pytest.fixture(autouse=True)
@@ -95,6 +101,85 @@ def outside_any_session(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(session_guard.CLAUDE_CODE_ANCHOR, raising=False)
 
 
+#: What a test's gate reads of the key of waits, unless the test says otherwise.
+WAITS_OFF = "`waits_checks` is off in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_waits_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that never turned the checks of waits on, whatever
+    this checkout's default branch holds. A gate of project-management reads the key at
+    the default branch once it has fetched it ([pkit:ADR-109] point 3), which no test
+    may reach. Each copy of `_lib/wait_gates` loaded answers the key off; a test that
+    needs it on, or the reading itself, stands in for it in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "wait_gates.py")):
+            continue
+        off = module.waits_key.Key(module.waits_key.OFF, WAITS_OFF)
+        monkeypatch.setattr(module, "gate_key", lambda *_a, _off=off, **_k: _off)
+
+
+#: What a test's check of clashes reads of its key, unless the test says otherwise.
+CLASHES_OFF = "`clash_checks` is off in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_clash_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that turned the checks of clashes between changes
+    off, whatever this checkout's default branch holds. The commands that start the
+    reviewers or merge read the key at the default branch, then the open pull requests
+    and the base ([project-management:DEC-090-clashes-caught-before-review]), which no
+    test may reach. Each copy of `_lib/clashes` loaded answers the key off; a test that
+    needs the checks stands in for the key in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "clashes.py")):
+            continue
+        off = module.waits_key.Key(module.waits_key.OFF, CLASHES_OFF)
+        monkeypatch.setattr(module, "read_key", lambda *_a, _off=off, **_k: _off)
+
+
+#: What a test's gate on new work reads of its days, unless the test says otherwise.
+IDLE_OFF = "`idle_change_days` is 0 in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_idle_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that turned the gate on new work off, whatever this
+    checkout's default branch holds. The commands that start a Task read the days at
+    the default branch, then the open pull requests
+    ([project-management:DEC-094-idle-changes-gate-new-work]), which no test may reach.
+    Each copy of `_lib/idle_gate` loaded answers the days `0`; a test that needs the
+    gate stands in for the days in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "idle_gate.py")):
+            continue
+        off = module.idle_changes.Days(0, IDLE_OFF)
+        monkeypatch.setattr(module, "read_days", lambda *_a, _off=off, **_k: _off)
+
+
+@pytest.fixture(autouse=True)
+def no_claims_to_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project whose changes make no deferred build owed. The
+    gate of project-management that checks a change's claims (`_lib/change_claims`)
+    needs no key, and asks the backbone and the tracker of each change into the
+    default branch, which no test may reach. Each copy of the module loaded passes
+    every change; a test that needs the gate keeps it before the suite answers, or
+    stands in for it in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "change_claims.py")):
+            continue
+        passed = module.wait_gates.Gate()
+        monkeypatch.setattr(module, "gate", lambda *_a, _passed=passed, **_k: _passed)
+
+
 @pytest.fixture(scope="session")
 def unguarded_modules() -> frozenset[str]:
     """The test modules the process guard does not hold yet (`in_process.BASELINE`)."""
@@ -110,7 +195,7 @@ def process_starts(
     """The guard (#2314, choice 4): every process of `pkit` or a capability script the
     test starts, its setting-up and its tearing-down included, counted. A test that
     starts one without `@pytest.mark.process(<reason>)` fails, unless its module is in
-    the baseline the slices of #2313 empty. A test may ask for this fixture to read what
+    the guard's baseline (`in_process.BASELINE`). A test may ask for this fixture to read what
     it started (`started`)."""
     starts = in_process.ProcessStarts(building_template).watch(monkeypatch)
     yield starts
@@ -144,6 +229,100 @@ def outside_any_clone(
         return is_file(path, **kwargs)
 
     monkeypatch.setattr(Path, "is_file", outside_the_session)
+
+
+#: The variable that names the person the agent works for, where GitHub names no
+#: user's account (project-management DEC-076 point 3).
+INVOKER_VARIABLE = "PM_INVOKER_LOGIN"
+
+
+def write_gh(folder: Path, account: tuple[str, str] | None, after: str | None) -> Path:
+    """A `gh` in `folder`, a shell script, which answers a read of an account,
+    `gh api user` or `gh api users/<login>`, with `account`, a login and its type,
+    or, given None, with no account. It hands every other call to `after`, the path
+    of the `gh` it stands before, or exits 127 where there is none. Given an
+    account, it answers `gh api user` alone and hands a lookup on. A shell script
+    starts faster than a Python one, and every resolution of the invoker starts it."""
+    if account is None:
+        reads = "user|users/*"
+        answer = "echo 'gh: no account in a test (HTTP 401)' >&2; exit 1"
+    else:
+        reads = "user"
+        login, kind = (shlex.quote(field) for field in account)
+        answer = f"printf '%s\\t%s\\n' {login} {kind}; exit 0"
+    rest = f'exec {shlex.quote(after)} "$@"' if after is not None else "exit 127"
+    gh = folder / "gh"
+    gh.write_text(
+        f'#!/bin/sh\nif [ "$1" = api ]; then\n  case "$2" in\n    {reads}) {answer} ;;\n'
+        f"  esac\nfi\n{rest}\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    return gh
+
+
+@pytest.fixture(scope="session")
+def no_account_gh(tmp_path_factory: pytest.TempPathFactory) -> Path | None:
+    """The folder of a `gh` through which GitHub names no account (`write_gh`), before
+    the real `gh` this session found on PATH, or None where it found none."""
+    real = shutil.which("gh")
+    if real is None:
+        return None
+    folder = tmp_path_factory.mktemp("no-account-gh")
+    write_gh(folder, None, real)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def no_account_from_github(monkeypatch: pytest.MonkeyPatch, no_account_gh: Path | None) -> None:
+    """Every test runs where GitHub names no account for the credential, whatever the
+    developer's `gh` is signed in as: project-management reads the account acting from
+    the backbone's reading, which asks `gh api user`, and `PM_INVOKER_LOGIN` names only
+    the person the agent works for (ADR-094, DEC-076). The `gh` first on PATH answers
+    every read of an account with none, and hands every other call to the real `gh`.
+    Where there is no real `gh`, none is put there, and the read finds no `gh`, which
+    is no answer too. No test reads the variable of the session that runs the suite,
+    and no copy of the membership library keeps an answer from an earlier test. A test
+    that needs GitHub to answer asks `service_answers`."""
+    if no_account_gh is not None:
+        monkeypatch.setenv("PATH", f"{no_account_gh}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.delenv(INVOKER_VARIABLE, raising=False)
+    forget_every_answer()
+
+
+def forget_every_answer() -> None:
+    """Every module's answers from GitHub forgotten, as a new process holds none, and
+    every capability's `_lib.backbone` loaded so far made to answer the backbone's
+    account commands in this process (`in_process.answer_accounts_of`): a capability
+    reads the acting account through `pkit account read` (ADR-094 point 1), and that
+    reading asks the `gh` first on PATH."""
+    for module in [*list(sys.modules.values()), *in_process.loaded_libs()]:
+        if isinstance(module, ModuleType):
+            forget = vars(module).get("forget_service_answers")
+            if callable(forget):
+                forget()
+            if module.__name__ == "_lib.backbone":
+                in_process.answer_accounts_of(module)
+
+
+@pytest.fixture
+def service_answers(
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    no_account_from_github: None,
+) -> Callable[..., None]:
+    """`service_answers(login, account_type="User")`: from then on in the test, `gh api
+    user` answers that the credential acts as `login`, an account of `account_type`.
+    Every other call goes to the `gh` that stood first on PATH, which names no account
+    (`no_account_from_github`)."""
+
+    def answer(login: str, account_type: str = "User") -> None:
+        folder = tmp_path_factory.mktemp("service-answers")
+        write_gh(folder, (login, account_type), shutil.which("gh"))
+        monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ.get('PATH', '')}")
+        forget_every_answer()
+
+    return answer
 
 
 @pytest.fixture
@@ -274,3 +453,29 @@ def pkit_on_path(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
     pkit.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
     return bin_dir
+
+
+@pytest.fixture
+def uv_on_path(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A `uv` first on PATH that runs a script's `uv run --script` shebang under this
+    interpreter, whose packages stand for those the script declares, so a capability's
+    command started through its shebang reaches neither uv nor the network. As uv does, it
+    names an environment of its own as the active one (`VIRTUAL_ENV`), so a test can tell a
+    script started through it from one that keeps the caller's. Returns that environment's
+    path, which does not exist. It refuses any other use of uv."""
+    bin_dir = tmp_path_factory.mktemp("uv-bin")
+    environment = bin_dir / "script-environment"
+    uv = bin_dir / "uv"
+    uv.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" != run ] || [ "$2" != --script ]; then\n'
+        "  echo \"this uv runs only 'uv run --script': $*\" >&2\n"
+        "  exit 2\n"
+        "fi\n"
+        "shift 2\n"
+        f'VIRTUAL_ENV="{environment}" exec "{sys.executable}" "$@"\n',
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    return environment

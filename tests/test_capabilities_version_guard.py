@@ -33,6 +33,7 @@ from project_kit.manifest import (
     record_completed_version,
 )
 from tests.adopter_repo import MakeAdopterRepo
+from tests.agent_definitions_support import stage_picker
 
 # The version an installed fixture records: the real source kit's, which the
 # scratch kit below carries as its own.
@@ -57,6 +58,7 @@ def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (kit / "capabilities").mkdir(parents=True)
     (kit / "decisions").mkdir()
     (kit / "VERSION").write_text(f"{_PROJECTS_VERSION}\n", encoding="utf-8")
+    stage_picker(kit)
     monkeypatch.setattr(cli_mod, "find_source_kit", lambda: kit)
     return kit
 
@@ -139,7 +141,7 @@ _STATES = {
         [
             f"this pkit is {_PROJECTS_VERSION}, older than this project's content ({_NEWER}",
             "pkit never moves a project to an older version",
-            f"{router.DISTRIBUTION_GIT_URL}@v{_NEWER} project-kit capabilities",
+            f"{router.DISTRIBUTION_GIT_URL}@v{_NEWER} pkit capabilities",
         ],
     ),
     "no-completion": (
@@ -227,7 +229,7 @@ def test_a_pin_ahead_of_this_pkit_stops_both_and_names_the_pin(project: Path, so
 
         assert f"older than this project's pin ({_NEWER}, in .pkit/version-pin)" in said
         assert (
-            f"`uvx --from {router.DISTRIBUTION_GIT_URL}@v{_NEWER} project-kit capabilities "
+            f"`uvx --from {router.DISTRIBUTION_GIT_URL}@v{_NEWER} pkit capabilities "
             f"{command} {_NAME}`"
         ) in said
         assert _tree_bytes(project) == before

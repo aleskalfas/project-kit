@@ -22,30 +22,13 @@ from project_kit import agent_policy as ap
 from project_kit import agents_overlay as ao
 from project_kit import project_config as pc
 from project_kit.cli import main
+from tests.agent_definitions_support import stage_picker
+from tests.backbone_manifest import register_capabilities
 
 REPO = Path(__file__).resolve().parent.parent
 
 
 # --- anti-drift guard: backbone keys must match the adapter resolver ---------
-
-
-def test_resolvable_keys_match_adapter_resolver():
-    """The (B) backbone scan only stays correct if its resolvable-key set — and
-    the ADR-052 hard/optional channel split — equals what `_resolve_agent.py`
-    actually substitutes. Extract the resolver's *named* module-level tuples and
-    pin each against the backbone constant of the same name."""
-    resolver = (REPO / ".pkit" / "adapters" / "claude-code" / "_resolve_agent.py").read_text()
-
-    def _named_tuple(name: str) -> tuple[str, ...]:
-        # Match the module-level assignment `NAME[: annotation] = (...)` at the
-        # start of a line, ignoring any comment mentions of the same name.
-        m = re.search(rf"(?m)^{name}[^=(\n]*=\s*\(([^)]*)\)", resolver)
-        assert m, f"could not find the {name} tuple in _resolve_agent.py"
-        return tuple(re.findall(r'"([a-z]+)"', m.group(1)))
-
-    assert _named_tuple("RESOLVABLE_LIST_KEYS") == ao.RESOLVABLE_LIST_KEYS
-    assert _named_tuple("HARD_READS_KEYS") == ao.HARD_READS_KEYS
-    assert _named_tuple("OPTIONAL_READS_KEYS") == ao.OPTIONAL_READS_KEYS
 
 
 def test_policy_vocabulary_matches_adapter_resolver():
@@ -105,6 +88,14 @@ def _project(tmp_path: Path, *, overlay: str | None = None) -> Path:
     lifecycle = proj / ".pkit" / "lifecycle"
     lifecycle.mkdir(parents=True)
     shutil.copy2(REPO / ".pkit" / "lifecycle" / "ownership.py", lifecycle / "ownership.py")
+    # The propagated reader of an agent's tool access (ADR-086), which validation
+    # loads where it has a definition to read.
+    shutil.copy2(
+        REPO / ".pkit" / "agents" / "tool_access.py", proj / ".pkit" / "agents" / "tool_access.py"
+    )
+    # The propagated picker of an agent's definition, and its reader of the
+    # records (ADR-087), which every listing of the agents asks.
+    stage_picker(proj / ".pkit")
     if overlay is not None:
         (proj / ".pkit" / "agents" / "project" / "overlay.yaml").write_text(
             overlay, encoding="utf-8"
@@ -241,7 +232,7 @@ def test_load_overlay_values_bare_key_resolves_to_undefined(tmp_path):
     proj = _project(tmp_path, overlay="code-paths:\ndocs-root:\n  - docs/\n")
     values = ao.load_overlay_values(proj)
     assert values.resolve("a", "code-paths") is None
-    assert values.resolve("a", "docs-root") == ["docs/"]
+    assert values.resolve("a", "docs-root") == ("docs/",)
 
 
 # --- discovery + reference-detection -----------------------------------------
@@ -256,7 +247,7 @@ def test_referenced_categories_only_from_resolvable_keys(tmp_path):
         reads_paths=["<workflow-docs>", "README.md"],
         body="prose mentions <not-a-real-ref> which must be ignored",
     )
-    cats = ao.agent_referenced_categories(src)
+    cats = ao.agent_referenced_categories(proj, src)
     assert cats == {"architecture-docs", "workflow-docs"}  # body token NOT counted
 
 
@@ -269,8 +260,10 @@ def test_project_namespace_wins_over_core(tmp_path):
 
 
 def test_capability_wins_over_core_and_project_over_capability(tmp_path):
-    """The agents README's name-collision precedence: project > capability > core."""
+    """The agents README's name-collision precedence: project > capability > core,
+    for a capability the registry records (COR-017)."""
     proj = _project(tmp_path, overlay="")
+    register_capabilities(proj, "my-cap")
     caps = proj / ".pkit" / "capabilities"
     for name in ("cap-over-core", "project-over-cap"):
         _agent(caps / "my-cap" / "agents", name)
@@ -470,11 +463,51 @@ def test_cli_agents_skip_report_leads_with_adopt_and_names_reconcile(tmp_path, m
     proj = _project(tmp_path, overlay="workflow-docs:\n  - README.md\n")
     _agent(proj / ".pkit" / "agents" / "core", "needs-arch", owns=["<architecture-docs>"])
     monkeypatch.chdir(proj)
-    result = CliRunner().invoke(main, ["agents"])
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
     assert result.exit_code == 0, result.output
-    assert "pkit agents adopt" in result.output
-    assert "pkit agents reconcile --write" in result.output
+    footer = _skip_footer(result.output)
+    assert "Deploy the skipped agent(s):  pkit agents adopt <agent>" in footer
+    assert "pkit agents reconcile --write" in footer
     assert "overlay.yaml" in result.output
+    assert "No conventional folder" not in footer
+
+
+def _skip_footer(output: str) -> str:
+    """The `pkit agents` status footer: from the `Skipped:` line to the command list,
+    which names `pkit agents adopt` whatever is skipped."""
+    return output.split("Skipped:", 1)[1].split("Commands", 1)[0]
+
+
+def test_cli_agents_names_no_adopt_for_a_category_with_no_conventional_folder(
+    tmp_path, monkeypatch
+):
+    """`adopt` refuses a category with no conventional folder, so the skip report
+    names only what works: the overlay, or `reconcile --write` (#2469)."""
+    proj = _project(tmp_path, overlay="workflow-docs:\n  - README.md\n")
+    _agent(proj / ".pkit" / "agents" / "project", "release-checker", owns=["<release-notes>"])
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    footer = _skip_footer(result.output)
+    assert "No conventional folder (release-notes)" in footer
+    assert "overlay.yaml" in footer and "pkit agents reconcile --write" in footer
+    assert "adopt" not in footer
+
+
+def test_cli_agents_names_adopt_only_for_the_agents_it_serves(tmp_path, monkeypatch):
+    """An agent lacking a category with no conventional folder is no agent `adopt`
+    serves, even where another category it lacks has one."""
+    proj = _project(tmp_path, overlay="workflow-docs:\n  - README.md\n")
+    core = proj / ".pkit" / "agents" / "core"
+    _agent(core, "needs-arch", owns=["<architecture-docs>"])
+    _agent(core, "mixed", owns=["<architecture-docs>", "<release-notes>"])
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    footer = _skip_footer(result.output)
+    assert "Deploy needs-arch:  pkit agents adopt <agent>" in footer
+    assert "Deploy the skipped agent(s)" not in footer
+    assert "No conventional folder (release-notes)" in footer
 
 
 def test_cli_agents_never_load_bearing(tmp_path, monkeypatch):
@@ -674,7 +707,7 @@ def test_reconcile_conventional_defaults_map_covers_architect_categories():
     category referenced by the core architect agent, matching the paths
     documented in that agent's prose."""
     architect_src = REPO / ".pkit" / "agents" / "core" / "architect.md"
-    cats = ao.agent_referenced_categories(architect_src)
+    cats = ao.agent_referenced_categories(REPO, architect_src)
     # Both architect categories have a registered conventional default.
     for cat in cats:
         assert cat in ao.CONVENTIONAL_CATEGORY_DEFAULTS, (
@@ -946,6 +979,352 @@ def test_optional_absent_key_is_not_reported(tmp_path):
     assert "warning: " not in stderr
 
 
+def test_a_bare_key_is_undefined_as_the_deploy_reads_it(tmp_path):
+    """A bare key carries no value, so the deploy skips an agent that requires its
+    category and drops it where it is an optional read. The scan answers the same
+    of each agent."""
+    proj = _project(tmp_path, overlay="architecture-docs:\nproject-conventions:\n")
+    overlay = proj / ".pkit" / "agents" / "project" / "overlay.yaml"
+    core = proj / ".pkit" / "agents" / "core"
+    requires = _agent(core, "requires", owns=["<architecture-docs>"])
+    reads = _agent(core, "reads", reads_patterns=["<project-conventions>"])
+
+    statuses = {s.name: s for s in ao.agent_overlay_statuses(proj)}
+    for src, name, category in (
+        (requires, "requires", "architecture-docs"),
+        (reads, "reads", "project-conventions"),
+    ):
+        code, _fm, _stderr = _resolve_via_adapter(src, name, overlay)
+        assert (code == 0) is statuses[name].deployable
+        assert statuses[name].missing == (category,)
+    assert not statuses["requires"].deployable
+    assert statuses["reads"].deployable
+
+
+def test_an_agent_whose_own_override_is_bare_reaches_no_value_recorded_for_the_rest(tmp_path):
+    """An agent's own override wins over the top level, a bare one too. So a value
+    recorded at the top level is reached by the agents with no override of their own."""
+    proj = _project(tmp_path, overlay="overrides:\n  shadowed:\n    architecture-docs:\n")
+    core = proj / ".pkit" / "agents" / "core"
+    _agent(core, "plain", owns=["<architecture-docs>"])
+    _agent(core, "shadowed", owns=["<architecture-docs>"])
+
+    statuses = {s.name: s for s in ao.agent_overlay_statuses(proj)}
+    assert statuses["plain"].missing == statuses["shadowed"].missing == ("architecture-docs",)
+    assert ao.agents_reaching(proj) == {"architecture-docs": ["plain"]}
+
+
+# --- one reading of "undefined" (#3569) ---------------------------------------
+
+_OVERLAY = Path(".pkit") / "agents" / "project" / "overlay.yaml"
+
+
+def _two_architects(tmp_path: Path, overlay: str) -> Path:
+    """A project whose agents `one` and `two` both require `architecture-docs`."""
+    proj = _project(tmp_path, overlay=overlay)
+    core = proj / ".pkit" / "agents" / "core"
+    for name in ("one", "two"):
+        _agent(core, name, owns=["<architecture-docs>"])
+    return proj
+
+
+_UNDEFINED_FOR_AN_AGENT = [
+    pytest.param("workflow-docs:\n  - README.md\n", id="left-out"),
+    pytest.param("architecture-docs:\n", id="key-with-no-value"),
+    pytest.param(
+        "overrides:\n  one:\n    architecture-docs:\n      - docs/custom/\n",
+        id="defined-only-in-another-agents-override",
+    ),
+    pytest.param(
+        "architecture-docs:\n  - docs/architecture\noverrides:\n  one:\n    architecture-docs:\n",
+        id="no-value-in-the-agents-own-override",
+    ),
+]
+
+
+@pytest.mark.parametrize("overlay", _UNDEFINED_FOR_AN_AGENT)
+@pytest.mark.parametrize("write", [False, True], ids=["dry-run", "write"])
+def test_reconcile_reports_no_complete_overlay_while_an_agent_lacks_a_category(
+    tmp_path, overlay, write
+):
+    """`reconcile` takes "undefined" from the reading the deploy and `pkit agents`
+    take: it never says the overlay is complete while an agent that requires a
+    category is skipped for it, however the overlay leaves it undefined."""
+    proj = _two_architects(tmp_path, overlay)
+    statuses = {s.name: s for s in ao.agent_overlay_statuses(proj)}
+    for name, status in statuses.items():
+        source = proj / ".pkit" / "agents" / "core" / f"{name}.md"
+        code, _fm, _stderr = _resolve_via_adapter(source, name, proj / _OVERLAY)
+        assert (code == 0) is status.deployable
+    assert not all(s.deployable for s in statuses.values())
+
+    _added, report = ao.reconcile_overlay(proj, write=write)
+
+    assert "overlay is complete" not in report
+    assert "architecture-docs" in report
+
+
+def test_reconcile_fills_a_key_given_with_no_value_on_its_own_line(tmp_path):
+    """A key given with no value leaves its category undefined, so `reconcile --write`
+    records the conventional folder on that key, and the empty list on a
+    write-carrying one, keeping every other line. One with nothing to fill it is
+    reported, and nothing is written for it."""
+    text = (
+        "# the project's overlay\n"
+        "architecture-docs:\n"
+        f"{_WRITE_CARRYING}:\n"
+        "project-conventions:\n"
+        "workflow-docs:\n  - README.md\n"
+    )
+    proj = _project(tmp_path, overlay=text)
+    core = proj / ".pkit" / "agents" / "core"
+    _agent(core, "requires", owns=["<architecture-docs>"])
+    _agent(core, "process-author", owns=[f"<{_WRITE_CARRYING}>"])
+    _agent(core, "reads", reads_patterns=["<project-conventions>"])
+    (proj / "docs" / "architecture").mkdir(parents=True)  # the conventional folder, present
+    overlay = proj / _OVERLAY
+
+    added, report = ao.reconcile_overlay(proj, write=False)
+    assert set(added) == {"architecture-docs", _WRITE_CARRYING}
+    assert f"  {_WRITE_CARRYING}: []  (on its key, given with no value)" in report
+    assert "architecture-docs = docs/architecture" in report
+    assert "given as a key with no value" in report
+    assert "  project-conventions:  (optional: the agent already deploys without it)" in report
+    assert overlay.read_text() == text
+
+    added, report = ao.reconcile_overlay(proj, write=True)
+    assert set(added) == {"architecture-docs", _WRITE_CARRYING}
+    written = overlay.read_text()
+    assert written.startswith("# the project's overlay\n")
+    assert re.search(r"(?m)^architecture-docs:\n  - docs/architecture$", written)
+    assert f"\n{_WRITE_CARRYING}: []\n" in written
+    assert "\nproject-conventions:\nworkflow-docs:\n  - README.md\n" in written
+    assert len(re.findall(r"(?m)^architecture-docs:", written)) == 1
+    assert ao.missing_categories(proj) == ["project-conventions"]
+
+    # A second run writes nothing, and still names the key that has no value.
+    added, report = ao.reconcile_overlay(proj, write=True)
+    assert added == []
+    assert overlay.read_text() == written
+    assert "project-conventions:" in report and "overlay is complete" not in report
+
+
+def test_reconcile_records_at_the_top_level_a_category_another_agents_override_defines(
+    tmp_path,
+):
+    """A category defined only in one agent's override is undefined for the rest, so
+    `reconcile --write` records it at the top level, which reaches them; the override
+    stays the agent's own."""
+    text = "overrides:\n  one:\n    architecture-docs:\n      - docs/custom/\n"
+    proj = _two_architects(tmp_path, text)
+    (proj / "docs" / "architecture").mkdir(parents=True)
+
+    _added, report = ao.reconcile_overlay(proj, write=False)
+    assert "  architecture-docs = docs/architecture  (reached by two)" in report
+
+    added, _report = ao.reconcile_overlay(proj, write=True)
+    assert added == ["architecture-docs"]
+    assert ao.missing_categories(proj) == []
+    values = ao.load_overlay_values(proj)
+    assert values.resolve("one", "architecture-docs") == ("docs/custom/",)
+    assert values.resolve("two", "architecture-docs") == ("docs/architecture",)
+
+
+def test_reconcile_stubs_a_category_another_agents_override_defines(tmp_path):
+    """With no conventional folder, the category is stubbed at the top level for the
+    agents it is undefined for, rather than read as defined by another's override."""
+    text = "overrides:\n  one:\n    architecture-docs:\n      - docs/custom/\n"
+    proj = _two_architects(tmp_path, text)
+
+    added, report = ao.reconcile_overlay(proj, write=True)
+    assert added == ["architecture-docs"]
+    assert "# architecture-docs:" in (proj / _OVERLAY).read_text()
+    assert "overlay is complete" not in report
+
+
+def test_reconcile_reports_a_key_with_no_value_in_an_agents_own_override(tmp_path):
+    """An agent's own override wins over the top level, a key with no value too, so
+    `reconcile` names that key and writes nothing: no top-level value reaches it."""
+    text = "architecture-docs:\n  - docs/architecture\noverrides:\n  one:\n    architecture-docs:\n"
+    proj = _two_architects(tmp_path, text)
+
+    added, report = ao.reconcile_overlay(proj, write=True)
+    assert added == []
+    assert (proj / _OVERLAY).read_text() == text
+    assert "  overrides.one.architecture-docs:" in report
+    assert "remove it so the top level reaches the agent" in report
+
+
+_OPTIONAL = "house-style"
+
+
+@pytest.mark.parametrize(
+    ("overlay", "without"),
+    [
+        pytest.param("workflow-docs:\n  - README.md\n", ["producer", "reviewer"], id="left-out"),
+        pytest.param(f"{_OPTIONAL}:\n", ["producer", "reviewer"], id="bare-key"),
+        pytest.param(f"{_OPTIONAL}: []\n", None, id="empty-list"),
+        pytest.param(
+            f"overrides:\n  producer:\n    {_OPTIONAL}:\n      - docs/style.md\n",
+            ["reviewer"],
+            id="one-agents-override",
+        ),
+        pytest.param(f"{_OPTIONAL}:\n  - docs/style.md\n", None, id="defined"),
+    ],
+)
+def test_undefined_optional_reads_name_the_agents_that_deploy_without_each(
+    tmp_path, monkeypatch, overlay, without
+):
+    """An optional category is listed with each agent the overlay gives it no value
+    for, and not at all once every agent that reads it has one, an explicit empty
+    list among them. `pkit agents` says so in the one line `pkit status` says too."""
+    proj = _project(tmp_path, overlay=overlay)
+    core = proj / ".pkit" / "agents" / "core"
+    for name in ("producer", "reviewer"):
+        _agent(core, name, reads_patterns=[f"<{_OPTIONAL}>"])
+    _agent(core, "unrelated", reads_paths=["README.md"])
+
+    undefined = ao.undefined_optional_reads(proj)
+    assert undefined == ({_OPTIONAL: without} if without else {})
+
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    assert "SKIPPED" not in result.output
+    if without:
+        assert ao.optional_reads_line(undefined) in result.output
+        assert f"{_OPTIONAL} ({', '.join(without)})" in result.output
+    else:
+        assert "Optional" not in result.output
+
+
+def test_a_category_one_agent_requires_is_no_optional_read(tmp_path):
+    """A category any agent names in a required channel is a skip cause, never an
+    enrichment, though another agent reads it optionally (`optional_categories`)."""
+    proj = _project(tmp_path, overlay="")
+    core = proj / ".pkit" / "agents" / "core"
+    _agent(core, "reader", reads_patterns=["<shared-cat>"])
+    _agent(core, "owner", owns=["<shared-cat>"])
+
+    assert ao.undefined_optional_reads(proj) == {}
+
+
+@pytest.mark.parametrize(
+    "overlay",
+    [
+        pytest.param(f"{_OPTIONAL}:\n", id="key-with-no-value"),
+        pytest.param(
+            f"overrides:\n  producer:\n    {_OPTIONAL}:\n      - docs/style.md\n",
+            id="defined-only-in-another-agents-override",
+        ),
+        pytest.param(
+            f"{_OPTIONAL}:\n  - docs/style.md\noverrides:\n  producer:\n    {_OPTIONAL}:\n",
+            id="no-value-in-the-agents-own-override",
+        ),
+    ],
+)
+def test_the_optional_line_names_a_reconcile_that_reports_the_category(tmp_path, overlay):
+    """The line `pkit agents` and `pkit status` both print closes by naming
+    `pkit agents reconcile`, so that command reports each category the line names,
+    and never says the overlay is complete (#3569)."""
+    proj = _project(tmp_path, overlay=overlay)
+    core = proj / ".pkit" / "agents" / "core"
+    for name in ("producer", "reviewer"):
+        _agent(core, name, reads_patterns=[f"<{_OPTIONAL}>"])
+
+    undefined = ao.undefined_optional_reads(proj)
+    assert list(undefined) == [_OPTIONAL]
+    assert "`pkit agents reconcile`" in ao.optional_reads_line(undefined)
+
+    _added, report = ao.reconcile_overlay(proj, write=False)
+    assert _OPTIONAL in report
+    assert "overlay is complete" not in report
+
+
+# --- the skip report's hints act (#3569) -------------------------------------
+
+
+def test_cli_agents_sends_a_required_key_with_no_value_and_no_folder_to_the_overlay(
+    tmp_path, monkeypatch
+):
+    """`reconcile --write` adds no stub beside a key that is there, so the skip report
+    sends a key given with no value straight to its paths."""
+    proj = _project(tmp_path, overlay="release-notes:\n")
+    _agent(proj / ".pkit" / "agents" / "project", "release-checker", owns=["<release-notes>"])
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    footer = _skip_footer(result.output)
+    assert "Given with no value (release-notes): set the paths on each key" in footer
+    assert "reconcile --write" not in footer and "adopt" not in footer
+
+
+def test_cli_agents_names_adopt_for_a_conventional_key_with_no_value_and_adopt_fills_it(
+    tmp_path, monkeypatch
+):
+    """A key given with no value, of a category with a conventional folder: the skip
+    report names `adopt`, which fills the key, and no stub."""
+    proj = _project(tmp_path, overlay="architecture-docs:\n")
+    _agent(proj / ".pkit" / "agents" / "core", "needs-arch", owns=["<architecture-docs>"])
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    footer = _skip_footer(result.output)
+    assert "Deploy the skipped agent(s):  pkit agents adopt <agent>" in footer
+    assert "Custom doc layout:            set paths in overlay.yaml → pkit sync" in footer
+    assert "reconcile --write" not in footer
+
+    ao.adopt_agent(proj, "needs-arch", deploy_fn=_deploy_ok)
+    assert ao.missing_categories(proj) == []
+
+
+def test_cli_agents_names_adopt_for_an_agent_another_agents_override_leaves_out(
+    tmp_path, monkeypatch
+):
+    """A category defined only in one agent's override skips the rest, which `adopt`
+    serves by recording the category at the top level."""
+    text = "overrides:\n  one:\n    architecture-docs:\n      - docs/custom/\n"
+    proj = _two_architects(tmp_path, text)
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    footer = _skip_footer(result.output)
+    assert "Deploy the skipped agent(s):  pkit agents adopt <agent>" in footer
+    assert "pkit agents reconcile --write → set paths → pkit sync" in footer
+
+    ao.adopt_agent(proj, "two", deploy_fn=_deploy_ok)
+    assert all(s.deployable for s in ao.agent_overlay_statuses(proj))
+
+
+def test_cli_agents_sends_a_key_with_no_value_in_an_agents_own_override_to_that_key(
+    tmp_path, monkeypatch
+):
+    """No fill command reaches an agent whose own override gives the category no
+    value, so the skip report names that key, and neither `adopt` nor `reconcile`."""
+    text = "architecture-docs:\n  - docs/architecture\noverrides:\n  one:\n    architecture-docs:\n"
+    proj = _two_architects(tmp_path, text)
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    footer = _skip_footer(result.output)
+    assert "No value in an agent's own override (overrides.one.architecture-docs)" in footer
+    assert "adopt" not in footer and "reconcile" not in footer
+
+
+def test_cli_agents_says_reconcile_fills_a_write_carrying_key_with_no_value(tmp_path, monkeypatch):
+    """The skip report's `reconcile --write` fills a write-carrying key given with no
+    value with the empty list, as it does one left out."""
+    proj = _project(tmp_path, overlay=f"{_WRITE_CARRYING}:\n")
+    _agent(proj / ".pkit" / "agents" / "core", "process-author", owns=[f"<{_WRITE_CARRYING}>"])
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert result.exit_code == 0, result.output
+    assert f"Not adoptable ({_WRITE_CARRYING}): reconcile --write fills" in result.output
+
+    ao.reconcile_overlay(proj, write=True)
+    assert all(s.deployable for s in ao.agent_overlay_statuses(proj))
+
+
 # --- adopt (issue #47) -------------------------------------------------------
 
 
@@ -1107,6 +1486,90 @@ def test_adopt_does_not_overwrite_adopter_set_value(tmp_path):
     assert result.dirs_created == ()
     assert "architecture-docs" in result.categories_already_set
     assert overlay.read_text() == overlay_text  # custom path survives
+
+
+def test_adopt_fills_a_key_given_with_no_value(tmp_path):
+    """A key given with no value defines nothing, so `adopt` records the conventional
+    folder on that key, keeping every other line, and the agent deploys (#3569)."""
+    text = "# the project's overlay\narchitecture-docs:\nworkflow-docs:\n  - README.md\n"
+    proj = _project(tmp_path, overlay=text)
+    _agent(proj / ".pkit" / "agents" / "core", "a", owns=["<architecture-docs>"])
+
+    result = ao.adopt_agent(proj, "a", deploy_fn=_deploy_ok)
+
+    assert result.categories_wired == ("architecture-docs",)
+    assert result.categories_already_set == ()
+    assert result.dirs_created == ("docs/architecture",)
+    written = (proj / _OVERLAY).read_text()
+    assert written.startswith("# the project's overlay\n")
+    assert written.endswith(
+        "architecture-docs:\n  - docs/architecture\nworkflow-docs:\n  - README.md\n"
+    )
+    assert len(re.findall(r"(?m)^architecture-docs:", written)) == 1
+    assert ao.missing_categories(proj) == []
+
+
+def test_adopt_records_at_the_top_level_a_category_another_agents_override_defines(tmp_path):
+    """Another agent's override defines nothing for this one, so `adopt` records the
+    category at the top level, and the other agent keeps its own value."""
+    text = "overrides:\n  one:\n    architecture-docs:\n      - docs/custom/\n"
+    proj = _two_architects(tmp_path, text)
+
+    result = ao.adopt_agent(proj, "two", deploy_fn=_deploy_ok)
+
+    assert result.categories_wired == ("architecture-docs",)
+    values = ao.load_overlay_values(proj)
+    assert values.resolve("one", "architecture-docs") == ("docs/custom/",)
+    assert values.resolve("two", "architecture-docs") == ("docs/architecture",)
+
+
+def test_adopt_refuses_an_agent_whose_own_override_gives_a_required_category_no_value(
+    tmp_path,
+):
+    """The agent's own override wins over any value `adopt` records at the top level,
+    so `adopt` names that key and writes nothing, deploying nothing."""
+    text = "overrides:\n  one:\n    architecture-docs:\n"
+    proj = _two_architects(tmp_path, text)
+    before = _tree(proj)
+    deployed: list[str] = []
+
+    with pytest.raises(click.ClickException) as exc:
+        ao.adopt_agent(proj, "one", deploy_fn=lambda _root, name: deployed.append(name) or True)
+
+    message = str(exc.value)
+    assert "overrides.one.architecture-docs" in message
+    assert "Nothing was written" in message
+    assert _tree(proj) == before
+    assert deployed == []
+
+
+def test_adopt_sets_aside_an_optional_category_its_own_override_gives_no_value(tmp_path):
+    """An optional read the agent's own override gives no value is no prerequisite,
+    and no wiring reaches it: `adopt` leaves it, names it, and deploys the agent."""
+    text = "overrides:\n  producer:\n    architecture-docs:\n"
+    proj = _project(tmp_path, overlay=text)
+    _agent(proj / ".pkit" / "agents" / "core", "producer", reads_patterns=["<architecture-docs>"])
+
+    result = ao.adopt_agent(proj, "producer", deploy_fn=_deploy_ok)
+
+    assert result.categories_optional_unset == ("architecture-docs",)
+    assert result.categories_wired == ()
+    assert (proj / _OVERLAY).read_text() == text
+    assert result.deployed is True
+
+
+def test_adopt_sends_a_key_with_no_value_and_no_conventional_folder_to_its_key(tmp_path):
+    """`reconcile --write` adds no stub beside a key that is there, so `adopt`'s
+    refusal names the key to set rather than the stub."""
+    proj = _project(tmp_path, overlay="release-notes:\n")
+    _agent(proj / ".pkit" / "agents" / "project", "release-checker", owns=["<release-notes>"])
+
+    with pytest.raises(click.ClickException) as exc:
+        ao.adopt_agent(proj, "release-checker", deploy_fn=_deploy_ok)
+
+    message = str(exc.value)
+    assert "Set real paths on the key of release-notes, given with no value" in message
+    assert "reconcile" not in message
 
 
 def test_adopt_unknown_agent_raises(tmp_path):
@@ -1390,3 +1853,111 @@ def test_adopt_guidance_in_render_status(tmp_path, monkeypatch):
     result = CliRunner().invoke(main, ["agents"])
     assert result.exit_code == 0, result.output
     assert "pkit agents adopt" in result.output
+
+
+# --- unknown overrides (#2468) ------------------------------------------------
+
+# Each kind of `overrides:` entry once: two the deploy ignores and three it reads.
+_OVERRIDES = (
+    "code-paths:\n  - src/\n"
+    "overrides:\n"
+    "  critc:\n    model: sonnet\n"  # an agent no source ships
+    "  critic:\n"
+    "    code-pths:\n      - lib/\n"  # a category critic's definition does not name
+    "    code-paths:\n      - app/\n"  # resolves
+    "    effort: high\n"  # a policy key, no category
+    "  cap-agent:\n    docs:\n      - d/\n"  # resolves, for a capability's agent
+)
+
+
+def _overrides_project(tmp_path: Path, overlay: str = _OVERRIDES) -> Path:
+    proj = _project(tmp_path, overlay=overlay)
+    _agent(proj / ".pkit" / "agents" / "core", "critic", owns=["<code-paths>"], body="<code-paths>")
+    _agent(
+        proj / ".pkit" / "capabilities" / "my-cap" / "agents",
+        "cap-agent",
+        reads_patterns=["<docs>"],
+        body="<docs>",
+    )
+    return proj
+
+
+def test_unknown_overrides_name_each_key_the_deploy_ignores(tmp_path):
+    found = ao.unknown_overrides(_overrides_project(tmp_path))
+
+    assert [u.key for u in found] == ["overrides.critc", "overrides.critic.code-pths"]
+    assert found[0].reason == "no source ships an agent named critc"
+    assert found[1].reason == (
+        "critic's definition, .pkit/agents/core/critic.md, names no category <code-pths>"
+    )
+
+
+def test_an_override_that_resolves_is_no_unknown_override(tmp_path):
+    overlay = "overrides:\n  critic:\n    code-paths:\n      - app/\n    model: sonnet\n"
+    proj = _overrides_project(tmp_path, overlay)
+
+    assert ao.unknown_overrides(proj) == []
+    st = {s.name: s for s in ao.agent_overlay_statuses(proj)}["critic"]
+    assert st.deployable
+
+
+def test_an_unknown_category_is_judged_by_the_definition_that_deploys(tmp_path):
+    """A shadowed definition deploys nothing, so a category only it names is unknown."""
+    proj = _overrides_project(tmp_path, "overrides:\n  critic:\n    code-paths:\n      - app/\n")
+    _agent(proj / ".pkit" / "agents" / "project", "critic", owns=["<own-paths>"])
+
+    (found,) = ao.unknown_overrides(proj)
+    assert found.key == "overrides.critic.code-paths"
+    assert ".pkit/agents/project/critic.md" in found.reason
+
+
+def test_the_deploy_still_deploys_an_agent_beside_an_unknown_override(tmp_path):
+    proj = _overrides_project(tmp_path)
+    overlay = proj / ".pkit" / "agents" / "project" / "overlay.yaml"
+
+    code, fm, _err = _resolve_via_adapter(
+        proj / ".pkit" / "agents" / "core" / "critic.md", "critic", overlay
+    )
+    assert code == 0
+    assert fm is not None and fm["owns"] == ["app/"]
+
+
+def test_cli_agents_warns_of_each_unknown_override_and_passes(tmp_path, monkeypatch):
+    monkeypatch.chdir(_overrides_project(tmp_path))
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+
+    assert result.exit_code == 0, result.output
+    section = result.output.split("UNKNOWN OVERRIDES", 1)[1].split("Commands", 1)[0]
+    assert "⚠ overrides.critc  " in section
+    assert "no source ships an agent named critc" in section
+    assert "⚠ overrides.critic.code-pths  " in section
+    assert "overrides.critic.code-paths" not in section
+    assert "cap-agent" not in section
+
+
+def test_cli_agents_shows_no_unknown_overrides_where_each_resolves(tmp_path, monkeypatch):
+    overlay = "overrides:\n  critic:\n    code-paths:\n      - app/\n"
+    monkeypatch.chdir(_overrides_project(tmp_path, overlay))
+    result = CliRunner().invoke(main, ["--color", "never", "agents"])
+
+    assert result.exit_code == 0, result.output
+    assert "UNKNOWN OVERRIDES" not in result.output
+
+
+def test_validation_warns_of_each_unknown_override_and_passes(tmp_path, monkeypatch):
+    from project_kit import refs
+    from project_kit.validators import Severity
+
+    proj = _overrides_project(tmp_path)
+    findings = [f for f in refs.outcome(proj).findings if "is ignored" in f.message]
+
+    assert [(f.location, f.severity) for f in findings] == [
+        (".pkit/agents/project/overlay.yaml", Severity.WARNING)
+    ] * 2
+    assert findings[0].message.startswith("`overrides.critc` is ignored: no source ships")
+    assert findings[1].message.startswith("`overrides.critic.code-pths` is ignored: critic's")
+
+    monkeypatch.chdir(proj)
+    result = CliRunner().invoke(main, ["--color", "never", "refs", "validate"])
+    assert result.exit_code == 0, result.output
+    assert "2 warning(s) of an override the deploy ignores" in result.output

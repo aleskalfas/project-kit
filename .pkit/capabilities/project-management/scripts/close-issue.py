@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — close-issue (verb-subject per DEC-020).
@@ -28,7 +29,14 @@ Closes a GitHub issue via a path declared in workflow.yaml's
     umbrella) once every child is closed AND its own checkboxes are ticked
     (the DEC-007 gate is non-skippable here). Implements the
     `cascade-eligibility-close` trigger this script previously only reported.
-    Closes via `gh issue close --reason completed`.
+    Closes via `gh issue close --reason completed`. It starts only at In
+    Progress, as DEC-006's table starts that close: a container in Todo or
+    Backlog is refused, naming the moves of its own that bring it level, one at
+    Review or at Done while open is refused as a state set outside the
+    lifecycle, and, where the board holds the state, one whose card places it
+    nowhere is refused, nothing guessed (DEC-051 point 6). Where the project
+    keeps no position for the state, under a `derive` binding or a state the
+    map leaves out, nothing is checked (#3248).
   * `--mode=completed --result <where>` — closes a Task whose work was not a
     pull request, such as an audit, an investigation or a decision walked with
     the user, as completed (DEC-006, the `manual-completed` trigger; #2282).
@@ -45,6 +53,19 @@ that is missing (DEC-006), as ``move-issue`` holds such a move: ``--yes``
 authorises the close, a terminal asks, and with neither the close is refused
 before anything is written (#1936, #1968). A dry run writes nothing and asks
 for no authorisation.
+
+A completed close of an issue that claims a deferred build, through ``--pr``, as
+completed or as a container's, is held for the person unless an artefact marks
+each point it claims ([project-management:DEC-087-deferred-builds-claimed] point
+5, ``_lib.claim_closes``). The backbone is asked at the default branch's tip, and
+for a close through ``--pr`` at the merged head too. Each point held is shown,
+with its start and the other open issues that claim it. The person's go-ahead is
+``--close-unmarked <point>`` for each, or a yes at a terminal to a question that
+names them; a ``--yes`` without it, or a run off a terminal, was authorised
+before the hold was shown, and is refused (exit 1), naming the run that goes
+ahead. The close comment records the go-ahead: the duty to claim the point ends,
+and it stays owed a mark. A won't-do close holds nothing, and names each point
+the issue claimed that no other open issue claims.
 
 Every path reconciles the issue's ``state:*`` labels after closing: any
 non-terminal label (``state:todo``, ``state:backlog``, ``state:in-progress``,
@@ -86,13 +107,26 @@ milestone (Backlog, inferred), else — for an issue still open — Todo, read a
 it were open, so an issue GitHub closed when a pull request merged reads where
 the merge found it. An issue GitHub closed with neither a state label nor a
 milestone carries nothing of where it was, and its close is not recorded from a
-guessed Todo. Where the substrate map binds the state to the board, an open
-issue's card's Status says where it was (DEC-062 point 5,
-``_lib.issue_position.read_status``). A Status that places it nowhere records
-no move, with a warning, and refuses a completed close, which could not tell a
-Task in Review (DEC-051 point 6). An issue whose label already says done was
-moved there by whoever wrote the label — ``move-issue``, or an earlier run of
-this script — and is not recorded again, so a re-run adds nothing. Whether the move is recorded is the
+guessed Todo. An issue whose label already says done was moved there by whoever
+wrote the label — ``move-issue``, or an earlier run of this script — and is not
+recorded again, so a re-run adds nothing.
+
+Where the substrate map binds the state to the board, an open issue's card's
+Status says where it was (DEC-062 point 5, ``_lib.issue_position.read_status``).
+The card of an issue a merge closed says where the merge found it until the
+card is set to Done, so a pr-merge close reads it as the move's origin
+(``read_status_before_close``, ADR-074 point 4; #2307). The card cannot say
+whether that move is recorded already, so the journal does
+(``move_journal.owes_board_close``): the card is read only while the last move
+the journal records is not to Done, and not at all where no journal is kept.
+``move-issue``, which ``done-work`` runs first on its own issue, records that
+close as it sets the card to Done, and a re-run finds the move recorded. A
+Status that places the issue nowhere records no move, with a warning naming
+which of the four outcomes it is (DEC-051 point 6); a closed issue's card at
+Done is one, since it says nothing of where the work stood. On an open Task it
+refuses a completed close too, which could not tell a Task in Review.
+
+Whether the move is recorded is the
 engine's: it appends to the journal where the project keeps one and records
 nothing where it does not. A move the workflow does not declare for the issue's
 type — a container whose label was set to Review by hand, say — is not handed to
@@ -134,10 +168,12 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  closed (or cascade reported)
   1  membership refusal / authorisation refusal / checkbox close-gate refusal /
+     a completed close held for a deferred build with no go-ahead on it /
      `--pr` names a PR that is not merged or does not relate to the issue /
      pr-merge mode without `--pr` on an open issue / completed mode on a Task
      in Review, or on one whose card's Status places it nowhere where the
-     board carries the state
+     board carries the state / cascade-eligibility mode on a container that
+     is not at In Progress, or whose card's Status places it nowhere
   2  usage error (issue or PR not found; mode contradicts state; `--pr` outside
      pr-merge mode or on a non-leaf; `--result` outside completed mode, or
      missing in it; completed mode on anything but a Task)
@@ -148,6 +184,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -160,15 +197,19 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import audit as _audit
 from _lib import (
+    axis_carriage,
     axis_labels,
     bootstrap_gate,
+    claim_closes,
     composed_move,
     containment,
     engine_said,
     instance_claims,
     issue_branch,
     issue_position,
+    pr_head,
     session_guard,
+    sync_switch,
 )
 from _lib import lifecycle_inference as infer
 
@@ -178,6 +219,7 @@ from _lib import lifecycle_inference as infer
 from _lib.checkbox_gate import refusal_message as _checkbox_refusal
 from _lib.checkbox_gate import unticked_boxes as _unticked_boxes
 from _lib.comment import post_audit_once
+from _lib.escaped_output import escaping
 from _lib.gh import gh_get_issue, gh_get_pr, gh_run, load_adopter_config
 from _lib.hooks import fire_hooks
 from _lib.labels import reconcile_state_labels_to_done
@@ -198,7 +240,9 @@ from _lib.move_journal import (
     PR_MERGE_CLOSE,
     PROCESS_ADDRESS,
     journal_move,
+    owes_board_close,
     pr_merge_close_reason,
+    read_journal,
     report_unrecorded,
 )
 from _lib.pr_validation import extract_closing_issues
@@ -214,6 +258,9 @@ DONE_STATE = "done"
 # since such a Task closes through its pull request's merge (DEC-006).
 REVIEW_STATE = "review"
 
+# The state DEC-006's table starts a container's cascade-eligibility close at.
+IN_PROGRESS_STATE = "in-progress"
+
 # The writer name in the idempotency key of the `--pr` close comment, so a
 # retry after a failed close does not post the reference twice (`_lib.audit`).
 PR_MERGE_CLOSE_WRITER = "close-issue-pr-merge"
@@ -223,6 +270,7 @@ PR_MERGE_CLOSE_WRITER = "close-issue-pr-merge"
 COMPLETED_CLOSE_WRITER = "close-issue-completed"
 
 
+@escaping
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -325,6 +373,7 @@ def main() -> int:
             "terminal to ask at, they are refused without --yes."
         ),
     )
+    claim_closes.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -386,6 +435,9 @@ def main() -> int:
     # label on close (the open/closed substrate carries terminal state). Loaded
     # once here and threaded into every reconcile call below (RF-1, #265).
     substrate_map = axis_labels.load_substrate_map(capability_root)
+    # Where the backbone is asked whether an artefact marks a deferred build the
+    # issue claims (DEC-087 point 5).
+    root = sync_switch.repo_root(capability_root)
 
     issue = _gh_get_issue(args.issue_number, config)
     if issue is None:
@@ -403,7 +455,7 @@ def main() -> int:
     # The move to done each path below records once it has closed the issue
     # (#1231), read before anything is written. Where the map binds the state to
     # the board, the open issue's card's Status says where it was (DEC-062 point
-    # 5), read here once.
+    # 5), and so does the card of an issue a merge closed (#2307), read here once.
     close_move = _CloseMove.read(
         args.issue_number,
         issue,
@@ -412,8 +464,8 @@ def main() -> int:
         workflow=workflow,
         substrate_map=substrate_map,
         actor=invoker.github_login,
-        status=issue_position.read_status(
-            args.issue_number, issue, config, substrate_map, workflow
+        status=_card_before_close(
+            args, issue, state, config=config, substrate_map=substrate_map, workflow=workflow
         ),
     )
 
@@ -423,7 +475,12 @@ def main() -> int:
     # release is the instance's write, and the close is not (DEC-059 point 6).
     try:
         clone = instance_claims.this_clone(
-            capability_root, invoker.github_login, config, dry_run=args.dry_run
+            capability_root,
+            invoker.github_login,
+            config,
+            dry_run=args.dry_run,
+            login_cause=invoker.unresolved_cause,
+            credential=instance_claims.credential_of(invoker),
         )
     except instance_claims.Unconfirmed as exc:
         print(
@@ -437,7 +494,7 @@ def main() -> int:
     print(f"  type:         {structural_type or '<unrecognised prefix>'}")
     print(f"  current state: {state}")
     print(f"  mode:         {args.mode}")
-    if clone is not None:
+    if clone is not None and not clone.quiet:
         print(f"  ownership:    {instance_claims.release_plan(clone)}")
 
     if args.mode == "wont-do":
@@ -503,6 +560,13 @@ def main() -> int:
             return 3
         close_move.record(f"wont-do close: {args.reason}")
         print(f"\n[ok] closed #{args.issue_number} (wont-do).")
+        # A close as not planned ends no duty to claim a deferred build: each point
+        # it leaves that no other open issue claims is said (DEC-087 point 5).
+        for line in claim_closes.left_unclaimed(
+            claim_closes.Closing(args.issue_number, body),
+            lambda: claim_closes.open_claimants(config),
+        ):
+            print(line)
 
     elif args.mode == "pr-merge" and args.pr is not None and state != "closed":
         # The work landed in a merged PR that did not name this issue, so
@@ -515,6 +579,7 @@ def main() -> int:
             config=config,
             substrate_map=substrate_map,
             close_move=close_move,
+            root=root,
         )
         if rc is not None:
             return rc
@@ -531,6 +596,7 @@ def main() -> int:
             config=config,
             substrate_map=substrate_map,
             close_move=close_move,
+            root=root,
         )
         if rc is not None:
             return rc
@@ -576,6 +642,9 @@ def main() -> int:
             # GitHub closed the issue and wrote no label: the move to done is
             # recorded here, from where the merge found it — unless its label
             # already says done (done-work's move-issue wrote it, or a re-run).
+            # Where the map binds the state to the board, the card read above
+            # says where the merge found it, and the journal whether the move
+            # is recorded already (`_card_before_close`).
             close_move.record(
                 pr_merge_close_reason(args.pr, closed_by_merge=True)
                 if args.pr is not None
@@ -603,6 +672,19 @@ def main() -> int:
         if state == "closed":
             print("\n[noop] issue already closed.")
             return 0
+
+        # DEC-006's table starts this close at In Progress, so a container that
+        # stands anywhere else, or whose card places it nowhere, is refused
+        # before anything is written (#3248).
+        rc = _refuse_container_start(
+            args.issue_number,
+            close_move,
+            config=config,
+            substrate_map=substrate_map,
+            workflow=workflow,
+        )
+        if rc is not None:
+            return rc
 
         # Eligibility half 1 — own checkboxes ticked (DEC-007, NOT skippable here).
         unticked = _unticked_boxes(body)
@@ -653,6 +735,12 @@ def main() -> int:
         if not fold.get("opened"):
             return _refuse_held(args.issue_number, fold, config)
 
+        # A container that claims a deferred build is held for the person unless an
+        # artefact marks it (DEC-087 point 5).
+        close = f"closing container #{args.issue_number} as completed"
+        builds = _builds_held(args, body, close=close, root=root, config=config)
+        if isinstance(builds, int):
+            return builds
         if args.dry_run:
             print(
                 "\n[dry-run] eligible (all children closed, checkboxes ticked); "
@@ -662,7 +750,7 @@ def main() -> int:
         held = _authorise(
             args.yes,
             close=f"closing container #{args.issue_number}",
-            prompt="Close cascade-eligible container? [y/N] ",
+            prompt=_prompt(args, builds, "Close cascade-eligible container? [y/N] "),
         )
         if held is not None:
             return held
@@ -673,6 +761,7 @@ def main() -> int:
             "Closed via `pkit project-management close-issue "
             "--mode=cascade-eligibility-close` "
             "(per [project-management:DEC-006-state-machine-and-cascade])."
+            f"{_went_ahead(builds)}"
         )
         if not _gh_comment(args.issue_number, comment_body, config):
             return 3
@@ -781,6 +870,7 @@ def _close_leaf_through_pr(
     config: dict,
     substrate_map: axis_labels.SubstrateMap | None,
     close_move: _CloseMove,
+    root: Path,
 ) -> int | None:
     """Close an open leaf as completed through merged PR ``args.pr``.
 
@@ -850,6 +940,16 @@ def _close_leaf_through_pr(
         return 1
 
     print(f"\ncompleted by: PR #{args.pr} (merged), {relation}")
+    # A leaf that claims a deferred build is held for the person unless an artefact
+    # marks it, asked at the merged head and at the default branch's tip, as a merge
+    # asks (DEC-087 point 5).
+    head, source = _merged_head(args.pr, issue_number, body, config)
+    close = f"closing #{issue_number} as completed through PR #{args.pr}"
+    builds = _builds_held(
+        args, body, close=close, root=root, config=config, head=head, source=source
+    )
+    if isinstance(builds, int):
+        return builds
     if args.dry_run:
         print(
             "\n[dry-run] would comment the reference, close "
@@ -857,15 +957,11 @@ def _close_leaf_through_pr(
             "written."
         )
         return 0
-    held = _authorise(
-        args.yes,
-        close=f"closing #{issue_number} as completed through PR #{args.pr}",
-        prompt="Proceed? [y/N] ",
-    )
+    held = _authorise(args.yes, close=close, prompt=_prompt(args, builds, "Proceed? [y/N] "))
     if held is not None:
         return held
 
-    key, comment_body = _pr_merge_close_comment(args.pr, relation)
+    key, comment_body = _pr_merge_close_comment(args.pr, relation, _went_ahead(builds))
     if not post_audit_once("issue", issue_number, key, comment_body, config, run=gh_run):
         return 3
     if not _gh_close_issue(issue_number, reason="completed", config=config):
@@ -907,9 +1003,10 @@ def _relation(pr: dict, issue_number: int) -> str | None:
     return " and ".join(found) or None
 
 
-def _pr_merge_close_comment(pr_number: int, relation: str) -> tuple[str, str]:
-    """The reference comment a `--pr` close posts, naming the relation found,
-    and its idempotency key.
+def _pr_merge_close_comment(pr_number: int, relation: str, note: str = "") -> tuple[str, str]:
+    """The reference comment a `--pr` close posts, naming the relation found and
+    ``note``, the go-ahead on each deferred build not shown built, and its
+    idempotency key.
 
     The key makes the comment retry-safe: a run that posted it and then failed
     to close finds it on the re-run and does not post it again.
@@ -919,7 +1016,8 @@ def _pr_merge_close_comment(pr_number: int, relation: str) -> tuple[str, str]:
         f"[pr-merge close] completed by merged PR #{pr_number}, {relation}.\n\n"
         "Closed via `pkit project-management close-issue --mode=pr-merge "
         f"--pr {pr_number}` "
-        "(per [project-management:DEC-006-state-machine-and-cascade]).\n"
+        "(per [project-management:DEC-006-state-machine-and-cascade])."
+        f"{note}\n"
         f"{key}"
     )
     return key, body
@@ -948,6 +1046,7 @@ def _close_completed(
     config: dict,
     substrate_map: axis_labels.SubstrateMap | None,
     close_move: _CloseMove,
+    root: Path,
 ) -> int | None:
     """Close a Task whose work was not a pull request as completed.
 
@@ -1016,6 +1115,12 @@ def _close_completed(
 
     result = str(args.result).strip()
     print(f"\nresult: {result}")
+    # A Task that claims a deferred build is held for the person unless an artefact
+    # marks it (DEC-087 point 5).
+    close = f"closing #{issue_number} as completed without a pull request"
+    builds = _builds_held(args, body, close=close, root=root, config=config)
+    if isinstance(builds, int):
+        return builds
     if args.dry_run:
         print(
             "\n[dry-run] would comment where the result lives, close "
@@ -1023,15 +1128,11 @@ def _close_completed(
             "ancestors level; nothing written."
         )
         return 0
-    held = _authorise(
-        args.yes,
-        close=f"closing #{issue_number} as completed without a pull request",
-        prompt="Proceed? [y/N] ",
-    )
+    held = _authorise(args.yes, close=close, prompt=_prompt(args, builds, "Proceed? [y/N] "))
     if held is not None:
         return held
 
-    key, comment_body = _completed_close_comment(result)
+    key, comment_body = _completed_close_comment(result, _went_ahead(builds))
     if not post_audit_once("issue", issue_number, key, comment_body, config, run=gh_run):
         return 3
     if not _gh_close_issue(issue_number, reason="completed", config=config):
@@ -1049,9 +1150,10 @@ def _close_completed(
     return None
 
 
-def _completed_close_comment(result: str) -> tuple[str, str]:
+def _completed_close_comment(result: str, note: str = "") -> tuple[str, str]:
     """The comment a completed close posts, naming where the work's result
-    lives, and its idempotency key.
+    lives and ``note``, the go-ahead on each deferred build not shown built, and
+    its idempotency key.
 
     The key makes the comment retry-safe: a run that posted it and then failed
     to close finds it on the re-run and does not post it again.
@@ -1061,10 +1163,96 @@ def _completed_close_comment(result: str) -> tuple[str, str]:
         f"[completed close] the work's result: {result}\n\n"
         "Closed as completed without a pull request via `pkit project-management "
         'close-issue --mode=completed --result "<where>"` '
-        "(per [project-management:DEC-006-state-machine-and-cascade]).\n"
+        "(per [project-management:DEC-006-state-machine-and-cascade])."
+        f"{note}\n"
         f"{key}"
     )
     return key, body
+
+
+# ---- the hold on a claimed deferred build (DEC-087 point 5) -----------
+
+
+def _builds_held(
+    args: argparse.Namespace,
+    body: str,
+    *,
+    close: str,
+    root: Path,
+    config: dict,
+    head: str | None = None,
+    source: pr_head.Source | None = None,
+) -> claim_closes.Hold | int:
+    """The points this completed close of a claiming issue is held for, each shown
+    to the person, or the exit code to stop with.
+
+    An issue that claims a deferred build closes as completed only where an
+    artefact marks the point, or on the person's go-ahead (`claim_closes`). A
+    point ``--close-unmarked`` names has it; at a terminal with no ``--yes``, the
+    question that follows asks for it. A ``--yes`` given, or a run off a
+    terminal, without the go-ahead on each point held was authorised before the
+    hold was shown, so it stops (exit 1), naming the run that goes ahead. A dry
+    run shows the hold and stops nothing. ``head`` and ``source`` are a merged
+    pull request's head and where it is fetched from, for a close through it."""
+    hold = claim_closes.find(
+        [claim_closes.Closing(args.issue_number, body)],
+        root=root,
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=head,
+        source=source,
+    )
+    if not hold.held:
+        return hold
+    print()
+    for line in hold.lines():
+        print(line)
+    uncovered = hold.uncovered(args.close_unmarked)
+    if uncovered.held and not args.dry_run and (args.yes or not sys.stdin.isatty()):
+        again = f"pkit pm close-issue {shlex.join(sys.argv[1:])}"
+        if not args.yes:
+            again += " --yes"
+        print("\n" + uncovered.refusal(close, again), file=sys.stderr)
+        return 1
+    return hold
+
+
+def _merged_head(
+    pr_number: int, issue_number: int, body: str, config: dict
+) -> tuple[str | None, pr_head.Source | None]:
+    """The head merged PR ``pr_number`` merged at, and where it is fetched from, by
+    the ref the base repository keeps for it, read only where the issue claims a
+    deferred build. None for both where it claims none, or the head cannot be
+    read: the hold then asks at the default branch's tip alone."""
+    if not claim_closes.claims([claim_closes.Closing(issue_number, body)]):
+        return None, None
+    pr = gh_get_pr(pr_number, config, fields="headRefOid,baseRefName")
+    head = str((pr or {}).get("headRefOid") or "")
+    if not head:
+        return None, None
+    base = str((pr or {}).get("baseRefName") or "")
+    return head, pr_head.Source(pr_head.base_remote(base), f"refs/pull/{pr_number}/head")
+
+
+def _prompt(args: argparse.Namespace, builds: claim_closes.Hold, asked: str) -> str:
+    """The question that authorises the close: ``asked``, or, where a deferred
+    build is held with no go-ahead given, one that asks for it."""
+    uncovered = builds.uncovered(args.close_unmarked)
+    if not uncovered.held:
+        return asked
+    return f"Close as completed, though nothing shows {', '.join(uncovered.points)} built? [y/N] "
+
+
+def _went_ahead(builds: claim_closes.Hold) -> str:
+    """What the close comment says of the go-ahead on each deferred build held, or
+    "" where none was."""
+    if not builds.held:
+        return ""
+    points = ", ".join(builds.points)
+    return (
+        f"\n\nClosed as completed though nothing shows {points} built, on the "
+        "person's go-ahead: the duty to claim it ends, and it stays owed a mark "
+        "(per [project-management:DEC-087-deferred-builds-claimed] point 5)."
+    )
 
 
 def _bring_ancestors_level(args: argparse.Namespace) -> None:
@@ -1095,7 +1283,124 @@ def _bring_ancestors_level(args: argparse.Namespace) -> None:
         )
 
 
+# ---- where a container's close starts (#3248) ------------------------
+
+
+def _refuse_container_start(
+    issue_number: int,
+    close_move: _CloseMove,
+    *,
+    config: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+    workflow: dict,
+) -> int | None:
+    """Refuse a container's cascade-eligibility close from anywhere but In
+    Progress, where DEC-006's table starts it: the exit code to stop with, or
+    None where the close goes on. Reads nothing: ``close_move`` holds where the
+    container stood, read before anything is written.
+
+    - **Behind, in Todo or Backlog.** The closure cascade makes a container
+      eligible to close wherever it stands, and only a move of its own brings
+      it level before it is closed, under that move's gates
+      ([project-management:DEC-075-cascade-unread-ancestor]): the refusal names
+      that move, and the won't-do close for work that was dropped.
+    - **At Review, or at Done while open.** A container never enters Review, and
+      reaches Done only through its close (DEC-006), so its state was set
+      outside the lifecycle, and is set right by hand.
+    - **Placed nowhere,** where the board holds the state: nothing is guessed
+      (DEC-051 point 6), as a completed close refuses such a Task.
+
+    Where the project keeps no position for the state, under a `derive`
+    binding or a state the map leaves out or marks unsupported, open is the
+    only position the container has, so nothing is checked."""
+    if axis_carriage.carriage("state", config, substrate_map) not in _POSITION_KEPT:
+        return None
+    unplaced = close_move.unplaced()
+    if unplaced is not None:
+        print(
+            "\n"
+            + issue_position.unplaced_refusal(
+                "close-issue", issue_number, unplaced, untouched="the container is still open"
+            ),
+            file=sys.stderr,
+        )
+        return 3 if unplaced.outcome == "unreadable" else 1
+    start = close_move.from_state
+    if start is None or start == IN_PROGRESS_STATE:
+        return None
+    name = infer.state_display_name(workflow, start)
+    opening = (
+        f"\n[refused] close-issue #{issue_number}: the container stands in {name}, and "
+        "DEC-006's table starts a container's close at In Progress."
+    )
+    if start in _BEHIND:
+        level = f"a move of its own, then close it: move-issue {issue_number} --to in-progress"
+        if start == "todo":
+            level = (
+                f"moves of its own, then close it: promote-issue {issue_number}, the "
+                f"scheduling the person authorises, then move-issue {issue_number} --to "
+                "in-progress"
+            )
+        lines = [
+            f"{opening} It stands behind the work under it. Nothing was changed (the "
+            "container is still open).",
+            f"          → Bring it level by {level}.",
+            "          → If its work was dropped, close it as won't do: "
+            f'close-issue {issue_number} --reason "<R>".',
+        ]
+    else:
+        lines = [
+            f"{opening} A container never enters Review, and reaches Done only through "
+            "its close (DEC-006), so its state was set outside the lifecycle. Nothing was "
+            "changed (the container is still open).",
+            "          → Set its state to In Progress by hand, on its label or, where the "
+            "board holds the state, its card's Status, then close it.",
+        ]
+    print("\n".join(lines), file=sys.stderr)
+    return 1
+
+
+#: Where the state is carried so that an open issue has a position in the
+#: lifecycle: the kit's own labels, the project's own labels, or the board.
+_POSITION_KEPT = ("kit-label", "adopter-label", "board")
+
+#: The states that stand behind In Progress, from which a container is brought
+#: level by a move of its own.
+_BEHIND = ("todo", "backlog")
+
+
 # ---- recording the close (#1231) ------------------------------------
+
+
+def _card_before_close(
+    args: argparse.Namespace,
+    issue: dict,
+    state: str,
+    *,
+    config: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+    workflow: dict,
+) -> infer.StatusRead | None:
+    """Where the issue's card's Status says it stood before this close, where the
+    map binds the state to the board; None elsewhere.
+
+    An open issue's card says where it is (DEC-062 point 5). A closed issue's
+    card says where its work stood until it is set to Done ([pkit:ADR-074] point
+    4), and is read only for the move a pr-merge close records of a close a
+    merge made (#2307), while the journal still owes that move
+    (`move_journal.owes_board_close`). `done-work` runs move-issue on its own
+    issue first, which records the close as it sets the card to Done, so that
+    close is not recorded twice. A dry run records nothing, and reads no closed
+    issue's card."""
+    if state != "closed":
+        return issue_position.read_status(args.issue_number, issue, config, substrate_map, workflow)
+    if args.mode != "pr-merge" or args.dry_run or not infer.state_is_board_carried(substrate_map):
+        return None
+    if not owes_board_close(read_journal(args.issue_number), DONE_STATE):
+        return None
+    return issue_position.read_status_before_close(
+        args.issue_number, issue, config, substrate_map, workflow
+    )
 
 
 @dataclass(frozen=True)
@@ -1108,14 +1413,15 @@ class _CloseMove:
     #: Where the issue was before the close (`state_before_close`), or None when
     #: nothing records it (a `derive`-bound state, an issue already closed with
     #: neither a state label nor a milestone, or a board-carried state whose card's
-    #: Status places the open issue nowhere).
+    #: Status places the issue nowhere, or whose card was not read).
     from_state: str | None
     #: Why the move is not recorded although it is one: the workflow declares
     #: no `from_state → done` for the issue's type. Empty when it does.
     undeclared: str
     actor: str | None
-    #: The open issue's card's Status, where the map binds the state to the board
-    #: (`issue_position.read_status`); None elsewhere, and for a closed issue.
+    #: The card's Status, where the map binds the state to the board
+    #: (`_card_before_close`): an open issue's, and a closed one's in a pr-merge
+    #: close the journal still owes; None elsewhere.
     status: infer.StatusRead | None = None
 
     @classmethod
@@ -1156,8 +1462,9 @@ class _CloseMove:
 
     def unplaced(self) -> infer.StatusRead | None:
         """The card's Status, where the board carries the state and that Status
-        places the open issue nowhere (DEC-051 point 6), so where it was is not
-        known; None otherwise."""
+        places the issue nowhere (DEC-051 point 6), so where it was is not known;
+        None otherwise. A closed issue's card at Done is one such: it says
+        nothing of where the work stood."""
         return self.status if self.status is not None and self.from_state is None else None
 
     def record(self, reason: str) -> None:

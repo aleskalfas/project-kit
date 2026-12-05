@@ -25,6 +25,13 @@ built: no seat is freed for its clone's silence.
 - **What a release frees.** A claim on an issue counts only while the clone that
   made it holds the claim's seat (DEC-059 point 9). So a release frees every
   claim of the seat's clone, with no write to those issues.
+- **Owner summaries.** Where the topology records where owner summaries live
+  (DEC-086 point 6), a release, by its clone or by force, then clears the
+  seat's summary from every open issue that carries it, found in the whole
+  listing of open issues, and names each one. The claims stop counting at the
+  release whether or not every clear lands. A clear that fails is listed in
+  this clone's runtime folder for its next command, and the seat's next take
+  clears what is left.
 - **Code that cannot read the topology in full** releases no seat by force,
   and exits 2 saying what it did not understand. A clone's release of its own
   seat goes on, since it takes nothing (DEC-061 point 9).
@@ -64,6 +71,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     bootstrap_gate,
     consent,
+    instance_claims,
     instance_identity,
     session_guard,
     state_issues,
@@ -73,6 +81,7 @@ from _lib.gh import load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
     check_membership,
+    format_unresolved,
     members_path,
     resolve_capability_root,
     resolve_invoker_identity,
@@ -138,26 +147,35 @@ def main() -> int:
             name=args.name,
             reason=args.reason or "",
             login=invoker.github_login,
+            login_cause=invoker.unresolved_cause,
             gh=gh,
             yes=args.yes,
             dry_run=args.dry_run,
         )
     return release_own(
-        capability_root, name=args.name, login=invoker.github_login, gh=gh, dry_run=args.dry_run
+        capability_root,
+        name=args.name,
+        login=invoker.github_login,
+        login_cause=invoker.unresolved_cause,
+        gh=gh,
+        dry_run=args.dry_run,
     )
 
 
 def _snapshot(
     capability_root: Path,
     login: str | None,
+    login_cause: str | None,
     gh: state_issues.Gh,
     run: Callable[..., Any],
     git: topology.Git | None,
     versions: Any,
 ) -> tuple[topology.Snapshot | None, int | None]:
-    """This run's snapshot, or the exit code that ends the run."""
+    """This run's snapshot, or the exit code that ends the run. ``login`` is
+    the account acting, and ``login_cause`` why it could not be resolved, where
+    it could not (#3162)."""
     if not login:
-        return None, _refuse("this clone's GitHub account could not be resolved.")
+        return None, _refuse(f"{format_unresolved(login_cause)}.")
     key = instance_identity.read_clone_key(capability_root)
     try:
         snap = topology.snapshot(
@@ -178,13 +196,16 @@ def release_own(
     name: str | None,
     login: str | None,
     gh: state_issues.Gh,
+    login_cause: str | None = None,
     dry_run: bool = False,
     run: Callable[..., Any] = subprocess.run,
     git: topology.Git | None = None,
     versions: Any = None,
 ) -> int:
-    """Release the seat this clone holds, ``name`` where given. Returns the exit code."""
-    snap, code = _snapshot(capability_root, login, gh, run, git, versions)
+    """Release the seat this clone holds, ``name`` where given. ``login_cause``
+    is why ``login`` could not be resolved, where it could not. Returns the exit
+    code."""
+    snap, code = _snapshot(capability_root, login, login_cause, gh, run, git, versions)
     if snap is None:
         return code if code is not None else 0
     if name is not None and snap.topology.seat(name) is None:
@@ -235,6 +256,8 @@ def release_own(
         ):
             _forget(capability_root, seat.name)
             print(f"[ok] released the seat {seat.name}, on #{seat.state_issue}. {FREES}")
+            if released.outcome == state_issues.RELEASED:
+                instance_claims.clear_at(snap, seat.name, capability_root, take=False)
             continue
         print(
             f"[error] the seat {seat.name} could not be released on #{seat.state_issue}: "
@@ -254,6 +277,7 @@ def release_by_force(
     reason: str,
     login: str | None,
     gh: state_issues.Gh,
+    login_cause: str | None = None,
     yes: bool = False,
     dry_run: bool = False,
     run: Callable[..., Any] = subprocess.run,
@@ -261,13 +285,14 @@ def release_by_force(
     versions: Any = None,
 ) -> int:
     """Release the seat ``name`` by force, with ``reason``, from the organizer
-    seat's clone or on a person's authorisation. Returns the exit code."""
+    seat's clone or on a person's authorisation. ``login_cause`` is why
+    ``login`` could not be resolved, where it could not. Returns the exit code."""
     if not reason.strip():
         return _refuse(
             "a release by force carries its reason, which the seat's state issue logs: "
             '--reason "<why>".'
         )
-    snap, code = _snapshot(capability_root, login, gh, run, git, versions)
+    snap, code = _snapshot(capability_root, login, login_cause, gh, run, git, versions)
     if snap is None:
         return code if code is not None else 0
     # A release by force uses the authority the topology grants, so code that
@@ -327,6 +352,7 @@ def release_by_force(
             f"[ok] released the seat {name} by force, on #{target.state_issue}, from {who}. "
             f"The reason is on the state issue. {FREES}"
         )
+        instance_claims.clear_at(snap, name, capability_root, take=False)
         return 0
     if released.outcome == state_issues.NOTHING:
         print(f"[ok] the seat {name} was free when the release landed, so nothing was released.")

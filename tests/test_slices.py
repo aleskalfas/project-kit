@@ -12,7 +12,9 @@
   left, once. A share with no test makes pytest exit 5. Each slice reports its cut
   and what it ran.
 - **The table** is written from the times the slices of a run in CI kept, by a
-  command that reads the run through `gh`. Here `gh` is a fake.
+  command that reads the run through `gh`, and that says how far apart the run's
+  runners were, by the tests it shares with other runs that kept their times, or
+  that it cannot tell. Here `gh` is a fake.
 """
 
 from __future__ import annotations
@@ -357,9 +359,12 @@ def test_the_table_is_written_from_every_slice_of_the_newest_run_that_kept_them(
     gh.kept[80]["test-times-1-of-2"] = gh.kept[80].pop("test-times-1-of-1")
     out = tmp_path / "times.json"
 
-    address, tests = slices.write_table(gh, REPOSITORY, None, out)
+    written = slices.write_table(gh, REPOSITORY, None, out)
 
-    assert (address, tests) == (f"https://github.com/{REPOSITORY}/actions/runs/{RUN}", 2)
+    assert (written.address, written.tests) == (
+        f"https://github.com/{REPOSITORY}/actions/runs/{RUN}",
+        2,
+    )
     document = _read(out)
     assert document["tests"] == {
         "tests/test_a.py": {"test_x": 2.5},
@@ -421,3 +426,71 @@ def test_the_command_says_what_it_wrote_or_why_not(
     assert "1 tests" in capsys.readouterr().out
     assert slices.main(["table", "--repository", REPOSITORY, "--run", "5"], Gh({})) == 1
     assert "did not keep" in capsys.readouterr().err
+
+
+FAST = {"tests/test_a.py::test_x": 1.0, "tests/test_a.py::test_y": 1.0}
+SLOW = {"tests/test_b.py::test_z": 1.0, "tests/test_b.py::test_w": 1.0}
+
+
+@pytest.mark.parametrize(
+    ("ran", "apart"),
+    [
+        (
+            _kept(
+                {"tests/test_a.py::test_x": 1.0},
+                {"tests/test_a.py::test_y": 1.0, **SLOW},
+            ),
+            "about 0% apart",
+        ),
+        (
+            _kept(
+                {"tests/test_a.py::test_x": 1.5},
+                {"tests/test_a.py::test_y": 1.0, **SLOW},
+            ),
+            "about 50% apart",
+        ),
+    ],
+    ids=["an-uneven-cut-on-equal-runners", "an-uneven-cut-on-runners-apart"],
+)
+def test_the_command_says_how_far_apart_the_run_s_runners_were_by_the_tests_other_runs_ran(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    ran: dict[str, Any],
+    apart: str,
+) -> None:
+    monkeypatch.setattr(slices, "TABLE", tmp_path / "times.json")
+    gh = Gh({RUN: ran, 76: _kept(FAST, SLOW), 75: _kept({**FAST, **SLOW})}, runs=(RUN, 76, 75))
+
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], gh) == 0
+    said = capsys.readouterr().out
+    assert f"runners were {apart}" in said
+    assert "in 2 other runs" in said
+
+
+def test_the_command_compares_with_at_most_ten_other_runs_and_passes_over_those_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(slices, "TABLE", tmp_path / "times.json")
+    others = range(1, 13)
+    kept = {other: _kept(FAST, SLOW) for other in others}
+    kept[1] = _kept(FAST, FAST)  # a test in two slices: no one cut
+    gh = Gh({RUN: _kept(FAST, SLOW), **kept}, runs=(RUN, *others))
+
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], gh) == 0
+    assert "about 0% apart" in capsys.readouterr().out
+    downloaded = {int(asked[2]) for asked in gh.asked if asked[0] == "run"}
+    assert downloaded == {RUN, *range(1, 12)}
+
+
+def test_the_command_says_when_it_cannot_tell_how_far_apart_the_runners_were(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(slices, "TABLE", tmp_path / "times.json")
+    alone = Gh({RUN: _kept(FAST, SLOW)})
+    unshared = Gh({RUN: _kept(FAST, SLOW), 76: _kept(FAST)}, runs=(RUN, 76))
+
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], alone) == 0
+    assert "could not tell how far apart" in capsys.readouterr().out
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], unshared) == 0
+    assert "a slice shares no test with the 1 other run that" in capsys.readouterr().out

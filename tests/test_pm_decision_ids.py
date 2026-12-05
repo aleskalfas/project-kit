@@ -104,6 +104,8 @@ def _document(*answers: tuple[str, bool]) -> dict[str, Any]:
                 "resolved": resolved,
                 "paths": [f"somewhere/{record}.md"] if resolved else [],
                 "problem": None if resolved else f"no record matches {record!r}",
+                "path": None,
+                "received": False,
             }
             for record, resolved in answers
         ],
@@ -258,12 +260,25 @@ def test_no_document_it_understands_is_not_checked(
     assert why in reading.why
 
 
-def test_an_entry_it_cannot_read_is_left_unanswered(dc: ModuleType) -> None:
-    document = {
-        "schema_version": 1,
-        "lookups": [{"id": "COR-001", "resolved": True}, {"id": "COR-064"}, "junk"],
-    }
-    assert dc.reading_of(document) == dc.Answered({"COR-001": True})
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"id": "COR-064", "received": False},
+        "junk",
+        {"id": "COR-064", "resolved": None, "received": False},
+        {"id": "COR-064", "resolved": True},
+        {"id": "COR-064", "resolved": True, "received": None},
+    ],
+)
+def test_an_entry_it_cannot_read_leaves_every_id_not_checked(dc: ModuleType, entry: Any) -> None:
+    """An entry without `resolved` or `received`, or not an object, says nothing of
+    whether a record holds its id, or whether the project receives it, and the reading
+    never takes it for an answer (ADR-097 point 3)."""
+    read = {"id": "COR-001", "resolved": True, "received": False}
+    document = {"schema_version": 1, "lookups": [read, entry]}
+    reading = dc.reading_of(document)
+    assert isinstance(reading, dc.NotChecked)
+    assert "pm cannot read" in reading.why
 
 
 # --- the rule ------------------------------------------------------------------------
@@ -425,6 +440,9 @@ def verbs(
         monkeypatch.setattr(module.bootstrap_gate, "enforce", _allow)
     monkeypatch.setattr(ei.session_guard, "enforce", _allow)
     monkeypatch.setattr(ci.session_guard, "enforce", _allow)
+    # An edit's waits read the issue's links from GitHub; these tests are of the ids a
+    # body cites, and `test_pm_wait_filing` has the edit's waits.
+    monkeypatch.setattr(ei, "_waits_findings", lambda *_a, **_k: [])
     root = ["--capability-root", str(capability_root)]
 
     def run(module: ModuleType, argv: list[str]) -> tuple[int, str]:

@@ -460,16 +460,19 @@ def read_selection(cwd: Path, argv: Sequence[str] = PAGES_COMMAND) -> Selection:
 
 
 def selection_of(document: object, shown: str = " ".join(PAGES_COMMAND)) -> Selection:
-    """The selection a pages document holds. Raises CannotRun on another shape."""
-    if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_VERSION:
+    """The selection a pages document holds. Raises CannotRun on another shape: a key the
+    run reads that is missing, null or of another type is one it cannot tell the run
+    from, never a default such as no setup step (ADR-097 point 3)."""
+    version = document.get("schema_version") if isinstance(document, dict) else None
+    if not isinstance(document, dict) or type(version) is not int or version != SCHEMA_VERSION:
         raise CannotRun(f"`{shown}` answered no document of schema_version {SCHEMA_VERSION}")
     try:
         root = document["root"]
         pages = document["pages"]
-        setup = document.get("setup", [])
-        path = document.get("path", [])
-        environment = document.get("environment", {})
-        placeholders = document.get("placeholders", {})
+        setup = document["setup"]
+        path = document["path"]
+        environment = document["environment"]
+        placeholders = document["placeholders"]
         if not (
             isinstance(root, str)
             and _strings(pages)
@@ -602,23 +605,26 @@ def listing(root: Path) -> Listing:
     size, modification and change times and inode, a folder's mode. The git directory
     is left out with what it holds. A folder holding a `.git` of its own, another
     repository, is listed but not what it holds, so a new one is seen. A linked
-    worktree's `.git` file is listed."""
+    worktree's `.git` file is listed.
+
+    It runs after every command, over every path of the repository, so it works in
+    plain strings: a `Path` for each path took most of its time."""
     found: Listing = {}
-    for folder, folders, files in os.walk(root):
-        here = Path(folder)
+    top = os.fspath(root)
+    start = len(top) + 1
+    for folder, folders, files in os.walk(top):
         listed = [name for name in folders if name != GIT_DIR]
-        folders[:] = [name for name in listed if not (here / name / GIT_DIR).exists()]
+        folders[:] = [name for name in listed if not os.path.exists(f"{folder}/{name}/{GIT_DIR}")]
         for name in (*listed, *files):
-            path = here / name
-            relative = path.relative_to(root).as_posix()
+            path = f"{folder}/{name}"
             try:
-                status = path.lstat()
+                status = os.lstat(path)
             except FileNotFoundError:
                 continue
             if stat.S_ISDIR(status.st_mode):
-                found[relative] = (status.st_mode,)
+                found[path[start:]] = (status.st_mode,)
             else:
-                found[relative] = (
+                found[path[start:]] = (
                     status.st_mode,
                     status.st_size,
                     status.st_mtime_ns,

@@ -30,7 +30,9 @@ This module:
   keys through the shared renderer; the container inside each rule — the
   rule-set file is claimed before the container rule, so this pass and not
   the friction pass applies it; the join between data and prose; ids;
-  origins; successors; inheritance (points 3, 5 and 7); the scope, which a
+  origins, where an ADR an origin cites, while which folder holds the ADRs cannot
+  be told, is said to be unchecked, never missing (ADR-110 point 1); successors;
+  inheritance (points 3, 5 and 7); the scope, which a
   method rule set never takes (point 2), and each type it names that no owner
   declares — a type finding artefact discovery raises and names this pass to
   report (COR-056 point 2; ADR-057 point 2). Whether a pinned
@@ -86,7 +88,7 @@ from project_kit import backbone_schemas as bs
 from project_kit import capabilities as caps
 from project_kit import document_parts, validators
 from project_kit import friction_discovery as fd
-from project_kit.decisions import resolve_adr_records_dir
+from project_kit.decisions import AdrFolderUntold, adr_records_dir_or_none
 from project_kit.working_tree import FilesystemTree
 
 if TYPE_CHECKING:
@@ -857,6 +859,7 @@ class RuleSetFindingKind(Enum):
     MISSING_ORIGIN = "missing-origin"  # an accepted rule without an origin
     INCOMPLETE_ORIGIN = "incomplete-origin"  # neither a complete quote nor a decision
     MISSING_DECISION = "missing-decision"  # the cited record does not exist
+    UNTOLD_DECISION = "untold-decision"  # a cited ADR, where their folder cannot be told
     DECISION_NOT_ACCEPTED = "decision-not-accepted"  # an accepted rule citing an unaccepted record
     UNRESOLVED_SOURCE_KIND = "unresolved-kind"  # a source of a kind nothing resolves
     MISSING_SOURCE = "missing-source"  # the cited source's resolver names no file for it
@@ -1363,7 +1366,18 @@ def _decision_findings(
     record = origin.get("decision")
     if not isinstance(record, str) or _DECISION_ID_RE.fullmatch(record) is None:
         return  # absent, or malformed: the shape pass reports it
-    found, status = catalogue.decision(record)
+    try:
+        found, status = catalogue.decision(record)
+    except AdrFolderUntold as untold:
+        yield _error(
+            rule.location,
+            "/origin/decision",
+            RuleSetFindingKind.UNTOLD_DECISION,
+            f"cites decision record {record}, which cannot be checked: which folder holds the "
+            f"ADR records cannot be told, so whether {record} exists and is accepted is not "
+            f"known: {untold.why} (ADR-110 point 1).",
+        )
+        return
     if found is None:
         yield _error(
             rule.location,
@@ -1963,7 +1977,9 @@ class _Catalogue:
         )
 
     def decision(self, record: str) -> tuple[Path | None, str | None]:
-        """(the record's file, its status) for a cited decision id, or (None, None)."""
+        """(the record's file, its status) for a cited decision id, or (None, None).
+        Raises `AdrFolderUntold` for an ADR where which folder holds them cannot be told,
+        and keeps no answer for it."""
         if record not in self._decisions:
             path = _decision_file(self.target_root, record)
             status = _front_matter_status(path) if path is not None else None
@@ -2899,7 +2915,8 @@ def rule_id_collisions(discovery: RuleSetDiscovery) -> tuple[RuleIdCollision, ..
 
 
 def _decision_file(target_root: Path, record: str) -> Path | None:
-    """The file of a cited decision: `COR-`, `PRJ-`, `ADR-NNN`, or `<capability>:DEC-NNN`."""
+    """The file of a cited decision: `COR-`, `PRJ-`, `ADR-NNN`, or `<capability>:DEC-NNN`.
+    Raises `AdrFolderUntold` for an ADR where which folder holds them cannot be told."""
     match = _DECISION_ID_RE.fullmatch(record)
     if match is None:
         return None
@@ -2918,14 +2935,13 @@ def _decision_file(target_root: Path, record: str) -> Path | None:
 
 
 def _record_folder(target_root: Path, family: str) -> Path | None:
+    """The folder of a record family: the overlay's for an ADR, `None` where the project
+    names none. Raises `AdrFolderUntold` where which folder it names cannot be told."""
     if family == "COR":
         return target_root / ".pkit" / "decisions" / "core"
     if family == "PRJ":
         return target_root / ".pkit" / "decisions" / "project"
-    try:  # ADR: the overlay-resolved folder, when the project has one
-        return resolve_adr_records_dir(target_root)
-    except click.ClickException:
-        return None
+    return adr_records_dir_or_none(target_root)
 
 
 def _front_matter_status(path: Path) -> str | None:

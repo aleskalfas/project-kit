@@ -97,6 +97,12 @@ What is checked, each against the record's words:
   of the three kinds, never itself; one in force names none withdrawn. The
   rule is the model's (`Analysis.unfit`, `Analysis.unfit_requirement`), for
   the stamp of a requirement to read as well.
+- **A requirement's fingerprint** (DEC-006 point 6), whatever any rule's status,
+  a withdrawn requirement included: its `obligation` is the fingerprint of its
+  statement, its measure and where it holds, under the version of the form it
+  names. One missing, one that is no fingerprint and one that no longer matches
+  its texts fail, naming `pkit analysis obligation`, and so does one whose
+  version or hash this release does not read (`_lib/obligation.py`).
 - **A requirement's anchors match its fields** (DEC-002 point 6): its
   artefact anchors within the analysis — those that are the id of one of its
   kinds — are exactly its `actors` and its `refines`. A cycle through
@@ -337,6 +343,7 @@ from _lib import (
     evidence,
     links,
     markdown,
+    obligation,
     overview,
     project_structure,
     render,
@@ -345,6 +352,7 @@ from _lib import (
     structure,
     views,
 )
+from _lib import document_keys as keys
 from _lib.findings import ERROR, REPORT, WARNING, Finding, Outcome, at
 from _lib.model import (
     ACTOR,
@@ -459,6 +467,7 @@ def check(root: Path, *, preview: bool = False) -> Outcome:
     outcome.findings += _named_otherwise(analysis)
     outcome.findings += _references(analysis, listing)
     outcome.findings += _requirement_references(analysis, listing)
+    outcome.findings += obligation.findings(root, analysis)
     outcome.findings += _listed_requirements(analysis)
     outcome.findings += _built_on(root, analysis, listing)
     outcome.findings += _lists_apart(analysis)
@@ -2199,19 +2208,33 @@ def _revalidated_on(
     Implications). It is never read from a file. `None` without one. Two live
     revalidations made apart each count. Raises Unreadable where the backbone
     cannot explain the artefact, or gives no `answers`."""
-    document = explain(root, artefact.location)
+    return last_revalidated(explain(root, artefact.location))
+
+
+def last_revalidated(document: Mapping[str, Any]) -> str | None:
+    """The latest day of the live revalidations an explanation, `pkit friction explain
+    --json`, gives in `answers`, as `_revalidated_on` reads it: `None` without one, and
+    for an artefact with no block, whose `answers` is null. Raises Unreadable for a key
+    it reads that is missing, null where the CLI reference prints no null, or of another
+    type (ADR-097 point 3)."""
     if "answers" not in document:
         raise Unreadable(
             "`pkit friction explain --json` gives no `answers`: the installed backbone "
             "predates them — upgrade it (`pkit upgrade`)"
         )
-    answers = document.get("answers")
-    revalidations = answers.get("revalidations") if isinstance(answers, Mapping) else None
-    days = [
-        at[:10]
-        for entry in (revalidations if isinstance(revalidations, list) else [])
-        if isinstance(entry, Mapping) and isinstance(at := entry.get("at"), str) and len(at) >= 10
-    ]
+    try:
+        answers = keys.mapping_or_null(document, "answers", "")
+        if answers is None:
+            return None
+        days = [
+            at[:10]
+            for where, entry in keys.objects(answers, "revalidations", "answers")
+            if (at := keys.text_or_null(entry, "at", where)) is not None and len(at) >= 10
+        ]
+    except keys.Untold as exc:
+        raise Unreadable(
+            f"`pkit friction explain --json` answered a document this capability cannot read: {exc}"
+        ) from exc
     return max(days, default=None)
 
 

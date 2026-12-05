@@ -6,12 +6,10 @@ other gates (see [CONTRIBUTING.md](../CONTRIBUTING.md) "Running checks").
 ## Running the suite
 
 **While you build, run the tests of what you changed.** The full suite — some
-20 800 tests — is the pre-push hook's and CI's to run, not a builder's (the
+21 300 tests — is the pre-push hook's and CI's to run, not a builder's (the
 project's rules, `.pkit/rules/project.md`): run the test modules for the files
-you changed, `uv run pytest -q tests/test_<module>.py ...`, and the fast gates,
-`uv run pkit validate`, `uv run pkit friction check`,
-`uv run pkit migrations check-diff`, `uv run pkit decisions check-diff` and
-`uv run pkit release check`.
+you changed, `uv run pytest -q tests/test_<module>.py ...`, and the fast gates
+[CONTRIBUTING.md](../CONTRIBUTING.md), "Running checks", lists.
 
 **CI skips the suite where only answers changed.** On a pull request whose only
 changes since its most recent full run, which passed, are answers, CI runs the
@@ -40,15 +38,18 @@ suite in one process. The two passes by hand:
 A plain `uv run pytest -q` still runs everything in one process, the `serial`
 tests included.
 
-**CI splits a full run across three machines** (ADR-078). The hook runs the
-aggregator whole, on one machine. CI runs it as three parts side by side, each
+**CI splits a full run across four machines** (ADR-078). The hook runs the
+aggregator whole, on one machine. CI runs it as four parts side by side, each
 a job of its own, which the aggregator defines:
 
 - **two slices,** `./scripts/check.sh --shard 1/2` and `--shard 2/2`. Each runs
   its share of the parallel pass, in parallel workers, and nothing else;
-- **the remainder,** `./scripts/check.sh --rest`: every other line of the
-  aggregator, with the tests marked `serial` in the test step's place. No other
-  worker shares its machine, as the mark asks.
+- **the quick checks,** `./scripts/check.sh --quick`: every line of the
+  aggregator but the test step and the console fences. They end within a few
+  minutes;
+- **the remainder,** `./scripts/check.sh --rest`: the console fences, with the
+  tests marked `serial` in the test step's place. No other worker shares its
+  machine, as the mark asks.
 
 **How the suite is cut.** A slice reads the tests left after the `serial` mark's
 filter, in the order pytest collects them. It cuts them into runs of
@@ -63,6 +64,11 @@ in.
 - **The same cut in every slice.** It reads only the tests and the table, both
   fixed by the commit, so a slice run again by hand runs the same tests, with the
   same tests around them. A failing slice's summary says how.
+- **The same tests on every machine.** A folder lists its files in an order its
+  machine sets, and two of CI's runners list them differently. So a test
+  parametrized over a folder's files sorts them first.
+  `tests/test_collection_order.py` collects the suite with every listing sorted
+  and with every listing reversed, and fails where the two differ (#2668).
 - **What a slice reports.** It ends by printing its report: a digest of the tests
   collected, in order, with the table and the count of slices, how many tests it
   collected, and how many its share held. `checks` fails unless the slices report
@@ -84,6 +90,20 @@ never a contributor's machine.
   run, `test-times-<i>-of-<N>`. `--run <id>` names another run. Review it like any
   change. No run writes the table, so a pull request's run cannot change what
   later runs read.
+- **Which run:** each slice's times come from that slice's own runner, and one
+  runner can take half as long again as another. So a run whose runners differ
+  bakes that difference into the cut, and the slices of later runs end further
+  apart. The command says how far apart the run's runners were. It compares each
+  slice's tests with the same tests in up to ten other full runs on `main` that
+  kept their times: a slice's pace is the time its tests took over the median time
+  each took in those runs, and the runners are as far apart as the slowest pace
+  passes the fastest. A slice's summed time cannot tell it, since the table the run
+  was cut by may have given the slices unequal shares (#3690). Over a tenth apart,
+  run `git restore tests/test_times.json` and name another run. Where the command
+  cannot tell, as when no other run kept its times, restore the table too, and
+  refresh it from a run the command can tell for once there is one. By
+  #2677's estimate, tables from runs 3%, 15% and 39% apart leave the slices 27, 69
+  and 172 s apart on equal runners.
 
 **The parallel pass ends by printing its 30 slowest tests** (`--durations=30`),
 in every run: in a local run's output, and in the log of each slice's step in
@@ -140,16 +160,19 @@ what an adopter template's build starts, nor what a test of the runner asks of
 `run_command` itself.
 
 **The guard holds every module but those in its baseline**,
-`tests/process_guard_baseline.txt`, the modules no slice of #2313 has converted
-yet. A slice takes its modules out, and no module is ever added. So a new module
-is held from its first test.
+`tests/process_guard_baseline.txt`: the modules left as they are when #2313
+closed, under the reason each stays (#2329). A change that marks or converts a
+module's starts takes it out, and no module is ever added. So a new module is held
+from its first test.
 
 **What a converted test calls** lives in `tests/in_process.py`:
 
 - `load(capability, *names)` loads a capability's scripts, such as `validate.py`,
   and its `_lib` modules in the test's own process. Each capability's `_lib` is
   kept apart in `sys.modules`. While a call loads, no `_lib` folder is on the
-  import path and no `_lib` module imported by path is in `sys.modules`.
+  import path and no `_lib` module imported by path is in `sys.modules`. Given
+  `lib=`, a `_lib` package the test already imported, it loads the scripts into
+  that package instead, so they run with what the test patched there.
   `run_main(script, *args, cwd=...)` runs a script's `main` as its process ran.
 - `route_pkit(monkeypatch, backbone)` answers every `pkit` call of a capability
   with the backbone's CLI in the test's own process. Each capability makes its
@@ -168,7 +191,8 @@ is held from its first test.
 - `start_in_process(monkeypatch)` starts in the test's own process each command
   the backbone's runner starts for a component, such as a validator. The
   runner's one lookup still resolves the command, so a broken registration still
-  fails.
+  fails. Given `lib=`, it loads each script of that `_lib`'s capability into it.
+  `tests/pm_lifecycle_world.py` starts project-management's predicates so.
 
 **A test leaves the import path as it found it.** A fixture that puts a folder on
 `sys.path` takes it off after its tests, through `monkeypatch.syspath_prepend` or
@@ -180,69 +204,42 @@ eleven of `friction_answers`' tests start a real `pkit` on one of CI's workers
 **The spot-check** is `uv run python scripts/spot_check.py BUGS --base REF TEST...`.
 It plants each bug the JSON file BUGS lists, one at a time, and runs the tests as
 REF holds them and as they are now. It exits 1 when the new tests miss a bug the
-old tests caught. The bugs of #2315 are in `tests/spot_checks/`.
+old tests caught. Where a change converted a helper module the old tests share,
+`--old-helper FILE` puts it at its version at REF for the old run alone. The bugs
+of #2315 are in `tests/spot_checks/`.
 
-**The slowest modules**, by the time their tests take together, setup
-included, in one parallel pass (`uv run pytest -q -n 4 -m "not serial"
---junitxml=...`, 2026-10-01, on a 12-core Mac other runs were sharing; the pass
-summed 1 879 s of test time and took 529 s on the clock):
+**The slowest modules**, by the time their tests take together, setup included,
+measured again once #2313's slices had merged (#2329). CI's seconds are the median
+of three full runs on `main` on 30 October, from the times each slice keeps
+(`test-times-<i>-of-2`). A slice's runner has four workers. In those runs the
+parallel pass summed 3 600 to 4 900 s of test time. The local seconds are one run
+of the aggregator's two passes, `-n auto`, on 31 October, on a 12-core Mac other
+builders were sharing. That run summed 31 250 s of test time and took 53 minutes
+on the clock.
 
-| Module | Tests | Seconds | Per test | Slowest test |
-|---|---:|---:|---:|---:|
-| `test_software_analysis.py` | 45 | 233 | 5.2 | 20.7 |
-| `test_software_analysis_numbers.py` | 15 | 116 | 7.7 | 21.8 |
-| `test_software_analysis_check.py` | 27 | 98 | 3.6 | 21.1 |
-| `test_software_analysis_resolver.py` | 53 | 89 | 1.7 | 18.7 |
-| `test_friction_check.py` | 76 | 63 | 0.8 | 1.8 |
-| `test_default_branch.py` | 66 | 53 | 0.8 | 27.9 |
+| Module | Tests | CI, s | Per test | Slowest test | Locally, s |
+|---|---:|---:|---:|---:|---:|
+| `test_software_analysis_check.py` | 61 | 164 | 2.7 | 16.4 | 823 |
+| `test_software_analysis_overview.py` | 18 | 141 | 7.8 | 19.9 | 1 067 |
+| `test_living_docs_new.py` | 56 | 121 | 2.2 | 34.8 | 486 |
+| `test_software_analysis.py` | 51 | 117 | 2.3 | 8.1 | 1 432 |
+| `test_living_docs_spaces.py` | 180 | 117 | 0.6 | 7.7 | 340 |
+| `test_friction_repository.py` | 162 | 109 | 0.7 | 1.4 | 2 376 |
+| `test_self_host_documentation.py` | 41 | 100 | 2.4 | 42.1 | 121 |
+| `test_friction_check.py` | 148 | 87 | 0.6 | 1.5 | 1 613 |
 
-`test_living_docs_spaces.py` has left the table. #2315 converted it, and its 180
-tests took 23 s on the clock in a pass of their own, `-n 4`, against 127 s before
-(2026-10-29).
-
-`test_process_cascade_engine.py` has left it too. #2323 converted it, with eight
-other modules of the process engine and project-management's closure fold. Their
-288 tests took 43 s on the clock in a pass of their own, `-n 3`, against 207 s
-before (2026-10-29).
-
-`test_friction_check.py`'s row predates #2320, which commits the install of the
-friction modules once per session (`committed_adopter`). Its 148 tests and the
-164 of four other friction modules took 359 s on the clock, against 564 s before.
-Both passes ran only these modules, `-n 3`, on 2026-10-29, on a Mac other builders
-were sharing. Each of its tests still runs the change check, which reads git for its
-base.
-
-The whole-repository check's, the report's and the derived links' four modules lay
-their history on that committed install too (#2328). Their 261 tests took
-1 324 s on the clock, against 1 833 s before, in passes of their own, `-n 3`, on
-2026-10-29. What is left is git: the simplest of these tests starts some 25 git
-processes to commit its history and check it. On a Mac other builders were sharing,
-each took a third of a second.
-
-`test_software_analysis_check.py` is converted (#2319): its 61 tests took 58 s on
-the clock in a pass of their own, `-n 3`, against 102 s before (2026-10-29).
-What is left is mostly the backbone's own reading of the analysis, which each
-stamp and each check asks for.
-
-The numbering, renumbering and requirement modules are converted too (#2324),
-`test_software_analysis_numbers.py` among them. Their 214 tests took 1 549 s on
-the clock, `-n 3`, against 1 923 s before, on a machine other runs shared
-(2026-10-29). What is left is mostly `git`: one test spent 43 s of its 53 s
-waiting on 182 `git` processes.
-
-`test_software_analysis.py` and `test_software_analysis_resolver.py` are
-converted too (#2325), with ten other modules, and still rank among the slowest.
-Run back to back, `-n 3`, on 2026-10-29, the twelve modules' 452 tests took 179 s
-on the clock, against 262 s before. Before, 79 of those tests started a process
-of `pkit` or a script, and now 6 do, each marked with why. What is left is the
-stamps' and the checks' own reading of git.
+**What is left is mostly `git`.** #2313's slices took most starts of `pkit` and of
+the capability scripts out of the slow tests, and measured each area on #2313. A
+friction or analysis test still commits and reads its history through tens of
+`git` processes. On a Mac other builders share, each takes a third of a second or
+more. So these modules take five to over twenty times as long there as in CI.
 
 A software-analysis test stamps, links and writes the overview in its own
 process, through `tests/analysis_repo.py` (#2319). A script a test runs through
-`run_script`, such as the number check, still runs as a process until its
-module's slice of #2313 converts it. What its tests share is built once ("Built
-once, copied for each test", below). A test that stays slow says why in a comment
-above it.
+`run_script`, such as the number check, runs as a process, and the test carries
+the `process` mark with why. What its tests share is built once ("Built once,
+copied for each test", below). A test that stays slow says why in a comment above
+it.
 
 ## Type checking
 
@@ -310,6 +307,23 @@ fixture, `outside_any_run`, clears `PKIT_COMMAND_DEADLINE`,
 runner runs behaves as one started from a terminal. A test that needs a run
 inside a run starts one for real, through `run_command` (the lifecycle README,
 "A run inside a run").
+
+Every test runs where GitHub names no account: an autouse fixture,
+`no_account_from_github`, puts first on PATH a `gh` that answers `gh api user`
+and `gh api users/<login>` with none, and hands every other call to the real
+`gh`. It also clears `PM_INVOKER_LOGIN`, and forgets every module's answers, as
+a new process holds none. project-management reads the account the credential
+acts as from the backbone's reading, `pkit account read`, and compares accounts
+through `pkit account compare` ([pkit:ADR-094]). Each test answers those calls
+in its own process, with the backbone's own code, wherever a capability's
+`_lib.backbone` is imported (`in_process.answer_accounts_everywhere`, set up at
+the session's start): the reading asks the `gh` first on PATH, so no test reads
+the account the developer's `gh` is signed in as. A test that sets
+`PM_INVOKER_LOGIN` names the person the agent works for, never the acting
+account (project-management DEC-076). A test that needs GitHub to answer asks
+`service_answers(login, type)`. A fake `gh` of a test's own that answers the
+reading's request, `gh api user --jq` with the login, type and id, answers them
+tab-separated, such as `octocat\tUser\t1`.
 
 ### Built once, copied for each test
 
@@ -423,3 +437,11 @@ message naming this section, and no test reaches the developer's signing agent. 
 test that sets `GIT_CONFIG_GLOBAL` itself, or runs git with an environment of its
 own, is outside the guard; turn signing off in its repositories all the same.
 `tests/test_adopter_repo.py` pins the guard and the helpers.
+
+## Fixtures bound to a schema
+
+**The visual-communication fixtures are the first bound YAML under `tests/`**
+(#2428). A file under `tests/fixtures/visual-communication/` that names a schema
+in `pkit_schema` is checked by project-kit's own `pkit validate`, as any bound
+file of the repository is. So never commit one its schema refuses. A test of a
+refusal builds the refused file in `tmp_path`.

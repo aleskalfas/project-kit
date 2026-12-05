@@ -11,7 +11,7 @@ consumers:
 
 This storyboard covers the **autonomous batch-planning flow** the `project-manager` agent runs when a user supplies fuzzy intent + reference material and wants the work sliced into issues filed correctly. The flow is one variation of the agent's PM-direction mode per [project-management:DEC-029-project-manager-agent-shape]; the user does not name it explicitly, the agent infers it from the request shape.
 
-Scenarios 12 and 13 walk one round of each loop a seat's role runs, a planner's and a worker's, through the pm skill's `work-loop` sub-procedure ([project-management:DEC-059-topology-of-seats] point 8). There the seat's role sets the direction, in place of inference from the request. Scenario 14 walks a worker's later round: a pull request that conflicts with the default branch, a fix round, and a pull request that a released seat left in Review.
+Scenarios 12 and 13 walk one round of each loop a seat's role runs, a planner's and a worker's, through the pm skill's `work-loop` sub-procedure ([project-management:DEC-059-topology-of-seats] point 8). There the seat's role sets the direction, in place of inference from the request. Scenario 14 walks a worker's later round: a pull request that conflicts with the default branch, a fix round, and a pull request that a released seat left in Review. Scenario 15 walks a plan whose Tasks share a file, planned as one Task ([project-management:DEC-066-fold-tasks-that-share-a-file]).
 
 The flow operates on:
 
@@ -183,7 +183,7 @@ Batch planning reads the use-case point and it holds entries, every filler that 
 ### Preconditions
 
 - The request has been recognised as batch planning, and the intent and reference material are clear (otherwise Scenario 2 comes first).
-- `pkit connections resolve pkit::work-tracking:use-cases --json` gives `outcome: resolved`, no filler whose `state` is `inert`, and a `value` with entries.
+- `pkit connections resolve pkit::work-tracking:use-cases --json` gives `outcome: resolved`, its `fillers` listed with each one's `state` `taken` or `passed over`, and a `value` with entries.
 - An active use case describes every behaviour the intent involves, and the plan leaves out none the intent touches (otherwise Scenario 6).
 
 ### Walkthrough
@@ -246,11 +246,11 @@ The walk finds a gap of either kind: a use case the intent touches that no plann
 
 ### Trigger
 
-The point resolved, and a filler that was meant to answer did not: the document's `outcome` is `resolved`, and one of its fillers has `state: inert`.
+The point resolved, and a filler that was meant to answer may not have: the document's `outcome` is `resolved`, and one of its fillers has a `state` other than `taken` and `passed over` — `inert`, or a state the procedure does not know — or the document has no `fillers`.
 
 ### Preconditions
 
-- More than one filler is declared for the point — the project's own filler file beside a capability's, say — and one gave no answer while another answered.
+- Here a filler is `inert`: more than one filler is declared for the point — the project's own filler file beside a capability's, say — and one gave no answer while another answered.
 
 ### Walkthrough
 
@@ -261,7 +261,7 @@ The point resolved, and a filler that was meant to answer did not: the document'
 ### Behind the scenes
 
 - Walk the entries the point holds, as in Scenario 5.
-- The plan says the set may be incomplete, and names the filler that did not answer, with its `reason`.
+- The plan says the set may be incomplete, and why: it names each filler that did not answer, or is in a state the procedure does not know, with its `reason`, or says that the document has no `fillers`.
 - Behaviour no held use case describes is a *possible* gap: what the missing filler would have supplied is unknown, not absent.
 - An empty `value` in this state is not an empty set, and never leads to Scenario 9's prerequisite Task.
 - On filing, `edit-issue` names a cited id the held set lacks as not checked, never as unknown. That notice is about the check, not against the body: pass it on to the user and go on.
@@ -296,7 +296,7 @@ The point is defined and filled, and its resolution gave no set: an `outcome` ot
 
 ### Trigger
 
-The point resolved in full and holds nothing: `outcome: resolved`, no inert filler, an empty `value`.
+The point resolved in full and holds nothing: `outcome: resolved`, its `fillers` listed with each one's `state` `taken` or `passed over`, and an empty `value`.
 
 ### Preconditions
 
@@ -519,7 +519,7 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 >
 > **project-manager:** *Listing the seats…* *Taking up seat 2, `worker-a`…* *Reading my pull requests in Review…* PR #330 conflicts with `main`, and on PR #332 the code reviewer asks for changes. I'll mend both before I take a Task.
 >
-> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, and it's pushed. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
+> **project-manager:** *Merging `main` into #320's branch…* I resolved one conflict in the report module, the checks pass, it's pushed, and I asked for its review again. *Fixing PR #332's blocking finding…* Fixed and pushed, and I answered its advisory finding in the body. Both wait for your landing again.
 >
 > **project-manager:** *Taking the next ready Task…* No Task is ready for this clone, so I'm ending the loop and keeping the seat.
 >
@@ -531,7 +531,46 @@ A new session starts in the clone of Scenario 13, which holds seat 2, `worker-a`
 
 - `pkit pm seats` marks seat 2 as this clone's, so `pkit pm take-seat`, with no name, takes it up. Its `role:` line reads `worker`.
 - The clone's Task branches are `feat/320-export-csv` and `feat/322-csv-headers`, and `pkit pm show-issue` reads both Tasks in Review. `pkit pm show-pr feat/320-export-csv` reads `mergeable: CONFLICTING`. `pkit pm show-pr feat/322-csv-headers` reads a `CHANGES_REQUESTED` that is not marked stale.
-- The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
+- The conflict comes first. `git fetch origin`, then `git merge origin/main` on #320's branch, the conflict resolved, the checks run, and `git push` once `pkit pm seats` still marks the seat, then `pkit pm review-work 320` again, the command last run for it, so its review goes on without the person. Never a rebase or a force-push, since either rewrites the head the reviewers judged. The resolved conflict is an edit, so the person's landing reviews the new head, and they authorise it afresh.
 - The fix round follows. `pkit pm show-pr feat/322-csv-headers --field review` gives the findings, and only the `[block]` one is fixed, on #322's branch. `pkit pm edit-pr 332 --body-file <file>` answers the `[advisory]` one in the body.
 - `pkit pm next-task --yes` exits 5. It never offers #325, which is in Review, outside the pool (DEC-059 point 7). A released seat's pull request in Review is the person's to land or hand over, so the worker waits for the person to tell it.
 - The person hands #325 over. `git fetch origin`, then `git checkout -B feat/325-csv-footer origin/feat/325-csv-footer`. From the next round on, step 1 of the loop reads PR #340 with the clone's own. `handoff-issue` does not move a claim between clones yet, so #325 keeps no owner.
+
+## Scenario 15: Tasks that share a file planned as one
+
+### Trigger
+
+User invokes `project-manager` to plan work whose Tasks would change the same file.
+
+### Preconditions
+
+- The use-case point is off, as in Scenario 1, and the project declares no topology.
+- An accepted record and the merged CSV writer settle every choice the work's Tasks would share, so the plan slices at once.
+- The handoff note names four pieces of work under Feature #400 "CSV export", in Milestone 3, which is open, at Medium priority. Quoting fields that hold a comma, a header row and a footer with totals each change the writing loop already in the CSV writer, `export/csv_writer.py`. The help text for the export command changes only `cli/help.py`.
+- #410 "Export writes dates in ISO form" is under #400, in Backlog under Milestone 3, at Medium priority. It has no branch. Its implementation notes name the CSV writer's writing loop as what it changes.
+
+### Walkthrough
+
+> **User:** Plan the CSV export work from the handoff note.
+>
+> **project-manager:** *Reading the handoff note…* *Naming the shared choices…* The export record and the merged writer settle each one, so I'll slice at once. Three of the four pieces change the CSV writer, and so does #410, which has not started. *Invoking critic on the proposed slicing…* Show me the full plan?
+>
+> **User:** Yes.
+>
+> **project-manager:** *Renders the slicing table.* #410 takes the quoting and the header row, retitled to name all three: one review can read them, and one build can finish them. The footer would not fit, so T1 holds it, after #410, and T2, the help text, goes at once. Approve, revise, or cancel?
+>
+> **User:** Approve.
+>
+> **project-manager:** Edited #410's body to hold the quoting and the header row, with a criterion each, and retitled it. Filed #415 (T1, after #410) and #416 (T2), both in Backlog under Milestone 3. Four changes to the writer became two.
+
+### Behind the scenes
+
+- Batch planning names the shared choices first. Each is settled, so the plan slices at once ([project-management:DEC-060-foundation-before-slices] point 1).
+- The quoting, the header row and the footer each change what is already in `export/csv_writer.py`, and so does #410. So the four share a file ([project-management:DEC-066-fold-tasks-that-share-a-file] point 1). The help text names only `cli/help.py`, and shares a file with none.
+- Built one at a time, the four would be four changes in a row, each paying the per-change cost. They are of one parent, #400, in Milestone 3 at Medium priority, so the plan folds them (DEC-066 point 2).
+- #410 is in Backlog with no branch, so it has not started, and takes the work (DEC-066 point 4). Its classification, Milestone and state are what the plan would give the work, so the gate shows no difference. The work depends on nothing, so #410 gains no dependency. Had it started, its body would stay, and the work would be a Task after it.
+- The footer would take #410 past what one review can read, so it is a Task of its own, T1. Its `## Dependencies` names #410, and says they share the CSV writer (DEC-066 point 3).
+- The plan counts four issues before the fold, so DEC-029's threshold calls the critic (DEC-066 point 2).
+- The gate shows the fold with the estimate: what #410 takes, its new title, and T1's place after it. The person may split the fold. No `gh` mutation happens before the approval.
+- On approval, `pkit pm detect-state 410` reads #410 still in Backlog, and `git ls-remote --heads origin "*/410-*"` finds no branch. `pkit pm edit-issue 410 --body-file <file> --title "<title>" --yes` writes its new body and title, with a criterion for each piece it takes. Had it started since the gate, nothing would be written to it, and the agent would ask the user where the work goes.
+- `create-issue` files T1 and T2, and `pkit pm promote-issue <N> --milestone 3 --reason "<the user's approval of the plan>"` schedules each.

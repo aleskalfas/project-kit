@@ -96,6 +96,7 @@ from project_kit.document_parts import split_front_matter
 from project_kit.friction_check import REVISIT_OUTCOMES, anchors_of
 from project_kit.friction_discovery import (
     FRICTION_KEY,
+    MARKS_KEY,
     REVISITED_KEY,
     RULES_KEY,
     UNANCHORED_BECAUSE_KEY,
@@ -129,7 +130,14 @@ UNCHANGED = "unchanged"
 
 # Where each key goes among its siblings: the schema's order, per parent.
 _KEY_ORDER: dict[str, tuple[str, ...]] = {
-    FRICTION_KEY: ("anchors", UNANCHORED_BECAUSE_KEY, REVALIDATED, REVISITED_KEY, LAST_CHECK),
+    FRICTION_KEY: (
+        "anchors",
+        MARKS_KEY,
+        UNANCHORED_BECAUSE_KEY,
+        REVALIDATED,
+        REVISITED_KEY,
+        LAST_CHECK,
+    ),
     REVALIDATED: (AT, OUTCOME, BECAUSE, DEFERRED),
 }
 
@@ -296,8 +304,8 @@ def _friction_block(artefact: Artefact) -> Mapping[str, Any]:
     if not artefact.has_friction_block:
         raise FrictionWriteError(
             f"{artefact.location} carries no `{FRICTION_KEY}` block in its `{bs.CONTAINER_KEY}` "
-            f'container: declare its anchors there first (the schemas README, "The friction '
-            f'block"). Nothing was written.'
+            f"container: declare its anchors there first (the schemas reference, page "
+            f'backbone-files.md, "The friction block"). Nothing was written.'
         )
     if not isinstance(artefact.friction, Mapping):
         raise FrictionWriteError(

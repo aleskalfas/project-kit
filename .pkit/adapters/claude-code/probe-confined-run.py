@@ -85,7 +85,7 @@ LIMIT_SECONDS = 900
 def load_runner(adapter: Path) -> ModuleType:
     """The runner's functions, from its copy in the scratch repository, so the
     resolution it applies is that repository's."""
-    spec = importlib.util.spec_from_file_location("pkit_probe_run_agent", adapter / RUNNER)
+    spec = importlib.util.spec_from_file_location("pkit_probe_run_agent", adapter / RUNNER)  # noqa: TID251  # the probe loads the runner's copy in its scratch repository
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {adapter / RUNNER}")
     module = importlib.util.module_from_spec(spec)

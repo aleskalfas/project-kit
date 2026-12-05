@@ -10,7 +10,12 @@ pkit:
         - src/project_kit/pull_request_landing.py
         - src/project_kit/friction_check.py
         - src/project_kit/session_guard.py
-      record: [COR-009, COR-039, COR-050, COR-055, ADR-061]
+      record:
+        - COR-009
+        - COR-039
+        - COR-050
+        - COR-055
+        - ADR-061
       artefact: [ACT-developer]
 ---
 

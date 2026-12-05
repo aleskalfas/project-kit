@@ -751,13 +751,15 @@ def test_an_ancestor_the_engine_cannot_place_is_not_written_and_ends_the_walk(
     assert world.promote(task) == 0
 
     err = capsys.readouterr().err
-    # The engine's cause, and what its classifier said, under the ancestor (#1244).
+    # The engine's cause, and what its classifier said, under the ancestor (#1244):
+    # the predicate code's words, then the script's own line.
     assert (
         f"  #{outer}: not moved: the engine cannot tell where it is, so the walk stops here\n"
         "    couldn't evaluate detection predicate 'detect-state': it exited 2\n"
         "      the predicate said:\n"
         f"        could not read issue #{outer}: `gh issue view` exited 1\n"
         "        HTTP 502: Bad Gateway\n"
+        f"        detect-state: could not read issue #{outer} (gh failure)\n"
         f"  #{epic}: not reached\n"
     ) in err
     assert world.moves(inner) == [("todo", "backlog", "promote-issue")]
@@ -1335,7 +1337,7 @@ def test_the_line_done_work_prints_when_the_move_to_done_fails_finishes_the_casc
         config={},
     )
 
-    assert run.exit_code == 3
+    assert (run.kind, run.exit_code) == (dw.FOLLOW_UP_OWED, dw.EXIT_MERGED_MOVE_OWED)
     assert world.labels(task) == ["type:task", "state:done"]  # close-issue wrote it
     assert world.moves(feature) == world.moves(epic) == []
     line = f"re-run `move-issue {task} --to done` to complete the lifecycle transition"

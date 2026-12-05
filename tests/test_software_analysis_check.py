@@ -42,6 +42,7 @@ from tests.analysis_repo import (
     JOURNEYS,
     MAIN,
     NEW,
+    OBLIGATION,
     OVERVIEW_FILE,
     OVERVIEW_SCRIPT,
     QUALITY,
@@ -49,10 +50,10 @@ from tests.analysis_repo import (
     SETTINGS,
     USE_CASES,
     VALIDATE,
-    accepting_san,
     actor_at,
     field_hint,
     fill,
+    fingerprint,
     front,
     installed,
     load_lib,
@@ -255,11 +256,13 @@ def test_a_stamped_artefact_is_reported_once_and_passes_filled_as_its_hints_show
     for its body's hints, by the placeholder check, and once for each field still holding
     its hint: never again for a part its hint leaves empty or missing (#2088). Written
     over with its example, each hint holds its part's form, so every kind the stamp
-    writes passes filled as its hints show. The overview the stamp kept is then stale, and
-    the check names the one command that writes it anew."""
+    writes passes filled as its hints show. Each requirement's fingerprint and the overview
+    the stamp kept are then stale, and the check names the command that writes each anew."""
     project.write(
-        {SETTINGS: "pkit_schema: software-analysis:config\nschema_version: 1\n"}
-        | accepting_san(project)
+        {
+            SETTINGS: "pkit_schema: software-analysis:config\nschema_version: 1\n",
+            ANALYSIS_SET: ANALYSIS_SET_TEXT,
+        }
     )
     project.commit("bind the format rule, and keep the overview")
     stamped(project, "actor", "tester", "--path", "src/run.py")
@@ -282,6 +285,12 @@ def test_a_stamped_artefact_is_reported_once_and_passes_filled_as_its_hints_show
     for path in sorted(analysis.rglob("*.md")):
         text = path.read_text(encoding="utf-8")
         path.write_text(HINT.sub(r"\g<example>", text), encoding="utf-8")
+    *fingerprints, stale = errors(check(project))
+    assert len(fingerprints) == 3  # each requirement's, its texts written over its hints
+    assert all(location.endswith(":/obligation") for location, _message in fingerprints)
+    assert all("Run `pkit analysis obligation`" in message for _at, message in fingerprints)
+    written = run_in_process(project, OBLIGATION)
+    assert written.returncode == 0, written.stderr
     (stale,) = errors(check(project))
     assert stale[0] == OVERVIEW_FILE
     assert stale[1].startswith("it is stale: what it draws changed since it was written")
@@ -397,14 +406,14 @@ def test_a_backbone_without_anchors_in_its_document_is_unreadable(seeded: Adopte
     assert document["summary"] == ["the analysis could not be read; nothing checked."]
     ((location, message),) = errors(document)
     assert location == "."
-    assert message.startswith("the places could not be read: `pkit friction artefacts` gave ")
-    assert message.endswith(
-        "without the `anchors` key this capability reads each artefact's anchors from: the "
-        "installed backbone predates it — upgrade it (`pkit upgrade`)"
+    assert message.startswith(
+        "the places could not be read: `pkit friction artefacts --json` answered a document "
+        "this capability cannot read: `artefacts["
     )
+    assert message.endswith("].anchors` is missing")
     refused = run_in_process(seeded, NEW, "use-case", "more", "--actor", "ACT-tester", pkit=older)
     assert refused.returncode == 1
-    assert "without the `anchors` key" in refused.stderr
+    assert ".anchors` is missing" in refused.stderr
 
 
 def test_a_placeholder_is_a_text_the_templates_shipped_never_a_shape(
@@ -916,7 +925,8 @@ EARLIER_SET_TEXT = ANALYSIS_SET_TEXT.replace(
 
 def _requirement(shown: str, last: str, **fields: str | None) -> str:
     """A requirement filled as its kind's structure asks, its front matter's `fields`
-    changed, and one set to `None` left out."""
+    changed, one set to `None` left out, and its `obligation` the fingerprint of its texts
+    (DEC-006 point 6)."""
     front: dict[str, str | None] = {
         "id": "REQ-004",
         "title": "Show a run's result quickly",
@@ -926,6 +936,7 @@ def _requirement(shown: str, last: str, **fields: str | None) -> str:
         "applies-to": "Every run of a suite.",
         **fields,
     }
+    front["obligation"] = fingerprint({k: v for k, v in front.items() if v is not None})
     written = "".join(f"{k}: {json.dumps(v)}\n" for k, v in front.items() if v is not None)
     return (
         f"---\n{written}pkit:\n  friction:\n    anchors:\n      path: [src/run.py]\n---\n\n"
@@ -945,7 +956,7 @@ def test_a_requirement_is_held_to_its_kind_s_schema_and_where_the_rule_binds_its
     the kinds selects none of them, so it holds no requirement to its structure."""
     place, shown, last = REQUIREMENT_KINDS[kind]
     rel = f"{place}/REQ-004-quick-result.md"
-    project.write({**accepting_san(project), rel: _requirement(shown, last)})
+    project.write({ANALYSIS_SET: ANALYSIS_SET_TEXT, rel: _requirement(shown, last)})
     document = check(project)
     assert errors(document) == []
     noun = kind.replace("-", " ")
@@ -1027,7 +1038,7 @@ def test_a_requirement_s_id_file_name_and_heading_agree(
     """A requirement's id is `REQ-NNN`, its file's name carries it, and its heading shows
     its id, its kind and its title (DEC-002 point 2, #1693). The heading is the heading
     check's whatever the format rule binds, so the structure never reports it twice."""
-    project.write({**accepting_san(project), QUICK: requirement()})
+    project.write({ANALYSIS_SET: ANALYSIS_SET_TEXT, QUICK: requirement()})
     assert errors(check(project)) == []
     title = "Show a run's result quickly"
     wanted = f"`# REQ-004 · Quality · {title}`"
@@ -1331,7 +1342,8 @@ def test_the_files_outside_the_kinds_are_read_from_the_location_s_unplaced_files
     the location's path read in its normal form, and says it has no answer when the
     backbone's reading gives none for the location (#1724)."""
     (model,) = load_lib("model")
-    document: dict[str, Any] = {"schema_version": 1}
+    document: dict[str, Any] = {"schema_version": 1, "places": [], "files": [], "artefacts": []}
+    document |= {"held": [], "held_files": []}
     if unplaced is not None:
         document["unplaced"] = unplaced
     assert model.analysis_of(document).outside_kinds == read

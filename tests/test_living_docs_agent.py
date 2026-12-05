@@ -79,7 +79,8 @@ NEVER_HOLDS = (
 #: cannot ask, so it runs no writer.
 ASKING_TOOL = "AskUserQuestion"
 
-README = REPO / ".pkit" / "capabilities" / "living-docs" / "README.md"
+#: The capability's reference page on its agent, beside its README (ADR-069 point 3).
+AGENT_PAGE = REPO / ".pkit" / "capabilities" / "living-docs" / "agent.md"
 
 #: The storyboard's scenarios (COR-016), each with its four parts.
 SCENARIOS = (
@@ -158,8 +159,8 @@ def test_storyboard_hands_over_no_consent_and_runs_no_writer(storyboard):
     assert [c for c in handed if handed_over.CONSENT.search(c)] == []
 
 
-def test_readme_says_the_answer_is_a_person_s_decision():
-    text = README.read_text(encoding="utf-8")
+def test_the_reference_says_the_answer_is_a_person_s_decision():
+    text = AGENT_PAGE.read_text(encoding="utf-8")
     assert "the answer a page carries is yours to give" not in text
     assert "the answer a page carries is a person's decision (COR-050 point 3)" in text
     assert 'who may run a writer is in the agents README, "Friction writers"' in text
@@ -500,16 +501,10 @@ def test_storyboard_frames_and_sets_the_tone(storyboard):
 # --- the deployed copy ---------------------------------------------------------
 
 
-def _deploy_marker() -> str:
-    """The marker the deploy stamps as line 2, read from the script rather than restated."""
-    script = (ADAPTER / "deploy-agents.sh").read_text(encoding="utf-8")
-    match = re.search(r'^MARKER="(.+)"$', script, flags=re.MULTILINE)
-    assert match, "deploy-agents.sh no longer declares MARKER"
-    return match.group(1)
-
-
 def test_deployed_copy_matches_the_source():
-    """What the deploy would write from the source today is what is committed."""
+    """What the deploy would write from the source today is what is committed: the
+    resolver's text, with the mark the deploy has it write for the capability's
+    definition (ADR-087 point 4)."""
     completed = subprocess.run(
         [
             sys.executable,
@@ -517,15 +512,16 @@ def test_deployed_copy_matches_the_source():
             str(AGENT),
             "living-docs",
             str(OVERLAY),
+            "--mark",
+            "capability:living-docs",
         ],
+        cwd=REPO,
         capture_output=True,
         text=True,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    first, rest = completed.stdout.split("\n", 1)
-    expected = f"{first}\n{_deploy_marker()}\n{rest}"
-    assert DEPLOYED.read_text(encoding="utf-8") == expected, (
+    assert DEPLOYED.read_text(encoding="utf-8") == completed.stdout, (
         "stale deployed copy: run `bash .pkit/adapters/claude-code/deploy-agents.sh`"
     )
 

@@ -47,7 +47,7 @@ from typing import Any
 import click
 import pytest
 
-from project_kit import cli, pull_request_landing, session_guard
+from project_kit import cli, pull_request_landing, release, session_guard
 from tests import hosting_fake as fake
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -698,6 +698,10 @@ _PROTECTED_KEPT = (
 _IN_USE_KEPT = (
     "kept, as ruled for #1255: deleting the branch would close #501, which uses it as its head; "
     "nothing but the readings is asked, and the local branch stays with it"
+)
+_TWO_OPEN_STOP = (
+    "two open pull requests on one branch's name stop the run before anything merges, naming "
+    "both, since one may be a fork's (project-management DEC-067 point 1)"
 )
 _BASE_UNCHECKED = (
     "accident: the branch #503 is based on is deleted, whatever the service then does to #503; "
@@ -2034,14 +2038,7 @@ SCENARIOS: tuple[Scenario, ...] = (
                 deletion="kept open-pull-request",
                 note=f"{_IN_USE_KEPT}; {_PLANNED}",
             ),
-            LAND_WORK: merged(
-                "0 merge: merged",
-                "read×2 merge read branch based-on",
-                remote="none",
-                local="kept",
-                deletion="kept open-pull-request",
-                note=_IN_USE_KEPT,
-            ),
+            LAND_WORK: stopped("2 head: stopped", note=_TWO_OPEN_STOP),
         },
     ),
     Scenario(
@@ -2518,7 +2515,7 @@ class _Allowed:
 
 #: The invoker, in the shape `resolve_invoker_identity` returns: an identity
 #: with a login and an email, which done-work's clash guard reads the login of.
-_INVOKER = SimpleNamespace(github_login="octocat", email=None)
+_INVOKER = SimpleNamespace(github_login="octocat", email=None, unresolved_cause=None)
 
 
 def _stub_gates(monkeypatch: pytest.MonkeyPatch, module: ModuleType, cap: Path) -> None:
@@ -2667,6 +2664,10 @@ def land(
 
     elif caller == RELEASE:
         monkeypatch.setattr(cli, "_target_kit", lambda: clone.root / ".pkit")
+        # The fake release PR lands what its release step wrote onto the
+        # commit its plan read: the predicate reads git and the remote, which
+        # `tests/test_release_landing.py` runs on real repositories (#3101).
+        monkeypatch.setattr(release, "release_pr_problem", lambda pr, repo_root: None)
 
         def once() -> str:
             return _release(["release", "merge", str(PR), *argv])
@@ -2677,11 +2678,27 @@ def land(
         _stub_gates(monkeypatch, lw.done_work, cap)
         _stub_done_work(monkeypatch, lw.done_work, run)
         _the_change_wrote_no_answers(monkeypatch, lw.friction_answers)
+        # A fork's head is fetched from the base's remote, which the backbone
+        # resolves (#2637): `origin`, the remote the fake host stands for.
+        monkeypatch.setattr(lw.pr_head, "base_remote", lambda base: "origin")
         # Nor does it alter an accepted decision record (#2161).
         accepted = lw.accepted_records
         monkeypatch.setattr(accepted, "derive", lambda head, base: accepted.Derivation())
-        # The stub's change writes no answer and changes no grant list.
-        monkeypatch.setattr(lw, "_grants_between", lambda *args: ())
+        # The project holds no seats, so no build's records are read (DEC-067 point 1).
+        monkeypatch.setattr(lw.head_programs.topology, "read", lambda *args, **kwargs: None)
+        # The stub's change writes no answer, changes no grant list, and leaves the
+        # sync's switch off (DEC-072 point 3).
+        monkeypatch.setattr(lw.fixers, "change_between", lambda *args: ())
+        monkeypatch.setattr(lw, "_switch_hold", lambda *args: lw.sync_switch.NOT_HELD)
+        # Nothing fills the point for checks at the landing, so the step runs none
+        # (project-management DEC-089).
+        nothing = lw.landing_checks.Point(resolved=True)
+        monkeypatch.setattr(lw.landing_checks, "read_point", lambda *args, **kwargs: nothing)
+        # The project never declares that its pull requests run no checks, so the run
+        # waits for them (project-management DEC-093 point 2).
+        held = lw.pull_request_checks.waits_key
+        undeclared = held.Key(held.ON, "`pull_request_checks` is absent in a scenario")
+        monkeypatch.setattr(lw.pull_request_checks, "read_key", lambda root: undeclared)
         monkeypatch.setattr(lw, "_sleep", clock.sleep)
         monkeypatch.setattr(lw, "_monotonic", clock)
 
@@ -2718,21 +2735,27 @@ def land(
 
 
 def _the_change_wrote_no_answers(monkeypatch: pytest.MonkeyPatch, answers: ModuleType) -> None:
-    """land-work's step that lists the answers (`documents this change affects:`),
+    """land-work's step that reads the answers (`documents this change affects:`),
     answered as for a change that wrote none: the landings these rows walk are the
     ones a change with no answers takes, which the step leaves as they were
-    (project-management DEC-055). The merge as it would land passes the change check
+    (project-management DEC-065). The merge as it would land passes the change check
     too: the head holds the base its own check read (DEC-055 point 6)."""
 
-    def derive(head: str, base: str | None) -> Any:
+    def derive(
+        head: str, base: str | None, *, source: Any = None, from_checkout: bool = True
+    ) -> Any:
         document = {"schema_version": 1, "base": {"commit": "", "outdated": False}}
         return answers.Derivation(head, document={**document, "answers": [], "unreadable": []})
 
-    def merged(head: str, base: str, *, checked: Any = None) -> Any:
+    def merged(head: str, base: str, *, checked: Any = None, from_checkout: bool = True) -> Any:
         return answers.Merged(head, merge=head, document={"failed": False, "findings": []})
+
+    def checked(head: str, base: str, *, source: Any = None, from_checkout: bool = True) -> Any:
+        return derive(head, base)
 
     monkeypatch.setattr(answers, "derive", derive)
     monkeypatch.setattr(answers, "merged", merged)
+    monkeypatch.setattr(answers, "checked", checked)
 
 
 def _release(args: list[str]) -> str:
@@ -2883,6 +2906,8 @@ def test_a_branch_kept_gone_or_refused_never_fails_the_landing(row: str) -> None
     """However the deletion ends, every caller's run ends as it does when the
     branch is deleted, with every step after the merge run."""
     for caller in CALLERS:
+        if (row, caller) == ("branch-used-by-another-open-pr", LAND_WORK):
+            continue  # Two open pull requests on a branch's name stop it first (DEC-067).
         cell, deleted = _BY_ID[row].expected(caller), _BY_ID["remote-tip-equals"].expected(caller)
         assert isinstance(cell, Cell) and isinstance(deleted, Cell)
         assert (cell.outcome, cell.after) == (deleted.outcome, True), (row, caller)

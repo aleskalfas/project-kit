@@ -21,6 +21,7 @@ hyphens dropped, each space a hyphen, and a repeat numbered.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ from click.testing import CliRunner
 
 from project_kit import document_parts, refs
 from project_kit.cli import main
+from tests.agent_definitions_support import stage_picker
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -271,11 +273,11 @@ def test_the_top_line_is_the_first_paragraph_of_the_body(body: str, line: str | 
 def test_a_point_of_a_record_this_repository_overturns_in_part_says_so() -> None:
     """In this repository, project-management DEC-059 overturns DEC-035 point 1 for a
     project with a topology, while the point stands as it stood: its lookup carries
-    DEC-035's top line, which names DEC-059."""
+    DEC-035's top line, which names DEC-059 first."""
     found = refs.lookup_citations(REPO, ["project-management:DEC-035#1", "COR-001"])
     line = found[0].partial_supersession
     assert line is not None
-    assert line.startswith("**Partially superseded by [DEC-059](DEC-059-topology-of-seats.md).**")
+    assert line.startswith("**Partially superseded by [DEC-059](DEC-059-topology-of-seats.md)")
     assert found[1].partial_supersession is None
 
 
@@ -451,6 +453,8 @@ def test_refs_validate_warns_of_an_agent_citing_a_point_and_passes(records: Path
     """An agent's body is read the same way: a warning at `<file>:<line>`, exit 0."""
     agents = records / ".pkit" / "agents" / "core"
     agents.mkdir(parents=True)
+    shutil.copy2(REPO / ".pkit" / "agents" / "tool_access.py", agents.parent / "tool_access.py")
+    stage_picker(records / ".pkit")
     (agents / "reader.md").write_text(
         "---\nname: reader\ndescription: t\nreads:\n  records: [COR-900]\n---\n"
         "# Reader\n\nPer COR-900 point 1, and COR-900 point 7.\n",

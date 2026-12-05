@@ -29,6 +29,7 @@ from project_kit import friction_validate as fv
 from project_kit import rule_sets as rs
 from project_kit.cli import main
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.adr_folders import FOLDER, NAMES_NONE, OVERLAY, UNTOLD, leave_untold
 from tests.anchor_kind_capabilities import HANGING, RESOLVING, register_kinds
 from tests.shipped_rule_sets import (
     own,
@@ -529,6 +530,58 @@ def test_a_capability_decision_resolves_through_its_capability(
     write_set(adopter, f"{PROJECT_SETS}/cmn.md", front)
     finding = only(validate(adopter), Kind.MISSING_DECISION)
     assert finding.location == f"{PROJECT_SETS}/cmn.md#RS-CMN-005"
+
+
+def _cite_an_adr(adopter: AdopterRepo) -> str:
+    """An accepted ADR-001 in the folder the installed overlay names, which RS-CMN-003's
+    origin cites; returns where the finding on that citation lies."""
+    adopter.write(
+        {
+            f"{FOLDER}/ADR-001-decided.md": (
+                "---\nid: ADR-001\ntitle: Decided\nstatus: accepted\ndate: 2026-09-01\n"
+                "author: A. Person\n---\n\n## Context\n"
+            )
+        }
+    )
+    front = cmn()
+    front["rules"]["RS-CMN-003"]["origin"] = {"decision": "ADR-001"}
+    write_set(adopter, f"{PROJECT_SETS}/cmn.md", front)
+    return f"{PROJECT_SETS}/cmn.md#RS-CMN-003 /origin/decision"
+
+
+def test_an_origin_citing_an_adr_resolves_through_the_overlay(adopter: AdopterRepo) -> None:
+    _cite_an_adr(adopter)
+    assert validate(adopter).errors == ()
+
+
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_origin_citing_an_adr_whose_folder_cannot_be_told_is_unchecked_never_missing(
+    adopter: AdopterRepo, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, which folder holds the ADRs cannot be
+    told: the cited ADR is said to be unchecked, naming why, and never read as missing
+    (ADR-110 point 1)."""
+    where = _cite_an_adr(adopter)
+    leave_untold(adopter.root, way)
+    result = validate(adopter)
+
+    assert [(f.where, f.kind) for f in result.errors] == [(where, Kind.UNTOLD_DECISION)]
+    assert result.errors[0].message.startswith(
+        "cites decision record ADR-001, which cannot be checked: which folder holds the ADR "
+        "records cannot be told"
+    )
+    assert location in result.errors[0].message  # the reason names what could not be read
+
+
+def test_an_origin_citing_an_adr_where_the_overlay_names_no_folder_is_missing(
+    adopter: AdopterRepo,
+) -> None:
+    """An overlay naming no ADR folder leaves the project with no ADR, which is no issue
+    of its own: an ADR an origin cites does not exist."""
+    where = _cite_an_adr(adopter)
+    adopter.write({OVERLAY.as_posix(): NAMES_NONE})
+    assert [(f.where, f.kind) for f in validate(adopter).errors] == [(where, Kind.MISSING_DECISION)]
 
 
 def test_a_source_is_reported_as_an_unresolved_kind_never_passed(adopter: AdopterRepo) -> None:
@@ -1396,9 +1449,9 @@ def test_a_tree_without_the_schema_skips_the_kind(adopter: AdopterRepo) -> None:
 
 
 def test_the_reference_example_has_the_shipped_shape() -> None:
-    """The front matter shown in the schemas README's "Rule-set files" section is valid."""
-    readme = (REPO / ".pkit/schemas/README.md").read_text(encoding="utf-8")
-    section = readme.split("### Rule-set files", 1)[1]
+    """The front matter shown in the backbone file schemas' "Rule-set files" section is valid."""
+    page = (REPO / ".pkit/schemas/backbone-files.md").read_text(encoding="utf-8")
+    section = page.split("\n## Rule-set files\n", 1)[1]
     example = section.split("```yaml\n", 1)[1].split("```", 1)[0]
     front_matter, body = document_parts.split_front_matter(example)
     assert front_matter is not None and body.startswith("## RS-DOC-001")

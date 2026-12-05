@@ -13,8 +13,9 @@ suite"):
   `route_pkit` sends every `pkit` call of a capability to it, through the one
   private function the capability's calls go through, `_lib.backbone._run`.
 - **The loader** (`load`): a capability's scripts and `_lib`, imported in this
-  process, each capability's `_lib` kept apart; `run_main` runs a script's
-  `main` as its process ran.
+  process, each capability's `_lib` kept apart, or the scripts loaded into a
+  `_lib` a test already holds; `run_main` runs a script's `main` as its process
+  ran.
 - **The reverse seam** (`start_in_process`): the commands the backbone's runner
   starts for a component, started in this process. The runner's one lookup
   still resolves each command, and only its start is replaced.
@@ -26,24 +27,36 @@ from __future__ import annotations
 
 import contextlib
 import importlib
+import importlib.abc
+import importlib.machinery
 import importlib.util
 import inspect
 import io
 import itertools
+import json
 import os
 import shlex
 import subprocess
 import sys
 import traceback
+import weakref
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from pathlib import Path
 from types import FrameType, ModuleType
-from typing import Any, Protocol
+from typing import IO, Any, Protocol
 
 import pytest
 from click.testing import CliRunner
 
-from project_kit import cli, command_runner, data_points, process, report_context, validators
+from project_kit import (
+    acting_account,
+    cli,
+    command_runner,
+    data_points,
+    process,
+    report_context,
+    validators,
+)
 from project_kit.command_runner import CommandRun, Ending
 
 REPO = Path(__file__).resolve().parent.parent
@@ -61,7 +74,7 @@ QUERY_ENVIRONMENT: Mapping[str, str | None] = {
 }
 
 #: The keywords of `subprocess.run` the in-process `pkit` models. It refuses any other.
-MODELLED = ("cwd", "capture_output", "text", "check")
+MODELLED = ("cwd", "capture_output", "text", "check", "stdin")
 
 #: What runs `pkit` for a capability: `subprocess.run`'s signature, the argument list first.
 Runner = Callable[..., subprocess.CompletedProcess[Any]]
@@ -88,6 +101,8 @@ class InProcessPkit:
       output and standard error apart.
     - Its `returncode` is the command's exit code.
     - The command runs from `cwd`, or the current directory, which is restored after.
+    - Its standard input is `stdin`, a file it reads to its end before the command runs,
+      as a list a command reads whole; none gives it an empty one.
     - It runs in the environment the backbone's runner gives a query
       (`QUERY_ENVIRONMENT`), and the caller's is restored after.
     - An exception the command raises is exit 1, its traceback on standard error, as a
@@ -112,6 +127,7 @@ class InProcessPkit:
         capture_output: bool = False,
         text: bool = False,
         check: bool = False,
+        stdin: IO[str] | None = None,
         **unmodelled: Any,
     ) -> subprocess.CompletedProcess[Any]:
         if unmodelled:
@@ -124,9 +140,12 @@ class InProcessPkit:
         if not argv or Path(argv[0]).name != "pkit":
             raise ValueError(f"the in-process `pkit` answers `pkit` alone, not {argv[:1]}")
         self.calls.append(argv)
+        given = "" if stdin is None else stdin.read()
         reset_caches()
         with contextlib.chdir(os.fspath(cwd) if cwd is not None else os.getcwd()):
-            result = CliRunner().invoke(cli.main, argv[1:], env=QUERY_ENVIRONMENT, prog_name="pkit")
+            result = CliRunner().invoke(
+                cli.main, argv[1:], input=given, env=QUERY_ENVIRONMENT, prog_name="pkit"
+            )
         returncode, stdout, stderr = result.exit_code, result.stdout, result.stderr
         crashed = result.exception is not None and not isinstance(result.exception, SystemExit)
         if crashed and result.exc_info is not None:
@@ -160,8 +179,9 @@ def _software_analysis(original: Callable[..., Any], pkit: Runner) -> Callable[.
 
 
 def _living_docs(original: Callable[..., Any], pkit: Runner) -> Callable[..., Any]:
-    """living-docs' `_run(argv, **options)`, `subprocess.run`'s signature: the in-process
-    `pkit` in its place."""
+    """living-docs' `_run(argv, **options)`, and visual-communication's and
+    software-engineering's, `subprocess.run`'s signature: the in-process `pkit` in its
+    place."""
     return pkit
 
 
@@ -190,6 +210,8 @@ def _project_management(original: Callable[..., Any], pkit: Runner) -> Callable[
         errors: str | None = None,
         **options: Any,
     ) -> subprocess.CompletedProcess[Any]:
+        if is_account_call(argv):
+            return answer_account(argv, env=env, **options)
         if env is not None and dict(env) != {**os.environ, **_UNROUTED}:
             raise TypeError(
                 "the in-process `pkit` runs in the caller's environment with routing off, "
@@ -202,11 +224,158 @@ def _project_management(original: Callable[..., Any], pkit: Runner) -> Callable[
     return run
 
 
+# --- the account commands, answered in this process ----------------------------------------
+
+#: The first two words of the backbone's account commands (ADR-094 point 1).
+ACCOUNT_WORDS = ("account",)
+
+
+def is_account_call(argv: Sequence[Any]) -> bool:
+    """Whether `argv` runs one of the backbone's account commands, `pkit account ...`."""
+    words = [os.fspath(word) for word in argv]
+    return len(words) > 1 and Path(words[0]).name == "pkit" and words[1] == "account"
+
+
+def answer_account(
+    argv: Sequence[Any],
+    *,
+    input: str | None = None,
+    env: Mapping[str, str] | None = None,
+    **_options: Any,
+) -> subprocess.CompletedProcess[str]:
+    """`pkit account read`, `spell` or `compare`, answered by the backbone's own code in
+    this process, as a capability's command starts it: in the caller's environment, or
+    `env` where the call gives one, and with no offline marker of a query's. The reading
+    asks the `gh` first on that environment's PATH, as a process would, and keeps no
+    answer from an earlier call. A request the backbone refuses is exit 1."""
+    words = [os.fspath(word) for word in argv][1:]
+    saved = dict(os.environ)
+    try:
+        if env is not None:
+            os.environ.clear()
+            os.environ.update(env)
+        if words[1:2] == ["read"]:
+            acting_account.forget_service_answers()
+            document = acting_account.read().document()
+        else:
+            request = json.loads(input or "null")
+            form = (
+                acting_account.spell_document
+                if words[1:2] == ["spell"]
+                else acting_account.compare_document
+            )
+            document = form(request)
+    except (acting_account.FormError, ValueError) as exc:
+        return subprocess.CompletedProcess(list(argv), 1, "", f"error: {exc}\n")
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    return subprocess.CompletedProcess(list(argv), 0, json.dumps(document), "")
+
+
+#: The lines a fake `pkit` script a test writes starts with, so that it answers the
+#: backbone's account commands with the backbone's own code, as the real `pkit` does
+#: (ADR-094 point 1): `pkit account read` asks the `gh` first on PATH, and `spell` and
+#: `compare` read their request on standard input. Any other call goes on to the
+#: lines after it. It imports the module alone, not the whole command line.
+ACCOUNT_COMMANDS_SCRIPT = """\
+import json as _json
+import sys as _sys
+
+if _sys.argv[1:2] == ["account"]:
+    from project_kit import acting_account as _account
+
+    if _sys.argv[2:3] == ["read"]:
+        _document = _account.read().document()
+    else:
+        _request = _json.load(_sys.stdin)
+        _spells = _sys.argv[2:3] == ["spell"]
+        _form = _account.spell_document if _spells else _account.compare_document
+        _document = _form(_request)
+    print(_json.dumps(_document))
+    _sys.exit(0)
+"""
+
+
+#: The attribute that marks a capability's `_lib.backbone` whose account calls are
+#: answered in this process.
+_ANSWERS_ACCOUNTS = "_answers_accounts_in_process"
+
+
+def answer_accounts_of(backbone: ModuleType) -> None:
+    """Answer the account commands a capability's `_lib.backbone` starts in this process
+    (`answer_account`), every other call going on as before. Its `_run` is looked up when
+    called, so a route set later still takes every call but these. Idempotent. A
+    `_run` whose first parameter is not the call's `argv`, as software-analysis's
+    `_run(root, argv, run)`, is left as it is: no such capability reads an account."""
+    original = vars(backbone).get("_run")
+    if original is None or getattr(original, _ANSWERS_ACCOUNTS, False):
+        return
+    try:
+        first = next(iter(inspect.signature(original).parameters), None)
+    except (TypeError, ValueError):
+        return
+    if first != "argv":
+        return
+
+    def run(argv: Sequence[str], **options: Any) -> subprocess.CompletedProcess[Any]:
+        if is_account_call(argv):
+            return answer_account(argv, **options)
+        return original(argv, **options)
+
+    setattr(run, _ANSWERS_ACCOUNTS, True)
+    setattr(backbone, "_run", run)  # noqa: B010 - a module's attribute, set by its name
+
+
+class _AnswersAccounts(importlib.abc.MetaPathFinder):
+    """A finder that makes each capability's `_lib.backbone`, wherever and whenever it is
+    imported, answer the account commands in this process (`answer_accounts_of`). It finds
+    the module as the other finders do and adds that step after the module runs."""
+
+    def find_spec(
+        self, fullname: str, path: Sequence[str] | None, target: ModuleType | None = None
+    ) -> importlib.machinery.ModuleSpec | None:
+        if fullname != "_lib.backbone":
+            return None
+        for finder in sys.meta_path:
+            if finder is self or not hasattr(finder, "find_spec"):
+                continue
+            spec = finder.find_spec(fullname, path, target)
+            if spec is not None and spec.loader is not None:
+                spec.loader = _Answering(spec.loader)
+                return spec
+        return None
+
+
+class _Answering(importlib.abc.Loader):
+    """A loader that runs the module as `loader` does, then has it answer the account
+    commands in this process."""
+
+    def __init__(self, loader: importlib.abc.Loader) -> None:
+        self._loader = loader
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
+        return self._loader.create_module(spec)
+
+    def exec_module(self, module: ModuleType) -> None:
+        self._loader.exec_module(module)
+        answer_accounts_of(module)
+
+
+def answer_accounts_everywhere() -> None:
+    """Have every capability's `_lib.backbone` imported from now on answer the account
+    commands in this process. Idempotent."""
+    if not any(isinstance(finder, _AnswersAccounts) for finder in sys.meta_path):
+        sys.meta_path.insert(0, _AnswersAccounts())
+
+
 #: How each capability's one private function is replaced, by the capability's name.
 ROUTES: Mapping[str, Callable[[Callable[..., Any], Runner], Callable[..., Any]]] = {
     "living-docs": _living_docs,
     "project-management": _project_management,
     "software-analysis": _software_analysis,
+    "software-engineering": _living_docs,
+    "visual-communication": _living_docs,
 }
 
 
@@ -217,7 +386,7 @@ def route_pkit(
     given, such as one that stands for an older backbone around it. `backbone` is the
     capability's `_lib.backbone`, as `load` gave it, whose `_run` every call goes through,
     looked up when called. Returns the runner, whose `calls` a test may read."""
-    capability = Path(backbone.__file__ or "").parents[2].name
+    capability = _capability_of(backbone)
     if capability not in ROUTES:
         raise LookupError(f"no route to the in-process `pkit` for {capability!r}: add it to ROUTES")
     runner = pkit if pkit is not None else InProcessPkit()
@@ -228,13 +397,27 @@ def route_pkit(
 # --- the loader -----------------------------------------------------------------------------
 
 
+#: Each module of a capability's `_lib` that `load` imported, held weakly: a copy leaves
+#: `sys.modules` once its call ends, and lives as long as a script loaded with it.
+_LOADED: weakref.WeakSet[ModuleType] = weakref.WeakSet()
+
+
+def loaded_libs() -> list[ModuleType]:
+    """Each module of a capability's `_lib` that `load` imported and something still
+    holds, out of `sys.modules`, so a fixture can reach it: such as to clear what a copy
+    keeps for the life of its process, as a new process of the script holds none."""
+    return list(_LOADED)
+
+
 def _scripts_of(capability: str | Path) -> Path:
     return CAPABILITIES / capability / "scripts" if isinstance(capability, str) else capability
 
 
 def _from_a_lib(module: object) -> bool:
-    """Whether `module` was loaded from a file in a capability's `_lib` folder."""
-    return Path(getattr(module, "__file__", None) or "").parent.name == "_lib"
+    """Whether `module` was loaded from a file in a capability's `_lib` folder. Read with
+    `os.path`, not `Path`: `_ours` asks it of every module in `sys.modules`, twice a load."""
+    file = getattr(module, "__file__", None) or ""
+    return os.path.basename(os.path.dirname(file)) == "_lib"
 
 
 def _ours() -> list[str]:
@@ -248,7 +431,9 @@ def _ours() -> list[str]:
     ]
 
 
-def load(capability: str | Path, *names: str) -> tuple[ModuleType, ...]:
+def load(
+    capability: str | Path, *names: str, lib: ModuleType | None = None
+) -> tuple[ModuleType, ...]:
     """A capability's scripts and `_lib` modules, imported in this process together, as one
     run of its scripts imports them: a name ending `.py` is a script of its `scripts/`, any
     other a module of its `_lib`. `capability` is the name of a capability in this
@@ -260,6 +445,11 @@ def load(capability: str | Path, *names: str) -> tuple[ModuleType, ...]:
     Each call imports afresh: the modules of one call share their `_lib`, and two calls
     share nothing. A script is known by `_script_<capability>_<name>`.
 
+    Given `lib`, a capability's `_lib` package a test already imported, the call imports
+    that package and its modules already imported in place of a fresh `_lib`. So a script
+    it loads runs with what the test patched there. A module of `lib` not yet imported is
+    imported into it.
+
     While they load, no `_lib` folder is on the import path, and no module of a `_lib`
     imported by path is in `sys.modules`. So a module that imports its siblings by path
     first takes them from the call's `_lib`, whatever an earlier test left (#2353)."""
@@ -267,6 +457,8 @@ def load(capability: str | Path, *names: str) -> tuple[ModuleType, ...]:
     saved = {name: sys.modules.pop(name) for name in _ours()}
     path = list(sys.path)
     sys.path[:] = [str(scripts), *(entry for entry in path if Path(entry).name != "_lib")]
+    if lib is not None:
+        sys.modules.update(_modules_of(lib))
     try:
         return tuple(
             _script(scripts, name) if name.endswith(".py") else _lib(name) for name in names
@@ -274,8 +466,29 @@ def load(capability: str | Path, *names: str) -> tuple[ModuleType, ...]:
     finally:
         sys.path[:] = path
         for name in _ours():
-            del sys.modules[name]
+            module = sys.modules.pop(name)
+            if isinstance(module, ModuleType):
+                _LOADED.add(module)
+                if module.__name__ == "_lib.backbone":
+                    answer_accounts_of(module)
         sys.modules.update(saved)
+
+
+def _modules_of(lib: ModuleType) -> dict[str, ModuleType]:
+    """A `_lib` package and each of its modules already imported, by their names in
+    `sys.modules`."""
+    prefix = f"{lib.__name__}."
+    imported = [value for value in vars(lib).values() if isinstance(value, ModuleType)]
+    return {
+        lib.__name__: lib,
+        **{module.__name__: module for module in imported if module.__name__.startswith(prefix)},
+    }
+
+
+def _capability_of(module: ModuleType) -> str:
+    """The name of the capability whose `scripts/_lib/` holds `module`, a `_lib` package or
+    one of its modules."""
+    return Path(module.__file__ or "").parents[2].name
 
 
 def _lib(name: str) -> ModuleType:
@@ -364,7 +577,9 @@ STARTERS: tuple[ModuleType, ...] = (
 )
 
 
-def start_in_process(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+def start_in_process(
+    monkeypatch: pytest.MonkeyPatch, *, lib: ModuleType | None = None
+) -> list[Path]:
     """Start in this process every command the backbone's runner starts for a component:
     `run_command` replaced in each module that calls it (`STARTERS`). The runner's one
     lookup still resolves the command to its script, so a registration that names no
@@ -375,8 +590,12 @@ def start_in_process(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     its `main` run with the run's arguments, from the run's directory, in the environment
     the run gives it. Its answer is read as `run_command` reads one (`CommandRun`). Nothing
     bounds the run in this process, so the bound and the grace are not used. A request on
-    standard input is not modelled, and is refused. Returns the scripts started, in order:
-    a generalisation of `answer_from_tracker` (`tests/pm_lifecycle_world.py`)."""
+    standard input is not modelled, and is refused. Returns the scripts started, in order.
+
+    Given `lib`, a capability's `_lib` package the test already imported, each script of
+    that capability is loaded into it rather than into a fresh `_lib` (`load`), so it runs
+    with what the test patched there. `answer_from_tracker` (`tests/pm_lifecycle_world.py`)
+    starts project-management's predicates so."""
     started: list[Path] = []
 
     def start(
@@ -394,8 +613,9 @@ def start_in_process(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
             raise TypeError("the in-process start does not model a request on standard input")
         started.append(script)
         own = command_runner.COMMAND_TIMEOUT_SECONDS if bound_seconds is None else bound_seconds
+        mine = lib if lib is not None and _capability_of(lib) == script.parents[1].name else None
         try:
-            modules = _loaded(script)
+            modules = _loaded(script, mine)
         except (OSError, ImportError, SyntaxError) as exc:
             return CommandRun(
                 Ending.NOT_STARTED, own, detail=str(exc), own_bound_seconds=bound_seconds
@@ -413,16 +633,17 @@ def start_in_process(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     return started
 
 
-def _loaded(script: Path) -> tuple[ModuleType, ModuleType | None]:
+def _loaded(script: Path, lib: ModuleType | None = None) -> tuple[ModuleType, ModuleType | None]:
     """A script the runner would start, loaded, with its capability's `_lib.backbone`
-    where it has one."""
+    where it has one: into `lib` when given, as `load` takes it."""
     if not script.is_file():
         raise FileNotFoundError(f"[Errno 2] No such file or directory: {str(script)!r}")
     scripts = script.parent
-    if (scripts / "_lib" / "backbone.py").is_file():
-        loaded, backbone = load(scripts, script.name, "backbone")
+    folder = scripts / "_lib" if lib is None else Path(lib.__file__ or "").parent
+    if (folder / "backbone.py").is_file():
+        loaded, backbone = load(scripts, script.name, "backbone", lib=lib)
         return loaded, backbone
-    (loaded,) = load(scripts, script.name)
+    (loaded,) = load(scripts, script.name, lib=lib)
     return loaded, None
 
 
@@ -451,8 +672,9 @@ def _read(
 #: `@pytest.mark.process("<why the process is the point>")`.
 MARK = "process"
 
-#: The modules the guard does not hold yet, one name a line, in a file beside this one.
-#: Each slice of #2313 takes out the modules it converts; a module not listed is held.
+#: The modules the guard does not hold yet, one name a line, in a file beside this one:
+#: those left as they were when #2313 closed. A change that marks or converts a module's
+#: starts takes it out (#2407); a module not listed is held.
 BASELINE = Path(__file__).with_name("process_guard_baseline.txt")
 
 #: Programs that run a script named among their arguments.

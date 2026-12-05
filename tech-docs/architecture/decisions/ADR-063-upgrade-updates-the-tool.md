@@ -11,13 +11,13 @@ supersedes: ADR-044
 
 **In plain terms:** an upgrade can take a project no further than the pkit tool that runs it, and that tool is one install every project on the machine shares. So `pkit upgrade` first asks the release source whether a newer pkit exists. When the installed tool is behind, the upgrade installs the latest release with `uv` and runs itself again under the new tool. One command brings both the tool and the project up to date.
 
-The upgrade installs only when the pkit running it is the installed tool. Where it cannot or may not install, it prints the command instead. That covers no terminal, `--no-self-update`, a dry run, a failed install, and a pkit other than the installed tool.
+The upgrade installs only when the pkit running it is the installed tool. Where it cannot or may not install, it prints the command instead. That covers no terminal, a session anchor or the harness's mark of a process its shell tools or hooks start, `--no-self-update`, a dry run, a failed install, and a pkit other than the installed tool.
 
 A failed lookup or install never fails the upgrade. When the install succeeds but the upgrade detects it cannot run again under the new tool, the upgrade stops before it syncs or pins. It names the command to re-run. The failed hand-overs it cannot detect are in the Implications.
 
 The step runs outside any project, where it is the whole of `pkit upgrade`, and in an un-pinned project. A pinned project's upgrade never runs it: the pin moves through `uvx`, and the installed tool is left alone.
 
-The install moves only projects that follow the tool. A pinned project keeps running its pin while the router can fetch it, at the cost of a `uvx` run per command whenever the pin and the tool differ ([ADR-064](ADR-064-upgrade-pins-by-default.md)).
+The install moves only projects that follow the tool. A pinned project keeps running its pin while the router can fetch it, at the cost of a `uvx` run per command whenever the pin and the tool differ ([ADR-064](ADR-064-upgrade-pins-by-default.md)). An install also moves, in every project on the machine, pinned or not, the permission commands [ADR-095](ADR-095-hook-out-of-reach.md) point 2 serves from the installed release, and remaking the hook's copy from it moves the hook of every project that turns the hook on.
 
 This record supersedes [ADR-044](ADR-044-upgrade-self-update-detect-instruct.md), whose upgrade detects a stale tool and only prints the command.
 
@@ -37,7 +37,7 @@ Replacing the tool is a network write outside any one project. Where a sandbox c
 
 ### 1. Detect, best-effort
 
-The upgrade asks the release source for its highest release, read from its `v`-prefixed tags. It runs `git ls-remote --tags` against the distribution URL compiled into the tool, the URL the router fetches pins from, with a short time limit. A pre-release or dev release tag is skipped, even one above the latest release. When the running tool is at or above that version, the upgrade says the tool is current.
+The upgrade asks the release source for its highest release, read from the tags whose full reference is `refs/tags/v…` (refinement per [ADR-092](ADR-092-final-release-from-head.md) point 4). It runs `git ls-remote --tags` against the distribution URL compiled into the tool, the URL the router fetches pins from, with a short time limit. A pre-release or dev release tag is skipped, even one above the latest release. When the running tool is at or above that version, the upgrade says the tool is current.
 
 Any failure — offline, no credentials, no `git`, the limit reached, no release tag — prints a warning on standard error. The upgrade then goes on with its own steps under the running tool, as if the tool were current. Those steps may find nothing to upgrade.
 
@@ -49,7 +49,7 @@ When the install succeeds, the upgrade hands itself over, replacing its own proc
 
 ### 3. Print the command where it cannot or may not install, and stop where the hand-over fails
 
-The upgrade installs nothing when standard input or standard output is not a terminal, when `--no-self-update` is passed, or when the process carries `PKIT_SELF_UPDATED=1`. It prints the install command instead, with a note to run `pkit upgrade` again, unless it stops as below. It prints the same when the install exits non-zero or cannot be started. A sandbox that refuses the install ends here.
+The upgrade installs nothing when standard input or standard output is not a terminal, when `--no-self-update` is passed, or when the process carries `PKIT_SELF_UPDATED=1`. It prints the install command instead, with a note to run `pkit upgrade` again, unless it stops as below. The upgrade installs nothing under a session anchor, or the harness's mark of a process its shell tools or hooks start ([ADR-093](ADR-093-writes-outside-the-repository.md) point 4), either, each set at all, even empty, and prints the command, as it does without a terminal, naming the person's own terminal, since an install replaces the release the permission hook's copy is made from ([ADR-095](ADR-095-hook-out-of-reach.md) point 3) (refinement per ADR-095). It prints the same when the install exits non-zero or cannot be started. A sandbox that refuses the install ends here. This test governs the upgrade's replacement of the installed tool (refinement per [ADR-090](ADR-090-self-fetch-over-https.md) point 5). The install script, `.pkit/cli/install-pkit.sh`, installs with nobody at a terminal, and only where it finds no pkit installed (refinement per [ADR-090](ADR-090-self-fetch-over-https.md) point 5).
 
 The upgrade installs only under the installed tool. A pkit run another way is not that tool: through `uv run`, a pip install or a `uvx` served from uv's cache. Such a pkit prints the newer release and its command, and the upgrade goes on under it. So does any pkit when `uv` cannot say where its tools live, unless a hand-over started it.
 
@@ -77,11 +77,11 @@ The new process routes like any `pkit` command. In an un-pinned project the rout
 
 ### 7. The tool, from its compiled URL
 
-The step installs the tool from the distribution URL compiled into it. It touches no content a project takes from an external source ([COR-041](../../../.pkit/decisions/core/COR-041-external-source-distribution.md)). A fork that builds its own wheel compiles its own URL, so its tool updates from the fork. A tool installed from anywhere else — a local path, a mirror — is replaced by the compiled URL's release once that release is newer. `--no-self-update` keeps such an install. The step uses the router's URL and leaves the router's route decision as ADR-039 sets it.
+The step installs the tool from the distribution URL compiled into it. It touches no content a project takes from an external source ([COR-041](../../../.pkit/decisions/core/COR-041-external-source-distribution.md)). A fork that builds its own wheel compiles its own URL, and puts the same URL in the install script, where a test holds the two equal, so its tool updates from the fork (refinement per [ADR-090](ADR-090-self-fetch-over-https.md) points 1 and 7). A tool installed from anywhere else — a local path, a mirror — is replaced by the compiled URL's release once that release is newer. `--no-self-update` keeps such an install. The step uses the router's URL and leaves the router's route decision as ADR-039 sets it.
 
 ## Rationale
 
-**Why install rather than print.** The friction is a stale tool the operator has to notice and fix with another command. A printed command names the fix. An install removes the step. ADR-044's first reason against installing is reach: replacing the shared tool moves every project that follows it. Pinning by default takes pinned projects out of that reach while the router can fetch their pins. They keep their versions, and pay a `uvx` run per command (ADR-064). The install moves only un-pinned projects. Some passed `--no-pin`, and asked to follow the tool. Others have not been pinned by any upgrade yet. They run the new tool over their older content, as they would after an install by hand, until their own upgrade pins them.
+**Why install rather than print.** The friction is a stale tool the operator has to notice and fix with another command. A printed command names the fix. An install removes the step. ADR-044's first reason against installing is reach: replacing the shared tool moves every project that follows it. Pinning by default takes pinned projects out of that reach while the router can fetch their pins. They keep their versions, and pay a `uvx` run per command (ADR-064). The install moves only un-pinned projects. Some passed `--no-pin`, and asked to follow the tool. Others have not been pinned by any upgrade yet. They run the new tool over their older content, as they would after an install by hand, until their own upgrade pins them. An install also moves, in every project on the machine, pinned or not, the permission commands ADR-095 point 2 serves from the installed release, and remaking the hook's copy from it moves the hook of every project that turns the hook on.
 
 **Why the pin does not retire the install.** ADR-044 expects the per-project pin to make an install unnecessary, so building one first would be work the pin removes (COR-007). The pin does not remove it. An un-pinned project runs the installed tool. Outside any project there is only the tool to update. And a pinned project runs in-process only while its pin equals the tool. So the tool has to move.
 
@@ -105,7 +105,7 @@ The step installs the tool from the distribution URL compiled into it. It touche
 
 ### Alternatives considered
 
-- **Detect and print only, never install.** This is ADR-044's ruling, which this record supersedes. Not kept: it leaves the manual step. Its first reason, the install's reach over every project, does not hold for pinned projects, and its others are answered above. Printing is the fallback of point 3.
+- **Detect and print only, never install.** This is ADR-044's ruling, which this record supersedes. Not kept: it leaves the manual step. Its first reason, the install's reach over every project, does not hold for pinned projects, and its others are answered above. An install also moves, in every project on the machine, pinned or not, the permission commands ADR-095 point 2 serves from the installed release, and remaking the hook's copy from it moves the hook of every project that turns the hook on. Printing is the fallback of point 3.
 - **Ask `[y/N]` before installing.** ADR-044's planned next step. Not taken, for the reasons above.
 - **Install in every session, with or without a terminal.** Rejected: a pipeline would replace its machine's tool with nobody watching.
 - **Go on in the old process after the install.** Rejected: the project would be brought to the old bundle and pinned there.
@@ -117,13 +117,13 @@ The step installs the tool from the distribution URL compiled into it. It touche
 
 ## Implications
 
-- **The command.** `pkit upgrade` may run `uv tool install --force`, at a terminal and under the installed tool only. `--no-self-update` keeps the printed command alone, for that run. The CLI reference describes the flags and the messages (`.pkit/cli/README.md`, `upgrade`).
+- **The command.** `pkit upgrade` may run `uv tool install --force` at a terminal, under the installed tool and under neither a session anchor nor the harness's mark of a process its shell tools or hooks start only. `--no-self-update` keeps the printed command alone, for that run. The CLI reference describes the flags and the messages (`.pkit/cli/README.md`, `upgrade`).
 - **`uv` only.** The printed command and the installed one are both `uv` commands, so the step rests on the `uv`-only install ([PRJ-004](../../../.pkit/decisions/project/PRJ-004-distribution-channel.md)).
 - **Permissions.** The methodology adds no permission rule that lets the install past a sandbox. pkit works with the permission layer, not around it (core rules 14 and 15).
 - **Pinned projects and the tool.** An upgrade never updates the tool for a pinned project. After each raise the pin is ahead of the tool, and the project runs every command through `uvx`. That lasts until the tool is updated another way: an upgrade outside any project, an upgrade in an un-pinned project, or an install by hand.
 - **Where the code differs on pinned projects.** The code runs the step in two pinned cases: a pin equal to the installed tool, which the router runs in-process, and a pin the router could not fetch, where it falls back to the installed tool. #1462 tracks both.
 - **What a failure leaves.** An install is not undone when the rest of the upgrade fails. An un-pinned project is then left un-pinned under the newer tool, until its upgrade runs again. A forced install that fails part-way can leave the shared tool unusable. The old process keeps running and prints the install command, and running that with `uv` repairs the tool.
 - **What a failed hand-over leaves.** Where the upgrade detects it, the project's content and pin stay as they were, and the new tool stays installed. Two failed hand-overs go undetected, and the upgrade goes on, bringing the project to the running pkit's bundle and pinning it there. One is where the pkit that installs, or the first `pkit` the `PATH` finds, comes from a release without this stop. The other is where the new process cannot look up the latest release.
-- **Pre-release tags.** The lookup skips them (point 1). So what the step installs, and what a pinned raise writes as the pin, is a release `pkit pin` and the release step's floors accept.
+- **Pre-release tags.** The lookup skips them (point 1). So what the step installs, and what a pinned raise without `--pre` writes as the pin, is a final release, whose version the release step's floors accept. The step installs no release candidate, even under `pkit upgrade --pre`, since a candidate as the machine's tool would put every un-pinned project behind the candidate's guard. `--pre` moves the one project through the bypass, and pins it at the candidate (refinement per [ADR-089](ADR-089-release-candidates.md) point 8).
 - **No migration.** The behaviour lives in the upgrading code. A machine gets it with the first upgrade run by a tool that carries it, and no installed state changes shape.
 - **Stands on** ADR-033, ADR-039, ADR-049, ADR-059, ADR-064, COR-007, COR-010, COR-041 and PRJ-004, all accepted.

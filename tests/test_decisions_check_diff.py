@@ -518,6 +518,23 @@ def test_a_record_the_default_branch_holds_at_its_own_path_is_no_clash(repo: Git
     assert _found(repo) == []
 
 
+def test_an_adr_folder_that_cannot_be_told_is_the_first_error(repo: GitRepo) -> None:
+    """Where the working tree's overlay names the ADR folder and the tree holds no reader
+    of overlay values, the check says it cannot tell which records the ADR id-space
+    holds, rather than comparing none in silence (ADR-110 point 1)."""
+    _branch(repo, {RECORD: _record(_points("1"))})
+    adr = "docs/architecture/decisions/ADR-001-a.md"
+    repo.write(
+        {
+            ".pkit/agents/project/overlay.yaml": "adr-records:\n  - docs/architecture/decisions/\n",
+            adr: _record(_points("1"), record_id="ADR-001"),
+        }
+    )
+
+    assert _found(repo) == [("error", ".pkit/agents/overlay_values.py")]
+    assert _messages(repo)[0].startswith("cannot tell which records the ADR id-space holds")
+
+
 # --- the accepted records the change alters ---------------------------------------------
 
 _Change = decisions_check_diff.ChangedRecord
@@ -606,6 +623,67 @@ def test_a_record_not_accepted_at_the_branch_point_is_not_listed(repo: GitRepo) 
     assert "accepted record(s) the change alters" not in _run().output
 
 
+def _top_line(record: str, line: str) -> str:
+    """`record` with `line` at the top of its body."""
+    return record.replace("---\n\n## Context", f"---\n\n{line}\n\n## Context")
+
+
+#: Each way a new record changes the accepted PRJ-001: its front matter's extra lines, the
+#: edit to PRJ-001 once it is accepted, and what the check lists for that edit.
+_NEW_RECORD_EDITS = {
+    "refines": (
+        "",
+        _record(_point("1") + _point("2", text="Narrowed (refinement per PRJ-002), text of")),
+        _Change(RECORD, "PRJ-001", (_Point("2", "altered", "Point 2"),)),
+    ),
+    "overturns in part": (
+        "",
+        _top_line(_record(_points("1", "2")), "*Partially superseded by PRJ-002.*"),
+        _Change(RECORD, "PRJ-001", shared=True),
+    ),
+    "replaces whole": (
+        "supersedes: PRJ-001\n",
+        _top_line(
+            _record(_points("1", "2")).replace("status: accepted", "status: superseded"),
+            "*Superseded by PRJ-002.*",
+        ),
+        _Change(RECORD, "PRJ-001", fields=("status",), shared=True),
+    ),
+}
+
+
+@pytest.mark.parametrize("how", list(_NEW_RECORD_EDITS))
+def test_a_new_record_accepted_in_its_change_then_its_edits_pass_and_are_listed(
+    repo: GitRepo, how: str
+) -> None:
+    """A new record is accepted in its change, and its edits to the accepted record it
+    refines, overturns in part or replaces whole follow there (the decisions README,
+    "The acceptance gate"). The check fails none of the change's commits, and lists the
+    edits to the accepted record for whoever authorises the merge, once they are made."""
+    extra, edited, listed = _NEW_RECORD_EDITS[how]
+    _branch(repo, {RECORD: _record(_points("1", "2"))})
+    added = f"{PROJECT}/PRJ-002-b.md"
+    accepted = _record(_points("1"), record_id="PRJ-002", extra=extra)
+
+    def passes(compared: int, changed: list[decisions_check_diff.ChangedRecord]) -> Result:
+        result = _run()
+        assert result.exit_code == 0, result.output
+        assert f"Compared {compared} decision record(s)" in result.output
+        assert "0 error(s) and 0 warning(s)" in result.output
+        assert _changed(repo) == changed
+        return result
+
+    proposed = accepted.replace("status: accepted", "status: proposed")
+    repo.commit("propose PRJ-002", {added: proposed})
+    passes(1, [])
+    repo.commit("accept PRJ-002", {added: accepted})
+    passes(1, [])
+    repo.commit("edit PRJ-001", {RECORD: edited})
+    result = passes(2, [listed])
+    assert "1 accepted record(s) the change alters or removes" in result.output
+    assert f"PRJ-001 (`{RECORD}`): {listed.said()}" in result.output
+
+
 def test_a_record_in_list_form_is_listed_whole(repo: GitRepo) -> None:
     _branch(repo, {RECORD: _record(_LIST)})
     repo.write({RECORD: _record(_LIST.replace("Two.", "Two, widened."))})
@@ -623,6 +701,118 @@ def test_an_accepted_record_the_change_removes_is_listed(repo: GitRepo) -> None:
 
     assert _changed(repo) == [_Change(RECORD, "PRJ-001", removed=True)]
     assert f"PRJ-001 (`{RECORD}`): removed" in _run().output
+
+
+_Name = decisions_check_diff.NameChange
+
+_DEFERRED = 'deferred-builds:\n  "2": "once measurements show the same reads repeating"\n'
+
+
+def test_each_name_an_accepted_record_gains_loses_or_alters_is_listed_apart(
+    repo: GitRepo,
+) -> None:
+    """A person accepts a name, and a delegate never does alone, so the check lists a
+    name's edit apart from the record's other edits (ADR-112 point 3)."""
+    before = 'nothing-to-carry-out:\n  "1": "Why."\noverturns:\n  - PRJ-009#1\n'
+    _branch(repo, {RECORD: _record(_points("1", "2"), extra=before)})
+    after = 'nothing-to-carry-out:\n  "1": "Why, said again."\n' + _DEFERRED
+    repo.write({RECORD: _record(_points("1", "2"), extra=after)})
+
+    names = (
+        _Name("nothing-to-carry-out", "1", "altered"),
+        _Name("deferred-builds", "2", "added"),
+        _Name("overturns", "PRJ-009#1", "removed"),
+    )
+    assert _changed(repo) == [_Change(RECORD, "PRJ-001", names=names)]
+    result = _run()
+    assert result.exit_code == 0, result.output
+    assert (
+        f"PRJ-001 (`{RECORD}`): its nothing-to-carry-out entry 1 altered, its deferred-builds "
+        "entry 2 added and its overturns entry PRJ-009#1 removed"
+    ) in result.output
+    document = json.loads(_run("--json").stdout)
+    assert document["accepted_changes"][0]["names"] == [
+        {"field": "nothing-to-carry-out", "entry": "1", "change": "altered"},
+        {"field": "deferred-builds", "entry": "2", "change": "added"},
+        {"field": "overturns", "entry": "PRJ-009#1", "change": "removed"},
+    ]
+
+
+def test_a_name_reformatted_is_no_change_and_one_naming_the_whole_has_no_entry(
+    repo: GitRepo,
+) -> None:
+    _branch(repo, {RECORD: _record("One choice.\n\n", extra="nothing-to-carry-out: Why.\n")})
+    repo.write({RECORD: _record("One choice.\n\n", extra='nothing-to-carry-out: "Why."\n')})
+    assert _changed(repo) == []
+    repo.write({RECORD: _record("One choice.\n\n", extra="nothing-to-carry-out: Why not.\n")})
+    assert _changed(repo) == [
+        _Change(RECORD, "PRJ-001", names=(_Name("nothing-to-carry-out", None, "altered"),))
+    ]
+    assert f"PRJ-001 (`{RECORD}`): its nothing-to-carry-out altered" in _run().output
+
+
+def test_a_name_added_to_a_record_in_list_form_is_listed_without_listing_it_whole(
+    repo: GitRepo,
+) -> None:
+    _branch(repo, {RECORD: _record(_LIST)})
+    repo.write({RECORD: _record(_LIST, extra=_DEFERRED)})
+    assert _changed(repo) == [
+        _Change(RECORD, "PRJ-001", names=(_Name("deferred-builds", "2", "added"),))
+    ]
+
+
+def test_a_deferred_build_named_for_a_point_a_standing_record_ends_warns(repo: GitRepo) -> None:
+    """The point owes nothing to build while a record that stands takes it up or
+    overturns it whole (COR-076 point 6). A record that does not stand ends nothing."""
+    taking = f"{PROJECT}/PRJ-002-b.md"
+    takes_up = "takes-up:\n  - PRJ-001#2\n"
+    _branch(
+        repo,
+        {
+            RECORD: _record(_points("1", "2")),
+            taking: _record(_points("1"), record_id="PRJ-002", extra=takes_up),
+        },
+    )
+    repo.write({RECORD: _record(_points("1", "2"), extra=_DEFERRED)})
+
+    assert _found(repo) == [("warning", f"{RECORD}:/deferred-builds")]
+    message = _messages(repo)[0]
+    assert "PRJ-001: the change names point `2` a deferred build" in message
+    assert "PRJ-002, standing at the head, name it in `takes-up`" in message
+    result = _run()
+    assert result.exit_code == 0, result.output
+    assert "0 error(s) and 1 warning(s)" in result.output
+
+    proposed = _record(_points("1"), record_id="PRJ-002", extra=takes_up)
+    repo.write({taking: proposed.replace("status: accepted", "status: proposed")})
+    assert _found(repo) == []
+
+
+def test_a_deferred_build_named_before_the_change_does_not_warn_again(repo: GitRepo) -> None:
+    taking = f"{PROJECT}/PRJ-002-b.md"
+    _branch(
+        repo,
+        {
+            RECORD: _record(_points("1", "2"), extra=_DEFERRED),
+            taking: _record(_points("1"), record_id="PRJ-002", extra="overturns: [PRJ-001#2]\n"),
+        },
+    )
+    repo.write({RECORD: _record(_points("1", "2", "3"), extra=_DEFERRED)})
+    assert _found(repo) == []
+
+
+def test_a_name_of_a_later_numbered_record_of_the_same_id_space_warns(repo: GitRepo) -> None:
+    """Numbers follow the order records are written in, so a record that names one
+    numbered after it in its own id-space may not be the later one (ADR-112 point 4)."""
+    _branch(repo, {RECORD: _record(_points("1"))})
+    names = "overturns: [PRJ-007#1, alpha:DEC-009#1]\ntakes-up: [ADR-003#2]\n"
+    repo.write({RECORD: _record(_points("1"), extra=names)})
+
+    assert _found(repo) == [("warning", f"{RECORD}:/overturns")]
+    assert (
+        "names `PRJ-007#1` in `overturns`, a record of its own id-space numbered after"
+        in (_messages(repo)[0])
+    )
 
 
 def test_a_named_head_is_read_from_git_and_the_json_document_lists_the_changes(
@@ -652,6 +842,7 @@ def test_a_named_head_is_read_from_git_and_the_json_document_lists_the_changes(
             "other_text": False,
             "list_form": False,
             "removed": False,
+            "names": [],
         }
     ]
 

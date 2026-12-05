@@ -2,18 +2,64 @@
 
 from __future__ import annotations
 
+import re
+import shlex
 import subprocess
 from pathlib import Path
 
 import click
 import pytest
 from click.testing import CliRunner
+from packaging.version import Version
 
+from project_kit import agent_overlay_values, install, router, upgrade
+from project_kit import agents_overlay as ao
 from project_kit import data_points as dp
+from project_kit import status as status_module
+from project_kit.acting_account import OFFLINE_VARIABLE
 from project_kit.cli import main, status
+from project_kit.manifest import (
+    ORIGIN_EXTERNALLY_SOURCED,
+    ORIGIN_INCUBATED_IN_REPO,
+    ORIGIN_KIT_SHIPPED,
+    ComponentRegistryEntry,
+    capability_manifest_rel,
+    read_backbone_manifest,
+    write_backbone_manifest,
+)
 from project_kit.status import _data_point_lines, _skill_owner
 from tests.adopter_repo import MakeAdopterRepo
 from tests.shipped_rule_sets import shipped_rules
+
+
+@pytest.fixture(autouse=True)
+def personal_skills(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Claude Code's personal skills folder as status reads it: the test's own, missing
+    until the test makes it, whatever personal skills the machine running the suite holds."""
+    folder = tmp_path_factory.mktemp("home") / ".claude" / "skills"
+    monkeypatch.setattr(status_module, "_personal_skills_folder", lambda: folder)
+    return folder
+
+
+# Status's own lookup of the latest release, kept before the guard below stands in for it.
+_STATUS_LOOKUP = status_module._latest_release
+
+
+@pytest.fixture(autouse=True)
+def no_release_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Status looks up the latest release for no project but a pinned one that matches
+    its pin, and reaches the release source through its `_latest_release` alone. A test
+    of that line answers the lookup itself (`_latest_release` below); in every other
+    test a lookup fails the test, so none reaches the network. The offline marker is
+    removed, so a run of the suite that carries it tests the same lines."""
+
+    def lookup() -> Version | None:
+        raise AssertionError("status looked up the latest release")
+
+    monkeypatch.setattr(status_module, "_latest_release", lookup)
+    monkeypatch.delenv(OFFLINE_VARIABLE, raising=False)
 
 
 @pytest.fixture
@@ -143,13 +189,49 @@ def test_status_detects_kit_skill_in_per_name_dir_symlink_form(installed_target:
     assert name in kit_block
 
 
-def test_status_names_the_deploy_commands_when_nothing_is_deployed(installed_target: Path) -> None:
-    result = CliRunner().invoke(status, [])
+# The adapter script that makes what each line of the adapter section reports.
+_MADE_BY = {
+    "settings.json": "merge-settings.sh",
+    "skills": "deploy-skills.sh",
+    "agents": "deploy-agents.sh",
+}
+
+
+def test_each_remedy_status_names_is_a_command_the_installed_pkit_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a project `pkit init` made, with no settings, skill or agent under `.claude/`,
+    status names a remedy for each. Each is a command of the installed `pkit`, and runs
+    the adapter script that makes what is missing (#2463). The adapter scripts are
+    recorded, not run, so `init` leaves the three out."""
+    ran: list[str] = []
+
+    def _record(script: Path, _ctx: install.InstallContext, *_args: str) -> None:
+        ran.append(f"{script.parent.name}/{script.name}")
+
+    monkeypatch.setattr(install, "_run_adapter_primitive", _record)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    made = CliRunner().invoke(main, ["init"])
+    assert made.exit_code == 0, made.output
+
+    result = CliRunner().invoke(main, ["status"])
     assert result.exit_code == 0, result.output
-    assert _deployed(result.output) == [
-        f"    {'skills':<18} 0 deployed (run 'pkit deploy-skills')",
-        f"    {'agents':<18} 0 deployed (run 'pkit deploy-agents')",
+    lines = _section(result.output, "Adapter: claude-code").splitlines()[:3]
+    assert lines == [
+        f"    {'settings.json':<18} not present (run 'pkit sync')",
+        f"    {'skills':<18} 0 deployed (run 'pkit sync')",
+        f"    {'agents':<18} 0 deployed (run 'pkit sync')",
     ]
+    for line in lines:
+        remedy = re.search(r"\(run '([^']+)'\)", line)
+        assert remedy is not None, line
+        program, *arguments = shlex.split(remedy.group(1))
+        assert program == "pkit"
+        ran.clear()
+        outcome = CliRunner().invoke(main, arguments)
+        assert outcome.exit_code == 0, outcome.output
+        assert f"claude-code/{_MADE_BY[line.split()[0]]}" in ran, (line, ran)
 
 
 def test_status_lists_a_capabilitys_skills_and_agents_under_the_capability(
@@ -238,6 +320,110 @@ def test_a_skill_belongs_to_where_its_link_leads(link: str, owner: str | None) -
     assert _skill_owner(link) == owner
 
 
+# --- a personal skill that hides a deployed one (#3033) ----------------------------
+
+HIDDEN = "hidden skills"
+CORE_SKILL = ("decision-author", ".pkit/skills/core/decision-author.md")
+
+
+def _personal_skill(folder: Path, name: str) -> Path:
+    """A skill `name` in the personal skills `folder`: a folder holding a file status
+    never reads."""
+    skill = folder / name
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+    return skill
+
+
+def _hidden(*paths: Path) -> list[str]:
+    """The warning status gives of a deployed skill hidden at each of `paths`."""
+    head = (
+        f"⚠ {len(paths)} hidden by a personal skill of the same name, "
+        "which Claude Code runs instead:"
+    )
+    return [f"    {HIDDEN:<18} {head}", *(f"{ITEM}{path.name}, by {path}" for path in paths)]
+
+
+def _status_output() -> str:
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+def test_status_warns_of_a_deployed_skill_a_personal_skill_hides(
+    installed_target: Path, personal_skills: Path
+) -> None:
+    """A folder in the personal skills folder named as a deployed skill hides it: status
+    names the skill and the personal folder, beside the skills deployed, and says Claude
+    Code runs the personal one (#3033)."""
+    _deploy_skill(installed_target, *CORE_SKILL)
+    _deploy_skill(installed_target, "schema", ".pkit/skills/core/schema/schema.md")
+    hiding = _personal_skill(personal_skills, "decision-author")
+
+    lines = _deployed(_status_output())
+    assert lines[:3] == [
+        f"    {'skills':<18} 2 deployed from core:",
+        f"{ITEM}decision-author -> ../../../.pkit/skills/core/decision-author.md",
+        f"{ITEM}schema -> ../../../.pkit/skills/core/schema/schema.md",
+    ]
+    assert lines[3:5] == _hidden(hiding)
+    assert lines[5].startswith(f"    {'agents':<18} ")
+
+
+def test_status_says_nothing_of_a_personal_skill_the_project_does_not_deploy(
+    installed_target: Path, personal_skills: Path
+) -> None:
+    """A personal skill hides only a deployed skill of its name."""
+    _deploy_skill(installed_target, *CORE_SKILL)
+    _personal_skill(personal_skills, "my-notes")
+
+    assert HIDDEN not in _status_output()
+
+
+@pytest.mark.parametrize("linked", ["the skill's folder", "the personal skills folder"])
+def test_status_follows_a_link_in_the_personal_skills_folder(
+    installed_target: Path,
+    personal_skills: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    linked: str,
+) -> None:
+    """A link in place of a personal skill's folder, or of the personal skills folder itself,
+    is followed, and the warning names the folder where Claude Code looks."""
+    _deploy_skill(installed_target, *CORE_SKILL)
+    store = tmp_path_factory.mktemp("store")
+    stored = _personal_skill(store, "decision-author")
+    if linked == "the skill's folder":
+        personal_skills.mkdir(parents=True)
+        (personal_skills / "decision-author").symlink_to(stored, target_is_directory=True)
+    else:
+        personal_skills.parent.mkdir(parents=True)
+        personal_skills.symlink_to(store, target_is_directory=True)
+
+    lines = _deployed(_status_output())
+    assert lines[2:4] == _hidden(personal_skills / "decision-author")
+
+
+def test_status_says_nothing_where_the_machine_has_no_personal_skills_folder(
+    installed_target: Path, personal_skills: Path
+) -> None:
+    _deploy_skill(installed_target, *CORE_SKILL)
+    assert not personal_skills.exists()
+
+    assert HIDDEN not in _status_output()
+
+
+def test_a_personal_skills_folder_that_is_the_projects_own_hides_nothing(
+    installed_target: Path, personal_skills: Path
+) -> None:
+    """Where the project's root is the home folder, the personal skills folder is the
+    project's `.claude/skills/`, and each deployed skill is its own personal skill."""
+    _deploy_skill(installed_target, *CORE_SKILL)
+    personal_skills.parent.mkdir(parents=True)
+    personal_skills.symlink_to(installed_target / ".claude" / "skills", target_is_directory=True)
+
+    assert HIDDEN not in _status_output()
+
+
 def test_status_reports_agents_inventory(installed_target: Path) -> None:
     """After install with the agents area present, status reports core/project counts."""
     runner = CliRunner()
@@ -299,6 +485,225 @@ def test_status_classifies_unknown_agent_as_the_projects_own(installed_target: P
     assert "my-custom-agent" in user_block
 
 
+# --- optional categories the overlay leaves undefined (ADR-052 point 5) ------------
+
+OPTIONAL = "house-style"
+
+
+def _read_optionally(root: Path, *names: str) -> None:
+    """An agent of the project's for each name, reading `<house-style>` as an optional read."""
+    for name in names:
+        (root / ".pkit" / "agents" / "project" / f"{name}.md").write_text(
+            f"---\nname: {name}\nreads:\n  patterns:\n    - <{OPTIONAL}>\n---\nbody\n",
+            encoding="utf-8",
+        )
+
+
+def _overlay_gains(root: Path, text: str) -> None:
+    """The overlay the install wrote, with `text` after it."""
+    overlay = root / ".pkit" / "agents" / "project" / "overlay.yaml"
+    overlay.write_text(overlay.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+def _after_the_counts(output: str) -> list[str]:
+    """The Agents section's lines after its two counts, `core` and `project`."""
+    lines = _section(output, "Agents").splitlines()
+    assert [line.split()[0] for line in lines[:2]] == ["core", "project"]
+    return lines[2:]
+
+
+@pytest.mark.parametrize(
+    ("overlay", "without"),
+    [
+        pytest.param("", ["producer", "reviewer"], id="left-out"),
+        pytest.param(f"{OPTIONAL}:\n", ["producer", "reviewer"], id="bare-key"),
+        pytest.param(f"{OPTIONAL}: []\n", None, id="empty-list"),
+        pytest.param(
+            f"overrides:\n  producer:\n    {OPTIONAL}:\n      - docs/style.md\n",
+            ["reviewer"],
+            id="one-agents-override",
+        ),
+        pytest.param(f"{OPTIONAL}:\n  - docs/style.md\n", None, id="defined"),
+    ],
+)
+def test_status_names_each_undefined_optional_category_with_its_agents(
+    installed_target: Path, overlay: str, without: list[str] | None
+) -> None:
+    """Status lists an optional category with each agent the overlay gives it no value
+    for, in the line `pkit agents` says, and nothing once every agent that reads it has
+    one, an explicit empty list among them. It reports it as optional and fails nothing."""
+    _read_optionally(installed_target, "producer", "reviewer")
+    _overlay_gains(installed_target, overlay)
+    # The path the overlay gives matches a file, so no line names it.
+    (installed_target / "docs").mkdir(exist_ok=True)
+    (installed_target / "docs" / "style.md").write_text("style\n", encoding="utf-8")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    if without is None:
+        assert _after_the_counts(result.output) == []
+        return
+    line = ao.optional_reads_line({OPTIONAL: without})
+    assert _after_the_counts(result.output) == [f"    {'overlay':<18} {line}"]
+    assert f"{OPTIONAL} ({', '.join(without)})" in line
+    assert "deploy without it" in line
+
+    listed = CliRunner().invoke(main, ["--color", "never", "agents"])
+    assert listed.exit_code == 0, listed.output
+    assert line in listed.output
+
+
+def test_status_shows_no_optional_line_on_a_fresh_install(installed_target: Path) -> None:
+    """The overlay the first install writes leaves no optional category undefined."""
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert _after_the_counts(result.output) == []
+
+
+def test_status_says_it_cannot_tell_of_an_overlay_that_does_not_read(
+    installed_target: Path,
+) -> None:
+    """Status survives an overlay that does not read, and says on the line that it cannot
+    tell, naming why (ADR-110 point 1), never reading it as naming nothing."""
+    _read_optionally(installed_target, "producer")
+    _overlay_gains(installed_target, "not: [closed\n")
+    with pytest.raises(agent_overlay_values.OverlayUnread):
+        ao.undefined_optional_reads(installed_target)
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    (line,) = _after_the_counts(result.output)
+    assert "cannot tell" in line and "does not parse" in line
+
+
+def test_status_says_it_cannot_tell_the_adr_folder_of_an_overlay_that_does_not_read(
+    installed_target: Path,
+) -> None:
+    """The Decisions section's ADR line says it cannot tell, naming why, where the overlay
+    does not read (ADR-110 point 1), rather than leaving the line out as for no folder."""
+    _overlay_gains(installed_target, "not: [closed\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    (line,) = [line for line in _section(result.output, "Decisions").splitlines() if "adr" in line]
+    assert line.split()[:3] == ["adr", "cannot", "tell:"]
+    assert "does not parse" in line
+
+
+# --- copies out of date, and paths that match no file (COR-075 point 7) -----------
+
+
+def _copy_recording(root: Path, name: str, recorded: str | None) -> None:
+    """A marked copy of `name` whose mark records the mapping `recorded`, as compact
+    JSON, or no overlay line where None."""
+    overlay = "" if recorded is None else f"# pkit-overlay: {recorded}\n"
+    path = root / ".claude" / "agents" / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"---\n{MARKER}\n{overlay}name: {name}\n---\nbody\n", encoding="utf-8")
+
+
+def _out_of_date_title(count: int) -> str:
+    return (
+        f"{count} out of date with the overlay, which {ao.STALE_REMEDY} "
+        "(`pkit agents` names what differs):"
+    )
+
+
+def test_status_names_a_copy_out_of_date_with_the_overlay_among_the_deployed_copies(
+    installed_target: Path,
+) -> None:
+    """A copy whose statement the overlay has moved on from, and one deployed before the
+    statement, are each named among the deployed copies' states with `pkit sync`, as a
+    copy no longer shipped is; a current copy is not."""
+    _read_optionally(installed_target, "current", "moved", "older")
+    _overlay_gains(installed_target, f"{OPTIONAL}:\n  - CLAUDE.md\n")
+    (installed_target / "CLAUDE.md").write_text("instructions\n", encoding="utf-8")
+    _copy_recording(installed_target, "current", f'{{"{OPTIONAL}":["CLAUDE.md"]}}')
+    _copy_recording(installed_target, "moved", f'{{"{OPTIONAL}":["docs/old.md"]}}')
+    _copy_recording(installed_target, "older", None)
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    lines = _deployed(result.output)
+    at = lines.index(f"    {'':<18} {_out_of_date_title(2)}")
+    assert lines[at + 1 :] == [f"{ITEM}moved", f"{ITEM}older ({ao.BEFORE_STATEMENT})"]
+
+
+def test_status_names_no_copy_out_of_date_where_each_is_current(installed_target: Path) -> None:
+    _read_optionally(installed_target, "current")
+    _overlay_gains(installed_target, f"{OPTIONAL}:\n  - CLAUDE.md\n")
+    (installed_target / "CLAUDE.md").write_text("instructions\n", encoding="utf-8")
+    _copy_recording(installed_target, "current", f'{{"{OPTIONAL}":["CLAUDE.md"]}}')
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert not any("out of date" in line for line in _deployed(result.output))
+
+
+def test_status_names_a_path_that_matches_no_file_beside_the_optional_line(
+    installed_target: Path,
+) -> None:
+    """In the Agents section, after the optional categories' line, in `pkit agents`'
+    words, and gone once the file is there."""
+    _read_optionally(installed_target, "producer", "reviewer")
+    _overlay_gains(installed_target, f"overrides:\n  producer:\n    {OPTIONAL}:\n      - a.md\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    unmatched = (ao.UnmatchedPath(OPTIONAL, "a.md", ao.NO_FILE, ("producer",)),)
+    assert _after_the_counts(result.output) == [
+        f"    {'overlay':<18} {ao.optional_reads_line({OPTIONAL: ['reviewer']})}",
+        f"    {'paths':<18} {ao.unmatched_paths_line(unmatched)}",
+    ]
+
+    (installed_target / "a.md").write_text("a\n", encoding="utf-8")
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert len(_after_the_counts(result.output)) == 1
+
+
+def test_status_reports_what_pkit_agents_function_finds(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What status shows of the copies and the paths is `agent_findings`' answer, asked
+    once for the report."""
+    _read_optionally(installed_target, "producer")
+    _overlay_gains(installed_target, f"{OPTIONAL}: []\n")
+    _copy_recording(installed_target, "producer", f'{{"{OPTIONAL}":[]}}')
+    told = ao.AgentFindings(
+        stale=(ao.StaleCopy("producer", differing=(OPTIONAL,)),),
+        unmatched=(ao.UnmatchedPath(OPTIONAL, "x.md", ao.NO_FILE, ("producer",)),),
+    )
+    asked: list[Path] = []
+
+    def findings(root: Path) -> ao.AgentFindings:
+        asked.append(root)
+        return told
+
+    monkeypatch.setattr(ao, "agent_findings", findings)
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert len(asked) == 1
+    assert f"    {'':<18} {_out_of_date_title(1)}" in _deployed(result.output)
+    assert _after_the_counts(result.output) == [
+        f"    {'paths':<18} {ao.unmatched_paths_line(told.unmatched)}"
+    ]
+
+
+def test_status_says_it_cannot_tell_whether_a_copy_is_out_of_date_where_the_overlay_does_not_read(
+    installed_target: Path,
+) -> None:
+    _read_optionally(installed_target, "producer")
+    _copy_recording(installed_target, "producer", f'{{"{OPTIONAL}":[]}}')
+    _overlay_gains(installed_target, "not: [closed\n")
+
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    (line,) = [line for line in _deployed(result.output) if "out of date" in line]
+    assert "cannot be told" in line and "does not parse" in line
+    assert not any(line.split()[:1] == ["paths"] for line in _after_the_counts(result.output))
+
+
 def test_status_counts_flat_form_skills_in_source(installed_target: Path) -> None:
     """Source skill count must include flat `<name>.md` files (post-COR-015)."""
     runner = CliRunner()
@@ -318,12 +723,18 @@ def test_status_counts_flat_form_skills_in_source(installed_target: Path) -> Non
     assert int(match.group(1)) >= 1, "expected at least one core skill in inventory"
 
 
+def _backbone_line(output: str) -> str:
+    """The backbone line of status's report."""
+    (line,) = [line for line in output.splitlines() if line.startswith("  Backbone version:")]
+    return line
+
+
 def test_status_reports_backbone_version_up_to_date(installed_target: Path) -> None:
-    """Fresh install stamps the manifest with the current source version → up to date."""
+    """Fresh install stamps the manifest with the current source version → up to date.
+    The project has no pin, so the line says no more, and no release is looked up."""
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
-    assert "Backbone version:" in result.output
-    assert "up to date" in result.output
+    assert _backbone_line(result.output).endswith("   (up to date)")
 
 
 def test_status_reports_backbone_version_when_behind(installed_target: Path) -> None:
@@ -440,6 +851,276 @@ def test_status_shows_no_transition_line_in_the_methodology_source(
     result = CliRunner().invoke(status, [])
     assert result.exit_code == 0, result.output
     assert "Transition:" not in result.output
+
+
+# --- the backbone line under a pin (#3556) ------------------------------------------
+# The router runs a pinned project under its pin's release, so the record equals the
+# running pkit's release whatever has been released since.
+
+PREVIEW = "run `pkit upgrade --dry-run` to preview"
+
+
+def _pin_at_the_record(root: Path) -> str:
+    """Pin the project at the version its manifest records, and return that version."""
+    manifest = read_backbone_manifest(root)
+    assert manifest is not None
+    router.write_version_pin(root, manifest.backbone_version)
+    return manifest.backbone_version
+
+
+def _latest_release(monkeypatch: pytest.MonkeyPatch, version: str | None) -> None:
+    """Answer status's lookup of the latest release with *version*, or with none, as a
+    lookup that fails answers."""
+    found = Version(version) if version is not None else None
+    monkeypatch.setattr(status_module, "_latest_release", lambda: found)
+
+
+def test_status_looks_the_latest_release_up_as_upgrade_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The lookup the tests below answer is upgrade's own: the highest release tag of
+    the release source, a release candidate passed over."""
+    tags = ("v3.0.0", "v3.1.0", "v3.2.0rc1")
+    listing = "".join(f"{'0' * 40}\trefs/tags/{tag}\n" for tag in tags)
+    monkeypatch.setattr(upgrade, "_distribution_tags", lambda: listing)
+
+    assert _STATUS_LOOKUP() == Version("3.1.0")
+
+
+@pytest.mark.parametrize("older", [None, "0.0.1"], ids=["the latest release", "ahead of it"])
+def test_status_says_a_pinned_project_is_up_to_date_once_it_read_no_newer_release(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch, older: str | None
+) -> None:
+    """The pin is the latest release, or ahead of it: the project matches its pin, and
+    is up to date by the release the lookup found."""
+    pin = _pin_at_the_record(installed_target)
+    latest = older or pin
+    _latest_release(monkeypatch, latest)
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    assert _backbone_line(result.output) == (
+        f"  Backbone version:      {pin}   "
+        f"(matches its pin; up to date: the latest release is v{latest})"
+    )
+
+
+def test_status_names_a_newer_release_and_says_the_pin_is_behind_it(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin_at_the_record(installed_target)
+    _latest_release(monkeypatch, "999.0.0")
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    line = _backbone_line(result.output)
+    assert line == (
+        f"  Backbone version:      {pin}   "
+        f"(matches its pin; the pin is behind the latest release, v999.0.0 — {PREVIEW})"
+    )
+    assert "up to date" not in line
+
+
+def test_status_says_it_did_not_check_where_the_lookup_fails(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no network, say: the line says so, and claims neither of the two."""
+    pin = _pin_at_the_record(installed_target)
+    _latest_release(monkeypatch, None)
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    line = _backbone_line(result.output)
+    assert line == (
+        f"  Backbone version:      {pin}   (matches its pin; did not check for a newer "
+        "release: the release source could not be read)"
+    )
+    assert "up to date" not in line
+    assert "behind" not in line
+
+
+def test_status_looks_up_no_release_under_the_offline_marker(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under the offline marker status asks the release source nothing: the guard's
+    lookup stays in place and is never called. The line names the marker as why it did
+    not check, and claims neither of the two."""
+    pin = _pin_at_the_record(installed_target)
+    monkeypatch.setenv(OFFLINE_VARIABLE, "1")
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    line = _backbone_line(result.output)
+    assert line == (
+        f"  Backbone version:      {pin}   (matches its pin; did not check for a newer "
+        "release: the offline marker (PKIT_OFFLINE) is set)"
+    )
+    assert "up to date" not in line
+    assert "behind" not in line
+
+
+def test_status_names_a_pin_the_record_differs_from_and_looks_up_no_release(
+    installed_target: Path,
+) -> None:
+    """Run by a pkit that is not the pin, as under the router's fallback, the record is
+    that pkit's release and not the pin. No release is looked up, so the line names the
+    pin and does not say "up to date"."""
+    router.write_version_pin(installed_target, "0.0.1")
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    line = _backbone_line(result.output)
+    assert line.endswith(f"   (differs from its pin, 0.0.1 — {PREVIEW})")
+    assert "up to date" not in line
+
+
+def test_status_says_a_pin_that_names_no_version_names_none_and_looks_up_no_release(
+    installed_target: Path,
+) -> None:
+    router.write_version_pin(installed_target, "main")
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    line = _backbone_line(result.output)
+    assert line.endswith(f"   (its pin, main, names no version — {PREVIEW})")
+    assert "up to date" not in line
+
+
+def test_a_record_that_is_its_pins_own_text_is_not_said_to_differ_from_it() -> None:
+    """A pin and a record that hold the same text, which names no version: the line
+    says that the pin names none, never that the two differ."""
+    gloss = status_module._pinned_gloss("main", "main")
+
+    assert gloss == f"its pin, main, names no version — {PREVIEW}"
+
+
+def test_status_prints_a_pins_unprintable_characters_as_their_escapes(
+    installed_target: Path,
+) -> None:
+    """The pin file is the project's own, and a repository may commit anything in it. An
+    escape sequence or a line break in it reaches the terminal as its escape, so the
+    backbone line stays one line and nothing after it is rewritten."""
+    router.pin_file_path(installed_target).write_text(
+        "0.0.1\x1b[2K\n  Backbone version:      9.9.9   (up to date)\n", encoding="utf-8"
+    )
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    line = _backbone_line(result.output)
+    assert line.endswith(
+        "   (its pin, 0.0.1\\x1b[2K\\n  Backbone version:      9.9.9   (up to date), "
+        f"names no version — {PREVIEW})"
+    )
+
+
+def test_a_pinned_projects_record_is_compared_with_the_running_pkit_first(
+    installed_target: Path,
+) -> None:
+    """A record that is not the running pkit's release reads under a pin as without
+    one, and no release is looked up."""
+    pin = _pin_at_the_record(installed_target)
+    manifest = installed_target / ".pkit" / "manifest.yaml"
+    manifest.write_text(
+        re.sub(r"backbone_version:.*", "backbone_version: 0.1.0", manifest.read_text()),
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    assert _backbone_line(result.output) == (
+        f"  Backbone version:      0.1.0   (source {pin} — {PREVIEW})"
+    )
+
+
+def test_a_pinned_projects_incomplete_transition_is_said_before_its_pin(
+    installed_target: Path,
+) -> None:
+    _pin_at_the_record(installed_target)
+    manifest = installed_target / ".pkit" / "manifest.yaml"
+    manifest.write_text(
+        re.sub(r"(?m)^completed_version:.*\n", "", manifest.read_text()), encoding="utf-8"
+    )
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    assert _backbone_line(result.output).endswith("   (the target of an incomplete transition)")
+
+
+def test_status_reads_no_pin_in_the_methodology_source(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The router runs a source checkout's own code before any pin (ADR-039), so a pin
+    file there changes nothing the line says."""
+    _pin_at_the_record(installed_target)
+    monkeypatch.setattr(install, "is_self_host", lambda *_args: True)
+
+    result = CliRunner().invoke(status, [])
+
+    assert result.exit_code == 0, result.output
+    assert _backbone_line(result.output).endswith("   (up to date)")
+
+
+# --- capabilities: the signs of a copy and of its source (COR-031, COR-041) ---------
+# The graphic designer's body tells whether a capability's folder is a copy or its
+# source by the `Source kit` line and the marks on the `installed` line.
+
+ORIGINS = {
+    "fetched": ORIGIN_EXTERNALLY_SOURCED,
+    "mine": ORIGIN_INCUBATED_IN_REPO,
+    "shipped": ORIGIN_KIT_SHIPPED,
+}
+INSTALLED = f"    {'installed':<18} fetched (externally-sourced), mine (incubated), shipped"
+
+
+def _register_capabilities(root: Path, origins: dict[str, str]) -> None:
+    """Register each capability at its origin, as the install registry records it.
+    The capabilities section reads no more than the registry."""
+    backbone = read_backbone_manifest(root)
+    assert backbone is not None
+    backbone.components.extend(
+        ComponentRegistryEntry(
+            kind="capability", name=name, manifest=capability_manifest_rel(name), origin=origin
+        )
+        for name, origin in origins.items()
+    )
+    write_backbone_manifest(root, backbone)
+
+
+def test_status_marks_each_installed_capability_by_its_origin(installed_target: Path) -> None:
+    """A kit-shipped capability goes unmarked and an incubated one is marked
+    `(incubated)`, as before; one pulled from another repository is marked
+    `(externally-sourced)`."""
+    _register_capabilities(installed_target, ORIGINS)
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    assert INSTALLED in _section(result.output, "Capabilities").splitlines()
+
+
+@pytest.mark.parametrize("source", [False, True], ids=["adopter", "methodology-source"])
+def test_status_names_the_source_kit_beside_the_marks(
+    installed_target: Path, monkeypatch: pytest.MonkeyPatch, source: bool
+) -> None:
+    """The `Source kit` line is the project root's own `.pkit/` only in the
+    methodology's source repository. A capability pulled from another repository is
+    marked there too, since it is a copy wherever it is registered (COR-041)."""
+    own = installed_target / ".pkit"
+    if source:
+        monkeypatch.setattr(status_module, "find_source_kit", lambda: own)
+    _register_capabilities(installed_target, ORIGINS)
+    result = CliRunner().invoke(status, [])
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert (f"  {'Source kit:':<22} {own}" in lines) is source
+    assert INSTALLED in _section(result.output, "Capabilities").splitlines()
 
 
 # --- rule sets (COR-051 point 7) ---------------------------------------------------

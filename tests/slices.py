@@ -34,8 +34,10 @@ it reads the newest full run on `main` that passed and kept them:
 
     uv run python -m tests.slices table [--run ID]
 
-The command asks `gh` for the run and its artifacts. Whoever refreshes the table
-reviews it like any change (the tests README, "Running the suite").
+The command asks `gh` for the run and its artifacts, and says how far apart the
+run's runners were, by comparing its tests' times with the same tests' in up to
+ten other such runs (`tests/runner_speeds.py`). Whoever refreshes the table reviews
+it like any change (the tests README, "Running the suite").
 """
 
 from __future__ import annotations
@@ -49,12 +51,14 @@ import statistics
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+
+from tests.runner_speeds import runners_apart
 
 #: The committed table of test times.
 TABLE = Path(__file__).resolve().with_name("test_times.json")
@@ -70,8 +74,11 @@ RAN_REPORT = "ran.json"
 WORKFLOW_FILE = "checks.yml"
 ARTIFACT = re.compile(r"test-times-(\d+)-of-(\d+)")
 
-#: How many of `main`'s runs the command looks through for one that kept the times.
+#: How many of `main`'s runs the command looks through for runs that kept the times.
 RUNS_READ = 30
+
+#: How many other runs that kept the times the command compares the run's tests with.
+OTHER_RUNS = 10
 
 _SHARD = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
 
@@ -335,26 +342,48 @@ def slices_kept(run: Gh, repository: str, run_id: int) -> int | None:
     return count if found == {(i, count) for i in range(1, count + 1)} else None
 
 
-def newest_run(run: Gh, repository: str) -> int:
-    """The newest run of the workflow on a push to `main` that passed and whose slices
-    kept their times."""
+def runs_kept(run: Gh, repository: str) -> Iterator[tuple[int, int]]:
+    """The runs of the workflow on a push to `main` that passed and whose slices kept
+    their times, newest first, among the newest `RUNS_READ`: each run's id and how many
+    slices it had."""
     listed = _api(
         run,
         f"repos/{repository}/actions/workflows/{WORKFLOW_FILE}/runs"
         f"?branch=main&event=push&status=success&per_page={RUNS_READ}",
     )
     for found in cast("list[Mapping[str, Any]]", listed.get("workflow_runs") or []):
-        if slices_kept(run, repository, int(found["id"])) is not None:
-            return int(found["id"])
+        count = slices_kept(run, repository, int(found["id"]))
+        if count is not None:
+            yield int(found["id"]), count
+
+
+def newest_run(run: Gh, repository: str) -> int:
+    """The newest run of the workflow on a push to `main` that passed and whose slices
+    kept their times."""
+    for run_id, _count in runs_kept(run, repository):
+        return run_id
     raise Refused(
         f"none of the {RUNS_READ} newest runs on main that passed kept the times of its slices"
     )
 
 
-def times_of(folders: Sequence[Path]) -> dict[str, float]:
-    """Each test's time from the slices' reports, the i-th slice's in the i-th folder.
-    Raises Refused where the slices do not make up one cut."""
+def download(run: Gh, repository: str, run_id: int, count: int, into: Path) -> list[Path]:
+    """Download the reports each of the run's `count` slices kept into folders under
+    `into`, and return them, the i-th slice's i-th."""
+    folders: list[Path] = []
+    for index in range(1, count + 1):
+        name = f"test-times-{index}-of-{count}"
+        folders.append(into / str(run_id) / name)
+        run(["run", "download", str(run_id), "-R", repository, "-n", name, "-D", str(folders[-1])])
+    return folders
+
+
+def times_of(folders: Sequence[Path]) -> tuple[dict[str, float], list[dict[str, float]]]:
+    """Each test's time from the slices' reports, the i-th slice's in the i-th folder,
+    and the times each slice ran. Raises Refused where the slices do not make up one
+    cut."""
     times: dict[str, float] = {}
+    by_slice: list[dict[str, float]] = []
     digests: set[str] = set()
     for index, folder in enumerate(folders, 1):
         cut_said = json.loads((folder / CUT_REPORT).read_text(encoding="utf-8"))
@@ -362,21 +391,51 @@ def times_of(folders: Sequence[Path]) -> dict[str, float]:
         if cut_said["shard"] != f"{index}/{len(folders)}":
             raise Refused(f"the report of slice {index}/{len(folders)} is {cut_said['shard']}'s")
         digests.add(cut_said["digest"])
-        for test, seconds in cast("Mapping[str, float]", ran["tests"]).items():
+        tests = cast("Mapping[str, float]", ran["tests"])
+        for test, seconds in tests.items():
             if test in times:
                 raise Refused(f"{test} ran in two slices")
             times[test] = seconds
+        by_slice.append(dict(tests))
     if len(digests) != 1:
         raise Refused("the slices of the run did not cut the same tests")
-    return times
+    return times, by_slice
 
 
-def write_table(
-    run: Gh, repository: str, run_id: int | None, out: Path | None = None
-) -> tuple[str, int]:
+def other_runs_times(run: Gh, repository: str, run_id: int, into: Path) -> list[dict[str, float]]:
+    """Each test's time in each of up to `OTHER_RUNS` runs that kept the times, other
+    than `run_id`, newest first. A run whose reports cannot be read, or do not make up
+    one cut, is passed over."""
+    others: list[dict[str, float]] = []
+    for other, count in runs_kept(run, repository):
+        if other == run_id:
+            continue
+        try:
+            times, _by_slice = times_of(download(run, repository, other, count, into))
+        except (Refused, KeyError, ValueError, OSError):
+            continue
+        others.append(times)
+        if len(others) == OTHER_RUNS:
+            break
+    return others
+
+
+@dataclass(frozen=True)
+class Written:
+    """What the command wrote: the address of the run the times come from, how many
+    tests the table holds, how far apart the run's runners were, None where that could
+    not be told, and how many other runs that reading compared the run with."""
+
+    address: str
+    tests: int
+    apart: float | None
+    compared: int
+
+
+def write_table(run: Gh, repository: str, run_id: int | None, out: Path | None = None) -> Written:
     """Write the table, the committed one unless `out` names another, from the run
-    `run_id`, or the newest that kept the times. Returns the run's address and how
-    many tests the table holds."""
+    `run_id`, or the newest that kept the times, and say how far apart its runners
+    were, against other runs that kept the times."""
     out = TABLE if out is None else out
     run_id = newest_run(run, repository) if run_id is None else run_id
     meta = _api(run, f"repos/{repository}/actions/runs/{run_id}")
@@ -386,24 +445,8 @@ def write_table(
     if count is None:
         raise Refused(f"run {run_id} did not keep the times of every slice")
     with tempfile.TemporaryDirectory() as scratch:
-        folders: list[Path] = []
-        for index in range(1, count + 1):
-            name = f"test-times-{index}-of-{count}"
-            folders.append(Path(scratch) / name)
-            run(
-                [
-                    "run",
-                    "download",
-                    str(run_id),
-                    "-R",
-                    repository,
-                    "-n",
-                    name,
-                    "-D",
-                    str(folders[-1]),
-                ]
-            )
-        times = times_of(folders)
+        times, by_slice = times_of(download(run, repository, run_id, count, Path(scratch)))
+        others = other_runs_times(run, repository, run_id, Path(scratch))
     source = {
         "run": str(meta.get("html_url")),
         "event": str(meta.get("event")),
@@ -412,7 +455,7 @@ def write_table(
     }
     document = table_document(times, source)
     out.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    return source["run"], len(times)
+    return Written(source["run"], len(times), runners_apart(by_slice, others), len(others))
 
 
 def main(argv: Sequence[str] | None = None, run: Gh = gh) -> int:
@@ -435,12 +478,29 @@ def main(argv: Sequence[str] | None = None, run: Gh = gh) -> int:
             args.repository
             or run(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).strip()
         )
-        address, tests = write_table(run, repository, args.run)
+        written = write_table(run, repository, args.run)
     except (Refused, ValueError, KeyError, OSError) as exc:
         print(f"tests.slices table: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {TABLE}: {tests} tests, from {address}")
+    print(f"wrote {TABLE}: {written.tests} tests, from {written.address}")
+    print(_how_far_apart(written))
     return 0
+
+
+def _how_far_apart(written: Written) -> str:
+    guide = '(tests/README.md, "Keeping the table")'
+    others = f"{written.compared} other run{'' if written.compared == 1 else 's'}"
+    if written.apart is None:
+        why = (
+            "no other run on main kept its slices' times"
+            if not written.compared
+            else f"a slice shares no test with the {others} that kept them"
+        )
+        return f"could not tell how far apart the run's runners were, since {why} {guide}"
+    return (
+        f"the run's runners were about {written.apart:.0%} apart, by its tests' times against "
+        f"the same tests' in {others}; over a tenth apart, take another run {guide}"
+    )
 
 
 if __name__ == "__main__":

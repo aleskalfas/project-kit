@@ -14,7 +14,9 @@ did before the move (COR-062 points 6 and 11).
 from __future__ import annotations
 
 import json
+import re
 import textwrap
+from collections import Counter
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -29,7 +31,7 @@ from project_kit import friction_history as fh
 from project_kit import friction_report as frep
 from project_kit import friction_repository as fr
 from project_kit.cli import main
-from project_kit.friction_discovery import Anchor
+from project_kit.friction_discovery import Anchor, ArtefactKind, discover_artefacts
 from project_kit.friction_git import BlobReader, TreeReader
 from tests.adopter_repo import HISTORY_EPOCH, AdopterRepo, Author, GitRepo, MakeAdopterRepo
 from tests.anchor_kind_capabilities import register_kinds
@@ -37,8 +39,11 @@ from tests.friction_documents import (
     ADR,
     ADR_OVERLAY,
     CONFIG,
+    MANUAL,
     NOTES,
     NOTES_HOLD,
+    POINTED,
+    SECTIONS,
     SOURCE,
     T1,
     T2,
@@ -50,8 +55,11 @@ from tests.friction_documents import (
     document,
     friction_config,
     guide,
+    manual,
     move_answers,
     notes,
+    pointed_record,
+    without_over_broad,
 )
 from tests.in_process import start_in_process
 from tests.shipped_rule_sets import without_shipped_rule_sets
@@ -90,8 +98,13 @@ def _run(timeline: Timeline, **kwargs: Any) -> fr.RepositoryCheck:
     return fr.run_repository_check(timeline.adopter.root, **kwargs)
 
 
-def _summary(result: fr.RepositoryCheck) -> list[tuple[str, str | None, str | None, str | None]]:
-    """(kind, location, anchor, origin commit) per finding, in report order."""
+def _summary(
+    result: fr.RepositoryCheck, *, over_broad: bool = False
+) -> list[tuple[str, str | None, str | None, str | None]]:
+    """(kind, location, anchor, origin commit) per finding, in report order. An over-broad
+    anchor is left out unless `over_broad`: in a history of a few commits, most anchors
+    flagged their artefacts in more than half of them (ADR-080 point 3), and the tests
+    that read this judge the other kinds."""
     return [
         (
             f.kind.value,
@@ -100,7 +113,13 @@ def _summary(result: fr.RepositoryCheck) -> list[tuple[str, str | None, str | No
             None if f.origin is None else f.origin.sha,
         )
         for f in result.findings
+        if over_broad or f.kind is not fr.RepositoryFindingKind.OVER_BROAD
     ]
+
+
+def _explained(root: Path, artefact: str) -> tuple[frep.ExplainedFinding, ...]:
+    """`explain`'s findings on `artefact` but the over-broad anchors, as `_summary`."""
+    return without_over_broad(frep.run_explain(root, artefact).findings)
 
 
 def _point(result: fr.RepositoryCheck, location: str = "docs/guide.md") -> str | None:
@@ -198,7 +217,7 @@ def test_stale_debt_originates_in_the_first_change_after_the_point(timeline: Tim
     first = timeline.commit("first change", {"src/cli/main.py": "print('1')\n"}, author=ALICE)
     timeline.commit("second change", {"src/cli/main.py": "print('2')\n"}, author=BOB)
 
-    (finding,) = _run(timeline).findings
+    (finding,) = without_over_broad(_run(timeline).findings)
     assert finding.origin is not None
     assert (finding.origin.sha, finding.origin.author, finding.origin.subject) == (
         first,
@@ -238,7 +257,7 @@ def test_a_record_s_container_alone_makes_no_stale_debt_on_a_whole_record_anchor
 
     edited = timeline.commit("the record's decision edited", {ADR: SPLIT})
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", "record:ADR-007", edited)]
-    (finding,) = frep.run_explain(timeline.adopter.root, "docs/guide.md").findings
+    (finding,) = _explained(timeline.adopter.root, "docs/guide.md")
     assert [c.commit.sha for c in finding.commits] == [edited]
 
 
@@ -254,7 +273,7 @@ def test_a_deferral_of_a_whole_record_anchor_lists_no_container_only_commit(
     deferred = timeline.commit("defer the guide", {"docs/guide.md": deferring})
 
     assert _summary(_run(timeline)) == [("deferred", "docs/guide.md", "record:ADR-007", deferred)]
-    (finding,) = frep.run_explain(timeline.adopter.root, "docs/guide.md").findings
+    (finding,) = _explained(timeline.adopter.root, "docs/guide.md")
     assert [c.commit.sha for c in finding.commits] == [edited]
 
 
@@ -275,7 +294,7 @@ def test_a_revalidation_alone_makes_no_stale_debt_through_a_path_anchor(
 
     edited = timeline.commit("the notes edited", {NOTES: NOTES_SPLIT})
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", f"path:{NOTES}", edited)]
-    (finding,) = frep.run_explain(timeline.adopter.root, "docs/guide.md").findings
+    (finding,) = _explained(timeline.adopter.root, "docs/guide.md")
     assert [c.commit.sha for c in finding.commits] == [edited]
 
 
@@ -320,7 +339,7 @@ def test_container_only_commits_before_an_edit_leave_the_edit_as_the_origin(
         "revalidate the notes, their content as it is", {NOTES: notes(at=T2, body="Edited.")}
     )
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", f"path:{NOTES}", edited)]
-    (finding,) = frep.run_explain(timeline.adopter.root, "docs/guide.md").findings
+    (finding,) = _explained(timeline.adopter.root, "docs/guide.md")
     assert [c.commit.sha for c in finding.commits] == [edited]
 
 
@@ -332,7 +351,7 @@ def test_a_deferral_of_a_path_anchor_lists_no_container_only_commit(timeline: Ti
     deferred = timeline.commit("defer the guide", {"docs/guide.md": deferring})
 
     assert _summary(_run(timeline)) == [("deferred", "docs/guide.md", f"path:{NOTES}", deferred)]
-    (finding,) = frep.run_explain(timeline.adopter.root, "docs/guide.md").findings
+    (finding,) = _explained(timeline.adopter.root, "docs/guide.md")
     assert [c.commit.sha for c in finding.commits] == [edited]
 
 
@@ -358,7 +377,7 @@ def test_an_edit_on_a_merged_line_is_dated_from_the_edit(timeline: Timeline) -> 
     timeline.commit("unrelated on main", {"src/cli/main.py": "print('x')\n"})
     timeline.merge("side")
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", f"path:{NOTES}", edited)]
-    (finding,) = frep.run_explain(timeline.adopter.root, "docs/guide.md").findings
+    (finding,) = _explained(timeline.adopter.root, "docs/guide.md")
     assert [c.commit.sha for c in finding.commits] == [edited]
 
 
@@ -921,7 +940,9 @@ def test_findings_run_upstream_first_along_artefact_anchors(timeline: Timeline) 
         },
     )
     result = _run(timeline)
-    assert [(f.location, f.anchor and f.anchor.value) for f in result.findings] == [
+    assert [
+        (f.location, f.anchor and f.anchor.value) for f in without_over_broad(result.findings)
+    ] == [
         ("docs/z-target.md", "src/core/**"),
         ("docs/a-dependant.md", "target"),
     ]
@@ -962,18 +983,90 @@ def test_dead_anchors_and_unresolved_kinds_are_all_reported(timeline: Timeline) 
 def test_a_dead_anchor_leaves_the_artefact_judged_on_its_other_anchors(timeline: Timeline) -> None:
     timeline.start({"docs/guide.md": guide(anchors={"path": ["src/cli/**", "src/gone/**"]})})
     result = _run(timeline)
-    assert [f.kind for f in result.findings] == [fr.RepositoryFindingKind.DEAD_ANCHOR]
+    assert [f.kind for f in without_over_broad(result.findings)] == [
+        fr.RepositoryFindingKind.DEAD_ANCHOR
+    ]
     assert result.artefact_reports[0].state is fr.ArtefactState.CURRENT
 
 
-def test_an_over_broad_anchor_is_warned_about(timeline: Timeline) -> None:
+def test_an_over_broad_anchor_is_warned_about_and_leaves_the_artefact_current(
+    timeline: Timeline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reported, never failed, and no answer owed (COR-050 point 12): over a window as long
+    as the line, `.` flagged the guide in the base and the unrelated commit, 2 of 3, more
+    than half; the CLI's anchor, in the base alone, is not over-broad
+    (`test_friction_over_broad` holds the bars)."""
+    monkeypatch.setattr(fr, "OVER_BROAD_WINDOW", 3)
     timeline.start({"docs/guide.md": guide(anchors={"path": [".", "src/cli/**"]})})
+    timeline.commit("unrelated", {"README.md": "Hello.\n"})
+    timeline.commit(
+        "revalidate the guide",
+        {"docs/guide.md": guide(anchors={"path": [".", "src/cli/**"]}, at=T2, because="holds")},
+    )
     result = _run(timeline)
-    assert _summary(result) == [("over-broad", "docs/guide.md", "path:.", None)]
-    assert fr.OVER_BROAD_SHARE == 0.5
-    message = result.findings[0].message
-    assert "tracked files (100%)" in message and "most changes" in message
+    assert _summary(result, over_broad=True) == [("over-broad", "docs/guide.md", "path:.", None)]
+    assert result.findings[0].message.startswith(
+        "flagged its artefact in 2 of the last 3 commits on the first-parent line, more than "
+        "50% of them"
+    )
     assert result.artefact_reports[0].state is fr.ArtefactState.CURRENT
+
+
+#: Paths whose names sort next to one another: `-`, `.` and `0` fall either side of `/`.
+_NEIGHBOURS = (
+    "a",
+    "a-b",
+    "a.md",
+    "a/b",
+    "a/b-c",
+    "a/b.md",
+    "a/b/c.md",
+    "a/b/d/e.md",
+    "a/b0",
+    "a/bc",
+    "a0",
+    "b/a/b",
+    ".hidden/a",
+    "docs/guide.md",
+)
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "a", "a/", "./a", "a//b", "a/b", "a/b/", "a/b/c.md", "a/b/c", "a/b0", "b", "b/a",
+        "docs/guide.md", "docs", "c", "", ".", "..", "../a", ".hidden", "*", "a/*", "a/**",
+        "**/b", "a/b/**/*.md", "a?", "[ab]/b", "z",
+    ],
+)  # fmt: skip
+def test_an_index_of_paths_matches_what_the_pattern_reading_matches(pattern: str) -> None:
+    """The index finds a literal path's files by bisection, the same paths, in the same
+    order, as reading every path with the one pattern reading does."""
+    from project_kit.friction_discovery import PathIndex, pattern_matcher
+
+    index = PathIndex(reversed(_NEIGHBOURS))
+    expected = tuple(sorted(filter(pattern_matcher(pattern), _NEIGHBOURS)))
+    assert index.matching(pattern) == expected
+    assert PathIndex(()).matching(pattern) == ()
+    assert index.paths == tuple(sorted(_NEIGHBOURS))
+
+
+def test_an_over_broad_anchor_two_artefacts_share_is_warned_about_on_each(
+    timeline: Timeline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count is taken once for a pattern, and every artefact anchored by it is told."""
+    monkeypatch.setattr(fr, "OVER_BROAD_WINDOW", 2)
+    timeline.start(
+        {
+            "docs/guide.md": guide(anchors={"path": [".", "src/cli/**"]}),
+            "docs/notes.md": notes(anchors={"path": ["."]}),
+        }
+    )
+    timeline.commit("unrelated", {"README.md": "Hello.\n"})
+    result = _run(timeline)
+    broad = [f for f in result.findings if f.kind is fr.RepositoryFindingKind.OVER_BROAD]
+    assert sorted(str(f.location) for f in broad) == ["docs/guide.md", "docs/notes.md"]
+    assert len({f.message for f in broad}) == 1
 
 
 # --- the two measures, excluded paths ---------------------------------------------------------
@@ -1220,7 +1313,7 @@ def test_a_widening_never_hides_a_change_to_the_same_anchor(timeline: Timeline) 
     assert "`friction.exclude`" not in result.findings[0].message
     human = fr.render_human(result, now=NOW)
     assert "1 stale, 1 left-out anchor" in human
-    assert "  left-out  `friction.exclude` took files from an anchor" in human
+    assert re.search(r"\n  left-out +`friction\.exclude` took files from an anchor", human)
 
 
 def test_an_exclusion_narrowed_since_the_point_is_stale_from_the_narrowing(
@@ -1473,7 +1566,7 @@ def test_uncommitted_work_is_not_read(timeline: Timeline) -> None:
     timeline.start({"docs/guide.md": guide()})
     timeline.adopter.write({"src/cli/main.py": "print('uncommitted')\n"})
     result = _run(timeline)
-    assert result.findings == ()
+    assert without_over_broad(result.findings) == ()
     assert result.head is not None and result.head.uncommitted == 1
     assert "1 uncommitted path not read" in fr.render_human(result, now=NOW)
 
@@ -1481,6 +1574,164 @@ def test_uncommitted_work_is_not_read(timeline: Timeline) -> None:
 def test_unparsable_front_matter_is_reported(timeline: Timeline) -> None:
     timeline.start({"docs/guide.md": guide(), "docs/broken.md": "---\nid: [unclosed\n---\n"})
     assert _summary(_run(timeline)) == [("unreadable", "docs/broken.md", None, None)]
+
+
+# --- a selection of the check (ADR-079 point 2) --------------------------------------
+
+
+def test_a_run_judges_only_the_artefacts_named_each_as_the_whole_check_does(
+    timeline: Timeline,
+) -> None:
+    """Named by location, an artefact is judged exactly as the whole check judges it, and
+    no other is: its report and its findings are the whole check's. The measures and the
+    count of answer files stay the repository's; which answer files a prune would remove
+    is a reading of every artefact's answers, so it is not read. A location HEAD holds no
+    artefact at names nothing, and naming none judges none."""
+    without_shipped_rule_sets(timeline.adopter)
+    timeline.start(
+        {
+            "docs/guide.md": guide(),
+            "docs/notes.md": notes(),
+            "docs/plain.md": "---\ntitle: Plain\n---\n\nText.\n",
+            "src/stray.py": "STRAY = 1\n",
+        },
+        friction_config(surface=["src"]),
+    )
+    timeline.commit(
+        "change the CLI and the engine",
+        {"src/cli/main.py": "print('j')\n", "src/core/engine.py": "ENGINE = 2\n"},
+        author=ALICE,
+    )
+    whole = _run(timeline)
+    named = _run(timeline, judging=["docs/guide.md", "docs/absent.md"])
+    assert {r.location for r in whole.artefact_reports} == {"docs/guide.md", "docs/notes.md"}
+    assert named.artefact_reports == tuple(
+        r for r in whole.artefact_reports if r.location == "docs/guide.md"
+    )
+    assert named.findings == tuple(f for f in whole.findings if f.location == "docs/guide.md")
+    assert [kind for kind, *_ in _summary(named)] == ["stale"]
+    assert (named.unanchored, named.surface, named.uncovered, named.answer_files) == (
+        whole.unanchored,
+        whole.surface,
+        whole.uncovered,
+        whole.answer_files,
+    )
+    assert whole.uncovered == ("src/stray.py",) and whole.answer_files
+    assert whole.prunable == () and named.prunable is None
+    assert named.selection == fr.Selection(("docs/absent.md", "docs/guide.md"), ("docs/absent.md",))
+    assert whole.selection is None
+    none = _run(timeline, judging=[])
+    assert (none.artefact_reports, none.findings, none.uncovered) == ((), (), whole.uncovered)
+    # A reading of the list, made when the run needs it, names what the list names.
+    late = _run(timeline, judging=lambda: ["docs/notes.md"])
+    assert [r.location for r in late.artefact_reports] == ["docs/notes.md"]
+
+
+def _collection(rs1_at: str, rs2_at: str) -> str:
+    """A collection file of two entries anchored to the engine, each revalidated at its own
+    `at`."""
+    front = {
+        entry: {
+            "pkit": {
+                "friction": {
+                    "anchors": {"path": ["src/core/**"]},
+                    "revalidated": {"at": at, "outcome": "updated"},
+                }
+            }
+        }
+        for entry, at in (("RS-1", rs1_at), ("RS-2", rs2_at))
+    }
+    return f"---\n{json.dumps(front)}\n---\n\n## RS-1 — One\n\nOne.\n\n## RS-2 — Two\n\nTwo.\n"
+
+
+def test_each_artefact_named_is_judged_as_in_the_whole_check(timeline: Timeline) -> None:
+    """Every artefact judged alone has the report and the findings it has in the whole
+    check: each entry of a collection, each artefact along a chain of artefact anchors
+    whatever its place in truth-chain order, one deferring an anchor, and one anchored
+    on a record's point and on a document's section, each stale or current."""
+    without_shipped_rule_sets(timeline.adopter)
+    on_parts = {"record": ["PRJ-900#2"], "artefact": ["docs/manual.md#using"]}
+    timeline.start(
+        {
+            **_chain(),
+            "docs/rules.md": _collection(T1, T1),
+            NOTES: notes(),
+            POINTED: pointed_record(),
+            MANUAL: manual(),
+            "docs/guide.md": guide(anchors=on_parts),
+        }
+    )
+    timeline.commit("change the engine", {"src/core/engine.py": "ENGINE = 2\n"}, author=ALICE)
+    timeline.commit("revalidate RS-2", {"docs/rules.md": _collection(T1, T2)}, author=BOB)
+    deferred = notes(deferred=[("path", "src/core/**", "rewrite after #1")])
+    timeline.commit("defer the notes", {NOTES: deferred}, author=BOB)
+    using = tuple((h, "Run the tool twice." if h == "Using" else t) for h, t in SECTIONS)
+    timeline.commit("change the manual's section", {MANUAL: manual(using)}, author=ALICE)
+    whole = _run(timeline)
+    located = sorted({r.location for r in whole.artefact_reports})
+    assert located == [
+        "docs/a-engine.md",
+        "docs/b-overview.md",
+        "docs/c-intro.md",
+        "docs/guide.md",
+        NOTES,
+        "docs/rules.md#RS-1",
+        "docs/rules.md#RS-2",
+    ]
+    assert {r.state for r in whole.artefact_reports} == {
+        fr.ArtefactState.STALE,
+        fr.ArtefactState.DEFERRED,
+        fr.ArtefactState.CURRENT,
+    }
+    for location in located:
+        alone = _run(timeline, judging=[location])
+        assert alone.artefact_reports == tuple(
+            r for r in whole.artefact_reports if r.location == location
+        ), location
+        assert alone.findings == tuple(f for f in whole.findings if f.location == location)
+
+
+def test_the_cli_judges_only_the_artefacts_named(timeline: Timeline) -> None:
+    """`--artefact`, repeatable, and `--artefacts-from`, a list on standard input read when
+    the check needs it, with `--all` alone: the document holds the artefacts named, says
+    what was named, and `prunable` is `null`; an empty list judges none."""
+    without_shipped_rule_sets(timeline.adopter)
+    timeline.start({"docs/guide.md": guide(), "docs/notes.md": notes()})
+    result = _cli("--json", "--artefact", "docs/notes.md")
+    assert result.exit_code == 0, result.output
+    doc = json.loads(result.output)
+    assert [a["location"] for a in doc["artefacts"]] == ["docs/notes.md"]
+    assert doc["counts"]["checked"] == 1
+    assert doc["answers"]["prunable"] is None
+    assert doc["selection"] == {"named": ["docs/notes.md"], "absent": []}
+    listed = CliRunner().invoke(
+        main,
+        ["friction", "check", "--all", "--json", "--artefacts-from", "-"],
+        input="docs/guide.md\n\ndocs/gone.md\n",
+    )
+    assert listed.exit_code == 0, listed.output
+    doc = json.loads(listed.output)
+    assert [a["location"] for a in doc["artefacts"]] == ["docs/guide.md"]
+    assert doc["selection"] == {
+        "named": ["docs/gone.md", "docs/guide.md"],
+        "absent": ["docs/gone.md"],
+    }
+    empty = CliRunner().invoke(
+        main, ["friction", "check", "--all", "--json", "--artefacts-from", "-"], input=""
+    )
+    assert empty.exit_code == 0, empty.output
+    assert json.loads(empty.output)["artefacts"] == []
+    human = _cli("--artefact", "docs/notes.md", "--artefact", "docs/gone.md")
+    assert human.exit_code == 0, human.output
+    assert "Judged: only the 2 artefacts named; HEAD holds none at docs/gone.md" in human.output
+    assert "which a prune would remove is not read when only some artefacts are judged" in (
+        human.output
+    )
+    refused = CliRunner().invoke(main, ["friction", "check", "--artefacts-from", "-"])
+    assert refused.exit_code == 2
+    assert "--artefact and --artefacts-from name what the whole-repository check judges" in (
+        refused.output
+    )
 
 
 def test_json_document_shape(timeline: Timeline) -> None:
@@ -1503,9 +1754,11 @@ def test_json_document_shape(timeline: Timeline) -> None:
         "measures",
         "mode",
         "schema_version",
+        "selection",
         "states",
     ]
     assert doc["schema_version"] == fr.REPOSITORY_SCHEMA_VERSION == 1
+    assert doc["selection"] is None  # every artefact judged
     assert (doc["check"], doc["mode"], doc["dormant"], doc["failed"]) == (
         "repository",
         "enforcing",
@@ -1534,7 +1787,7 @@ def test_json_document_shape(timeline: Timeline) -> None:
         "files": 1,
         "prunable": [],
     }
-    (finding,) = doc["findings"]
+    (finding,) = [f for f in doc["findings"] if f["kind"] != "over-broad"]
     assert finding == {
         "artefact": "guide",
         "location": "docs/guide.md",
@@ -1547,6 +1800,9 @@ def test_json_document_shape(timeline: Timeline) -> None:
             "change": "change the CLI",
         },
         "message": finding["message"],
+        "bar": None,  # the bar an over-broad finding crossed, and none for another kind
+        "share": None,  # a second bar's finding's share of its artefact's asks
+        "parts": None,  # the anchors on parts a whole-and-parts finding names
     }
     (report,) = doc["artefacts"]
     assert sorted(report) == [
@@ -1598,7 +1854,7 @@ def test_output_is_deterministic(timeline: Timeline) -> None:
     first, second = _run(timeline), _run(timeline)
     assert fr.render_json(first) == fr.render_json(second)
     assert fr.render_human(first, now=NOW) == fr.render_human(second, now=NOW)
-    assert [(f.location, f.kind.value) for f in first.findings] == [
+    assert [(f.location, f.kind.value) for f in without_over_broad(first.findings)] == [
         ("docs/a-engine.md", "stale"),
         ("docs/guide.md", "stale"),
         ("docs/guide.md", "deferred"),
@@ -2232,7 +2488,7 @@ def test_a_collection_entry_deleted_and_restored_starts_its_answers_again_in_bot
     }
     assert revalidated["docs/rules.md#RS-1"] == []
     assert len(revalidated["docs/rules.md#RS-2"]) == 1
-    assert len(result.prunable) == 1
+    assert result.prunable is not None and len(result.prunable) == 1
 
     repo.checkout("again", create=True)
     again = timeline.commit("change the engine again", {"src/core/engine.py": "ENGINE = 3\n"})
@@ -2278,6 +2534,92 @@ def test_an_entry_moved_to_another_collection_with_an_earlier_at_reads_as_new(
     result = _run(timeline)
     assert _point(result, "docs/more.md#RS-1") == moved
     assert _summary(result) == []
+
+
+class _CountingBlobs(BlobReader):
+    """A `BlobReader` that counts how often each object is read from git."""
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root)
+        self.reads: Counter[str] = Counter()
+
+    def read_object(self, obj: str) -> bytes | None:
+        self.reads[obj] += 1
+        return super().read_object(obj)
+
+
+def test_the_walk_to_where_each_entry_was_added_reads_each_version_of_its_file_once(
+    timeline: Timeline,
+) -> None:
+    """Where each entry of a collection file was last added is a walk back through the file's
+    versions, one per entry (`Walker.added`). However many entries it seeks, each version is
+    read from git once — the file having more versions than the walker keeps between a
+    prefilter and a parse."""
+
+    def collection(held: list[str]) -> str:
+        """The file holding the entries `held`, each anchored to the engine, none answered."""
+        block = {"pkit": {"friction": {"anchors": {"path": ["src/core/**"]}}}}
+        body = "".join(f"## {entry} — Rule\n\nText of {entry}.\n\n" for entry in held)
+        return f"---\n{json.dumps(dict.fromkeys(held, block))}\n---\n\n{body}"
+
+    repo = timeline.adopter
+    # One entry's walk reads every version but the newest, more than the walker keeps.
+    ids = [f"RS-{n}" for n in range(1, fh._RECENT + 3)]
+    timeline.start({"docs/rules.md": collection(ids[:1])})
+    for count in range(2, len(ids) + 1):
+        # Committed by git alone: the file holds no answer to take into answer files.
+        (repo.root / "docs/rules.md").write_text(collection(ids[:count]), encoding="utf-8")
+        repo.git("commit", "-q", "-m", f"add {ids[count - 1]}", "--", "docs/rules.md")
+    adds = dict(zip(ids, reversed(repo.shas("docs/rules.md")), strict=True))
+    history = fh.read_history(repo.root, repo.head())
+    entries = [
+        a
+        for a in discover_artefacts(repo.root).artefacts
+        if a.path == "docs/rules.md" and a.kind is ArtefactKind.ENTRY
+    ]
+    blobs = _CountingBlobs(repo.root)
+    try:
+        walker = fh.Walker(history, blobs)
+        starts: dict[str, str] = {}
+        for entry in entries:
+            start = walker.added(entry)
+            assert start is not None
+            starts[entry.id] = history.commits[start].sha
+    finally:
+        blobs.close()
+    assert starts == adds
+    versions = {v.entry.after[1] for v in history.versions("docs/rules.md") if v.entry.after}
+    assert len(versions) == len(ids) and set(blobs.reads) == versions
+    assert set(blobs.reads.values()) == {1}
+
+
+def test_the_walk_to_a_deferral_s_point_reads_each_version_of_its_file_once(
+    timeline: Timeline,
+) -> None:
+    """Whether a deferral in an answer file puts back one its document's block carried is a
+    walk back through the document's versions, one per deferral (`Walker.deferral_point`).
+    However many deferrals it walks for, each version is read from git once — the file
+    having more versions than the walker keeps between a prefilter and a parse."""
+    repo = timeline.adopter
+    anchored = document("guide", anchors={"path": ["src/cli/**", "src/core/**"]}, body="v0")
+    timeline.start({"docs/guide.md": anchored})
+    for count in range(1, fh._RECENT + 3):
+        # Committed by git alone: the file holds no answer to take into answer files.
+        (repo.root / "docs/guide.md").write_text(anchored.replace("v0", f"v{count}"), "utf-8")
+        repo.git("commit", "-q", "-m", f"edit the guide, {count}", "--", "docs/guide.md")
+    history = fh.read_history(repo.root, repo.head())
+    (guide_doc,) = [a for a in discover_artefacts(repo.root).artefacts if a.id == "guide"]
+    walked = [(CLI, "until the rename lands"), (Anchor("path", "src/core/**"), "until #12")]
+    blobs = _CountingBlobs(repo.root)
+    try:
+        walker = fh.Walker(history, blobs)
+        points = [walker.deferral_point(guide_doc, anchor, reason) for anchor, reason in walked]
+    finally:
+        blobs.close()
+    assert [p.point for p in points] == [None, None]
+    versions = {v.entry.after[1] for v in history.versions("docs/guide.md") if v.entry.after}
+    assert len(versions) == fh._RECENT + 3 and set(blobs.reads) == versions
+    assert set(blobs.reads.values()) == {1}
 
 
 def test_a_mode_change_is_a_change_in_both_checks(timeline: Timeline) -> None:
@@ -2509,6 +2851,23 @@ def _typed_guide(at: str, because: str = "the CLI surface is as described") -> s
 )
 def test_every_spelling_of_a_time_reads_as_the_instant_it_denotes(written: str) -> None:
     assert fh.stamps_in(f"at: {written}\n".encode()) == {"2026-01-01T09:00:00": 1}
+
+
+def test_the_walk_seeks_a_time_in_a_version_s_front_matter_alone() -> None:
+    """A time a body writes is no artefact's value, so the prefilter reads only the front
+    matter, cut as a parse cuts it: a long document's body is never scanned for times. A
+    version with no front matter cut, or not UTF-8, is scanned whole, so data held some
+    other way is never passed over."""
+    front = "---\nid: guide\nat: 2026-01-01T09:00:00Z\n---\n"
+    body = "Changed on 2026-02-02T10:00:00Z.\n" * 3
+    assert fh.stamps_in(fh._data_of((front + body).encode())) == {"2026-01-01T09:00:00": 1}
+    assert fh._data_of(front.replace("\n", "\r\n").encode() + b"Body.") == (
+        b"id: guide\nat: 2026-01-01T09:00:00Z\n"
+    )
+    assert fh._data_of(body.encode()) == body.encode()
+    assert fh._data_of(b"---\nat: 2026-01-01T09:00:00Z\n\xff---\n") == (
+        b"---\nat: 2026-01-01T09:00:00Z\n\xff---\n"
+    )
 
 
 @pytest.mark.parametrize("spelling", sorted(SPELLINGS))
@@ -2832,7 +3191,7 @@ def test_a_merge_taking_a_file_back_from_before_the_point_is_a_change_in_both_ch
     timeline.merge("land")
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", "path:src/cli/**", taken)]
 
-    (traced,) = frep.run_explain(repo.root, "docs/guide.md").findings
+    (traced,) = _explained(repo.root, "docs/guide.md")
     behind = {c.commit.sha: c.paths for c in traced.commits}
     assert behind[taken] == ("src/cli/main.py",)
 
@@ -3121,7 +3480,7 @@ def test_a_merge_taking_the_points_own_part_is_no_change_behind_the_finding(
     edited = timeline.commit("e2: edit the CLI", {"src/cli/main.py": "print('e2')\n"})
 
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", "path:src/cli/**", edited)]
-    (traced,) = frep.run_explain(repo.root, "docs/guide.md").findings
+    (traced,) = _explained(repo.root, "docs/guide.md")
     assert [c.commit.sha for c in traced.commits] == [edited]
     assert kept not in {c.commit.sha for c in traced.commits}
 
@@ -3255,7 +3614,7 @@ def test_explain_names_behind_a_merge_only_the_files_it_took_whole(timeline: Tim
     landed = timeline.merge("land")
 
     assert _summary(_run(timeline)) == [("stale", "docs/guide.md", "path:src/cli/**", added)]
-    (traced,) = frep.run_explain(repo.root, "docs/guide.md").findings
+    (traced,) = _explained(repo.root, "docs/guide.md")
     behind = {c.commit.sha: c.paths for c in traced.commits}
     assert behind == {
         added: ("src/cli/extra.py",),

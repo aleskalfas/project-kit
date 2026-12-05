@@ -32,8 +32,8 @@ privileges:
       reopen-issue, open-pr, edit-pr, merge-pr, close-pr, reopen-pr) run the
       methodology's gates (validation, checkbox close-gate, approval gate).
       NOTE: this is a speed-bump, not a security boundary — per ADR-004 a
-      tool-call denylist is porous (a `bash -c '…'` wrapper or
-      `gh api -X PATCH … state=closed` evades it). The genuine gate
+      tool-call denylist is porous (a code runner such as `python3 -c '…'`
+      or `gh api -X PATCH … state=closed` evades it). The genuine gate
       enforcement lives inside the scripts; this only removes the reflexive
       direct-typed bypass.
     recognize:
@@ -60,9 +60,9 @@ privileges:
       any mutation (those stay open here; mutations are covered by
       issue-tracker-write). NOTE: like issue-tracker-write this is a speed-bump,
       not a security boundary — per ADR-004 a tool-call denylist is porous
-      (a `bash -c '…'` wrapper or `gh api` evades it); it only removes the
-      reflexive direct-typed raw-view bypass so the clean verb is the path of
-      least resistance.
+      (a code runner such as `python3 -c '…'` or `gh api` evades it); it only
+      removes the reflexive direct-typed raw-view bypass so the clean verb is
+      the path of least resistance.
     recognize:
       bash:
         # Matches the three raw read views the show-* verbs replace:
@@ -142,11 +142,10 @@ privileges:
     description: >-
       Run a program in the project's Python environment through `uv run`, such
       as `uv run pytest`. `uv run` runs any program it is given and confines
-      nothing, so a grant allows whatever that program does. A deny reads the
-      command as the wrapper, `uv`, never as the program behind it (ADR-025
-      point 5), so no guardrail reaches `uv run rm -rf ~` (#1990). No shipped
-      profile grants it (ADR-005 point 5): a project may grant it in its
-      `grants.yaml`.
+      nothing, so a grant allows whatever that program does, where the core
+      can read which program it is. A deny reads that program too (ADR-025
+      point 5), so `uv run rm -rf ~` is denied. No shipped profile grants it
+      (ADR-005 point 5): a project may grant it in its `grants.yaml`.
     recognize:
       bash:
         - cmd: uv
@@ -227,3 +226,91 @@ privileges:
         - cmd: git
           subcommand: [push]
           word_prefix_any: ["+"]
+
+# The locked commands (ADR-095 point 3, ADR-099 point 1): the commands that
+# change what judges every later call. The decision core judges a shell call it
+# reads as one of them with no model, by a reading of its own that errs away
+# from a mention, and the hook gives that verdict in every mode. An `ask` lock
+# is the interlock's ask; a `deny` lock is denied outright, and its `line` is
+# what the person runs from a terminal of their own. A matcher names either the
+# methodology's command form, read under `pkit` and through uv's runners, or
+# the installer's group and subcommand, met where a word after the subcommand
+# is one `word_any` names or a word of the call holds a name `text_any` names
+# (with neither, every call meets it). The adapter renders each as its native
+# locks. Only this catalog declares a lock: the loader rejects a capability
+# fragment's, as it rejects a guardrail (ADR-021 point 3).
+locks:
+  realize:
+    description: realizing the permission model into the harness's settings
+    verdict: ask
+    recognize:
+      - methodology: [permissions, apply]
+  profile-activate:
+    description: activating a permission profile, which realizes the model as a step
+    verdict: ask
+    recognize:
+      - methodology: [permissions, profile, activate]
+  hook-on:
+    description: turning the permission hook on
+    verdict: ask
+    recognize:
+      - methodology: [permissions, enable]
+  hook-off:
+    description: turning the permission hook off
+    verdict: ask
+    recognize:
+      - methodology: [permissions, disable]
+  setup-autonomy:
+    description: >-
+      the setup of autonomy, whose steps realize the model, turn the hook on and
+      widen the sandbox, and its `down`, which turns them off
+    verdict: ask
+    recognize:
+      - methodology: [permissions, setup, autonomy]
+  sandbox:
+    description: >-
+      turning the sandbox on or off, or adding an exclusion or an allowance to
+      it, which can leave it wider than it is
+    verdict: ask
+    recognize:
+      - methodology: [permissions, sandbox, enable]
+      - methodology: [permissions, sandbox, disable]
+      - methodology: [permissions, sandbox, exclude]
+      - methodology: [permissions, sandbox, accommodate]
+  upgrade:
+    description: the backbone's upgrade, which installs the release every copy is made from
+    verdict: ask
+    recognize:
+      - methodology: [upgrade]
+  installer:
+    description: >-
+      the installer's command that writes a guarded folder: installing or
+      removing the methodology's tool, installing any tool by force, upgrading
+      any tool, updating the installer, or installing, upgrading or removing an
+      interpreter
+    verdict: ask
+    recognize:
+      - installer: [tool, install]
+        text_any: [project-kit]
+        word_any: ["--force"]
+      - installer: [tool, uninstall]
+        text_any: [project-kit]
+        word_any: ["--all"]
+      - installer: [tool, upgrade]
+      - installer: [tool, update]
+      - installer: [self, update]
+      - installer: [python, install]
+      - installer: [python, upgrade]
+      - installer: [python, uninstall]
+      - installer: [pip, install]
+        text_any: [project-kit]
+      - installer: [pip, uninstall]
+        text_any: [project-kit]
+      - installer: [pip, sync]
+        text_any: [project-kit]
+  name-folder:
+    description: naming a folder where the permission hook puts no ask before a file tool's write
+    verdict: deny
+    line: "pkit permissions folders name <folder>"
+    recognize:
+      - methodology: [permissions, folders, name]

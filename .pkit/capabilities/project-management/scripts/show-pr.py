@@ -21,12 +21,30 @@ posting order — earlier rounds a later verdict superseded included (#905).
 A verdict the merge gate would not count is marked stale, with the reason,
 by the gate's own freshness rule (`_lib.verdict_freshness`, #1179); to
 judge it the view resolves the PR's required reviewers as the gate does.
+`--field answers` derives the answers at the PR's head against its base and
+prints what `land-work` tells the person who authorises the merge
+(`_lib.answers_told.at_head`, DEC-065 point 2): the one route to it for anyone
+not at `land-work`. It changes no branch, and fetches the base, and the head
+where this clone lacks it. Answers it cannot derive print why, and nothing else.
+Away from a checkout at the PR's head it starts no program the head holds, since
+anyone may run it on a head they have not read: where an anchor needs its
+resolver, the change check refuses. `land-work` and `review-work` make a temporary
+checkout of the head there, and this view makes none (`from_checkout=False`). It
+says that a checkout at the head can read those answers, and that such a run
+starts the head's own programs under the reader's account.
 
 The PR is named by its number, or by its head branch, as `gh pr view` takes
 it: an open PR from the branch first. A worker knows its Tasks' branches, and
 reads each of its pull requests in Review by its branch (the pm skill's
 work loop, #2184). A reference that starts with `-` is refused, since `gh`
 would read it as a flag.
+
+`--comments` shows the comments of the PR's conversation in place of the
+summary, oldest first, a page at a time (`--page`, `--per-page`), each comment's
+text quoted as data, with `--json` for the page as data (DEC-088;
+`_lib/comment_page`). The PR's reviews and line comments are not among them.
+A branch is read for the PR's number first, and the next page's command names the
+PR by its number.
 
 Membership gate per DEC-021 runs at startup.
 
@@ -40,7 +58,9 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  shown
   1  membership refusal
-  2  usage error (PR not found, or a reference that is no number or branch)
+  2  usage error (PR not found, or a reference that is no number or branch), or
+     `--field answers` could not derive the answers at the PR's head, or
+     `--comments` could not read the comments
 """
 
 from __future__ import annotations
@@ -56,13 +76,14 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, friction_answers
+from _lib import answers_told, bootstrap_gate, comment_page, fixers, friction_answers, pr_head
 from _lib.agent_verdicts import (
     all_verdicts,
     latest_verdicts_per_reviewer,
     reduce_latest_per_reviewer,
 )
 from _lib.author_delta import author_delta, base_kept
+from _lib.escaped_output import escaping
 from _lib.gh import gh_get_issue, gh_run, load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
@@ -82,14 +103,17 @@ from _lib.verdict_freshness import FreshnessRule
 CLOSING_KEYWORD_RE = re.compile(r"\b(?:closes|fixes|resolves)\s+#(\d+)", re.IGNORECASE)
 
 
+@escaping
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Show the methodology-relevant view of a GitHub PR: title, "
             "Conventional Commits parse, state, branches, closing issues, "
             "reviewers, doc-impact presence, the latest reviewer verdicts "
-            "(--field review) and every verdict posted, in posting order "
-            "(--field review-history)."
+            "(--field review), every verdict posted, in posting order "
+            "(--field review-history), and what land-work tells the person who "
+            "authorises the merge (--field answers); or, under --comments, the "
+            "comments of its conversation a page at a time."
         ),
     )
     parser.add_argument(
@@ -122,6 +146,7 @@ def main() -> int:
             "with --json. Valid fields: " + ", ".join(PR_FIELD_NAMES) + "."
         ),
     )
+    comment_page.add_options(parser)
     args = parser.parse_args()
 
     if args.field is not None and args.field not in PR_FIELD_NAMES:
@@ -129,6 +154,10 @@ def main() -> int:
             f"error: unknown field '{args.field}'.\nvalid fields: {', '.join(PR_FIELD_NAMES)}",
             file=sys.stderr,
         )
+        return 2
+    problem = comment_page.usage_problem(args.comments, args.page, args.per_page, args.field)
+    if problem is not None:
+        print(f"error: {problem}", file=sys.stderr)
         return 2
     ref = _pr_ref(args.pr)
     if ref is None:
@@ -160,6 +189,9 @@ def main() -> int:
         print(membership.refusal_message, file=sys.stderr)
         return 1
 
+    if args.comments:
+        return _show_comments(ref, args, config)
+
     pr = _gh_get_pr(ref, config)
     if pr is None:
         return 2
@@ -176,6 +208,12 @@ def main() -> int:
         else None
     )
     summary = _summarise(pr, freshness)
+    # Only the view that shows them pays for a run of the change check.
+    if args.field == "answers":
+        told = _told_at_head(pr, number, capability_root)
+        if told is None:
+            return 2
+        summary["answers"] = told
     if args.field is not None:
         for line in _field_lines_for(summary)[args.field]:
             print(line)
@@ -196,6 +234,29 @@ def _pr_ref(text: str) -> str | None:
     return text if _PR_REF.fullmatch(text) else None
 
 
+def _show_comments(ref: str, args: argparse.Namespace, config: dict) -> int:
+    """A page of the comments of the conversation of the PR `ref` names (DEC-088):
+    a branch is read for its PR's number first."""
+    if ref.isdigit():
+        number: int | None = int(ref)
+    else:
+        pr = _gh_get_pr(ref, config, fields=("number",))
+        if pr is None:
+            return 2
+        number = _pr_number(ref, pr)
+        if number is None:
+            print(f"error: gh pr view {ref} named no PR number.", file=sys.stderr)
+            return 2
+    return comment_page.show(
+        comment_page.PULL_REQUEST,
+        number,
+        args.page,
+        args.per_page,
+        args.json,
+        lambda argv: gh_run(argv, config, check=False),
+    )
+
+
 def _pr_number(ref: str, pr: dict) -> int | None:
     """The number of the PR `gh` answered for `ref`: the number given, or the
     one GitHub found for a branch."""
@@ -205,10 +266,53 @@ def _pr_number(ref: str, pr: dict) -> int | None:
     return int(ref) if ref.isdigit() else None
 
 
+def _told_at_head(pr: dict, number: int, capability_root: Path) -> list[str] | None:
+    """What `land-work` tells the person who authorises the merge, derived at the
+    PR's head against its base (DEC-065 point 2), or None after saying why it could
+    not be: nothing is told on a guess. No temporary checkout of the head answers a
+    refusal to run an anchor's resolver: that would start the head's own program."""
+    head, base = str(pr.get("headRefOid") or ""), str(pr.get("baseRefName") or "")
+    if not head or not base:
+        print(f"error: GitHub named no head or no base for PR #{number}.", file=sys.stderr)
+        return None
+    source = pr_head.pull_request_source(
+        str(pr.get("headRefName") or ""),
+        number,
+        cross_repository=bool(pr.get("isCrossRepository")),
+        base=base,
+    )
+    fed = answers_told.at_head(
+        head,
+        base,
+        capability_root,
+        lambda: str(pr.get("body") or ""),
+        source=source,
+        from_checkout=False,
+    )
+    derived = fed.derived
+    if derived.document is None:
+        print(
+            f"error: the answers at PR #{number}'s head could not be derived: {derived.problem}.",
+            file=sys.stderr,
+        )
+        if derived.needs_checkout:
+            short = head[: friction_answers.SHORT]
+            print(HEAD_PROGRAMS_MESSAGE.format(head=short), file=sys.stderr)
+        return None
+    if isinstance(fed.grants, fixers.ChangeUnread):
+        print(
+            f"error: the fixers' grant list could not be read: {fed.grants.why}.",
+            file=sys.stderr,
+        )
+        return None
+    return list(fed.told)
+
+
 def _summarise(pr: dict, freshness: FreshnessRule | None = None) -> dict:
     """The PR's methodology view. `freshness` judges each verdict; by default
     it is the rule for this PR with no floor-only reviewer, under which every
-    verdict is held to any change since the head it reviewed."""
+    verdict is held to any change since the head it reviewed, and one naming
+    no head is stale, as no reader of when the head arrived is given."""
     if freshness is None:
         freshness = PrReview(
             Resolution(),
@@ -230,7 +334,7 @@ def _summarise(pr: dict, freshness: FreshnessRule | None = None) -> dict:
     ]
 
     conv = _parse_conventional_commits(title)
-    # The friction answers' section is the artefacts' words, never input (DEC-055).
+    # A list of the answers an earlier run left is never input (DEC-065 point 1).
     authored = friction_answers.strip(body)
     closing_issues = _extract_closing_issues(authored)
     has_doc_impact = "## Doc impact" in authored
@@ -351,6 +455,7 @@ PR_FIELD_NAMES = (
     "reviewers",
     "review",
     "review-history",
+    "answers",
     "doc-impact",
     "body",
     "url",
@@ -359,6 +464,19 @@ PR_FIELD_NAMES = (
 # Shown by `--field review` when no reviewer has posted a DEC-028 verdict
 # comment. A clear message, not an empty result / traceback (issue #544).
 NO_VERDICT_MESSAGE = "no reviewer verdict posted"
+
+# Shown by `--field answers` when land-work would tell the person nothing: no silent
+# empty field, which would read as a run that failed.
+NOTHING_TOLD_MESSAGE = "nothing to tell the person who authorises the merge"
+
+# Said by `--field answers` where an anchor at the head needs its resolver: why this
+# view stops there, where the answers can be read, and what reading them there runs.
+HEAD_PROGRAMS_MESSAGE = (
+    "An anchor at this head needs its resolver, a program the head holds, and this view "
+    "starts none. Running this command from a checkout at {head}, with nothing "
+    "uncommitted, reads the answers. There the command is the head's own, and it starts "
+    "the head's programs under your account, so make such a run only on a head you trust."
+)
 
 # Appended to a shown verdict the freshness rule holds stale (#1179), naming
 # why — the merge gate will not count such a verdict, so the read surface flags
@@ -492,6 +610,7 @@ def _field_lines_for(s: dict) -> dict[str, list[str]]:
         "reviewers": list(s.get("reviewers") or []),
         "review": _review_lines(s.get("review") or []),
         "review-history": _review_history_lines(s.get("review_history") or []),
+        "answers": list(s.get("answers") or [NOTHING_TOLD_MESSAGE]),
         "doc-impact": _bool(s.get("has_doc_impact_section")),
         "body": _scalar(s.get("body")),
         "url": _scalar(s.get("url")),
@@ -565,34 +684,30 @@ def _extract_closing_issues(pr_body: str) -> list[int]:
     return out
 
 
-def _gh_get_pr(ref: str, config: dict) -> dict | None:
-    """The PR `ref` names, a number or a head branch, as `gh pr view` reads it,
-    or None after saying why it could not be read."""
+#: The fields the view's summary reads of a PR.
+SUMMARY_FIELDS = (
+    "number",
+    "title",
+    "body",
+    "state",
+    "mergeable",
+    "headRefName",
+    "baseRefName",
+    "isCrossRepository",
+    "mergedAt",
+    "isDraft",
+    "url",
+    "reviewRequests",
+    *REVIEW_VIEW_FIELDS,
+)
+
+
+def _gh_get_pr(ref: str, config: dict, fields: tuple[str, ...] = SUMMARY_FIELDS) -> dict | None:
+    """The PR `ref` names, a number or a head branch, as `gh pr view` reads it in
+    `fields`, or None after saying why it could not be read."""
     try:
         proc = gh_run(
-            [
-                "gh",
-                "pr",
-                "view",
-                ref,
-                "--json",
-                ",".join(
-                    (
-                        "number",
-                        "title",
-                        "body",
-                        "state",
-                        "mergeable",
-                        "headRefName",
-                        "baseRefName",
-                        "mergedAt",
-                        "isDraft",
-                        "url",
-                        "reviewRequests",
-                        *REVIEW_VIEW_FIELDS,
-                    )
-                ),
-            ],
+            ["gh", "pr", "view", ref, "--json", ",".join(fields)],
             config,
             check=False,
         )

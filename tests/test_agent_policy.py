@@ -19,6 +19,7 @@ from project_kit import agents_overlay as ao
 from project_kit import refs
 from project_kit.cli import main
 from project_kit.validators import Severity
+from tests.agent_definitions_support import stage_picker
 
 # --- the vocabulary -----------------------------------------------------------
 
@@ -121,6 +122,9 @@ def kit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             (root / ".pkit" / area / ns).mkdir(parents=True)
     # Root-walk install marker (#656).
     (root / ".pkit" / "manifest.yaml").write_text("backbone_version: 0.0.0\n", encoding="utf-8")
+    # The picker of an agent's definition and the reader of the records, as sync
+    # copies them (ADR-087 point 2).
+    stage_picker(root / ".pkit")
     monkeypatch.chdir(root)
     return root
 
@@ -148,7 +152,7 @@ def _policy_findings(root: Path) -> list[refs.Issue]:
 def test_policy_keys_are_not_overlay_categories(kit):
     _overlay(kit, "overrides:\n  critic:\n    model: haiku\n    code-paths:\n      - src/\n")
     values = ao.load_overlay_values(kit)
-    assert values.overrides["critic"] == {"code-paths": ["src/"]}
+    assert values.overrides["critic"] == {"code-paths": ("src/",)}
     assert values.policy["critic"] == {"model": "haiku"}
     assert values.resolve("critic", "model") is None
 

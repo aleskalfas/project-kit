@@ -16,7 +16,7 @@ A path anchor matches as both friction checks match it, and a path under
 project receives by sync ties nothing, and neither does a path anchor of a record that is
 not accepted. Only accepted records are listed, a superseded one by the records that
 replace it, the project's own first. Core rule 22 tells an agent to run it before it
-changes files, and the rules README lists the rule's section.
+changes files, under core.md's section "Before changing files".
 """
 
 from __future__ import annotations
@@ -28,9 +28,11 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
+from project_kit import decisions
 from project_kit import path_records as pr
 from project_kit.cli import main
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.adr_folders import NAMES_NONE, OVERLAY, UNTOLD, leave_untold
 from tests.friction_documents import (
     ADR,
     ADR_DECISION,
@@ -470,6 +472,33 @@ def test_a_configuration_that_cannot_be_read_exits_1(adopter: AdopterRepo) -> No
     assert "the configuration .pkit/project/config.yaml" in result.output
 
 
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_adr_folder_that_cannot_be_told_gives_no_answer_and_says_why(
+    adopter: AdopterRepo, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, which folder holds the ADRs cannot be
+    told. An answer would leave ADR-007, which anchors the engine, out in silence, so none
+    is given, and the refusal names why (ADR-110 point 1)."""
+    leave_untold(adopter.root, way)
+    with pytest.raises(decisions.AdrFolderUntold) as untold:
+        pr.records_for(adopter.root, [ENGINE])
+    assert untold.value.location == location
+    result = _run(ENGINE)
+    assert result.exit_code == 1
+    assert "cannot tell which folder holds the ADR records: " in result.output
+    assert location in result.output
+    assert "no answer is given" in result.output
+
+
+def test_an_overlay_naming_no_adr_folder_answers_with_no_adr(adopter: AdopterRepo) -> None:
+    """An overlay naming no ADR folder leaves the project with no ADR, which is no issue:
+    the command answers, and ADR-007's file is no record's."""
+    adopter.write({OVERLAY.as_posix(): NAMES_NONE})
+    assert "ADR-007" not in _direct(_one(adopter.root, ENGINE))
+    assert _run(ENGINE).exit_code == 0
+
+
 # --- in this repository -----------------------------------------------------------------------
 
 
@@ -488,7 +517,6 @@ def test_in_this_repository_a_module_leads_to_the_page_that_anchors_it() -> None
 # --- the rule ---------------------------------------------------------------------------------
 
 CORE_RULES = REPO / ".pkit" / "rules" / "core.md"
-RULES_README = REPO / ".pkit" / "rules" / "README.md"
 DECISIONS_README = REPO / ".pkit" / "decisions" / "README.md"
 SECTION = "## Before changing files"
 README_SECTION = "## Finding the records a path leads to"
@@ -531,10 +559,3 @@ def test_rule_22_stands_after_rule_21_and_before_where_the_rules_came_from() -> 
         < text.index(f"\n{SECTION}\n")
         < text.index("\n## Where these rules came from")
     )
-
-
-def test_the_rules_readme_lists_the_section() -> None:
-    text = RULES_README.read_text(encoding="utf-8")
-    section = text.split("\n## What goes in `core.md`\n", 1)[1].split("\n## ", 1)[0]
-    assert "Seven categories:" in section
-    assert "- **Before changing files** — " in section
