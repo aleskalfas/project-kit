@@ -174,6 +174,7 @@ from ruamel.yaml.error import YAMLError
 from _lib import audit, issue_list, provenance, state_issues, summary_retries, topology
 from _lib import instance_ownership as ownership
 from _lib.comment import post_audit_once
+from _lib.gh import refused_for_rights
 from _lib.instance_identity import (
     clear_seat_hint,
     read_clone_key,
@@ -1661,15 +1662,10 @@ def _read_body(gh: Run, n: int) -> str | None:
     return str(data.get("body") or "") if isinstance(data, dict) else None
 
 
-def _refused_for_rights(failure: str) -> bool:
-    """Whether GitHub refused a write for want of rights, which no retry mends."""
-    return "HTTP 403" in failure or "Resource not accessible" in failure
-
-
 def _failed_summary(clone: Clone, n: int, failure: str) -> list[str]:
     """Report a summary write that failed, and list it for this clone's next
     command, save one GitHub refuses for want of rights (ADR-108 point 5)."""
-    if _refused_for_rights(failure):
+    if refused_for_rights(failure):
         return [
             f"[warn] ownership: the owner summary of #{n} could not be written ({failure}): "
             f"GitHub refuses it for want of rights under `owner_summary: {clone.summary}`, "
@@ -1800,7 +1796,7 @@ def _retry(gh: Run, entry: summary_retries.Entry, clone: Clone) -> tuple[bool, s
             f"[ok] ownership: the owner summary of #{n}, which an earlier command could not "
             "write, is written.",
         )
-    if _refused_for_rights(failure):
+    if refused_for_rights(failure):
         return True, _failed_summary(clone, n, failure)[0]
     return (
         False,

@@ -4,7 +4,8 @@ The command runs on the change that adds seats. For each seat that names no
 state issue and is not retired, it creates the seat's state issue through the
 state-issue seam and writes its number into `project/topology.yaml` in the
 working tree. These tests pin the creation, its idempotence (a second run, an
-issue an earlier run created, a creation left half done), its refusals, and
+issue an earlier run created, a creation left half done), its refusals, the
+labels the seats use, asked for once before anything is created (DEC-095), and
 the guard ADR-071 point 1 sets on the seam's callers. GitHub is the in-memory
 fake of the state-issue tests, and the backbone's reading and git are fakes.
 """
@@ -28,8 +29,13 @@ for entry in (SCRIPTS, TESTS):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from _lib import audit_log, default_branch, provenance  # noqa: E402
-from _lib import state_issue_label as sil  # noqa: E402
+from _lib import (  # noqa: E402
+    audit_log,
+    consent,
+    default_branch,
+    provenance,
+)
+from _lib import setup_labels as sil  # noqa: E402
 from _lib import state_issues as si  # noqa: E402
 from _lib import topology as tp  # noqa: E402
 
@@ -261,7 +267,7 @@ def test_the_members_come_from_the_default_branch(
     assert "does not read as the seat's state issue" in capsys.readouterr().err
 
 
-# ---- the label a person filters state issues by (DEC-095) ----------------------------
+# ---- the labels the seats use (DEC-095) ----------------------------------------------
 
 #: A topology whose seats all name their state issues, #40 and #41.
 IN_PLACE = """\
@@ -276,10 +282,13 @@ seats:
 """
 
 
-def _in_place(tmp_path: Path, repo: FakeRepo, *, labelled: tuple[int, ...] = ()) -> Path:
-    """A topology whose seats' state issues exist, those in ``labelled`` with the label."""
+def _in_place(
+    tmp_path: Path, repo: FakeRepo, *, labelled: tuple[int, ...] = (), label: bool = False
+) -> Path:
+    """A topology whose seats' state issues exist, those in ``labelled`` with
+    the label, which the repository holds where ``label`` or ``labelled`` says."""
     root = _capability(tmp_path, IN_PLACE)
-    if labelled:
+    if label or labelled:
         repo.repo_labels[sil.NAME] = sil.DESCRIPTION
     for number, key in ((40, "planner"), (41, "worker-1")):
         _state_issue(repo, number, key)
@@ -288,19 +297,71 @@ def _in_place(tmp_path: Path, repo: FakeRepo, *, labelled: tuple[int, ...] = ())
     return root
 
 
-def test_each_state_issue_it_creates_gets_the_label_a_person_filters_by(tmp_path: Path) -> None:
+def _created_labels(repo: FakeRepo) -> list[str]:
+    return [argv[3] for argv in repo.calls if argv[1:3] == ["label", "create"]]
+
+
+def test_the_setup_asks_once_naming_each_label_before_it_creates_anything(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One question, before anything is created, covers every label the
+    seats use, each with what it gives and what the seats do without it, and
+    no step after it asks again: the owner summaries' setup asks none of its
+    own, nor does the label's add on the state issues."""
     root = _capability(tmp_path)
     repo = _repo()
-    assert _create(root, repo) == 0
-    assert sil.MARKER in repo.repo_labels.get(sil.NAME, "")
-    for number in (101, 102):
+    asked: list[tuple[str, int, int]] = []
+
+    def answer(question: str) -> str:
+        asked.append((question, len(repo.writes()), len(_created_labels(repo))))
+        return "y"
+
+    monkeypatch.setattr(consent, "at_a_terminal", lambda: True)
+    monkeypatch.setattr("builtins.input", answer)
+    assert _create(root, repo, yes=False, owner_summaries=True) == 0
+    assert asked == [("Proceed? [y/N] ", 0, 0)]
+    out = capsys.readouterr().out
+    for name in ("seat:planner", "seat:worker-1", "seat:tester", sil.NAME):
+        assert f"    {name}: create it" in out
+    assert out.count("with it, ") == 4 and out.count("without it, ") == 4
+    assert f"-label:{sil.NAME}" in out and "block of its description" in out
+    assert set(repo.repo_labels) == {"seat:planner", "seat:worker-1", "seat:tester", sil.NAME}
+    first_create = next(i for i, a in enumerate(repo.calls) if a[1:3] == ["issue", "create"])
+    last_label = max(i for i, a in enumerate(repo.calls) if a[1:3] == ["label", "create"])
+    assert last_label < first_create
+    topology = tp.read_working_tree(root)
+    assert topology is not None and topology.owner_summary == "seat-label"
+    for number in (7, 101, 102):
         assert repo.issues[number].labels == [sil.NAME]
 
 
-def test_seats_already_in_place_get_the_label_when_it_runs_again(tmp_path: Path) -> None:
+def test_off_a_terminal_without_yes_the_setup_creates_no_label_and_no_issue(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _capability(tmp_path)
+    repo = _repo()
+    assert _create(root, repo, yes=False) == 1
+    assert repo.writes() == [] and _created_labels(repo) == []
+    assert f"    {sil.NAME}: create it" in capsys.readouterr().out
+
+
+def test_a_run_with_nothing_to_set_up_asks_nothing_and_creates_no_label(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A rerun from a script finds no question it cannot answer: it creates
+    no label, and says how to have the one the repository lacks."""
+    repo = FakeRepo()
+    root = _in_place(tmp_path, repo)
+    assert _create(root, repo, yes=False) == 0
+    assert repo.writes() == [] and _created_labels(repo) == []
+    out = capsys.readouterr().out
+    assert f"name: {sil.NAME}" in out and f"description: {sil.DESCRIPTION}" in out
+
+
+def test_seats_already_in_place_get_the_label_the_repository_holds(tmp_path: Path) -> None:
     repo = FakeRepo()
     root = _in_place(tmp_path, repo, labelled=(40,))
-    assert _create(root, repo) == 0
+    assert _create(root, repo, yes=False) == 0
     assert repo.issues[40].labels == [sil.NAME] and repo.issues[41].labels == [sil.NAME]
     assert repo.writes() == [si.label_args(40, sil.NAME), si.label_args(41, sil.NAME)]
 
@@ -314,15 +375,30 @@ def test_it_reads_no_issue_s_labels_and_a_label_already_there_stays_one(
     root = _in_place(tmp_path, repo, labelled=(40, 41))
     assert _create(root, repo) == 0
     assert repo.issues[40].labels == [sil.NAME] and repo.issues[41].labels == [sil.NAME]
-    assert not any("labels" in arg for argv in repo.calls for arg in argv)
-    assert not any(argv[1:3] in (["issue", "list"], ["issue", "view"]) for argv in repo.calls)
+    listed = [argv for argv in repo.calls if argv[1:3] == ["issue", "list"]]
+    assert len(listed) == 1
+    assert "labels" not in listed[0][listed[0].index("--json") + 1].split(",")
+    assert not any(argv[1:3] == ["issue", "view"] for argv in repo.calls)
 
 
-def test_labelling_is_the_person_s_to_authorise(tmp_path: Path) -> None:
+def test_a_number_that_names_no_open_state_issue_of_its_seat_is_not_labelled(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The seam labels only an issue the one read of issues lists open with
+    the seat's marker: a wrong number labels no issue of work, and a closed
+    state issue is neither labelled nor reopened (DEC-095 point 5)."""
     repo = FakeRepo()
-    root = _in_place(tmp_path, repo)
-    assert _create(root, repo, yes=False) == 1
-    assert repo.writes() == [] and sil.NAME not in repo.repo_labels
+    repo.repo_labels[sil.NAME] = sil.DESCRIPTION
+    root = _capability(tmp_path, IN_PLACE.replace("state_issue: 41", "state_issue: 50"))
+    _state_issue(repo, 40, "planner")
+    repo.issues[40].state = "CLOSED"
+    repo.add(50, "An issue of work.")
+    assert _create(root, repo) == 0
+    assert repo.writes() == []
+    assert repo.issues[40].labels == [] and repo.issues[40].state == "CLOSED"
+    assert repo.issues[50].labels == []
+    err = capsys.readouterr().err
+    assert "#40" in err and "#50" in err
 
 
 def test_a_label_of_that_name_without_the_marker_is_never_adopted(
@@ -339,22 +415,44 @@ def test_a_label_of_that_name_without_the_marker_is_never_adopted(
     assert "State-Issue exists without pkit's marker" in capsys.readouterr().err
 
 
-def test_a_label_the_repository_cannot_create_leaves_the_state_issues_unlabelled(
+def test_a_label_github_refuses_for_want_of_rights_is_named_for_the_manager(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The seats work without it, and the run gives its exact name and
+    description, for whoever manages the repository."""
     root = _capability(tmp_path)
     repo = _repo()
     repo.failing.add("label-create")
     assert _create(root, repo) == 0
     assert _numbers(root)["worker-1"] == 101 and repo.issues[101].labels == []
-    assert f"the label {sil.NAME} could not be created" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "want of rights" in err
+    assert f"name: {sil.NAME}" in err and f"description: {sil.DESCRIPTION}" in err
+
+
+def test_a_label_github_fails_to_create_stops_the_run_before_anything_else(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A failure that is GitHub's, not a refusal for want of rights, is never
+    read as a repository that cannot hold the label: the run exits 3, having
+    created no state issue and recorded nothing, and the next run goes on."""
+    root = _capability(tmp_path)
+    repo = _repo()
+    repo.failing.add("label-create-down")
+    assert _create(root, repo, owner_summaries=True) == 3
+    assert repo.writes() == [] and _numbers(root)["worker-1"] is None
+    topology = tp.read_working_tree(root)
+    assert topology is not None and topology.owner_summary is None
+    assert "HTTP 502" in capsys.readouterr().err
+    assert _create(root, repo, owner_summaries=True) == 0
+    assert _numbers(root)["worker-1"] == 101
 
 
 def test_a_label_that_cannot_be_added_fails_the_run_and_the_next_run_adds_it(
     tmp_path: Path,
 ) -> None:
     repo = FakeRepo()
-    root = _in_place(tmp_path, repo)
+    root = _in_place(tmp_path, repo, label=True)
     repo.failing.add("add-label")
     assert _create(root, repo) == 3
     assert repo.issues[40].labels == [] and repo.issues[41].labels == [sil.NAME]
@@ -363,7 +461,7 @@ def test_a_label_that_cannot_be_added_fails_the_run_and_the_next_run_adds_it(
 
 
 def test_a_label_step_that_fails_stops_not_the_owner_summaries_setup(tmp_path: Path) -> None:
-    """The label's step is the run's last (DEC-095 point 3): the owner
+    """The label's add is the run's last step (DEC-095 point 5): the owner
     summaries are set up before it, and its failure leaves them set up."""
     repo = FakeRepo()
     root = _in_place(tmp_path, repo)
@@ -382,7 +480,7 @@ def test_a_dry_run_labels_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[
     calls = len(repo.calls)
     assert _create(root, repo, dry_run=True) == 0
     assert len(repo.calls) == calls
-    assert f"-label:{sil.NAME}" in capsys.readouterr().out
+    assert sil.NAME in capsys.readouterr().out
 
 
 def test_the_label_never_makes_an_issue_a_state_issue_nor_its_absence_work(
@@ -410,17 +508,11 @@ def test_a_dry_run_creates_nothing(tmp_path: Path, capsys: pytest.CaptureFixture
     root = _capability(tmp_path)
     repo = _repo()
     assert _create(root, repo, dry_run=True) == 0
-    assert repo.calls == [] and _numbers(root)["worker-1"] is None
+    assert repo.writes() == [] and _created_labels(repo) == []
+    assert _numbers(root)["worker-1"] is None
     out = capsys.readouterr().out
     assert "seat 2 (worker-1, worker)" in out and "seat 3" not in out
     assert f"the 1 member(s) origin/main at {TIP} names" in out
-
-
-def test_off_a_terminal_without_yes_it_refuses(tmp_path: Path) -> None:
-    root = _capability(tmp_path)
-    repo = _repo()
-    assert _create(root, repo, yes=False) == 1
-    assert repo.calls == []
 
 
 def test_it_refuses_a_file_with_other_problems(
@@ -449,6 +541,8 @@ def test_with_no_topology_or_no_new_seat_there_is_nothing_to_create(tmp_path: Pa
         encoding="utf-8",
     )
     repo = _repo()
+    assert _create(root, repo) == 0 and repo.writes() == []
+    repo.repo_labels[sil.NAME] = sil.DESCRIPTION
     assert _create(root, repo) == 0 and repo.writes() == [si.label_args(7, sil.NAME)]
 
 
@@ -498,4 +592,4 @@ def test_construction_every_write_it_runs_comes_from_the_seam(tmp_path: Path) ->
             assert si.read_marker(body) is not None or provenance.FILING_MARKER in body
             assert audit_log.parse(body) is None
     listed = [argv for argv in repo.calls if argv[1:3] == ["issue", "list"]]
-    assert len(listed) == 1 and "--search" not in listed[0]
+    assert listed and not any("--search" in argv for argv in listed)

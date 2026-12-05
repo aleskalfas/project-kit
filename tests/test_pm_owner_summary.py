@@ -723,8 +723,14 @@ def _recorded(root: Path) -> str | None:
 
 def _setup(root: Path, repo: FakeRepo, place: str | None = None) -> int:
     _write_topology(root, place)
-    return CREATE.set_up_summaries(
-        root, gh=repo, yes=True, run=_backbone(), git=_git(place), versions=VERSIONS
+    return CREATE.create_seats(
+        root,
+        gh=repo,
+        yes=True,
+        owner_summaries=True,
+        run=_backbone(),
+        git=_git(place),
+        versions=VERSIONS,
     )
 
 
@@ -738,7 +744,7 @@ def test_the_setup_creates_each_seats_label_records_it_and_writes_every_summary(
     repo.repo_labels["seat:worker-1"] = ownership.seat_label_description("worker-1")
     assert _setup(root, repo) == 0
     assert _recorded(root) == LABEL
-    assert set(repo.repo_labels) == {f"seat:{s['name']}" for s in SEATS}
+    assert {f"seat:{s['name']}" for s in SEATS} <= set(repo.repo_labels)
     # The claim names a seat whose state issue shows it free: it counts for none.
     assert repo.issues[30].labels == []
     assert repo.issues[31].labels == []
@@ -761,7 +767,18 @@ def test_the_setup_falls_back_to_the_description_where_a_label_cannot_be_created
     repo.failing.add("label-create")
     assert _setup(root, repo) == 0
     assert _recorded(root) == BLOCK
-    assert "could not be created" in capsys.readouterr().out
+    assert "GitHub refused a seat's label for want of rights" in capsys.readouterr().out
+
+
+def test_the_setup_records_nothing_where_github_fails_to_create_a_seats_label(
+    root: Path,
+) -> None:
+    """A failure of GitHub's is no proof the repository cannot hold labels, so
+    the summaries' place is not chosen from it."""
+    repo = _seat_repo(labels=False)
+    repo.failing.add("label-create-down")
+    assert _setup(root, repo) == 3
+    assert _recorded(root) is None
 
 
 def test_the_setup_adopts_no_label_of_a_seats_name_that_lacks_the_marker(root: Path) -> None:

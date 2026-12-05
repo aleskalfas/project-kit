@@ -4,7 +4,8 @@ Every pm script that shells out to `gh` routes through this module so the
 adopter's `project/config.yaml` `gh:` block — not ambient shell state —
 determines which host and owner the call lands on. The public surface:
 `gh_env`, `gh_owner_flag`, `gh_run`, `gh_project_run`, `gh_get_issue`,
-`gh_get_pr`, `load_adopter_config`.
+`gh_get_pr`, `load_adopter_config`, and `refused_for_rights`, which tells a
+write GitHub refuses for want of rights from one that fails.
 
 `gh project` calls route through the `gh_project_run` sole-constructor (not
 `gh_run` directly): unlike `gh issue create`, `gh project` does not infer the
@@ -139,6 +140,12 @@ def gh_run(
     return subprocess.run(
         args, **kwargs
     )  # args composed from validated config + kit-controlled strings
+
+
+def refused_for_rights(said: str) -> bool:
+    """Whether ``said``, what a failed `gh` write said, is GitHub refusing it
+    for want of rights, which no retry mends, rather than GitHub failing."""
+    return "HTTP 403" in said or "Resource not accessible" in said
 
 
 def gh_get_issue(

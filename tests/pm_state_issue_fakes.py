@@ -13,7 +13,9 @@ assignees the test names. No test reaches GitHub.
 `access` maps a login to the level GitHub would answer; a login it lacks
 answers 404. `failing` holds the verbs whose next call fails once (`"comment"`,
 `"edit"`, `"create"`, `"view"`, `"list"`, `"page"`, `"access"`, `"issue"`,
-`"lock"`, `"reopen"`, `"pr-list"`, `"milestones"`), `"page:<N>"` for a page of
+`"lock"`, `"reopen"`, `"pr-list"`, `"milestones"`, `"label-list"`, `"add-label"`,
+`"label-create"`, which GitHub refuses for want of rights, and
+`"label-create-down"`, which fails as GitHub does), `"page:<N>"` for a page of
 issue N's comments, and `"comment-landed"` for a comment that lands though its
 call fails. `before_post` runs before each comment lands, with the issue's
 number, so a test can post another clone's comment there to stand for one made
@@ -238,6 +240,8 @@ class FakeRepo:
         assert argv[2] == "create", f"unexpected gh label call: {argv}"
         if self._fails("label-create"):
             return _done(argv, 1, stderr="HTTP 403: Must have admin rights to Repository.")
+        if self._fails("label-create-down"):
+            return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
         self.repo_labels[argv[3]] = argv[argv.index("--description") + 1]
         return _done(argv)
 
