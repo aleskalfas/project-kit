@@ -1,0 +1,10 @@
+component: project-management
+kind: none
+body: >
+  DEC-087 is added accepted with this change (#3555): an issue claims a
+  record's deferred build with a `Builds:` line in a `## Deferred builds`
+  section, waits on the record's issue and on a watch issue for its start, and
+  merges, completed closes and the ladder of the work check the claims. No
+  command, section or check changes yet, so no surface moves: the reader, the
+  merge refusal, the closing hold, the ladder's listings and the filing skill
+  take the rule in later changes.

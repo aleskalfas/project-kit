@@ -43,3 +43,134 @@ requirements:
       The harness delivers a helper's full result to the delegating agent
       regardless of how the helper was spawned, or removes the delivery mode
       that truncates it — verified by repeating the measurement.
+  unattended-confined-run:
+    title: A process can start an agent unattended, confined for that one run
+    behaviour: >-
+      A process can start an agent with nobody attending. For that one run,
+      the agent is confined to rules and a folder the process sets. A call
+      those rules do not allow is refused, not asked. After the run, the
+      process can read the run's files and its outcome.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): project-management DEC-056 point
+      5 holds a fixer's confined run to what proposing needs, and ADR-066
+      point 13 words what it requires of the harness. The drift command,
+      `pkit pm fix-drift`, depends on it once it starts a confined run, the
+      form every fixer's run takes, watched or not, where it is built and
+      the harness holds it (DEC-069 point 2).
+  unattended-working-run:
+    title: A process can start an agent unattended that edits and builds in a folder the process names
+    behaviour: >-
+      A process can start an agent with nobody attending, in a folder it
+      names, under only the settings it passes. Everything the agent runs is
+      held inside a sandbox that writes only that folder. A call no rule
+      allows is refused, not asked. Each event of the run reaches the process
+      as it happens, and so do the calls it refused. The process can run a
+      command with no agent inside the same sandbox.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): project-management DEC-063
+      starts a fresh builder for each of a worker's Tasks, in a sandboxed
+      clone of its own, and ADR-073 words what it requires of the harness.
+      The build command, `pkit pm build-task`, is the first command that
+      depends on it.
+  session-loads-rules:
+    title: Every session holds every layer's loaded rules from its start to its end
+    behaviour: >-
+      Each session the harness starts in a project holds every layer's loaded
+      file of operational rules — the methodology core's, each installed
+      capability's and the project's — from the session's start and for its
+      whole length, after the harness shortens the session's context too. That
+      covers a session a person starts, a helper an agent delegates to, and a
+      run started with nobody attending.
+    observation_point: interposed-runtime
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-070 point 6 states it, resting
+      on COR-068 point 2, under which a loaded rule binds only on the sessions
+      that load its file. A harness may load its start-up files in a session a
+      person starts and not in some helpers it starts for another agent, or in
+      a run started without the project's settings, and a session that loads
+      none is bound by none of the rules, with nothing to say so.
+  session-agent-withheld-tools:
+    title: A session's agent withheld named tools has none of them and keeps the rest
+    behaviour: >-
+      An agent whose definition names tools it is withheld, run as a whole
+      session's agent, has none of those tools in the session. It keeps
+      every other tool the session holds, the tools of each server the
+      session connects included.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): project-management DEC-068 runs
+      its project manager as a whole session's agent, through the project's
+      default-agent switch, with every tool the session gives it less a list
+      it is withheld. COR-013 point 7 and ADR-085 word what it requires of the
+      harness. A withheld tool the harness still offered would give back what
+      the definition took away, with no sign. It is seen in the report a
+      session gives at its start.
+  helper-withheld-tools:
+    title: A helper withheld named tools has none of them
+    behaviour: >-
+      An agent whose definition names tools it is withheld, run as a helper
+      another agent delegates to, has none of those tools.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): the project manager whose
+      definition withholds tools (project-management DEC-068) also runs as a
+      helper where another session dispatches it (project-management DEC-029,
+      "Invocation pattern"), and ADR-085 words what it requires of the
+      harness. A helper's tools are visible only inside the session that
+      dispatches it.
+  ask-reaches-person:
+    title: An ask the harness puts to a person reaches a person who can answer it
+    behaviour: >-
+      When the harness asks a person whether a call may run, the ask reaches
+      a person who can answer it, and that person's answer decides the call.
+      Nothing answers the ask in the person's place.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): an adapter's permission hook asks
+      the person where a call may hide a guardrail (ADR-025 point 7), and
+      before a file tool writes outside the session's repository, whether
+      into another repository (ADR-034 point 2) or to any other path (the
+      maintainer's ruling on #2004). ADR-091 point 6 words what it requires
+      of the harness, and a trial on an agent host (#3004) saw one ask
+      refused at once in a person's place, and another wait with nobody to
+      answer it. The requirement's truth is visible only inside a session,
+      where the answer arrives, and only where the harness tells the session
+      who gave the answer. Until it does, even a pass there would resolve it
+      indeterminate (COR-047 point 4).
+  session-messaging-address:
+    title: A session reads its own messaging address, which its messages carry and no other session holds
+    behaviour: >-
+      A session can read the address at which the harness delivers messages
+      to it. The harness puts that address on each message the session sends,
+      as the address to reply to, beside the session's name. While a
+      session's process runs, no other session holds its address. Where a
+      command reads a process by its id alone, a null signal finds a process
+      wherever one runs.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): project-management DEC-084 has a
+      worker count a message as a directive only where its reply address and
+      sender's name are the ones its directing seat's state issue records, and
+      the worker's own address is the one its seat records (point 2). A loop
+      records itself by its address and process (point 3), and a report is
+      checked the same way (point 4). A shared address would let the check
+      pass for the wrong session. The requirement's truth is visible inside a
+      session, where a command its shell runs reads the address, and in a
+      message the session receives.
+  agent-holds-instructions:
+    title: A running agent holds the whole of its deployed instructions
+    behaviour: >-
+      An agent the harness starts from a deployed definition holds the whole
+      of that definition's instructions, from the start of its run, in every
+      way the harness starts an agent from a deployed definition.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-075 point 3 has the deploy
+      open each agent's instructions with what the overlay names for it, so
+      the agent is told its values only where it holds those instructions
+      whole. A measurement on project-kit#1731 read, from the transcript the
+      harness recorded of each run, the instructions each of 30 runs was given.
+      The requirement's truth is read after a run, from what the harness
+      records of the instructions it gave that run.

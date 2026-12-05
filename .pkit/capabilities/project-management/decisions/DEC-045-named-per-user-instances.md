@@ -6,6 +6,8 @@ date: 2026-07-07
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-059](DEC-059-topology-of-seats.md).** The topology is the project's committed configuration, a list of seats that every clone reads from the default branch, and work reaches agents through one shared pool. Overturned: point 2's per-user file, every passage that places the topology in it, and the parts of points 4 to 8 that assume it. Among what stands: a clone's name, references to workstreams that never rebind them, the warning of a workstream no one takes, and the expected owner's three cases. DEC-059's "What this overturns, and what stands" lists each passage.
+
 **In plain terms:** [project-management:DEC-035-instance-ownership] tells one person's
 concurrent clones apart by an *interchangeable number*. In practice a person runs
 clones with *distinct jobs* — a "data" clone, a "map" clone — and wants each clone to
@@ -57,14 +59,20 @@ substrate-selectable; it does not change how ownership is *marked*, only how the
 that references workstreams to route work — on top of DEC-035, changing none of its
 marking or clash mechanics.**
 
-**1. Instances gain a human-readable name.** `set-instance`
+### 1. Instances gain a human-readable name
+
+`set-instance`
 ([project-management:DEC-035-instance-ownership] point 1) is extended so a clone's
 git-ignored, clone-local runtime identity carries a **display name** (e.g. `data`,
 `map`, `main`) alongside the numeric id. The name is a self-awareness affordance and a
 routing key; the numeric id and the `(assignee, instance:N)` owner from DEC-035 are
-unchanged underneath.
+unchanged underneath. Where the project's topology declares seats, a clone's name is
+the name of the seat it holds, which no person types (refinement per
+[project-management:DEC-059-topology-of-seats]).
 
-**2. A per-user, machine-local topology file — not committed, not team-shared.** The
+### 2. A per-user, machine-local topology file — not committed, not team-shared
+
+The
 person declares their instances in a **user-local file** (resolved from a per-user
 location, not the repo tree, and never committed). For each named instance it lists the
 **workstream slugs that instance handles** and, optionally, path hints. Because the
@@ -75,20 +83,25 @@ authority. A different team member runs their own clones with their own local to
 the two never share this file. This keeps DEC-035's "each person's instances are their
 own, coordinated with no committed registry" property intact.
 
-**3. Instances reference workstreams (1:many); they never rebind the taxonomy.** An
+### 3. Instances reference workstreams (1:many); they never rebind the taxonomy
+
+An
 instance handles a *set* of workstreams, and the reference lives only in the user-local
 topology file — **nothing writes instance identity onto a workstream label, and
 workstream is not made an instance attribute** (DEC-018's taxonomy and DEC-012's axis
 model are untouched). The reference is a routing hint, not a fourth classification axis.
 
-**4. The partition is soft — full coverage is the default, sharing and gaps are allowed
-but discouraged.** The guided assignment (point 6) drives toward every workstream
+### 4. The partition is soft — full coverage is the default, sharing and gaps are allowed but discouraged
+
+The guided assignment (point 6) drives toward every workstream
 handled by exactly one instance. A workstream handled by **two or more** instances
 (shared) or by **none** (unassigned) is **permitted but surfaced at
 `[validation-severity:warning]`** per [project-management:DEC-014-validation-severity-model]
 — flagged, never hard-blocked.
 
-**5. Ownership derivation feeds the pm-layer guard only, and degrades gracefully.** For
+### 5. Ownership derivation feeds the pm-layer guard only, and degrades gracefully
+
+For
 an issue in workstream *W*, the *expected* owner is the instance(s) whose topology
 references *W*:
 - **exactly one** → the DEC-035 clash guard warns if a *different* instance claims it;
@@ -100,12 +113,14 @@ The *expected* owner is derived from the per-user topology file (point 2); the *
 current owner is resolved separately through the ownership seam ([pkit:ADR-041]). The
 clash guard consumes **both** — comparing actual against expected — and, with listings,
 is the **only** consumer; **never** a gate, a transition, or the cascade fold.
-Realm-blindness (DEC-035 point 8, DEC-043 D6) is preserved: naming instances does
+Realm-blindness (DEC-035 point 8, DEC-043 point 6) is preserved: naming instances does
 not make ownership engine state. The named layer thus *refines* DEC-035 where the
 reference is unambiguous and *falls back* to it otherwise — the numeric model stays the
 floor.
 
-**6. A guided assignment script — local, idempotent, drift-reconciling.** A script walks
+### 6. A guided assignment script — local, idempotent, drift-reconciling
+
+A script walks
 the person through distributing their workstreams across their instances and writes the
 user-local topology file. It runs against the person's own local config (no membership
 gate, no privileged clone — it is local configuration). It is **re-runnable**: on each
@@ -114,7 +129,9 @@ split / remove) — surfacing newly-unassigned workstreams and references to
 now-removed workstreams or deleted instances (all at `warning`) and walking the person
 through fixing them, rather than assuming a clean slate.
 
-**7. A `create-instance` provisioning script.** A script clones the repo into a sibling
+### 7. A `create-instance` provisioning script
+
+A script clones the repo into a sibling
 folder with a name-derived suffix and scaffolds the new clone's config (its
 `set-instance` name + topology entry). It **confirms before any filesystem mutation**
 (creating or removing a clone directory is destructive-adjacent per `.pkit/rules/core.md`
@@ -122,7 +139,9 @@ rule 8) and wires the new clone up with the project's pkit setup so it behaves l
 other clone. It provisions clones for the person running it, on their own machine — it
 does not mutate any other repository's context (the cross-repository rule, `.pkit/rules/core.md` rule 19).
 
-**8. Deferred, named-not-built (per [pkit:COR-007]).** The *automatic* "decompose this
+### 8. Deferred, named-not-built (per [pkit:COR-007])
+
+The *automatic* "decompose this
 project into instances for me" step — proposing which instances should exist and where
 the boundaries fall — is **not** built here. That decision blends pm routing with
 *architectural* component-boundary judgment (the `architect`'s discipline per
@@ -145,8 +164,7 @@ evidence it is wanted.
 
 **Why reference workstreams instead of a new partition axis or rebinding them.** The
 person already thinks in domain areas, and those are workstreams — so referencing them
-is the least-surprising routing key and avoids inventing a third overlapping partition
-(DEC-018 workstreams, DEC-025 lanes, and now instances). But *rebinding* — writing
+is the least-surprising routing key and avoids inventing a second overlapping partition (DEC-018 workstreams, and now instances). But *rebinding* — writing
 instance identity onto workstreams — is the overload DEC-025 already rejected: it would
 make one label mean both "what kind of work" and "which worker", and couple categorisation
 churn (rename/merge) to the work-split. A one-way reference held in the local topology
@@ -190,7 +208,7 @@ the automatic version waits for lived use of the mechanical one.
   architect, not a new agent.
 - **Fold provisioning into a separate ADR-gated record.** Considered (a reviewer flagged
   the filesystem/session-boundary surface); kept in this record as per-user pm tooling
-  with the rule-8 confirmation and rule-18 own-repo-only constraints stated. If provisioning
+  with the core rule 8 confirmation and core rule 19 own-repo-only constraints stated. If provisioning
   grows beyond clone-plus-scaffold, split it out then.
 
 ## Implications
@@ -210,14 +228,11 @@ the automatic version waits for lived use of the mechanical one.
   engine and cascade fold never read it (DEC-035 point 8 / DEC-043 D6).
 - **Two new scripts:** the **guided assignment** (local, idempotent, reconciles DEC-018
   workstream-lifecycle drift, surfaces shared/unassigned at `warning`) and
-  **`create-instance`** (clone into a sibling folder + scaffold config; rule-8 confirm
-  before filesystem mutation; rule-18 own-machine only; wires pkit setup for the new clone).
-- **DEC-035 gains a reciprocal refinement note** — instances may carry a name and
-  reference workstreams for routing; the flat numeric model, the ownership marker, and the
-  clash mechanics are unchanged and remain the fallback. **This record refines accepted
-  foundational DEC-035, so promotion `proposed → accepted` requires explicit maintainer
-  sign-off**, the same class as DEC-035's handoff-contract sign-off and DEC-043's DEC-035
-  refinement.
+  **`create-instance`** (clone into a sibling folder + scaffold config; core rule 8 confirm
+  before filesystem mutation; core rule 19 own-machine only; wires pkit setup for the new clone).
+- **DEC-035 point 1 points here** — instances may carry a name and reference
+  workstreams for routing; the flat numeric model, the ownership marker, and the clash
+  mechanics stand and remain the fallback.
 - **No new mesh interaction** ([project-management:DEC-022-methodology-mesh]) — the
   topology is per-user-local operational state, repo-local by nature; `check-mesh` ignores
   it, the same stance DEC-025 takes for lanes. State this so a future author does not wire

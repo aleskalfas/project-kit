@@ -40,19 +40,30 @@
     },
     "friction": {
       "title": "The `friction` functionality block (COR-050)",
-      "description": "Anchors — or, for an artefact with nothing to anchor to, the reason a person accepted it with none — the last revalidation on a person's decision, and a tool-written `last-check` status. Backbone-owned: no version; unknown keys refused (COR-050 point 2).",
+      "description": "Anchors and the marks beside them — or, for an artefact with nothing to anchor to, the reason a person, or the delegate a person named, accepted it with none — the last revalidation on a person's decision, the reasons a changed source gives for the targets of its links it left as they were, and a tool-written `last-check` status. Backbone-owned: no version; unknown keys refused (COR-050 point 2).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "anchors": {
           "$ref": "#/$defs/anchors"
         },
+        "marks": {
+          "$ref": "#/$defs/marks"
+        },
         "unanchored-because": {
-          "description": "Why the artefact has no anchors: the reason a person accepted it unanchored, such as a person's part in the work that no code carries out (COR-050 point 1). The unanchored measure lists such an artefact apart, with this reason, and counts only those without one (point 8). It stands instead of anchors, never beside them: validation refuses the pair (point 12), with its own finding rather than a shape error here.",
+          "description": "Why the artefact has no anchors: the reason a person, or the delegate a person named, accepted it unanchored, such as a person's part in the work that no code carries out (COR-064 point 1, COR-050 point 1). The unanchored measure lists such an artefact apart, with this reason, and counts only those without one (point 8). It stands instead of anchors, never beside them: validation refuses the pair (point 12), with its own finding rather than a shape error here.",
           "$ref": "#/$defs/non-empty-string"
         },
         "revalidated": {
           "$ref": "#/$defs/revalidated"
+        },
+        "revisited": {
+          "description": "One entry per target of a link whose source's change revisits it (COR-050 point 16): why the target still stands, or which follow-up revisits it. Kept sorted by anchor. Whether each entry names a target of a link its places declare, once, is validation's finding, not this schema's.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/revisit"
+          }
         },
         "last-check": {
           "$ref": "#/$defs/last-check"
@@ -75,13 +86,34 @@
           "$ref": "#/$defs/anchor-values"
         },
         "record": {
-          "description": "Identified records, such as decisions.",
-          "$ref": "#/$defs/anchor-values"
+          "description": "Identified records, such as decisions: a record's id names the whole record, and `<record id>#<point id>` one point of it (COR-050 point 2), such as `COR-058#4`, `PRJ-002#D1` or `living-docs:DEC-001#3`. What follows the `#` is a point id: a number, or letters then a number (COR-058 point 1).",
+          "$ref": "#/$defs/record-anchor-values"
         },
         "artefact": {
-          "description": "Other artefacts, by id.",
+          "description": "Other artefacts, by id, a document also by its repository-relative path; and one part of a document (COR-050 point 2): `<artefact>#<heading slug>` one section, such as `docs/guide.md#installing`, and `<artefact>#` its lead, the body before its first heading. A value that names an artefact whole, `#` included, is read whole; otherwise it splits at its last `#`. A slug is a heading's title in lower case, with every character but letters, digits, spaces and hyphens dropped, and each space made a hyphen. Whether such a part exists, is shared by two headings, or is refused — a section or the lead of a collection file, a collection entry or a record — is validation's finding, not this schema's.",
           "$ref": "#/$defs/anchor-values"
         }
+      }
+    },
+    "marks": {
+      "title": "Marks: the points of records the artefact carries out (COR-050 point 1, COR-067 point 1)",
+      "description": "Keyed by the point marked, in the one form a key takes (ADR-112 point 1): a record's id, `#` and the point's id, such as `PRJ-002#3`, a capability's record by its capability and its id without its slug, such as `living-docs:DEC-001#2`, or a record's id alone for a record tracked whole. Each value holds those of the artefact's anchors that name what carries the point out, grouped by kind in the layout of `anchors`; `{}` where the artefact's own text carries it out. A mark asks no revalidation. Whether each anchor it names is one of the artefact's, never a record anchor, whether the artefact anchors the point or its record whole, and whether the artefact is a record are validation's findings, not this schema's (COR-067 point 1).",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?:(?:COR|PRJ|ADR)-[0-9]+|[a-z][a-z0-9-]*[a-z0-9]:DEC-[0-9]+)(?:#(?:[0-9]+|[A-Za-z]+[0-9]+))?$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mark"
+      }
+    },
+    "mark": {
+      "title": "One mark: the anchors that carry its point out, by kind",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/anchor-values"
       }
     },
     "anchor-values": {
@@ -92,9 +124,19 @@
         "$ref": "#/$defs/non-empty-string"
       }
     },
+    "record-anchor-values": {
+      "title": "Record anchors: a record, or one point of it",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[^#]+(?:#(?:[0-9]+|[A-Za-z]+[0-9]+))?$"
+      }
+    },
     "revalidated": {
       "title": "The last revalidation (COR-050 points 3 and 4)",
-      "description": "Written on a person's decision. `at` is the marker of a revalidation and comes with its `outcome`; `unchanged` requires `unchanged-because`. An artefact never yet revalidated may carry `deferred` alone; an empty block is refused.",
+      "description": "Written on a person's decision, or by an agent making a change and checked by a reviewer. `at` is the marker of a revalidation and comes with its `outcome`; `unchanged` requires `unchanged-because`. An artefact never yet revalidated may carry `deferred` alone; an empty block is refused.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -160,6 +202,34 @@
           "$ref": "#/$defs/anchor-reference"
         },
         "reason": {
+          "$ref": "#/$defs/non-empty-string"
+        }
+      }
+    },
+    "revisit": {
+      "title": "One revisit entry (COR-050 point 16)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "anchor",
+        "outcome",
+        "reason"
+      ],
+      "properties": {
+        "anchor": {
+          "description": "The target, named as the source's anchor on it: its kind and value.",
+          "$ref": "#/$defs/anchor-reference"
+        },
+        "outcome": {
+          "description": "`unchanged`: the target still stands. `deferred`: the target is left out of date until the follow-up the reason names.",
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "deferred"
+          ]
+        },
+        "reason": {
+          "description": "Why the target still stands against this change, or the follow-up that will revisit it.",
           "$ref": "#/$defs/non-empty-string"
         }
       }

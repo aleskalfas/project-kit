@@ -2,14 +2,29 @@ schema_version: 1
 component:
   kind: capability
   name: living-docs
-  version: 0.1.0
+  version: 1.0.0
 description: Living documentation — documentation spaces by audience, every page anchored to what makes it true, drift detected as friction and fixed by reviewed proposals.
-requires_backbone: ">=1.149.0,<2.0.0"
+requires_backbone: ">=2.0.0,<2.3.0"
+# The review contribution (`review-contributions.yaml`, DEC-001 point 9) names
+# project-management's floor on ruled artefacts, which an older release
+# refuses. So an installed project-management must have the floor, and the
+# range starts at its first release with it once that release is made. A
+# change cannot name a version before it is released, so the release writes
+# that start, on the declaration of the changeset that adds the contribution
+# (`requires_capabilities: {project-management: release}`). The dependency is
+# optional, since the capability works without it (COR-030).
+requires_capabilities:
+  - name: project-management
+    version: ">=0.55.0,<1.0.0"
+    optional: true
 
 commands:
+  new:
+    script: scripts/new.py
+    help: "Stamp a page, or a space's definition (DEC-001 points 2 and 4), each checked by the validator's own check before and after its write: an error the project did not have puts back what it wrote and refuses, quoting it. `new page <file> --space <space> --kind <kind> --reader <id> --title <text> [--path <glob>]… [--record <id>]… [--artefact <id>]… [--source <name>]…` writes a new page of a kind the capability declares from its template — `reader`, `kind` and the friction block with the anchors given, an empty block with none, the title in the level-1 heading, the template's other placeholders left and listed — and refuses an unknown space or kind, a file that exists, a path that is not a Markdown file of the repository or is reached through a link, a reader that is not a word, an empty or placeholder title, and a file that would not be a page of the space named. `new space <space> [--set <NAME>]` writes the space's definition under the definitions location's `rule-sets/`, inheriting `living-docs:LDOC` at its current major, scoped to the space's root and the places assigned to it by the page type, with the user space's own rule, reader paths stay unbroken, written accepted; names it as the space's `definition` in the capability's project configuration, every other byte kept, which declares a space the project adds; and records the definitions location on first use (COR-049 point 5). It refuses a space that has a definition, a set name taken, and a space no scope can select yet — two roots that are one folder, say. It refuses what its write breaks, judged against where the rules bound before, and reports the pages the space's rules then fail. `--dry-run` makes the checks before the write, prints each file it would write and writes nothing. Exit 1 on a refusal."
   validate:
     script: scripts/validate.py
-    help: "Validate the documentation spaces (DEC-001): places and their assignment, what is never a page, pages' reader and kind, each reader against the readers point, each page's body against the structure its kind declares (RS-LDOC-004), entry points and definitions, and counts the pages left unanchored without an accepted reason apart from those accepted with one (DEC-001 point 8), and the captured sources' layout (point 4); --json prints the findings document `pkit validate` reads. A query: read-only, offline; `pkit sync` provisions its dependencies."
+    help: "Validate the documentation spaces (DEC-001): places and their assignment, what is never a page, pages' kind, each page's reader against the readers point where RS-LDOC-003 binds on it and its body against the structure its kind declares where RS-LDOC-004 binds (read from `pkit rule-sets reach`), entry points and definitions with their scopes, and counts the pages left unanchored without an accepted reason apart from those accepted with one (DEC-001 point 8), and the captured sources' layout (point 4); --json prints the findings document `pkit validate` reads. A query: read-only, offline; `pkit sync` provisions its dependencies."
     query-contract: true
   fill-doc-check:
     script: scripts/fill-doc-check.py
@@ -44,17 +59,37 @@ docs:
       description: Where the spaces' definitions live, in the technical space (DEC-001 point 2); recorded when the first one is placed (COR-049 point 5).
 
 # COR-050 point 1 — where the spaces' pages and this capability's artefacts are found.
+#
+# COR-056 point 2 — the type registry, and the type each place gives (DEC-001
+# points 1, 2 and 4). `page` names `kind` as its kind field, so a document in a
+# root is a page only where it declares its page kind, and admits project
+# places, which the validator checks. `template` admits none: the definitions
+# location is the capability's own. The rule-sets place names no type: every
+# rule is `backbone:rule`.
 friction:
+  types:
+    page:
+      description: A page of a documentation space, written for one declared reader and following one page kind (DEC-001 point 4).
+      kind-field: kind
+      project-places: true
+    template:
+      description: A writer's tool in the definitions location, such as a page template copied there, never a page (DEC-001 point 2).
   places:
     - location: user-root
       path: "**"
+      type: page
       description: The user space's pages, under the user root.
     - location: internal-root
       path: "**"
+      type: page
       description: The technical space's pages, under the internal root.
     - location: definitions
       path: rule-sets
       description: The spaces' definitions, project rule sets that inherit LDOC (COR-051 point 2).
+    - location: definitions
+      path: "**"
+      type: template
+      description: The writers' tools beside the definitions, each a template, never a page (DEC-001 point 2).
   # COR-050 point 2 — a source outside the repository, anchored by its name and
   # captured as one file of the project tier (DEC-001 point 4).
   kinds:
@@ -62,8 +97,8 @@ friction:
       command: resolve-source
 
 # COR-053 — the documentation role, the two data points defined under it, and
-# the contribution to the work-tracking role's documentation check (DEC-001
-# point 7). See the README, "Connections".
+# the contributions to the work-tracking role's documentation check and fixers
+# (DEC-001 points 5 and 7). See the README, "Connections".
 connections:
   roles: [pkit::documentation]
   extension-points:
@@ -72,14 +107,16 @@ connections:
         schema_version: 1
         schema: readers.schema.json
         description: >-
-          Who reads the documentation and what they need, one entry per reader:
-          its id, which a page names as its reader, and a description of what
-          that reader needs. A user and a maintainer are always included; a
-          project filler adds or overrides readers, and a capability that keeps
-          knowledge about the software's users may add its own. Validation
-          fails a page whose reader does not resolve, so a filler that cannot
-          answer leaves the point unresolved rather than check pages against
-          whichever readers survived.
+          Who reads the documentation, what they need and the paths they take,
+          one entry per reader: its id, which a page names as its reader, a
+          description of what that reader needs, and optionally the paths that
+          reader takes, each the pages they read in order. A user and a
+          maintainer are always included; a project filler adds or overrides
+          readers, and a capability that keeps knowledge about the software's
+          users may add its own. Where RS-LDOC-003 binds on a page, validation
+          fails the page when its reader does not resolve, so a filler that
+          cannot answer leaves the point unresolved rather than check pages
+          against whichever readers survived.
         combination: union
         default:
           participation: always
@@ -112,3 +149,15 @@ connections:
         schema_version: 1
         command: fill-doc-check
         description: One page-stale obligation per page carrying friction debt, one code-undocumented obligation per path of the declared surface that nothing anchors.
+      # The fixer of the page type (DEC-001 point 5): the `living-docs` agent, in
+      # its friction-fix intent, proposes the answer for each page the default
+      # branch leaves stale. A static value, as the point asks of a capability.
+      # Inert while no capability provides the work-tracking role, and no fixer
+      # starts until the project grants it.
+      - point: pkit::work-tracking:fixers
+        schema_version: 1
+        value:
+          - id: living-docs:page
+            agent: living-docs
+            description: your pages
+        description: The living-docs agent fixes this capability's pages.

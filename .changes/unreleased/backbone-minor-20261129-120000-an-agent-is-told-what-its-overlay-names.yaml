@@ -1,0 +1,39 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  Every part now reads the agents overlay through one module,
+  `.pkit/agents/overlay_values.py`, which sync copies with the agents area
+  (COR-075, ADR-110): `pkit agents` with its `reconcile` and `adopt`, the
+  reference graph's checks, the writers of a capability's defaults, the
+  documentation roots, and the stamping and numbering of ADRs. Paths the
+  overlay gives are compared by one rule, the ownership module's
+  `repository_path`. The core declares a ninth harness requirement,
+  `agent-holds-instructions`. What this changes for you, in plain words. A
+  copy of an agent deployed before the statement of its overlay values is not
+  kept on a refusal: at the first deploy after the upgrade that refuses its
+  agent's text, it is removed, and that deploy may be the very upgrade that
+  adds a category the agent requires. The remedy is `pkit agents reconcile
+  --write`, or set the category in the overlay by hand, then `pkit sync`. An
+  overlay entry YAML would read as a number, a boolean or a date is now read,
+  stated and checked as written, a null within a list is no entry, and a list
+  or a mapping is given as its JSON and warned of. No agent stops deploying
+  for how an entry is written, but three checks may now answer otherwise: the
+  check that each path has one owner may now find two owners of a path
+  written once quoted and once not; the stamping of a new ADR may now take an
+  `adr-records` entry it refused before, such as an unquoted number; and
+  project-management's check of the fixers may now see `[]` in a fixer's
+  copy where an overlay writes `[~]`. Paths from the overlay are compared by
+  one rule: the exactly-one-owner check now reads `a/../b` and `b`, or an
+  absolute path within the repository and its relative form, as one path;
+  the documentation roots no longer read a backslash as a slash; and the
+  stamping and numbering of ADRs now take an absolute `adr-records` entry
+  within the repository. The rule follows the links of the repository's root
+  and none of the entry's, so an absolute entry that passes through a link
+  inside the repository may now get another answer, such as in whether a
+  write grant reaches what sync overwrites. An overlay whose top level, whose
+  `overrides`, or whose override for one agent is a list or a scalar no
+  longer reads: every command, check and report that read it as naming
+  nothing, or as naming no override, now says it cannot tell, naming which
+  part to write as a mapping.

@@ -1,0 +1,193 @@
+# yaml-language-server: $schema=../../schemas/harness-support.schema.json
+schema_version: 1
+
+# The Claude Code adapter's support declaration (COR-047 point 2): how far
+# Claude Code meets each harness requirement the core declares in
+# `.pkit/schemas/harness-requirements.yaml`. Shaped by
+# `.pkit/schemas/harness-support.schema.json`; the grades are the adapters
+# README's vocabulary. `pkit harness report` resolves them for a project. The
+# README's "Harness support" says the same in prose. Where Claude Code enforces
+# each dimension of the permission model is `permission-enforcement.yaml`'s
+# (COR-028 point 3).
+
+requirements:
+  delegated-result-complete:
+    grade: at-cost
+    cost: >-
+      Holds for every helper while the harness's experimental agent-teams
+      feature is off. While it is on, it holds only for a helper dispatched
+      without a name: a named helper's result arrives cut at 4064 characters,
+      the rest reachable only through a messaging tool the delegating agent may
+      not hold. The methodology dispatches its helpers without a name
+      (project-management DEC-029).
+    harness_versions: unbounded
+    evidence: >-
+      Measured in a live session on 2026-09-12: with the agent-teams feature
+      on, three helpers spawned with a name each became a teammate, and each
+      returned a result cut at exactly 4064 characters. A helper spawned
+      without a name is no teammate, and its result is the one the
+      methodology's reviewer dispatch reads. The core's entry for the
+      requirement records the measurement.
+  unattended-confined-run:
+    grade: at-cost
+    cost: >-
+      Needs the platform's sandbox, which Claude Code runs on macOS, and on
+      Linux with bubblewrap; the runner refuses a confined run without it. On
+      macOS an allowed command that starts `uv` runs outside the sandbox, held
+      by the run's rules alone. What else stays open is each dimension of
+      `permission-enforcement.yaml`'s `confined-run` enforced `none`.
+    # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
+    # author who ran the probe widens either (ADR-066 point 12). Empty while
+    # the probe has passed on no version.
+    harness_versions: []
+    evidence: >-
+      The adapter's runner, `run-agent.py`, confines a run with the harness's
+      own means: a permission mode that refuses a call no rule allows, the
+      run's own settings passed inline, and the sandbox failing closed
+      (ADR-066 points 2 to 6). Those facts rest on Claude Code's documentation
+      and its 2.1.302 release. The probe, `probe-confined-run.py`, has passed on
+      no version yet, so the runner refuses every confined run.
+  unattended-working-run:
+    grade: at-cost
+    cost: >-
+      Holds on Linux with bubblewrap, and only where the run leaves Claude
+      Code's scrub of sign-in variables off. So a sign-in variable reaches
+      every command the run starts. With the scrub on, the harness forces its
+      own permission mode and widens the sandbox's writes. macOS is not
+      probed, so it has no grade here. The producer agent's build in such a
+      run, and a check's sandbox with no harness, are not confirmed yet, so
+      the grade covers only what the probe ran.
+    # The versions the probe of ADR-073 point 11 ran on. The runner's working
+    # form is not built yet; once it is, this bound is its tested range, as
+    # the confined run's is.
+    harness_versions: ["2.1.303", "2.1.303"]
+    evidence: >-
+      The probe of ADR-073 point 11, on 29 October, on Linux with bubblewrap
+      0.12.0: runs of `claude -p` with no settings sources, inline settings,
+      `dontAsk` and the sandbox on. Without the scrub, writes went to the
+      run's folder only. Its results, on #2289, do not yet cover the producer
+      agent's build or the checks' sandbox with no harness. The adapter's
+      README, "The probe of a working run", lists each fact they confirm and
+      how it was checked.
+  session-loads-rules:
+    grade: at-cost
+    cost: >-
+      Core's loaded file and every capability's reach a session by one route,
+      CLAUDE.md and the files it imports (the capabilities' rules index among
+      them), so they load in the same sessions and miss the same ones. They
+      load in a session a person starts at the project's root, in a subagent
+      dispatched from one with a definition of the project's, and again after
+      compaction. By the harness's own behaviour no layer's rules load, core's
+      included, in the built-in Explore and Plan agents or a definition that
+      sets `omitClaudeMd`; in a run with `--bare` or `--safe-mode`; for a file
+      that `claudeMdExcludes` or `managed-only` drops; or in a session started
+      below the project's root whose person declined the external imports.
+      Unobserved: whether a session in a worktree under `.claude/worktrees/`
+      also loads the main checkout's files beside its own. The adopter keeps
+      CLAUDE.md and the index out of `claudeMdExcludes`, dispatches the
+      methodology's work to definitions that do not set `omitClaudeMd`, and
+      approves the external imports where sessions start below the root.
+    # Empty until a session is observed holding an imported capability file:
+    # only whoever observes it widens the range (COR-047 point 2).
+    harness_versions: []
+    evidence: >-
+      Claude Code's documentation of memory files, subagents, settings and the
+      Agent SDK, read on 29 October 2026. No session has been observed holding
+      an imported capability file yet, so the answer vouches for no version.
+      Apart from the cost, a known gap of the adapter's own runner: it passes
+      `--setting-sources ""`, so a confined run holds no layer's rules, core's
+      included, and neither does a builder's working run, which loads no
+      settings file either. The gap comes from how the adapter starts a run,
+      not from the harness, so nothing an adopter keeps closes it; #2352 takes
+      it up.
+  session-agent-withheld-tools:
+    grade: at-cost
+    cost: >-
+      Measured only for a whole built-in tool, named without an argument, so
+      a definition withholds only such tools: the adapter refuses to deploy
+      or run one that withholds a tool it does not know as built in, a tool
+      narrowed by an argument, or an MCP server's tool (its declaration of
+      tool access, `tool-access.json`).
+    harness_versions: ["2.1.319", "2.1.319"]
+    evidence: >-
+      Measured with Claude Code 2.1.319 on macOS, from the init message a
+      session reports at its start, for an agent whose definition names only
+      `disallowedTools`, which the adapter writes for `withheld` (ADR-085
+      point 1). The agent kept every other tool, a connected MCP server's
+      included, and the withheld tools were absent. That held for an agent
+      given on the command line, as the agent runner gives one, for one named
+      by the `agent` setting, as a project's default agent is, and with agent
+      teams on.
+  # helper-withheld-tools is left unanswered, so it reads as indeterminate
+  # (COR-047 point 3): a helper's tools are visible only inside a session, and
+  # nobody has measured a helper withheld a tool yet (ADR-085 point 3). Only
+  # whoever measures it answers it.
+  ask-reaches-person:
+    grade: at-cost
+    cost: >-
+      A session keeps a person who answers its asks. In a turn that something
+      other than a person answers, each ask is refused, and the refusal reads
+      as the person's own. In a turn nobody answers, each ask holds the turn
+      until someone answers it.
+    # The version the trial on an agent host ran: only whoever measures
+    # another version widens the range (COR-047 point 2).
+    harness_versions: ["2.1.321", "2.1.321"]
+    evidence: >-
+      Measured on 12 and 13 November 2026 with Claude Code 2.1.321, which an
+      agent host started through a protocol bridge, in auto mode, with the
+      permission hook on (#3004). The asks are the hook's: where a call may
+      hide a guardrail (ADR-025 point 7), and before a file tool writes
+      outside the session's repository, whether into another repository
+      (ADR-034 point 2) or to any other path (the maintainer's ruling
+      on #2004). In a turn a message in a chat channel started, the hook's
+      ask before a `Write` outside the repository was refused at once. The
+      harness recorded the refusal as the user's (`source: user_reject`), the
+      tool returned `User refused permission to run tool`, and the turn went
+      on. In a run with nobody at it, the hook's ask waited in the host's
+      approval inbox, which expires after 24 hours, and the turn stalled
+      until it was answered.
+  session-messaging-address:
+    grade: at-cost
+    cost: >-
+      A subagent's message carries its session's address and name, so the
+      address tells one session from another, never a session from its own
+      subagents. The harness was seen checking an address against the sending
+      process only on a held message. No platform reads a process by its id
+      alone (`session.yaml`). Measured on macOS only.
+    # The versions DEC-084's measurements ran on: 2.1.330 for its first eight,
+    # 2.1.331 for 9 to 12. Only whoever measures another version widens the
+    # range (COR-047 point 2).
+    harness_versions: ["2.1.330", "2.1.331"]
+    evidence: >-
+      Measured on macOS by the adapter's probe of messaging, `probe-messaging.py`,
+      and recorded on project-kit#3461 (project-management DEC-084's Context).
+      A command in a session's shell reads the session's address in
+      `CLAUDE_CODE_MESSAGING_SOCKET`, and each message the session sends
+      carries it as `from="uds:<address>"`, beside the session's name. Two
+      sessions started under one name each sent under an address of its own
+      (measurement 9), and the address is a socket named after the session's
+      process, which holds it (10).
+  agent-holds-instructions:
+    grade: at-cost
+    cost: >-
+      Holds for an agent started by a session's Agent tool without a name, by
+      `--agent`, or by the agent runner's unconfined form, the three ways
+      measured. The methodology dispatches its helpers without a name
+      (project-management DEC-029). Not measured: the runner's confined form,
+      which refuses every run while its tested range is empty; a teammate
+      spawned by the experimental agent-teams feature, or a helper given a name
+      while it is on; a session after the harness shortens its context; Linux;
+      and any other version. The answer covers the body of a copy started from
+      its deployed definition: Claude Code gives a running agent none of the
+      front matter, which is why the statement is in the body (ADR-110 point 7).
+    # The version #1731's measurement ran on. Only an author who measures
+    # another version or way widens the range or narrows the cost (COR-047
+    # point 2).
+    harness_versions: ["2.1.332", "2.1.332"]
+    evidence: >-
+      Measured on macOS in Claude Code 2.1.332, recorded on project-kit#1731:
+      30 runs of the deployed `software-engineer`, in the three ways named in
+      the cost. In every run the system prompt, read afterwards from the
+      transcript the harness recorded, held the deployed copy's body whole,
+      from its first line to the workspace sentence the resolver ends it
+      with, and no line of its front matter.

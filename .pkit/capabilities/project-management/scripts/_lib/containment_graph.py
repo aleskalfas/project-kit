@@ -100,14 +100,14 @@ class ParentRead:
     """What one read of a parent says of its type.
 
     ``structural_type`` is ``None`` for an untyped parent, and for one that
-    could not be read, which ``unread`` then says why; ``not_an_issue`` says the
+    could not be read, which ``unread`` then says why; ``not_issue`` says the
     read found no issue numbered so here (``containment.UnreadIssue``).
     """
 
     number: int
     structural_type: str | None = None
     unread: str | None = None
-    not_an_issue: bool = False
+    not_issue: bool = False
 
 
 @dataclass(frozen=True)
@@ -204,7 +204,7 @@ def read_parent(
     transferred issue as no issue, for the caller to say."""
     record = containment.read_issue_record(config, issue_number=number)
     if isinstance(record, containment.UnreadIssue):
-        return ParentRead(number, unread=record.detail, not_an_issue=record.not_an_issue)
+        return ParentRead(number, unread=record.detail, not_issue=record.not_issue)
     return typed_parent(
         number,
         str(record.issue.get("title") or ""),
@@ -228,7 +228,7 @@ def check_parent(issue_types: dict, child_type: str | None, parent: ParentRead) 
     """
     n = parent.number
     child = _a(child_type) if child_type is not None else "this issue"
-    if parent.not_an_issue:
+    if parent.not_issue:
         return ParentCheck(
             Verdict.NOT_AN_ISSUE,
             f"#{n} is not an issue in this repository — {parent.unread} — so {child} "

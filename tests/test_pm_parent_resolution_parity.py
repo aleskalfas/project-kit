@@ -18,13 +18,16 @@ every reader driven over it through its real code path:
 - close-issue's closure-cascade report;
 - the fold — `resolve_children` for each candidate parent, and
   `cascade_membership` for the child;
-- show-tree's `_link_parents`.
+- show-tree's `_link_parents`;
+- the waits seam's reader, whose walk to a Task's ancestors (ADR-109 point 5)
+  reads the waits of every parent the close gate counts, and their ancestors.
 
 Each row of the table says the parent the seam resolves, the parents the close
 gate counts the child under (which close-issue reports on), the ancestors the
 forward cascade brings level (none on every row but the two walking ones), and
-where show-tree lists it. The `gh` the readers call answers from the world;
-any call it does not expect fails the test.
+where show-tree lists it. The `gh` the readers call answers from the world, and
+the engine's fold over a checked parent's children (`pkit process cascade`)
+opens; any call it does not expect fails the test.
 """
 
 from __future__ import annotations
@@ -48,7 +51,7 @@ SCRIPTS = CAPABILITY / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from _lib import containment  # noqa: E402
+from _lib import axis_labels, containment, waits  # noqa: E402
 from _lib import lifecycle_predicates as predicates  # noqa: E402
 
 _YAML = YAML(typ="safe")
@@ -115,6 +118,9 @@ class World:
     def run(self, argv: Any, *_args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
         args = [str(arg) for arg in argv]
         self.calls.append(args)
+        if args[:3] == ["pkit", "process", "cascade"]:
+            # The closure report's read of the engine's fold (#1937): it opens.
+            return self._answer(args, {"cascade": {"opened": True, "indeterminate": False}})
         if args[:3] == ["gh", "issue", "list"]:
             fields = args[args.index("--json") + 1].split(",")
             rows = [
@@ -126,6 +132,9 @@ class World:
             fields = args[args.index("--json") + 1].split(",")
             return self._answer(args, {f: self.issues[int(args[3])].get(f) for f in fields})
         path = args[-1] if args[:2] == ["gh", "api"] else ""
+        if re.fullmatch(r"repos/\{owner\}/\{repo\}/issues/\d+/dependencies/blocked_by.*", path):
+            # The waits seam's read of an issue's links: none, a page.
+            return self._answer(args, [[]])
         children = re.fullmatch(r"repos/\{owner\}/\{repo\}/issues/(\d+)/sub_issues", path)
         if children:
             parent = int(children.group(1))
@@ -408,6 +417,34 @@ def test_every_reader_resolves_the_same_parent(scenario, mi, cl, st, capsys) -> 
         assert checked == (tree,) == _fold_parents()
 
 
+def test_the_waits_reader_walks_to_every_parent_the_gate_counts(scenario) -> None:
+    """The waits seam reads the waits of every parent in this repository the
+    seam gives, the native one and the first line's, and of their ancestors. A
+    parent in another repository ends the walk there, and leaves its verdict on
+    the ancestors not whole; a record it cannot read leaves both not whole."""
+    _, row, world = scenario
+    reader = waits.Reader(
+        {},
+        selection=axis_labels.WaitsSelection(),
+        issue_types=ISSUE_TYPES,
+        classification=CLASSIFICATION,
+    )
+    answer = reader.read(CHILD)
+    read = {
+        int(m.group(1))
+        for args in world.calls
+        if (m := re.search(r"issues/(\d+)/dependencies/blocked_by", args[-1]))
+    }
+    assert answer.ancestors is not None
+    if row.unread:
+        assert read == set()
+        assert not answer.own.whole and not answer.ancestors.whole
+        return
+    assert read == {CHILD, *row.fold, EPIC}
+    assert answer.own.whole
+    assert answer.ancestors.whole is not isinstance(row.native, str)
+
+
 # --- what each reader says --------------------------------------------------
 
 
@@ -518,7 +555,10 @@ def test_a_close_reads_the_closed_issue_once_and_each_checked_parent_once(
     assert world.record_reads(CHILD) == 1
     views = [argv[3] for argv in world.calls if argv[1:3] == ["issue", "view"]]
     assert views == ["3", "2"]
-    assert len(world.calls) == 3
+    # The engine folds each open parent's children once (#1937).
+    folds = [argv[5] for argv in world.calls if argv[:3] == ["pkit", "process", "cascade"]]
+    assert folds == ["3", "2"]
+    assert len(world.calls) == 5
 
 
 def test_the_members_half_of_the_fold_costs_what_it_did(monkeypatch) -> None:

@@ -1,5 +1,9 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
+# pkit-definition: core
+# pkit-digest: sha256:fae47075c22a5eacadb205dc18d35bb3a1c109f5edc20ced790ef7d6228eb48d
+# pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
+# pkit-overlay: {}
 name: convention-compliance-reviewer
 description: Review diffs against universal project-kit conventions — 
   conventional-commits format, the no-shared-files invariant, branch-naming, 
@@ -70,3 +74,5 @@ Read-only is about what you judge: you never change the work under review or the
 ## Intermediate files
 
 Keep intermediate files — drafts, scripts, captured output, notes — in the agent workspace, `.agent-workspace/` at the repository root (a worktree's own root in a worktree), and nowhere else outside the repository; it is excluded from version control and granted to every agent, so write intermediate files there with the file tools — a shell redirect into it is judged like any other shell write (the workspace rule in the core rules).
+
+The session scratch directory your environment names is replaced by `.agent-workspace/` at the repository root: keep every intermediate file there, never in that directory.

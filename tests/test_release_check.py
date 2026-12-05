@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from project_kit import changesets, release
+from project_kit import answer_files, changesets, release
 from project_kit.cli import main
+from tests.adopter_repo import sign_nothing
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -24,6 +25,7 @@ def _make_repo(tmp_path: Path) -> Path:
     _git(repo, "init", "-q")
     _git(repo, "config", "user.email", "t@example.com")
     _git(repo, "config", "user.name", "T")
+    sign_nothing(repo)  # its worktrees share it
 
     source_kit = repo / ".pkit"
     (source_kit / "cli").mkdir(parents=True)
@@ -457,9 +459,9 @@ def test_release_check_names_a_stray_floor(tmp_path: Path, monkeypatch: pytest.M
 
     assert result.exit_code == 1, result.output
     assert "no surface-touched components — ok" not in result.stdout
-    assert "a requires_backbone floor declared for a component this diff neither touches" in (
-        result.output
-    )
+    assert (
+        "a floor or upper bound declared for a component this diff neither touches nor moves"
+    ) in result.output
     assert "claude-code-floor.yaml: 'claude-code' (kind: none, requires_backbone: 1.5.0)" in (
         result.output
     )
@@ -617,6 +619,85 @@ def test_docs_only_diff_is_not_a_release(tmp_path: Path) -> None:
     result = release.check_changesets(source_kit, "main")
     assert not result.release_exempt
     assert result.ok  # not surface at all
+
+
+# --- A release may carry the answers its writes need (#2381) ------------------
+
+_ANSWER = f"{answer_files.FOLDER}/20261030T120000Z-1a2b3c4d.yaml"
+_ANSWER_TEXT = "answers: []\n"
+
+
+def _land_on_main(source_kit: Path, files: dict[str, str]) -> None:
+    """Commit `files` on `main` with a pending backbone changeset for the release
+    to consume, then restart `feature` from it."""
+    repo = source_kit.parent
+    _git(repo, "checkout", "-q", "main")
+    _write_files(repo, files)
+    _add_changeset(source_kit, "backbone", "minor")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "an earlier pull request")
+    _git(repo, "checkout", "-q", "-B", "feature")
+
+
+def test_a_release_with_the_answers_its_writes_need_is_a_release(tmp_path: Path) -> None:
+    """An answer file the release PR adds is no surface, so the diff is still the
+    release and passes the surface check with no label."""
+    source_kit = _make_repo(tmp_path)
+    _land_on_main(source_kit, {})
+    _apply_release_footprint(source_kit, extra_files={_ANSWER: _ANSWER_TEXT})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert release.is_release_diff(source_kit, "main")
+    assert result.release_exempt
+    assert result.ok
+
+
+@pytest.mark.parametrize(
+    ("base", "beside"),
+    [
+        # A document beside the answers the release adds.
+        ({}, {_ANSWER: _ANSWER_TEXT, "docs/notes.md": "a note\n"}),
+        # An answer file the diff edits, or removes (`None`).
+        ({_ANSWER: _ANSWER_TEXT}, {_ANSWER: "answers: [{}]\n"}),
+        ({_ANSWER: _ANSWER_TEXT}, {_ANSWER: None}),
+        # A file the diff adds in the folder that is no answer file.
+        ({}, {f"{answer_files.FOLDER}/nested/x.yaml": _ANSWER_TEXT}),
+        ({}, {f"{answer_files.FOLDER}/notes.md": "a note\n"}),
+    ],
+    ids=["document", "edited-answers", "removed-answers", "nested-file", "not-yaml"],
+)
+def test_anything_but_added_answers_beside_a_releases_writes_is_no_release(
+    tmp_path: Path, base: dict[str, str], beside: dict[str, str | None]
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    _land_on_main(source_kit, base)
+    for relpath, content in beside.items():
+        if content is None:
+            (source_kit.parent / relpath).unlink()
+    _apply_release_footprint(
+        source_kit, extra_files={p: c for p, c in beside.items() if c is not None}
+    )
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert not release.is_release_diff(source_kit, "main")
+    assert not result.release_exempt
+    assert not result.ok
+
+
+@pytest.mark.parametrize("consumes", [False, True], ids=["answers-alone", "with-changesets"])
+def test_answers_alone_or_with_consumed_changesets_are_no_release(
+    tmp_path: Path, consumes: bool
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    _land_on_main(source_kit, {})
+    if consumes:
+        for cs in changesets.unreleased_dir(source_kit.parent).glob("*.yaml"):
+            cs.unlink()
+    _commit_change(source_kit, _ANSWER, _ANSWER_TEXT)
+
+    assert not release.is_release_diff(source_kit, "main")
 
 
 # --- A release is recognised by what it writes (#1161) -----------------------
@@ -852,6 +933,534 @@ def test_what_release_apply_writes_is_a_release_diff(
     assert release.is_release_diff(source_kit, "main")
 
 
+@pytest.mark.parametrize("answers", [{}, {_ANSWER: _ANSWER_TEXT}], ids=["bare", "answered"])
+def test_a_release_that_raises_a_capability_floor_is_a_release_diff(
+    tmp_path: Path, answers: dict[str, str]
+) -> None:
+    """The floor raise on another capability rewrites one `version:` line of the
+    dependent's `requires_capabilities` entry, which the guard admits as a release
+    write (`release_writes`) — with or without the answers its writes need (#2381)."""
+    source_kit = _make_repo(tmp_path)
+    repo = source_kit.parent
+    _git(repo, "checkout", "-q", "main")
+    _write_files(
+        repo,
+        {
+            ".pkit/manifest.yaml": _SELF_HOST_MANIFEST.format(version="1.5.0"),
+            ".pkit/capabilities/project-management/package.yaml": _package(
+                "capability", "project-management", "0.54.0", ">=1.0.0,<2.0.0"
+            ),
+            ".pkit/capabilities/living-docs/package.yaml": _package(
+                "capability", "living-docs", "0.1.0", ">=1.0.0,<2.0.0"
+            )
+            + "requires_capabilities:\n"
+            + '  - name: project-management\n    version: ">=0.54.0,<1.0.0"\n',
+        },
+    )
+    _add_changeset(source_kit, "project-management", "minor")
+    directory = changesets.unreleased_dir(repo)
+    (directory / "living-docs-minor.yaml").write_text(
+        "component: living-docs\nkind: minor\nbody: Uses the new gate.\n"
+        "requires_capabilities:\n  project-management: release\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "the pull requests the release consumes")
+    _git(repo, "checkout", "-q", "-B", "feature")
+
+    release.apply_release(source_kit, release.compute_release(source_kit), today=date(2026, 9, 30))
+    _write_files(repo, answers)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "chore(release)")
+
+    living = (source_kit / "capabilities" / "living-docs" / "package.yaml").read_text()
+    assert 'version: ">=0.55.0,<1.0.0"' in living
+    assert "Requires project-management >=0.55.0." in (repo / "CHANGELOG.md").read_text()
+    assert release.is_release_diff(source_kit, "main")
+    # The raised floor rides on the declaration the release consumed (PRJ-002 D4).
+    result = release.check_changesets(source_kit, "main")
+    assert [e.capability for e in result.range_edits] == ["project-management"]
+    assert result.refused_ranges == []
+    assert result.ok
+
+
+def test_a_release_that_widens_a_capability_bound_is_a_release_diff(tmp_path: Path) -> None:
+    """The widening rewrites the same `version:` line of the dependent's
+    `requires_capabilities` entry, which the guard admits as a release write."""
+    source_kit = _make_repo(tmp_path)
+    repo = source_kit.parent
+    _git(repo, "checkout", "-q", "main")
+    _write_files(
+        repo,
+        {
+            ".pkit/manifest.yaml": _SELF_HOST_MANIFEST.format(version="1.5.0"),
+            ".pkit/capabilities/project-management/package.yaml": _package(
+                "capability", "project-management", "0.54.0", ">=1.0.0,<2.0.0"
+            ),
+            ".pkit/capabilities/living-docs/package.yaml": _package(
+                "capability", "living-docs", "0.1.0", ">=1.0.0,<2.0.0"
+            )
+            + "requires_capabilities:\n"
+            + '  - name: project-management\n    version: ">=0.54.0,<1.0.0"\n',
+        },
+    )
+    _add_changeset(source_kit, "project-management", "major")
+    directory = changesets.unreleased_dir(repo)
+    (directory / "living-docs-patch.yaml").write_text(
+        "component: living-docs\nkind: patch\nbody: Runs on the new major.\n"
+        "runs_on_capabilities:\n  project-management: release\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "the pull requests the release consumes")
+    _git(repo, "checkout", "-q", "-B", "feature")
+
+    release.apply_release(source_kit, release.compute_release(source_kit), today=date(2026, 9, 30))
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "chore(release)")
+
+    living = (source_kit / "capabilities" / "living-docs" / "package.yaml").read_text()
+    assert 'version: ">=0.54.0,<2.0.0"' in living
+    assert "Runs on project-management <2.0.0." in (repo / "CHANGELOG.md").read_text()
+    assert release.is_release_diff(source_kit, "main")
+    # The widened bound rides on the declaration the release consumed.
+    assert release.check_changesets(source_kit, "main").ok
+
+
+def test_a_runs_on_on_a_none_changeset_of_an_untouched_component_is_stray(
+    tmp_path: Path,
+) -> None:
+    """A wider bound changes what the component claims to run on, so the floor tie
+    holds it too: on a `none` changeset of a component the diff leaves alone it has
+    neither a change nor a release behind it."""
+    source_kit = _make_repo(tmp_path)
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "claude-code-bound.yaml").write_text(
+        "component: claude-code\nkind: none\nbody: Runs on it.\n"
+        "runs_on_capabilities:\n  project-management: release\n",
+        encoding="utf-8",
+    )
+    _commit_change(source_kit, "docs/notes.md")
+
+    result = release.check_changesets(source_kit, "main", skip=True)
+
+    assert [cs.path.name for cs in result.stray_floors] == ["claude-code-bound.yaml"]
+    assert not result.ok
+
+
+def test_a_runs_on_riding_on_a_release_of_its_component_passes(tmp_path: Path) -> None:
+    source_kit = _make_repo(tmp_path)
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "claude-code-bound.yaml").write_text(
+        "component: claude-code\nkind: patch\nbody: Runs on it.\n"
+        "runs_on_capabilities:\n  project-management: release\n",
+        encoding="utf-8",
+    )
+    _commit_change(source_kit, "docs/notes.md")
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert result.stray_floors == []
+    assert result.ok
+
+
+def test_release_check_refuses_a_runs_on_field_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "claude-code-bound.yaml").write_text(
+        "component: claude-code\nkind: minor\nbody: Runs on it.\n"
+        "runs_on_capabilities:\n  - project-management\n",
+        encoding="utf-8",
+    )
+    _commit_change(source_kit, ".pkit/adapters/claude-code/README.md")
+    monkeypatch.chdir(source_kit.parent)
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert result.exit_code == 1, result.output
+    assert "`runs_on_capabilities` maps each capability the component runs on" in result.output
+
+
+def test_a_capability_floor_on_a_none_changeset_of_an_untouched_component_is_stray(
+    tmp_path: Path,
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "claude-code-floor.yaml").write_text(
+        "component: claude-code\nkind: none\nbody: Needs it.\n"
+        "requires_capabilities:\n  project-management: '0.54.0'\n",
+        encoding="utf-8",
+    )
+    _commit_change(source_kit, "docs/notes.md")
+
+    result = release.check_changesets(source_kit, "main", skip=True)
+
+    assert [cs.path.name for cs in result.stray_floors] == ["claude-code-floor.yaml"]
+    assert not result.ok
+
+
+def test_release_check_refuses_a_capability_floor_field_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "claude-code-floor.yaml").write_text(
+        "component: claude-code\nkind: minor\nbody: Needs it.\nrequires_capabilities: release\n",
+        encoding="utf-8",
+    )
+    _commit_change(source_kit, ".pkit/adapters/claude-code/README.md")
+    monkeypatch.chdir(source_kit.parent)
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert result.exit_code == 1, result.output
+    assert "`requires_capabilities` maps each capability the component needs" in result.output
+
+
+# --- A branch edits a range only to correct one that excludes a carried version
+# (PRJ-002 D1, #1663) -----------------------------------------------------------
+
+_LIVING_DOCS = ".pkit/capabilities/living-docs/package.yaml"
+_PROJECT_MANAGEMENT = ".pkit/capabilities/project-management/package.yaml"
+
+
+def _dependent(version_range: str, *, quote: str = '"', extra: str = "") -> str:
+    """living-docs's package file, its one entry on project-management at
+    `version_range`; `extra` adds entries after it."""
+    return (
+        _package("capability", "living-docs", "0.1.0", ">=1.0.0,<2.0.0")
+        + "requires_capabilities:\n"
+        + f"  - name: project-management\n    version: {quote}{version_range}{quote}\n"
+        + "    optional: true\n"
+        + extra
+    )
+
+
+def _range_base(source_kit: Path, carried: str, version_range: str) -> None:
+    """Land on `main` project-management at `carried` and living-docs depending on
+    it at `version_range`, then restart `feature` from it."""
+    repo = source_kit.parent
+    _git(repo, "checkout", "-q", "main")
+    _write_files(
+        repo,
+        {
+            _PROJECT_MANAGEMENT: _package(
+                "capability", "project-management", carried, ">=1.0.0,<2.0.0"
+            ),
+            _LIVING_DOCS: _dependent(version_range),
+        },
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "the dependency")
+    _git(repo, "checkout", "-q", "-B", "feature")
+
+
+def _branch_writes(source_kit: Path, files: dict[str, str]) -> None:
+    """Commit `files` on the branch with a `patch` changeset for each component
+    whose tree they touch, so only the range tie can fail."""
+    repo = source_kit.parent
+    _write_files(repo, files)
+    for path in files:
+        _add_changeset(source_kit, Path(path).parent.name, "patch")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "the branch")
+
+
+@pytest.mark.parametrize(
+    ("carried", "before", "after"),
+    [
+        # The upper bound excludes the carried major: raised to its next major...
+        ("1.0.0", ">=0.40.0,<1.0.0", ">=0.40.0,<2.0.0"),
+        # ...or less far, still above it.
+        ("1.0.0", ">=0.40.0,<1.0.0", ">=0.40.0,<1.0.1"),
+        ("0.55.0", ">=0.40.0,<0.55.0", ">=0.40.0,<1.0.0"),
+        # A floor above the carried version falls to it.
+        ("0.54.0", ">=0.60.0,<1.0.0", ">=0.54.0,<1.0.0"),
+        ("0.54.0", ">=0.60.0", ">=0.54.0"),
+        # A range spelled another way is read as the range it is.
+        ("1.0.0", ">=0.40, <1.0", ">=0.40.0,<2.0.0"),
+    ],
+)
+def test_a_branch_may_correct_a_range_that_excludes_the_carried_version(
+    tmp_path: Path, carried: str, before: str, after: str
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, carried, before)
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(after)})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert [(e.dependent, e.capability, e.corrects) for e in result.range_edits] == [
+        ("living-docs", "project-management", True)
+    ]
+    assert result.refused_ranges == []
+    assert result.ok
+
+
+@pytest.mark.parametrize(
+    ("carried", "before", "after", "says"),
+    [
+        # The range admits the carried version: nothing to correct, so a floor or a
+        # bound moves only at the release, on declaration.
+        ("0.54.0", ">=0.40.0,<1.0.0", ">=0.40.0,<2.0.0", "admits project-management 0.54.0"),
+        ("0.54.0", ">=0.40.0,<1.0.0", ">=0.54.0,<1.0.0", "admits project-management 0.54.0"),
+        # A correction past what the carried version needs.
+        ("1.0.0", ">=0.40.0,<1.0.0", ">=0.40.0,<3.0.0", "to <2.0.0 at most"),
+        ("1.0.0", ">=0.40.0,<1.0.0", ">=0.40.0", "to <2.0.0 at most"),
+        ("0.54.0", ">=0.60.0,<1.0.0", ">=0.10.0,<1.0.0", "lower the floor to 0.54.0"),
+        # A correction that also moves the bound that admitted the carried version.
+        ("1.0.0", ">=0.40.0,<1.0.0", ">=0.50.0,<2.0.0", "change nothing else"),
+        ("0.54.0", ">=0.60.0,<1.0.0", ">=0.54.0,<2.0.0", "change nothing else"),
+        # Still excluding it is no correction.
+        ("1.0.0", ">=0.40.0,<0.90.0", ">=0.40.0,<1.0.0", "to <2.0.0 at most"),
+        # A correction writes the shape the release rewrites.
+        ("1.0.0", ">=0.40.0,<1.0.0", ">=0.40,<2", 'writes a range ">=X.Y.Z,<A.B.C" or'),
+        # A range of no floor and upper bound has no bound to correct.
+        ("1.0.0", "garbage", ">=0.40.0,<2.0.0", "'garbage' is not one"),
+        ("1.0.0", "==0.9.0", ">=0.40.0,<2.0.0", "'==0.9.0' is not one"),
+    ],
+)
+def test_every_other_edit_of_a_range_is_refused(
+    tmp_path: Path, carried: str, before: str, after: str, says: str
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, carried, before)
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(after)})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert result.missing == []
+    [edit] = result.refused_ranges
+    assert edit.problem is not None
+    assert edit.problem.startswith(
+        f"living-docs: its range on project-management moves from {before!r} to {after!r}"
+    )
+    assert says in edit.problem
+    assert not result.ok
+
+
+def test_the_escape_hatch_does_not_waive_the_range_tie(tmp_path: Path) -> None:
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _commit_change(source_kit, _LIVING_DOCS, _dependent(">=0.40.0,<2.0.0"))
+
+    result = release.check_changesets(source_kit, "main", skip=True)
+
+    assert result.surface_ok
+    assert len(result.refused_ranges) == 1
+    assert not result.ok
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        _dependent(">=0.40.0,<1.0.0", quote="'"),  # re-quoted: YAML reads the same range
+        _dependent("<1.0.0, >=0.40"),  # respelled: the same version range
+        _dependent(  # an entry added beside it: the branch that adds a dependency writes it
+            ">=0.40.0,<1.0.0", extra='  - name: evidence\n    version: ">=0.5.0,<1.0.0"\n'
+        ),
+        _package("capability", "living-docs", "0.1.0", ">=1.0.0,<2.0.0"),  # entry removed
+    ],
+)
+def test_an_entry_added_removed_or_requoted_is_no_range_edit(tmp_path: Path, after: str) -> None:
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: after})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert result.range_edits == []
+    assert result.ok
+
+
+_TWICE = '  - name: project-management\n    version: ">=0.40.0,<1.0.0"\n'
+
+
+def _listed_twice(source_kit: Path, carried: str) -> None:
+    """Land on `main` living-docs listing project-management twice, then restart
+    `feature` from it."""
+    repo = source_kit.parent
+    _range_base(source_kit, carried, ">=0.40.0,<1.0.0")
+    _git(repo, "checkout", "-q", "main")
+    _commit_change(source_kit, _LIVING_DOCS, _dependent(">=0.40.0,<1.0.0", extra=_TWICE))
+    _git(repo, "checkout", "-q", "-B", "feature")
+
+
+def test_listing_a_capability_once_is_no_range_edit(tmp_path: Path) -> None:
+    """Dropping one of two entries narrows nothing: it is the remedy the release
+    gives for a capability listed twice."""
+    source_kit = _make_repo(tmp_path)
+    _listed_twice(source_kit, "0.54.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<1.0.0")})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert result.range_edits == []
+    assert result.ok
+
+
+def test_a_correction_may_list_a_capability_once(tmp_path: Path) -> None:
+    source_kit = _make_repo(tmp_path)
+    _listed_twice(source_kit, "1.0.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<2.0.0")})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert [e.corrects for e in result.range_edits] == [True]
+    assert result.ok
+
+
+def test_the_carried_version_is_the_one_the_base_carries(tmp_path: Path) -> None:
+    """A branch that moves the capability's version beside the range corrects
+    nothing: the range at the base admits the version the base carries."""
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _branch_writes(
+        source_kit,
+        {
+            _PROJECT_MANAGEMENT: _package(
+                "capability", "project-management", "1.0.0", ">=1.0.0,<2.0.0"
+            ),
+            _LIVING_DOCS: _dependent(">=0.40.0,<2.0.0"),
+        },
+    )
+
+    [edit] = release.check_changesets(source_kit, "main").refused_ranges
+
+    assert edit.problem is not None
+    assert "admits project-management 0.54.0" in edit.problem
+
+
+def test_the_carried_version_is_read_from_the_manifest_of_record(tmp_path: Path) -> None:
+    """Where the project registers the capability, the version it carries is its
+    manifest's, as validation and the release read it, not its package file's."""
+    source_kit = _make_repo(tmp_path)
+    repo = source_kit.parent
+    _git(repo, "checkout", "-q", "main")
+    _write_files(
+        repo,
+        {
+            ".pkit/manifest.yaml": _SELF_HOST_MANIFEST.format(version="1.5.0")
+            + "  - kind: capability\n    name: project-management\n"
+            + "    manifest: .pkit/capabilities/project-management/manifest.yaml\n",
+            ".pkit/capabilities/project-management/manifest.yaml": (
+                "schema_version: 1\ncomponent:\n  kind: capability\n  name: project-management\n"
+                "  version: 1.0.0\n"
+            ),
+        },
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "register project-management")
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<2.0.0")})
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert [e.corrects for e in result.range_edits] == [True]
+    assert result.ok
+
+
+def test_a_capability_the_tree_does_not_carry_has_no_range_to_correct(tmp_path: Path) -> None:
+    source_kit = _make_repo(tmp_path)
+    repo = source_kit.parent
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "rm", "-q", _PROJECT_MANAGEMENT)
+    _git(repo, "commit", "-q", "-m", "the base carries no project-management")
+    _git(repo, "checkout", "-q", "-B", "feature")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<2.0.0")})
+
+    [edit] = release.check_changesets(source_kit, "main").refused_ranges
+
+    assert edit.problem is not None
+    assert "The tree carries no release of project-management" in edit.problem
+
+
+def test_a_correction_that_keeps_a_name_listed_twice_is_refused(tmp_path: Path) -> None:
+    source_kit = _make_repo(tmp_path)
+    _listed_twice(source_kit, "1.0.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<2.0.0", extra=_TWICE)})
+
+    [edit] = release.check_changesets(source_kit, "main").refused_ranges
+
+    assert edit.problem is not None
+    assert "lists project-management more than once" in edit.problem
+
+
+def test_a_renamed_package_file_is_read_under_its_old_path(tmp_path: Path) -> None:
+    source_kit = _make_repo(tmp_path)
+    repo = source_kit.parent
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _git(repo, "mv", ".pkit/capabilities/living-docs", ".pkit/capabilities/docs")
+    _branch_writes(
+        source_kit, {".pkit/capabilities/docs/package.yaml": _dependent(">=0.40.0,<2.0.0")}
+    )
+
+    [edit] = release.check_changesets(source_kit, "main").refused_ranges
+
+    assert edit.dependent == "living-docs"
+
+
+def test_a_range_rewrite_alone_is_no_release(tmp_path: Path) -> None:
+    """A diff that only rewrites a range line reads as a release by its lines, but
+    consumes no declaration that would have the release write it, so the range tie
+    refuses it."""
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, "0.54.0", ">=0.54.0,<1.0.0")
+    _commit_change(source_kit, _LIVING_DOCS, _dependent(">=0.54.0,<2.0.0"))
+
+    result = release.check_changesets(source_kit, "main")
+
+    assert release.is_release_diff(source_kit, "main")
+    assert result.release_exempt
+    assert len(result.refused_ranges) == 1
+    assert not result.ok
+
+
+def test_release_check_names_a_refused_range_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, "0.54.0", ">=0.40.0,<1.0.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<2.0.0")})
+    monkeypatch.chdir(source_kit.parent)
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert result.exit_code == 1, result.output
+    assert "a range of an existing requires_capabilities entry edited on a branch" in result.output
+    assert (
+        "living-docs: its range on project-management moves from '>=0.40.0,<1.0.0' to "
+        "'>=0.40.0,<2.0.0'"
+    ) in result.output
+    assert "Correcting a range that excludes a carried version" in result.output
+    assert "surface change without a changeset" not in result.output
+
+
+def test_release_check_says_a_correction_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_repo(tmp_path)
+    _range_base(source_kit, "1.0.0", ">=0.40.0,<1.0.0")
+    _branch_writes(source_kit, {_LIVING_DOCS: _dependent(">=0.40.0,<2.0.0")})
+    monkeypatch.chdir(source_kit.parent)
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "living-docs's range on project-management, '>=0.40.0,<1.0.0' -> '>=0.40.0,<2.0.0', "
+        "corrects a range that excludes the version the tree carries"
+    ) in result.stdout
+
+
 # --- The root the guard reads (#877): the working directory, not the checkout
 # that owns the interpreter ----------------------------------------------------
 
@@ -930,3 +1539,172 @@ def test_guard_from_the_checkout_itself_is_silent_and_unchanged(
     assert result.exit_code == 0, result.output
     assert "no surface-touched components" in result.stdout
     assert result.stderr == ""
+
+
+# --- The default branch holds release versions alone (ADR-089 point 3) --------
+
+_CANDIDATE_VERSIONS = {
+    ".pkit/VERSION": "1.6.0rc1\n",
+    ".pkit/adapters/claude-code/package.yaml": (
+        "schema_version: 1\ncomponent:\n  kind: adapter\n  name: claude-code\n"
+        '  version: 0.5.0rc1\nrequires_backbone: ">=0.1.0,<2.0.0"\n'
+    ),
+}
+
+
+def _make_source_repo(tmp_path: Path) -> Path:
+    """`_make_repo`, with the package source beside `.pkit/` on `main`: the
+    methodology's source repository, as the marker test finds it (ADR-059 point
+    3). `feature` starts at `main`."""
+    source_kit = _make_repo(tmp_path)
+    repo = source_kit.parent
+    _git(repo, "checkout", "-q", "main")
+    _commit_change(source_kit, "src/project_kit/__init__.py", "")
+    _git(repo, "checkout", "-q", "-B", "feature")
+    return source_kit
+
+
+def _record_pre_releases(source_kit: Path) -> None:
+    """A commit on the branch recording a candidate's versions, as one that took
+    in a candidate's commit would, with a changeset for each component it
+    touches, so the surface check passes."""
+    _add_changeset(source_kit, "backbone", "none")
+    _add_changeset(source_kit, "claude-code", "none")
+    for relpath, content in _CANDIDATE_VERSIONS.items():
+        (source_kit.parent / relpath).write_text(content, encoding="utf-8")
+    _git(source_kit.parent, "add", "-A")
+    _git(source_kit.parent, "commit", "-q", "-m", "took in a candidate's versions")
+
+
+def test_a_pre_release_bound_for_the_default_branch_is_refused_naming_each(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_source_repo(tmp_path)
+    _record_pre_releases(source_kit)
+    monkeypatch.chdir(source_kit.parent)
+    monkeypatch.delenv("PKIT_CHANGESET_SKIP", raising=False)
+
+    guard = release.check_changesets(source_kit, "main")
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert guard.surface_ok and not guard.ok
+    assert [(each.component, each.path, each.version) for each in guard.pre_releases] == [
+        ("backbone", ".pkit/VERSION", "1.6.0rc1"),
+        ("claude-code", ".pkit/adapters/claude-code/package.yaml", "0.5.0rc1"),
+    ]
+    assert result.exit_code == 1, result.output
+    assert (
+        "a pre-release version in a tree bound for the default branch, which holds release "
+        "versions alone (ADR-089 point 3):\n"
+        "  .pkit/VERSION: backbone at 1.6.0rc1\n"
+        "  .pkit/adapters/claude-code/package.yaml: claude-code at 0.5.0rc1\n"
+        "  A release candidate's versions live only in its tag, on a commit no branch holds "
+        "(ADR-089 point 1): give each file back its release version. The `skip-changeset` "
+        "label does not waive this."
+    ) in result.output
+    assert "surface change without a changeset" not in result.output
+
+
+def test_a_single_component_at_a_pre_release_is_refused(tmp_path: Path) -> None:
+    """The backbone at a release version, one component at a beta: a pre-release
+    in PEP 440's sense, whatever its suffix."""
+    source_kit = _make_source_repo(tmp_path)
+    _add_changeset(source_kit, "claude-code", "none")
+    _commit_change(
+        source_kit,
+        ".pkit/adapters/claude-code/package.yaml",
+        "schema_version: 1\ncomponent:\n  kind: adapter\n  name: claude-code\n"
+        '  version: 0.6.0b2\nrequires_backbone: ">=0.1.0,<2.0.0"\n',
+    )
+
+    guard = release.check_changesets(source_kit, "main")
+
+    assert [each.named for each in guard.pre_releases] == [
+        ".pkit/adapters/claude-code/package.yaml: claude-code at 0.6.0b2"
+    ]
+    assert not guard.ok
+
+
+def test_no_escape_hatch_waives_a_pre_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_source_repo(tmp_path)
+    _record_pre_releases(source_kit)
+    monkeypatch.chdir(source_kit.parent)
+    monkeypatch.setenv("PKIT_CHANGESET_SKIP", "1")
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main", "--skip"])
+
+    assert result.exit_code == 1, result.output
+    assert "surface check skipped (escape hatch active)" in result.stdout
+    assert ".pkit/VERSION: backbone at 1.6.0rc1" in result.output
+
+
+def test_release_versions_in_the_source_repository_pass(tmp_path: Path) -> None:
+    source_kit = _make_source_repo(tmp_path)
+    _add_changeset(source_kit, "backbone", "minor")
+    _commit_change(source_kit, "src/project_kit/foo.py")
+
+    guard = release.check_changesets(source_kit, "main")
+
+    assert guard.pre_releases == [] and guard.ok
+
+
+def test_the_tree_is_read_as_committed_not_as_the_working_tree(tmp_path: Path) -> None:
+    """The refusal reads HEAD's tree, as the guard reads committed work only."""
+    source_kit = _make_source_repo(tmp_path)
+    (source_kit / "VERSION").write_text("1.6.0rc1\n", encoding="utf-8")
+
+    assert release.pre_releases_bound_for_the_default_branch(source_kit) == []
+
+
+def test_a_candidates_own_commit_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """HEAD is the commit the tag of the candidate its backbone records names, as
+    a cut leaves it (`tests/test_release_candidate.py` cuts one)."""
+    source_kit = _make_source_repo(tmp_path)
+    _record_pre_releases(source_kit)
+    _git(source_kit.parent, "tag", "-a", "v1.6.0rc1", "-m", "v1.6.0rc1")
+    _git(source_kit.parent, "switch", "-q", "--detach")
+    monkeypatch.chdir(source_kit.parent)
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert release.pre_releases_bound_for_the_default_branch(source_kit) == []
+    assert result.exit_code == 0, result.output
+
+
+def test_a_commit_past_a_candidates_own_is_refused(tmp_path: Path) -> None:
+    """A commit made on top of a candidate's: its tag names another commit."""
+    source_kit = _make_source_repo(tmp_path)
+    _record_pre_releases(source_kit)
+    _git(source_kit.parent, "tag", "-a", "v1.6.0rc1", "-m", "v1.6.0rc1")
+    _commit_change(source_kit, "docs/notes.md")
+
+    recorded = release.pre_releases_bound_for_the_default_branch(source_kit)
+
+    assert [each.version for each in recorded] == ["1.6.0rc1", "0.5.0rc1"]
+
+
+def test_a_tag_of_another_candidate_exempts_nothing(tmp_path: Path) -> None:
+    source_kit = _make_source_repo(tmp_path)
+    _record_pre_releases(source_kit)
+    _git(source_kit.parent, "tag", "-a", "v1.6.0rc2", "-m", "v1.6.0rc2")
+
+    recorded = release.pre_releases_bound_for_the_default_branch(source_kit)
+
+    assert [each.component for each in recorded] == ["backbone", "claude-code"]
+
+
+def test_an_adopters_repository_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Outside the methodology's source repository the refusal binds nothing: an
+    adopter's own component, or a default branch a tester moved to a candidate,
+    may record a pre-release."""
+    source_kit = _make_repo(tmp_path)
+    _record_pre_releases(source_kit)
+    monkeypatch.chdir(source_kit.parent)
+    monkeypatch.delenv("PKIT_CHANGESET_SKIP", raising=False)
+
+    result = CliRunner().invoke(main, ["release", "check", "--base", "main"])
+
+    assert release.pre_releases_bound_for_the_default_branch(source_kit) == []
+    assert result.exit_code == 0, result.output

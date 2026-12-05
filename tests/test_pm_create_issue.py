@@ -1,7 +1,7 @@
 """Tests for project-management's create-issue script's pure logic.
 
 Covers title composition, parent-ref line formatting, template body
-substitution, frontmatter stripping, adopter-workstream extraction.
+substitution, frontmatter stripping, the workstream check at filing.
 The gh subprocess invocations are not tested at unit level — they're
 thin wrappers; their behaviour is the same shape as evidence's
 validate.py call path.
@@ -12,15 +12,29 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+from tests import pm_assignee_lookup
+from tests.pm_board_graphql import FieldsBoard, flag_value, is_seam_read, query_of
+from tests.pm_board_world import LABEL_STATE
+from tests.pm_ownership_support import EARLIEST_TAKE, FakeGitHub, clone_with, topology_with, use
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = (
     REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts" / "create-issue.py"
 )
+
+
+@pytest.fixture(autouse=True)
+def _assignees_are_users(monkeypatch):
+    """GitHub answers every bare login these tests assign as a user's account;
+    a test of the lookup gives its own answers (DEC-079 point 1)."""
+    return pm_assignee_lookup.answer(monkeypatch)
 
 
 @pytest.fixture(scope="module")
@@ -324,34 +338,6 @@ def test_compose_body_no_parent_ref_leaves_template_placeholder(ci, tmp_path: Pa
     assert "Feature: #" in body
 
 
-# --- adopter workstreams ---------------------------------------------
-
-
-def test_adopter_workstreams_bare_list(ci) -> None:
-    config = {"workstreams": ["cli", "schemas", "agents"]}
-    assert ci._adopter_workstreams(config) == {"cli", "schemas", "agents"}
-
-
-def test_adopter_workstreams_mapping_form(ci) -> None:
-    """DEC-018's v0.5.0 mapping form is also recognised (forward-compatible)."""
-    config = {
-        "workstreams": {
-            "cli": {"name": "cli", "status": "active"},
-            "schemas": {"name": "schemas", "status": "active"},
-        },
-    }
-    assert ci._adopter_workstreams(config) == {"cli", "schemas"}
-
-
-def test_adopter_workstreams_empty_when_absent(ci) -> None:
-    assert ci._adopter_workstreams({}) == set()
-
-
-def test_adopter_workstreams_skips_non_string_entries(ci) -> None:
-    config = {"workstreams": ["cli", 42, None, "schemas"]}
-    assert ci._adopter_workstreams(config) == {"cli", "schemas"}
-
-
 # --- titles.yaml checks at filing (#803) ----------------------------
 # main() runs against a staged capability tree carrying the SHIPPED titles.yaml,
 # with every gh call faked; a refused title must stop before `gh issue create`.
@@ -436,8 +422,23 @@ def _linked(ci):
     return SimpleNamespace(ok=True, detail="", outcome=ci.LinkOutcome.LINKED, refused=False)
 
 
-def _file_task(ci, tmp_path, monkeypatch, title: str) -> tuple[int, list[list[str]]]:
-    """Run create-issue main() for a Task titled ``title``; return (rc, every argv run)."""
+def _file_task(
+    ci,
+    tmp_path,
+    monkeypatch,
+    title: str,
+    extra: tuple[str, ...] = (),
+    invoker: object = None,
+    parent: str | None = "1",
+) -> tuple[int, list[list[str]]]:
+    """Run create-issue main() for a Task titled ``title``, with ``extra`` options,
+    as ``invoker``, by default the user's account `filer-login` GitHub answers the
+    credential acts as, under `--parent` ``parent``, none where it is None; return
+    (rc, every argv run)."""
+    from _lib.membership import Identity
+
+    resolved = invoker or Identity(github_login="filer-login", email=None, kind="user")
+    monkeypatch.setattr(ci, "resolve_invoker_identity", lambda **_k: resolved)
     root = _stage_filing_tree(tmp_path)
     calls: list[list[str]] = []
 
@@ -454,7 +455,6 @@ def _file_task(ci, tmp_path, monkeypatch, title: str) -> tuple[int, list[list[st
             _Proc.stdout = _issue_record(number)
         return _Proc()
 
-    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
     monkeypatch.setattr(ci.subprocess, "run", fake_run)
     monkeypatch.setattr(ci.session_guard, "enforce", lambda **k: True)
     monkeypatch.setattr(ci, "link_sub_issue", lambda *a, **k: _linked(ci))
@@ -467,13 +467,13 @@ def _file_task(ci, tmp_path, monkeypatch, title: str) -> tuple[int, list[list[st
             "task",
             "--title",
             title,
-            "--parent",
-            "1",
+            *(["--parent", parent] if parent is not None else []),
             "--workstream",
             "spyre",
             "--capability-root",
             str(root),
             "--yes",
+            *extra,
         ],
     )
     return ci.main(), calls
@@ -481,6 +481,182 @@ def _file_task(ci, tmp_path, monkeypatch, title: str) -> tuple[int, list[list[st
 
 def _issue_created(calls: list[list[str]]) -> bool:
     return any("issue" in c and "create" in c for c in calls)
+
+
+# --- instance ownership: the claim at filing (DEC-035 point 3) ------------
+# With an instance id set, the filed issue (#55 here) is claimed for this clone
+# right after it is filed. The claim's `gh` calls reach an in-memory GitHub.
+
+_CLEAN_TITLE = "Evidence points are keyed so two providers can report one"
+
+
+def _file_with_instance(
+    ci,
+    tmp_path,
+    monkeypatch,
+    *,
+    instance: int | None,
+    extra: tuple[str, ...] = (),
+    invoker: object = None,
+) -> tuple[int, list[list[str]], FakeGitHub]:
+    github = FakeGitHub(author="filer-login")
+    assignee = extra[extra.index("--assignee") + 1] if "--assignee" in extra else "filer-login"
+    github.add(55, assignees=(assignee,))
+    clone_with(ci.instance_claims, monkeypatch, instance)
+    use(ci.instance_claims, monkeypatch, github)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra, invoker)
+    return rc, calls, github
+
+
+@pytest.mark.parametrize("assignee", ["robot[bot]", "app/robot", "@robot"])
+def test_filing_refuses_an_assignee_that_names_no_users_account_by_its_form(
+    ci, tmp_path, monkeypatch, capsys, assignee
+) -> None:
+    """Refused with no request and nothing filed (DEC-079 point 1)."""
+    asked = pm_assignee_lookup.answer(monkeypatch)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--assignee", assignee))
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert asked == []
+    assert f"error: `{assignee}` names " in capsys.readouterr().err
+
+
+def test_filing_refuses_a_bare_login_github_does_not_answer_as_a_users(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """The service lets its coding agent be assigned by a login with no suffix,
+    so a bare login is looked up."""
+    agent = pm_assignee_lookup.membership.LookedUp(login="Copilot", account_type="Bot")
+    asked = pm_assignee_lookup.answer(monkeypatch, {"Copilot": agent})
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--assignee", "Copilot"))
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert asked == ["Copilot"]
+    assert "`Copilot` names an account of type Bot" in capsys.readouterr().err
+
+
+def test_with_no_instance_id_filing_is_unchanged(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, _calls, github = _file_with_instance(ci, tmp_path, monkeypatch, instance=None)
+    assert rc == 0
+    assert github.calls == []
+    captured = capsys.readouterr()
+    assert "ownership" not in captured.out + captured.err
+
+
+def test_the_filed_issue_is_claimed_for_this_clone(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, calls, github = _file_with_instance(ci, tmp_path, monkeypatch, instance=2)
+    assert rc == 0
+    assert _issue_created(calls)
+    assert [argv[2] for argv in github.writes()] == ["comment", "edit"]
+    claim = github.issues[55].comments[0]["body"]
+    assert "event=claim instance=2 " in claim
+    out = capsys.readouterr().out
+    assert "  ownership:  claimed for instance 2 (comment substrate)" in out
+    assert "[ok] ownership: #55 claimed for instance 2 (comment substrate)." in out
+
+
+def test_an_issue_filed_for_another_person_is_not_claimed(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """DEC-035 point 5: the creating clone's marker does not stick to an issue
+    assigned to someone else."""
+    rc, _calls, github = _file_with_instance(
+        ci, tmp_path, monkeypatch, instance=2, extra=("--assignee", "someone-else")
+    )
+    assert rc == 0
+    assert github.calls == []
+    assert "  ownership:  not claimed: assigned to @someone-else" in capsys.readouterr().out
+
+
+def _file_from_seat(
+    ci, tmp_path, monkeypatch, role: str, extra: tuple[str, ...] = ()
+) -> tuple[int, list, FakeGitHub]:
+    """File from a clone that holds the topology's first seat, of `role`
+    (DEC-059), with the key `k1`, and with ``extra`` options."""
+    github = FakeGitHub(author="filer-login")
+    github.add(55, assignees=("filer-login",))
+    claims = ci.instance_claims
+    ownership = claims.ownership
+    holder = ownership.Holder(ownership.SEAT_HELD, "filer-login", "k1", EARLIEST_TAKE)
+    seat = claims.Seat("seat-1", 1, role)
+    topology_with(claims, monkeypatch, claims.Topology(seat, {"seat-1": holder}), key="k1")
+    use(claims, monkeypatch, github)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    return rc, calls, github
+
+
+def test_a_planners_seat_files_with_no_owner(ci, tmp_path, monkeypatch, capsys) -> None:
+    """DEC-059 point 7: the planner's work enters the shared pool."""
+    rc, calls, github = _file_from_seat(ci, tmp_path, monkeypatch, "planner")
+    assert rc == 0
+    assert _issue_created(calls)
+    assert github.calls == []
+    assert (
+        "  ownership:  not claimed: seat seat-1, instance 1 is a planner's seat, which files "
+        "with no owner, so the issue enters the shared pool"
+    ) in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("role", ["worker", "lead"])
+def test_any_other_seat_claims_what_it_files(ci, tmp_path, monkeypatch, capsys, role) -> None:
+    rc, _calls, github = _file_from_seat(ci, tmp_path, monkeypatch, role)
+    assert rc == 0
+    claim = github.issues[55].comments[0]["body"]
+    assert "event=claim instance=1 seat=seat-1 seat_number=1 clone=k1 " in claim
+    assert "#55 claimed for seat seat-1, instance 1" in capsys.readouterr().out
+
+
+def test_a_leads_seat_files_for_its_workers_with_no_owner(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """DEC-081 point 3: what a lead leaves to its workers is ready for them, so
+    the lead's clone claims none of it at creation."""
+    rc, calls, github = _file_from_seat(ci, tmp_path, monkeypatch, "lead", ("--for-workers",))
+    assert rc == 0
+    assert _issue_created(calls)
+    assert github.calls == []
+    assert (
+        "  ownership:  not claimed: seat seat-1, instance 1 is a lead's seat, which files with "
+        "no owner the work it leaves to its workers, so the issue becomes ready for them"
+    ) in capsys.readouterr().out
+
+
+def test_a_planners_seat_may_name_its_filing_for_workers(ci, tmp_path, monkeypatch) -> None:
+    rc, calls, github = _file_from_seat(ci, tmp_path, monkeypatch, "planner", ("--for-workers",))
+    assert rc == 0
+    assert _issue_created(calls)
+    assert github.calls == []
+
+
+def test_a_workers_seat_may_not_file_for_workers(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, calls, github = _file_from_seat(ci, tmp_path, monkeypatch, "worker", ("--for-workers",))
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert github.calls == []
+    assert (
+        "[refused] create-issue: --for-workers files with no owner the work a lead's seat "
+        "leaves to its workers, and seat seat-1, instance 1 is a worker's seat; nothing was filed."
+    ) in capsys.readouterr().err
+
+
+def test_a_clone_with_no_seat_may_not_file_for_workers(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, calls, _github = _file_with_instance(
+        ci, tmp_path, monkeypatch, instance=2, extra=("--for-workers",)
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert "and this clone holds no seat of a topology" in capsys.readouterr().err
+
+
+def test_a_failed_claim_leaves_the_issue_filed(ci, tmp_path, monkeypatch, capsys) -> None:
+    github = FakeGitHub(author="filer-login", failing={"comment"})
+    github.add(55, assignees=("filer-login",))
+    clone_with(ci.instance_claims, monkeypatch, 2)
+    use(ci.instance_claims, monkeypatch, github)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 0
+    assert _issue_created(calls)
+    assert "[warn] ownership: the claim on #55 failed" in capsys.readouterr().err
 
 
 def test_filing_refuses_a_conventional_commits_title_before_gh(
@@ -511,6 +687,110 @@ def test_filing_a_clean_title_raises_no_title_finding(ci, tmp_path, monkeypatch,
     assert rc == 0
     assert _issue_created(calls)
     assert "title." not in capsys.readouterr().err
+
+
+# --- a credential that names no user's account (DEC-076) -------------------------
+#
+# Under a GitHub App installation's token GitHub refuses `gh api user`, and the
+# backbone's reading names a bot's account or none. The default assignee is the
+# person the agent works for, `PM_INVOKER_LOGIN`, and a filing with no person and
+# no `--assignee` refuses; a clone under such a credential claims nothing.
+
+FORBIDDEN = "`gh api user` failed: gh: Resource not accessible by integration (HTTP 403)"
+
+
+def _unresolved(works_for: str | None = None, cause: str = "refused"):
+    """The identity where the reading names no account: GitHub gave no answer
+    (`refused`, an unresolved identity), or refused an integration's token."""
+    from _lib.membership import Identity
+
+    return Identity(
+        github_login=None,
+        email=None,
+        unresolved_cause=FORBIDDEN,
+        cause=cause,
+        works_for=works_for,
+    )
+
+
+def _app(works_for: str | None = "filer-login"):
+    from _lib.membership import Identity
+
+    return Identity(github_login="robot[bot]", email=None, kind="bot", works_for=works_for)
+
+
+@pytest.mark.parametrize(
+    "invoker",
+    [_unresolved, lambda: _app(None), lambda: _unresolved(cause="integration-refused")],
+    ids=["none", "bot", "cannot-look-itself-up"],
+)
+def test_no_person_named_refuses_the_default_assignee_and_says_how_to_name_one(
+    ci, tmp_path, monkeypatch, capsys, invoker
+) -> None:
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, invoker=invoker())
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "error: could not resolve the default assignee: " in err
+    assert "PM_INVOKER_LOGIN is not set, so no person is named" in err
+    assert err.rstrip().endswith("Or pass --assignee.")
+
+
+@pytest.mark.parametrize(
+    "invoker",
+    [_app, lambda: _unresolved("filer-login", cause="integration-refused")],
+    ids=["bot", "cannot-look-itself-up"],
+)
+def test_the_default_assignee_is_the_person_the_agent_works_for(
+    ci, tmp_path, monkeypatch, capsys, invoker
+) -> None:
+    asked = pm_assignee_lookup.answer(monkeypatch)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, invoker=invoker())
+    assert rc == 0
+    created = next(c for c in calls if "issue" in c and "create" in c)
+    assert created[created.index("--assignee") + 1] == "filer-login"
+    assert asked == ["filer-login"]  # no answer of GitHub's about the credential
+
+
+def test_an_assignee_named_files_where_no_person_is(ci, tmp_path, monkeypatch) -> None:
+    rc, calls = _file_task(
+        ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--assignee", "alice"), invoker=_unresolved()
+    )
+    assert rc == 0
+    assert _issue_created(calls)
+
+
+@pytest.mark.parametrize("instance", [None, 2])
+@pytest.mark.parametrize(
+    "invoker",
+    [_app, lambda: _unresolved("filer-login", cause="integration-refused")],
+    ids=["bot", "unnamed"],
+)
+def test_an_apps_credential_claims_nothing_it_files(
+    ci, tmp_path, monkeypatch, capsys, instance, invoker
+) -> None:
+    rc, calls, github = _file_with_instance(
+        ci, tmp_path, monkeypatch, instance=instance, invoker=invoker()
+    )
+    assert rc == 0
+    assert _issue_created(calls)
+    assert github.writes() == []
+    out = capsys.readouterr().out
+    if instance is None:
+        assert "ownership" not in out
+    else:
+        assert "  ownership:  not claimed: a clone under a credential that names no user's" in out
+
+
+def test_an_unresolved_identity_files_nothing_on_a_clone_with_an_instance_id(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    rc, calls, _github = _file_with_instance(
+        ci, tmp_path, monkeypatch, instance=2, invoker=_unresolved("filer-login")
+    )
+    assert rc != 0
+    assert not _issue_created(calls)
+    assert "this clone holds an instance id" in capsys.readouterr().err
 
 
 # --- parent-requiredness gate under hierarchy mode (DEC-036 D4, #272) -----
@@ -668,8 +948,8 @@ def test_add_to_board_returns_created_item_id(ci, monkeypatch) -> None:
 
     monkeypatch.setattr(ci.subprocess, "run", fake_run)
 
-    item_id = ci._gh_add_to_board(7, "https://github.com/acme/repo/issues/9", config={})
-    assert item_id == "PVTI_newitem"
+    item_id, why = ci._gh_add_to_board(7, "https://github.com/acme/repo/issues/9", config={})
+    assert item_id == "PVTI_newitem" and why == ""
     # The membership write asks for json so the item id is recoverable.
     assert "--format" in captured["cmd"]
     assert captured["cmd"][captured["cmd"].index("--format") + 1] == "json"
@@ -682,21 +962,39 @@ def test_add_to_board_none_on_gh_failure(ci, monkeypatch) -> None:
         stderr = "boom"
 
     monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: _Proc())
-    assert ci._gh_add_to_board(7, "https://github.com/acme/repo/issues/9", config={}) is None
+    assert ci._gh_add_to_board(7, "https://github.com/acme/repo/issues/9", config={}) == (
+        None,
+        "boom",
+    )
 
 
-def test_add_to_board_none_on_unparseable_json(ci, monkeypatch) -> None:
-    class _Proc:
-        returncode = 0
-        stdout = "not json"
-        stderr = ""
+@pytest.mark.parametrize(
+    ("stdout", "says"),
+    [
+        ("not json", "names no card"),
+        ('{"title": "x"}', "names no card"),
+        (
+            '{"id": "PVTI_other", "url": "https://github.com/acme/repo/issues/8"}',
+            "holding https://github.com/acme/repo/issues/8, not",
+        ),
+    ],
+    ids=["unparseable", "no-card", "another-issue"],
+)
+def test_an_add_is_made_only_where_the_board_answers_with_the_issues_card(
+    ci, monkeypatch, stdout, says
+) -> None:
+    """Whatever the tool's exit status, an add counts as made only where the
+    board answers with the issue's card ([pkit:ADR-096] point 3)."""
 
-    monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: _Proc())
-    assert ci._gh_add_to_board(7, "https://github.com/acme/repo/issues/9", config={}) is None
+    proc = subprocess.CompletedProcess(["gh"], 0, stdout, "")
+    monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: proc)
+    item_id, why = ci._gh_add_to_board(7, "https://github.com/acme/repo/issues/9", config={})
+    assert item_id is None
+    assert says in why
 
 
 # --- #453: `gh project` calls thread GH_HOST + --owner via the sole-constructor ---
-# `_gh_add_to_board` / `_resolve_project_node_id` route through `gh_project_run`,
+# `_gh_add_to_board` routes through `gh_project_run`,
 # which threads `GH_HOST` from `config['gh']['host']` and splices `--owner`
 # (prefer `gh.default_owner`, else the URL-derived owner). A raw `subprocess.run`
 # would land on github.com and fail on a GHES/org-owned board. These pin the
@@ -762,192 +1060,6 @@ def test_add_to_board_github_com_path_unchanged(ci, monkeypatch) -> None:
     # No gh.host in config → no forced GH_HOST override (ambient passes through).
     assert captured["env"].get("GH_HOST") in (None, "github.com")
     assert captured["cmd"][captured["cmd"].index("--owner") + 1] == "acme"
-
-
-def test_resolve_project_node_id_ghes_threads_host_and_owner(ci, monkeypatch) -> None:
-    """GHES fixture: `_resolve_project_node_id` (cache miss) runs under the
-    configured host and threads `--owner` from `gh.default_owner`."""
-    captured = _capture_gh_argv_and_env(ci, monkeypatch)
-    config = {"gh": {"host": "github.ibm.com", "default_owner": "ai-platform-incubation"}}
-
-    ci._resolve_project_node_id(2, "url-owner", config=config)
-
-    assert captured["env"].get("GH_HOST") == "github.ibm.com"
-    assert captured["cmd"][captured["cmd"].index("--owner") + 1] == "ai-platform-incubation"
-
-
-def test_resolve_project_node_id_reads_id_off_project_view(ci, monkeypatch) -> None:
-    """Board NUMBER → project node id via `gh project view --format json`
-    (`.id`) — the same read back-fill / pre-check use."""
-    captured: dict = {}
-
-    class _Proc:
-        returncode = 0
-        stdout = '{"id": "PVT_project", "number": 7}'
-        stderr = ""
-
-    def fake_run(cmd, *args, **kwargs):
-        captured["cmd"] = cmd
-        return _Proc()
-
-    monkeypatch.setattr(ci.subprocess, "run", fake_run)
-
-    node_id = ci._resolve_project_node_id(7, "acme", config={})
-    assert node_id == "PVT_project"
-    assert captured["cmd"][:3] == ["gh", "project", "view"]
-    assert "--owner" in captured["cmd"]
-
-
-def test_resolve_project_node_id_none_when_board_unresolvable(ci, monkeypatch) -> None:
-    class _Proc:
-        returncode = 1
-        stdout = ""
-        stderr = "no such project"
-
-    monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: _Proc())
-    assert ci._resolve_project_node_id(7, "acme", config={}) is None
-
-
-# --- cache-first node-id resolution (#310) ---------------------------------
-# The board→node-id mapping is invariant, so it's cached in config as
-# `projects_v2_node_id` at adoption. create-issue consults the cache first and
-# only live-resolves (a `gh project view` read) on a cache miss.
-
-
-def test_resolve_project_node_id_uses_cached_config_without_gh_view(ci, monkeypatch) -> None:
-    """Cache HIT (#310): a `projects_v2_node_id` in config is returned directly and
-    NO `gh project view` (subprocess) call is issued — the per-create read is skipped."""
-
-    def boom(*a, **k):  # pragma: no cover — must not be reached on a cache hit
-        raise AssertionError("no gh call may run when projects_v2_node_id is cached")
-
-    monkeypatch.setattr(ci.subprocess, "run", boom)
-    node_id = ci._resolve_project_node_id(7, "acme", config={"projects_v2_node_id": "PVT_cached"})
-    assert node_id == "PVT_cached"
-
-
-def test_resolve_project_node_id_live_resolves_on_cache_miss(ci, monkeypatch) -> None:
-    """Cache MISS (field absent): fall back to the live `gh project view` read,
-    preserving the pre-#310 behaviour exactly."""
-    captured: dict = {}
-
-    class _Proc:
-        returncode = 0
-        stdout = '{"id": "PVT_live", "number": 7}'
-        stderr = ""
-
-    def fake_run(cmd, *a, **k):
-        captured["cmd"] = cmd
-        return _Proc()
-
-    monkeypatch.setattr(ci.subprocess, "run", fake_run)
-    node_id = ci._resolve_project_node_id(7, "acme", config={})
-    assert node_id == "PVT_live"
-    assert captured["cmd"][:3] == ["gh", "project", "view"]
-
-
-def test_resolve_project_node_id_empty_cache_falls_back_to_live(ci, monkeypatch) -> None:
-    """An empty-string cache value is treated as absent → live-resolve (not a
-    spurious empty node id)."""
-    ran = {"n": 0}
-
-    class _Proc:
-        returncode = 0
-        stdout = '{"id": "PVT_live"}'
-        stderr = ""
-
-    def fake_run(cmd, *a, **k):
-        ran["n"] += 1
-        return _Proc()
-
-    monkeypatch.setattr(ci.subprocess, "run", fake_run)
-    assert ci._resolve_project_node_id(7, "acme", config={"projects_v2_node_id": ""}) == "PVT_live"
-    assert ran["n"] == 1
-
-
-def test_main_board_path_uses_cached_node_id_no_project_view(ci, tmp_path, monkeypatch) -> None:
-    """BOARD path end-to-end with `projects_v2_node_id` cached in config: main()
-    reaches the hook with the CACHED project_node_id and issues NO `gh project
-    view` call — the per-create read #310 eliminates on the common path."""
-    root = _stage_capability_tree(tmp_path, has_board=True)
-    # Cache the node id in the staged adopter config.
-    config_path = root / "project" / "config.yaml"
-    config_path.write_text(
-        config_path.read_text(encoding="utf-8") + "projects_v2_node_id: PVT_cached\n",
-        encoding="utf-8",
-    )
-
-    project_view_calls = {"n": 0}
-
-    def fake_run(cmd, *args, **kwargs):
-        class _Proc:
-            returncode = 0
-            stdout = ""
-            stderr = ""
-
-        proc = _Proc()
-        if "issue" in cmd and "create" in cmd:
-            proc.stdout = "https://github.com/acme/repo/issues/42\n"
-        elif "project" in cmd and "item-add" in cmd:
-            proc.stdout = '{"id": "PVTI_newitem", "title": "x"}'
-        elif "project" in cmd and "view" in cmd:
-            project_view_calls["n"] += 1
-            proc.stdout = '{"id": "PVT_live", "number": 7}'
-        elif (number := _record_read(cmd)) is not None:
-            proc.stdout = _issue_record(number)
-        elif "repo" in cmd and "view" in cmd:
-            proc.stdout = "acme/repo"
-        return proc
-
-    monkeypatch.setattr(ci.subprocess, "run", fake_run)
-    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
-    monkeypatch.setattr(
-        ci.sys,
-        "argv",
-        [
-            "create-issue.py",
-            "--type",
-            "task",
-            "--title",
-            "do a thing",
-            "--parent",
-            "1",
-            "--workstream",
-            "spyre",
-            "--capability-root",
-            str(root),
-            "--yes",
-        ],
-    )
-
-    hooks_module = _hooks_module(ci)
-
-    captured_context: dict = {}
-    real_fire_hooks = ci.fire_hooks
-
-    def capturing_fire_hooks(event, context, config, **kwargs):
-        captured_context.update(context)
-        return real_fire_hooks(event, context, config, **kwargs)
-
-    monkeypatch.setattr(ci, "fire_hooks", capturing_fire_hooks)
-
-    class _WriteResult:
-        ok = True
-        detail = "set field"
-        error = None
-
-    monkeypatch.setattr(
-        hooks_module.substrate_writes,
-        "write_field_value",
-        lambda config, **kwargs: _WriteResult(),
-    )
-
-    rc = ci.main()
-    assert rc == 0
-    # The cache hit means NO `gh project view` was ever issued...
-    assert project_view_calls["n"] == 0
-    # ...and the context carries the CACHED id, not a live-resolved one.
-    assert captured_context["project_node_id"] == "PVT_cached"
 
 
 # --- main() integration: the create-context ASSEMBLY (#295) ----------------
@@ -1051,14 +1163,17 @@ def _stage_capability_tree(tmp_path: Path, *, has_board: bool) -> Path:
     return root
 
 
-def _gh_command_dispatcher(create_url: str):
+def _gh_command_dispatcher(create_url: str, board: FieldsBoard | None = None):
     """Build a fake subprocess.run that answers the gh calls main() makes.
 
     Routes on the gh subcommand: `issue create` → the created URL; `project
-    item-add` → the new item node id; `project view` → the project node id;
-    `repo view` → owner/name; a parent's record read → an EPIC (`_issue_record`).
-    Any other gh call returns a benign empty success.
+    item-add` → the new item node id; a read of the board through the seam →
+    ``board``, board #7 of acme, node `PVT_project`, by default; `repo view` →
+    owner/name; a parent's record read → an EPIC (`_issue_record`). Any other gh
+    call returns a benign empty success.
     """
+    board = board or FieldsBoard([], node="PVT_project", number=7, owner="acme")
+    repository = "/".join(create_url.split("/")[3:5])
 
     def fake_run(cmd, *args, **kwargs):
         class _Proc:
@@ -1067,17 +1182,18 @@ def _gh_command_dispatcher(create_url: str):
             stderr = ""
 
         proc = _Proc()
-        joined = " ".join(str(c) for c in cmd)
+        argv = [str(c) for c in cmd]
+        joined = " ".join(argv)
+        if is_seam_read(argv):
+            return board.reply(argv)
         if "issue" in cmd and "create" in cmd:
             proc.stdout = create_url + "\n"
         elif "project" in cmd and "item-add" in cmd:
-            proc.stdout = '{"id": "PVTI_newitem", "title": "x"}'
-        elif "project" in cmd and "view" in cmd:
-            proc.stdout = '{"id": "PVT_project", "number": 7}'
+            proc.stdout = json.dumps({"id": "PVTI_newitem", "title": "x", "url": create_url})
         elif (number := _record_read(cmd)) is not None:
             proc.stdout = _issue_record(number)
         elif "repo" in cmd and "view" in cmd:
-            proc.stdout = "acme/repo"
+            proc.stdout = repository if "--jq" in cmd else json.dumps({"nameWithOwner": repository})
         elif "api" in cmd and "user" in joined:
             proc.stdout = "filer-login"
         return proc
@@ -1218,6 +1334,849 @@ def test_main_label_fallback_path_omits_board_keys_hook_skips(ci, tmp_path, monk
     # target, and skips. The seam `boom` above asserts no write was attempted.
     assert "board_item_id" not in captured_context["issue"]
     assert captured_context["project_node_id"] is None
+
+
+# --- the card's first Status (DEC-006, #2276) --------------------------------
+# Where the board's Status is a projection the project keeps — a board, and the
+# state not carried on it — the card create-issue adds gets the Status of the
+# state the new issue is in: Todo, or Backlog where it was filed with a
+# milestone, as `_lib/lifecycle_inference` reads it.
+
+
+#: A map that puts priority, workstream and state on the board, and keeps type on
+#: the kit's own labels.
+BOARD_AXES: dict = {
+    "type": {"kit-label": True},
+    "priority": {"board": True},
+    "workstream": {"board": True},
+    "state": {"board": True},
+}
+
+
+def _status_kept_filing(
+    ci,
+    tmp_path: Path,
+    monkeypatch,
+    *,
+    axes: dict | None,
+    repository: str = "acme/repo",
+    calls: list[list[str]] | None = None,
+    extra: tuple[str, ...] = (),
+    link_fails: bool = False,
+):
+    """Stage a board filing in ``repository``, whose owner owns the board, #7,
+    and route the board's calls to a `BoardTracker`. ``calls`` collects every
+    command run; ``extra`` adds to the filing's arguments; ``link_fails`` makes
+    `pkit report link` fail."""
+    import shutil
+
+    from tests.pm_board_world import BoardTracker
+
+    root = _stage_capability_tree(tmp_path, has_board=True)
+    shutil.copy(SCRIPT_PATH.parent.parent / "schemas" / "workflow.yaml", root / "schemas")
+    board = BoardTracker()
+    board.repository, board.owner = repository, repository.split("/", 1)[0]
+    board.graph.number = 7
+    benign = _gh_command_dispatcher(f"https://github.com/{repository}/issues/42")
+
+    def run(cmd, *args, **kwargs):
+        argv = [str(c) for c in cmd]
+        if calls is not None:
+            calls.append(argv)
+        if argv[:2] == ["gh", "project"] or argv[1:3] == ["api", "graphql"]:
+            return board.gh(argv)
+        if link_fails and argv[:3] == ["pkit", "report", "link"]:
+            return subprocess.CompletedProcess(argv, 1, "", "the report is not open")
+        return benign(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    substrate_map = None if axes is None else ci.axis_labels.SubstrateMap(axes=axes)
+    monkeypatch.setattr(ci.axis_labels, "load_substrate_map", lambda *a, **kw: substrate_map)
+    monkeypatch.setattr(ci, "fire_hooks", lambda *a, **kw: None)
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    argv = ["create-issue.py", "--type", "task", "--title", "do a thing", "--parent", "1"]
+    monkeypatch.setattr(ci.sys, "argv", [*argv, *extra, "--capability-root", str(root), "--yes"])
+    return board
+
+
+def _filed(calls: list[list[str]]) -> bool:
+    """Whether the run filed an issue."""
+    return any(argv[1:3] == ["issue", "create"] for argv in calls)
+
+
+@pytest.mark.parametrize(
+    "repository",
+    [
+        pytest.param("acme/repo", id="an-organisations-board"),
+        pytest.param("alice/repo", id="a-persons-board"),
+    ],
+)
+def test_a_filed_issues_card_gets_its_first_status(
+    ci, tmp_path, monkeypatch, capsys, repository
+) -> None:
+    """With no `gh.default_owner`, the board is found under the owner the new
+    issue's url names, the repository's (the README, the `gh:` block)."""
+    from tests.pm_board_world import LABEL_STATE
+
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=LABEL_STATE, repository=repository)
+
+    assert ci.main() == 0
+
+    assert board.adds == [42]
+    assert board.edits == [(42, "Todo")]
+    assert "[board] #42: Status set to 'Todo'" in capsys.readouterr().out
+    owner = repository.split("/", 1)[0]
+    reads = [argv for argv in board.calls if "repositoryOwner(login:" in query_of(argv)]
+    adds = [argv for argv in board.calls if argv[1:3] == ["project", "item-add"]]
+    assert reads and {flag_value(argv, "owner") for argv in reads} == {owner}
+    assert {argv[argv.index("--owner") + 1] for argv in adds} == {owner}
+
+
+def test_a_first_status_not_written_is_one_line_and_the_issue_stands(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    from tests.pm_board_world import LABEL_STATE
+
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=LABEL_STATE)
+    del board.options["Todo"]
+
+    assert ci.main() == 0
+
+    assert board.adds == [42] and board.edits == []
+    assert (
+        "[warn] #42: the board's Status was not set to 'Todo': the board's Status field has "
+        "no 'Todo' option; the issue is filed, and `pkit pm sync-board 42` sets it"
+    ) in capsys.readouterr().err
+
+
+def test_the_first_status_is_the_states_source_where_the_board_carries_it(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """The map binds state to the board: its Status is the state's source
+    (DEC-062 point 5), and the new card's Status puts the issue where it is filed,
+    Todo with no milestone (#2271)."""
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=BOARD_AXES)
+
+    assert ci.main() == 0
+
+    assert board.adds == [42] and board.edits == [(42, "Todo")]
+    out = capsys.readouterr().out
+    assert "the state the issue is filed into, the state's source (DEC-062 point 5)" in out
+    assert "[board] #42: Status set to 'Todo'" in out
+
+
+def test_a_first_status_not_written_where_the_board_carries_the_state_says_so(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """The first Status is a write the filing requires where the board carries
+    the state: not made, the issue stands, and the filing exits with its own
+    code for a later step failed, leading with the filed issue ([pkit:ADR-096]
+    point 4)."""
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=BOARD_AXES)
+    board.fail_edits.add(42)
+
+    assert ci.main() == 5
+
+    err = capsys.readouterr().err
+    assert "[failed] https://github.com/acme/repo/issues/42 is filed" in err
+    assert "the board carries the state, so its position cannot be read until its card" in err
+    assert "sync-board" not in err
+
+
+# --- the board read before filing, and a write the filing requires ([pkit:ADR-096]) ---
+
+#: The state on the kit's own labels, so the board's Status mirrors it.
+MIRRORED: dict = LABEL_STATE
+
+
+@pytest.mark.parametrize(
+    "axes", [MIRRORED, BOARD_AXES], ids=["status-mirrors", "board-carries-state"]
+)
+def test_a_board_that_did_not_answer_refuses_the_filing_before_it_files(
+    ci, tmp_path, monkeypatch, capsys, axes
+) -> None:
+    """An issue owes its card from its filing, so the board is read first, and
+    a board that did not answer refuses the filing with the broken tool's code
+    before anything is written, in the seam's words ([pkit:ADR-096] point 4)."""
+    calls: list[list[str]] = []
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=axes, calls=calls)
+    board.fail_reads.add("fields")
+
+    assert ci.main() == 3
+
+    assert not _filed(calls) and board.adds == []
+    err = capsys.readouterr().err
+    assert "[refused] nothing was filed: board #7, which the issue would be added to" in err
+    assert "missing required scopes [read:project]" in err
+
+
+def test_a_board_whose_answer_names_another_board_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """Under another owner, the board's own read answers no board: the board did
+    not answer, and nothing is filed ([pkit:ADR-096] point 1)."""
+    calls: list[list[str]] = []
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=MIRRORED, calls=calls)
+    board.owner = "someone-else"
+
+    assert ci.main() == 3
+    assert not _filed(calls)
+    assert "Could not resolve to a ProjectV2 with the number 7" in capsys.readouterr().err
+
+
+def test_a_dry_run_reads_the_board_and_refuses_where_it_did_not_answer(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    calls: list[list[str]] = []
+    board = _status_kept_filing(
+        ci, tmp_path, monkeypatch, axes=MIRRORED, calls=calls, extra=("--dry-run",)
+    )
+    board.fail_reads.add("fields")
+
+    assert ci.main() == 3
+    assert not _filed(calls)
+
+
+@pytest.mark.parametrize(
+    ("setup", "says"),
+    [
+        ("no-option", "its Status field has no 'Todo' option"),
+        ("no-field", "the board has no `Status` field"),
+        ("not-single-select", "is a ProjectV2Field, not a single-select"),
+    ],
+)
+def test_where_the_board_carries_the_state_its_lack_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys, setup, says
+) -> None:
+    """The board answered, and lacks what the first Status needs: a single-select
+    Status field with the option of the state the issue is filed into. That
+    write is one the filing requires, so the filing is refused before it files."""
+    calls: list[list[str]] = []
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=BOARD_AXES, calls=calls)
+    if setup == "no-option":
+        del board.options["Todo"]
+    elif setup == "no-field":
+        board.field_name = "Stage"
+    else:
+        board.field_type = "ProjectV2Field"
+
+    assert ci.main() == 1
+
+    assert not _filed(calls) and board.adds == []
+    err = capsys.readouterr().err
+    assert "[refused] nothing was filed: the board carries the state" in err
+    assert says in err
+
+
+def test_where_the_status_mirrors_a_board_with_no_status_field_goes_on(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    from tests.pm_board_world import LABEL_STATE
+
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=LABEL_STATE)
+    board.field_name = "Stage"
+
+    assert ci.main() == 0
+
+    assert board.adds == [42] and board.edits == []
+    assert "the board has no `Status` field" in capsys.readouterr().err
+
+
+def test_the_first_status_rests_on_the_read_made_before_the_filing(
+    ci, tmp_path, monkeypatch
+) -> None:
+    """Where filing writes a first Status, the read that answers is the one that
+    Status is written from: no read of the board is added ([pkit:ADR-096],
+    Implications)."""
+    from tests.pm_board_world import LABEL_STATE
+
+    calls: list[list[str]] = []
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=LABEL_STATE, calls=calls)
+
+    assert ci.main() == 0
+
+    assert board.edits == [(42, "Todo")]
+    reads = [argv for argv in calls if is_seam_read(argv)]
+    assert len(reads) == 1 and "fields(first:" in query_of(reads[0])
+    created = next(i for i, argv in enumerate(calls) if argv[1:3] == ["issue", "create"])
+    assert calls.index(reads[0]) < created
+
+
+@pytest.mark.parametrize(
+    "axes", [MIRRORED, BOARD_AXES], ids=["status-mirrors", "board-carries-state"]
+)
+def test_a_card_not_added_leaves_the_issue_filed_and_exits_for_a_later_step(
+    ci, tmp_path, monkeypatch, capsys, axes
+) -> None:
+    """The card is a write the filing requires (DEC-019): not added, the issue
+    stands, the message leads with it, and the code says a later step failed. It
+    names the sync, run for the issue, as what adds the card, and, where the board
+    holds the state, the Status the filing would have written (DEC-072 point 4)."""
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=axes)
+    board.fail_adds.add(42)
+
+    assert ci.main() == 5
+
+    err = capsys.readouterr().err
+    assert "[failed] https://github.com/acme/repo/issues/42 is filed" in err
+    assert (
+        "its card was not added to board #7: HTTP 502: Bad Gateway. "
+        "`pkit pm sync-board 42` adds its card"
+    ) in err
+    assert "do not file it again" in err
+    assert "gh project item-add" not in err
+    if axes is BOARD_AXES:
+        assert (
+            "only in a run at a terminal or with the project's switch "
+            "`sync_board.adds_with_no_terminal` on, and its Status is then set on the board, "
+            "since the card the sync adds carries none: set it to 'Todo', the state the issue "
+            "was filed into"
+        ) in err
+    else:
+        assert "sync_board.adds_with_no_terminal" not in err
+
+
+@pytest.mark.parametrize(
+    "axes", [MIRRORED, BOARD_AXES], ids=["status-mirrors", "board-carries-state"]
+)
+def test_a_card_not_added_with_no_number_names_the_sync_for_the_whole_board(
+    ci, tmp_path, monkeypatch, capsys, axes
+) -> None:
+    """Where the host's answer to the filing gave no number for the issue, the
+    message names the sync run for the whole board, which adds this card with
+    every other one missing, never the host's own add, which keeps none of the
+    sync's rules. Where the board holds the state, it still names the Status the
+    filing would have written (DEC-072 point 4)."""
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=axes)
+    board.fail_adds.add(42)
+    monkeypatch.setattr(ci, "_extract_issue_number_from_url", lambda url: None)
+
+    assert ci.main() == 5
+
+    err = capsys.readouterr().err
+    assert "[failed] https://github.com/acme/repo/issues/42 is filed" in err
+    assert (
+        "its card was not added to board #7: HTTP 502: Bad Gateway. The host's answer to the "
+        "filing gave no number for the issue. `pkit pm sync-board`, run for the whole board, "
+        "adds its card and the card of every other open issue that lacks one"
+    ) in err
+    assert "gh project item-add" not in err
+    if axes is BOARD_AXES:
+        assert (
+            "lacks one, only in a run at a terminal or with the project's switch "
+            "`sync_board.adds_with_no_terminal` on, and its Status is then set on the board, "
+            "since the card the sync adds carries none: set it to 'Todo', the state the issue "
+            "was filed into"
+        ) in err
+    else:
+        assert "sync_board.adds_with_no_terminal" not in err
+
+
+def test_a_card_not_added_beside_a_failed_link_names_both_and_takes_its_own_code(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """Where the add and the --from-report link both fail, filing names each and
+    takes the code for a later step failed, not the link's (DEC-048 point 4, as
+    [pkit:ADR-096] point 4 narrows it)."""
+    board = _status_kept_filing(
+        ci, tmp_path, monkeypatch, axes=MIRRORED, extra=("--from-report", "9"), link_fails=True
+    )
+    board.fail_adds.add(42)
+
+    assert ci.main() == 5
+
+    err = capsys.readouterr().err
+    assert "its card was not added" in err
+    assert "its link into report #9's Tracked by failed" in err
+
+
+def test_a_failed_link_alone_keeps_its_code_where_every_required_write_was_made(
+    ci, tmp_path, monkeypatch
+) -> None:
+    from tests.pm_board_world import LABEL_STATE
+
+    board = _status_kept_filing(
+        ci, tmp_path, monkeypatch, axes=LABEL_STATE, extra=("--from-report", "9"), link_fails=True
+    )
+    board.fail_edits.add(42)
+
+    # The mirrored Status not written is one line; the link's code stands.
+    assert ci.main() == 4
+    assert board.adds == [42]
+
+
+def test_a_stored_node_addresses_the_filings_read_and_must_agree(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """A stored board id is only a name: it addresses the board's own read, and
+    a stored node of another board is a board that did not answer, never an
+    answer ([pkit:ADR-096] point 6)."""
+    calls: list[list[str]] = []
+    _status_kept_filing(ci, tmp_path, monkeypatch, axes=MIRRORED, calls=calls)
+    root = Path(ci.sys.argv[ci.sys.argv.index("--capability-root") + 1])
+    config_path = root / "project" / "config.yaml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8") + "projects_v2_node_id: PVT_stale\n",
+        encoding="utf-8",
+    )
+
+    assert ci.main() == 3
+    assert not _filed(calls)
+    assert "PVT_stale" in capsys.readouterr().err
+
+
+def test_a_project_with_no_board_reads_none(ci, tmp_path, monkeypatch) -> None:
+    """A project with no board makes no call for the board (ADR-053 point 3)."""
+    root = _stage_capability_tree(tmp_path, has_board=False)
+    calls: list[list[str]] = []
+    benign = _gh_command_dispatcher("https://github.com/acme/repo/issues/42")
+
+    def run(cmd, *args, **kwargs):
+        calls.append([str(c) for c in cmd])
+        return benign(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(ci, "fire_hooks", lambda *a, **kw: None)
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    argv = ["create-issue.py", "--type", "task", "--title", "do a thing", "--parent", "1"]
+    argv += ["--workstream", "spyre", "--capability-root", str(root), "--yes"]
+    monkeypatch.setattr(ci.sys, "argv", argv)
+
+    assert ci.main() == 0
+    assert _filed(calls)
+    assert not [argv for argv in calls if argv[1:2] == ["project"] or is_seam_read(argv)]
+
+
+def test_no_first_status_is_written_where_the_state_degrades(ci, tmp_path, monkeypatch) -> None:
+    """A present map leaving the state out writes no Status (DEC-062 point 5)."""
+    axes = {axis: binding for axis, binding in BOARD_AXES.items() if axis != "state"}
+    board = _status_kept_filing(ci, tmp_path, monkeypatch, axes=axes)
+
+    assert ci.main() == 0
+
+    assert board.adds == [42] and board.edits == []
+    assert not [argv for argv in board.calls if argv[2:3] == ["field-list"]]
+
+
+# --- a board option that does not name the configured board (DEC-070, DEC-071) ---
+# Every issue belongs on the configured board, board 7 here, and every command
+# but filing reads and writes that board alone, so a `--board` naming another is
+# refused in every project before anything is run or asked, the foreign-repo
+# question included, and so is any `--board` where no board is configured. A
+# number below 1 is refused first, with a message of its own.
+
+#: The configured board, as `_stage_capability_tree` writes it.
+CONFIGURED_BOARD = "has_projects_v2_board: true\nprojects_v2_board_id: 7\n"
+
+#: A board declared with no number.
+NO_BOARD_NUMBER = "has_projects_v2_board: true\n"
+
+#: What the refusal says wherever the configuration names a board.
+ANOTHER_BOARD = "names a board other than the configured one"
+
+#: What the refusal says where the board holds the state.
+HOLDS_THE_STATE = "the substrate map binds the state to the board"
+
+#: The map that leaves the state out, so it degrades.
+STATE_DEGRADES: dict = {axis: binding for axis, binding in BOARD_AXES.items() if axis != "state"}
+
+#: Each map under which the board does not hold the state.
+STATE_OFF_THE_BOARD = [
+    pytest.param(LABEL_STATE, id="state-on-labels"),
+    pytest.param(None, id="no-map"),
+    pytest.param(STATE_DEGRADES, id="state-degrades"),
+]
+
+#: Each map, the one under which the board holds the state among them.
+EVERY_MAP = [pytest.param(BOARD_AXES, id="board-holds-state"), *STATE_OFF_THE_BOARD]
+
+#: A filing at the terminal, and a dry run.
+FILING_OR_DRY_RUN = [pytest.param((), id="filing"), pytest.param(("--dry-run",), id="dry-run")]
+
+
+def _filing_onto_board(
+    ci,
+    tmp_path: Path,
+    monkeypatch,
+    *,
+    axes: dict | None,
+    board: int | None,
+    board_config: str = CONFIGURED_BOARD,
+    extra: tuple[str, ...] = (),
+):
+    """Stage a filing with `--board board`, or with no `--board` where ``board``
+    is None, at a terminal, without `--yes`, in a project whose config declares
+    ``board_config``. The board that answers is board 7, the configured one,
+    which a filing that goes on reads. Return the board, every command run and
+    every question asked, the foreign-repo guard's among them."""
+    board_world = _status_kept_filing(ci, tmp_path, monkeypatch, axes=axes)
+    root = tmp_path / ".pkit" / "capabilities" / "project-management"
+    config = root / "project" / "config.yaml"
+    config.write_text(f"workstreams: [spyre]\n{board_config}", encoding="utf-8")
+    ran: list[list[str]] = []
+    asked: list[str] = []
+    run = subprocess.run
+
+    def recording(cmd, *args, **kwargs):
+        ran.append([str(c) for c in cmd])
+        return run(cmd, *args, **kwargs)
+
+    def guard(**kwargs) -> bool:
+        asked.append("the foreign-repo question")
+        return True
+
+    def answer(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "y"
+
+    monkeypatch.setattr(subprocess, "run", recording)
+    monkeypatch.setattr(ci.session_guard, "enforce", guard)
+    monkeypatch.setattr("builtins.input", answer)
+    monkeypatch.setattr(ci.sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    argv = ["create-issue.py", "--type", "task", "--title", "do a thing", "--parent", "1"]
+    argv += ["--workstream", "spyre", "--capability-root", str(root)]
+    if board is not None:
+        argv += ["--board", str(board)]
+    monkeypatch.setattr(ci.sys, "argv", [*argv, *extra])
+    return board_world, ran, asked
+
+
+def _gh_calls(ran: list[list[str]]) -> list[list[str]]:
+    """The `gh` calls among the commands run, but for the read of who is filing:
+    before the refusal only the reads of who is filing run, and the one of them
+    that is `gh`, `gh api user`, asks which account the credential acts as
+    (DEC-021), so nothing is written there and no board is read."""
+    return [argv for argv in ran if argv[:1] == ["gh"] and argv[1:3] != ["api", "user"]]
+
+
+def _refused_before_anything(ci, ran: list[list[str]], asked: list[str], capsys) -> str:
+    """Run the staged filing, hold that it is refused for its options before
+    anything is run or asked and before any board is read, and return what it
+    said on standard error."""
+    assert ci.main() == 2
+
+    assert _gh_calls(ran) == [] and asked == []
+    captured = capsys.readouterr()
+    assert "about to create issue" not in captured.out
+    return captured.err
+
+
+@pytest.mark.parametrize("extra", FILING_OR_DRY_RUN)
+def test_another_board_is_refused_where_the_board_holds_the_state(
+    ci, tmp_path, monkeypatch, capsys, extra
+) -> None:
+    _, ran, asked = _filing_onto_board(
+        ci, tmp_path, monkeypatch, axes=BOARD_AXES, board=9, extra=extra
+    )
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert f"--board 9 {ANOTHER_BOARD}, board 7, and is refused: {HOLDS_THE_STATE}" in err
+    assert "every command reads an open issue's position from its card on the configured" in err
+    assert "To file the issue onto board 7, leave --board out." in err
+    assert "`gh project item-add 9 --owner <owner> --url <the issue's url>`" in err
+    assert "That card carries no position." in err
+
+
+@pytest.mark.parametrize("extra", FILING_OR_DRY_RUN)
+@pytest.mark.parametrize("axes", STATE_OFF_THE_BOARD)
+def test_another_board_is_refused_where_the_board_does_not_hold_the_state(
+    ci, tmp_path, monkeypatch, capsys, axes, extra
+) -> None:
+    """Every issue belongs on the configured board, which every command reads
+    and writes, so the refusal reaches every project with a board (DEC-071
+    point 1), in that case's own words (point 3)."""
+    _, ran, asked = _filing_onto_board(ci, tmp_path, monkeypatch, axes=axes, board=9, extra=extra)
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert (
+        f"--board 9 {ANOTHER_BOARD}, board 7, and is refused: every issue belongs on the "
+        "configured board, which every command reads and writes, so an issue filed onto "
+        "board 9 would have no card where every command looks for one"
+    ) in err
+    assert "To file the issue onto board 7, leave --board out." in err
+    assert "`gh project item-add 9 --owner <owner> --url <the issue's url>`" in err
+    assert "That card is the project's own: no command reads or writes it." in err
+    assert HOLDS_THE_STATE not in err
+
+
+@pytest.mark.parametrize("extra", FILING_OR_DRY_RUN)
+@pytest.mark.parametrize("axes", EVERY_MAP)
+def test_where_no_board_is_configured_any_board_option_is_refused(
+    ci, tmp_path, monkeypatch, capsys, axes, extra
+) -> None:
+    """The project gives no board to compare the option with, and a filing
+    adds the issue to no board, so the option would do nothing (DEC-071 point
+    2). The message says so, and the board's holding the state is no part of
+    it, since no board is configured to hold it (point 3)."""
+    _, ran, asked = _filing_onto_board(
+        ci, tmp_path, monkeypatch, axes=axes, board=7, board_config="", extra=extra
+    )
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert (
+        "--board 7 is refused: project/config.yaml configures no board "
+        "(`has_projects_v2_board`), so a filing adds the issue to no board"
+    ) in err
+    assert "To file the issue, leave --board out." in err
+    assert "`gh project item-add 7 --owner <owner> --url <the issue's url>`" in err
+    assert HOLDS_THE_STATE not in err and ANOTHER_BOARD not in err
+
+
+@pytest.mark.parametrize("axes", EVERY_MAP)
+def test_with_no_board_number_the_refusal_names_that_fault(
+    ci, tmp_path, monkeypatch, capsys, axes
+) -> None:
+    """Every board a filing names is another where the configuration gives no
+    number. The message names the missing number as the fault, and says the
+    board holds the state where the map binds the state to the board, and
+    nowhere else (DEC-071 point 3)."""
+    _, ran, asked = _filing_onto_board(
+        ci, tmp_path, monkeypatch, axes=axes, board=7, board_config=NO_BOARD_NUMBER
+    )
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert "--board 7 is refused: " in err
+    assert (
+        "project/config.yaml declares a board (`has_projects_v2_board: true`) but gives no "
+        "number for it (`projects_v2_board_id`), so the filing has no board to file onto. "
+        "That is the fault to mend"
+    ) in err
+    assert "leave --board out" not in err
+    assert (HOLDS_THE_STATE in err) == (axes is BOARD_AXES)
+
+
+@pytest.mark.parametrize(
+    "board_id",
+    [pytest.param("7", id="a-number"), pytest.param("'7'", id="a-string")],
+)
+@pytest.mark.parametrize("axes", EVERY_MAP)
+def test_the_configured_boards_own_number_goes_on(
+    ci, tmp_path, monkeypatch, capsys, axes, board_id
+) -> None:
+    """The two are compared as numbers, so a number the configuration writes as a
+    string names the same board as the option."""
+    board_config = f"has_projects_v2_board: true\nprojects_v2_board_id: {board_id}\n"
+    board, ran, _ = _filing_onto_board(
+        ci, tmp_path, monkeypatch, axes=axes, board=7, board_config=board_config
+    )
+
+    assert ci.main() == 0
+
+    assert _issue_created(ran)
+    assert board.adds == [42]
+    assert "is refused" not in capsys.readouterr().err
+
+
+#: Each project's case, as its configuration and map make it. ``{board}`` stands
+#: for the option's own number, so the last case configures a board whose number
+#: is the option's: the option is refused there only if the check of a number
+#: below 1 comes before the comparison with the configured board.
+EVERY_CASE = [
+    pytest.param(BOARD_AXES, CONFIGURED_BOARD, id="board-holds-state"),
+    pytest.param(LABEL_STATE, CONFIGURED_BOARD, id="state-on-labels"),
+    pytest.param(STATE_DEGRADES, CONFIGURED_BOARD, id="state-degrades"),
+    pytest.param(BOARD_AXES, NO_BOARD_NUMBER, id="no-board-number"),
+    pytest.param(None, "", id="no-board"),
+    pytest.param(
+        BOARD_AXES,
+        "has_projects_v2_board: true\nprojects_v2_board_id: {board}\n",
+        id="configured-board-of-that-number",
+    ),
+]
+
+
+@pytest.mark.parametrize("extra", FILING_OR_DRY_RUN)
+@pytest.mark.parametrize(("axes", "board_config"), EVERY_CASE)
+def test_a_number_below_1_is_refused_first_in_every_project(
+    ci, tmp_path, monkeypatch, capsys, axes, board_config, extra
+) -> None:
+    """No board has such a number, so the option is refused with a message of its
+    own, which takes the place of the case's own, DEC-070's where the board holds
+    the state among them (DEC-071 point 3)."""
+    _, ran, asked = _filing_onto_board(
+        ci,
+        tmp_path,
+        monkeypatch,
+        axes=axes,
+        board=0,
+        board_config=board_config.format(board=0),
+        extra=extra,
+    )
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert (
+        "--board 0 is refused: no board has the number 0, since a board's number is 1 or more"
+    ) in err
+    assert "Leave --board out to file the issue as project/config.yaml has it." in err
+    for case_said in (ANOTHER_BOARD, HOLDS_THE_STATE, "configures no board", "gives no number"):
+        assert case_said not in err
+
+
+def test_a_negative_number_is_refused_as_below_1(ci, tmp_path, monkeypatch, capsys) -> None:
+    _, ran, asked = _filing_onto_board(ci, tmp_path, monkeypatch, axes=BOARD_AXES, board=-1)
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert "--board -1 is refused: no board has the number -1" in err
+    assert ANOTHER_BOARD not in err
+
+
+# --- a board declared with no number (#3244) -----------------------------------
+# DEC-019 rejects an issue with no card on the configured board at filing, so a
+# configuration that declares a board and gives no number of 1 or more for
+# the board, read as a number, leaves a filing no board to add the
+# issue to. It is refused before anything is run or asked, as a `--board` that
+# does not name the configured board is, rather than filed onto no board.
+
+#: Each such configuration, and what the refusal says it gives for the number.
+NO_USABLE_BOARD_NUMBER = [
+    pytest.param(NO_BOARD_NUMBER, "gives no number for it", id="missing"),
+    pytest.param(f"{NO_BOARD_NUMBER}projects_v2_board_id: null\n", "gives no number", id="null"),
+    pytest.param(
+        f"{NO_BOARD_NUMBER}projects_v2_board_id: 0\n",
+        "gives it `projects_v2_board_id: 0`, which is no board's number",
+        id="zero",
+    ),
+    pytest.param(
+        f"{NO_BOARD_NUMBER}projects_v2_board_id: ''\n",
+        'gives it `projects_v2_board_id: ""`, which is no board\'s number',
+        id="empty",
+    ),
+]
+
+
+@pytest.mark.parametrize("extra", FILING_OR_DRY_RUN)
+@pytest.mark.parametrize(("board_config", "gives"), NO_USABLE_BOARD_NUMBER)
+def test_a_board_with_no_number_refuses_the_filing_before_anything(
+    ci, tmp_path, monkeypatch, capsys, board_config, gives, extra
+) -> None:
+    _, ran, asked = _filing_onto_board(
+        ci,
+        tmp_path,
+        monkeypatch,
+        axes=LABEL_STATE,
+        board=None,
+        board_config=board_config,
+        extra=extra,
+    )
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert (
+        "error: project/config.yaml declares a board (`has_projects_v2_board: true`) but "
+    ) in err
+    assert gives in err
+    assert "so the filing has no board to add the issue to" in err
+    assert "Nothing was filed." in err
+    assert "Set `projects_v2_board_id: <N>` in project/config.yaml" in err
+
+
+def test_a_board_option_where_the_configured_number_is_0_names_the_number_as_the_fault(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """A configured `0` is no board's number, so a `--board` meets the refusal of
+    a board configured with no number, and never one naming a board 0."""
+    _, ran, asked = _filing_onto_board(
+        ci,
+        tmp_path,
+        monkeypatch,
+        axes=LABEL_STATE,
+        board=7,
+        board_config=f"{NO_BOARD_NUMBER}projects_v2_board_id: 0\n",
+    )
+
+    err = _refused_before_anything(ci, ran, asked, capsys)
+
+    assert "--board 7 is refused: with no number for the configured board" in err
+    assert "gives it `projects_v2_board_id: 0`, which is no board's number" in err
+    assert ANOTHER_BOARD not in err
+
+
+# --- the board a filing's hooks write to (#3240) --------------------------------
+# A filing that named another board once added its card there and handed the
+# `after_create_issue` hooks the configured board's node, cached in the
+# configuration, so the field a hook seeds was written against the wrong board.
+# Filing now refuses another board (DEC-071), so a filing's hooks only ever get
+# the configured board's card, beside that board's node from its own answer,
+# which the cached node addresses and must agree with.
+
+#: The cached node, which `_gh_command_dispatcher`'s board answers to.
+CACHED_NODE = "projects_v2_node_id: PVT_project\n"
+
+
+def _file_with_cached_node(ci, tmp_path, monkeypatch, board: tuple[str, ...]) -> SimpleNamespace:
+    """File a Task onto board 7, whose node the configuration caches, with
+    ``board`` as its board option; record every `gh` call, each context the
+    hooks are handed, and each field write the real `set-board-field` hook makes."""
+    root = _stage_capability_tree(tmp_path, has_board=True)
+    config = root / "project" / "config.yaml"
+    config.write_text(config.read_text(encoding="utf-8") + CACHED_NODE, encoding="utf-8")
+    calls: list[list[str]] = []
+    answer = _gh_command_dispatcher("https://github.com/acme/repo/issues/42")
+
+    def run(cmd, *args, **kwargs):
+        calls.append([str(c) for c in cmd])
+        return answer(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(ci.subprocess, "run", run)
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    argv = ["create-issue.py", "--type", "task", "--title", "do a thing", "--parent", "1"]
+    argv += ["--workstream", "spyre", "--capability-root", str(root), "--yes", *board]
+    monkeypatch.setattr(ci.sys, "argv", argv)
+
+    hooks_module = _hooks_module(ci)
+    contexts: list[dict] = []
+    writes: list[dict] = []
+    real_fire_hooks = ci.fire_hooks
+
+    def capturing_fire_hooks(event, context, config, **kwargs):
+        contexts.append(context)
+        return real_fire_hooks(event, context, config, **kwargs)
+
+    def fake_write(config, **kwargs):
+        writes.append(kwargs)
+        return SimpleNamespace(ok=True, detail="set field", error=None)
+
+    monkeypatch.setattr(ci, "fire_hooks", capturing_fire_hooks)
+    monkeypatch.setattr(hooks_module.substrate_writes, "write_field_value", fake_write)
+    rc = ci.main()
+    return SimpleNamespace(rc=rc, calls=calls, contexts=contexts, writes=writes)
+
+
+def test_a_filing_naming_another_board_writes_no_board_field_while_a_node_is_cached(
+    ci, tmp_path, monkeypatch
+) -> None:
+    run = _file_with_cached_node(ci, tmp_path, monkeypatch, ("--board", "9"))
+
+    assert run.rc == 2
+    assert not _filed(run.calls)
+    assert not [argv for argv in run.calls if argv[1:3] == ["project", "item-add"]]
+    assert run.contexts == [] and run.writes == []
+
+
+@pytest.mark.parametrize(
+    "board",
+    [pytest.param((), id="no-board-option"), pytest.param(("--board", "7"), id="its-own-number")],
+)
+def test_a_filings_hooks_write_to_the_board_its_card_was_added_to(
+    ci, tmp_path, monkeypatch, board
+) -> None:
+    run = _file_with_cached_node(ci, tmp_path, monkeypatch, board)
+
+    assert run.rc == 0
+    adds = [argv for argv in run.calls if argv[1:3] == ["project", "item-add"]]
+    assert [argv[3] for argv in adds] == ["7"]
+    (context,) = run.contexts
+    assert context["issue"]["board_item_id"] == "PVTI_newitem"
+    assert context["project_node_id"] == "PVT_project"
+    assert [(w["item_id"], w["project_id"]) for w in run.writes] == [
+        ("PVTI_newitem", "PVT_project")
+    ]
 
 
 def _hooks_module(ci):
@@ -2488,6 +3447,121 @@ def test_main_label_fallback_greenfield_rejects_unknown_workstream_value(
     assert ci.main() == 2
 
 
+# --- #1933: the workstreams file is the allowed set at filing ----------------
+# DEC-018 makes `project/workstreams.yaml` authoritative, and DEC-012 refuses a
+# value outside the allowed set. The legacy `workstreams:` key of config.yaml is
+# read only where the file is absent.
+
+_WORKSTREAMS_FILE = (
+    "schema_version: 1\n"
+    "workstreams:\n"
+    "  spyre:\n"
+    "    name: spyre\n"
+    "    status: active\n"
+    "  legacy:\n"
+    "    name: legacy\n"
+    "    status: deprecated\n"
+)
+
+
+def _stage_with_workstreams_file(tmp_path: Path, *, legacy: str) -> Path:
+    """A label-fallback tree whose workstreams live in the file, the config's key `legacy`."""
+    root = _stage_capability_tree(tmp_path, has_board=False)
+    (root / "project" / "config.yaml").write_text(legacy, encoding="utf-8")
+    (root / "project" / "workstreams.yaml").write_text(_WORKSTREAMS_FILE, encoding="utf-8")
+    return root
+
+
+def _file_with_workstream(ci, monkeypatch, root: Path, workstream: str) -> tuple[int, dict]:
+    """Run create-issue main() for a Task in ``workstream``; return (rc, what it created)."""
+    monkeypatch.setattr(
+        ci.subprocess, "run", _gh_command_dispatcher("https://github.com/acme/repo/issues/69")
+    )
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    monkeypatch.setattr(ci, "link_sub_issue", lambda *a, **k: _FakeLink("ok", ok=True))
+    created: dict = {}
+    real_create = ci._gh_create_issue
+
+    def capturing_create(**kwargs):
+        created.update(kwargs)
+        return real_create(**kwargs)
+
+    monkeypatch.setattr(ci, "_gh_create_issue", capturing_create)
+    monkeypatch.setattr(
+        ci.sys,
+        "argv",
+        [
+            "create-issue.py",
+            "--type",
+            "task",
+            "--title",
+            "do a thing",
+            "--parent",
+            "1",
+            "--workstream",
+            workstream,
+            "--capability-root",
+            str(root),
+            "--yes",
+        ],
+    )
+    return ci.main(), created
+
+
+def test_filing_refuses_a_workstream_the_file_lacks_where_the_legacy_key_is_empty(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """The reported gap: an empty legacy key, as in project-kit, let any value through."""
+    root = _stage_with_workstreams_file(tmp_path, legacy="workstreams: []\n")
+    rc, created = _file_with_workstream(ci, monkeypatch, root, "no-such-workstream")
+    err = capsys.readouterr().err
+    assert rc == 2
+    assert created == {}
+    assert "'no-such-workstream' is not in project/workstreams.yaml" in err
+    assert "Its active workstreams: spyre." in err
+
+
+def test_filing_refuses_a_deprecated_workstream(ci, tmp_path, monkeypatch, capsys) -> None:
+    root = _stage_with_workstreams_file(tmp_path, legacy="workstreams: []\n")
+    rc, created = _file_with_workstream(ci, monkeypatch, root, "legacy")
+    assert rc == 2
+    assert created == {}
+    assert "'legacy' is deprecated in project/workstreams.yaml" in capsys.readouterr().err
+
+
+def test_filing_takes_an_active_workstream_of_the_file(ci, tmp_path, monkeypatch) -> None:
+    root = _stage_with_workstreams_file(tmp_path, legacy="workstreams: []\n")
+    rc, created = _file_with_workstream(ci, monkeypatch, root, "spyre")
+    assert rc == 0
+    assert "workstream:spyre" in created["labels"]
+
+
+def test_a_workstream_add_workstream_adds_is_taken_at_the_next_filing(
+    ci, tmp_path, monkeypatch
+) -> None:
+    """The other half of the gap: the 0.5.0 migration left `[spyre]` in config.yaml,
+    and a workstream added since lives only in the file."""
+    root = _stage_with_workstreams_file(tmp_path, legacy="workstreams: [spyre]\n")
+    spec = importlib.util.spec_from_file_location(
+        "pm_add_workstream_for_filing", SCRIPT_PATH.parent / "add-workstream.py"
+    )
+    assert spec is not None and spec.loader is not None
+    add_workstream = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(add_workstream)
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    monkeypatch.setattr(add_workstream.session_guard, "enforce", lambda **k: True)
+    monkeypatch.setattr(
+        add_workstream.sys,
+        "argv",
+        ["add-workstream.py", "quantum", "--skip-label", "--capability-root", str(root), "--yes"],
+    )
+    assert add_workstream.main() == 0
+
+    rc, created = _file_with_workstream(ci, monkeypatch, root, "quantum")
+    assert rc == 0
+    assert "workstream:quantum" in created["labels"]
+
+
 # --- #454: a title-prefix-bound axis writes NO label -----------------------
 # In brownfield with a `substrate-map.yaml` binding the `type` axis via
 # `title-prefix` (structural remap task:[Task], feature:[Feature], …),
@@ -2617,17 +3691,19 @@ def test_build_labels_map_binding_beats_the_board_flag(ci) -> None:
 
 
 def test_build_labels_board_carried_axis_writes_no_label_and_no_advisory(ci) -> None:
-    """The map is silent about `priority`, so the flag still governs and the board
-    carries it: no label — and NO "unsupported" advisory, because the axis is
-    SERVED. `resolve_write` returns DEGRADE for a board-carried axis exactly as it
-    does for an absent one, so a writer keying on the resolver alone would report a
-    served axis as unsupported (ADR-053 decision point 6)."""
+    """The map binds `priority` to the board, so the board carries it: no label —
+    and NO "unsupported" advisory, because the axis is SERVED. `resolve_write`
+    returns DEGRADE for a board-carried axis exactly as it does for an absent one,
+    so a writer keying on the resolver alone would report a served axis as
+    unsupported (ADR-053 decision point 6)."""
     labels, advisories, resolved = ci._build_labels(
         kind="feature",
         priority="High",
         workstream=None,
         config=_BOARD_CONFIG_ONLY,
-        substrate_map=None,
+        substrate_map=ci.axis_labels.SubstrateMap(
+            axes={"type": {"kit-label": True}, "priority": {"board": True}}
+        ),
     )
     assert not any(lbl.startswith("priority") or lbl == "P0" for lbl in labels)
     assert "priority" not in resolved
@@ -3410,3 +4486,454 @@ def test_the_shipped_epic_template_carries_the_line_a_milestone_replaces(ci) -> 
     ).split("\n")
     assert "Milestone: [#6](../milestone/6)" in lines
     assert "Milestone: #" not in lines
+
+
+# --- the body rules, checked before anything is written (DEC-010, #1932) -----
+# create-issue checks a body against `body-format.yaml` as validate-issue does,
+# through the one reader they share (`_lib/body_rules`): a missing required
+# section or a heading of the first level refuses, before any write and under
+# --dry-run too; a rule that only warns is printed, and filing goes on.
+
+_COMPLETE_TASK_BODY = (
+    "Feature: #77\n\n"
+    "## What\n\nthe work\n\n"
+    "## Acceptance criteria\n\n- [ ] it holds\n\n"
+    "## Doc impact\n\nNo doc impact: internal only.\n"
+)
+_PARENT = ["--parent", "77"]
+
+
+def _stage_shipped_body_tree(tmp_path: Path) -> Path:
+    """The real-schema tree, with the shipped body-format.yaml and templates."""
+    root = _stage_real_schema_tree(tmp_path)
+    shipped = REPO_ROOT / ".pkit" / "capabilities" / "project-management"
+    (root / "schemas" / "body-format.yaml").write_text(
+        (shipped / "schemas" / "body-format.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    for name in ("EPIC.md", "Feature.md", "Umbrella.md", "Task.md"):
+        (root / "templates" / name).write_text(
+            (shipped / "templates" / name).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    return root
+
+
+def test_a_body_missing_a_required_section_is_refused_and_nothing_written(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    body = _COMPLETE_TASK_BODY.replace("## Doc impact\n\nNo doc impact: internal only.\n", "")
+    rc, link_calls, created = _file_from_body(
+        ci, tmp_path, monkeypatch, body=body, extra=_PARENT, root=_stage_shipped_body_tree(tmp_path)
+    )
+    assert rc == 2
+    assert created == {}, "nothing may be filed"
+    assert link_calls == []
+    err = capsys.readouterr().err
+    assert "body.required-section" in err
+    assert "'## Doc impact'" in err
+
+
+def test_the_refusal_holds_under_dry_run(ci, tmp_path, monkeypatch, capsys) -> None:
+    """The failing example of #1932: a --dry-run of a body with no `## Doc impact`
+    exited 0 and printed its summary."""
+    body = _COMPLETE_TASK_BODY.replace("## Doc impact\n\nNo doc impact: internal only.\n", "")
+    rc, _link_calls, created = _file_from_body(
+        ci,
+        tmp_path,
+        monkeypatch,
+        body=body,
+        extra=[*_PARENT, "--dry-run"],
+        root=_stage_shipped_body_tree(tmp_path),
+    )
+    assert rc == 2
+    assert created == {}
+    out, err = capsys.readouterr()
+    assert "about to create issue" not in out
+    assert "'## Doc impact'" in err
+
+
+def test_a_heading_of_the_first_level_is_refused(ci, tmp_path, monkeypatch, capsys) -> None:
+    body = _COMPLETE_TASK_BODY.replace("## What", "# The task\n\n## What")
+    rc, _link_calls, created = _file_from_body(
+        ci, tmp_path, monkeypatch, body=body, extra=_PARENT, root=_stage_shipped_body_tree(tmp_path)
+    )
+    assert rc == 2
+    assert created == {}
+    assert "body.h1" in capsys.readouterr().err
+
+
+def test_each_rule_that_only_warns_is_printed_and_the_task_filed(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    body = _COMPLETE_TASK_BODY + "\nSee foo/bar.py:42.\n\n## Implementation\n\nstep one\n"
+    rc, _link_calls, created = _file_from_body(
+        ci, tmp_path, monkeypatch, body=body, extra=_PARENT, root=_stage_shipped_body_tree(tmp_path)
+    )
+    assert rc == 0
+    assert created["body"].startswith("Feature: #77")
+    err = capsys.readouterr().err
+    assert "[warning] body.file-line-refs" in err
+    assert "[warning] body.implementation-recipe" in err
+
+
+def test_a_complete_body_raises_no_body_rule(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, _link_calls, created = _file_from_body(
+        ci,
+        tmp_path,
+        monkeypatch,
+        body=_COMPLETE_TASK_BODY,
+        extra=_PARENT,
+        root=_stage_shipped_body_tree(tmp_path),
+    )
+    assert rc == 0
+    assert created
+    err = capsys.readouterr().err
+    for label in ("body.required-section", "body.h1", "body.file-line-refs"):
+        assert label not in err
+
+
+@pytest.mark.parametrize(
+    ("issue_type", "parent"),
+    [
+        ("epic", []),
+        ("feature", ["--parent", "9"]),
+        ("umbrella", ["--parent", "9"]),
+        ("task", ["--parent", "9"]),
+    ],
+)
+def test_each_shipped_template_composes_a_body_the_rules_accept(
+    ci, tmp_path, monkeypatch, capsys, issue_type, parent
+) -> None:
+    """A body stamped from a type's shipped template holds each section the type
+    requires, so the check refuses no filing that names no body file."""
+    root = _stage_shipped_body_tree(tmp_path)
+    monkeypatch.setattr(
+        ci.subprocess,
+        "run",
+        _dispatcher_with_milestone("https://github.com/acme/repo/issues/400"),
+    )
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    monkeypatch.setattr(ci, "link_sub_issue", lambda *a, **k: _FakeLink("ok", ok=True))
+    monkeypatch.setattr(
+        ci.sys,
+        "argv",
+        [
+            "create-issue.py",
+            "--type",
+            issue_type,
+            "--title",
+            "a stamped body filed from the template",
+            "--workstream",
+            "spyre",
+            "--capability-root",
+            str(root),
+            "--dry-run",
+            *parent,
+        ],
+    )
+    assert ci.main() == 0
+    err = capsys.readouterr().err
+    assert "body.required-section" not in err
+    assert "body.h1" not in err
+
+
+def test_the_children_view_is_rendered_from_issues_of_work_alone(ci, monkeypatch) -> None:
+    """#2139: the corpus the children view renders from comes through the one
+    read of issues, which leaves a state issue out, even one whose first line
+    names the parent (DEC-058 point 3)."""
+    rows = [
+        {"number": 7, "title": "[Task] child", "body": "Feature: #5\n## What\n"},
+        {
+            "number": 8,
+            "title": "Seat planner",
+            "body": "Feature: #5\n<!-- pkit:state-issue v=1 key=seat-planner -->\n",
+        },
+    ]
+
+    def fake_gh(args, config):
+        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(rows), stderr="")
+
+    seen: dict = {}
+
+    def fake_refresh(config, *, parent_number, corpus, containment_mode, titles=None):
+        seen.update(corpus=corpus, titles=titles)
+        return SimpleNamespace(ok=True, detail="children view refreshed")
+
+    monkeypatch.setattr(ci.containment, "_gh_call", fake_gh)
+    monkeypatch.setattr(ci.containment, "refresh_children_comment", fake_refresh)
+    ci._refresh_parent_children_view({}, parent_number=5, containment_mode="textual")
+    assert set(seen["corpus"]) == {7}
+    assert set(seen["titles"]) == {7}
+
+
+# ---- pools of workers (DEC-061 point 6) ----------------------------------------------
+
+
+def _file_pooled(ci, tmp_path, monkeypatch, *, yes: bool, pool_line: str = "Pool: alpha"):
+    """File a Task into milestone #6, whose description carries ``pool_line``,
+    in a topology that declares alpha; return (rc, every argv run)."""
+    from types import SimpleNamespace
+
+    root = _stage_filing_tree(tmp_path)
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, *args, **kwargs):
+        calls.append(list(cmd))
+        stdout = "https://github.com/acme/repo/issues/55\n" if "create" in cmd else ""
+        return SimpleNamespace(returncode=0, stdout=stdout, stderr="")
+
+    rows = [
+        {"number": 6, "title": "Sprint 6", "description": f"Close trigger: either\n{pool_line}"}
+    ]
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    monkeypatch.setattr(ci.subprocess, "run", fake_run)
+    monkeypatch.setattr(ci.session_guard, "enforce", lambda **k: True)
+    milestone = SimpleNamespace(number=6, title="Sprint 6")
+    monkeypatch.setattr(ci, "resolve_milestone", lambda _a, _c: milestone)
+    monkeypatch.setattr(ci, "list_open_milestones", lambda _c, gh=None: rows)
+    monkeypatch.setattr(ci.pools, "declared_pools", lambda _r: (("alpha",), None))
+    monkeypatch.setattr(ci.pools.consent, "at_a_terminal", lambda: False)
+    argv = ["create-issue.py", "--type", "task", "--title", "File the authentication work now"]
+    argv += ["--milestone", "6", "--workstream", "spyre", "--capability-root", str(root)]
+    monkeypatch.setattr(ci.sys, "argv", [*argv, *(["--yes"] if yes else [])])
+    return ci.main(), calls
+
+
+def test_a_task_filed_into_a_pool_off_a_terminal_without_yes_is_refused(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    rc, calls = _file_pooled(ci, tmp_path, monkeypatch, yes=False)
+    assert rc == 1
+    assert not _issue_created(calls)
+    assert "Putting the new Task into the pool alpha is the person's to authorise" in (
+        capsys.readouterr().err
+    )
+
+
+def test_a_task_filed_into_a_pool_with_consent_logs_it_on_the_task(
+    ci, tmp_path, monkeypatch
+) -> None:
+    rc, calls = _file_pooled(ci, tmp_path, monkeypatch, yes=True)
+    assert rc == 0
+    comments = [c for c in calls if c[:3] == ["gh", "issue", "comment"]]
+    consent = [c[c.index("--body") + 1] for c in comments if "pool-consent" in c[-1]]
+    assert len(consent) == 1
+    assert "into milestone #6, pool none → alpha, with the person's consent" in consent[0]
+
+
+def test_a_task_filed_into_a_milestone_of_no_pool_asks_nothing(ci, tmp_path, monkeypatch) -> None:
+    rc, calls = _file_pooled(ci, tmp_path, monkeypatch, yes=False, pool_line="")
+    assert rc == 0
+    assert _issue_created(calls)
+    assert not any("pool-consent" in c[-1] for c in calls if c)
+
+
+# --- what the filed issue waits on (DEC-085, ADR-109 point 8) ----------------------
+
+
+def _waits_world(ci, monkeypatch):
+    """GitHub as the waits seam reads and writes it: Feature #1, the parent each
+    filing here names, open #20, and #55, the issue filed."""
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[Feature] A feature", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(20),
+        Issue(55, body="Feature: #1\n\n## What\nfoo\n", parent=1),
+    )
+    for module in (ci.waits, ci.containment, ci.wait_writes, ci.wait_writes.wait_links):
+        monkeypatch.setattr(module, "_gh_call", world)
+    monkeypatch.setattr(ci.waits, "_default_branch", lambda config: "main")
+    ci.waits.forget_service_answers()
+    return world
+
+
+def _key(ci, monkeypatch, state: str) -> None:
+    said = f"`waits_checks` is {state}"
+    monkeypatch.setattr(ci.waits_key, "read", lambda *_a, **_k: ci.waits_key.Key(state, said))
+
+
+def _filed_body(calls: list[list[str]]) -> str:
+    create = next(c for c in calls if "issue" in c and "create" in c)
+    return create[create.index("--body") + 1]
+
+
+def test_a_wait_on_the_parent_it_is_filed_under_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "1"))
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "#1 is an ancestor of the issue" in capsys.readouterr().err
+
+
+def test_a_wait_refused_after_one_that_passes_files_nothing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    # Every `--waits-on` is checked before anything is filed, so one refused leaves
+    # no issue filed and no link of the waits before it written.
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(
+        ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20", "--waits-on", "1")
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "--waits-on 1 is refused" in capsys.readouterr().err
+
+
+def test_a_wait_asked_for_is_named_in_the_body_and_linked_once_filed(
+    ci, tmp_path, monkeypatch
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    world.issues[55].body = (
+        "Feature: #1\n\n## What\nfoo\n\n## Dependencies\n\n"
+        "- Waits for #20, recorded as a blocked-by link\n"
+    )
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20"))
+    assert rc == 0
+    assert "- Waits for #20, recorded as a blocked-by link" in _filed_body(calls)
+    assert world.writes == [("link", 55, 20)]
+
+
+def test_a_link_not_written_once_filed_is_a_later_step_that_failed(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    world.links_refuse[55] = "Blocking issue limit reached"
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20"))
+    assert rc == 5
+    assert _issue_created(calls)
+    assert "pkit pm edit-issue 55 --add-wait 20" in capsys.readouterr().err
+
+
+def test_with_the_key_on_a_task_declaring_neither_is_refused_before_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert "body.waits.undeclared" in capsys.readouterr().err
+
+
+def test_with_the_key_on_the_declaration_files_the_task(ci, tmp_path, monkeypatch) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on-nothing",))
+    assert rc == 0
+    assert "Blocked by: nothing" in _filed_body(calls).splitlines()
+
+
+@pytest.mark.parametrize("state", ["off", "unread"])
+def test_with_the_key_off_or_unread_a_task_declaring_neither_is_filed_and_reported(
+    ci, tmp_path, monkeypatch, capsys, state: str
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, state)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 0 and _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "[warning] body.waits.undeclared" in err
+    assert ("body.waits.key-unread" in err) == (state == "unread")
+
+
+def test_a_typed_line_in_a_body_given_is_filed_as_given_and_reported(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    body = tmp_path / "body.md"
+    body.write_text(
+        "Feature: #1\n\n## What\n\nIt is.\n\n## Acceptance criteria\n\n- [ ] it is\n\n"
+        "## Doc impact\n\nNo doc impact: none.\n\n## Dependencies\n\n- Blocked by: #1\n",
+        encoding="utf-8",
+    )
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--body-file", str(body)))
+    assert rc == 0
+    assert "- Blocked by: #1" in _filed_body(calls)
+    err = capsys.readouterr().err
+    assert "body.waits.refused-line" in err and "#1 is an ancestor" in err
+    # The project selects links, so the line is in the form it did not select.
+    assert "body.waits.other-form" in err
+
+
+# --- claims on deferred builds and watch issues (DEC-087 points 1 to 3) ------------
+
+_WATCH_BODY = (
+    "## What\n\nWatches for the reads to repeat.\n\n## Acceptance criteria\n\n- [ ] it holds\n\n"
+    "## Doc impact\n\nNo doc impact: none.\n\n## Dependencies\n\n- Blocked by: nothing\n\n"
+    "## Deferred builds\n\nWatches: once measurements show the same reads repeating\n"
+)
+
+
+def _body_file(tmp_path, text: str):
+    path = tmp_path / "body.md"
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def _owing(ci, monkeypatch, *points: str) -> None:
+    builds = tuple(
+        ci.build_claims.Build(p, p.split("#")[0], p.split("#")[1], "once", "accepted", True)
+        for p in points
+    )
+    monkeypatch.setattr(
+        ci.build_claims, "owed_on_default_branch", lambda _root: ci.build_claims.Owed(builds)
+    )
+
+
+def test_a_watch_issue_is_filed_with_no_parent(ci, tmp_path, monkeypatch, capsys) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra, parent=None)
+    assert rc == 0, capsys.readouterr().err
+    assert "Watches: once measurements" in _filed_body(calls)
+    assert "--parent is required" not in capsys.readouterr().err
+
+
+def test_a_watch_issue_given_a_parent_is_refused_before_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, "Feature: #1\n\n" + _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body.deferred-builds.watch-parent" in err and "given #1" in err
+
+
+def test_a_builds_line_that_is_no_claim_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    body = "Feature: #1\n\n## What\n\nIt builds.\n\n## Deferred builds\n\nBuilds: DEC-004#2\n"
+    extra = ("--body-file", _body_file(tmp_path, body))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body.deferred-builds.no-claim" in err and "without its capability" in err
+
+
+def test_a_claim_with_no_wait_on_a_watch_issue_is_filed_and_reported(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    _owing(ci, monkeypatch, "PRJ-012#4")
+    body = "Feature: #1\n\n## What\n\nIt builds.\n\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    extra = ("--body-file", _body_file(tmp_path, body), "--waits-on", "20")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 0 and _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "[warning] body.deferred-builds.no-watch" in err
+    assert "body.deferred-builds.not-owed" not in err

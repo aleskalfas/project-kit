@@ -6,6 +6,8 @@ date: 2026-07-07
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [project-management:DEC-078-one-actor-per-act].** Under every credential, an audit record's actor is its act's actor, the account the credential acts as, in the backbone's one spelling of accounts, with no display name and no email, and where the commands know no acting account it is empty. Overturned: point 1's "login + display name; email where the source has it". The rest stands.
+
 **In plain terms:** the capability posts audit comments today from several places in
 several ad-hoc one-line formats — `Promoted Todo → Backlog …`, `Bypassed by …`,
 `Handoff: @from → @to …`. This record replaces those scattered strings with **one
@@ -25,7 +27,7 @@ a `--bypass` override records its reason
 ([project-management:DEC-014-validation-severity-model]'s `bypassable-with-audit`
 template), a handoff records who passed work to whom (DEC-026), and — newly —
 instance-ownership claim / handoff / abandon / release events form an append-only log
-([project-management:DEC-043-ownership-substrate-selection] D3). Every one of these is
+([project-management:DEC-043-ownership-substrate-selection] point 3). Every one of these is
 "post a parseable, idempotent comment recording who did what, when, and why."
 
 Today each is a hand-rolled string with its own shape, and the idempotence
@@ -50,7 +52,9 @@ the methodology's; the presentation is the adopter's to restyle.
 It separates a fixed machine layer from an overridable presentation layer, and the
 existing audit strings plus the new ownership event log are all expressed through it.
 
-**1. A structured audit record is the input.** Every audit event is a record with a
+### 1. A structured audit record is the input
+
+Every audit event is a record with a
 fixed field vocabulary: `event` type (e.g. `promote`, `bypass`, `handoff`, `claim`,
 `abandon`, `release`), `actor` (login + display name; email where the source has it),
 `timestamp`, the affected subject, an event-specific structured `payload` (e.g.
@@ -58,7 +62,8 @@ fixed field vocabulary: `event` type (e.g. `promote`, `bypass`, `handoff`, `clai
 free-text `reason` where the event carries one. Call sites construct the record;
 they never format the comment themselves.
 
-**2. Each posted comment carries two layers.**
+### 2. Each posted comment carries two layers
+
 - A **hidden, versioned machine stamp** — a single HTML-comment line encoding the
   record's structured fields (`<!-- pkit:audit v=1 event=… … -->`). It is **fixed
   and stable**: tooling parses it, and the [project-management:DEC-024-lifecycle-hooks]
@@ -68,33 +73,43 @@ they never format the comment themselves.
 - A **rendered human presentation** — generated from the record through a template.
   Nothing parses this layer, so it is free to be readable.
 
-**3. The presentation template is adopter-overridable; the stamp is not.** The kit
+### 3. The presentation template is adopter-overridable; the stamp is not
+
+The kit
 ships a sensible default render; an adopter who wants a different house style edits
 the template, and all tooling keeps working because the stamp is untouched. This is
 the project-neutrality split: structure is the methodology's, aesthetics are the
 adopter's.
 
-**4. The default render is richer than today, and verbosity is per-event-type.** The
+### 4. The default render is richer than today, and verbosity is per-event-type
+
+The
 kit default uses GitHub-native alert callouts to carry event class visually
 (routine → `[!NOTE]`, an override happened → `[!WARNING]`, terminal → `[!IMPORTANT]`),
-a bold title line, and a consistent `actor · timestamp` metadata line, with the
-reason as body text. **Authorisation events** (promote, bypass, handoff) render the
+a bold title line, and a consistent metadata line, which shows the timestamp and
+no actor, since a comment's actor is the account that posts it, while a project's
+own template stays its own (DEC-078 point 2) (refinement per
+[project-management:DEC-078-one-actor-per-act]), with the reason as body text.
+**Authorisation events** (promote, bypass, handoff) render the
 full callout; **routine, high-frequency events** (ownership claim / abandon churn)
 render a compact one-liner, so the timeline is not flooded. The **exact default
 aesthetic is confirmed against a live rendered ticket** during implementation, not
 frozen here — this record fixes the *structure* (two layers, per-event verbosity,
 overridable template), not the final glyphs.
 
-**5. The existing audit strings migrate onto the facility.** The DEC-026 promote /
+### 5. The existing audit strings migrate onto the facility
+
+The DEC-026 promote /
 handoff strings and the DEC-014 bypass template are re-expressed as events through
 this facility; their machine stamps preserve the parseable-prefix intent DEC-026
-called out. The **instance-ownership event log** (DEC-043 D3) is this facility
+called out. The **instance-ownership event log** (DEC-043 point 3) is this facility
 specialised with the ownership event types — it is *not* a parallel comment
 mechanism, and its per-object-atomic append semantics (one comment per event) are the
 facility's normal append behaviour.
 
-**6. The facility is presentation only — it changes no gate, transition, or
-severity.** It is the carrier for audit comments; what *requires* an audit comment,
+### 6. The facility is presentation only — it changes no gate, transition, or severity
+
+It is the carrier for audit comments; what *requires* an audit comment,
 and at what severity, remains owned by DEC-014 / DEC-024 / DEC-026 / DEC-043. Posting
 through the facility does not alter when a comment is required or what it authorises.
 
@@ -156,7 +171,7 @@ freezing a look no one has seen rendered.
   any external parser depends on the *old* prefix (if so, the stamp carries a
   compatibility alias). Surface change → capability version bump per [pkit:PRJ-002];
   a migration is authored if any committed adopter artifact embeds the old format.
-- **The instance-ownership event log** (DEC-043 D3, contract [pkit:ADR-041]) is emitted
+- **The instance-ownership event log** (DEC-043 point 3, contract [pkit:ADR-041]) is emitted
   through this facility; the ownership-event comment sole-constructor ADR-041 names *is*
   this facility's builder specialised with ownership event types.
 - **Deferred (named, not built):** the confirmed default glyph set (validated live);

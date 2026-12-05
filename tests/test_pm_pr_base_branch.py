@@ -24,6 +24,9 @@ from typing import Any
 
 import pytest
 
+from tests import pm_assignee_lookup
+from tests.adopter_repo import sign_nothing
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CAP_ROOT = REPO_ROOT / ".pkit" / "capabilities" / "project-management"
 SCRIPTS = CAP_ROOT / "scripts"
@@ -58,6 +61,13 @@ def _load(script: str):
     return module
 
 
+@pytest.fixture(autouse=True)
+def _assignees_are_users(monkeypatch):
+    """GitHub answers every bare login `start-work` assigns here as a user's
+    account (DEC-079 point 1)."""
+    return pm_assignee_lookup.answer(monkeypatch)
+
+
 @pytest.fixture(scope="module")
 def verbs():
     loaded = {s: _load(s) for s in ("start-work", "open-pr", "create-draft", "review-work")}
@@ -76,9 +86,9 @@ def _stub_gates(
     monkeypatch.setattr(mod, "load_adopter_config", _no_config)
     _backbone_answers(monkeypatch, mod.infer.default_branch)
     monkeypatch.setattr(mod, "_read_members", lambda *a: [])
-    monkeypatch.setattr(
-        mod, "resolve_invoker_identity", lambda **k: SimpleNamespace(github_login="me")
-    )
+    # GitHub answers that the credential acts as `me`, a user's account.
+    me = sys.modules["_lib.membership"].Identity(github_login="me", email=None, kind="user")
+    monkeypatch.setattr(mod, "resolve_invoker_identity", lambda **k: me)
     monkeypatch.setattr(mod, "check_membership", lambda *a: SimpleNamespace(allowed=True))
     monkeypatch.setattr(mod, "_gh_get_issue", lambda _n, _config: issue)
 
@@ -124,7 +134,7 @@ def test_start_work_cuts_the_branch_off_the_resolved_base(
     issue = {**_issue(body), "title": "[Task] do thing", "labels": ["state:backlog"]}
     _stub_gates(monkeypatch, mod, issue, ["start-work", "42", "--yes"])
     monkeypatch.setattr(mod, "_derive_branch_prefix", lambda *a: "fix")
-    monkeypatch.setattr(mod, "_existing_branch_for_issue", lambda _n: None)
+    monkeypatch.setattr(mod.issue_branch, "_local_branches", lambda: ())
     captured = {}
 
     def fake_create_branch(name, base):
@@ -159,7 +169,7 @@ def test_create_draft_targets_the_resolved_base(
 ) -> None:
     mod = verbs["create-draft"]
     _stub_gates(monkeypatch, mod, _issue(body), ["create-draft", "42", "--yes", *extra_argv])
-    monkeypatch.setattr(mod, "_find_issue_branch", lambda _n: BRANCH)
+    monkeypatch.setattr(mod.issue_branch, "_local_branches", lambda: (BRANCH,))
     monkeypatch.setattr(mod, "_find_pr_for_branch", lambda *a: None)
     captured = {}
 
@@ -195,9 +205,9 @@ def test_review_work_opens_its_pr_against_the_resolved_base(
         "labels": ["type:bug", "state:in-progress"],
     }
     _stub_gates(monkeypatch, mod, issue, ["review-work", "42", "--yes", *extra_argv])
-    monkeypatch.setattr(mod, "_find_issue_branch", lambda _n: BRANCH)
+    monkeypatch.setattr(mod.issue_branch, "_local_branches", lambda: (BRANCH,))
     monkeypatch.setattr(mod, "_find_pr_for_branch", lambda *a: None)
-    monkeypatch.setattr(mod, "_ready_body_ok", lambda *a: True)
+    monkeypatch.setattr(mod, "_ready_findings", lambda *a, **k: [])
     captured = {}
 
     def fake_create_ready(branch, base, title, body, config):
@@ -263,21 +273,21 @@ def test_every_verb_refuses_when_the_backbone_cannot_say_the_default_branch(
     def prefix(*_a: Any) -> str:
         return "fix"
 
-    def no_branch(_n: int) -> None:
-        return None
-
     def the_branch(*_a: Any) -> str:
         return BRANCH
 
     seams: dict[str, Any] = {
         "_derive_branch_prefix": prefix,
-        "_existing_branch_for_issue": no_branch,
-        "_find_issue_branch": the_branch,
         "_current_branch": the_branch,
     }
     for name, seam in seams.items():
         if hasattr(mod, name):
             monkeypatch.setattr(mod, name, seam)
+    # start-work finds no branch and would cut one; the PR-opening verbs find
+    # the issue's branch.
+    if hasattr(mod, "issue_branch"):
+        local = () if verb == "start-work" else (BRANCH,)
+        monkeypatch.setattr(mod.issue_branch, "_local_branches", lambda: local)
 
     def acted(*_a: Any, **_k: Any) -> Any:
         raise AssertionError("acted on a guessed branch")
@@ -295,6 +305,7 @@ def integration_clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pkit_on_p
     start-work leaves it: no local integration branch, feature branch cut from
     the remote-tracking ref, one commit ahead."""
     _git(tmp_path, "init", "-q", "-b", "main")
+    sign_nothing(tmp_path)
     _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "root")
     sha = _git(tmp_path, "rev-parse", "HEAD")
     _git(tmp_path, "update-ref", "refs/remotes/origin/integration/foo", sha)
@@ -339,7 +350,7 @@ def test_create_draft_names_a_missing_base_instead_of_claiming_no_commits(
     mod = verbs["create-draft"]
     body = MARKED_BODY
     _stub_gates(monkeypatch, mod, _issue(body), ["create-draft", "42", "--yes"])
-    monkeypatch.setattr(mod, "_find_issue_branch", lambda _n: BRANCH)
+    monkeypatch.setattr(mod.issue_branch, "_local_branches", lambda: (BRANCH,))
     why = f"it does not resolve here: fetch it (e.g. `git fetch origin {INTEGRATION}`)"
 
     def unresolved(_base: str) -> tuple[None, str]:

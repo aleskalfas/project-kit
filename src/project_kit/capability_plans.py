@@ -9,7 +9,11 @@ Three readers of the one wiring resolver (`connections`, ADR-057 points 2 and
   (`accepts`, `offers`), its extensions (`contributes`, `subscribes`,
   `depends-on`), and what would connect here — for an installed capability
   the live wiring's bindings to and from it, for one not installed the
-  bindings of the wiring the project would have with it installed.
+  bindings of the wiring the project would have with it installed. Beside
+  them, the loaded rule set it ships, with each accepted rule by id and
+  title, read where its files are now as install reads it
+  (`loaded_rules.read_component`): installing it is the consent to them
+  (COR-070 point 3).
 - **The plans.** An install plan and an uninstall plan are the difference
   between the live wiring and the wiring the resolver computes for the
   installed set plus or minus the capability (`connections.resolve_wiring_with`),
@@ -20,7 +24,9 @@ Three readers of the one wiring resolver (`connections`, ADR-057 points 2 and
   conflicts it would open and the command that resolves each, what the
   capability needs that the project does not give it (the errors the install
   would put on the capability itself — unmet mandatory marks, mandatory
-  cycles, required versions), and the role blocks whose meaning changes; an
+  cycles, required versions), the role blocks whose meaning changes, and the
+  types it would bring whose names a bare project type uses (COR-056 point 2,
+  read by artefact discovery's one comparison); an
   uninstall plan names the fillers lost, the counterparts left without a
   provider — processes among them — the artefacts whose role blocks would be
   orphaned, and the selections left naming the capability. A plan writes
@@ -58,7 +64,13 @@ from project_kit import backbone_schemas as bs
 from project_kit import capabilities as caps
 from project_kit import cli_render
 from project_kit import connections as cx
-from project_kit.friction_discovery import discover_artefacts
+from project_kit import loaded_rules as lr
+from project_kit.friction_discovery import (
+    bare_type_collisions,
+    declared_types,
+    discover_artefacts,
+    read_friction_settings,
+)
 from project_kit.package_validate import POINT_SEPARATOR, Severity
 
 # The operations a plan is computed for.
@@ -415,6 +427,15 @@ class Conflict:
 
 
 @dataclass(frozen=True)
+class TypeNameTaken:
+    """A type the capability would bring whose name a bare project type uses
+    (COR-056 point 2): installed, it would fail validation on each place."""
+
+    type: str  # the capability's type, `<capability>:<name>`
+    places: tuple[str, ...]  # each project place giving the bare type, `<file>:<pointer>`
+
+
+@dataclass(frozen=True)
 class InstallPlan:
     capability: str
     version: str | None
@@ -423,6 +444,7 @@ class InstallPlan:
     conflicts: tuple[Conflict, ...]
     needs: tuple[FindingRef, ...]  # the errors the install would put on the capability itself
     role_blocks: tuple[RoleBlockChange, ...]
+    type_names: tuple[TypeNameTaken, ...] = ()  # its types whose names the project uses
 
 
 @dataclass(frozen=True)
@@ -475,7 +497,22 @@ def plan_install(target_root: Path, candidate: Candidate) -> InstallPlan:
         conflicts=conflicts,
         needs=needs,
         role_blocks=role_block_changes(target_root, before, after),
+        type_names=_type_names_taken(target_root, candidate),
     )
+
+
+def _type_names_taken(target_root: Path, candidate: Candidate) -> tuple[TypeNameTaken, ...]:
+    """The candidate's types whose names a bare project type uses, each with the
+    project places giving it, read by discovery's one comparison
+    (`bare_type_collisions`, COR-056 point 2). The project renames its own type
+    before it installs the capability, or its validation fails."""
+    places = read_friction_settings(target_root).places
+    taken: dict[str, list[str]] = {}
+    for place, declared in bare_type_collisions(
+        declared_types(candidate.name, candidate.package), places
+    ):
+        taken.setdefault(declared.type, []).append(f"{place.file}:{place.pointer}/type")
+    return tuple(TypeNameTaken(type_, tuple(where)) for type_, where in taken.items())
 
 
 def plan_uninstall(target_root: Path, name: str, origin: str) -> UninstallPlan:
@@ -554,6 +591,7 @@ class PointView:
     policy: str | None  # a data point's combination policy in force
     mandatory: str | None  # the reason, when the mark is set
     process: str | None  # an offered process's definition id
+    question: str | None = None  # a data point's question, the definer's command (COR-061)
 
 
 @dataclass(frozen=True)
@@ -587,6 +625,22 @@ class RoleView:
 
 
 @dataclass(frozen=True)
+class RuleView:
+    id: str
+    title: str
+
+
+@dataclass(frozen=True)
+class LoadedSetView:
+    """The loaded rule set a capability ships, with its accepted rules: those installing
+    it consents to (COR-070 point 3)."""
+
+    citation: str  # the set as cited, `<capability>:<SET>`
+    version: str | None
+    rules: tuple[RuleView, ...]
+
+
+@dataclass(frozen=True)
 class CapabilityView:
     name: str
     version: str | None
@@ -598,12 +652,14 @@ class CapabilityView:
     offers: tuple[PointView, ...]
     extensions: tuple[ExtensionView, ...]
     connections: tuple[ConnectionView, ...]
+    loaded_rules: LoadedSetView | None  # None where it ships no loaded set
 
 
 def show(target_root: Path, candidate: Candidate) -> CapabilityView:
     """The candidate's connections from its package metadata, and what would
     connect here: the live wiring when it is installed, else the wiring the
-    project would have with it installed."""
+    project would have with it installed. With them, its loaded set, read from
+    its files where they are now, as install reads it before the copy."""
     if candidate.installed:
         wiring = cx.resolve_wiring(target_root)
     else:
@@ -621,7 +677,15 @@ def show(target_root: Path, candidate: Candidate) -> CapabilityView:
         offers=tuple(_point_view(p) for p in declared.points if p.kind is not cx.PointKind.DATA),
         extensions=tuple(_extension_view(c) for c in declared.counterparts),
         connections=_connections_of(wiring, name),
+        loaded_rules=_loaded_set_view(lr.read_component(name, candidate.component_dir)),
     )
+
+
+def _loaded_set_view(reading: lr.SetReading | None) -> LoadedSetView | None:
+    if reading is None:
+        return None
+    rules = tuple(RuleView(rule_id, title) for rule_id, (title, _s) in reading.rules.items())
+    return LoadedSetView(reading.citation, reading.version, rules)
 
 
 def _role_view(wiring: cx.Wiring, role: str) -> RoleView:
@@ -640,6 +704,7 @@ def _point_view(point: cx.Point) -> PointView:
         policy=point.policy,
         mandatory=point.mandatory,
         process=point.process_id,
+        question=point.question,
     )
 
 
@@ -817,7 +882,23 @@ def render_show(view: CapabilityView) -> str:
     lines.extend(_section("Points it offers", [_point_text(p) for p in view.offers]))
     lines.extend(_section("Extensions", [_extension_text(e) for e in view.extensions]))
     lines.extend(_section("What connects here", [_connection_text(c) for c in view.connections]))
+    lines.extend(_loaded_rules_section(view.loaded_rules))
     return "\n".join(lines) + "\n"
+
+
+def _loaded_rules_section(loaded: LoadedSetView | None) -> list[str]:
+    """The loaded set's accepted rules, counted, under a line naming the set and its
+    version; `none` where the capability ships no loaded set, as `_section` says it."""
+    if loaded is None:
+        return _section("Loaded rules", [])
+    rows = [f"{rule.id}  {rule.title}" for rule in loaded.rules] or ["none accepted"]
+    return [
+        "",
+        "  " + cli_render.style("heading", f"Loaded rules ({len(loaded.rules)})"),
+        f"    {loaded.citation} {loaded.version or 'no version'} — installing the capability "
+        f"is the consent to its rules (COR-070 point 3):",
+        *(f"      {row}" for row in rows),
+    ]
 
 
 def render_install_plan(plan: InstallPlan) -> str:
@@ -833,6 +914,17 @@ def render_install_plan(plan: InstallPlan) -> str:
         conflict_lines.extend(f"  {command}" for command in conflict.resolve)
     lines.extend(_section("Role conflicts", conflict_lines))
     lines.extend(_section("What it needs", [_finding_text(f) for f in plan.needs]))
+    lines.extend(
+        _section(
+            "Type names the project uses",
+            [
+                f"{taken.type}: a bare project type takes its name at {', '.join(taken.places)}. "
+                f"Rename the project's type before the install, or validation fails "
+                f"(COR-056 point 2)"
+                for taken in plan.type_names
+            ],
+        )
+    )
     lines.extend(_role_block_section(plan.role_blocks))
     lines.extend(_diff_tail(plan.diff, "install"))
     return "\n".join(lines) + "\n"
@@ -939,6 +1031,8 @@ def _point_text(point: PointView) -> str:
         parts.append(f"process {point.process}")
     if point.mandatory:
         parts.append(f"mandatory: {point.mandatory}")
+    if point.question:
+        parts.append(f"question: {point.question}")
     text = f"{point.address} ({', '.join(parts)})"
     return f"{text} — {point.description}" if point.description else text
 

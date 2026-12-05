@@ -9,6 +9,7 @@ and `pkit validate` runs the "packages" pass."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -397,6 +398,15 @@ def test_an_address_that_is_not_words_is_refused(
             "/requires_capabilities",
             "not of type 'array'",
         ),
+        (
+            {
+                "requires_capabilities": [
+                    {"name": "evidence", "version": ">=0.1", "optional": "yes"}
+                ]
+            },
+            "/requires_capabilities/0/optional",
+            "not of type 'boolean'",
+        ),
         ({"aliases": ["Bad Name"]}, "/aliases/0", "does not match"),
         ({"footprint": [".claude", ".claude"]}, "/footprint", "non-unique"),
         (
@@ -416,6 +426,17 @@ def test_wrong_type_is_an_error(
     errors = _messages(_validate(_package(**overrides), schema, component_dir), pv.Severity.ERROR)
     assert path in errors, errors
     assert fragment in errors[path]
+
+
+def test_a_dependency_may_be_marked_optional(schema: dict[str, Any], component_dir: Path) -> None:
+    """`optional: true` on a `requires_capabilities` entry is part of the schema (COR-030)."""
+    raw = _package(
+        requires_capabilities=[
+            {"name": "evidence", "version": ">=0.1", "optional": True},
+            {"name": "living-docs", "version": ">=0.1", "optional": False},
+        ]
+    )
+    assert _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR) == {}
 
 
 def test_a_file_that_is_not_a_mapping_is_one_root_error(
@@ -547,6 +568,66 @@ def test_a_validator_names_a_declared_command_that_declares_the_query_contract(
         "/commands/create/page/query-contract",
         "/validators/citations/command",
     }
+
+
+_ACCEPTED = "/connections/extension-points/accepts/pkit::documentation:reading-evidence"
+
+
+def _asking(question: Any) -> dict[str, Any]:
+    """The package whose data point names `question` as its question (COR-061)."""
+    connections = _connections()
+    connections["extension-points"]["accepts"]["pkit::documentation:reading-evidence"][
+        "question"
+    ] = question
+    return _package(connections=connections)
+
+
+def test_a_data_points_question_names_a_declared_command(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    assert _validate(_asking("create page"), schema, component_dir) == []
+    errors = _messages(_validate(_asking("ask"), schema, component_dir), pv.Severity.ERROR)
+    assert errors == {
+        f"{_ACCEPTED}/question": (
+            "command 'ask' is not declared in `commands:` (declared: ['create page', 'publish'])."
+        )
+    }
+
+
+def test_a_data_points_question_is_no_query(schema: dict[str, Any], component_dir: Path) -> None:
+    raw = _asking("publish")
+    raw["commands"]["publish"]["query-contract"] = True
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert errors == {
+        f"{_ACCEPTED}/question": (
+            "point 'pkit::documentation:reading-evidence' names command 'publish' as its "
+            "question, which declares the query contract (`query-contract: true`): a question "
+            "records the person's answers, so it writes and is no query (COR-061 point 1). "
+            "Drop the declaration, or name another command."
+        )
+    }
+
+
+def test_only_a_data_point_takes_a_question(schema: dict[str, Any], component_dir: Path) -> None:
+    connections = _connections()
+    connections["extension-points"]["offers"] = {
+        "pkit::documentation:page-created": {
+            "kind": "event",
+            "schema_version": 1,
+            "description": "A page landed.",
+            "command": "publish",
+            "schema": "reading-evidence.schema.json",
+            "subject": "page",
+            "question": "publish",
+        }
+    }
+    errors = _messages(
+        _validate(_package(connections=connections), schema, component_dir), pv.Severity.ERROR
+    )
+    assert list(errors) == [
+        "/connections/extension-points/offers/pkit::documentation:page-created/question"
+    ]
+    assert "unknown key 'question'" in next(iter(errors.values()))
 
 
 def _reading(reads: Any, *, contract: bool = True) -> dict[str, Any]:
@@ -935,14 +1016,19 @@ def test_friction_places_lie_inside_a_declared_location_or_the_project(
     }
 
 
+#: The package schema's pattern of a held folder's `path`, as a finding quotes it.
+HELD_PATH = "'^(?!.*\\\\*\\\\*)(?:.*/)?[^/*?\\\\[]+/?$'"
+
+
 def test_friction_held_folders_name_a_location_and_are_folders_in_it(
     schema: dict[str, Any], component_dir: Path
 ) -> None:
     """A held folder is written as a place is, but names the location it lies within
-    and is a folder there — never a glob (COR-050 point 1). The schema says so and
-    refuses another key in an entry; the repository checks hold its path and
-    location as a place's, and repeat the two held rules for a tree without a
-    schema, with the same locations."""
+    and is a folder there, or a glob of folders at one depth before a plain last
+    segment — never `**`, never a glob in that last segment (COR-050 point 1;
+    #1821). The schema says so and refuses another key in an entry; the
+    repository checks hold its path and location as a place's, and repeat the
+    held rules for a tree without a schema, with the same locations."""
     raw = _package(
         docs={"locations": {"records": {"path": "records"}}},
         friction={
@@ -951,7 +1037,10 @@ def test_friction_held_folders_name_a_location_and_are_folders_in_it(
                 {"path": "notes/acts"},
                 {"location": "logs", "path": "runs"},
                 {"location": "records", "path": "../outside"},
+                {"location": "records", "path": "runs/**"},
                 {"location": "records", "path": "runs/*"},
+                {"location": "records", "path": "*/runs"},
+                {"location": "records", "path": "[ab]?/runs/"},
             ]
         },
     )
@@ -966,11 +1055,12 @@ def test_friction_held_folders_name_a_location_and_are_folders_in_it(
             "'../outside' is not a path relative to its location or the project: it contains "
             "a `..` segment."
         ),
-        "/friction/held/4/path": "'runs/*' does not match '^[^*?\\\\[]+$'",
+        "/friction/held/4/path": f"'runs/**' does not match {HELD_PATH}",
+        "/friction/held/5/path": f"'runs/*' does not match {HELD_PATH}",
     }
     raw["friction"]["held"].append({"location": "records", "path": "runs", "kind": "records"})
     errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
-    assert "/friction/held/5/kind" in errors
+    assert "/friction/held/8/kind" in errors
 
     without_schema = _messages(_validate(raw, None, component_dir), pv.Severity.ERROR)
     assert without_schema["/friction/held/1"] == (
@@ -978,13 +1068,19 @@ def test_friction_held_folders_name_a_location_and_are_folders_in_it(
         "`docs.locations` (COR-050 point 1)."
     )
     assert without_schema["/friction/held/4/path"] == (
-        "held folder 'runs/*' is a glob: a held folder is a folder (COR-050 point 1)."
+        "held folder 'runs/**' spans folders with `**`: a held folder is a folder, or a glob "
+        "of folders at one depth (COR-050 point 1)."
+    )
+    assert without_schema["/friction/held/5/path"] == (
+        "held folder 'runs/*' ends in a glob: only the segments before the folder's own name "
+        "may be globs (COR-050 point 1)."
     )
     assert set(without_schema) == {
         "/friction/held/1",
         "/friction/held/2/location",
         "/friction/held/3/path",
         "/friction/held/4/path",
+        "/friction/held/5/path",
     }
 
 
@@ -1176,6 +1272,17 @@ def _installed_package(adopter_root: Path, name: str) -> Path:
     return adopter_root / ".pkit" / "capabilities" / name / "package.yaml"
 
 
+def _with_component_version(text: str, value: str) -> str:
+    """`text` with its component's `version` set to `value`, whatever version it carried.
+
+    A release moves the version a package carries, so a test that breaks it rewrites
+    the line it finds, not the number the repository holds today (#2377).
+    """
+    rewritten, count = re.subn(r"^(  version: ).*$", rf"\g<1>{value}", text, count=1, flags=re.M)
+    assert count == 1, "the package names no component version"
+    return rewritten
+
+
 def test_pkit_validate_fails_on_an_unknown_key_naming_the_nearest_known_one(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
@@ -1215,8 +1322,7 @@ def test_pkit_validate_fails_on_a_package_error(make_adopter_repo: MakeAdopterRe
     adopter = make_adopter_repo(capabilities=("evidence",))
     package = _installed_package(adopter.root, "evidence")
     package.write_text(
-        package.read_text(encoding="utf-8").replace("version: 0.5.1", "version: 5"),
-        encoding="utf-8",
+        _with_component_version(package.read_text(encoding="utf-8"), "5"), encoding="utf-8"
     )
 
     result = CliRunner().invoke(main, ["validate", "--no-refs"])
@@ -1667,11 +1773,200 @@ def test_packages_pass_without_a_schema_in_the_tree_runs_repository_checks_only(
     bs.backbone_schema_path(adopter.root, pv.SCHEMA_KIND).unlink()
     package = _installed_package(adopter.root, "evidence")
     package.write_text(
-        package.read_text(encoding="utf-8").replace("version: 0.5.1", "version: nope")
-        + "foootprint: [x]\n",
+        _with_component_version(package.read_text(encoding="utf-8"), "nope") + "foootprint: [x]\n",
         encoding="utf-8",
     )
     result = pv.validate_installed_packages(adopter.root)
     assert result.schema_note is not None and "skipped" in result.schema_note
     assert result.warnings == 0  # no schema, no unknown-key pass
     assert [f.path for r in result.reports for f in r.errors] == ["/component/version"]
+
+
+# --- the declared project rule set (COR-017) ------------------------------------
+
+
+def _declaring(component_dir: Path, **declared: Any) -> dict[str, Any]:
+    """A package that declares a project rule set, its method set `MTH` shipped."""
+    (component_dir / "rule-sets").mkdir(exist_ok=True)
+    (component_dir / "rule-sets" / "mth.md").write_text(
+        "---\nrule-set: MTH\nversion: 2.0.0\nrules: {}\n---\n\n# MTH\n", encoding="utf-8"
+    )
+    block: dict[str, Any] = {
+        "name": "OURS",
+        "inherits": "MTH",
+        "scope": {"types": ["demo:page"]},
+        "title": "Our rules",
+    }
+    block.update(declared)
+    return _package(
+        friction={"types": {"page": {"description": "A page."}}}, project_rule_set=block
+    )
+
+
+def test_a_declared_project_rule_set_validates_clean(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    assert _validate(_declaring(component_dir), schema, component_dir) == []
+
+
+@pytest.mark.parametrize(
+    ("declared", "path", "says"),
+    [
+        ({"inherits": "NONE"}, "/project_rule_set/inherits", "no method rule set"),
+        ({"name": "MTH"}, "/project_rule_set/name", "would always find the name taken"),
+        (
+            {"scope": {"types": ["demo:page", "other:page"]}},
+            "/project_rule_set/scope/types/1",
+            "not one the capability declares",
+        ),
+        (
+            {"scope": {"types": ["demo:page"], "paths": ["docs/**"]}},
+            "/project_rule_set/scope/paths",
+            "unknown key",
+        ),
+        ({"title": ""}, "/project_rule_set/title", ""),
+    ],
+    ids=["unknown-method-set", "name-of-its-own-set", "foreign-type", "paths", "empty-title"],
+)
+def test_a_declared_project_rule_set_is_held_to_what_the_capability_ships(
+    schema: dict[str, Any], component_dir: Path, declared: dict[str, Any], path: str, says: str
+) -> None:
+    raw = _declaring(component_dir, **declared)
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert path in errors, errors
+    assert says in errors[path]
+
+
+def test_an_unreadable_method_set_version_is_an_error(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring(component_dir)
+    (component_dir / "rule-sets" / "mth.md").write_text(
+        "---\nrule-set: MTH\nversion: two\nrules: {}\n---\n\n# MTH\n", encoding="utf-8"
+    )
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert "cannot pin its major" in errors["/project_rule_set/inherits"]
+
+
+def test_an_adapter_declaring_a_project_rule_set_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring(component_dir)
+    raw["component"] = {"kind": "adapter", "name": "demo", "version": "0.1.0"}
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert "only a capability's install creates one" in errors["/project_rule_set"]
+
+
+# --- the write categories a capability declares (ADR-088 point 1) ---------------
+
+
+def _shipping_designer(component_dir: Path, owns: str = "<demo.work>") -> None:
+    """The capability ships `designer`, owning *owns*, and `reviewer`, owning nothing."""
+    (component_dir / "agents").mkdir(exist_ok=True)
+    (component_dir / "agents" / "designer.md").write_text(
+        f"---\nname: designer\nowns: [{owns}]\n---\n\n# Designer\n", encoding="utf-8"
+    )
+    (component_dir / "agents" / "reviewer").mkdir(exist_ok=True)
+    (component_dir / "agents" / "reviewer" / "reviewer.md").write_text(
+        "---\nname: reviewer\nowns: []\n---\n\n# Reviewer\n", encoding="utf-8"
+    )
+
+
+def _declaring_writes(component_dir: Path, **entry: Any) -> dict[str, Any]:
+    """A package declaring `demo.work`, owned by `designer`, answered by `create page`."""
+    _shipping_designer(component_dir)
+    raw = _package()
+    raw["commands"]["create"]["page"]["query-contract"] = True
+    block: dict[str, Any] = {"owner": "designer", "default-query": "create page"}
+    block.update(entry)
+    raw["write_categories"] = {"demo.work": block}
+    return raw
+
+
+def test_declared_write_categories_validate_clean(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    assert _validate(_declaring_writes(component_dir), schema, component_dir) == []
+    raw = _declaring_writes(component_dir)
+    del raw["write_categories"]["demo.work"]["default-query"]  # no default is allowed
+    assert _validate(raw, schema, component_dir) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "says"),
+    [("work", "is not named `demo.<word>`"), ("other.work", "is not named `demo.<word>`")],
+    ids=["no-dot", "another-capability"],
+)
+def test_a_write_category_named_outside_its_capability_is_refused(
+    schema: dict[str, Any], component_dir: Path, name: str, says: str
+) -> None:
+    raw = _declaring_writes(component_dir)
+    raw["write_categories"] = {name: raw["write_categories"]["demo.work"]}
+    for applied in (schema, None):  # the schema-less tree is held to it too
+        errors = _messages(_validate(raw, applied, component_dir), pv.Severity.ERROR)
+        assert says in errors[f"/write_categories/{name}"], errors
+
+
+@pytest.mark.parametrize(
+    ("entry", "path", "says"),
+    [
+        ({"owner": "painter"}, "/write_categories/demo.work/owner", "no agent the capability"),
+        ({"owner": "reviewer"}, "/write_categories/demo.work/owner", "does not name <demo.work>"),
+        ({"default-query": "missing"}, "/write_categories/demo.work/default-query", "missing"),
+        (
+            {"default-query": "publish"},
+            "/write_categories/demo.work/default-query",
+            "does not declare the query contract",
+        ),
+        ({"pages": "x"}, "/write_categories/demo.work/pages", "unknown key"),
+    ],
+    ids=["unknown-owner", "owner-without-the-placeholder", "no-leaf", "no-contract", "unknown"],
+)
+def test_a_write_category_is_held_to_what_the_capability_ships(
+    schema: dict[str, Any], component_dir: Path, entry: dict[str, Any], path: str, says: str
+) -> None:
+    errors = _messages(
+        _validate(_declaring_writes(component_dir, **entry), schema, component_dir),
+        pv.Severity.ERROR,
+    )
+    assert path in errors, errors
+    assert says in errors[path]
+
+
+def test_a_default_query_that_reads_beyond_the_working_tree_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring_writes(component_dir)
+    raw["commands"]["create"]["page"]["reads"] = ["settled"]
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert "declares `reads`" in errors["/write_categories/demo.work/default-query"]
+
+
+def test_a_second_agent_owning_a_declared_category_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring_writes(component_dir)
+    (component_dir / "agents" / "reviewer" / "reviewer.md").write_text(
+        "---\nname: reviewer\nowns: [<demo.work>]\n---\n", encoding="utf-8"
+    )
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert "agent 'reviewer' names <demo.work>" in errors["/write_categories/demo.work"]
+
+
+def test_a_write_category_without_an_owner_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring_writes(component_dir)
+    del raw["write_categories"]["demo.work"]["owner"]
+    assert "/write_categories/demo.work" in _messages(
+        _validate(raw, schema, component_dir), pv.Severity.ERROR
+    )
+
+
+def test_an_adapter_declaring_write_categories_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring_writes(component_dir)
+    raw["component"] = {"kind": "adapter", "name": "demo", "version": "0.1.0"}
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    assert "only a capability ships agents" in errors["/write_categories"]

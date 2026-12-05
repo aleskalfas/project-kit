@@ -1,4 +1,4 @@
-"""Install helpers for `pkit init` and `pkit sync`.
+"""Install helpers for `pkit init`, `pkit sync` and `pkit upgrade`.
 
 The Python port of `cmd_init` from `.pkit/cli/pkit`. Behaviour preserved
 exactly: same target-root resolution, same area iteration order, same
@@ -14,24 +14,31 @@ import shlex
 import shutil
 import stat
 import subprocess
+import sysconfig
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
 from enum import StrEnum
 from importlib.resources import as_file, files
 from pathlib import Path, PurePath
+from typing import Any
 
 import click
 
-from project_kit import treecopy, workspace
+from project_kit import project_config, session_guard, treecopy, workspace
+from project_kit.lifecycle_ownership import OWNERSHIP_MODULE
 from project_kit.router import (
+    DISTRIBUTION_GIT_URL,
     can_exec_source_dispatcher,
     dispatcher_repair,
     is_route_bypassed,
     is_routed_child,
     is_source_checkout,
     looks_like_pkit_install,
+    pin_file_path,
     source_dispatcher,
     source_dispatcher_missing,
+    write_version_pin,
 )
 
 # Settings-file template seeded into adopter projects when no
@@ -46,11 +53,12 @@ EMPTY_PROJECT_SETTINGS_JSON = """\
 """
 
 
-# Seeded into `.pkit/agents/project/overlay.yaml` on first install (or
-# when sync catches up an adopter installed before the agents area
-# landed). Safe defaults so deploy-agents.sh succeeds out of the box;
-# adopters tailor the paths to their actual layout.
-_AGENTS_OVERLAY_SEED = """\
+# Seeded into `.pkit/agents/project/overlay.yaml` where it is missing: by first
+# install, by a version transition (`seed_missing_paths`), and by `pkit agents
+# reconcile --write`, which repairs a deleted one (ADR-065 point 11). Safe
+# defaults so deploy-agents.sh succeeds out of the box; adopters tailor the
+# paths to their actual layout.
+AGENTS_OVERLAY_SEED = """\
 # Adopter overlay for kit-shipped agents (per COR-013).
 #
 # Each top-level key is a *category* — a named bucket of adopter-specific
@@ -123,15 +131,31 @@ PROPAGATED_AREAS: tuple[str, ...] = (
     # propagated `rules/core.md` already cites for the migration-script contract.
     "lifecycle",
     # Backbone migrations must reach the adopter tree: `pkit upgrade` reads
-    # `<target>/.pkit/migrations/backbone/` *after* sync to run pending
-    # backbone migrations (ADR-033 §4 — fixes a pre-existing omission where
-    # migrations were read from the source kit but never propagated). Sync
-    # runs before the migration steps in `run_upgrade`, so listing the area
+    # `<target>/.pkit/migrations/backbone/` *after* its propagation step to run
+    # pending backbone migrations (ADR-033 §4 — fixes a pre-existing omission
+    # where migrations were read from the source kit but never propagated). The
+    # step runs before the migration steps in `run_upgrade`, so listing the area
     # here is sufficient for ordering. `capabilities` is deliberately NOT
     # here: capability source is bundled (a distribution medium) but installed
     # on demand, not auto-propagated to every adopter (ADR-033 §3).
     "migrations",
+    # The backbone's method rule sets, its loaded set `OPS` among them (ADR-075 point 1):
+    # the location rule reads every Markdown file of `.pkit/rule-sets/` as a set the
+    # backbone ships. The one area added past the hold below, as its exception names
+    # (ADR-065 point 13).
+    "rule-sets",
 )
+
+# The one core area a project's own area can share a name with today, and the
+# file that tells the core one apart (ADR-065 point 13). `lifecycle` first
+# shipped in v1.149.0, with `ownership.py` in the same commit, and the core area
+# has held that file since. Every other area above but `rule-sets` has shipped
+# since v1.134.0. No release adds another core area or a core adapter until #1600
+# builds the full check: `tests/test_area_name_clash.py` holds the set of areas
+# above, and of the adapters the bundle ships, to today's. `rule-sets` is the one
+# exception the hold names (ADR-065 point 13).
+LIFECYCLE_AREA = OWNERSHIP_MODULE.parent.name
+LIFECYCLE_MARK = OWNERSHIP_MODULE.name
 
 
 @dataclass(frozen=True)
@@ -568,8 +592,8 @@ def refuse_propagation_into_source(
     when given, what the checkout's own code does instead.
 
     Nothing overrides the refusal. The gap is a defect path, not a choice:
-    `--force` overrides only sync's capability downgrade guard, and the routing
-    bypass is itself a way into the gap. The remedy is to run the checkout's own
+    no `--force` overrides it, and the routing bypass is itself a way into the
+    gap. The remedy is to run the checkout's own
     code, which the message names.
     """
     if is_self_host(target_root, source_kit) or not is_source_checkout(target_root):
@@ -636,12 +660,21 @@ def _source_gap_causes(target_root: Path) -> list[str]:
     return causes
 
 
-def install_kit(target_root: Path, dry_run: bool = False) -> None:
+def install_kit(target_root: Path, dry_run: bool = False, refuse_proposals: bool = False) -> None:
     """Run `pkit init` against `target_root`. Refuses to run if `.pkit/`
     already exists, if the source kit doesn't look like a real source
     tree, or if the target is the source itself (project-kit
-    self-hosts).
+    self-hosts). With `refuse_proposals`, the explicit flag, it writes the
+    key that turns the landing check's refusal on (ADR-081 point 5).
+
+    Run by a release candidate, it refuses unless routing is bypassed, and pins
+    the project it installs at the candidate, last of its writes (ADR-089 point
+    7, ADR-064 point 3). The candidate's upgrade through the bypass finishes such
+    an install cut short.
     """
+    from project_kit.candidates import is_candidate, refuse_init
+    from project_kit.manifest import read_kit_version
+
     source_kit = find_source_kit()
     ctx = InstallContext(target_root=target_root, source_kit=source_kit, dry_run=dry_run)
 
@@ -650,6 +683,8 @@ def install_kit(target_root: Path, dry_run: bool = False) -> None:
     _refuse_if_target_is_source(ctx)
     _refuse_reserved_adapter_names(ctx)
     _refuse_shared_component_names(ctx)
+    version = read_kit_version(source_kit)
+    refuse_init(version, target_root, bypassed=is_route_bypassed(os.environ))
 
     click.echo(f"Installing project-kit into {target_root}")
     click.echo(f"  source: {source_kit}")
@@ -658,19 +693,56 @@ def install_kit(target_root: Path, dry_run: bool = False) -> None:
     click.echo()
 
     _mkdir(target_root / ".pkit", ctx)
+    # First install records the backbone's two states in a transition's order
+    # (ADR-065 point 4): the target before anything is copied, the completion
+    # last. An interrupted install then reads as incomplete, and the next
+    # `pkit upgrade` finishes it.
+    _record_install_target(ctx)
     for area in PROPAGATED_AREAS:
         src = source_kit / area
         if src.is_dir():
             _install_area(src, target_root / ".pkit" / area, ctx)
+    # The seed paths, before deploy reads the overlay and merge the adapter's
+    # project settings (ADR-065 point 11).
+    seed_missing_paths(ctx)
+    if refuse_proposals:
+        _write_refuse_proposals(ctx)
 
-    _backup_existing_claude_settings(ctx)
+    # Every adapter the copy placed is registered, and recorded at the version
+    # it ships, before deploy, the render and provisioning read the registry.
+    if ctx.dry_run:
+        click.echo("  would register each adapter at the version it ships (.pkit/manifest.yaml)")
+    else:
+        register_adapters(target_root)
+    # A first install lists every rule core's set binds (ADR-076 point 6).
+    _echo_newly_bound(ctx, {}, [("backbone", source_kit)])
+    settings_backed_up = _backup_existing_claude_settings(ctx)
+    render_rules_index(ctx)
     run_installed_adapter_primitives(ctx)
 
-    _stamp_backbone_manifest(ctx)
     _render_runtime_ignore(ctx)
+    refresh_private_region(ctx)
     ensure_agent_workspace(ctx)
     provision_query_commands(ctx)
-    _print_next_steps(ctx)
+    _record_install_completion(ctx)
+    if is_candidate(version):
+        _pin_the_candidate(ctx, version)
+    _print_next_steps(ctx, settings_backed_up=settings_backed_up, pkit_found=pkit_on_path())
+    warn_if_session_elsewhere(target_root, command="init")
+
+
+def _pin_the_candidate(ctx: InstallContext, version: str) -> None:
+    """Pin the project that an `init` run by the release candidate *version*
+    installed, at that candidate, after the completion. A project on a candidate
+    always stays pinned, so the router keeps it on the candidate's code whatever
+    pkit is installed (ADR-089 point 7, ADR-064 point 3). The write goes through
+    the pin's one writer, `router.write_version_pin`."""
+    pin_path = pin_file_path(ctx.target_root).relative_to(ctx.target_root)
+    if ctx.dry_run:
+        click.echo(f"  {'would pin':<12} {pin_path} -> {version} (a release candidate's install)")
+        return
+    write_version_pin(ctx.target_root, version)
+    click.echo(f"  {'pinned':<12} {pin_path} -> {version} (a release candidate's install)")
 
 
 def ensure_agent_workspace(ctx: InstallContext) -> None:
@@ -721,50 +793,121 @@ def _render_runtime_ignore(ctx: InstallContext) -> None:
     click.echo(visibility.render_runtime_ignore(ctx.target_root, dry_run=ctx.dry_run))
 
 
-def _stamp_backbone_manifest(ctx: InstallContext) -> None:
-    """Write the initial `.pkit/manifest.yaml` with the source kit's backbone version.
+def render_rules_index(ctx: InstallContext) -> None:
+    """Render the capabilities' rules index, `.pkit/rules/capabilities.md`, whole, at the
+    core tier (ADR-076 point 2).
 
-    Auto-registers every installed adapter (adapters ship with the kit
-    and get installed during init, so each lands in the components
-    registry from the start — per COR-010's principle that install adds
-    a registry entry).
-
-    Local import to avoid an import-time cycle: `project_kit.sync`
-    imports `project_kit.install`, and `project_kit.manifest` is
-    intentionally lighter than both — it's fine to import here at call
-    time.
+    Derivable state: rendered from `pkit rule-sets loaded` and the registered adapters'
+    `loaded_rules:` wherever the lifecycle regenerates derivable state, after the
+    manifest is written, so the render reads what is registered. A file at the path that
+    is no index is never written over. Local import, as the other renders'.
     """
-    if ctx.dry_run:
-        click.echo("  would stamp  .pkit/manifest.yaml (backbone manifest + adapter registry)")
-        return
+    from project_kit import loaded_rules
 
+    click.echo(loaded_rules.write_index(ctx.target_root, dry_run=ctx.dry_run))
+
+
+def refresh_private_region(ctx: InstallContext) -> None:
+    """Re-render pkit's region of the local exclude file from the footprint, where the
+    project is private (ADR-009 point 3): a component the step installed may declare
+    footprint the region did not hold. A project that is not private, or not a git
+    repository, is left as it is."""
+    from project_kit import visibility
+
+    line = visibility.refresh_private_region(ctx.target_root, dry_run=ctx.dry_run)
+    if line is not None:
+        click.echo(line)
+
+
+def _echo_newly_bound(
+    ctx: InstallContext, before: Mapping[str, Any], delivered: Sequence[tuple[str, Path]]
+) -> None:
+    """Print what a step newly binds of each loaded set it delivers (ADR-076 point 6)."""
+    from project_kit import loaded_rules
+
+    loaded_rules.echo_bound(ctx.target_root, loaded_rules.bound_by(before, delivered))
+
+
+def _record_install_target(ctx: InstallContext) -> None:
+    """Write `.pkit/manifest.yaml` at the source kit's backbone version, its target,
+    before anything is copied (ADR-065 point 4). No component is registered yet,
+    and no completion is recorded until the install's last step.
+
+    Local import to avoid an import-time cycle: `project_kit.sync` imports
+    `project_kit.install`, and `project_kit.manifest` is intentionally lighter
+    than both — it's fine to import here at call time.
+    """
+    from project_kit.manifest import read_kit_version, record_backbone_target
+
+    backbone_version = read_kit_version(ctx.source_kit)
+    if ctx.dry_run:
+        click.echo(
+            f"  {'would record':<12} .pkit/manifest.yaml backbone_version {backbone_version} "
+            "(the target, before anything is copied)"
+        )
+        return
+    record_backbone_target(ctx.target_root, backbone_version)
+    click.echo(
+        f"  {'recorded':<12} .pkit/manifest.yaml backbone_version {backbone_version} (the target)"
+    )
+
+
+def _record_install_completion(ctx: InstallContext) -> None:
+    """Record `completed_version` equal to `backbone_version`, the install's last
+    write (ADR-065 point 4): from here the project reads as complete."""
+    from project_kit.manifest import read_kit_version, record_completed_version
+
+    backbone_version = read_kit_version(ctx.source_kit)
+    if ctx.dry_run:
+        click.echo(
+            f"  {'would record':<12} .pkit/manifest.yaml completed_version {backbone_version} "
+            "(the completion, last)"
+        )
+        return
+    record_completed_version(ctx.target_root, backbone_version)
+    click.echo(
+        f"  {'recorded':<12} .pkit/manifest.yaml completed_version {backbone_version} "
+        "(the install is complete)"
+    )
+
+
+def register_adapters(target_root: Path) -> list[str]:
+    """Register each adapter under `.pkit/adapters/` that the backbone manifest does
+    not register, and record it at the version its copy ships (ADR-065 point 2).
+
+    First install registers every adapter it copies this way (COR-010: install
+    adds a registry entry), and a version transition registers an adapter its
+    target adds, after propagation. An adapter already registered is left to the
+    transition, which records one with no manifest at its bundled version. Returns
+    the names registered, in name order. Writes nothing when no manifest exists.
+    """
     from project_kit.manifest import (
-        BackboneManifest,
         ComponentRegistryEntry,
-        read_kit_version,
+        adapter_manifest_rel,
+        read_backbone_manifest,
+        record_adapter_version,
         write_backbone_manifest,
     )
 
-    backbone_version = read_kit_version(ctx.source_kit)
-    components: list[ComponentRegistryEntry] = []
-
-    adapters_dir = ctx.target_root / ".pkit" / "adapters"
-    if adapters_dir.is_dir():
-        for adapter_dir in sorted(p for p in adapters_dir.iterdir() if p.is_dir()):
-            components.append(
-                ComponentRegistryEntry(
-                    kind="adapter",
-                    name=adapter_dir.name,
-                    manifest=f".pkit/adapters/{adapter_dir.name}/project/manifest.yaml",
-                )
-            )
-
-    write_backbone_manifest(
-        ctx.target_root,
-        BackboneManifest(backbone_version=backbone_version, components=components),
+    backbone = read_backbone_manifest(target_root)
+    if backbone is None:
+        return []
+    registered = {c.name for c in backbone.components if c.kind == "adapter"}
+    added = [d.name for d in _installed_adapter_dirs(target_root) if d.name not in registered]
+    if not added:
+        return []
+    backbone.components.extend(
+        ComponentRegistryEntry(kind="adapter", name=name, manifest=adapter_manifest_rel(name))
+        for name in added
     )
-    suffix = f"; {len(components)} adapter(s) registered" if components else ""
-    click.echo(f"  {'stamped':<12} .pkit/manifest.yaml (backbone v{backbone_version}{suffix})")
+    write_backbone_manifest(target_root, backbone)
+    for name in added:
+        version = record_adapter_version(
+            target_root, name, target_root / ".pkit" / "adapters" / name / "package.yaml"
+        )
+        at = f" at {version}" if version is not None else " (its package names no version)"
+        click.echo(f"  {'registered':<12} adapter {name!r}{at}")
+    return added
 
 
 def sync_remedy(project_root: Path, cwd: Path | None = None) -> str:
@@ -863,7 +1006,7 @@ def _refuse_if_target_is_source(ctx: InstallContext) -> None:
 def _refuse_reserved_adapter_names(ctx: InstallContext) -> None:
     """Refuse a source that ships an adapter under a reserved name, before anything
     is written: init installs every adapter the source ships and registers it
-    under its directory's name (`_stamp_backbone_manifest`), so it would register
+    under its directory's name (`register_adapters`), so it would register
     that one too. The reasons are `pkit new adapter`'s (`scaffolds.RESERVED_ADAPTER_NAMES`);
     the rename is the source's. Local import: the scaffolds import the dispatcher,
     which imports this module."""
@@ -914,17 +1057,31 @@ def _install_area(src: Path, dst: Path, ctx: InstallContext, *, overwrite: bool 
 
     `overwrite=False` (init): refuses to copy over existing trees, so
     re-running init is the structural error COR-004 specifies.
-    `overwrite=True` (sync): refreshes kit-owned content in place,
-    leaving project-owned content untouched.
+    `overwrite=True` (the propagation step of sync and of a transition):
+    refreshes kit-owned content in place, leaving project-owned content
+    untouched.
+
+    It creates no seed path: an area's `project/` folder, the scratchpad's
+    state folders, the agents overlay and an adapter's project settings are
+    `seed_missing_paths`'s, which first install and a transition run and sync
+    does not (ADR-065 point 11).
     """
     area_name = src.name
     _mkdir(dst, ctx)
 
+    verb = "refreshed" if overwrite else "installed"
+
+    # The file that tells the core `lifecycle` area from a project's own area of
+    # that name is written first, so an interrupted copy leaves the area empty or
+    # holding it, and never reads as a clash of area names (ADR-065 point 13).
+    mark = src / LIFECYCLE_MARK
+    if area_name == LIFECYCLE_AREA and mark.is_file():
+        _copy_file(mark, dst / LIFECYCLE_MARK, ctx)
+        click.echo(f"  {verb:<12} .pkit/{area_name}/{LIFECYCLE_MARK}")
+
     readme = src / "README.md"
     if readme.is_file():
         _copy_file(readme, dst / "README.md", ctx)
-
-    verb = "refreshed" if overwrite else "installed"
 
     for sub in ("core", "_defs"):
         sub_src = src / sub
@@ -966,7 +1123,12 @@ def _install_area(src: Path, dst: Path, ctx: InstallContext, *, overwrite: bool 
         # overwrite it. Exclude it from the flat-content pass so sync only
         # propagates core.md. On init (overwrite=False), project.md is
         # absent in fresh adopters so the file-presence guard below handles it.
-        _handled.add("project.md")
+        # capabilities.md, the capabilities' rules index, is rendered for each
+        # project from what it installs (`render_rules_index`, ADR-076 point 2),
+        # never copied from the source's own.
+        _handled |= {"project.md", "capabilities.md"}
+    elif area_name == LIFECYCLE_AREA:
+        _handled.add(LIFECYCLE_MARK)  # written first, above
     for entry in sorted(src.iterdir()):
         if entry.name in _handled or treecopy.is_python_cache(PurePath(entry.name)):
             continue
@@ -978,75 +1140,127 @@ def _install_area(src: Path, dst: Path, ctx: InstallContext, *, overwrite: bool 
             _copy_file(entry, target, ctx)
             click.echo(f"  {verb:<12} .pkit/{area_name}/{entry.name}")
 
-    # Scratchpad state folders are adopter-owned (per COR-012). Sync must
-    # never touch them; init stubs them so the layout exists for the
-    # adopter's first note. Folder *contents* in the source kit (e.g.
-    # project-kit's own inventory note in done/) are not propagated.
-    if area_name == "scratchpad" and not overwrite:
-        for state_dir in ("active", "done", "dropped"):
-            state_dst = dst / state_dir
-            _mkdir(state_dst, ctx)
-            _touch(state_dst / ".gitkeep", ctx)
-        click.echo(f"  {'stubbed':<12} .pkit/scratchpad/{{active,done,dropped}}/")
 
-    # Sync must NEVER overwrite project/ content. But it MAY stub the
-    # project/ directory if it doesn't yet exist on the adopter side —
-    # this catches up adopters who installed before an area landed,
-    # so they get the project/ scaffolding without an extra step.
-    # Anything already in project/ is left untouched.
-    if (src / "project").is_dir():
-        project_dst = dst / "project"
-        if not project_dst.is_dir():
-            _mkdir(project_dst, ctx)
-            _touch(project_dst / ".gitkeep", ctx)
-            click.echo(f"  {'stubbed':<12} .pkit/{area_name}/project/")
+# The scratchpad's state folders (COR-012): seed paths, never propagated.
+_SCRATCHPAD_STATE_DIRS = ("active", "done", "dropped")
 
-    # Agents area: seed a starter overlay.yaml if the adopter doesn't
-    # have one yet. The seed declares the categories kit-shipped agents
-    # reference (`<workflow-docs>`, `<project-root-docs>`) with safe
-    # defaults so deploy-agents.sh succeeds out of the box; adopters
-    # tailor the paths to their actual layout. Never overwrites an
-    # existing overlay.
-    if area_name == "agents":
-        overlay = dst / "project" / "overlay.yaml"
-        if not overlay.exists():
-            _write_text(overlay, _AGENTS_OVERLAY_SEED, ctx)
-            click.echo(f"  {'seeded':<12} .pkit/agents/project/overlay.yaml")
+
+def _write_refuse_proposals(ctx: InstallContext) -> None:
+    """Write the key that turns the landing check's refusal on. The flag that asked for it
+    is the consent (COR-048 point 5), and the install makes no offer (ADR-081 point 5)."""
+    if ctx.dry_run:
+        click.echo(f"  would write {project_config.REFUSE_PROPOSALS_KEY}: true")
+        return
+    segments = tuple(project_config.REFUSE_PROPOSALS_KEY.split("."))
+    project_config.write_config(
+        ctx.target_root,
+        lambda data: project_config.set_path(data, segments, True),
+        consent=project_config.Consent(yes=True),
+    )
+    click.echo(f"  wrote {project_config.REFUSE_PROPOSALS_KEY}: true")
+
+
+def seed_missing_paths(ctx: InstallContext, *, capabilities: Iterable[str] = ()) -> None:
+    """Create each seed path that is missing, and never write over one that exists.
+
+    The one seeding step first install and a version transition of the backbone
+    run (ADR-065 point 11, COR-059 point 8). Sync runs none: a seed the project
+    deleted on purpose returns at the next transition, not on every routine run.
+    The seed paths:
+
+    - each area's `project/` folder, where the area ships one, with a `.gitkeep`
+    - the scratchpad's state folders, each with a `.gitkeep` (COR-012)
+    - the agents overlay, `.pkit/agents/project/overlay.yaml` (COR-013)
+    - each adapter's `settings/project/` folder and its `settings.json`
+    - the `project/` folder of each shipped capability in *capabilities*
+
+    The areas and adapters are those the running pkit's bundle ships. A path
+    that exists, file or folder, is left as it is: the folder's contents and
+    the file's text are the project's.
+    """
+    pkit = ctx.target_root / ".pkit"
+    for area in PROPAGATED_AREAS:
+        src = ctx.source_kit / area
+        if not src.is_dir():
+            continue
+        if (src / "project").is_dir():
+            _seed_folder(pkit / area / "project", ctx)
+        if area == "scratchpad":
+            for state_dir in _SCRATCHPAD_STATE_DIRS:
+                _seed_folder(pkit / area / state_dir, ctx)
+        if area == "agents":
+            _seed_file(pkit / area / "project" / "overlay.yaml", AGENTS_OVERLAY_SEED, ctx)
+        if area == "adapters":
+            for adapter_src in sorted(p for p in src.iterdir() if p.is_dir()):
+                if (adapter_src / "settings" / "project").is_dir():
+                    _seed_file(
+                        pkit / area / adapter_src.name / "settings" / "project" / "settings.json",
+                        EMPTY_PROJECT_SETTINGS_JSON,
+                        ctx,
+                    )
+    for name in capabilities:
+        _seed_folder(pkit / "capabilities" / name / "project", ctx)
+
+
+def _seed_folder(path: Path, ctx: InstallContext) -> None:
+    """Create the seed folder *path* with a `.gitkeep`, if it is missing."""
+    if path.exists():
+        return
+    _mkdir(path, ctx)
+    _touch(path / ".gitkeep", ctx)
+    verb = "would stub" if ctx.dry_run else "stubbed"
+    click.echo(f"  {verb:<12} {path.relative_to(ctx.target_root)}/")
+
+
+def _seed_file(path: Path, content: str, ctx: InstallContext) -> None:
+    """Write the seed file *path* with *content*, if it is missing."""
+    if path.exists():
+        return
+    _write_text(path, content, ctx)
+    verb = "would seed" if ctx.dry_run else "seeded"
+    click.echo(f"  {verb:<12} {path.relative_to(ctx.target_root)}")
 
 
 def _install_adapter(src: Path, dst: Path, ctx: InstallContext, *, overwrite: bool = False) -> None:
+    """Copy one adapter's kit-owned files into the project (ADR-065 point 4).
+
+    The copy carries every file the core layer reads from the project's copy
+    of an adapter: each file at the adapter's top level, its README, its
+    `package.yaml` (the compatibility check's range, COR-010), its declaration
+    of which permission dimensions its harness enforces
+    (`permission-enforcement.yaml`, which `pkit permissions` reads) and its
+    scripts, and its core settings. Scripts (`*.sh`, `*.py`) keep their
+    executable bit, so a shebang works directly. It carries no `migrations/`:
+    a transition reads an adapter's migrations from the bundle, as it reads a
+    capability's. The adapter's `project/` and `settings/project/` are the
+    project's, and no copy touches them.
+    """
     adapter_name = src.name
     _mkdir(dst, ctx)
 
-    readme = src / "README.md"
-    if readme.is_file():
-        _copy_file(readme, dst / "README.md", ctx)
+    # Every top-level file, a Python cache aside. The bash orchestrator may
+    # call Python helpers self-contained via PEP 723 inline metadata (see
+    # deploy-agents.sh + _resolve_agent.py), so both kinds of script run from
+    # the project's side.
+    src_files = sorted(
+        p for p in src.iterdir() if p.is_file() and not treecopy.is_python_cache(PurePath(p.name))
+    )
+    for file in src_files:
+        _copy_file(file, dst / file.name, ctx, executable=file.suffix in (".sh", ".py"))
 
-    # Adapter metadata file (per COR-010): kit-owned, propagated to
-    # adopter so `pkit upgrade`'s compatibility check has access to the
-    # adapter's recorded `requires_backbone` range.
-    package_yaml = src / "package.yaml"
-    if package_yaml.is_file():
-        _copy_file(package_yaml, dst / "package.yaml", ctx)
-
-    # Propagate orchestrator scripts (*.sh) and sibling helpers (*.py).
-    # The bash orchestrator may call Python helpers self-contained via
-    # PEP 723 inline metadata (see deploy-agents.sh + _resolve_agent.py).
-    # Both are executable from the adopter side; preserve the executable
-    # bit so the shebang works directly.
-    src_scripts = sorted([*src.glob("*.sh"), *src.glob("*.py")])
-    for script in src_scripts:
-        _copy_file(script, dst / script.name, ctx, executable=True)
-
-    # Sync mode: drop any *.sh / *.py in dst whose source counterpart no
-    # longer exists. Init never runs into orphans (fresh tree), so gate
-    # on overwrite to keep init's behaviour unchanged.
+    # Sync mode: drop any top-level file in dst whose source counterpart no
+    # longer exists. The adapter's top level is kit-owned (COR-001). Init
+    # never runs into orphans (fresh tree), so gate on overwrite to keep
+    # init's behaviour unchanged.
     if overwrite and dst.is_dir():
-        kept = {p.name for p in src_scripts}
-        for orphan in sorted([*dst.glob("*.sh"), *dst.glob("*.py")]):
+        kept = {p.name for p in src_files}
+        for orphan in sorted(p for p in dst.iterdir() if p.is_file()):
             if orphan.name not in kept:
                 _remove_file(orphan, ctx, label=f".pkit/adapters/{adapter_name}/{orphan.name}")
 
+    # The adapter's own settings. Its `settings/project/` and the
+    # `settings.json` there are the project's: a seed path, which
+    # `seed_missing_paths` creates where it is missing and no copy touches.
     settings_src = src / "settings"
     if settings_src.is_dir():
         settings_dst = dst / "settings"
@@ -1054,26 +1268,22 @@ def _install_adapter(src: Path, dst: Path, ctx: InstallContext, *, overwrite: bo
         core_src = settings_src / "core"
         if core_src.is_dir():
             _copy_tree(core_src, settings_dst / "core", ctx, overwrite=overwrite)
-        project_src = settings_src / "project"
-        if project_src.is_dir():
-            project_dst = settings_dst / "project"
-            _mkdir(project_dst, ctx)
-            seed_target = project_dst / "settings.json"
-            # Sync must NEVER overwrite an existing project/settings.json
-            # — that's adopter content. Init seeds it only when absent.
-            if not seed_target.exists() and not overwrite:
-                _write_text(seed_target, EMPTY_PROJECT_SETTINGS_JSON, ctx)
 
     verb = "refreshed" if overwrite else "installed"
     click.echo(f"  {verb:<12} .pkit/adapters/{adapter_name}/")
 
 
-def _backup_existing_claude_settings(ctx: InstallContext) -> None:
+def _backup_existing_claude_settings(ctx: InstallContext) -> bool:
+    """Back up a `.claude/settings.json` that predates the install, before the
+    merge writes it. True when there was one to back up, so the closing next
+    steps name the backup only where it exists (#2083)."""
     settings = ctx.target_root / ".claude" / "settings.json"
-    if settings.is_file():
-        backup = settings.with_suffix(".json.pre-pkit")
-        _copy_file(settings, backup, ctx)
-        click.echo(f"  {'backed-up':<12} .claude/settings.json -> .claude/settings.json.pre-pkit")
+    if not settings.is_file():
+        return False
+    backup = settings.with_suffix(".json.pre-pkit")
+    _copy_file(settings, backup, ctx)
+    click.echo(f"  {'backed-up':<12} .claude/settings.json -> .claude/settings.json.pre-pkit")
+    return True
 
 
 def _run_adapter_primitive(script: Path, ctx: InstallContext, *args: str) -> None:
@@ -1103,11 +1313,14 @@ def _run_adapter_primitive(script: Path, ctx: InstallContext, *args: str) -> Non
 # matters: settings merge precedes content deploys because some skills
 # may rely on settings being in place. Adding a new primitive: extend
 # this list and document the new script's contract in the adapter README.
+# An adapter that ships `AGENT_DEPLOY_PRIMITIVE` deploys agents, so validation
+# reads its declaration of tool access (ADR-086 point 6).
+AGENT_DEPLOY_PRIMITIVE = "deploy-agents.sh"
 _ADAPTER_PRIMITIVES = (
     "merge-settings.sh",
     "merge-claude-md.sh",
     "deploy-skills.sh",
-    "deploy-agents.sh",
+    AGENT_DEPLOY_PRIMITIVE,
 )
 
 
@@ -1136,11 +1349,46 @@ def run_installed_adapter_primitives(ctx: InstallContext) -> None:
     `pkit sync` after the refresh pass — both need the harness side
     (re-)materialised. Adapters are discovered by walking
     `.pkit/adapters/<name>/`; the scripts must be idempotent so re-runs
-    on a stable state report "exists" rather than "created".
+    on a stable state report "exists" rather than "created". Every deploy
+    then warns of the hook needs no provider binds
+    (`report_unsatisfied_needs`).
     """
     for adapter_dir in _installed_adapter_dirs(ctx.target_root):
         for name in _ADAPTER_PRIMITIVES:
             _run_adapter_primitive(adapter_dir / name, ctx)
+    report_unsatisfied_needs(ctx)
+
+
+def report_unsatisfied_needs(ctx: InstallContext) -> None:
+    """Warn of each `needs:` entry whose hook binds no provider (COR-013 point 4).
+
+    The check is the one `pkit refs validate` makes (`refs.unsatisfied_needs`), over
+    the agents and skills on disk once they are deployed. Each need is one `warning`
+    line naming the agent or skill and the hook: a hook no skill answers and no
+    package provides, or one whose providers collide at its winning tier. The report
+    writes nothing and fails nothing, as the deploy's other reports. A front matter or
+    a `package.yaml` that cannot be read is one `warning` line in its place. A dry run
+    deploys nothing, so it reports nothing. Local import: the reference graph imports
+    this module.
+    """
+    if ctx.dry_run:
+        return
+    from ruamel.yaml.error import YAMLError
+
+    from project_kit import refs
+
+    try:
+        artifacts = refs.load_artifacts(ctx.target_root)
+        needs = refs.unsatisfied_needs(artifacts, refs.load_hook_providers(ctx.target_root))
+    except (OSError, UnicodeDecodeError, YAMLError) as exc:
+        reason = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        click.echo(
+            f"  {'warning':<12} hook needs not checked: a front matter or package.yaml "
+            f"could not be read ({reason})."
+        )
+        return
+    for need in needs:
+        click.echo(f"  {'warning':<12} {need.describe(ctx.target_root)}")
 
 
 def undeploy_capability_from_adapters(ctx: InstallContext, capability: str) -> tuple[str, ...]:
@@ -1148,9 +1396,11 @@ def undeploy_capability_from_adapters(ctx: InstallContext, capability: str) -> t
 
     Adapters are discovered as `run_installed_adapter_primitives` discovers
     them; each runs `ADAPTER_UNDEPLOY_PRIMITIVE <capability>`, which removes
-    what the adapter deployed for that capability and nothing else. The
-    lifecycle names the capability only — where a harness keeps skills and
-    agents is the adapter's knowledge (COR-013).
+    the skills the adapter deployed for that capability and nothing else. It
+    removes no agent: once the capability is unregistered, the deploy its
+    caller runs removes each copy written from the capability's definitions
+    (ADR-087 point 4). The lifecycle names the capability only — where a
+    harness keeps skills is the adapter's knowledge (COR-013).
 
     An adapter that ships no undeploy primitive is reported by a `warning`
     line naming it, and its name is returned, so no caller can miss that its
@@ -1165,52 +1415,190 @@ def undeploy_capability_from_adapters(ctx: InstallContext, capability: str) -> t
             click.echo(
                 f"  {'warning':<12} adapter {adapter_dir.name!r} ships no "
                 f"{ADAPTER_UNDEPLOY_PRIMITIVE}: capability {capability!r} stays deployed in "
-                "its harness. Remove its skills and agents there by hand."
+                "its harness. Remove its skills there by hand."
             )
             continue
         _run_adapter_primitive(script, ctx, capability)
     return tuple(lacking)
 
 
-def _print_next_steps(ctx: InstallContext) -> None:
-    source_kit = ctx.source_kit
+#: The tag the release-tag workflow keeps on the highest release's commit (PRJ-004),
+#: through `scripts/latest_tag.py`.
+LATEST_TAG = "latest"
+
+
+def recommended_install_command() -> str:
+    """The install of pkit's highest release, the canonical form (PRJ-004), over
+    the repository's public HTTPS URL (PRJ-015 point 1).
+
+    It names the tag `latest`, which by design only the release-tag workflow
+    writes, and only onto a release's commit. So, like a release tag's, the
+    install ties a version to one content, and a project's recorded version names
+    what it holds (ADR-065 point 12). An install with no tag is the development
+    install.
+    """
+    return f"uv tool install {DISTRIBUTION_GIT_URL}@{LATEST_TAG}"
+
+
+def _running_scripts_folder() -> Path:
+    """The scripts folder of the environment this pkit runs from."""
+    return Path(sysconfig.get_path("scripts"))
+
+
+def _same_folder(a: Path, b: Path) -> bool:
+    try:
+        return a.resolve() == b.resolve()
+    except (OSError, RuntimeError):
+        return a.absolute() == b.absolute()
+
+
+def pkit_on_path() -> bool:
+    """True when a `pkit` is installed on the PATH, so `init` leaves out its
+    step that installs one (#2083).
+
+    The running environment's own scripts folder does not count. `uv run`, which
+    the source dispatcher's bootstrap uses, and `uvx` put it first on the PATH
+    for one run, and the next shell has no `pkit` from it. Folders are compared,
+    not files: the `pkit` that `uv tool install` puts on the PATH is a link into
+    the tool's environment, from a folder of its own.
+    """
+    own = _running_scripts_folder()
+    for entry in os.get_exec_path():
+        if not entry or _same_folder(Path(entry), own):
+            continue
+        if shutil.which("pkit", path=entry) is not None:
+            return True
+    return False
+
+
+def _adapter_project_settings(ctx: InstallContext) -> list[str]:
+    """Each adapter's project settings file, as the seeding step writes it."""
+    adapters = ctx.source_kit / "adapters"
+    if not adapters.is_dir():
+        return []
+    return [
+        f".pkit/adapters/{adapter.name}/settings/project/settings.json"
+        for adapter in sorted(p for p in adapters.iterdir() if p.is_dir())
+        if (adapter / "settings" / "project").is_dir()
+    ]
+
+
+def _print_next_steps(ctx: InstallContext, *, settings_backed_up: bool, pkit_found: bool) -> None:
+    """Print the next steps that hold for the project `init` set up (#2083).
+
+    Each step is a title and its further lines. The install of pkit is left out
+    where a `pkit` is installed on the PATH already (*pkit_found*), and the settings
+    backup is named only where `init` made one (*settings_backed_up*). No step
+    names a capability's configuration, since first install installs none. The
+    last step is a new session at the project's root, which loads what `init`
+    wrote (#3005).
+    """
+    steps: list[tuple[str, list[str]]] = []
+    if not pkit_found:
+        # The install the CLI reference recommends ("Installing pkit on PATH"), of
+        # the highest release. A test holds the two to the same command (#1376).
+        steps.append(
+            (
+                "(Once per machine) Install pkit on PATH:",
+                [
+                    "",
+                    f"       {recommended_install_command()}",
+                    "",
+                    "     One install serves every project on this machine that uses",
+                    "     project-kit. pkit finds the current project from the folder you",
+                    f"     run it in. The tag `{LATEST_TAG}` names the highest release.",
+                    f"     uv fetches `{LATEST_TAG}` afresh, while a git clone that holds an",
+                    f"     old `{LATEST_TAG}` must force-fetch it. For another release, see",
+                    '     .pkit/cli/README.md, section "Installing pkit on PATH".',
+                ],
+            )
+        )
+    settings_files = _adapter_project_settings(ctx)
+    if settings_files:
+        steps.append(
+            (
+                "Add your project's own allows and denies, if any, to:",
+                [f"       {path}" for path in settings_files],
+            )
+        )
+    if settings_backed_up:
+        steps.append(
+            (
+                "Review .claude/settings.json — kit baseline merged with prior content.",
+                ["     Backup at .claude/settings.json.pre-pkit if you need to compare or revert."],
+            )
+        )
+    else:
+        steps.append(
+            (
+                "Review .claude/settings.json, which init created with the kit baseline.",
+                [],
+            )
+        )
+    private_step = len(steps) + 2
+    steps.append(
+        (
+            "Add to your .gitignore (if not already):",
+            [
+                "       .claude/settings.local.json",
+                "       .claude/worktrees/",
+                "       !.claude/skills/",
+                f"       {workspace.EXCLUDE_ENTRY}",
+                "     init leaves these lines to you: your .gitignore is your project's own",
+                "     file, which pkit never writes (ADR-009). The agent workspace is",
+                "     already excluded in this clone's local exclude file; the .gitignore",
+                "     line covers every clone, including one that never runs `pkit sync`.",
+                f"     Skip it if you keep pkit private (step {private_step}).",
+            ],
+        )
+    )
+    steps.append(
+        (
+            "To keep pkit private — invisible to a shared repo whose team",
+            ["     hasn't adopted it — run `pkit visibility private` (per ADR-009)."],
+        )
+    )
+    steps.append(
+        (
+            "Start a new session at the project's root:",
+            [
+                "",
+                f"       {ctx.target_root}",
+                "",
+                "     A new session loads the settings, agents and rules init wrote.",
+            ],
+        )
+    )
+
     click.echo()
     click.echo("Install complete. Recommended next steps:")
+    for number, (title, lines) in enumerate(steps, start=1):
+        click.echo()
+        click.echo(f"  {number}. {title}")
+        for line in lines:
+            click.echo(line)
+
+
+def warn_if_session_elsewhere(target_root: Path, *, command: str) -> None:
+    """Warn where this session's project folder is not *target_root* (#3005).
+
+    The harness loads a project's settings, agents and rules in a session
+    started at the project's root, the folder it names the session's anchor
+    (`session_guard`). A repository cloned into a folder below the one the
+    session started in is the case this names. Outside any session, where no
+    anchor is set, and in a session started at the root, it says nothing.
+    Called by `init` and `sync`, under `--dry-run` too, so it speaks of what
+    they write.
+    """
+    anchor = session_guard.session_anchor()
+    if anchor is None or _same_folder(Path(anchor), target_root):
+        return
     click.echo()
-    click.echo("  1. (One-time per machine, skip if already done) Make pkit available on")
-    click.echo("     PATH. ONE symlink works for any number of project-kit-adopting")
-    click.echo("     projects on this machine — the dispatcher resolves the current")
-    click.echo("     project's root from CWD at invocation time:")
-    click.echo()
-    click.echo(f"       ln -s {source_kit}/cli/pkit ~/.local/bin/pkit")
-    click.echo()
-    click.echo("     Symlink the SOURCE pkit (the one you just invoked), not this")
-    click.echo("     project's just-installed copy. This project's .pkit/cli/pkit is a")
-    click.echo("     fallback for machines that don't have project-kit cloned.")
-    click.echo()
-    click.echo("  2. Fill in adopter-side configs as needed:")
     click.echo(
-        "       .pkit/capabilities/<name>/project/config.yaml        (per installed capability)"
+        f"⚠ WARNING: this session's project folder is {anchor}, not {target_root}.\n"
+        f"       The harness will not load the settings, agents and rules `pkit {command}`\n"
+        f"       writes there until a session starts at {target_root}."
     )
-    click.echo("       .pkit/adapters/claude-code/settings/project/settings.json")
-    click.echo(
-        "                                                          (project-specific allows)"
-    )
-    click.echo()
-    click.echo("  3. Review .claude/settings.json — kit baseline merged with prior content.")
-    click.echo("     Backup at .claude/settings.json.pre-pkit if you need to compare or revert.")
-    click.echo()
-    click.echo("  4. Add to your .gitignore (if not already):")
-    click.echo("       .claude/settings.local.json")
-    click.echo("       .claude/worktrees/")
-    click.echo("       !.claude/skills/")
-    click.echo(f"       {workspace.EXCLUDE_ENTRY}")
-    click.echo("     The agent workspace is already excluded in this clone's local exclude")
-    click.echo("     file; the .gitignore line covers every clone, including one that never")
-    click.echo("     runs `pkit sync`. Skip it if you keep pkit private (step 5).")
-    click.echo()
-    click.echo("  5. To keep pkit private — invisible to a shared repo whose team")
-    click.echo("     hasn't adopted it — run `pkit visibility private` (per ADR-009).")
 
 
 # --- Filesystem primitives (each respects ctx.dry_run) -------------------

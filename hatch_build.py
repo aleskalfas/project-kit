@@ -111,7 +111,7 @@ WHEEL_VERSIONS = (WHEEL_STANDARD, WHEEL_EDITABLE)
 # destinations — the duplication this hook exists to remove.
 # A WHOLESALE tree left in the static list ships unfiltered — that is the bug.
 # Note the criterion is not "has a `project/` subdirectory": `rules` has none
-# and is a member because of `rules/project.md`.
+# and is a member because of `rules/project.md` and the index `rules/capabilities.md`.
 #
 # `decisions/core` is the one member below the top level. It is bundled
 # wholesale, so it is the same case: as a static directory force-include it
@@ -130,6 +130,7 @@ FILTERED_TREES: tuple[str, ...] = (
     "process",
     "lifecycle",
     "migrations",
+    "rule-sets",
 )
 
 # Adopter-tier directories whose EXISTENCE the installer reads. `install.py`
@@ -328,7 +329,7 @@ def _load_ownership():
     is copying the tier rule into this file, which is the duplication the hook
     exists to avoid.
     """
-    spec = importlib.util.spec_from_file_location(
+    spec = importlib.util.spec_from_file_location(  # noqa: TID251  # ownership.py is not on the import path at build time
         "_pkit_ownership_buildtime", KIT / "lifecycle" / "ownership.py"
     )
     if spec is None or spec.loader is None:  # pragma: no cover - defensive

@@ -19,7 +19,10 @@ writing the storyboard sibling.
 The agent is found wherever agents ship from — `.pkit/agents/{core,project}/`
 or a capability's `agents/` folder — in the deploy's resolution order; a
 namespace (`core`, `project` or a capability name) pins the lookup to one
-location.
+location. An agent whose folder arrives in the project as a synced copy is
+refused before anything is written, its migration to folder form included
+(`agents.refuse_synced_copy`): the next sync would overwrite the storyboard
+(core rule 1).
 """
 
 from __future__ import annotations
@@ -30,11 +33,12 @@ from typing import Literal
 
 import click
 
+from project_kit import agent_definitions
 from project_kit.agents import (
     Namespace,
-    agent_locations,
     agents_dir_for,
     find_agent_file,
+    refuse_synced_copy,
 )
 
 ArtifactKind = Literal["agent"]
@@ -117,8 +121,8 @@ def stamp_new_storyboard(
     `kind` selects the handler; today only `agent` is supported. `name`
     is the implementing artifact's name (kebab-case). `namespace`, if
     given, is where the agent lives — `core`, `project` or a capability
-    name; otherwise the agent is looked up in the deploy's resolution
-    order. `scenario`, if given, produces `<scenario>.storyboard.md` for
+    name; otherwise the agent is the definition the picker names
+    (ADR-087). `scenario`, if given, produces `<scenario>.storyboard.md` for
     the multi-scenario case; otherwise the file is `storyboard.md`.
 
     Returns the absolute path written. In dry-run mode, returns the
@@ -147,7 +151,8 @@ def _stamp_agent_storyboard(
     """Find the agent (in either layout) and stamp a sibling.
 
     If the agent is in flat form, convert to folder form first per COR-015
-    (an agent gaining its first helper migrates to folder layout).
+    (an agent gaining its first helper migrates to folder layout). An agent
+    whose folder arrives as a synced copy is refused first, in a dry run too.
     """
     agents_area = target_root / ".pkit" / "agents"
     if not agents_area.is_dir():
@@ -157,6 +162,13 @@ def _stamp_agent_storyboard(
         )
 
     ns, ns_dir, agent_file = _locate_agent(target_root, agent_name, namespace)
+    refuse_synced_copy(
+        target_root,
+        ns,
+        ns_dir,
+        "Stamp a storyboard beside an agent the project authors, such as one stamped "
+        "with `pkit new agent project <name> --with-storyboard`.",
+    )
 
     # Convert flat → folder form if needed (COR-015 — agent gaining its
     # first sibling helper migrates from atomic to composite layout).
@@ -189,9 +201,9 @@ def _locate_agent(
     """The agent's (namespace, agents folder, canonical file), or refuse.
 
     With `namespace`, only that namespace's folder is searched (an unknown
-    namespace gets the shared refusal). Without it, every location agents ship
-    from is searched in the deploy's order — project, capabilities by name,
-    then core — so the agent found is the one that deploys.
+    namespace gets the shared refusal). Without it, the agent is the definition
+    the picker names (ADR-087), the one that deploys; a name whose agent has no
+    one text, or that the picker cannot tell, is refused with the picker's why.
     """
     if namespace is not None:
         ns_dir = agents_dir_for(target_root, namespace)
@@ -203,15 +215,18 @@ def _locate_agent(
             )
         return namespace, ns_dir, agent_file
 
-    for ns, ns_dir in agent_locations(target_root):
-        agent_file = find_agent_file(ns_dir, agent_name)
-        if agent_file is not None:
-            return ns, ns_dir, agent_file
-    raise click.ClickException(
-        f"no agent named {agent_name!r} found in .pkit/agents/{{core,project}}/ "
-        f"or any capability's agents/ folder. "
-        f"Stamp the agent first with `pkit new agent <namespace> {agent_name}`."
-    )
+    pick = agent_definitions.answer(target_root).picks.get(agent_name)
+    if pick is None:
+        raise click.ClickException(
+            f"no agent named {agent_name!r} found in .pkit/agents/{{core,project}}/ "
+            f"or any capability's agents/ folder. "
+            f"Stamp the agent first with `pkit new agent <namespace> {agent_name}`."
+        )
+    if pick.file is None:
+        why = pick.refused or pick.none or pick.untold
+        raise click.ClickException(f"agent {agent_name!r} has no one definition: {why}.")
+    owner = agent_definitions.place_owner(pick.agent.place)
+    return owner, agents_dir_for(target_root, owner), pick.file
 
 
 def _validate_name(name: str) -> None:

@@ -19,11 +19,11 @@ Skip it for:
 
 ### 1. Identify the scope
 
-The record lands in the **nearest `evidence.yaml` walking up the directory tree from the file you're writing.** If no `evidence.yaml` exists in any ancestor, create one at the right level — the level that scopes the work the record belongs to.
+The record lands in the **nearest `evidence.yaml` walking up the directory tree from the file you're writing.** If no `evidence.yaml` exists in any ancestor, create one at the right level — the level that scopes the work the record belongs to. `pkit evidence add` (step 4) finds the scope by the same rule, and starts the file in the directory you name where no ancestor holds one, so name that level's directory.
 
-For any directory containing prose that makes external-fact claims, the file lives at `<scope-dir>/evidence.yaml`. Each scope is independent; sibling directories with their own `evidence.yaml` files are validated separately. The placement *is* the scope declaration (per [evidence:DEC-002-evidence-record-schema]).
+For any directory containing prose that makes external-fact claims, the file lives at `<scope-dir>/evidence.yaml`. Each scope is independent; sibling or nested directories with their own `evidence.yaml` files are validated separately, and a citation resolves only against its own scope's records. The placement *is* the scope declaration (per [evidence:DEC-002-evidence-record-schema]).
 
-If the file doesn't exist:
+If the file doesn't exist and you add the record by hand:
 
 ```sh
 mkdir -p <scope-dir>
@@ -64,9 +64,21 @@ Fetch the source. Copy the **verbatim** text that grounds the claim into the `ex
 
 Required: `id`, `source_url`, `fetched_at`, `excerpt`. Optional: `title`, `note`. See [evidence:DEC-002-evidence-record-schema] for the full schema.
 
-### 4. Append to `evidence.yaml`
+### 4. Add the record to `evidence.yaml`
 
-Append the new record to the `records:` list. Keep records in chronological order of capture (newest at the bottom) — diffs stay clean and reviewers can read the file as an audit log.
+Add the new record at the end of the `records:` list. Keep records in chronological order of capture (newest at the bottom) — diffs stay clean and reviewers can read the file as an audit log.
+
+**With the command** — the way to add a record, and the only way for an agent that may write only through commands. Pipe the excerpt in on standard input, which carries it exactly as it is, and give the other fields as options:
+
+```sh
+pkit evidence add <scope-dir> --id api-rate-limit --source-url https://docs.example.com/api/limits --fetched-at 2026-05-18 --title "Example API rate limit (authenticated)" <<'EOF'
+Each authenticated client may issue up to 1,000 requests per hour.
+EOF
+```
+
+Quote the heredoc's marker (`'EOF'`), so the shell expands nothing in the excerpt. For several records at once, pass `--records` and give them on standard input as one YAML list of whole records, each in the shape step 3 shows: the command writes all of them or none. It checks each record against the schema and the slugs the scope holds, adds it at the end of the list, leaves the rest of the file as it stood, and writes nothing where it refuses, saying why. A record the scope already holds unchanged counts as written, so a call sent again is safe. The [README's `pkit evidence add`](../../README.md#pkit-evidence-add) has the rest ([evidence:DEC-004-records-added-by-command]).
+
+**By hand** — append the record to the list yourself, in the shape step 3 shows.
 
 ### 5. Cite in prose
 

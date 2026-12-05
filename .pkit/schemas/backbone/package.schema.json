@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "package.schema.json",
   "title": "Component package metadata (`package.yaml`)",
-  "description": "A backbone file schema (ADR-056) for the `package.yaml` of a component — a capability or an adapter: every field the shipped package files use and the blocks the connection-points, documentation-roots and friction records add. STRICT ON UNKNOWN KEYS: every object here that declares its keys closes with `additionalProperties: false`, at the top level and inside every block, so a key the schema does not know is an error; `project_kit.package_validate` reports it at the key with the nearest known key suggested, through the one renderer of ADR-056 point 4. The lifecycle README records the decision and what an adopter does about such a key ('Validation: the package schema'); a tree whose schema predates it keeps its permissive copy until synced, and there an unknown key is a warning. The fields COR-017 lists among a component's required ones — `schema_version`, `component`, `description`, `requires_backbone` — are required of capabilities and adapters alike. Every part of a role name or a point address is a word, `[a-z][a-z0-9-]*`: the word the configuration schema's selection keys admit, defined once as `project_kit.refs.ADDRESS_WORD_PATTERN` and held equal here by a test. Two `schema_version` values are in use and both are accepted: version 2 marks a file that adopted the `commands:` block (COR-021 said the version bumps with it); no reader distinguishes the two, and both require the same fields. `provides` is admitted from COR-013 (hook implementations) though no shipped file uses it; no egress or privilege declaration exists in any package file — those live in the permission capability's own data.",
+  "description": "A backbone file schema (ADR-056) for the `package.yaml` of a component — a capability or an adapter: every field the shipped package files use and the blocks the connection-points, documentation-roots and friction records add, with the write categories a capability declares (ADR-088 point 1). STRICT ON UNKNOWN KEYS: every object here that declares its keys closes with `additionalProperties: false`, at the top level and inside every block, so a key the schema does not know is an error; `project_kit.package_validate` reports it at the key with the nearest known key suggested, through the one renderer of ADR-056 point 4. The lifecycle reference's manifest schema records the decision and what an adopter does about such a key ('Validation: the package schema'); a tree whose schema predates it keeps its permissive copy until synced, and there an unknown key is a warning. The fields COR-017 lists among a component's required ones — `schema_version`, `component`, `description`, `requires_backbone` — are required of capabilities and adapters alike. Every part of a role name or a point address is a word, `[a-z][a-z0-9-]*`: the word the configuration schema's selection keys admit, defined once as `project_kit.refs.ADDRESS_WORD_PATTERN` and held equal here by a test. Two `schema_version` values are in use and both are accepted: version 2 marks a file that adopted the `commands:` block (COR-021 said the version bumps with it); no reader distinguishes the two, and both require the same fields. `provides` is admitted from COR-013 (hook implementations) though no shipped file uses it; no egress or privilege declaration exists in any package file — those live in the permission model's own data.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -32,7 +32,7 @@
       "$ref": "#/$defs/version-range"
     },
     "requires_capabilities": {
-      "description": "Declared dependencies on other capabilities, each a name and a version range (COR-030).",
+      "description": "Declared dependencies on other capabilities, each a name and a version range, and optionally marked `optional: true` (COR-030).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/capability-dependency"
@@ -83,6 +83,15 @@
     },
     "friction": {
       "$ref": "#/$defs/friction"
+    },
+    "project_rule_set": {
+      "$ref": "#/$defs/project-rule-set"
+    },
+    "loaded_rules": {
+      "$ref": "#/$defs/loaded-rules"
+    },
+    "write_categories": {
+      "$ref": "#/$defs/write-categories"
     }
   },
   "$defs": {
@@ -130,6 +139,10 @@
         },
         "version": {
           "$ref": "#/$defs/version-range"
+        },
+        "optional": {
+          "description": "`true` marks an optional dependency (COR-030): it need not be installed, but an installed one must satisfy the range, and it never blocks uninstalling the capability it names. Absent or `false`, the dependency is required.",
+          "type": "boolean"
         }
       }
     },
@@ -211,7 +224,7 @@
     },
     "connections": {
       "title": "The `connections` block (COR-053 point 3)",
-      "description": "The roles this component provides and its connection points, split by whose point it is and which way it flows: `extension-points` are points this component defines (`accepts` data in, `offers` processes and events out); `extensions` are where it plugs into others (`contributes` data, `subscribes` to events, `depends-on` processes). Field layout beyond the two key pairs is this reference's choice (the lifecycle README).",
+      "description": "The roles this component provides and its connection points, split by whose point it is and which way it flows: `extension-points` are points this component defines (`accepts` data in, `offers` processes and events out); `extensions` are where it plugs into others (`contributes` data, `subscribes` to events, `depends-on` processes). Field layout beyond the two key pairs is this reference's choice (the lifecycle reference's manifest schema).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -314,6 +327,10 @@
         },
         "mandatory": {
           "$ref": "#/$defs/mandatory"
+        },
+        "question": {
+          "description": "The point's question (COR-061): a command of this component's that asks the person about the point and records each answer they give. Must exist in `commands:` and must not declare the query contract, since it writes (checked in Python). The backbone runs it at the end of a capability's install or upgrade and of a transition of the backbone, only where standard input and standard output are both terminals, and prints `pkit <component> <command>` to run later where they are not. Sync never runs it.",
+          "$ref": "#/$defs/command-reference"
         }
       }
     },
@@ -564,18 +581,28 @@
       }
     },
     "friction": {
-      "title": "The `friction` block (COR-050 points 1, 2 and 8)",
+      "title": "The `friction` block (COR-050 points 1, 2 and 8; COR-056 point 2)",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "kinds": {
-          "description": "Anchor kinds this component registers (COR-050 point 2): a mapping from a kind — a word, as an anchor block and a rule's cited source write it — to its entry, which names by `command` the leaf of this component's `commands:` tree that resolves an anchor of the kind; the leaf must exist and declare `query-contract: true` (checked in Python). A kind the backbone resolves itself (`path`, `record`, `artefact`), or one another installed capability registers too, is refused (checked in Python). The backbone runs the leaf's script under the query policy with `--json`, `--` and then the anchor value, and reads `{\"paths\": [...]}`: the files the anchor stands on (the lifecycle README).",
+          "description": "Anchor kinds this component registers (COR-050 point 2): a mapping from a kind — a word, as an anchor block and a rule's cited source write it — to its entry, which names by `command` the leaf of this component's `commands:` tree that resolves an anchor of the kind; the leaf must exist and declare `query-contract: true` (checked in Python). A kind the backbone resolves itself (`path`, `record`, `artefact`), or one another installed capability registers too, is refused (checked in Python). The backbone runs the leaf's script under the query policy with `--json`, `--` and then the anchor value, and reads `{\"paths\": [...]}`: the files the anchor stands on (the lifecycle reference's manifest schema).",
           "type": "object",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
           },
           "additionalProperties": {
             "$ref": "#/$defs/anchor-kind"
+          }
+        },
+        "types": {
+          "description": "This component's type registry (COR-056 point 2): a mapping from a type's name to its entry. The type's full name is `<component>:<name>`. A place of this component names one with `type`. The backbone resolves each artefact's type from the places that match its file. `pkit friction artefacts --json` lists every registry and gives each artefact its type.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/type-name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/friction-type"
           }
         },
         "places": {
@@ -626,13 +653,215 @@
         "path": {
           "$ref": "#/$defs/relative-path"
         },
+        "type": {
+          "description": "The type the artefacts in this place take: a name this component's `types` declares (COR-056 point 2). A name it does not declare gives no type, and validation reports it without failing (checked in Python).",
+          "$ref": "#/$defs/type-name"
+        },
+        "revisits": {
+          "description": "The links of the artefacts this place holds whose source's change revisits their targets (COR-050 point 16), one entry per link. Never on by default: a place without the key declares none.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/friction-link"
+          }
+        },
+        "derived-links": {
+          "description": "The forms of the derived links a command of this component writes in the files this place holds, from data its check holds them equal to (COR-050 point 5). Wherever friction compares the body of such a file, each link of a declared form in running text is read as its words alone. Never on by default: a place without the key declares none.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/friction-derived-link"
+          }
+        },
         "description": {
           "$ref": "#/$defs/non-empty-string"
         }
       }
     },
+    "friction-link": {
+      "title": "One link that revisits its targets (COR-050 point 16)",
+      "type": "object",
+      "description": "A link chooses its targets in one of two ways, so it names exactly one of `targets` and `all-but`.",
+      "additionalProperties": false,
+      "required": [
+        "when"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "targets"
+          ]
+        },
+        {
+          "required": [
+            "all-but"
+          ]
+        }
+      ],
+      "properties": {
+        "targets": {
+          "description": "The source's own field that lists the link's targets, each by its anchor's value: a value names every anchor of the source that has it.",
+          "$ref": "#/$defs/own-field"
+        },
+        "all-but": {
+          "description": "The source's own fields that list the anchors that stay out, each by its anchor's value: the link's targets are every other anchor of the source.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/own-field"
+          }
+        },
+        "when": {
+          "description": "The trigger fields: the source's own fields whose change, compared parsed between the base and the head, revisits the link's targets.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/own-field"
+          }
+        },
+        "description": {
+          "description": "What the link is, and why a change to its trigger fields asks after its targets.",
+          "$ref": "#/$defs/non-empty-string"
+        }
+      }
+    },
+    "friction-derived-link": {
+      "title": "One form of derived link (COR-050 point 5)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target"
+      ],
+      "properties": {
+        "target": {
+          "description": "A regular expression, in Python's dialect, that the target of an inline link `[words](target)` matches whole. It must compile (checked in Python).",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "description": "Which links the form takes, and the command that writes them.",
+          "$ref": "#/$defs/non-empty-string"
+        }
+      }
+    },
+    "own-field": {
+      "description": "An artefact's own front-matter field, outside the `pkit` container (COR-053 point 10).",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+      "not": {
+        "const": "pkit"
+      }
+    },
+    "friction-type": {
+      "title": "One type of the component's type registry (COR-056 point 2)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description"
+      ],
+      "properties": {
+        "description": {
+          "description": "What an artefact of the type is.",
+          "$ref": "#/$defs/non-empty-string"
+        },
+        "kind-field": {
+          "description": "The artefact's own field in which an artefact of the type declares its kind, outside the `pkit` container (COR-056 point 4). Where the place that wins gives this type, an artefact takes it only when the field is present and not empty, and otherwise has no type.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+          "not": {
+            "const": "pkit"
+          }
+        },
+        "project-places": {
+          "description": "Whether a project may give this type to its own places, as `{path, type}` in its configuration. Default `false`: an entry that does not say admits no project place.",
+          "type": "boolean"
+        }
+      }
+    },
+    "project-rule-set": {
+      "title": "The one project rule set a capability declares (COR-017)",
+      "description": "A capability that ships a method rule set may declare one project rule set, which its install creates once for each install, where no set of the project's own inherits the method set, directly or not. `name` is the set's name. `inherits` names one of the capability's own method sets, which the created set pins at its major. `scope.types` selects by the capability's own types, `<capability>:<type>`, since a capability cannot know a project's paths. `title` heads the created file. Python checks three things more: `inherits` names a method set the capability ships, whose version reads, `name` is none of the capability's own sets' names, and each type is one the capability declares.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "inherits",
+        "scope",
+        "title"
+      ],
+      "properties": {
+        "name": {
+          "description": "The created set's name, as a rule set's `rule-set` field takes it (COR-051 point 3).",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]*$"
+        },
+        "inherits": {
+          "description": "The name of one of the capability's own method rule sets, written bare.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]*$"
+        },
+        "scope": {
+          "description": "The created set's scope: the capability's own types alone.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "types"
+          ],
+          "properties": {
+            "types": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z](?:[a-z0-9-]*[a-z0-9])?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+              }
+            }
+          }
+        },
+        "title": {
+          "description": "One line, what the set is for: the created file's heading follows its name with it.",
+          "type": "string",
+          "pattern": "^[^\\n]*\\S[^\\n]*$"
+        }
+      }
+    },
+    "loaded-rules": {
+      "title": "How an adapter's harness reaches the installed capabilities' loaded files (COR-070 point 2; ADR-076 point 4)",
+      "description": "An adapter's delivery of each installed capability's loaded file, `.pkit/capabilities/<name>/rules.md`: the backbone renders one index of them at `.pkit/rules/capabilities.md` in the form `entry` gives, and the adapter's merge primitive keeps `line` present in `host`, beside core's include in the same form, so the harness's syntax reaches the backbone only as this data. An adapter without the key delivers no capability's rules, and validation warns of it. Validation fails while registered adapters' `entry` forms differ. A capability declares none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry",
+        "host",
+        "line"
+      ],
+      "properties": {
+        "entry": {
+          "description": "The index's line for one capability's loaded file, `{file}` standing for its path read from the index's folder, such as `@{file}`. The part before `{file}` is the harness's import token, which a loaded set may not write outside code.",
+          "type": "string",
+          "pattern": "^[^\\n]*\\{file\\}[^\\n]*$"
+        },
+        "host": {
+          "description": "The file that reaches the index, relative to the project's root and inside it, such as `CLAUDE.md`.",
+          "$ref": "#/$defs/relative-path"
+        },
+        "line": {
+          "description": "The line the host keeps, `{index}` standing for the index's path read from the host's folder, such as `@{index}`. Read for core's loaded file's path in place of the index's, it is core's include, which the host keeps too and validation checks (ADR-083).",
+          "type": "string",
+          "pattern": "^[^\\n]*\\{index\\}[^\\n]*$"
+        }
+      }
+    },
+    "type-name": {
+      "description": "A type's name within its owner: a word of lower-case letters and digits, joined by single hyphens. It holds no `:` and no `/` (COR-056 point 1).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
     "friction-held": {
-      "description": "A folder of held documents: `path`, a folder — never a glob — inside the declared location `location` names (COR-050 point 1).",
+      "description": "A folder of held documents: `path`, a folder, or a glob of folders at one depth — `*`, `?` and `[...]` within a segment before the folder's own name, never in its last segment, never `**` — inside the declared location `location` names (COR-050 point 1).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -650,7 +879,7 @@
               "$ref": "#/$defs/relative-path"
             },
             {
-              "pattern": "^[^*?\\[]+$"
+              "pattern": "^(?!.*\\*\\*)(?:.*/)?[^/*?\\[]+/?$"
             }
           ]
         },
@@ -676,6 +905,32 @@
     "point-description": {
       "description": "Required prose: what the point means and what one may rely on. Nothing parses it (COR-053 point 3).",
       "$ref": "#/$defs/non-empty-string"
+    },
+    "write-categories": {
+      "title": "The overlay categories a capability declares for its agents' writes (COR-073 point 1, ADR-088 point 1)",
+      "description": "Each key is the category's whole name: the capability's name, a dot, then a word, `[a-z][a-z0-9-]*` — the same string the owner's `owns` holds as a placeholder and the agents overlay holds as a key. Python checks that the part before the dot is the capability's name, that `owner` is an agent the capability ships whose `owns` names the category and that no other agent of it does, and that `default-query` names a leaf of `commands:` declaring the query contract and no `reads`. Only a capability holds the block. Its install, and the commands that fill missing overlay categories, write the query's answer into the overlay where the project set no value; a category without `default-query` gets the empty list.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/write-category"
+      }
+    },
+    "write-category": {
+      "title": "One write category",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner"
+      ],
+      "properties": {
+        "owner": {
+          "description": "The one agent of the capability that owns the category: an agent it ships under `agents/`, whose `owns` names the category's placeholder (checked in Python).",
+          "$ref": "#/$defs/non-empty-string"
+        },
+        "default-query": {
+          "description": "The leaf of the capability's `commands:` that answers the category's default: run from the project root with `--json` alone, offline-marked and bounded, it prints one JSON document, `{\"paths\": [...]}`, with an optional one-line `note`. It must declare the query contract and no `reads` (checked in Python). Absent: the category has no default, and the empty list is written.",
+          "$ref": "#/$defs/command-reference"
+        }
+      }
     },
     "command-reference": {
       "description": "A path through the `commands:` tree, tokens separated by spaces (`create issue`), landing on a leaf.",

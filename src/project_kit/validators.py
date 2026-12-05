@@ -130,12 +130,17 @@ QUERY_FLAG = "--json"
 OFFLINE_MARKER: Mapping[str, str] = {"PKIT_OFFLINE": "1", "UV_OFFLINE": "1"}
 
 # What a query command never inherits from its caller's environment: the base
-# override a pipeline sets for its comparisons (COR-054 point 3). A query
-# answers about the project's state, and a validator and a data point's filler
-# take no base named for one run (COR-052 point 6, ADR-058 point 7) — so every
-# validator and every filler, whichever command starts it, answers the same
-# whatever base a pipeline named. The lifecycle README's query row says so.
-QUERY_DROPPED_ENV: tuple[str, ...] = (default_branch.CHECK_BASE_ENV,)
+# override a pipeline sets for its comparisons (COR-054 point 3), and the
+# change's own head it names beside it for the change check (ADR-068 point 6).
+# A query answers about the project's state, and a validator and a data point's
+# filler take no base or head named for one run (COR-052 point 6, ADR-058
+# point 7) — so every validator and every filler, whichever command starts it,
+# answers the same whatever a pipeline named. The lifecycle README's query row
+# says so.
+QUERY_DROPPED_ENV: tuple[str, ...] = (
+    default_branch.CHECK_BASE_ENV,
+    default_branch.CHECK_HEAD_ENV,
+)
 
 # What `uv`, honouring the offline marker, prints on standard error when a
 # script's dependency is not in its cache: the resolver's hint for a registry
@@ -233,7 +238,12 @@ class Result:
 #
 # Each member's `run` imports its module when called, so listing the registry
 # costs nothing and a member's module loads only when it runs. The order is
-# the order of dependence: what a later member reads, an earlier one checked.
+# the order of dependence: a member comes after those that check what it reads
+# (ADR-058 point 3). Members share inputs, so not every read follows it: some
+# inputs are read before the member that checks them, such as package
+# declarations, artefact discovery's walk, the wiring, rule-set files and
+# process definitions. `decisions` runs before `friction`, which reads the
+# points of the records an anchor names, and before `rule-sets`.
 
 
 def _manifests(root: Path) -> Outcome:
@@ -308,6 +318,12 @@ def _data(root: Path) -> Outcome:
     return data_validate.outcome(root)
 
 
+def _scratchpad(root: Path) -> Outcome:
+    from project_kit import scratchpads
+
+    return scratchpads.outcome(root)
+
+
 _BACKBONE_MEMBERS: tuple[tuple[str, Callable[[Path], Outcome], str], ...] = (
     ("manifests", _manifests, "the backbone manifest and the component registry"),
     ("schemas", _schemas, "every schema pair, pointered instance and backbone file schema"),
@@ -315,12 +331,18 @@ _BACKBONE_MEMBERS: tuple[tuple[str, Callable[[Path], Outcome], str], ...] = (
     ("packages", _packages, "every registered component's package metadata"),
     ("connections", _connections, "the wiring the packages and selections resolve to"),
     ("versions", _versions, "every version relation"),
+    ("decisions", _decisions, "decision-record front matter, id spaces and points"),
     ("friction", _friction, "artefacts in the declared places: the container, deferrals, cycles"),
-    ("rule-sets", _rule_sets, "every rule-set file: shape, ids, origins, inheritance"),
-    ("decisions", _decisions, "decision-record front matter and id spaces"),
+    (
+        "rule-sets",
+        _rule_sets,
+        "every rule-set file and every rules file: shape, ids, origins, inheritance, "
+        "loaded files, their budgets and how each reaches a session",
+    ),
     ("refs", _refs, "the reference graph across agents, skills and hooks"),
     ("process", _process, "every process definition resolves, its states in one detection mode"),
     ("data", _data, "adopter data files bound to a capability schema"),
+    ("scratchpad", _scratchpad, "each scratchpad note lies in one state folder"),
 )
 
 BACKBONE_VALIDATORS: tuple[Validator, ...] = tuple(

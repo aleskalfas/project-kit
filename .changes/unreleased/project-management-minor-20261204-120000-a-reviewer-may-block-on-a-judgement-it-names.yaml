@@ -1,0 +1,17 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A reviewer may block a change on a judgement, where it judges a line that
+  a document its instructions point to marks as blocking, such as a page of
+  good practice, and names on the diff what it sees break the line (DEC-091).
+  Such a judged block is written `[block] (judged: <the line>)`, and a fix
+  round carries it to the builder like any block. A builder that holds the
+  change does not break the line may contest the block, with its reason.
+  The pm skill's review step and worker's loop post the contest on the pull
+  request, hold the merge until the person who authorises it rules, and post
+  the ruling there. Upheld, the next fix round fixes it. Ruled for the
+  builder, the change lands only through `land-work`, and until `land-work`
+  reads rulings it waits in Review. DEC-028 and DEC-050 are overturned in
+  part, and DEC-055 and DEC-063 refined.

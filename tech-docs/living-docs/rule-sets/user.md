@@ -1,23 +1,25 @@
 ---
 rule-set: USER
-version: 1.0.0
+version: 1.2.0
 inherits: [living-docs:LDOC@1]
+scope:
+  paths: [docs/**, README.md, .pkit/**/*.md]
+  exclude: [.pkit/release/**]
+  types: [living-docs:page]
 rules:
   RS-USER-001:
     status: accepted
     origin: {decision: "living-docs:DEC-001"}
     pkit:
       friction:
-        anchors: {record: ["living-docs:DEC-001"]}
-        revalidated:
-          at: 2026-10-03T14:01:25Z
-          outcome: unchanged
-          unchanged-because: living-docs DEC-001 point 4 gains how a page anchors a source outside the repository — the source kind, each source captured as one file holding the version read; it says nothing of the links between pages, so the paths the user space's readers take through its pages stay unbroken
+        anchors: {record: ["living-docs:DEC-001#3"]}
 ---
 
 # The user space's definition
 
-The rules project-kit's user space follows: the shared method, `living-docs:LDOC`, and the rule below. The user space is `docs/`, the top-level `README.md` (its entry point) and the adopter-facing READMEs under `.pkit/` ([ADR-055](../../architecture/decisions/ADR-055-first-adopter-analysis-and-living-docs.md) point 3); the list and each place's assignment are in `.pkit/capabilities/living-docs/project/config.yaml`.
+The rules project-kit's user space follows: the shared method, `living-docs:LDOC`, and the rule below. The user space is `docs/`, the top-level `README.md` (its entry point), and the adopter-facing READMEs under `.pkit/` with the pages each lists beside it ([ADR-055](../../architecture/decisions/ADR-055-first-adopter-analysis-and-living-docs.md) point 3, [ADR-069](../../architecture/decisions/ADR-069-guides-and-references-layout.md), Implications); the list and each place's assignment are in `.pkit/capabilities/living-docs/project/config.yaml`.
+
+The set's scope selects the pages in those places by their type, living-docs' page type (living-docs DEC-001 point 4). It selects every Markdown file under `.pkit/`, so a page beside a README needs no edit of the scope, and the type leaves out what is no page. It leaves out the release guide's folder, `.pkit/release/`, which belongs to the technical space.
 
 ## RS-USER-001 — Reader paths stay unbroken
 

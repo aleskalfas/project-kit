@@ -69,8 +69,6 @@ The capability's scripts and agent read the configured variant's schema at runti
 
 **Data-driven variation is simpler than filesystem-driven.** A capability with multiple variants of some aspect (e.g., a future `release-management` capability supporting python-uv / npm / cargo ecosystem variants) needs the variants to be reachable by the capability's scripts at runtime. Two ways to do this: (a) variants as YAML files in `schemas/<aspect>/` the script reads — one filesystem location, one install flow, one config field selects; (b) variants as separate bundles the adopter installs separately — multiple filesystem locations, separate install flows, no clear selection mechanism. (a) is strictly simpler and matches how COR-018's capability-schema mechanism is already used.
 
-**Pre-1.0 tolerates breaking CLI changes.** Per [PRJ-002](../project/PRJ-002-version-bump-policy.md)'s pre-1.0 policy, breaking surface changes are acceptable in minor bumps. Removing the `pkit bundle` family + `pkit new bundle` + `bundle-author` skill is a breaking change tolerated by the policy.
-
 ### Alternatives considered
 
 - **Leave COR-005 as-is; refine in place to note n=0 instances.** Rejected — investigation surfaced that the bundle pattern's conceptual space is fully absorbed by capabilities. Keeping COR-005 as a "pattern that may earn its keep someday" leaves dead CLI commands, dead area-variant handling, dead hook namespace, and dead skill in the kit. The honest move is supersession.
@@ -85,12 +83,12 @@ The capability's scripts and agent read the configured variant's schema at runti
 
 ### Records
 
-- [COR-005](COR-005-bundle-pattern.md) is **superseded** by this record. Its status flips to `superseded`; its body gains a top-of-file "Superseded by COR-027" line. The bundle pattern as a methodology mechanism is retired.
+- [COR-005](COR-005-bundle-pattern.md) is **partially superseded** by this record: its bundle pattern is overturned and its adapter pattern and skill / command pairing stand, so it stays `accepted` and its top line reads *Partially superseded by COR-027*.
 - [COR-011](COR-011-areas-first-class.md) refines in place: the `bundle-based` area variant is dropped from the taxonomy. The variant had one instance (`.pkit/workflow/`) which is also being removed.
 
 ### Code
 
-- **CLI commands removed**: `pkit bundle install`, `pkit bundle list`, `pkit bundle remove`, `pkit new bundle`. Breaking change in the next backbone minor bump.
+- **CLI commands removed**: `pkit bundle install`, `pkit bundle list`, `pkit bundle remove`, `pkit new bundle`. Their removal is an adopter-breaking surface change, so its change-set ships a migration script at the backbone tier ([COR-010](COR-010-resource-lifecycle.md)). That script, under Migration below, removes the bundle directories under `.pkit/workflow/project/` and the `bundles:` registry entries an installed project holds.
 - **Python module retired**: `src/project_kit/bundles.py` and `stamp_bundle` from `scaffolds.py`.
 - **CLI command group `bundle`** removed from `cli.py`.
 
@@ -107,7 +105,7 @@ The capability's scripts and agent read the configured variant's schema at runti
 A backbone-tier migration script ships with this record's acceptance handling:
 
 - Removal of `.pkit/workflow/` from installed adopters (handled by sync; no migration action needed).
-- Removal of any adopter-side `.pkit/workflow/project/<bundle-name>/` directory (project-owned; the migration prompts for cleanup since sync doesn't touch project-owned trees).
+- Removal of any adopter-side `.pkit/workflow/project/<bundle-name>/` directory. The directory is project-owned, and sync removes nothing the project wrote ([COR-059](COR-059-version-transition.md) point 2). So the migration removes it, and prompts for cleanup first.
 - Manifest cleanup: any `bundles:` registry entries in `.pkit/manifests/` for the github-issues bundle.
 
 Idempotent per [COR-010](COR-010-resource-lifecycle.md)'s migration script contract.

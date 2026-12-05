@@ -6,6 +6,7 @@
 # An uninstalled component's lines are simply absent on the next render.
 
 **/__pycache__/
+.migration-runner/
 permissions/project/diagnose.yaml
 permissions/project/diagnose-log.jsonl
 permissions/project/sandbox-provenance.yaml
@@ -13,3 +14,4 @@ permissions/project/active-profile.yaml
 permissions/project/profile-realized-allows.yaml
 capabilities/*/project/process/**/*.journal.jsonl
 capabilities/project-management/project/instance/*.json
+capabilities/visual-communication/project/local/

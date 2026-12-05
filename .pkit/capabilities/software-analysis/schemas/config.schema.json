@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "config.schema.json",
+  "title": "Settings file — software-analysis capability",
+  "description": "Formal shape of the project's `.pkit/capabilities/software-analysis/project/config.yaml`: the settings of the capability a project chooses. The capability's README describes each setting, in its section \"Configuration\". This schema checks the shape only. The stamp (`pkit analysis new`) and the number check (`pkit analysis check-numbers`) ask git whether each entry holds. Document-shaped schema: the file IS the resource (no top-level id collection). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "binds_to": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Repo-relative globs matching the adopter-data files this schema validates (COR-023 fallback binding). Present on the capability-side carrier; absent from a project's file."
+    },
+    "pkit_schema": {
+      "type": "string",
+      "description": "Self-describing adopter-data binding (COR-023). Expected value: `software-analysis:config`."
+    },
+    "analyses": {
+      "description": "The analyses the project keeps, one for each component that keeps one (DEC-001 point 2). Absent, or empty, where it keeps one, at the top of the analysis location. Listed, each lies in a folder of the location named after its component, and an artefact no listed analysis holds is refused. One numbering of each numbered kind runs across them, and no two of their artefacts share an id (DEC-001 point 3).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/analysis"
+      }
+    },
+    "areas": {
+      "description": "Each area's goal of the one analysis at the top of the analysis location, where the project lists no analyses (DEC-003 point 8). A listed analysis keeps its own in its entry's `areas`, and this key is refused beside a list. See `$defs/areas`.",
+      "$ref": "#/$defs/areas"
+    },
+    "purpose": {
+      "description": "The record that states what the component of the one analysis at the top of the analysis location is for, where the project lists no analyses (DEC-003 point 8). A listed analysis keeps its own in its entry's `purpose`, and this key is refused beside a list. See `$defs/purpose`.",
+      "$ref": "#/$defs/purpose"
+    },
+    "overview": {
+      "description": "Whether each analysis keeps its generated overview, `overview/README.md` in its folder, the reader's entry point (DEC-003 point 8). True unless set. Set to false, the stamp writes none, `pkit analysis overview` refuses, and `pkit analysis validate` asks for none.",
+      "type": "boolean",
+      "default": true
+    },
+    "numbering": {
+      "description": "How use cases, journeys and requirements are numbered (DEC-001 point 3, DEC-002 point 2).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "freed-by": {
+          "description": "Ids a person declares free again, declaring that nothing cites them: a pilot abandoned before anything cited it, say. Each entry names the commit that removed the artefacts and lists their ids. The stamp gives a listed id again, and the number check does not count it as taken. The README's section \"Configuration\" says what cites an id and which ids a commit can free.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "analysis": {
+      "description": "One analysis: its component, the folder of the analysis location it lies in, the analyses it builds on, the record that states what its component is for, and its areas' goals.",
+      "type": "object",
+      "required": [
+        "component",
+        "folder"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "description": "The component it describes, a part of the system developed and versioned on its own, by its name. `core` names a methodology's core, the backbone; a capability goes by its own name.",
+          "$ref": "analysis.schema.json#/$defs/slug"
+        },
+        "folder": {
+          "description": "The folder of the analysis location it lies in, one word, named after its component.",
+          "$ref": "analysis.schema.json#/$defs/slug"
+        },
+        "builds-on": {
+          "description": "The analyses it builds on: those of the components its component depends on, required or optional, and no other (DEC-001 point 2; RS-SAN-010). Where the component declares its dependencies, as a capability does in its package metadata, validation holds this list to them.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "analysis"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "analysis": {
+                "description": "The analysis it builds on, by its component's name.",
+                "$ref": "analysis.schema.json#/$defs/slug"
+              },
+              "optional": {
+                "description": "Whether its component is an optional dependency: used only where present, and the analysis works without it. False unless set.",
+                "type": "boolean",
+                "default": false
+              }
+            }
+          }
+        },
+        "purpose": {
+          "description": "The record that states what this analysis's component is for (DEC-003 point 8). See `$defs/purpose`.",
+          "$ref": "#/$defs/purpose"
+        },
+        "areas": {
+          "description": "Each area's goal of this analysis (DEC-003 point 8). See `$defs/areas`.",
+          "$ref": "#/$defs/areas"
+        }
+      }
+    },
+    "areas": {
+      "description": "Each area of the analysis's use cases with its goal: the area's folder name, a word that may open with a number and a hyphen, such as `010-develop`, and beside it one line that gives the area's goal: one phrase that starts with its verb, a summary goal over the area's use cases, in no actor's voice, such as `Place an order and pay for it`. The overview shows each goal beside its area, so a reader sees why the use cases are cut as they are. An area whose goal is given and which holds no use case in force shows as not written yet. Where the overview is kept, `pkit analysis validate` warns of an area of the use cases in force without a goal. An analysis whose use cases lie in no area keeps none.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?:[0-9]+-)?[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[^\\n]*\\S[^\\n]*$"
+      }
+    },
+    "purpose": {
+      "description": "The decision record that states what the analysis's component is for, by its id, whole, as a record anchor names it: a record the project owns. That is a project or an architecture record, such as `PRJ-011`, or, for a capability's analysis, a decision of that capability, such as `billing:DEC-001`. A core record is refused, since a release changes it in an adopting project. The overview opens with the record's title, linked to the record, and reads only its front matter. `pkit analysis validate` fails a pointer to no record, one to a record that is not accepted, and one to a decision of another capability than the analysis's component. Left out, the overview says that no record states what the component is for yet, and nothing fails.",
+      "type": "string",
+      "pattern": "^(?:(?:PRJ|ADR)-[0-9]+|[a-z][a-z0-9-]*[a-z0-9]:DEC-[0-9]+(?:-[a-z0-9]+)*)$"
+    },
+    "entry": {
+      "description": "One commit and the ids it frees.",
+      "type": "object",
+      "required": [
+        "commit",
+        "ids"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/commit-id"
+        },
+        "ids": {
+          "description": "The use cases, journeys and requirements the commit removed whose ids are free again. Only a listed id is freed.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "analysis.schema.json#/$defs/use-case-id"
+              },
+              {
+                "$ref": "analysis.schema.json#/$defs/journey-id"
+              },
+              {
+                "$ref": "analysis.schema.json#/$defs/requirement-id"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "commit-id": {
+      "description": "A commit, by its full hexadecimal id in lower case — 40 digits, or 64 in a SHA-256 repository: an abbreviation can come to name two commits as history grows. Quoted in YAML, as digits alone can read as a number.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    }
+  }
+}

@@ -15,12 +15,20 @@ Additive idempotent: skips state that already exists. Never modifies
 or deletes — that's the migrate script's job. Re-running on a
 fully-bootstrapped project is a clean no-op.
 
-Label-fallback mode: when `has_projects_v2_board` is false (the
-adopter is not using a Projects v2 board), bootstrap also creates the
+Each axis's palette follows its binding: bootstrap creates the kit's own
+labels for an axis only where they carry it — with no substrate map, or
+where the map binds the axis with `kit-label: true` — and a map's presence
+suppresses nothing on its own (project-management DEC-036 point 5, DEC-062
+point 4). The board flag carries no axis. For `state` that palette is the
 five lifecycle state labels (`state:todo`, `state:backlog`,
 `state:in-progress`, `state:review`, `state:done`) derived from
-`workflow.yaml`'s `states[].id` list. These labels are the substrate
-for the `move-issue` state machine on label-fallback adopters.
+`workflow.yaml`'s `states[].id` list, the substrate of the `move-issue`
+state machine where the kit's labels carry the state.
+
+The capability works on a GitHub repository. Where `gh` resolves none for
+the checkout (no remote on GitHub, `gh` not signed in, `gh` missing), bootstrap
+refuses before it plans, a dry run included, naming what is missing and how
+to add it (#2087).
 
 On a clean completion it writes the **bootstrap stamp**
 (`project/bootstrap-stamp.yaml`) that the prerequisite gate every other pm
@@ -28,6 +36,19 @@ verb calls reads (#747). No stamp is written for a dry run, an aborted
 confirmation, or a run with any failed creation — an incomplete bootstrap
 leaves the project gated, which is the honest answer. See
 `_lib/bootstrap_gate.py` for the gate contract and the stamp's shape.
+
+The install's question of the checks of waits
+(project-management DEC-085 point 11, `_lib/waits_question`): a new project
+starts with them on. The install's bootstrap, the run that finds no stamp,
+asks the person at a terminal whether to turn them on, where
+`project/config.yaml` holds no `waits_checks` key, and records the answer
+there once the plan has run clean. The question shows how many open issues
+the tracker holds; its default answer is on only where the read was whole and
+found none, and otherwise it points to `convert-waits` first. With nobody to
+ask, only `--waits-checks` turns them on, and nothing is written without it;
+`--no-waits-checks` records them off. Either flag counts on any run where the
+key is absent. A later run, as after an upgrade, asks nothing, and nothing is
+ever written over a key the project holds.
 
 Contract per the capability's DEC-017-prerequisites-bootstrap-migrate-
 discipline. Programmatic, not AI-mediated.
@@ -37,15 +58,17 @@ Self-contained via PEP 723 inline metadata: run via
 
 Exit codes:
   0  success (including "everything already exists")
-  1  one or more creation operations failed
-  2  usage error (capability not found; config unparseable; no PM
-     authorisation for --with-starter-epic)
+  1  one or more creation operations failed, or the answer on the checks of
+     waits could not be written to the config
+  2  usage error (capability not found; config unparseable; no GitHub
+     repository resolves; no PM authorisation for --with-starter-epic)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -57,7 +80,17 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import axis_carriage, axis_labels, bootstrap_gate, session_guard
+from _lib import (
+    axis_carriage,
+    axis_labels,
+    board_fields,
+    bootstrap_gate,
+    consent,
+    issue_list,
+    session_guard,
+    waits_key,
+    waits_question,
+)
 from _lib.gh import gh_run
 from _lib.label_contributions import (
     LabelContribution,
@@ -139,6 +172,19 @@ def main() -> int:
             "Defaults off so accidental cwd-mismatched runs are caught."
         ),
     )
+    parser.add_argument(
+        waits_question.FLAG,
+        dest="waits_checks",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Turn the checks of waits on (or, with --no-waits-checks, record them "
+            "off) without being asked: written as `waits_checks` in "
+            "project/config.yaml where it holds no key (project-management DEC-085 "
+            "point 11). The flag is the consent. Without it, the install's bootstrap "
+            "asks at a terminal, and with nobody to ask writes nothing."
+        ),
+    )
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -156,6 +202,9 @@ def main() -> int:
     if config is None:
         print(f"error: {config_err}", file=sys.stderr)
         return 2
+    # The install's bootstrap is the run that finds no stamp: it alone asks whether
+    # to turn the checks of waits on (DEC-085 point 11).
+    installing = not bootstrap_gate.stamp_path(capability_root).is_file()
 
     # gh: block validation + host-pinned auth check (per DEC-023).
     gh_err = _check_gh_block_and_auth(config)
@@ -175,7 +224,13 @@ def main() -> int:
         print(f"error: {class_err}", file=sys.stderr)
         return 2
 
-    repo = _resolve_repo_name_with_owner()
+    # The repository the labels go to. With none, there is nothing to plan
+    # against: refuse in plain words, a dry run included (#2087).
+    lookup = _resolve_repo()
+    if lookup.name is None:
+        print(f"error: {_no_repository_message(lookup)}", file=sys.stderr)
+        return 2
+    repo = lookup.name
     _print_context_header(repo, capability_root)
 
     # ---- compute the plan (read-only) ----
@@ -183,14 +238,24 @@ def main() -> int:
     _print_plan(plan)
 
     # ---- confirm before mutating ----
+    def waits_checks(*, dry_run: bool = False) -> int:
+        return _waits_checks(
+            capability_root,
+            config,
+            repo,
+            flag=args.waits_checks,
+            installing=installing,
+            dry_run=dry_run,
+        )
+
     if not plan.has_creates():
         print("Nothing to create — repo already in the methodology's expected initial state.")
         _stamp_bootstrap_completed(capability_root)
-        return 0
+        return waits_checks(dry_run=args.dry_run)
 
     if args.dry_run:
         print("(dry-run: skipping confirmation and execution; no GitHub mutations.)")
-        return 0
+        return waits_checks(dry_run=True)
 
     if not args.yes and not _confirm_apply(repo):
         print("Aborted by user. No GitHub mutations were performed.")
@@ -210,6 +275,69 @@ def main() -> int:
         )
         return 1
     _stamp_bootstrap_completed(capability_root)
+    return waits_checks()
+
+
+def _waits_checks(
+    capability_root: Path,
+    config: dict[str, Any],
+    repo: str,
+    *,
+    flag: bool | None,
+    installing: bool,
+    dry_run: bool,
+) -> int:
+    """The install's question of the key that turns the checks of waits on
+    (project-management DEC-085 point 11, `_lib/waits_question`).
+
+    Where the project's configuration holds no key: `flag`, the person's answer by
+    --waits-checks or --no-waits-checks, is written; else, on the install's bootstrap
+    (`installing`), the person at a terminal is asked, shown what the read of the
+    tracker found, and their answer written; with nobody there, nothing is. A
+    project that holds the key is asked nothing. A dry run asks and writes nothing,
+    and says what it would. Returns 1 where the key could not be written, else 0.
+    """
+    if waits_question.holds_key(config):
+        if flag is not None:
+            print(
+                f"`{waits_key.KEY}` is already set in {ADOPTER_CONFIG_PATH}; "
+                f"{waits_question.FLAG if flag else waits_question.NO_FLAG} writes nothing "
+                "over it. Change it there, in a change you authorise."
+            )
+        return 0
+    if flag is None and not installing:
+        return 0
+    read = waits_question.read_tracker(config) if flag is None else None
+    if dry_run:
+        if flag is not None:
+            print(f"(dry-run: would write `{waits_key.KEY}: {str(flag).lower()}`.)")
+        elif read is not None:
+            default = "on" if read.empty else "off"
+            print(
+                "(dry-run: would ask whether to turn the checks of waits on, its default "
+                f"answer {default}. {read.found(repo)})"
+            )
+        return 0
+    got = waits_question.answer(
+        read,
+        repo,
+        flag=flag,
+        asking=installing,
+        at_terminal=consent.at_a_terminal(),
+    )
+    if got.said:
+        print(got.said)
+    if got.value is None:
+        return 0
+    try:
+        waits_question.write(capability_root / ADOPTER_CONFIG_PATH, got.value)
+    except waits_question.Refused as exc:
+        print(f"  ! The checks of waits were not recorded: {exc}.", file=sys.stderr)
+        return 1
+    print(
+        f"Wrote `{waits_key.KEY}: {str(got.value).lower()}` to {ADOPTER_CONFIG_PATH}. It "
+        "counts once that file merges into the default branch."
+    )
     return 0
 
 
@@ -391,11 +519,9 @@ def _compute_plan(
     # is configured, and only when not already cached.
     #
     # Board IDENTITY, not carriage — which is why this one reads the flag directly
-    # while the palette decision above asks the accessor. Routing it through
-    # carriage would lose the board's id for an adopter who bound a single axis to
-    # their own labels, and create-issue needs that id to put the issue on the
-    # board at all ([project-management:DEC-051-axis-carriage-activation]: "board
-    # membership stays with the flag").
+    # while the palette decision above asks the accessor. The flag says only that
+    # a board exists, and governs which board it is and that every issue belongs
+    # on it ([project-management:DEC-062-axes-chosen-in-the-map] point 1).
     board_node_id, board_node_id_note = _plan_project_node_id(
         config, bool(config.get("has_projects_v2_board"))
     )
@@ -622,62 +748,60 @@ def _apply_contributed_label_create(label: LabelContribution) -> Action:
 
 def _starter_epic_already_filed() -> bool:
     """Check whether the starter EPIC has already been filed."""
-    title = "[EPIC] Methodology adoption — initial hierarchy"
-    proc = subprocess.run(
-        [
-            "gh",
-            "issue",
-            "list",
-            "--search",
-            f'in:title "{title}"',
-            "--state",
-            "all",
-            "--json",
-            "number,title,state",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
+    return _filed_starter_epic() is not None
+
+
+def _filed_starter_epic() -> dict[str, Any] | None:
+    """The issue filed as the starter EPIC, by its title, or None.
+
+    The listing runs through the capability's one read of its issues, which
+    leaves state issues out (DEC-058 point 3). It runs `gh` with no adopter
+    `gh:` block, as bootstrap's search for the EPIC always has.
+    """
+    listing = issue_list.list_issues(
+        {},
+        ["--search", f'in:title "{_STARTER_EPIC_TITLE}"', "--state", "all"],
+        fields="number,title,state",
     )
-    if proc.returncode != 0:
-        return False
-    try:
-        for issue in json.loads(proc.stdout):
-            if issue.get("title") == title:
-                return True
-    except (json.JSONDecodeError, KeyError, TypeError):
-        pass
-    return False
+    for issue in listing.rows or ():
+        if isinstance(issue, dict) and issue.get("title") == _STARTER_EPIC_TITLE:
+            return issue
+    return None
 
 
 # ----- projects_v2_node_id cache (#310) ------------------------------
 
 
 def _resolve_project_node_id(config: dict[str, Any], board_id: int | str) -> str | None:
-    """Resolve board NUMBER → Projects-v2 project node id via `gh project view` (a READ).
+    """Resolve board NUMBER → Projects-v2 project node id, through the board read
+    seam (`board_fields.read_project_node_id`, a READ).
 
-    Mirrors ``back-fill.py``'s / ``create-issue.py``'s resolver: scopes to the
-    configured ``gh.default_owner`` (or the current repo's owner) and reads ``.id``
-    off ``gh project view --format json``. Returns ``None`` when gh is absent, the
-    call fails, or the payload carries no id. Bootstrap resolves this ONCE at
-    adoption and caches it so create-issue can skip the per-create read (#310).
+    Scopes to the configured ``gh.default_owner`` (or the current repo's owner).
+    The id counts only where the board's own answer names the configured board,
+    its number and owner agreeing ([pkit:ADR-096] point 1), so a stored id is
+    written only from the board's own answer (point 6). Returns ``None`` when gh
+    is absent, the call fails, or the answer names no board or another one.
+    Bootstrap resolves this ONCE at adoption and stores it as a name of the
+    board, by which later reads address it (#310).
     """
-    owner = _resolve_board_owner(config)
-    view_args = ["gh", "project", "view", str(board_id), "--format", "json"]
-    if owner:
-        view_args += ["--owner", owner]
-    try:
-        proc = gh_run(view_args, config, check=False)
-    except FileNotFoundError:
-        return None
-    if proc.returncode != 0:
-        return None
-    try:
-        payload = json.loads(proc.stdout)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    node_id = payload.get("id") if isinstance(payload, dict) else None
-    return node_id if isinstance(node_id, str) and node_id else None
+    board_config = dict(config, has_projects_v2_board=True, projects_v2_board_id=board_id)
+    return board_fields.read_project_node_id(
+        board_config, owner=_resolve_board_owner(config), gh_call=_board_gh_call
+    ).node_id
+
+
+def _board_gh_call(
+    args: list[str],
+    config: dict[str, Any],
+    *,
+    fallback_owner: str | None = None,
+    check: bool = False,
+) -> Any:
+    """Run a board READ through THIS module's `gh_run`, the owner the seam
+    resolved appended as `--owner`."""
+    if fallback_owner:
+        args = [*args, "--owner", fallback_owner]
+    return gh_run(args, config, check=check)
 
 
 def _resolve_board_owner(config: dict[str, Any]) -> str | None:
@@ -689,8 +813,8 @@ def _resolve_board_owner(config: dict[str, Any]) -> str | None:
         owner = gh_block.get("default_owner")
         if isinstance(owner, str) and owner:
             return owner
-    repo = _resolve_repo_name_with_owner()
-    if repo != "<unresolved>" and "/" in repo:
+    repo = _resolve_repo().name
+    if repo and "/" in repo:
         return repo.split("/", 1)[0]
     return None
 
@@ -749,37 +873,17 @@ def _file_starter_epic(*, dry_run: bool) -> Action:
     PM-authority filing. The `--with-starter-epic` flag is the PM's
     explicit gesture; the script does not re-prompt.
     """
-    title = "[EPIC] Methodology adoption — initial hierarchy"
+    title = _STARTER_EPIC_TITLE
     body = _STARTER_EPIC_BODY
 
     # Refuse if an EPIC with the same title already exists.
-    proc = subprocess.run(
-        [
-            "gh",
-            "issue",
-            "list",
-            "--search",
-            f'in:title "{title}"',
-            "--state",
-            "all",
-            "--json",
-            "number,title,state",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode == 0:
-        try:
-            for issue in json.loads(proc.stdout):
-                if issue.get("title") == title:
-                    return Action(
-                        "starter EPIC",
-                        "exists",
-                        f"already filed as #{issue['number']} (state: {issue['state']})",
-                    )
-        except (json.JSONDecodeError, KeyError, TypeError):
-            pass
+    filed = _filed_starter_epic()
+    if filed is not None:
+        return Action(
+            "starter EPIC",
+            "exists",
+            f"already filed as #{filed.get('number')} (state: {filed.get('state')})",
+        )
 
     if dry_run:
         return Action("starter EPIC", "created", "(dry-run) would file")
@@ -809,6 +913,8 @@ def _file_starter_epic(*, dry_run: bool) -> Action:
         f"`gh issue create` exit {proc.returncode}: {proc.stderr.strip()}",
     )
 
+
+_STARTER_EPIC_TITLE = "[EPIC] Methodology adoption — initial hierarchy"
 
 _STARTER_EPIC_BODY = """\
 ## Outcome
@@ -853,8 +959,9 @@ def _check_gh_block_and_auth(config: dict[str, Any]) -> str | None:
     absence is equivalent to delegating to ambient state. When `gh.host`
     is configured, this function runs `gh auth status -h <host>` and
     fails fast with a `gh auth login -h <host>` remediation hint if the
-    host isn't authenticated. Returns None on success, or an error
-    message string on failure.
+    host isn't authenticated. `gh` missing from PATH gets the refusal the
+    repository lookup gives for it (#2087). Returns None on success, or an
+    error message string on failure.
     """
     raw = config.get("gh")
     if raw is None:
@@ -888,12 +995,15 @@ def _check_gh_block_and_auth(config: dict[str, Any]) -> str | None:
     if not isinstance(host, str) or not host:
         return None  # no host pinning; nothing further to verify
 
-    proc = subprocess.run(
-        ["gh", "auth", "status", "-h", host],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["gh", "auth", "status", "-h", host],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return _no_repository_message(_GH_MISSING)
     if proc.returncode != 0:
         return (
             f"`gh auth status -h {host}` reports no active authentication. "
@@ -998,25 +1108,82 @@ def _print_context_header(repo: str, capability_root: Path) -> None:
     print()
 
 
-def _resolve_repo_name_with_owner() -> str:
-    """Best-effort `<owner>/<repo>` for the current working tree.
+@dataclass(frozen=True)
+class RepoLookup:
+    """The GitHub repository `gh` resolves for this checkout, or why none does.
 
-    Returns `<unresolved>` when `gh repo view` fails — the calling code
-    surfaces that to the user as part of the header so they can abort
-    before any mutation.
+    ``name`` is ``<owner>/<repo>`` when one resolves. When none does it is
+    ``None``, ``why`` says why none resolves and ``fix`` how to add one.
     """
-    proc = subprocess.run(
-        ["gh", "repo", "view", "--json", "nameWithOwner"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        return "<unresolved>"
+
+    name: str | None
+    why: str = ""
+    fix: str = ""
+
+
+_FIX_REMOTE = (
+    "give this checkout a remote on GitHub (`git remote add origin <url>`) "
+    "and sign `gh` in to its host (`gh auth login`)"
+)
+_FIX_GH = (
+    "install `gh`, GitHub's command-line tool (https://cli.github.com), sign it "
+    "in (`gh auth login`) and give this checkout a remote on GitHub "
+    "(`git remote add origin <url>`)"
+)
+_GH_MISSING = RepoLookup(None, "`gh`, GitHub's command-line tool, is not on PATH", _FIX_GH)
+
+# A terminal control sequence such as a colour change, dropped whole from what
+# `gh` says before it is quoted.
+_CONTROL_SEQUENCE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def _resolve_repo() -> RepoLookup:
+    """Ask `gh repo view` which GitHub repository this checkout belongs to (#2087).
+
+    A read, never a mutation. `gh` missing from PATH, a failed `gh repo view`
+    (no remote, a remote on no GitHub host, `gh` not signed in) and an answer
+    naming no repository each come back as a lookup with no name, carrying
+    `gh`'s own reason where it gave one.
+    """
     try:
-        return json.loads(proc.stdout).get("nameWithOwner", "<unresolved>")
-    except json.JSONDecodeError:
-        return "<unresolved>"
+        proc = subprocess.run(
+            ["gh", "repo", "view", "--json", "nameWithOwner"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return _GH_MISSING
+    if proc.returncode != 0:
+        # One line, and no control character reaches the terminal.
+        stderr = _CONTROL_SEQUENCE.sub("", proc.stderr or "")
+        printable = "".join(c for c in stderr if c.isprintable() or c.isspace())
+        said = " ".join(printable.split()) or f"it exited {proc.returncode}"
+        return RepoLookup(None, f"`gh repo view` says: {said}", _FIX_REMOTE)
+    try:
+        name = json.loads(proc.stdout).get("nameWithOwner")
+    except (json.JSONDecodeError, AttributeError):
+        name = None
+    if not isinstance(name, str) or not name:
+        return RepoLookup(None, "`gh repo view` named no repository", _FIX_REMOTE)
+    return RepoLookup(name)
+
+
+def _no_repository_message(lookup: RepoLookup) -> str:
+    """The refusal when no GitHub repository resolves: what is missing, why, the fix.
+
+    Printed after `error: `, as every refusal of `main()` is.
+    """
+    return (
+        "project-management needs a GitHub repository, and none resolves "
+        "for this checkout.\n"
+        f"  Why: {lookup.why}\n"
+        "  bootstrap creates the capability's labels in that repository, and the "
+        "other pm commands work on its issues and pull requests, so bootstrap "
+        "stops here, a dry run included. Nothing was created.\n"
+        f"  To fix: {lookup.fix}, then run "
+        f"`pkit {CAPABILITY_NAME} bootstrap --dry-run` again."
+    )
 
 
 def _read_capability_version(capability_root: Path) -> str:

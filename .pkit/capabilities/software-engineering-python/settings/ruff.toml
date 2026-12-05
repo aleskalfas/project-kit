@@ -1,0 +1,41 @@
+# software-engineering-python's settings for ruff, the floor's linter and formatter for
+# Python (software-engineering-python:DEC-001 point 6). A project's ruff configuration
+# extends this file in one line, which the floor's check prints where it is missing:
+#
+#   extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
+#
+# in the [tool.ruff] table of pyproject.toml, or at the top of ruff.toml. The capability
+# keeps this path for good (software-engineering:DEC-005 point 9). The project's own
+# settings sit over these: a stricter number or another rule asks nothing, and a rule of
+# these turned off, or a call of these no longer banned, is a loosening, which needs its
+# reason.
+
+# The oldest ruff that reads these settings and knows each rule they select.
+required-version = ">=0.2.0"
+
+[lint]
+# ruff's own default rules, which find code that cannot run or does not do what it says,
+# and the family that finds likely bugs (B). A suppression must name its rules (PGH004).
+# A module loaded by its file path is refused, through the calls banned below (TID251).
+# No rule on complexity or on the number of parameters: the bundle's counter measures
+# those, so no measure is counted twice.
+extend-select = ["B", "PGH004", "TID251"]
+# B008 refuses a call in an argument's default, which some frameworks ask for, such as
+# FastAPI's `Depends()`.
+ignore = ["B008"]
+
+# The calls that load or run a module from a file's path, and those that add a folder to
+# the import path, each with the message ruff prints after "`<call>` is banned: ". ruff
+# matches a name, so a read of `sys.path` is not banned. A project's own table of banned
+# calls replaces this one rather than adding to it, so a project that bans calls of its
+# own restates these in its table; each it leaves out is a loosening.
+[lint.flake8-tidy-imports.banned-api]
+"importlib.util.spec_from_file_location".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"importlib.machinery.SourceFileLoader".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"importlib.machinery.SourcelessFileLoader".msg = "it loads a module by its file path. Import the module by its name; where loading a file is the code's job, except the line with its reason."
+"runpy.run_path".msg = "it runs a module by its file path. Import the module by its name, or run it with `python -m`; where running a file is the code's job, except the line with its reason."
+"sys.path.insert".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+"sys.path.append".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+"sys.path.extend".msg = "it adds a folder to the import path. Import the module by its name, from a package the project installs."
+
+# ruff's formatter keeps its defaults.

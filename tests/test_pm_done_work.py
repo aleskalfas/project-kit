@@ -15,7 +15,8 @@ from typing import Any, cast
 
 import pytest
 
-from tests import pull_request_backbone
+from tests import in_process, pull_request_backbone
+from tests import pm_issue_branch_support as issue_branch_support
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts" / "done-work.py"
@@ -65,22 +66,67 @@ def _mark_bootstrapped(cap_root: Path) -> None:
     )
 
 
-def _stub_pr_view(reviews, comments, author_login="author"):
+def _stub_pr_view(reviews, comments, author_login: str | None = "author", *, failing=()):
+    """`author_login=None` stands for a PR whose author GitHub returns as null.
+
+    The gate reads the author from `gh pr view`, and the reviews and comments
+    from GitHub's REST interface, each author with its type (DEC-079 point 3).
+    A review is given as its `state`, with its reviewer's `login` (a person,
+    `reviewer`, by default), `type` (`User` by default) and `body`. A comment
+    is given as gh writes it, `{"author": {"login": ...}, "body": ...}`, with
+    an optional `type` in its author (`User` by default). `failing` names the
+    reads that fail: `reviews` or `comments`.
+    """
+
     def fake_gh_run(args, config, **kwargs):
         import subprocess
 
-        return subprocess.CompletedProcess(
-            args=args,
-            returncode=0,
-            stdout=json.dumps(
+        def done(stdout: str, returncode: int = 0) -> subprocess.CompletedProcess:
+            return subprocess.CompletedProcess(
+                args=args, returncode=returncode, stdout=stdout, stderr="HTTP 502"
+            )
+
+        if args[1:3] == ["pr", "view"]:
+            # As gh writes a user's account: its login, its node id and no bot flag.
+            author = (
+                None
+                if author_login is None
+                else {"login": author_login, "id": "U_kgDOAAAAAQ", "is_bot": False}
+            )
+            return done(json.dumps({"author": author}))
+        path = next(a for a in args if a.startswith("repos/"))
+        if "/reviews" in path:
+            if "reviews" in failing:
+                return done("", 1)
+            lines = [
+                json.dumps(
+                    {
+                        "login": r.get("login", "reviewer"),
+                        "type": r.get("type", "User"),
+                        "state": r["state"],
+                        "body": r.get("body", ""),
+                    }
+                )
+                for r in reviews
+            ]
+            return done("\n".join(lines))
+        if "/comments" in path:
+            if "comments" in failing:
+                return done("", 1)
+            entries = [
                 {
-                    "author": {"login": author_login},
-                    "reviews": reviews,
-                    "comments": comments,
+                    "id": n,
+                    "user": {
+                        "login": (c.get("author") or {}).get("login"),
+                        "type": (c.get("author") or {}).get("type", "User"),
+                    },
+                    "created_at": "2026-11-18T00:00:00Z",
+                    "body": c.get("body", ""),
                 }
-            ),
-            stderr="",
-        )
+                for n, c in enumerate(comments, start=1)
+            ]
+            return done(json.dumps(entries))
+        raise AssertionError(f"unexpected gh call: {args}")
 
     return fake_gh_run
 
@@ -159,6 +205,71 @@ def test_gate_refuses_approved_comment_from_author(dw, monkeypatch) -> None:
     assert result.passed is False
 
 
+@pytest.mark.parametrize(
+    "author_login", ["", None, "app/"], ids=["empty-login", "null-author", "gh-null-author"]
+)
+def test_gate_counts_no_approved_comment_when_the_author_is_unread(
+    dw, monkeypatch, author_login
+) -> None:
+    """With the PR's author unread, no commenter is known to be a non-author:
+    no `Approved` comment counts, and the refusal says why (#1485)."""
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view(
+            reviews=[],
+            comments=[{"author": {"login": "reviewer"}, "body": "Approved"}],
+            author_login=author_login,
+        ),
+    )
+    result = dw._check_approval_gate(99, {}, None, {})
+    assert result.passed is False
+    assert result.refusal_message.splitlines() == [
+        "[refused] approval gate not satisfied for PR #99.",
+        "          → No APPROVED review present (latest state: none).",
+        "          → The PR's author could not be read, so no `Approved`-prefix comment "
+        "counts: none can be told from the author's own.",
+        "          → No --bypass supplied.",
+        "          Remediations:",
+        "            - Request a review and have it approved.",
+        "            - Run `done-work` again once `gh pr view` returns the PR's author.",
+        '            - Re-run with `--bypass "<reason>"`.',
+    ]
+
+
+def test_gate_refusal_with_a_readable_author_is_unchanged(dw, monkeypatch) -> None:
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view(reviews=[], comments=[{"author": {"login": "author"}, "body": "Approved"}]),
+    )
+    result = dw._check_approval_gate(99, {}, None, {})
+    assert result.passed is False
+    assert result.refusal_message.splitlines() == [
+        "[refused] approval gate not satisfied for PR #99.",
+        "          → No APPROVED review present (latest state: none).",
+        "          → No `Approved`-prefix comment from a non-author.",
+        "          → No --bypass supplied.",
+        "          Remediations:",
+        "            - Request a review and have it approved.",
+        "            - Have a non-author commenter post a comment starting with `Approved`.",
+        '            - Re-run with `--bypass "<reason>"`.',
+    ]
+
+
+def test_gate_counts_an_approved_review_when_the_author_is_unread(dw, monkeypatch) -> None:
+    """GitHub keeps a PR's author from approving it, so an APPROVED review
+    stands without the author's read (#1485)."""
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view(reviews=[{"state": "APPROVED"}], comments=[], author_login=None),
+    )
+    result = dw._check_approval_gate(99, {}, None, {})
+    assert result.passed is True
+    assert result.passed_via == "APPROVED review"
+
+
 def test_gate_case_sensitive_approved_prefix(dw, monkeypatch) -> None:
     """`approved` (lowercase) doesn't count — case-sensitive `Approved`."""
     monkeypatch.setattr(
@@ -213,6 +324,266 @@ def test_gate_refuses_when_nothing_qualifies(dw, monkeypatch) -> None:
     result = dw._check_approval_gate(99, {}, None, {})
     assert result.passed is False
     assert "approval gate not satisfied" in result.refusal_message
+
+
+# ---- only a person's approval counts in human mode (DEC-079 point 3) ----
+
+_HEAD = "a" * 40
+_BASE = "b" * 40
+
+
+def _refused_for(dw, monkeypatch, reviews=(), comments=(), **kwargs):
+    monkeypatch.setattr(dw, "gh_run", _stub_pr_view(list(reviews), list(comments), **kwargs))
+    result = dw._check_approval_gate(99, {}, None, {})
+    assert result.passed is False
+    return result.refusal_message
+
+
+def test_gate_counts_no_approving_review_from_a_bots_account(dw, monkeypatch) -> None:
+    message = _refused_for(
+        dw, monkeypatch, reviews=[{"state": "APPROVED", "login": "robot[bot]", "type": "Bot"}]
+    )
+    assert "latest state: none" in message
+    assert (
+        "          → Left out, as no person's approval: an APPROVED review by @robot[bot]: "
+        "a bot's account approves nothing as a person."
+    ) in message.splitlines()
+
+
+def test_gate_counts_no_approving_review_from_an_account_of_a_kind_unknown(dw, monkeypatch) -> None:
+    """A bot the service gives with no `[bot]` suffix is of a kind unknown."""
+    message = _refused_for(
+        dw, monkeypatch, reviews=[{"state": "APPROVED", "login": "Copilot", "type": "Bot"}]
+    )
+    assert "an APPROVED review by @Copilot: its account is of a kind unknown" in message
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "<!-- pkit-verdict -->",
+        f"<!-- pkit-verdict sha={_HEAD} -->",
+        f"<!-- pkit-verdict sha={_HEAD} base={_BASE} -->",
+    ],
+    ids=["bare", "sha", "sha-and-base"],
+)
+def test_gate_counts_no_approving_review_that_carries_the_verdict_marker(
+    dw, monkeypatch, marker
+) -> None:
+    """`review-pr` delivers a verdict as a native review whose body is the
+    stamped verdict comment; in human mode it approves nothing, whoever posted
+    it, in each of the marker's forms."""
+    body = f"Reviewer agent (local, pm-reviewer): APPROVED\n\nLooks fine.\n\n{marker}\n"
+    message = _refused_for(dw, monkeypatch, reviews=[{"state": "APPROVED", "body": body}])
+    assert (
+        "an APPROVED review by @reviewer: it carries a reviewer agent's verdict marker"
+    ) in message
+
+
+def test_an_approval_that_does_not_count_clears_no_request_for_changes(dw, monkeypatch) -> None:
+    """Left out of the order of reviews, a bot's approval clears nothing."""
+    message = _refused_for(
+        dw,
+        monkeypatch,
+        reviews=[
+            {"state": "CHANGES_REQUESTED"},
+            {"state": "APPROVED", "login": "robot[bot]", "type": "Bot"},
+        ],
+    )
+    assert "latest state: CHANGES_REQUESTED" in message
+
+
+def test_a_bots_request_for_changes_holds_the_review_path(dw, monkeypatch) -> None:
+    message = _refused_for(
+        dw,
+        monkeypatch,
+        reviews=[
+            {"state": "APPROVED"},
+            {"state": "CHANGES_REQUESTED", "login": "robot[bot]", "type": "Bot"},
+        ],
+    )
+    assert "latest state: CHANGES_REQUESTED" in message
+
+
+def test_the_native_request_for_changes_review_pr_delivers_holds_until_a_person_approves(
+    dw, monkeypatch
+) -> None:
+    """The request for changes `review-pr` delivers stands in the order of
+    reviews as any review's does: no approving review passes until a person
+    approves after it."""
+    verdict = (
+        "Reviewer agent (local, pm-reviewer): CHANGES_REQUESTED\n\n"
+        f"<!-- pkit-verdict sha={_HEAD} base={_BASE} -->\n"
+    )
+    held = [{"state": "APPROVED"}, {"state": "CHANGES_REQUESTED", "body": verdict}]
+    message = _refused_for(dw, monkeypatch, reviews=held)
+    assert "latest state: CHANGES_REQUESTED" in message
+
+    monkeypatch.setattr(
+        dw, "gh_run", _stub_pr_view([*held, {"state": "APPROVED", "login": "carol"}], [])
+    )
+    assert dw._check_approval_gate(99, {}, None, {}).passed is True
+
+
+def test_a_persons_approval_after_a_bots_request_for_changes_passes(dw, monkeypatch) -> None:
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view(
+            [
+                {"state": "CHANGES_REQUESTED", "login": "robot[bot]", "type": "Bot"},
+                {"state": "APPROVED"},
+            ],
+            [],
+        ),
+    )
+    assert dw._check_approval_gate(99, {}, None, {}).passed is True
+
+
+@pytest.mark.parametrize(
+    ("login", "kind", "reason"),
+    [
+        ("robot[bot]", "Bot", "a bot's account approves nothing as a person"),
+        ("Copilot", "Bot", "its account is of a kind unknown, so it approves nothing"),
+        ("acme", "Organization", "its account is of a kind unknown, so it approves nothing"),
+    ],
+    ids=["bot", "bot-with-no-suffix", "organization"],
+)
+def test_gate_counts_no_approved_comment_from_an_account_that_is_no_users(
+    dw, monkeypatch, login, kind, reason
+) -> None:
+    message = _refused_for(
+        dw,
+        monkeypatch,
+        comments=[{"author": {"login": login, "type": kind}, "body": "Approved"}],
+    )
+    assert f"an `Approved` comment by @{login}: {reason}." in message
+
+
+def test_an_earlier_persons_approved_comment_still_counts_past_a_bots(dw, monkeypatch) -> None:
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view(
+            [],
+            [
+                {"author": {"login": "carol"}, "body": "Approved"},
+                {"author": {"login": "robot[bot]", "type": "Bot"}, "body": "Approved"},
+            ],
+        ),
+    )
+    result = dw._check_approval_gate(99, {}, None, {})
+    assert result.passed is True
+    assert result.passed_via == "`Approved` comment from @carol"
+
+
+def _registering(*entries: str) -> dict:
+    """A configuration that registers each of `entries` as a reviewer agent's account."""
+    return {"review": {"agents": {"remote_registered": [{"github_login": e} for e in entries]}}}
+
+
+def test_gate_counts_no_approval_from_an_account_registered_as_a_reviewer_agents(
+    dw, monkeypatch
+) -> None:
+    """Registering the account says its approval is an agent's (DEC-079 point 3)."""
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view(
+            [{"state": "APPROVED", "login": "Agent-Account"}],
+            [{"author": {"login": "agent-account"}, "body": "Approved, looks fine"}],
+        ),
+    )
+    result = dw._check_approval_gate(99, {}, None, _registering("agent-account"))
+    assert result.passed is False
+    lines = result.refusal_message.splitlines()
+    assert (
+        "          → Left out, as no person's approval: an APPROVED review by @Agent-Account: "
+        "it is an account the project registers as a reviewer agent's "
+        "(review.agents.remote_registered)."
+    ) in lines
+    assert any("an `Approved` comment by @agent-account: it is an account" in x for x in lines)
+
+
+def test_a_registered_entry_with_no_spelling_stops_every_approval_and_is_named(
+    dw, monkeypatch
+) -> None:
+    monkeypatch.setattr(dw, "gh_run", _stub_pr_view([{"state": "APPROVED", "login": "carol"}], []))
+    result = dw._check_approval_gate(99, {}, None, _registering("@bot"))
+    assert result.passed is False
+    message = result.refusal_message
+    assert "→ The entry `@bot` of review.agents.remote_registered names no account" in message
+    assert "no approval counts as a person's until it is mended" in message
+
+
+def test_an_approval_from_the_author_in_other_letters_is_the_authors_own(dw, monkeypatch) -> None:
+    """The backbone's comparison sets the case of ASCII letters aside (ADR-094 point 3)."""
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view([], [{"author": {"login": "Author"}, "body": "Approved"}], "author"),
+    )
+    assert dw._check_approval_gate(99, {}, None, {}).passed is False
+
+
+def test_a_persons_approval_beside_a_registered_agent_passes(dw, monkeypatch) -> None:
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        _stub_pr_view([{"state": "APPROVED", "login": "carol"}], []),
+    )
+    result = dw._check_approval_gate(99, {}, None, _registering("agent-account[bot]"))
+    assert result.passed is True
+
+
+# ---- who human mode asks for a review (DEC-079 point 3, "Who is asked") ----
+
+
+def test_human_mode_asks_no_bot_no_reviewer_agent_and_not_the_author(dw) -> None:
+    asked, passed = dw.approvals.askable_reviewers(
+        ["alice", "robot[bot]", "app/helper", "Agent-Account", "Author", "carol"],
+        dw.approvals.accounts.gh_author({"login": "author", "id": "U_1", "is_bot": False}),
+        ["agent-account"],
+    )
+    assert asked == ["alice", "carol"]
+    assert passed == [
+        "@robot[bot]: the entry names a bot's account, which reviews as no person",
+        "@app/helper: the entry names a bot's account, which reviews as no person",
+        "@Agent-Account: the entry names an account registered as a reviewer agent's "
+        "(review.agents.remote_registered)",
+        "@Author: it is the PR's author",
+    ]
+
+
+def test_human_mode_asks_no_member_while_a_registered_entry_has_no_spelling(dw) -> None:
+    asked, passed = dw.approvals.askable_reviewers(
+        ["alice"], dw.approvals.accounts.entry("author"), ["@bot"]
+    )
+    assert asked == []
+    assert passed == [
+        "@alice: the entry `@bot` of review.agents.remote_registered names no account, so no "
+        "member can be told from a reviewer agent's until it is mended"
+    ]
+
+
+def test_human_mode_asks_no_member_where_the_author_is_not_known(dw) -> None:
+    asked, passed = dw.approvals.askable_reviewers(["alice"], None, [])
+    assert asked == []
+    assert passed == ["@alice: the PR's author is not known, so the member cannot be told from it"]
+
+
+@pytest.mark.parametrize("failing", ["reviews", "comments"])
+def test_gate_refuses_where_the_approvals_cannot_be_read_whole(dw, monkeypatch, failing) -> None:
+    """A read cut short could miss the request for changes that holds, so the
+    gate judges no part of the approvals."""
+    message = _refused_for(
+        dw,
+        monkeypatch,
+        reviews=[{"state": "APPROVED"}],
+        comments=[{"author": {"login": "carol"}, "body": "Approved"}],
+        failing=(failing,),
+    )
+    assert f"The PR's {failing} could not be read whole: HTTP 502." in message
 
 
 def test_gate_handles_gh_failure(dw, monkeypatch) -> None:
@@ -296,6 +667,10 @@ def test_invoke_move_issue_exits_zero_when_issue_already_done(dw, tmp_path, monk
         "        'url': 'https://github.com/example/repo/issues/42',\n"
         "    }\n"
         "    print(json.dumps(data))\n"
+        "    sys.exit(0)\n"
+        "# gh api …/issues/<N>/comments?… (a page of the comment log) — none.\n"
+        "if args[:1] == ['api'] and '/comments?' in args[1]:\n"
+        "    print('[]')\n"
         "    sys.exit(0)\n"
         "# gh issue edit (label reconciliation) — accept silently.\n"
         "if 'issue' in args and 'edit' in args:\n"
@@ -710,12 +1085,304 @@ def test_a_dry_run_and_a_declined_prompt_both_exit_0_and_are_told_apart(dw, monk
     assert calls["merged"] is False
 
 
+# ---- the authorisation (#1760) ------------------------------------------
+# The merge is the person's to authorise (DEC-055 point 3): `--yes`, or a yes at
+# the prompt. Off a terminal with neither, nobody can be asked, so the run
+# refuses rather than merge unasked.
+
+
+def _no_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+
+    def no_prompt(prompt: str = "") -> str:
+        raise AssertionError(f"a run with no terminal asked: {prompt!r}")
+
+    monkeypatch.setattr("builtins.input", no_prompt)
+
+
+def test_no_yes_and_no_terminal_refuses_and_merges_nothing(dw, monkeypatch, capsys) -> None:
+    """Every gate passes, and still nothing is posted, moved or merged: the
+    refusal names the head, and how the person authorises its merge. A
+    composing verb reads it as declined, a missing authorisation, never as a
+    change the PR needs."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42"])
+    assert (run.kind, run.exit_code, run.retry) == (dw.DECLINED, 2, False)
+    assert calls["merged"] is False
+    assert calls["moved"] is False
+    assert calls["order"] == []
+    err = capsys.readouterr().err
+    assert run.reason == (
+        "error: no authorisation to merge PR #496 at sha-hea. This run has no --yes, and no "
+        "terminal to ask at. Nothing was posted, moved or merged, and #42 stays where it is. "
+        "Show the person what the PR changes, and merge it on their authorisation with "
+        "`done-work 42 --yes`. `land-work 42`, run without --yes, stops on a `ready:` line "
+        "that names the head to authorise."
+    )
+    assert run.reason in err
+    # No command that merges is offered with a head in it: running it would skip
+    # the step that shows the person what they authorise.
+    assert "--expect-head" not in err
+
+
+def test_no_yes_and_no_terminal_posts_no_bypass_audit(dw, monkeypatch) -> None:
+    """A bypass is posted only on the way to a merge, so a run refused for want
+    of an authorisation leaves no audit of an act it did not make."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_RED_ROLLUP)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--bypass", "reviewer away", "--bypass-ci", "flaky"])
+    assert (run.kind, run.exit_code) == (dw.DECLINED, 2)
+    assert (calls["approval_audit"], calls["ci_audit"], calls["merged"]) == (False, False, False)
+
+
+def test_no_yes_and_no_terminal_names_the_head_the_agent_gate_judged(dw, monkeypatch) -> None:
+    """The head the refusal names is the one the merge would be pinned to."""
+    gate = dw._GateResult(passed=True, passed_via="stub", head_oid="sha-gate")
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, mode="agent", agent_gate_result=gate)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42"])
+    assert run.kind == dw.DECLINED
+    assert "PR #496 at sha-gat." in run.reason
+
+
+def test_a_gate_refusal_still_comes_first_off_a_terminal(dw, monkeypatch) -> None:
+    """What would need a change is said before the missing authorisation."""
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, gate_passed=False)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42"])
+    assert (run.kind, run.exit_code) == (dw.REFUSED, 1)
+    assert run.reason == "[refused] approval gate"
+
+
+def test_yes_off_a_terminal_merges(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes"])
+    assert (run.kind, run.exit_code) == (dw.MERGED, 0)
+    assert calls["merge_head"] == "sha-head"
+
+
+def test_a_dry_run_off_a_terminal_needs_no_yes(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--dry-run"])
+    assert (run.kind, run.exit_code) == (dw.PLANNED, 0)
+    assert calls["merged"] is False
+
+
+def test_a_yes_at_the_terminal_merges_the_head_the_question_names(dw, monkeypatch) -> None:
+    """The question names the head the merge is pinned to, so the yes is an
+    authorisation for that head."""
+    gate = dw._GateResult(passed=True, passed_via="stub", head_oid="sha-gate")
+    calls = _wire_main_seams(
+        dw, monkeypatch, rollup=_GREEN_ROLLUP, mode="agent", agent_gate_result=gate
+    )
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    asked: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "y"
+
+    monkeypatch.setattr("builtins.input", answer)
+    run = dw.run(["42"])
+    assert (run.kind, run.exit_code) == (dw.MERGED, 0)
+    assert asked == ["Squash-merge PR #496 at sha-gat + close? [y/N] "]
+    assert calls["merge_head"] == "sha-gate"
+
+
+@pytest.mark.parametrize(
+    "hold",
+    [
+        pytest.param({"turns_on": True}, id="turns-it-on"),
+        pytest.param({"unread": "the host did not answer"}, id="could-not-be-read"),
+    ],
+)
+@pytest.mark.parametrize("terminal", [False, True], ids=["off-a-terminal", "at-a-terminal"])
+def test_yes_does_not_merge_a_change_that_turns_on_the_syncs_switch(
+    dw, monkeypatch, capsys, hold, terminal
+) -> None:
+    """An authorisation given up front does not cover a change that turns on the
+    sync's switch, nor one whose effect on it could not be read: the merge waits
+    for the person, who is told what turning it on means (DEC-072 point 3)."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw, "_switch_hold", lambda *a, **kw: dw.sync_switch.Hold(**hold))
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal, raising=False)
+
+    run = dw.run(["42", "--yes"])
+
+    assert (run.kind, run.exit_code) == (dw.DECLINED, 2)
+    assert calls["merged"] is False
+    assert "lets `pkit pm sync-board` add the missing cards with nobody at a terminal" in (
+        run.reason
+    )
+    assert "runs `pkit pm done-work 42` at a terminal" in run.reason
+
+
+def test_the_persons_yes_at_a_terminal_merges_a_change_that_turns_on_the_switch(
+    dw, monkeypatch, capsys
+) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw, "_switch_hold", lambda *a, **kw: dw.sync_switch.Hold(turns_on=True))
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "y")
+
+    run = dw.run(["42"])
+
+    assert (run.kind, run.exit_code) == (dw.MERGED, 0)
+    assert calls["merged"] is True
+    assert "This change turns on `sync_board.adds_with_no_terminal`." in capsys.readouterr().out
+
+
+def test_the_hold_reads_the_head_and_base_the_merge_is_for(dw, monkeypatch) -> None:
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    _no_terminal(monkeypatch)
+    read: list[tuple[str, str]] = []
+
+    def hold(head, base, capability_root, config):
+        read.append((head, base))
+        return dw.sync_switch.NOT_HELD
+
+    monkeypatch.setattr(dw, "_switch_hold", hold)
+
+    run = dw.run(["42", "--yes"])
+
+    assert run.kind == dw.MERGED
+    assert read and read[0][0] == "sha-head"
+
+
+# ---- the hold on a claimed deferred build (DEC-087 point 5) -----------------------
+
+_POINT = "PRJ-012#4"
+_CLAIMING = {
+    "labels": [],
+    "state": "OPEN",
+    "body": f"## What\n\nx\n\n## Deferred builds\n\nBuilds: {_POINT}\n",
+}
+
+
+def _builds_found(dw, monkeypatch, *, held: bool = True) -> list[dict[str, Any]]:
+    """Stand in for what the hold finds, `_POINT` held unless `held` is False, and
+    record each call: what it is is `test_pm_claim_closes.py`'s."""
+    asked: list[dict[str, Any]] = []
+    found = (
+        dw.claim_closes.Hold((dw.claim_closes.Held(_POINT, 42, "once the reads repeat"),))
+        if held
+        else dw.claim_closes.Hold()
+    )
+
+    def find(closing, **kwargs):
+        asked.append({"closing": [c.number for c in closing], **kwargs})
+        return found
+
+    monkeypatch.setattr(dw.claim_closes, "find", find)
+    # The wiring's capability root, `/cap`, is in no repository.
+    monkeypatch.setattr(dw.sync_switch, "repo_root", lambda _root: Path("/repo"))
+    return asked
+
+
+def test_a_merge_closing_an_issue_with_no_mark_is_held_and_merges_nothing(
+    dw, monkeypatch, capsys
+) -> None:
+    """A `--yes` without the go-ahead was given before the hold was shown."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    asked = _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes"])
+    assert (run.kind, run.exit_code) == (dw.DECLINED, 2)
+    assert calls["merged"] is False and calls["order"] == []
+    captured = capsys.readouterr()
+    assert f"[deferred build not shown built] {_POINT}, claimed by #42" in captured.out
+    assert f"`pkit pm done-work 42 --yes --close-unmarked {_POINT}`" in captured.err
+    [one] = asked
+    assert one["closing"] == [42] and one["head"] == "sha-head"
+
+
+def test_the_go_ahead_merges_and_is_handed_to_each_close(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes", "--close-unmarked", _POINT])
+    assert (run.kind, run.exit_code) == (dw.MERGED, 0)
+    assert calls["went_ahead"] == [(42, (_POINT,))]
+
+
+def test_at_a_terminal_the_question_names_the_points_and_its_yes_goes_ahead(
+    dw, monkeypatch
+) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    _builds_found(dw, monkeypatch)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    asked: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "y"
+
+    monkeypatch.setattr("builtins.input", answer)
+    run = dw.run(["42"])
+    assert run.kind == dw.MERGED
+    assert asked == [
+        f"Squash-merge PR #496 at sha-hea + close, though nothing shows {_POINT} built? [y/N] "
+    ]
+    assert calls["went_ahead"] == [(42, (_POINT,))]
+
+
+def test_a_merge_whose_points_a_mark_shows_built_merges_with_yes(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    _builds_found(dw, monkeypatch, held=False)
+    _no_terminal(monkeypatch)
+    run = dw.run(["42", "--yes"])
+    assert run.kind == dw.MERGED
+    assert calls["went_ahead"] == [(42, ())]
+
+
+def test_a_merge_closing_no_claiming_issue_asks_nothing(dw, monkeypatch) -> None:
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    asked = _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    assert dw.run(["42", "--yes"]).kind == dw.MERGED
+    assert asked == []
+
+
+def test_a_hold_its_caller_found_is_neither_asked_again_nor_shown_twice(
+    dw, monkeypatch, capsys
+) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_CLAIMING)
+    asked = _builds_found(dw, monkeypatch)
+    _no_terminal(monkeypatch)
+    found = dw.claim_closes.Hold((dw.claim_closes.Held(_POINT, 42),))
+    run = dw.run(["42", "--yes", "--close-unmarked", _POINT], builds=found)
+    assert run.kind == dw.MERGED
+    assert asked == []
+    assert "[deferred build not shown built]" not in capsys.readouterr().out
+    assert calls["went_ahead"] == [(42, (_POINT,))]
+
+
+def test_the_close_after_the_merge_is_handed_the_go_ahead(dw, monkeypatch) -> None:
+    import subprocess
+
+    seen: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        seen.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(dw.subprocess, "run", fake_run)
+    dw._invoke_close_issue(
+        43, 496, None, skip_checkbox_gate=False, confirmed=False, went_ahead=(_POINT,)
+    )
+    [cmd] = seen
+    assert cmd[cmd.index("--close-unmarked") + 1] == _POINT
+
+
 def test_a_step_after_the_merge_failing_is_owed_not_refused(dw, monkeypatch) -> None:
     """The merge stands; what failed after it is owed to a re-run."""
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
     monkeypatch.setattr(dw, "_invoke_move_issue", lambda *a, **k: 1)
     run = dw.run(["42", "--yes"])
-    assert (run.kind, run.exit_code) == (dw.FOLLOW_UP_OWED, 1)
+    assert (run.kind, run.exit_code) == (dw.FOLLOW_UP_OWED, dw.EXIT_MERGED_MOVE_OWED)
     assert run.reason.startswith("[warn] PR merged but move-issue exited 1")
     assert calls["merged"] is True
 
@@ -745,44 +1412,63 @@ def test_main_reads_the_argv_it_is_given(dw, monkeypatch, capsys) -> None:
     _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
     monkeypatch.setattr(sys, "argv", ["land-work.py", "42", "--bypass-reason", "x"])
     assert dw.main(["42", "--yes"]) == 0
-    assert "DEPRECATED" not in capsys.readouterr().err
+    assert "--bypass-reason" not in capsys.readouterr().err
 
 
 # ---- CI-status gate (#498) -------------------------------------------
 
 
-def test_gh_get_status_rollup_returns_list(dw, monkeypatch) -> None:
-    """_gh_get_status_rollup returns the rollup list from the JSON response."""
-    import subprocess
+def _gh_answers(dw, monkeypatch, *, returncode: int = 0, stdout: str = "", stderr: str = ""):
+    """Make every `gh` call done-work runs answer as given."""
+    monkeypatch.setattr(
+        dw,
+        "gh_run",
+        lambda args, config, **k: subprocess.CompletedProcess(args, returncode, stdout, stderr),
+    )
 
+
+def test_gh_get_status_rollup_returns_the_checks(dw, monkeypatch) -> None:
+    """_gh_get_status_rollup returns the rollup's checks from the JSON response."""
     rollup = [{"name": "tests", "status": "COMPLETED", "conclusion": "FAILURE"}]
-
-    def fake_gh_run(args, config, **kwargs):
-        return subprocess.CompletedProcess(
-            args=args,
-            returncode=0,
-            stdout=json.dumps({"statusCheckRollup": rollup}),
-            stderr="",
-        )
-
-    monkeypatch.setattr(dw, "gh_run", fake_gh_run)
-    assert dw._gh_get_status_rollup(496, {}) == rollup
+    _gh_answers(dw, monkeypatch, stdout=json.dumps({"statusCheckRollup": rollup}))
+    reading = dw._gh_get_status_rollup(496, {})
+    assert (reading.checks, reading.problem) == (tuple(rollup), "")
 
 
-def test_gh_get_status_rollup_none_on_failure(dw, monkeypatch) -> None:
-    """A gh failure yields None (treated as check-free / passing by the gate)."""
-    import subprocess
+def test_a_rollup_with_no_checks_is_read_as_none_configured(dw, monkeypatch) -> None:
+    """GitHub answers an empty rollup for a project that runs no checks: an
+    answer of no checks, told apart from no answer (#1946)."""
+    _gh_answers(dw, monkeypatch, stdout=json.dumps({"statusCheckRollup": []}))
+    reading = dw._gh_get_status_rollup(496, {})
+    assert (reading.checks, reading.problem) == ((), "")
 
-    def fake_gh_run(args, config, **kwargs):
-        return subprocess.CompletedProcess(
-            args=args,
-            returncode=1,
-            stdout="",
-            stderr="not found",
-        )
 
-    monkeypatch.setattr(dw, "gh_run", fake_gh_run)
-    assert dw._gh_get_status_rollup(496, {}) is None
+@pytest.mark.parametrize(
+    ("answer", "problem"),
+    [
+        ({"returncode": 1, "stderr": "HTTP 502: Bad Gateway\n"}, "HTTP 502: Bad Gateway"),
+        ({"returncode": 1}, "gh exited 1"),
+        ({"stdout": "<html>"}, "gh's answer is not JSON"),
+        ({"stdout": "[]"}, "gh's answer carries no statusCheckRollup"),
+        ({"stdout": "{}"}, "gh's answer carries no statusCheckRollup"),
+        ({"stdout": '{"statusCheckRollup": null}'}, "gh's answer carries no statusCheckRollup"),
+        ({"stdout": '{"statusCheckRollup": ["x"]}'}, "gh's answer carries no statusCheckRollup"),
+    ],
+)
+def test_a_rollup_that_cannot_be_read_names_why(dw, monkeypatch, answer, problem) -> None:
+    """A failed call, an answer that is not JSON, and one without the rollup are
+    no answer, never one of no checks (#1946)."""
+    _gh_answers(dw, monkeypatch, **answer)
+    reading = dw._gh_get_status_rollup(496, {})
+    assert (reading.checks, reading.problem) == ((), problem)
+
+
+def test_a_rollup_gh_cannot_be_run_for_names_why(dw, monkeypatch) -> None:
+    def no_gh(args, config, **kwargs):
+        raise FileNotFoundError("gh")
+
+    monkeypatch.setattr(dw, "gh_run", no_gh)
+    assert dw._gh_get_status_rollup(496, {}).problem == "`gh` could not be run (gh)"
 
 
 def test_ci_gate_refuses_failing_and_pending(dw) -> None:
@@ -798,18 +1484,17 @@ def test_ci_gate_refuses_failing_and_pending(dw) -> None:
 
 
 def test_done_work_ci_bypass_audit_body_follows_template(dw) -> None:
-    """done-work's CI-bypass audit follows the schema template + its own stamp."""
-    identity = dw.Identity(github_login="octocat", email="octo@example.com")
+    """done-work's CI-bypass audit follows the schema template + its own stamp,
+    and names no authoriser beside its poster, and no email (DEC-078 point 2)."""
     key = dw._bypass_audit_key(dw.CI_BYPASS_AUDIT_WRITER, "advisory guard", "sha1")
     body = dw._ci_bypass_audit_body(
-        identity,
         "advisory guard on a decision-only PR",
         ("guard (FAILURE)",),
         key,
     )
     assert body.startswith(dw.CI_BYPASS_AUDIT_MARKER)
     assert body.splitlines()[-1] == key
-    assert "Bypassed by octocat <octo@example.com>: " in body
+    assert "Bypassed: advisory guard on a decision-only PR" in body
     assert "guard (FAILURE)" in body
 
 
@@ -819,8 +1504,7 @@ def test_done_work_post_ci_bypass_audit_idempotent(dw, monkeypatch) -> None:
 
     captured: list[list[str]] = []
     key = dw._bypass_audit_key(dw.CI_BYPASS_AUDIT_WRITER, "override", "sha1")
-    identity = dw.Identity(github_login="octocat", email="octo@example.com")
-    prior = dw._ci_bypass_audit_body(identity, "override", ("x (FAILURE)",), key, "sha1")
+    prior = dw._ci_bypass_audit_body("override", ("x (FAILURE)",), key, "sha1")
 
     def fake_gh_run(args, config, **kwargs):
         captured.append(list(args))
@@ -848,7 +1532,6 @@ def test_done_work_post_ci_bypass_audit_idempotent(dw, monkeypatch) -> None:
     ok = dw._post_ci_bypass_audit(
         496,
         "override",
-        identity,
         ("x (FAILURE)",),
         {},
         head="sha1",
@@ -882,12 +1565,16 @@ def _wire_main_seams(
     agent_gate_result=None,
     pr_body: str | None = "## Test plan\n- [x] ok\n",
     issues=None,
+    required=(),
 ):
     """Monkeypatch done-work's heavy seams so main() reaches the CI gate.
 
     Membership/session-guard/branch/PR resolution and the approval gate are
     all stubbed to succeed; `_gh_get_status_rollup` returns *rollup* so the
-    real `evaluate_ci_gate` decides. Returns a dict recording the merge and
+    real `evaluate_ci_gate` decides. *required* is the checks the PR's base
+    requires, by name, or the reason they cannot be read as a string (#1965);
+    `calls["required_read"]` lists each base they were read for. Returns a
+    dict recording the merge and
     audit side-effects the CI-gate outcome drives (so a test can assert the
     red-CI-under-`--bypass`-only path never reaches the merge).
 
@@ -909,7 +1596,9 @@ def _wire_main_seams(
     given, maps each issue number to what `_gh_get_issue` returns for it (a
     missing number reads as a failed fetch) and replaces *issue*. The post-merge
     `close-issue` run is stubbed: `calls["closed"]` lists each
-    `(issue, pr, skip_checkbox_gate)` it was invoked with.
+    `(issue, pr, skip_checkbox_gate)` it was invoked with, and
+    `calls["went_ahead"]` each `(issue, points)`, the go-ahead on each deferred
+    build it was handed.
     """
     calls = {
         "merged": False,
@@ -928,7 +1617,9 @@ def _wire_main_seams(
     monkeypatch.setattr(
         dw,
         "resolve_invoker_identity",
-        lambda config=None: dw.Identity(github_login="octocat", email="o@e.com"),
+        lambda config=None: sys.modules["_lib.membership"].Identity(
+            github_login="octocat", email="o@e.com"
+        ),
     )
     monkeypatch.setattr(
         dw,
@@ -940,12 +1631,15 @@ def _wire_main_seams(
         )(),
     )
     monkeypatch.setattr(dw.session_guard, "enforce", lambda **kw: True)
+    # The hold on a change that turns on the sync's switch reads the host; this
+    # wiring's change turns nothing on (its hold: `tests/test_pm_sync_switch.py`).
+    monkeypatch.setattr(dw, "_switch_hold", lambda *a, **kw: dw.sync_switch.NOT_HELD)
     # This file targets done-work's approval / CI / checkbox gates, not the
     # #747 prerequisite gate (covered in test_pm_bootstrap_gate*.py); the fake
     # capability root above has no tree to stamp, so neutralise it here — the
     # same treatment the foreign-repo guard gets on the line above.
     monkeypatch.setattr(dw.bootstrap_gate, "enforce", lambda *a, **kw: True)
-    monkeypatch.setattr(dw, "_find_issue_branch", lambda n: "fix/42-slug")
+    monkeypatch.setattr(dw.issue_branch, "_local_branches", lambda: ("fix/42-slug",))
     monkeypatch.setattr(
         dw,
         "_find_pr_for_branch",
@@ -990,7 +1684,6 @@ def _wire_main_seams(
         pr_number,
         audit,
         reason,
-        invoker,
         config,
         **kwargs,
     ):
@@ -1009,11 +1702,22 @@ def _wire_main_seams(
         "_check_pr_placeholder",
         lambda body, pr_number, cap_root: [],
     )
-    monkeypatch.setattr(dw, "_gh_get_status_rollup", lambda pr_number, config: rollup)
+    # *rollup* is the checks GitHub answers, or a `_RollupReading` as it is.
+    reading = rollup if isinstance(rollup, dw._RollupReading) else dw._RollupReading(tuple(rollup))
+    monkeypatch.setattr(dw, "_gh_get_status_rollup", lambda pr_number, config: reading)
 
-    def _stub_ci_audit(pr_number, reason, invoker, checks, config, *, head=""):
+    def _stub_required(base, config):
+        calls.setdefault("required_read", []).append(base)
+        if isinstance(required, str):
+            return dw.RequiredChecks(base, problem=required)
+        return dw.RequiredChecks(base, tuple(required))
+
+    monkeypatch.setattr(dw, "_gh_get_required_checks", _stub_required)
+
+    def _stub_ci_audit(pr_number, reason, checks, config, *, head=""):
         calls["ci_audit"] = True
         calls["ci_audit_head"] = head
+        calls["ci_audit_checks"] = checks
         return True
 
     def _stub_approval_audit(issue_number, reason, config, *, head=""):
@@ -1029,13 +1733,18 @@ def _wire_main_seams(
         calls["order"].append(("merged", None))
         return True
 
-    def _stub_move(issue_number, target, cap_root_arg, *, confirmed, merged_pr=None):
+    def _stub_move(
+        issue_number, target, cap_root_arg, *, confirmed, merged_pr=None, for_merge=None
+    ):
         calls["moved"] = True
         calls["order"].append(("moved", None))
         return 0
 
-    def _stub_close(issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed):
+    def _stub_close(
+        issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed, went_ahead=()
+    ):
         calls["closed"].append((issue_number, pr_number, skip_checkbox_gate))
+        calls.setdefault("went_ahead", []).append((issue_number, tuple(went_ahead)))
         calls["order"].append(("closed", issue_number))
         return 0
 
@@ -1149,6 +1858,135 @@ def test_green_ci_needs_no_bypass_ci(dw, monkeypatch):
     assert rc == 0
     assert calls["merged"] is True
     assert calls["ci_audit"] is False
+
+
+# ---- checks that cannot be read (#1946), and no check reported (#1965) --
+#
+# GitHub answers an empty rollup in a project that runs no checks, and for a
+# head just pushed, before its checks started. It passes only where the PR's
+# base requires no check; otherwise it is refused as a pending one is, naming
+# the cause. A rollup that cannot be read is no answer, never one of no checks:
+# the gate refuses, names why, and writes nothing.
+
+
+def test_a_rollup_with_no_checks_passes_where_the_base_requires_none(
+    dw, monkeypatch, capsys
+) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=[])
+    run = dw.run(["42", "--yes"])
+    assert (run.kind, run.exit_code) == (dw.MERGED, 0)
+    assert calls["merged"] is True
+    assert calls["ci_audit"] is False
+    out = capsys.readouterr().out
+    assert "  ci-status: green (no check reported, and the base branch requires none)" in out
+
+
+def test_the_required_checks_are_read_for_the_prs_base(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=[])
+    monkeypatch.setattr(
+        dw,
+        "_find_pr_for_branch",
+        lambda branch, config: {
+            "number": 496,
+            "title": "fix: x",
+            "isDraft": False,
+            "headRefOid": "sha-head",
+            "baseRefName": "trunk",
+        },
+    )
+    dw.run(["42", "--yes"])
+    assert calls["required_read"] == ["trunk"]
+
+
+def test_a_rollup_with_checks_reads_no_requirement(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, required=("checks",))
+    assert dw.run(["42", "--yes"]).kind == dw.MERGED
+    assert "required_read" not in calls
+
+
+@pytest.mark.parametrize(
+    ("required", "pending", "cause"),
+    [
+        (
+            ("checks", "docs"),
+            "checks (EXPECTED), docs (EXPECTED)",
+            "the base branch requires checks: they have not started yet, or will not start",
+        ),
+        (
+            "HTTP 403: Forbidden",
+            "none reported (required checks unread: HTTP 403: Forbidden)",
+            "the checks the base branch requires could not be read (HTTP 403: Forbidden), so "
+            "the gate cannot tell that it requires none",
+        ),
+    ],
+)
+def test_a_rollup_with_no_checks_is_pending_where_the_base_may_require_some(
+    dw, monkeypatch, capsys, required, pending, cause
+) -> None:
+    """Refused as a pending check is, with a re-run to outlast it: nothing
+    posted, moved or merged (#1965)."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=[], required=required)
+    run = dw.run(["42", "--yes"])
+    assert (run.kind, run.exit_code, run.retry) == (dw.REFUSED, 1, True)
+    assert run.reason == "[refused] CI-status gate for PR #496: checks are not all green."
+    assert (calls["merged"], calls["moved"], calls["ci_audit"]) == (False, False, False)
+    err = " ".join(capsys.readouterr().err.split())
+    assert f"failing/pending: {pending} no check has been reported on the PR's head, and " in err
+    assert f"{cause}. → wait for the checks to pass" in err
+
+
+def test_bypass_ci_clears_a_rollup_with_no_checks_the_base_requires(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=[], required=("checks",))
+    run = dw.run(["42", "--yes", "--bypass-ci", "the runner is down"])
+    assert run.kind == dw.MERGED
+    assert calls["ci_audit_checks"] == ("checks (EXPECTED)",)
+    assert calls["merged"] is True
+
+
+def test_gh_get_required_checks_reads_through_the_pm_gh_helper(dw, monkeypatch) -> None:
+    asked = []
+
+    def gh(args, config, **kwargs):
+        asked.append(args[-1])
+        return subprocess.CompletedProcess(args, 0, '{"protected": false}', "")
+
+    monkeypatch.setattr(dw, "gh_run", gh)
+    reading = dw._gh_get_required_checks("main", {})
+    assert reading.problem == "GitHub's rules for main are not a list of rules"
+    assert asked == [
+        "repos/{owner}/{repo}/branches/main",
+        "repos/{owner}/{repo}/rules/branches/main",
+    ]
+
+
+@pytest.mark.parametrize("bypass", [[], ["--bypass-ci", "flaky"]])
+def test_a_rollup_that_cannot_be_read_refuses_and_writes_nothing(
+    dw, monkeypatch, capsys, bypass
+) -> None:
+    """Refused as unreadable, exit 2 as any gh failure: nothing posted, moved or
+    merged — `--bypass-ci` included, since it overrides checks that were read."""
+    calls = _wire_main_seams(
+        dw, monkeypatch, rollup=dw._RollupReading(problem="HTTP 502: Bad Gateway")
+    )
+    run = dw.run(["42", "--yes", *bypass])
+    assert (run.kind, run.exit_code) == (dw.UNREADABLE, 2)
+    assert run.reason == (
+        "[refused] CI-status gate for PR #496: its checks could not be read "
+        "(HTTP 502: Bad Gateway). Nothing was changed."
+    )
+    assert (calls["merged"], calls["moved"], calls["ci_audit"]) == (False, False, False)
+    assert calls["order"] == []
+    err = capsys.readouterr().err
+    assert run.reason in err
+    assert "--bypass-ci does not clear checks that were never read" in err
+
+
+def test_a_failing_check_still_refuses(dw, monkeypatch) -> None:
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_RED_ROLLUP)
+    run = dw.run(["42", "--yes"])
+    assert (run.kind, run.exit_code, run.retry) == (dw.REFUSED, 1, False)
+    assert run.reason.startswith("[refused] CI-status gate for PR #496: checks are")
+    assert calls["merged"] is False
 
 
 # ---- checkbox close-gate pre-flight (DEC-007, #734) ------------------
@@ -1450,6 +2288,25 @@ def test_bypass_reviewer_name_is_stripped(dw, monkeypatch):
     assert seen["override_reviewers"] == ("design-reviewer",)
 
 
+def test_agent_gate_gets_the_issue_number_for_its_refusal(dw, monkeypatch, capsys):
+    """The agent gate's refusal names `review-pr` with the issue's number, the
+    number that command takes (DEC-028, #1935), so main() hands the gate the
+    issue's number beside the pull request's."""
+    seen: dict = {}
+
+    def fake_agent_gate(pr_number, pr, config, mode_source, cap_root, **kwargs):
+        seen["pr_number"] = pr_number
+        seen["issue_number"] = kwargs.get("issue_number")
+        return dw._GateResult(passed=False, refusal_message="[refused] agent gate")
+
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, mode="agent")
+    monkeypatch.setattr(dw, "_check_agent_gate", fake_agent_gate)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes"])
+    assert rc == 1
+    assert seen == {"pr_number": 496, "issue_number": 42}
+    assert "[refused] agent gate" in capsys.readouterr().err
+
+
 def test_agent_mode_override_happy_path_merges_after_audit(dw, monkeypatch):
     """Full agent-mode happy path across the main() seam: --bypass-reviewer with
     --bypass-reviewer-reason drives main() → _check_agent_gate (passing WITH an
@@ -1501,116 +2358,87 @@ def test_agent_mode_override_happy_path_merges_after_audit(dw, monkeypatch):
     ]
 
 
-# ---- the deprecated `--bypass-reason` alias (DEC-050, released in pm 0.54.0) ---
-#
-# `--bypass-reason` shipped on done-work in project-management 0.54.0, so
-# renaming it outright would be a breaking CLI signature change owing a
-# migration (COR-010). It stays accepted as a deprecated ALIAS — emphatically
-# not a second implementation: both spellings write the single
-# `bypass_reviewer_reason` destination, so exactly one code path consumes the
-# reason. Because they share a dest, argparse cannot report which was typed;
-# the deprecation notice and the both-spellings refusal read argv instead,
-# which is what these tests pin.
-
-_ALIAS_BODY = "## What\n\nA change.\n"
-
-
-def test_deprecated_reason_alias_still_works_and_warns(dw, monkeypatch, capsys):
-    """The released spelling keeps working, and says it is deprecated."""
-    _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
-    rc = _run_main(dw, monkeypatch, ["42", "--bypass-reason", "still fine", "--yes"])
-    err = capsys.readouterr().err
-    assert "DEPRECATED" in err, "the old spelling must announce its deprecation"
-    assert "--bypass-reviewer-reason" in err, "and name the canonical spelling"
-    # Without --bypass-reviewer the reason is inert, so the merge proceeds
-    # exactly as an unadorned run would: the alias changes no behaviour.
-    assert rc == 0
-
-
-def test_canonical_reason_flag_does_not_warn(dw, monkeypatch, capsys):
-    _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
-    rc = _run_main(
-        dw,
-        monkeypatch,
-        ["42", "--bypass-reviewer-reason", "fine", "--yes"],
-    )
-    assert "DEPRECATED" not in capsys.readouterr().err
-    assert rc == 0
-
-
-def test_both_reason_spellings_are_refused_as_ambiguous(dw, monkeypatch, capsys):
-    """Two spellings of one option is ambiguous — refuse, don't let argparse
-    silently resolve it by last-wins."""
-    calls = _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
-    )
-    rc = _run_main(
-        dw,
-        monkeypatch,
-        [
-            "42",
-            "--bypass-reviewer",
-            "code-reviewer",
-            "--bypass-reviewer-reason",
-            "a",
-            "--bypass-reason",
-            "b",
-            "--yes",
+def test_an_override_is_not_audited_on_a_run_with_no_authorisation(dw, monkeypatch):
+    """The override's audit records an act on the way to a merge, so a run
+    refused for want of an authorisation (#1760) posts none."""
+    gate = dw._GateResult(
+        passed=True,
+        passed_via="design-reviewer satisfied-by-override",
+        override_audits=[
+            dw._OverrideAudit(
+                reviewer="design-reviewer",
+                capability="ux-ui-design",
+                state="a fresh CHANGES_REQUESTED (an active block)",
+                block_comment_url="https://example.test/c/design-reviewer",
+                head="deadbeef",
+                others_approved=(),
+            )
         ],
     )
-    assert rc == 1
-    assert calls["merged"] is False, "an ambiguous invocation must not merge"
-    assert "ambiguous" in capsys.readouterr().err
-
-
-def test_abbreviated_canonical_flag_cannot_evade_the_ambiguity_refusal(
-    dw,
-    monkeypatch,
-    capsys,
-):
-    """`--bypass-reviewer-reas` must not bind the canonical flag.
-
-    The alias detection reads argv literally (two spellings share one dest, so
-    argparse cannot report which was typed). With prefix abbreviation enabled,
-    an abbreviated canonical flag paired with the deprecated spelling would
-    satisfy neither literal, evading both the deprecation notice and the
-    both-spellings refusal — landing in argparse's silent last-wins, which is
-    the outcome the refusal exists to prevent. `allow_abbrev=False` closes it,
-    so an abbreviation is now rejected outright by argparse.
-    """
-    _wire_main_seams(
-        dw,
-        monkeypatch,
-        rollup=_GREEN_ROLLUP,
-        issue=_issue(_ALIAS_BODY),
+    calls = _wire_main_seams(
+        dw, monkeypatch, rollup=_GREEN_ROLLUP, mode="agent", agent_gate_result=gate
     )
+    _no_terminal(monkeypatch)
+    ended = dw.run(
+        ["42", "--bypass-reviewer", "design-reviewer", "--bypass-reviewer-reason", "flaky"]
+    )
+    assert (ended.kind, ended.exit_code) == (dw.DECLINED, 2)
+    assert (calls["override_audits"], calls["order"]) == ([], [])
+
+
+# ---- the retired `--bypass-reason` spelling (DEC-050 point 1) -------------
+#
+# done-work took `--bypass-reason` as a deprecated alias of
+# `--bypass-reviewer-reason` from project-management 0.54.0 until the next
+# major, which removes it. A call that still passes it is refused before
+# anything is read, posted or merged, naming the flag's current name.
+
+_RETIRED_BODY = "## What\n\nA change.\n"
+
+
+def _exit_code_of(dw, monkeypatch, argv) -> int:
+    """What a direct done-work run on `argv` exits with, an argparse exit too."""
+    try:
+        return _run_main(dw, monkeypatch, argv)
+    except SystemExit as exc:
+        return cast(int, exc.code)
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [["--bypass-reason", "x"], ["--bypass-reason=x"], ["--bypass-reason"]],
+    ids=["with-a-value", "with-equals", "bare"],
+)
+def test_the_retired_reason_spelling_is_refused_naming_its_current_name(
+    dw, monkeypatch, capsys, spelling
+):
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_RETIRED_BODY))
+    read: list[object] = []
+    monkeypatch.setattr(dw, "resolve_capability_root", read.append)
+    rc = _exit_code_of(dw, monkeypatch, ["42", *spelling, "--yes"])
+    err = capsys.readouterr().err
+    assert rc == 1, "the retired spelling is refused"
+    assert "--bypass-reviewer-reason" in err, "and the refusal names the current flag"
+    assert read == [], "before anything is read"
+    assert calls["merged"] is False
+    assert calls["override_audits"] == []
+
+
+def test_the_current_reason_flag_still_carries_the_override(dw, monkeypatch, capsys):
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_RETIRED_BODY))
+    rc = _run_main(dw, monkeypatch, ["42", "--bypass-reviewer-reason", "fine", "--yes"])
+    assert "--bypass-reason" not in capsys.readouterr().err
+    assert rc == 0
+
+
+def test_an_abbreviated_flag_is_not_taken_for_the_one_it_abbreviates(dw, monkeypatch):
+    """A flag is read only as spelled: `--bypass-reviewer-reas` binds nothing."""
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_RETIRED_BODY))
     with pytest.raises(SystemExit) as exc:
         _run_main(
             dw,
             monkeypatch,
-            [
-                "42",
-                "--bypass-reviewer",
-                "code-reviewer",
-                "--bypass-reviewer-reas",
-                "a",
-                "--bypass-reason",
-                "b",
-                "--yes",
-            ],
+            ["42", "--bypass-reviewer", "code-reviewer", "--bypass-reviewer-reas", "a", "--yes"],
         )
     assert exc.value.code == 2, "argparse must reject the abbreviation, not bind it"
 
@@ -1628,7 +2456,6 @@ def test_abbreviated_canonical_flag_cannot_evade_the_ambiguity_refusal(
 # mechanic itself (`_lib.pr_merge`) is unit-tested in test_pm_pr_merge_lib.py;
 # these tests cover done-work's sequencing of it.
 
-_DETACHED_HEAD_ERR = "could not determine current branch: failed to run git: not on any branch"
 _MAIN_HELD_ELSEWHERE_ERR = "fatal: 'main' is already used by worktree at '/repo/wt-main'"
 
 
@@ -1648,17 +2475,33 @@ def test_transition_runs_immediately_after_merge_before_cleanup(dw, monkeypatch)
     ]
 
 
-def _fake_git(monkeypatch, dw, *, checkout_stderr="", branch_d_stderr=""):
-    """Stub `subprocess.run` for the local git steps: `checkout main` and
-    `branch -D` fail with the given stderr (empty = succeed); `pull` succeeds,
-    and the local head is the head that merged (`rev-parse` answers it, and
-    nothing on it is unmerged). Returns the list of git argvs seen."""
+def _fake_git(
+    monkeypatch, dw, *, checkout_stderr="", branch_d_stderr="", current="fix/42-slug", changes=""
+):
+    """Stub `subprocess.run` for the local git steps: the clone is on `current`
+    (empty: a detached HEAD), its working tree holding `changes` (`git status
+    --porcelain`'s lines; empty: clean); `checkout main` and `branch -D` fail
+    with the given stderr (empty = succeed); `pull` succeeds, and the local
+    head is the head that merged (`rev-parse` answers it, and nothing on it is
+    unmerged). Returns the list of git argvs seen."""
     import subprocess
 
     seen: list[list[str]] = []
+    real_run = subprocess.run
 
     def fake_run(argv, **kwargs):
+        # Only git is faked: any other command, such as `pkit repository base`, which
+        # project-management's one pkit start looks `subprocess.run` up for when it
+        # runs (#2322), runs as it would without this fake.
+        if not argv or argv[0] != "git":
+            return real_run(argv, **kwargs)
         seen.append(list(argv))
+        if argv[:2] == ["git", "symbolic-ref"]:
+            return subprocess.CompletedProcess(
+                argv, 0 if current else 1, stdout=f"{current}\n", stderr=""
+            )
+        if argv[:2] == ["git", "status"]:
+            return subprocess.CompletedProcess(argv, 0, stdout=changes, stderr="")
         if argv[:2] == ["git", "rev-parse"]:
             return subprocess.CompletedProcess(argv, 0, stdout="sha-head\n", stderr="")
         if argv[:2] == ["git", "rev-list"]:
@@ -1669,6 +2512,10 @@ def _fake_git(monkeypatch, dw, *, checkout_stderr="", branch_d_stderr=""):
             return subprocess.CompletedProcess(argv, 1, stdout="", stderr=branch_d_stderr)
         return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
 
+    # The settled branch is the backbone's answer, read through pm's one start
+    # of a `pkit` call, which this global stub of `subprocess.run` would answer
+    # too; the clean-up's subject is git, so the branch is stood in here.
+    monkeypatch.setattr(dw.pr_merge.default_branch, "name", lambda config: "main")
     monkeypatch.setattr(dw.subprocess, "run", fake_run)
     return seen
 
@@ -1682,26 +2529,120 @@ def test_detached_head_worktree_completes_merge_and_transition(
     monkeypatch,
     capsys,
 ):
-    """Trigger 1 (#878): the working tree is on a detached HEAD. The local step
-    reports it as a warning; the merge and the transition both complete."""
+    """Trigger 1 (#878): the working tree is on a detached HEAD. The merge and
+    the transition both complete. A detached HEAD is not the branch that
+    merged, so the local clean-up leaves the clone there (#2183)."""
     real_cleanup = dw.pr_merge.cleanup_local
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
     monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
-    seen = _fake_git(monkeypatch, dw, checkout_stderr=_DETACHED_HEAD_ERR)
+    seen = _fake_git(monkeypatch, dw, current="")
 
     rc = _run_main(dw, monkeypatch, ["42", "--yes"])
 
-    err = capsys.readouterr().err
+    captured = capsys.readouterr()
     assert rc == 0
     assert calls["merged"] is True
     assert calls["moved"] is True
     assert ("remote_delete", "sha-head") in calls["order"]
-    assert f"[warn] git checkout main failed: {_DETACHED_HEAD_ERR}" in err
-    assert _script_error_lines(err) == []
-    # The pull is skipped when main could not be checked out; the local head
-    # is not checked out on a detached HEAD, so its delete is still attempted.
-    assert ["git", "pull", "--ff-only"] not in seen
+    assert _script_error_lines(captured.err) == []
+    assert not any(argv[:2] in (["git", "checkout"], ["git", "pull"]) for argv in seen)
+    assert ["git", "branch", "-D", "fix/42-slug"] not in seen
+    assert "  left this clone where it is: it is on a detached HEAD" in captured.out
+
+
+def test_a_clone_mid_task_on_another_branch_is_left_there(dw, monkeypatch, capsys):
+    """#2183: a worker's clone is on its next Task's branch, with changes not
+    yet committed, when a PR lands from it. The merge and the transition
+    complete, and the clone stays on its branch with its changes: nothing is
+    checked out or pulled, and the merged branch's local copy is kept."""
+    real_cleanup = dw.pr_merge.cleanup_local
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
+    seen = _fake_git(monkeypatch, dw, current="feat/43-next", changes=" M src/next.py\n")
+
+    rc = _run_main(dw, monkeypatch, ["42", "--yes"])
+
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert calls["merged"] is True
+    assert calls["moved"] is True
+    assert not any(argv[:2] in (["git", "checkout"], ["git", "pull"]) for argv in seen)
+    assert ["git", "branch", "-D", "fix/42-slug"] not in seen
+    assert (
+        "  left this clone where it is: it is on feat/43-next, not on fix/42-slug, the branch "
+        "that merged. Local branch fix/42-slug is kept."
+    ) in captured.out
+
+
+def test_a_clone_with_uncommitted_changes_on_the_merged_branch_is_left_there(
+    dw, monkeypatch, capsys
+):
+    """#2183: on the branch that merged, with changes not committed, the clone
+    is not switched to main: the next commit would land there."""
+    real_cleanup = dw.pr_merge.cleanup_local
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
+    seen = _fake_git(monkeypatch, dw, changes="?? draft.md\n")
+
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+
+    assert not any(argv[:2] in (["git", "checkout"], ["git", "pull"]) for argv in seen)
+    assert (
+        "  left this clone where it is: its working tree has uncommitted changes. "
+        "Local branch fix/42-slug is kept."
+    ) in capsys.readouterr().out
+
+
+def test_a_clean_clone_on_the_merged_branch_moves_to_main(dw, monkeypatch, capsys):
+    """#2183: the clean case is as before — on the branch that merged, nothing
+    uncommitted, the clone switches to main, pulls it and deletes the branch."""
+    real_cleanup = dw.pr_merge.cleanup_local
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
+    seen = _fake_git(monkeypatch, dw)
+
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+
+    assert ["git", "checkout", "main"] in seen
+    assert ["git", "pull", "--ff-only"] in seen
     assert ["git", "branch", "-D", "fix/42-slug"] in seen
+    assert "left this clone" not in capsys.readouterr().out
+
+
+def test_a_clean_clone_on_main_is_fast_forwarded_and_stays_there(dw, monkeypatch, capsys):
+    """#2183: the person's landing clone sits on main with a clean working
+    tree. After the merge it is fast-forwarded and stays on main: nothing is
+    checked out, and the merged branch's local copy is kept."""
+    real_cleanup = dw.pr_merge.cleanup_local
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
+    seen = _fake_git(monkeypatch, dw, current="main")
+
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+
+    assert ["git", "pull", "--ff-only"] in seen
+    assert not any(argv[:2] in (["git", "checkout"], ["git", "branch"]) for argv in seen)
+    assert (
+        "  brought main up to date in this clone, which is on it, not on fix/42-slug, the "
+        "branch that merged. Local branch fix/42-slug is kept."
+    ) in capsys.readouterr().out
+
+
+def test_a_clone_on_main_with_uncommitted_changes_is_left_there(dw, monkeypatch, capsys):
+    """#2183: on main, but with changes not committed, the clone is not
+    pulled: it is left as it is."""
+    real_cleanup = dw.pr_merge.cleanup_local
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
+    seen = _fake_git(monkeypatch, dw, current="main", changes=" M README.md\n")
+
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+
+    assert not any(argv[:2] in (["git", "checkout"], ["git", "pull"]) for argv in seen)
+    assert (
+        "  left this clone where it is: its working tree has uncommitted changes. "
+        "Local branch fix/42-slug is kept."
+    ) in capsys.readouterr().out
 
 
 def test_main_held_by_other_worktree_completes_merge_and_transition(
@@ -1710,18 +2651,12 @@ def test_main_held_by_other_worktree_completes_merge_and_transition(
     capsys,
 ):
     """Trigger 2 (#878): `main` is checked out in a different worktree, so the
-    local checkout is refused and the head branch (the one checked out here)
-    cannot be deleted. Both are warnings; merge and transition complete."""
+    local checkout is refused, a warning, and the head branch, still the one
+    checked out here, is kept. Merge and transition complete."""
     real_cleanup = dw.pr_merge.cleanup_local
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
     monkeypatch.setattr(dw.pr_merge, "cleanup_local", real_cleanup)
-    branch_err = "error: cannot delete branch 'fix/42-slug' used by worktree at '/repo/wt-42'"
-    seen = _fake_git(
-        monkeypatch,
-        dw,
-        checkout_stderr=_MAIN_HELD_ELSEWHERE_ERR,
-        branch_d_stderr=branch_err,
-    )
+    seen = _fake_git(monkeypatch, dw, checkout_stderr=_MAIN_HELD_ELSEWHERE_ERR)
 
     rc = _run_main(dw, monkeypatch, ["42", "--yes"])
 
@@ -1730,10 +2665,13 @@ def test_main_held_by_other_worktree_completes_merge_and_transition(
     assert calls["merged"] is True
     assert calls["moved"] is True
     assert ("remote_delete", "sha-head") in calls["order"]
-    assert f"[warn] git checkout main failed: {_MAIN_HELD_ELSEWHERE_ERR}" in err
-    assert f"[warn] git branch -D fix/42-slug failed: {branch_err}" in err
+    assert (
+        f"[warn] git checkout main failed: {_MAIN_HELD_ELSEWHERE_ERR}. This clone stays on "
+        "fix/42-slug, and local branch fix/42-slug is kept."
+    ) in err
     assert _script_error_lines(err) == []
     assert ["git", "pull", "--ff-only"] not in seen
+    assert ["git", "branch", "-D", "fix/42-slug"] not in seen
 
 
 @pytest.mark.parametrize("remote", ["deleted", "gone", "kept", "refused", "unconfirmed"])
@@ -1763,17 +2701,19 @@ def test_a_branch_kept_on_github_keeps_the_local_one_and_says_so(dw, monkeypatch
 
 
 def test_cleanup_still_runs_when_move_issue_fails(dw, monkeypatch, capsys):
-    """A move-issue failure is reported and returned, but does not skip the
+    """A move-issue failure is reported and owed, but does not skip the
     branch cleanup — the two are independent after the merge."""
     calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
 
-    def failing_move(issue_number, target, cap_root_arg, *, confirmed, merged_pr=None):
+    def failing_move(
+        issue_number, target, cap_root_arg, *, confirmed, merged_pr=None, for_merge=None
+    ):
         calls["order"].append(("moved", None))
         return 1
 
     monkeypatch.setattr(dw, "_invoke_move_issue", failing_move)
     rc = _run_main(dw, monkeypatch, ["42", "--yes"])
-    assert rc == 1
+    assert rc == dw.EXIT_MERGED_MOVE_OWED == 5
     assert "[warn] PR merged but move-issue exited 1" in capsys.readouterr().err
     assert [kind for kind, _ in calls["order"]] == [
         "merged",
@@ -1921,8 +2861,8 @@ def test_a_failed_close_warns_with_the_rerun_and_the_rest_still_run(
     capsys,
 ):
     """The merge is durable: one close failing is reported with its re-run, the
-    other closing issues are still closed, cleanup runs, and the exit is the
-    failure's."""
+    other closing issues are still closed, cleanup runs, and the exit says a
+    close is owed, not the close's own code (#3207)."""
     calls = _wire_main_seams(
         dw,
         monkeypatch,
@@ -1931,13 +2871,15 @@ def test_a_failed_close_warns_with_the_rerun_and_the_rest_still_run(
         issues={42: _open_issue(_TICKED_BODY), 43: _open_issue(_TICKED_BODY)},
     )
 
-    def flaky_close(issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed):
+    def flaky_close(
+        issue_number, pr_number, cap_root_arg, *, skip_checkbox_gate, confirmed, went_ahead=()
+    ):
         calls["order"].append(("closed", issue_number))
         return 3 if issue_number == 42 else 0
 
     monkeypatch.setattr(dw, "_invoke_close_issue", flaky_close)
     rc = _run_main(dw, monkeypatch, ["42", "--yes"])
-    assert rc == 3
+    assert rc == dw.EXIT_MERGED_CLOSE_OWED == 6
     err = capsys.readouterr().err
     assert "close-issue exited 3 for #42" in err
     assert "`close-issue 42 --mode pr-merge --pr 496`" in err
@@ -2025,22 +2967,43 @@ if args[:2] == ["issue", "view"]:
 if args[:2] == ["pr", "view"]:
     print(json.dumps(state["pr"]))
     sys.exit(0)
+if args[:2] == ["api", "user"]:
+    print("octocat\\tUser")
+    sys.exit(0)
 if args[:1] == ["api"]:
     print("octocat")
 sys.exit(0)
 """
 
 
+_BRANCH_42 = "whose branch `fix/42-slug` is #42's"
+
+
+@pytest.mark.parametrize(
+    ("pr_body", "relation_42"),
+    [
+        pytest.param(
+            _TWO_ISSUE_PR_BODY, f"whose body closes #42 and {_BRANCH_42}", id="both-named"
+        ),
+        pytest.param(
+            _TWO_ISSUE_PR_BODY.replace("Closes #42\n", ""), _BRANCH_42, id="primary-by-its-branch"
+        ),
+    ],
+)
 def test_both_closing_issues_are_closed_and_cascaded_by_the_real_close_issue(
     dw,
     tmp_path,
     monkeypatch,
     capfd,
+    pr_body: str,
+    relation_42: str,
 ):
     """End to end past the merge: done-work runs the real close-issue on each
     closing issue against a fake `gh`. Both issues are still open after the
     merge (a base branch GitHub does not auto-close on), so each is closed as
-    completed, and each one's closure cascade visits its parent."""
+    completed, and each one's closure cascade visits its parent. The PR was
+    merged from #42's branch, so it relates to #42 even where its body names
+    only #43 (#1968)."""
     import shutil
 
     cap_root = tmp_path / ".pkit" / "capabilities" / "project-management"
@@ -2069,7 +3032,14 @@ def test_both_closing_issues_are_closed_and_cascaded_by_the_real_close_issue(
                 "body": "## What\n\nw\n\n## Acceptance criteria\n\n- [x] shipped\n",
             },
         },
-        "pr": {"number": 496, "state": "MERGED", "mergedAt": "2026-09-29T10:00:00Z", "url": "u"},
+        "pr": {
+            "number": 496,
+            "state": "MERGED",
+            "mergedAt": "2026-09-29T10:00:00Z",
+            "url": "u",
+            "headRefName": "fix/42-slug",
+            "body": pr_body,
+        },
     }
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -2089,7 +3059,7 @@ def test_both_closing_issues_are_closed_and_cascaded_by_the_real_close_issue(
         dw,
         monkeypatch,
         rollup=_GREEN_ROLLUP,
-        pr_body=_TWO_ISSUE_PR_BODY,
+        pr_body=pr_body,
         issues={42: _open_issue(_TICKED_BODY), 43: _open_issue(_TICKED_BODY)},
     )
     monkeypatch.setattr(dw, "_invoke_close_issue", real_close)
@@ -2102,18 +3072,22 @@ def test_both_closing_issues_are_closed_and_cascaded_by_the_real_close_issue(
     for number in ("42", "43"):
         assert ["issue", "close", number, "--reason", "completed"] in calls
         assert f"[ok] closed #{number} (pr-merge through PR #496, completed)." in out
+    assert f"completed by: PR #496 (merged), {relation_42}\n" in out
+    assert "completed by: PR #496 (merged), whose body closes #43\n" in out
     assert out.count("[cascade] parents to check for eligibility: #7") == 2
 
 
 # ---- an issue that never reached Review (#1162) -------------------------
 #
-# workflow.yaml declares a Task's move to done from Review — the merge's move —
-# and no In Progress → Done. A Task whose PR was opened without `review-work`
-# is still In Progress when done-work runs, so `move-issue --to done` after the
-# merge refused, and done-work warned about a state that did not exist while
-# the pr-merge close went on to set state:done. done-work now moves such an
-# issue to Review just before the merge, so each move it makes is a declared
-# one. The tests read the real schemas: the transition table decides.
+# workflow.yaml declares a Task's move to done from Review — the merge's move,
+# the one done-work makes. Its In Progress → Done is close-issue's, the close
+# of a Task completed without a pull request (#2282). A Task whose PR was
+# opened without `review-work` is still In Progress when done-work runs, so
+# `move-issue --to done` after the merge refused, and done-work warned about a
+# state that did not exist while the pr-merge close went on to set state:done.
+# done-work now moves such an issue to Review just before the merge, so the
+# merge's move is the declared one. The tests read the real schemas: the
+# transition table decides.
 
 
 _Issue = dict[str, Any]
@@ -2134,6 +3108,8 @@ def _task(state_label: str, *, state: str = "OPEN") -> _Issue:
 
 
 _LEAD_IN_CASES: list[tuple[_Issue | None, tuple[str, str] | None]] = [
+    # In Progress → Done is declared for a Task, as close-issue's completed
+    # close; the merge's own move is done-work's, from Review.
     (_task("state:in-progress"), ("in-progress", "review")),
     (_task("state:review"), None),
     (_task("state:review", state="CLOSED"), None),
@@ -2141,6 +3117,8 @@ _LEAD_IN_CASES: list[tuple[_Issue | None, tuple[str, str] | None]] = [
     ({**_task("state:in-progress"), "title": "no type prefix"}, None),
     # A container may move In Progress → Done directly; nothing leads in.
     ({**_task("state:in-progress"), "title": "[Feature] widgets"}, None),
+    # No single declared move leads a Backlog Task to the merge's move.
+    (_task("state:backlog"), None),
 ]
 
 
@@ -2154,6 +3132,7 @@ _LEAD_IN_CASES: list[tuple[_Issue | None, tuple[str, str] | None]] = [
         "unread",
         "untyped",
         "container-in-progress",
+        "task-in-backlog",
     ],
 )
 def test_the_lead_in_is_read_from_the_transition_table(
@@ -2167,7 +3146,20 @@ def test_the_lead_in_is_read_from_the_transition_table(
     if expected is None:
         assert lead_in is None
     else:
+        assert lead_in is not None
         assert (lead_in.from_state, lead_in.to_state) == expected
+
+
+def test_the_lead_in_says_where_the_merge_s_move_is_declared(dw: ModuleType) -> None:
+    from ruamel.yaml import YAML
+
+    lead_in = dw._lead_in_to_done(_task("state:in-progress"), CAPABILITY_ROOT_DW, YAML(typ="safe"))
+    assert lead_in is not None
+    assert lead_in.describe() == (
+        "in-progress → review before the merge, review → done after it (workflow.yaml "
+        "declares the merge's move to done from review, not from in-progress, for this "
+        "issue's type)"
+    )
 
 
 def _wire_lead_in(
@@ -2195,6 +3187,7 @@ def _wire_lead_in(
         *,
         confirmed: bool,
         merged_pr: int | None = None,
+        for_merge: int | None = None,
     ) -> int:
         calls["order"].append(("moved", target))
         return move_rc if target == "review" else 0
@@ -2222,6 +3215,19 @@ def test_an_in_progress_issue_moves_to_review_before_the_merge(
     ]
     assert "lead-in: in-progress → review before the merge" in captured.out
     assert "[warn]" not in captured.err
+
+
+def test_an_in_progress_issue_is_not_moved_on_a_run_with_no_authorisation(
+    dw: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The move to Review leads into the merge, so a run refused for want of an
+    authorisation (#1760) makes none: the issue stays where it is."""
+    calls = _wire_lead_in(dw, monkeypatch, _task("state:in-progress"))
+    _no_terminal(monkeypatch)
+    ended = dw.run(["42"])
+    assert (ended.kind, ended.exit_code) == (dw.DECLINED, 2)
+    assert calls["order"] == []
 
 
 def test_an_issue_in_review_makes_only_the_move_to_done(
@@ -2311,7 +3317,7 @@ if args[:1] == ["issue"] and len(args) > 2:
         issue["state"] = "CLOSED"
     elif args[1] == "comment":
         issue.setdefault("comments", []).append({
-            "body": option("--body"), "viewerDidAuthor": True,
+            "body": option("--body"), "viewerDidAuthor": True, "includesCreatedEdit": False,
             "lastEditedAt": None, "author": {"login": "octocat"},
         })
     with open(path, "w", encoding="utf-8") as fh:
@@ -2331,6 +3337,19 @@ if args[:2] == ["api", "graphql"] and any("closedByPullRequestsReferences" in a 
     }
     print(json.dumps({"data": {"repository": {"issue": issue}}}))
     sys.exit(0)
+if args[:1] == ["api"] and "/comments?" in args[1]:
+    path, query = args[1].split("?", 1)
+    issue = state["issues"].get(path.split("/")[-2])
+    if issue is None:
+        sys.exit(1)
+    asked = dict(part.split("=", 1) for part in query.split("&"))
+    size, page = int(asked["per_page"]), int(asked["page"])
+    rows = [
+        {"id": i + 1, "user": c.get("author"), "created_at": "", "body": c.get("body", "")}
+        for i, c in enumerate(issue.get("comments", []))
+    ]
+    print(json.dumps(rows[(page - 1) * size : page * size]))
+    sys.exit(0)
 if args[:1] == ["api"] and args[1].startswith("repos/{owner}/{repo}/issues/"):
     number = args[1].rsplit("/", 1)[1]
     if number.isdigit():
@@ -2339,6 +3358,9 @@ if args[:1] == ["api"] and args[1].startswith("repos/{owner}/{repo}/issues/"):
             sys.exit(1)
         print(json.dumps(dict(issue, number=int(number), state=issue["state"].lower())))
         sys.exit(0)
+if args[:2] == ["api", "user"]:
+    print("octocat\\tUser")
+    sys.exit(0)
 if args[:1] == ["api"]:
     print("octocat")
 sys.exit(0)
@@ -2347,10 +3369,13 @@ sys.exit(0)
 # The process engine as a project without it sees it: its position read is
 # unavailable (move-issue then reads the position itself, from the same `gh`),
 # and it accepts every move it is handed.
-_FAKE_PKIT = """\
+_FAKE_PKIT = (
+    in_process.ACCOUNT_COMMANDS_SCRIPT
+    + """\
 import sys
 sys.exit(1 if sys.argv[1:3] == ["process", "status"] else 0)
 """
+)
 
 
 @dataclass(frozen=True)
@@ -2389,19 +3414,29 @@ def _run_done_work_end_to_end(
     *,
     milestone: dict[str, Any] | None = None,
     merged_by_queue: bool = False,
+    claimed_by: int | None = None,
+    instance: int | None = None,
+    extra: tuple[str, ...] = (),
 ) -> _EndToEnd:
     """done-work on #42, carrying `primary_label`, with the REAL move-issue and
     close-issue run against the stateful fake `gh`. With `milestone` (a
     Milestone as `gh api` returns it), #42 is scheduled into it by its native
     field — the only issue in it. With `merged_by_queue`, the run is the one
     after a merge queue merged PR #496 (#1011): no open PR, the merged one from
-    the branch, and #42 closed by GitHub as it merged."""
+    the branch, and #42 closed by GitHub as it merged. With `claimed_by`, #42 is
+    assigned to the fake's account and claimed by it for that instance, and this
+    clone is `instance`, that instance by default (DEC-035). `extra` adds to the
+    command line."""
     import shutil
 
     cap_root = tmp_path / ".pkit" / "capabilities" / "project-management"
     cap_root.mkdir(parents=True)
     _mark_bootstrapped(cap_root)
     shutil.copytree(CAPABILITY_ROOT_DW / "schemas", cap_root / "schemas")
+    if claimed_by is not None:
+        from _lib.instance_identity import write_instance_id
+
+        write_instance_id(cap_root, instance if instance is not None else claimed_by)
 
     feature = {
         "title": "[Feature] widgets",
@@ -2418,10 +3453,26 @@ def _run_done_work_end_to_end(
     merged_at = "2026-09-30T10:00:00Z"
     if merged_by_queue:
         task = {**task, "state": "CLOSED", "closedAt": "2026-09-30T10:00:04Z"}
+    if claimed_by is not None:
+        from _lib.instance_ownership import format_event_comment
+
+        claim = format_event_comment(event="claim", instance=claimed_by)
+        task = {
+            **task,
+            "assignees": [{"login": "octocat"}],
+            "comments": [{"body": claim, "author": {"login": "octocat"}}],
+        }
     state = {
         "issues": {"42": task, "7": feature},
         "milestones": milestones,
-        "pr": {"number": 496, "state": "MERGED", "mergedAt": merged_at, "url": "u"},
+        "pr": {
+            "number": 496,
+            "state": "MERGED",
+            "mergedAt": merged_at,
+            "url": "u",
+            "headRefName": "fix/42-slug",
+            "body": "Closes #42\n",
+        },
         "merged_prs": [
             {
                 "number": 496,
@@ -2487,7 +3538,7 @@ def _run_done_work_end_to_end(
     rc: int = _run_main(
         dw,
         monkeypatch,
-        ["42", "--yes", "--capability-root", str(cap_root)],
+        ["42", "--yes", "--capability-root", str(cap_root), *extra],
     )
 
     captured = capfd.readouterr()
@@ -2540,6 +3591,178 @@ def test_an_issue_in_review_is_closed_as_before(
     ]
     assert run.calls.index(edits[0]) >= run.calls_at_merge
     assert "lead-in" not in run.out
+
+
+def test_a_merge_releases_the_issues_instance_ownership(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """With an instance id set, the close-issue done-work runs after the merge
+    releases the issue's owner (DEC-035 point 4): done-work writes no marker
+    itself."""
+    run = _run_done_work_end_to_end(dw, tmp_path, monkeypatch, capfd, "state:review", claimed_by=2)
+    assert run.rc == 0, run.out + run.err
+    assert run.end["state"] == "CLOSED"
+    bodies = [comment["body"] for comment in run.end["comments"]]
+    assert "event=claim instance=2 " in bodies[0]
+    assert "completed by merged PR #496" in bodies[1]
+    assert "event=release instance=2 " in bodies[2]
+    # The clone's own issue: no merge comment says who landed it (DEC-093 point 1).
+    assert len(bodies) == 3
+    assert "[ok] ownership: #42 released (instance 2)." in run.out
+    release = next(i for i, c in enumerate(run.calls) if "--body" in c and "release" in c[-1])
+    assert release > run.calls_at_merge
+
+
+def test_another_instances_issue_lands_with_a_merge_comment_naming_the_clone(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """DEC-093 point 1: the clash guard does not refuse the merge, nor the moves after
+    it, on an issue another instance owns. The issue is merged, moved to Done and
+    closed, the owner's claim, made under this clone's account, is released, and the
+    merge comment names the owner and that this clone holds no seat."""
+    run = _run_done_work_end_to_end(
+        dw, tmp_path, monkeypatch, capfd, "state:review", claimed_by=3, instance=2
+    )
+    assert run.rc == 0, run.out + run.err
+    assert run.calls_at_merge > 0
+    assert run.end["state"] == "CLOSED"
+    assert [label["name"] for label in run.end["labels"]] == ["state:done"]
+    assert "[refused]" not in run.err
+    bodies = [comment["body"] for comment in run.end["comments"]]
+    assert "event=release instance=3 " in bodies[2]
+    merge_comment = bodies[3]
+    assert merge_comment.startswith(
+        "[merge] PR #496 merged for #42, which instance 3 owns, from a clone that holds no seat."
+    )
+    assert "DEC-093-landing-anywhere-without-ci] point 1" in merge_comment
+    posted = next(i for i, c in enumerate(run.calls) if "--body" in c and "[merge]" in c[-1])
+    assert posted > run.calls_at_merge
+    assert "[ok] ownership: the merge comment on #42 names who landed it." in run.out
+
+
+def test_the_merge_comment_is_not_posted_twice_when_a_run_completes_the_merge(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """A run that completes a PR a queue merged posts the merge comment once: the
+    comment is keyed, and a later run finds it there."""
+    run = _run_done_work_end_to_end(
+        dw,
+        tmp_path,
+        monkeypatch,
+        capfd,
+        "state:review",
+        merged_by_queue=True,
+        claimed_by=3,
+        instance=2,
+    )
+    assert run.rc == 0, run.out + run.err
+    merge_comments = [c for c in run.end["comments"] if c["body"].startswith("[merge]")]
+    assert len(merge_comments) == 1
+    assert dw.instance_claims.post_merge_comment(
+        42,
+        496,
+        "instance 3",
+        dw.instance_claims.Clone(2, "comment", "octocat", tmp_path),
+        {},
+    )
+    state = json.loads(Path(os.environ["FAKE_GH_STATE"]).read_text(encoding="utf-8"))
+    assert [c["body"] for c in state["issues"]["42"]["comments"]].count(
+        merge_comments[0]["body"]
+    ) == 1
+
+
+def test_the_move_ahead_of_the_merge_stays_guarded_on_its_own(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """DEC-093 point 1 takes the merge and the moves after it out of the guard. On its
+    own, done-work's move of an In Progress Task to Review ahead of the merge is not
+    one of them: move-issue's guard refuses it, and nothing is merged."""
+    # The child move-issue resolves the same person as the stubbed parent does.
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.email")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "o@e.com")
+    run = _run_done_work_end_to_end(
+        dw, tmp_path, monkeypatch, capfd, "state:in-progress", claimed_by=3, instance=2
+    )
+    assert run.rc == 1
+    assert run.calls_at_merge == 0
+    assert run.end["state"] == "OPEN"
+    assert (
+        "[refused] move-issue #42: #42 is owned by instance 3, and this clone is instance 2."
+        in (run.err)
+    )
+    assert "so PR #496 was NOT merged" in run.err
+
+
+def test_the_clash_guard_refuses_a_bypass_audit_on_another_instances_issue(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """A run that posts a bypass's audit comment writes something besides the merge
+    and its moves, so the guard stays on it: refused before anything is posted,
+    moved or merged (DEC-035 point 6, DEC-093 point 1)."""
+    run = _run_done_work_end_to_end(
+        dw,
+        tmp_path,
+        monkeypatch,
+        capfd,
+        "state:review",
+        claimed_by=3,
+        instance=2,
+        extra=("--bypass", "the reviewer is away"),
+    )
+    assert run.rc == 1
+    assert run.calls_at_merge == 0
+    assert run.end["state"] == "OPEN"
+    assert len(run.end["comments"]) == 1
+    assert "[refused] done-work #42: #42 is owned by instance 3, and this clone is instance 2." in (
+        run.err
+    )
+
+
+def test_bypass_owner_lets_a_bypass_audit_through_with_one_audit_comment(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """The reason is posted before the merge, once."""
+    run = _run_done_work_end_to_end(
+        dw,
+        tmp_path,
+        monkeypatch,
+        capfd,
+        "state:review",
+        claimed_by=3,
+        instance=2,
+        extra=(
+            "--bypass",
+            "the reviewer is away",
+            "--bypass-owner",
+            "instance 3's session is gone",
+        ),
+    )
+    assert run.rc == 0, run.out + run.err
+    key = "pkit-audit-key: ownership-guard"
+    audits = [c["body"] for c in run.end["comments"] if key in c["body"]]
+    assert len(audits) == 1
+    assert "instance 3's session is gone" in audits[0]
+    posted = next(i for i, c in enumerate(run.calls) if "--body" in c and key in c[-1])
+    assert posted < run.calls_at_merge
 
 
 # ---- a merge that finishes a Milestone (#414) ---------------------------
@@ -2772,6 +3995,26 @@ _AFTER_THE_MERGE = [
 ]
 
 _ENQUEUE = ["pr", "merge", "496", "--auto", "--match-head-commit", "sha-head"]
+
+
+def test_with_a_queue_the_question_names_the_head_it_would_enqueue(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _wire_queue(dw, tmp_path, monkeypatch, queue=[])
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    asked: list[str] = []
+
+    def decline(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "n"
+
+    monkeypatch.setattr("builtins.input", decline)
+    ended = dw.run(["42"])
+    assert (ended.kind, ended.exit_code) == (dw.DECLINED, 0)
+    assert asked == ["Enqueue PR #496 at sha-hea + close once merged? [y/N] "]
+    assert run.merges() == []
 
 
 def test_with_a_queue_the_pr_is_enqueued_and_what_follows_runs_once_it_merges(
@@ -3200,7 +4443,7 @@ def _wire_second_run(
             "timelineItems": {"nodes": nodes},
         },
     )
-    monkeypatch.setattr(dw, "_find_issue_branch", lambda n: branch)
+    monkeypatch.setattr(dw.issue_branch, "_local_branches", lambda: (branch,) if branch else ())
     monkeypatch.setattr(dw, "_find_pr_for_branch", lambda branch, config: None)
     monkeypatch.setattr(dw, "_gh_get_issue", lambda n, config: issues.get(n))
 
@@ -3238,6 +4481,23 @@ def test_a_later_run_finds_the_pr_merged_and_completes_what_follows(
     assert "[ok] merged + closed #42" in out
 
 
+def test_completing_a_merged_pr_off_a_terminal_needs_no_yes(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a merge needs the person's authorisation (#1760): completing a PR
+    that has merged merges nothing, so a run with no terminal and no `--yes`
+    completes it, as `land-work` run again without `--yes` relies on."""
+    run = _wire_second_run(
+        dw, tmp_path, monkeypatch, issues={42: _CLOSED_BY_THE_MERGE, 43: _CLOSED_BEFORE}
+    )
+    _no_terminal(monkeypatch)
+    assert _run_main(dw, monkeypatch, ["42"]) == 0
+    assert run.merges() == []
+    assert run.calls["order"] == _AFTER_THE_MERGE
+
+
 @pytest.mark.parametrize(
     ("branch", "from_the_branch"),
     [(None, False), ("fix/42-slug", False)],
@@ -3268,6 +4528,120 @@ def test_a_later_run_from_any_clone_completes_it_from_the_issue(
     assert run.calls["order"] == _AFTER_THE_MERGE
 
 
+#: A branch an earlier attempt left behind beside the PR's, both matching #42 (#1608).
+_STALE = "fix/42-a-stopped-attempt"
+
+
+def _several_branches(
+    dw: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    open_on: dict[str, list[int]] | None,
+) -> list[list[str]]:
+    """Two local branches match #42; `gh` says which has an open PR (`open_on`),
+    or does not answer (None). Returns the readings' calls."""
+    calls: list[list[str]] = []
+    branches = (_STALE, "fix/42-slug")
+    monkeypatch.setattr(dw.issue_branch, "_local_branches", lambda: branches)
+    monkeypatch.setattr(dw.issue_branch, "gh_run", issue_branch_support.fake_gh(open_on, calls))
+    return calls
+
+
+def test_several_branches_none_open_completes_the_merged_pr_from_the_issue(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Which branch is the issue's cannot be told, but the merged PR is found
+    from the issue itself, so any clone completes it (DEC-026)."""
+    run = _wire_second_run(
+        dw,
+        tmp_path,
+        monkeypatch,
+        issues={42: _CLOSED_BY_THE_MERGE, 43: _CLOSED_BEFORE},
+        from_the_branch=False,
+    )
+    calls = _several_branches(dw, monkeypatch, open_on={})
+    rc = _run_main(dw, monkeypatch, ["42", "--yes"])
+    out = capsys.readouterr().out
+    assert rc == 0, out
+    assert run.calls["order"] == _AFTER_THE_MERGE
+    assert len(calls) == 1
+
+
+def test_several_branches_none_open_and_none_merged_refuses_naming_each(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = _wire_second_run(
+        dw, tmp_path, monkeypatch, issues={}, from_the_branch=False, from_the_issue=False
+    )
+    _several_branches(dw, monkeypatch, open_on={})
+    end = dw.run(["42", "--yes"])
+    err = capsys.readouterr().err
+    assert (end.kind, end.exit_code) == (dw.REFUSED, 2)
+    assert run.calls["order"] == []
+    assert (
+        "error: no merged PR closes #42. 2 local branches match `*/42-*`, and none has an "
+        "open pull request, so which is #42's branch cannot be told:"
+    ) in err
+    assert f"  - {_STALE}: no open pull request\n" in err
+    assert "  - fix/42-slug: no open pull request\n" in err
+
+
+def test_several_branches_none_open_and_the_issue_unread_says_so(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An issue whose merged PRs could not be read is not said to have none."""
+    run = _wire_second_run(dw, tmp_path, monkeypatch, issues={}, from_the_branch=False)
+    run.update(issue=None)
+    _several_branches(dw, monkeypatch, open_on={})
+    end = dw.run(["42", "--yes"])
+    err = capsys.readouterr().err
+    assert (end.kind, end.exit_code) == (dw.REFUSED, 2)
+    assert run.calls["order"] == []
+    assert "error: whether a merged PR closes #42 could not be read: " in err
+    assert "no merged PR closes" not in err
+
+
+@pytest.mark.parametrize(
+    ("open_on", "kind", "says"),
+    [
+        (
+            {_STALE: [495], "fix/42-slug": [496]},
+            "REFUSED",
+            "more than one has an open pull request",
+        ),
+        (None, "UNREADABLE", "could not be read: HTTP 502: Bad Gateway"),
+    ],
+    ids=["more-than-one-open", "gh-unanswered"],
+)
+def test_several_branches_it_cannot_choose_among_stop_it_before_anything(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    open_on: dict[str, list[int]] | None,
+    kind: str,
+    says: str,
+) -> None:
+    """Neither is read as "no open PR": the run looks for no merged PR either."""
+    run = _wire_second_run(dw, tmp_path, monkeypatch, issues={42: _CLOSED_BY_THE_MERGE})
+    _several_branches(dw, monkeypatch, open_on=open_on)
+    end = dw.run(["42", "--yes"])
+    err = capsys.readouterr().err
+    assert (end.kind, end.exit_code) == (getattr(dw, kind), 2)
+    assert says in err
+    assert run.calls["order"] == []
+    asked = run.gh() if run.log.exists() else []
+    assert not any("closedByPullRequestsReferences" in " ".join(c) for c in asked)
+
+
 def test_a_later_run_on_a_stale_local_branch_completes_it_and_keeps_the_branch(
     dw: ModuleType,
     tmp_path: Path,
@@ -3289,6 +4663,8 @@ def test_a_later_run_on_a_stale_local_branch_completes_it_and_keeps_the_branch(
         if argv[:1] != ["git"]:
             return real_run(argv, **kwargs)
         seen.append(list(argv))
+        if argv[:2] == ["git", "symbolic-ref"]:
+            return subprocess.CompletedProcess(argv, 0, stdout="fix/42-slug\n", stderr="")
         if argv[:2] == ["git", "rev-parse"]:
             return subprocess.CompletedProcess(argv, 0, stdout="sha-newer\n", stderr="")
         if argv[:2] == ["git", "rev-list"]:
@@ -3365,6 +4741,7 @@ def test_a_later_run_moves_an_issue_still_in_progress_through_review(
         *,
         confirmed: bool,
         merged_pr: int | None = None,
+        for_merge: int | None = None,
     ) -> int:
         targets.append(target)
         run.calls["order"].append(("moved", target))
@@ -3423,3 +4800,209 @@ def test_a_later_run_closes_and_cascades_with_the_real_verbs(
     assert "[cascade] parents to check for eligibility: #7" in run.out
     assert "[warn]" not in run.err
     assert not any(c[:2] == ["pr", "merge"] for c in run.calls)
+
+
+# ---- a step after the merge that fails (#3207) -----------------------------
+#
+# The merge cannot be undone (DEC-026), so a step after it that fails is owed,
+# never refused. The run exits with the code that names the step, whatever the
+# step's own code, and never with 1, 2 or 3, which end a run that runs no step
+# after a merge. The same holds however the merge was made: by this run, by
+# the queue this run waited for, or found made by an earlier one. The failing
+# step exits 3 here, the code of a failed merge; the tests above have it exit
+# 1 and 2.
+
+
+def _merged_by_the_run(
+    dw: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Any]:
+    return _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+
+
+def _merged_by_the_queue(
+    dw: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Any]:
+    return _wire_queue(dw, tmp_path, monkeypatch, queue=[_QUEUE_MERGED]).calls
+
+
+def _found_merged(
+    dw: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Any]:
+    issues = {42: _CLOSED_BY_THE_MERGE, 43: _CLOSED_BEFORE}
+    return _wire_second_run(dw, tmp_path, monkeypatch, issues=issues).calls
+
+
+_MERGES = {
+    "merged-by-the-run": _merged_by_the_run,
+    "merged-by-the-queue": _merged_by_the_queue,
+    "found-merged": _found_merged,
+}
+
+
+@pytest.mark.parametrize("merge", list(_MERGES))
+@pytest.mark.parametrize(
+    ("failing", "owed", "warning"),
+    [
+        ("_invoke_move_issue", "EXIT_MERGED_MOVE_OWED", "[warn] PR merged but move-issue exited"),
+        (
+            "_invoke_close_issue",
+            "EXIT_MERGED_CLOSE_OWED",
+            "[warn] PR merged but close-issue exited",
+        ),
+    ],
+    ids=["move-to-done", "close"],
+)
+def test_a_step_after_the_merge_that_fails_exits_with_the_step_owed(
+    dw: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    merge: str,
+    failing: str,
+    owed: str,
+    warning: str,
+) -> None:
+    calls = _MERGES[merge](dw, tmp_path, monkeypatch)
+    monkeypatch.setattr(dw, failing, lambda *args, **kwargs: 3)
+    ended = dw.run(["42", "--yes"])
+    assert (ended.kind, ended.exit_code) == (dw.FOLLOW_UP_OWED, getattr(dw, owed))
+    assert ended.exit_code not in (1, 2, 3)
+    assert ended.reason.startswith(f"{warning} 3")
+    # The other step and the clean-up ran all the same.
+    assert calls["moved"] or failing == "_invoke_move_issue"
+    assert calls["closed"] or failing == "_invoke_close_issue"
+    assert ("remote_delete", "sha-head") in calls["order"]
+
+
+def test_a_failed_move_and_a_failed_close_exit_with_the_move_owed(
+    dw: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The code names the first step owed, and the warnings name each."""
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP)
+    monkeypatch.setattr(dw, "_invoke_move_issue", lambda *args, **kwargs: 2)
+    monkeypatch.setattr(dw, "_invoke_close_issue", lambda *args, **kwargs: 3)
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == dw.EXIT_MERGED_MOVE_OWED
+    err = capsys.readouterr().err
+    assert "`move-issue 42 --to done`" in err
+    assert "`close-issue 42 --mode pr-merge --pr 496`" in err
+
+
+def test_a_failed_move_ahead_of_the_move_to_done_on_a_merged_pr_is_owed(
+    dw: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Completing a PR that had merged, the move ahead of the move to Done
+    (#1162) is a step after the merge too."""
+    _wire_second_run(dw, tmp_path, monkeypatch, issues={42: _open_issue("")})
+    monkeypatch.setattr(dw, "_invoke_move_issue", lambda *args, **kwargs: 3)
+    monkeypatch.setattr(
+        dw,
+        "_lead_in_to_done",
+        lambda issue, root, loader: dw._LeadIn(from_state="in-progress", to_state="review"),
+    )
+    ended = dw.run(["42", "--yes"])
+    assert (ended.kind, ended.exit_code) == (dw.FOLLOW_UP_OWED, dw.EXIT_MERGED_MOVE_OWED)
+    assert ended.reason.startswith("error: move-issue exited 3 moving #42 in-progress → review")
+
+
+# ---- the waits gate (DEC-085 points 8 and 9) ------------------------------------------
+
+
+def test_a_merge_the_waits_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
+    """The waits gate is a hard reject that no bypass clears: nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return dw.wait_gates.Gate(refusals=("#42 waits on #7, whose work has not landed",))
+
+    monkeypatch.setattr(dw.wait_gates, "change_gate", gate)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass", "fine", "--bypass-ci", "fine"])
+    assert rc == 1
+    assert calls["merged"] is False
+    assert asked[0]["phase"] == dw.wait_gates.MERGE and 42 in asked[0]["closes"]
+    err = capsys.readouterr().err
+    assert "does not merge while what it rests on has not landed" in err
+
+
+def test_a_merge_the_claims_gate_refuses_merges_nothing(dw, monkeypatch, capsys):
+    """The claims gate needs no key and no bypass clears it: nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return dw.wait_gates.Gate(refusals=("`PRJ-104#4`, a deferred build of PRJ-104",))
+
+    monkeypatch.setattr(dw.change_claims, "gate", gate)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass", "fine", "--bypass-ci", "fine"])
+    assert rc == 1
+    assert calls["merged"] is False
+    assert 42 in asked[0]["closes"]
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: PR #" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
+def test_a_merge_the_waits_gate_passes_merges(dw, monkeypatch):
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    monkeypatch.setattr(dw.wait_gates, "change_gate", lambda *a, **k: dw.wait_gates.Gate())
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+    assert calls["merged"] is True
+
+
+# ---- a clash between changes, before the merge (DEC-090 point 4) --------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 7), ("untested", 8), ("ask", 9), ("base", 1)],
+)
+def test_a_clash_before_the_merge_merges_nothing(dw, monkeypatch, capsys, kind, code):
+    """A hold, an untested check, a third clash and a clash with the base each stop
+    the merge, with an exit of its own; nothing merges or moves."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return dw.clashes.Outcome(kind, ("clash: the lines it says",))
+
+    monkeypatch.setattr(dw.clashes, "check", check)
+    rc = _run_main(dw, monkeypatch, ["42", "--yes", "--bypass-clash", "first, please"])
+    assert rc == code
+    assert calls["merged"] is False
+    [question] = asked
+    assert (question.phase, question.bypass) == ("merge", "first, please")
+    assert "clash: the lines it says" in capsys.readouterr().err
+
+
+def test_a_merge_clear_of_clashes_merges(dw, monkeypatch, capsys):
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    outcome = dw.clashes.Outcome("clear", ("clash: none with main",))
+    monkeypatch.setattr(dw.clashes, "check", lambda question, root, config: outcome)
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+    assert calls["merged"] is True
+    assert "clash: none with main" in capsys.readouterr().out
+
+
+def test_with_the_checks_off_the_merge_goes_on_as_before(dw, monkeypatch):
+    """The suite's key answers off (`conftest`), so the check reads nothing."""
+    calls = _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    monkeypatch.setattr(
+        dw.clashes, "read_line", lambda *a: pytest.fail("the line was read with the checks off")
+    )
+    assert _run_main(dw, monkeypatch, ["42", "--yes"]) == 0
+    assert calls["merged"] is True
+
+
+def test_a_dry_run_posts_no_bypass(dw, monkeypatch):
+    _wire_main_seams(dw, monkeypatch, rollup=_GREEN_ROLLUP, issue=_issue(_NO_BOXES_BODY))
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return dw.clashes.Outcome("clear")
+
+    monkeypatch.setattr(dw.clashes, "check", check)
+    _run_main(dw, monkeypatch, ["42", "--dry-run", "--bypass-clash", "first, please"])
+    assert [question.bypass for question in asked] in ([], [None])

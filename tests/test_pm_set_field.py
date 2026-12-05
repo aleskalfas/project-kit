@@ -21,6 +21,7 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -131,14 +132,6 @@ def test_axis_values_empty_for_unknown_axis(sf, classification) -> None:
     assert sf._axis_values(classification, "nope") == set()
 
 
-def test_adopter_workstreams_list_form(sf) -> None:
-    assert sf._adopter_workstreams({"workstreams": ["cli", "docs"]}) == {"cli", "docs"}
-
-
-def test_adopter_workstreams_mapping_form(sf) -> None:
-    assert sf._adopter_workstreams({"workstreams": {"cli": {}, "docs": {}}}) == {"cli", "docs"}
-
-
 # --- label planning (greenfield: substrate_map None) -----------------------
 
 
@@ -211,13 +204,28 @@ def test_route_axes_no_board_sends_everything_to_labels(sf) -> None:
     assert results == []
 
 
-def test_route_axes_board_claims_priority_and_workstream(sf) -> None:
-    """The map is silent, so the flag still governs — today's behaviour, kept."""
+def test_route_axes_the_board_flag_alone_claims_no_axis(sf) -> None:
+    """With no map, the kit's own labels carry both axes, board or no board: the
+    flag says only that a board exists (DEC-062 point 1)."""
     label_axes, board_axes, results = sf._route_axes(
         priority="High",
         workstream="cli",
         config=_BOARD,
         substrate_map=None,
+    )
+    assert label_axes == {"priority": "High", "workstream": "cli"}
+    assert board_axes == {}
+    assert results == []
+
+
+def test_route_axes_board_binding_claims_priority_and_workstream(sf, axis_labels) -> None:
+    """The map binds both axes to the board, so the board carries them."""
+    sm = axis_labels.SubstrateMap(axes={"priority": {"board": True}, "workstream": {"board": True}})
+    label_axes, board_axes, results = sf._route_axes(
+        priority="High",
+        workstream="cli",
+        config=_BOARD,
+        substrate_map=sm,
     )
     assert board_axes == {"priority": "High", "workstream": "cli"}
     assert label_axes == {}
@@ -243,9 +251,8 @@ def test_route_axes_label_binding_wins_over_the_board_flag(sf, axis_labels) -> N
 
 def test_route_axes_mixed_map_splits_the_two_axes(sf, axis_labels) -> None:
     """Per-axis, not per-project: a bound axis follows its binding while a sibling
-    the map does not bind still falls through to the flag. `unsupported` names no
-    substrate, so it does NOT govern — it falls through exactly as an omitted axis
-    does (DEC-051 decision point 1)."""
+    marked `unsupported` degrades, board or no board, exactly as an omitted axis
+    does (DEC-062 point 2)."""
     sm = axis_labels.SubstrateMap(
         axes={
             "priority": {"label": {"remap": {"High": "P0"}}},
@@ -259,8 +266,8 @@ def test_route_axes_mixed_map_splits_the_two_axes(sf, axis_labels) -> None:
         substrate_map=sm,
     )
     assert label_axes == {"priority": "High"}
-    assert board_axes == {"workstream": "cli"}
-    assert results == []
+    assert board_axes == {}
+    assert [result.field for result in results] == ["workstream"]
 
 
 def test_route_axes_degraded_axis_is_a_note_not_a_refusal(sf, axis_labels) -> None:
@@ -328,7 +335,7 @@ def _board_state(sf, **overrides):
             },
         ),
         board_ref="Projects-v2 board #7",
-        membership_remediation="gh project item-add 7 --owner an-org --url URL",
+        membership_remediation="`pkit pm sync-board 42` adds its card",
     )
     defaults.update(overrides)
     return sf.BoardState(**defaults)
@@ -369,8 +376,9 @@ def test_plan_board_fields_matches_field_and_option_case_insensitively(sf) -> No
 
 def test_plan_board_fields_missing_card_refuses_with_the_add_command(sf) -> None:
     """Board membership is a post-creation step, so the card may be absent. The
-    decided behaviour is REFUSE with the exact remediation — adding the card is a
-    membership decision this verb does not make silently — never a no-op."""
+    decided behaviour is REFUSE, naming the sync run for the issue — adding the
+    card is a membership decision this verb does not make silently — never a
+    no-op (DEC-072 point 4)."""
     results, writes = sf._plan_board_fields(
         board_axes={"priority": "High"},
         state=_board_state(sf, item_id=None),
@@ -380,7 +388,7 @@ def test_plan_board_fields_missing_card_refuses_with_the_add_command(sf) -> None
     refusal = results[0]
     assert refusal.ok is False and refusal.changed is False
     assert "NO CARD" in refusal.message
-    assert "gh project item-add 7 --owner an-org --url URL" in refusal.message
+    assert "Add the card, then re-run: `pkit pm sync-board 42` adds its card." in refusal.message
     assert "NOT SET" in refusal.message
 
 
@@ -930,30 +938,30 @@ def _stub_board_reads(
     sf,
     monkeypatch,
     *,
-    project=None,
     fields_read=None,
     item=None,
+    owners: list | None = None,
 ) -> None:
+    """Stub the two reads, the board's own and the card's; ``owners`` collects
+    the owner each read names."""
     bf = sf.board_fields
-    monkeypatch.setattr(
-        bf,
-        "read_project_node_id",
-        lambda config, owner=None, gh_call=None: (
-            project or bf.ProjectLookup(ok=True, node_id="PVT_board7")
-        ),
-    )
+    seen = owners if owners is not None else []
     monkeypatch.setattr(
         bf,
         "read_fields",
         lambda config, owner=None, gh_call=None: (
-            fields_read or bf.BoardFieldsRead(ok=True, fields=({"id": "F", "name": "Priority"},))
+            seen.append(owner)
+            or fields_read
+            or bf.BoardFieldsRead(
+                ok=True, fields=({"id": "F", "name": "Priority"},), project_id="PVT_board7"
+            )
         ),
     )
     monkeypatch.setattr(
         bf,
         "resolve_item_id",
-        lambda config, issue_node_id, project_node_id, gh_call=None: (
-            item or bf.ItemLookup(ok=True, item_id="PVTI_card42")
+        lambda config, issue_node_id, project_node_id, owner=None, gh_call=None: (
+            seen.append(owner) or item or bf.ItemLookup(ok=True, item_id="PVTI_card42")
         ),
     )
 
@@ -967,6 +975,8 @@ _BOARD_ISSUE = {"id": "I_issue42", "url": "https://github.com/an-org/r/issues/42
 
 
 def test_read_board_state_gathers_the_three_ids(sf, monkeypatch) -> None:
+    """The board's node comes from its own read, the one that gives its fields:
+    no read of the board stands apart from the answer it is counted on."""
     _stub_board_reads(sf, monkeypatch)
     state = sf._read_board_state(_BOARD_CONFIG, issue=_BOARD_ISSUE, issue_number=42)
     assert state.error is None
@@ -976,14 +986,48 @@ def test_read_board_state_gathers_the_three_ids(sf, monkeypatch) -> None:
     assert state.board_ref == "Projects-v2 board #7"
 
 
-def test_read_board_state_composes_the_exact_item_add_remediation(sf, monkeypatch) -> None:
-    """The missing-card refusal is only actionable if the command is runnable as
-    printed — board number, owner and issue URL all resolved."""
+def test_read_board_state_names_the_sync_run_for_the_issue(sf, monkeypatch) -> None:
+    """The missing card's remedy is the sync, run for the issue, which gives an
+    open issue its card in every project with a board (DEC-072 point 4)."""
     _stub_board_reads(sf, monkeypatch)
     state = sf._read_board_state(_BOARD_CONFIG, issue=_BOARD_ISSUE, issue_number=42)
-    assert state.membership_remediation == (
-        "gh project item-add 7 --owner an-org --url https://github.com/an-org/r/issues/42"
+    assert state.membership_remediation == "`pkit pm sync-board 42` adds its card"
+
+
+def test_where_the_board_holds_the_state_the_remedy_says_who_sets_its_status(
+    sf, monkeypatch
+) -> None:
+    """Where the board holds the state, the sync adds the card only at a terminal
+    or with the project's switch on, and its Status is then set on the board,
+    since the card the sync adds carries none (DEC-072 point 4)."""
+    _stub_board_reads(sf, monkeypatch)
+    substrate_map = sf.axis_labels.SubstrateMap(axes={"state": {"board": True}})
+    state = sf._read_board_state(
+        _BOARD_CONFIG, issue=_BOARD_ISSUE, issue_number=42, substrate_map=substrate_map
     )
+    assert state.membership_remediation == (
+        "`pkit pm sync-board 42` adds its card, only in a run at a terminal or with the "
+        "project's switch `sync_board.adds_with_no_terminal` on, and its Status is then set "
+        "on the board, since the card the sync adds carries none"
+    )
+
+
+@pytest.mark.parametrize("owner", ["an-org", "a-person"])
+def test_read_board_state_without_a_default_owner_reads_the_issues_owners_board(
+    sf, monkeypatch, owner
+) -> None:
+    """A single-owner adopter omits `gh.default_owner` (the README, the `gh:`
+    block): the board is then the repository's owner's, a person's or an
+    organisation's, which the issue's url names."""
+    owners: list = []
+    _stub_board_reads(sf, monkeypatch, owners=owners)
+    config = {key: value for key, value in _BOARD_CONFIG.items() if key != "gh"}
+    issue = {"id": "I_issue42", "url": f"https://github.com/{owner}/r/issues/42"}
+
+    state = sf._read_board_state(config, issue=issue, issue_number=42)
+
+    assert state.error is None
+    assert owners == [owner, owner]
 
 
 def test_read_board_state_surfaces_a_read_failure_verbatim(sf, monkeypatch) -> None:
@@ -1084,6 +1128,16 @@ def _stage_capability_root(tmp_path: Path, *, has_board: bool) -> Path:
     config_lines = ["schema_version: 1\ndefault_branch: main\nworkstreams: [cli]\n"]
     if has_board:
         config_lines.append("has_projects_v2_board: true\nprojects_v2_board_id: 7\n")
+        # The board carries an axis only where the map binds it there (DEC-062
+        # point 1): priority and workstream on the board, type on the kit's labels.
+        # A test that writes its own map replaces this one.
+        (root / "project" / "substrate-map.yaml").write_text(
+            "schema_version: 1\naxes:\n"
+            "  type:\n    kit-label: true\n"
+            "  priority:\n    board: true\n"
+            "  workstream:\n    board: true\n",
+            encoding="utf-8",
+        )
     (root / "project" / "config.yaml").write_text("".join(config_lines), encoding="utf-8")
     # Empty members ⇒ open mode (membership passes for any resolved identity).
     (root / "project" / "members.yaml").write_text("members: []\n", encoding="utf-8")
@@ -1101,6 +1155,8 @@ def _run_main(
     board_state=None,
     board_write_ok: bool = True,
     others: Mapping[int, dict | None] | None = None,
+    key: str = "off",
+    record_reads: bool = True,
 ) -> dict:
     """Drive `sf.main()` with the gh seams stubbed; return rc + captured writes.
 
@@ -1110,10 +1166,16 @@ def _run_main(
     writing (the exit-3 path). `issue` answers every issue read but those
     `others` answers by number — a `--parent`'s record read, made through the
     containment seam (`containment.read_issue_record`); an `others` answer of
-    None is a read that fails, and one carrying `not_an_issue` names a pull
-    request.
+    None is a read that fails, and one carrying `not_issue` names a pull
+    request. `record_reads=False` leaves the seam's record read to the test's own
+    stand-in for gh. `key` is what the key of the checks of waits says, off
+    unless a test says otherwise (DEC-085 point 11).
     """
     captured: dict = {"labels": [], "titles": [], "bodies": [], "board": []}
+
+    monkeypatch.setattr(
+        sf.waits_key, "read", lambda *_a, **_k: sf.waits_key.Key(key, f"`waits_checks` is {key}")
+    )
 
     monkeypatch.setattr(sf, "gh_get_issue", lambda n, *a, **k: (others or {}).get(n, issue))
 
@@ -1122,14 +1184,15 @@ def _run_main(
         if answer is None:
             said = sf.containment.Said("HTTP 502: Bad Gateway", sf.containment.SPEAKER_GH)
             return sf.containment.UnreadIssue("gh exited 1", said)
-        if answer.get("not_an_issue"):
+        if answer.get("not_issue"):
             return sf.containment.UnreadIssue(
-                f"#{issue_number} is a pull request", not_an_issue=True
+                f"#{issue_number} is a pull request", not_issue=True
             )
         record = {"title": answer.get("title", ""), "labels": answer.get("labels", [])}
         return sf.containment.IssueRecord(issue=record, parent=None)
 
-    monkeypatch.setattr(sf.containment, "read_issue_record", fake_record_read)
+    if record_reads:
+        monkeypatch.setattr(sf.containment, "read_issue_record", fake_record_read)
     if board_state is not None:
         monkeypatch.setattr(sf, "_read_board_state", lambda config, **k: board_state)
 
@@ -1198,11 +1261,79 @@ def test_main_board_axis_writes_the_board_single_select(sf, tmp_path, monkeypatc
     assert "[refused]" not in out
 
 
+# --- #1933: the workstreams file is the allowed set --------------------------
+# DEC-018 makes `project/workstreams.yaml` authoritative: set-field takes a
+# workstream the file holds as active, whatever the legacy config key holds.
+
+_WORKSTREAMS_FILE = (
+    "schema_version: 1\n"
+    "workstreams:\n"
+    "  cli:\n"
+    "    name: cli\n"
+    "    status: active\n"
+    "  docs:\n"
+    "    name: docs\n"
+    "    status: active\n"
+    "  old:\n"
+    "    name: old\n"
+    "    status: deprecated\n"
+)
+
+
+def _stage_with_workstreams_file(tmp_path: Path) -> Path:
+    """A label tree whose workstreams live in the file, its legacy key holding only `cli`."""
+    root = _stage_capability_root(tmp_path, has_board=False)
+    (root / "project" / "workstreams.yaml").write_text(_WORKSTREAMS_FILE, encoding="utf-8")
+    return root
+
+
+@pytest.mark.parametrize(
+    ("workstream", "says"),
+    [
+        ("no-such-workstream", "'no-such-workstream' is not in project/workstreams.yaml"),
+        ("old", "'old' is deprecated in project/workstreams.yaml"),
+    ],
+)
+def test_main_refuses_a_workstream_the_file_does_not_hold_as_active(
+    sf, tmp_path, monkeypatch, capsys, workstream, says
+) -> None:
+    root = _stage_with_workstreams_file(tmp_path)
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=root,
+        argv=["42", "--workstream", workstream],
+        issue=_TASK_ISSUE,
+    )
+    out = capsys.readouterr().out
+    assert captured["rc"] == 1
+    assert captured["labels"] == []
+    assert says in out
+    assert "Its active workstreams: cli, docs." in out
+
+
+def test_main_takes_a_workstream_the_file_holds_beyond_the_legacy_key(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """`docs` is in the file alone, as after `add-workstream`: the legacy `[cli]` no
+    longer refuses it."""
+    root = _stage_with_workstreams_file(tmp_path)
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=root,
+        argv=["42", "--workstream", "docs"],
+        issue=_TASK_ISSUE,
+    )
+    assert captured["rc"] == 0
+    assert captured["labels"] == [(["workstream:docs"], [])]
+
+
 def test_main_missing_card_refuses_nonzero_and_writes_nothing(
     sf, tmp_path, monkeypatch, capsys
 ) -> None:
-    """The membership race: no card on the board ⇒ refusal with the `item-add`
-    remediation, non-zero exit, and NO write of any kind. Never a silent no-op."""
+    """The membership race: no card on the board ⇒ refusal naming the sync run
+    for the issue, non-zero exit, and NO write of any kind. Never a silent no-op."""
     root = _stage_capability_root(tmp_path, has_board=True)
     captured = _run_main(
         sf,
@@ -1218,7 +1349,7 @@ def test_main_missing_card_refuses_nonzero_and_writes_nothing(
     assert captured["board"] == [] and captured["labels"] == []
     assert "[refused] priority:" in out
     assert "[ok] priority:" not in out
-    assert "gh project item-add 7" in out
+    assert "`pkit pm sync-board 42` adds its card" in out
     assert "all fields already set" not in out
     assert "remain unset" in out
 
@@ -1422,6 +1553,79 @@ def test_main_mixed_axes_applies_label_refuses_unresolvable_board(
     assert "applied kind, title" in out
     assert "REFUSED priority" in out
     assert "all fields already set" not in out
+
+
+_UNANSWERED = (
+    "board #7 of an-org did not answer: HTTP 502: Bad Gateway (a credential the board "
+    "answers, or a later try)"
+)
+
+
+def test_main_board_that_did_not_answer_takes_the_broken_tools_code(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """A board that did not answer is no refusal for what it answered: nothing is
+    known of it, so the call takes the broken tool's code, and says so in the
+    seam's words ([pkit:ADR-096] point 4)."""
+    root = _stage_capability_root(tmp_path, has_board=True)
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=root,
+        argv=["42", "--priority", "High"],
+        issue=_TASK_ISSUE,
+        board_state=_board_state(sf, error=_UNANSWERED, item_id=None, fields=()),
+    )
+    out = capsys.readouterr().out
+
+    assert captured["rc"] == 3
+    assert captured["board"] == [] and captured["labels"] == []
+    assert "[error] priority: Projects-v2 board #7 did not answer" in out
+    assert _UNANSWERED in out
+    assert "[refused]" not in out
+    assert "remain unset" in out
+
+
+def test_main_mixed_axes_where_the_board_did_not_answer_is_no_refusal(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """The label half is written, and the board did not answer for the other: the
+    call takes the broken tool's code, never a refusal's once it wrote an axis,
+    and names what it wrote and what the board did not answer for. A run again
+    sets the same label, which makes nothing a second time."""
+    root = _stage_capability_root(tmp_path, has_board=True)
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=root,
+        argv=["42", "--kind", "bug", "--priority", "High"],
+        issue=_TASK_ISSUE,
+        board_state=_board_state(sf, error=_UNANSWERED, item_id=None, fields=()),
+    )
+    out = capsys.readouterr().out
+
+    assert captured["rc"] == 3
+    assert captured["labels"] == [(["type:bug"], [])]
+    assert "[partial]" in out
+    assert "applied kind, title" in out
+    assert "the board did not answer for priority" in out
+    assert "REFUSED" not in out
+
+
+def test_main_dry_run_where_the_board_did_not_answer_takes_the_same_code(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    root = _stage_capability_root(tmp_path, has_board=True)
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=root,
+        argv=["42", "--kind", "bug", "--priority", "High", "--dry-run"],
+        issue=_TASK_ISSUE,
+        board_state=_board_state(sf, error=_UNANSWERED, item_id=None, fields=()),
+    )
+    assert captured["rc"] == 3
+    assert captured["labels"] == [] and captured["board"] == []
 
 
 def test_main_mixed_axes_both_substrates_applied_is_a_clean_success(
@@ -1793,7 +1997,7 @@ def test_main_parent_naming_a_pull_request_is_refused(sf, tmp_path, monkeypatch,
     """A pull request is no parent: the whole call is refused, exit 1, nothing
     written, and the message says what the number names."""
     captured, native = _run_typed_parent(
-        sf, monkeypatch, tmp_path, "task", None, parent={"not_an_issue": True}
+        sf, monkeypatch, tmp_path, "task", None, parent={"not_issue": True}
     )
     out = capsys.readouterr().out
 
@@ -2186,3 +2390,141 @@ def test_main_parent_naming_the_issue_itself_is_refused(sf, tmp_path, monkeypatc
     assert captured["rc"] == 1
     assert native.calls == [] and captured["bodies"] == []
     assert "cannot be its own parent" in capsys.readouterr().out
+
+
+def test_main_parent_of_a_watch_issue_is_refused(sf, tmp_path, monkeypatch, capsys) -> None:
+    """A watch issue, whose `## Deferred builds` section states a build's start,
+    has no parent (DEC-087 point 2)."""
+    native = _NativeTracker()
+    body = "## What\nx\n\n## Deferred builds\n\nWatches: once the reads repeat\n"
+    captured = _run_parent(sf, monkeypatch, tmp_path, native=native, body=body)
+
+    assert captured["rc"] == 1
+    assert native.posts == [] and captured["bodies"] == []
+    assert "#42 is a watch issue" in capsys.readouterr().out
+
+
+# --- a move out from under an integration branch's owner (DEC-085 point 8) -----------
+# Until the branch merges, or its owner closes as not planned, `--parent` does not
+# move an issue that names the branch out from under its owner, once the project
+# turns the checks of waits on. The owner itself moves freely.
+
+_BIG = "Integration: integration/big\n"
+
+
+def _run_branch_move(sf, monkeypatch, tmp_path, number: int, parent: int, *, key: str):
+    """`set-field <number> --parent <parent> --dry-run` over GitHub as the waits seam
+    reads it: Feature #40 owns `integration/big`, with Task #41, Feature #42 and
+    EPIC #45 under it, the EPIC's first line naming #40 though its type sits only
+    under a milestone, so its `--parent` writes a milestone line; Feature #5 and
+    EPIC #2 lie outside it. Returns (the captured run, the World)."""
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[EPIC] An epic", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(2, title="[EPIC] Another epic", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(5, title="[Feature] Outside", body="EPIC: #1\n", parent=1),
+        Issue(40, title="[Feature] Big", body=f"{_BIG}EPIC: #1\n", parent=1),
+        Issue(41, title="[Task] do a thing", body=f"{_BIG}Feature: #40\n\n## What\nx\n", parent=40),
+        Issue(42, title="[Feature] Part", body=f"{_BIG}Feature: #40\n", parent=40),
+        Issue(45, title="[EPIC] Inner", body=f"{_BIG}Feature: #40\n", parent=40),
+    )
+    monkeypatch.setattr(sf.containment, "_gh_call", world)
+    # The native parent a move reads is the native-link tests' own; here it is none.
+    monkeypatch.setattr(
+        sf.containment, "read_link_state", lambda *_a, **_k: SimpleNamespace(parent=None)
+    )
+    monkeypatch.setattr(sf.wait_gates.waits, "_gh_call", world)
+    monkeypatch.setattr(sf.wait_gates.waits, "_default_branch", lambda config: "main")
+    sf.wait_gates.waits.forget_service_answers()
+    record = world.issues[number]
+    issue = {**_TASK_ISSUE, "title": record.title, "body": record.body}
+    # Every record read, the parent's held to the containment graph among them,
+    # is the World's.
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=_stage_with_shipped_types(tmp_path),
+        argv=[str(number), "--parent", str(parent), "--dry-run"],
+        issue=issue,
+        key=key,
+        record_reads=False,
+    )
+    return captured, world
+
+
+def test_with_the_key_on_a_move_out_from_under_the_owner_is_refused(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="on")
+    out = capsys.readouterr().out
+    assert captured["rc"] == 1 and captured["bodies"] == []
+    assert (
+        "[refused] cannot set --parent: moving #41 under #5 takes it out from under #40, the "
+        "owner of `integration/big`, while `integration/big` has not merged"
+    ) in out
+
+
+def test_with_the_key_on_a_move_under_a_milestone_is_refused(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """A milestone line in place of one that named the owner takes the issue out from
+    under it, as a move under an issue outside it does."""
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 45, 3, key="on")
+    out = capsys.readouterr().out
+    assert captured["rc"] == 1 and captured["bodies"] == []
+    assert (
+        "[refused] cannot set --parent: the move puts #45 under no issue, a milestone or no "
+        "parent line, which takes it out from under #40, the owner of `integration/big`"
+    ) in out
+
+
+def test_re_setting_the_same_parent_reads_nothing_of_the_branch(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """A parent that stays moves nothing, so a read of the branch that would fail
+    refuses no such `--parent`."""
+    monkeypatch.setattr(
+        sf.wait_gates.waits.Reader, "branch_merged", lambda self, slug: "the merges are unread"
+    )
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 40, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_a_move_under_the_owner_is_not_refused(sf, tmp_path, monkeypatch, capsys) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 42, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_the_owner_moves_freely(sf, tmp_path, monkeypatch, capsys) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 40, 2, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_once_the_branch_has_merged_the_move_is_not_refused(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(sf.wait_gates.waits.Reader, "branch_merged", lambda self, slug: True)
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="on")
+    assert captured["rc"] == 0
+    assert "[refused]" not in capsys.readouterr().out
+
+
+def test_with_the_key_unread_the_move_is_warned_of_and_goes_on(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    captured, _ = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="unread")
+    out = capsys.readouterr().out
+    assert captured["rc"] == 0
+    assert "  [warn] parent: moving #41 under #5 takes it out from under #40" in out
+    assert "the checks, once on, refuse it" in out
+
+
+def test_with_the_key_off_nothing_of_the_branch_is_read(sf, tmp_path, monkeypatch, capsys) -> None:
+    captured, world = _run_branch_move(sf, monkeypatch, tmp_path, 41, 5, key="off")
+    assert captured["rc"] == 0
+    assert world.calls_to("pr") == 0
+    assert "integration/big" not in capsys.readouterr().out

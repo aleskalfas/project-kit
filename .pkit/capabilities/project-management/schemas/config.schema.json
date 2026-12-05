@@ -12,7 +12,8 @@
   "properties": {
     "schema_version": {
       "type": "integer",
-      "const": 1
+      "const": 2,
+      "description": "Version 2 since `has_projects_v2_board` came to say only that a board exists (project-management:DEC-062 point 6). A configuration at version 1 is one the capability's migration has not yet carried over: it keeps priority and workstream on the board through the substrate map where the flag is set, and writes version 2."
     },
     "source": {
       "$ref": "refs.schema.json#/$defs/source"
@@ -31,7 +32,7 @@
     "default_branch": {
       "type": "string",
       "minLength": 1,
-      "description": "DEPRECATED — retired into the backbone's `repository.default-branch` (COR-054), which declares the default branch once for every reader; the 0.55.0 upgrade migration carries a value other than `main` over and removes this key. Until then, a value that differs from the backbone's names the branch pm cuts work from and targets pull requests at (DEC-013) only while the backbone declares none, with a warning; a declared value always wins.",
+      "description": "DEPRECATED — retired into the backbone's `repository.default-branch` (COR-054), which declares the default branch once for every reader; the capability's upgrade migration carries a value other than `main` over and removes this key. Until then, a value that differs from the backbone's names the branch pm cuts work from and targets pull requests at (DEC-013) only while the backbone declares none, with a warning; a declared value always wins.",
       "pattern": "^[^\\n\\r]+$"
     },
     "workstreams": {
@@ -76,7 +77,7 @@
     },
     "has_projects_v2_board": {
       "type": "boolean",
-      "description": "True when classification axes live as Projects v2 board fields; false (or absent) selects label-fallback mode per DEC-012, where bootstrap creates `priority:*` / `workstream:*` / `state:*` labels instead. Set `projects_v2_board_id` alongside a true value."
+      "description": "True when the project has a Projects v2 board: it names which board (with `projects_v2_board_id`) and that every issue belongs on it (DEC-019). It carries no axis: an axis lives on the board only where `project/substrate-map.yaml` binds it there with `board: true` (project-management:DEC-062 point 1). Set `projects_v2_board_id` alongside a true value."
     },
     "projects_v2_board_id": {
       "type": "integer",
@@ -93,6 +94,32 @@
       "type": "integer",
       "minimum": 0,
       "description": "Lead time in days for pre-close triage of a time-bound container per DEC-016."
+    },
+    "waits_checks": {
+      "type": "boolean",
+      "description": "The key that turns on the checks that hold or refuse a Task by its waits (per project-management:DEC-085 point 11, contract ADR-109 point 10). `true` turns them on; `false`, or the key absent, leaves them off, and readiness is read from each Task's `## Dependencies` section as before. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, so no change turns off a check that judges it. Written by the install's question, with consent, or by a change a person authorises; an upgrade never writes it."
+    },
+    "clash_checks": {
+      "type": "boolean",
+      "description": "The key that turns off the checks of a clash between changes (per project-management:DEC-090 point 11): the line of open pull requests, the test of a change on its base and the changes ahead of it before its review and before its merge, the holds and the stop on a third clash. `false` turns them off, and the commands behave as before; `true`, or the key absent, leaves them on. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
+    },
+    "pull_request_checks": {
+      "type": "boolean",
+      "description": "Whether the project runs checks on its pull requests (per project-management:DEC-093 points 2 and 3). `false` declares that it runs none: the landing command then confirms it, from the head's own files, the checks the base requires and one read of the head's checks, none of which waits, and goes on without waiting for checks where all three hold; where one fails, it warns, names which, and waits as without the key. `true`, or the key absent, leaves the landing command waiting for checks. It counts as the default branch holds it, read from git objects at the commit the backbone resolves that branch to, never from the working tree, as `waits_checks` counts."
+    },
+    "idle_change_days": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The days of no work after which a change in the line of the checks of clashes counts as idle (per project-management:DEC-092 point 1): no commit on its head, no review or verdict given on it and no mark as ready for review. An idle change that holds the change a test before review or before merge tests goes back to draft, with a comment saying how to come back. The same days make a pull request idle for the gate on new work (per project-management:DEC-094 point 3): `start-work` and `next-task` refuse while the account that runs them has an idle pull request of its own, unless a bypass passes it over. `0` turns both off; absent, 7. It counts as the default branch holds it, as `clash_checks` counts. Where `clash_checks` is `false`, no change goes back to draft, and the gate still counts, with no line to hold a pull request."
+    },
+    "example_paths": {
+      "type": "array",
+      "description": "The paths that hold tests or examples (per project-management:DEC-085 point 9): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A line a change adds to a file one matches cites no record, so a made-up record id there holds no merge in the check of what a change rests on. It counts as the default branch holds it, read from git objects, so no change widens it to let itself pass. Absent, the install's default, or empty: no path is left out. In a Markdown file, a line inside a fenced code block and the text of a code span cite nothing wherever the file lies.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      }
     },
     "audit": {
       "type": "object",
@@ -141,6 +168,44 @@
         }
       }
     },
+    "landing_checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The checks at the landing that land-work runs (DEC-089 point 3).",
+      "properties": {
+        "bounds": {
+          "type": "object",
+          "description": "A check's id → a longer bound for its command, in seconds, which land-work passes with each run of that check. The backbone's means runs the check under the longer of this and the bound its entry declares, so a shorter one is not applied. A check that runs further commands inside it, as the floor of checks runs each bundle, may need one as the project installs a language or lengthens a bundle's bound.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 7200
+          }
+        }
+      }
+    },
+    "fixers": {
+      "type": "object",
+      "description": "The grant list (DEC-056 point 2): each fixer the person was asked about, keyed by its agent, with the types the person granted it and the types the person refused it. Empty or absent by default, so a project that never answered starts no fixer. The question, `pkit pm ask-fixers`, records each answer here, and `pkit pm grant-fixer` and `pkit pm revoke-fixer` change it. A type appears under at most one of the two lists of an agent. A grant counts once its change is on the default branch.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "granted": {
+            "$ref": "#/$defs/fixer_types",
+            "description": "The types this agent may fix on its own: the person answered yes, or ran the grant command."
+          },
+          "refused": {
+            "$ref": "#/$defs/fixer_types",
+            "description": "The types the person refused this agent, by answering no or by revoking a grant. Nothing asks about them again."
+          }
+        }
+      }
+    },
     "milestone_categories": {
       "type": "object",
       "additionalProperties": {
@@ -180,7 +245,7 @@
           "properties": {
             "not_code": {
               "type": "array",
-              "description": "Paths that never count as code (#1178): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A changed path one matches satisfies no floor, so it never draws a `touches-code` reviewer; every other path is read as before. The list replaces the default rather than adding to it. Absent: `.changes/**`, the changesets a surface-changing pull request carries. An empty list excludes nothing.",
+              "description": "Paths that never count as code (#1178): gitignore-style patterns, relative to the repository root, the matching `code_path_to_doc_mapping` uses. A changed path one matches satisfies no `touches-code` floor, so it never draws a `touches-code` reviewer; every other path is read as before. It narrows no other floor. The list replaces the default rather than adding to it. Absent: `.changes/**`, the changesets a surface-changing pull request carries. An empty list excludes nothing.",
               "items": {
                 "type": "string",
                 "minLength": 1,
@@ -198,6 +263,15 @@
               "type": "string",
               "enum": ["low", "medium", "high", "xhigh", "max"],
               "description": "Effort level every locally-registered reviewer reasons at (issue #1046): one uniform value, passed to the harness as `--effort`. Overridden by `PKIT_REVIEW_AGENT_EFFORT` and by `review-pr --effort`. Absent: the harness default applies."
+            },
+            "start_after_checks": {
+              "type": "array",
+              "description": "The checks that start the review, such as every check but the project's test suite, by the names the host reports them under (#2638). `land-work` starts the reviewers once each has passed and no check has failed, waits for the rest once the review has ended, and merges only with every check passed. A run with `--yes` or `--no-wait` starts them only once every check has passed. A check that was skipped did not pass, and neither did a name no check bears. Absent or empty: the reviewers start once every check has passed.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
             },
             "remote_registered": {
               "type": "array",
@@ -270,6 +344,17 @@
               }
             }
           }
+        }
+      }
+    },
+    "sync_board": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The board sync's settings (DEC-072). Absent means every setting off.",
+      "properties": {
+        "adds_with_no_terminal": {
+          "type": "boolean",
+          "description": "The switch that lets a run of `pkit pm sync-board` with no terminal add the missing cards where the board holds the state (DEC-072 point 3). Off by default, and off unless it is `true`. Turning it on consents to the board's own automation setting a Status on each card such a run adds, which every command then reads as the issue's position, named only in that run's output, for every session that runs the sync in the project. It counts from the working tree the run starts from and from the shared remote's copy of the default branch together, never a local branch, so it is off in a project with no remote. Only a change the person authorises turns it on: each command of this capability that merges into the default branch holds such a change until the person authorises that merge themselves, at a terminal."
         }
       }
     },
@@ -366,6 +451,15 @@
           "description": "One-line prose stating what this category means in this project.",
           "pattern": "^[^\\n\\r]*$"
         }
+      }
+    },
+    "fixer_types": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Artefact types (COR-056 point 1), as the fixers point names them: `<component>:<name>`, `backbone:<name>`, or a project's bare type.",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:(?:[a-z]|[a-z][a-z0-9-]*[a-z0-9]):)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
       }
     }
   }

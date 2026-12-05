@@ -4,12 +4,13 @@ Over the artefacts `friction_discovery` finds in the declared places, and the
 settings that declare them, this pass reports:
 
 - **a capability place the walk does not follow** — one discovery could not
-  read in the package schema's shape `{path, location?}` (plain text, no
-  `path`, a location `docs.locations` does not declare, or declares in
-  another shape with nothing recorded), or one that leaves the repository,
-  through a link included; reported whenever it is declared, dormant or not,
-  because a place nothing is found under must never look like a place with
-  nothing in it (COR-050 point 7);
+  read in the package schema's shape
+  `{path, location?, type?, revisits?, derived-links?, description?}`
+  (plain text, no `path`, a location `docs.locations` does not declare, or
+  declares in another shape with nothing recorded), or one that leaves the
+  repository, through a link included; reported whenever it is declared,
+  dormant or not, because a place nothing is found under must never look like
+  a place with nothing in it (COR-050 point 7);
 - **a place matching a synced copy** — a declared place, the project's or a
   capability's, whose path or glob matches a file the methodology's sync
   writes into the repository, as the tree's ownership predicate judges it
@@ -21,13 +22,14 @@ settings that declare them, this pass reports:
   whenever it is declared, for the same reason: a surface nothing is measured
   against must never look like a covered one;
 - **a capability held folder not held** — a `friction.held` entry discovery
-  could not read in its shape (no `location`, a glob or a path leaving its
+  could not read in its shape (no `location`, a `**` or a path leaving its
   location, or any shape a place could not have), or one that leaves the
   repository, through a link included; it holds nothing, so the places
   matching its documents read them as artefacts. Reported whenever declared,
   dormant or not. A held folder overstepping its bounds — equal to or
-  enclosing a root or another declaration's place, sharing files with its own
-  place, another held folder or a rule-set folder — is the packages pass's
+  enclosing a root or any declaration's place, sharing files with another
+  component's held folder or a rule-set folder, or nested with another of its
+  own held folders — is the packages pass's
   finding, at the declaration (`package_validate`);
 - **a held document whose front matter does not parse** — a friction block
   in it could not be looked for, so a YAML typo never hides one; and **a
@@ -60,6 +62,14 @@ settings that declare them, this pass reports:
 - **a deferral repeated** — a `deferred[]` entry for an anchor an earlier
   entry already defers, by kind and value: the list holds one entry per
   anchor (COR-050 point 4), so one anchor never carries two reasons;
+- **a dangling or repeated revisit, and a link's field that lists no anchor**
+  (`_link_findings`) — read with the links the artefact's places declare
+  (`Discovery.links`): a `revisited[]` entry naming no target of them, a
+  second entry for one target, a link's field that is no list of texts, and a
+  value no anchor of the artefact has in a field that lists a link's targets
+  (COR-050 point 16). Entries
+  on an artefact whose places declare no link are a **report**, never an
+  error: the component that declared it may be uninstalled;
 - **an anchor kind nothing resolves** — a kind outside the backbone's three
   that no installed capability registers, or whose registration is refused
   (two registrants, a command without the query contract or naming no leaf),
@@ -68,9 +78,62 @@ settings that declare them, this pass reports:
   the container schema admits any kind a word names, as the container admits
   a role block with no active provider, and a refused registration fails once,
   at the registration, in the packages pass. This pass runs no resolver;
-- **a cycle between artefacts** through `anchors.artefact`, with the cycle's
-  path — a cycle has no order in which its members could be revalidated
-  (COR-050 point 5).
+- **a cycle between artefacts**, with the cycle's path — a cycle has no
+  order in which its members could be revalidated (COR-050 point 5). It is
+  found along the one edge set truth-chain order reads too
+  (`friction_check.upstream_artefacts`): artefact anchors, an anchor on a
+  document's section or its lead counting as one on the document, and record
+  anchors, whole or on a point, on a record whose file is an artefact. A path
+  anchor and an anchor of a registered kind name files, so neither is
+  followed. So an anchor on a part of its own artefact is a cycle, as is a
+  record's anchor on itself or on one of its own points, said so;
+- **a dead or ambiguous anchor on a record's point** (`_PointAnchors`), an
+  error: its record does not resolve, holds no point with the id, writes its
+  points as a list, or holds two with the id (COR-050 points 7 and 12) — and
+  **an anchor on a retired point**, a warning naming the point's successors,
+  until it is re-pointed. Each record is read from the working tree through
+  `record_points`, the one reading of a record's points (ADR-057 point 2);
+- **a dead, ambiguous or refused anchor on a document's section or its lead**
+  (`_part_anchor_findings`), an error whatever made it so, its artefact gone
+  included: no artefact by its name, no heading with its slug — a renamed
+  heading's anchor among them — two headings with it, or a part COR-050
+  point 2 refuses, a section or the lead of a collection file, a collection
+  entry or a record, naming the anchor to use (COR-050 points 2, 7 and 12).
+  Read from the working tree's discovery through `artefact_parts`, the one
+  reading of an artefact anchor's part;
+- **a mark that fails** (`_mark_findings`; COR-067 point 1, ADR-112 point 1),
+  an error, once for each reason the one judgement of a mark gives
+  (`friction_marks`): an anchor the artefact does not hold, or one on a
+  record; a point the artefact does not anchor, nor its record whole; an
+  artefact that is a record; and the mark's shape, which the container
+  schema fails too. A mark that fails marks nothing, whatever its record's
+  status, and the artefact's other marks stand. **A mark of a point its
+  record does not hold as a live point**, and **a mark of the whole of a
+  record whose points have headings**, are warnings (COR-067 point 2), its
+  record read from the working tree through `record_points`, as an anchor on
+  a point is;
+- **the answer files** (`_answer_file_findings`; COR-062 point 10), read from
+  the working tree through `answer_files`, the one reader of them: an answer file
+  that cannot be read, or that departs from the answer files' schema, which its
+  location binds it to — no `answers`, an entry naming no artefact, an unknown
+  key (ADR-056 point 2); a second entry for one artefact in one file; a second
+  deferral of one anchor, or a second revisit entry for one target, within one
+  answer; and two answers on one artefact that each name the other's file, which
+  have read neither (COR-062 point 4). Each an error. An answer on what is gone —
+  a location that, followed through the renames of its file, holds no artefact,
+  a deferral of an anchor its artefact no longer declares, a revisit entry for a
+  target no link of it takes — answers nothing and is reported, never failed: a
+  landed answer file is never rewritten, so no change could mend it, and a prune
+  removes it (COR-062 points 5 and 10). Checked whenever an answer file exists,
+  dormant or not;
+- **an answer left in an artefact's own block** (`_block_answer_findings`; COR-062
+  points 10 and 11) — a `revalidated` block or a `revisited` list, whatever it
+  holds, which no check reads at the head, only in history. An error naming the
+  move, the backbone migration that takes it out into a new answer file. Where no
+  answer file exists, the project's answers have not moved: one error says so and
+  names the move, never one per artefact. In a file the project receives by sync,
+  a report, never an error: the project cannot mend it there, and its source moves
+  it (point 9).
 
 These fail validation in either mode, because the project can fix them. A
 rule-set file is claimed before the container rule (ADR-056 point 2): its
@@ -87,8 +150,9 @@ matches a synced copy, which only the walk can tell. This pass never walks a
 place that leaves the repository, nor a synced copy a declared place matches.
 Without the tree's ownership module no match can be told a synced copy; that
 is a report, not an error. What it does not do either: compute friction, resolve
-path anchors against git, run a registered kind's resolver, or report dead
-anchors — those are the two checks' findings (COR-050 points 6 and 7). What the
+path anchors against git, run a registered kind's resolver, or report a dead
+path, whole-record or whole-artefact anchor — those are the two checks' findings
+(COR-050 points 6 and 7). What the
 container validator reports rather than judges — a role block whose role has no
 active provider, a point block the active provider's point does not match — is
 carried through as reports (never errors) so `pkit validate` can show them.
@@ -103,16 +167,27 @@ it cannot parse or that carries a friction block.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import Any, cast
 
+from project_kit import answer_files, connections, validators
 from project_kit import backbone_schemas as bs
-from project_kit import connections, validators
+from project_kit.artefact_parts import PartState, anchored_part
+from project_kit.friction_check import (
+    Upstream,
+    point_problem,
+    record_file,
+    record_naming,
+    upstream_artefacts,
+)
 from project_kit.friction_discovery import (
     CORE_ANCHOR_KINDS,
     FRICTION_KEY,
+    MARKS_KEY,
+    REVISITED_KEY,
     SKIP_OUTSIDE,
     UNANCHORED_BECAUSE_KEY,
     Anchor,
@@ -120,18 +195,40 @@ from project_kit.friction_discovery import (
     Discovery,
     FrictionSettings,
     ResolverCommand,
+    RevisitLink,
     SettingsPath,
     UnreadableFile,
-    discover_artefacts,
+    field_values,
     is_inside_repository,
-    read_friction_settings,
+    link_targets,
+    links_said,
     registered_anchor_kinds,
+    shared_discovery,
     synced_copy_test,
     unresolved_kind_reason,
 )
+from project_kit.friction_marks import judge_marks
 from project_kit.lifecycle_ownership import OWNERSHIP_MODULE
+from project_kit.record_points import (
+    AnchoredPoint,
+    PointState,
+    RecordPoints,
+    read_points_bytes,
+    split_anchor,
+    successors_phrase,
+)
+from project_kit.working_tree import WorkingTree
 
-Severity = bs.Severity
+
+class Severity(Enum):
+    """Whether a finding fails validation (`error`), asks for attention without failing
+    (`warning`, an anchor on a retired point), or is only reported (`report`) — COR-050
+    points 7 and 12. A container finding keeps the severity the container validator gives
+    it (`bs.Severity`), read by its value."""
+
+    ERROR = "error"
+    WARNING = "warning"
+    REPORT = "report"
 
 
 class FrictionFindingKind(Enum):
@@ -150,10 +247,36 @@ class FrictionFindingKind(Enum):
     MIXED_LINE_ENDINGS = "mixed-line-endings"  # a file written with more than one line break
     DANGLING_DEFERRAL = "dangling-deferral"
     DUPLICATE_DEFERRAL = "duplicate-deferral"  # an anchor an earlier entry already defers
+    DANGLING_REVISIT = "dangling-revisit"  # a revisit entry naming no target of a link
+    ORPHANED_REVISIT = "orphaned-revisit"  # a revisit entry where no place declares a link
+    DUPLICATE_REVISIT = "duplicate-revisit"  # a target an earlier revisit entry already names
+    MALFORMED_LINK_FIELD = "malformed-link-field"  # a link's field that is no list of texts
+    UNANCHORED_TARGET = "unanchored-target"  # a link's field listing a value no anchor has
     UNRESOLVED_KIND = "unresolved-kind"  # an anchor kind nothing installed resolves: a report
     CYCLE = "cycle"
+    DEAD_POINT_ANCHOR = "dead-point-anchor"  # an anchor on a record's point that names none
+    AMBIGUOUS_POINT_ANCHOR = "ambiguous-point-anchor"  # an id two live points of a record share
+    RETIRED_POINT_ANCHOR = "retired-point-anchor"  # an anchor on a point its record retires
+    DEAD_SECTION_ANCHOR = "dead-section-anchor"  # a section or lead anchor that names none
+    AMBIGUOUS_SECTION_ANCHOR = "ambiguous-section-anchor"  # a slug two headings share
+    REFUSED_SECTION_ANCHOR = (
+        "refused-section-anchor"  # a section or lead anchor COR-050 point 2 refuses
+    )
+    FAILING_MARK = "failing-mark"  # a mark in a case COR-067 point 1 fails: it marks nothing
+    MARK_NOT_LIVE = "mark-not-live"  # a mark of a point its record holds as no live point
+    WHOLE_RECORD_MARK = "whole-record-mark"  # a mark of the whole of a record with headed points
     CONTAINER_REPORT = "container-report"  # an orphaned role block, an inert point block
     SCHEMA_UNAVAILABLE = "schema-unavailable"  # the tree ships no readable container schema
+    # The answer files (COR-062 point 10).
+    UNREADABLE_ANSWER_FILE = "unreadable-answer-file"  # does not read as a YAML mapping
+    MALFORMED_ANSWER_FILE = "malformed-answer-file"  # departs from the answer files' schema
+    DUPLICATE_ANSWER_ENTRY = "duplicate-answer-entry"  # a second entry for one artefact
+    DUPLICATE_ANSWER_DEFERRAL = "duplicate-answer-deferral"  # one anchor deferred twice
+    DUPLICATE_ANSWER_REVISIT = "duplicate-answer-revisit"  # one target revisited twice
+    MUTUAL_READ = "mutual-read"  # two answers that each name the other's file
+    ANSWER_ON_WHAT_IS_GONE = "answer-on-what-is-gone"  # answers nothing: a report
+    ANSWER_IN_BLOCK = "answer-in-block"  # an answer left in an artefact's own block
+    ANSWERS_NOT_MOVED = "answers-not-moved"  # blocks hold answers, and no answer file exists
 
 
 @dataclass(frozen=True)
@@ -183,6 +306,10 @@ class FrictionValidation:
         return tuple(f for f in self.findings if f.severity is Severity.ERROR)
 
     @property
+    def warnings(self) -> tuple[FrictionFinding, ...]:
+        return tuple(f for f in self.findings if f.severity is Severity.WARNING)
+
+    @property
     def reports(self) -> tuple[FrictionFinding, ...]:
         return tuple(f for f in self.findings if f.severity is Severity.REPORT)
 
@@ -204,8 +331,8 @@ def validate_friction(target_root: Path) -> FrictionValidation:
     container, deferral, unresolved-kind and cycle findings run only when the
     pass is awake.
     """
-    settings = read_friction_settings(target_root)
-    discovery = discover_artefacts(target_root, settings)
+    discovery = shared_discovery(target_root)
+    settings = discovery.settings
     findings: list[FrictionFinding] = []
     findings.extend(_capability_place_findings(target_root, settings))
     findings.extend(_synced_place_findings(target_root, discovery))
@@ -216,6 +343,9 @@ def validate_friction(target_root: Path) -> FrictionValidation:
     if not discovery.is_dormant:
         findings.extend(_mixed_line_endings_findings(discovery))
         findings.extend(_artefact_findings(target_root, discovery))
+    files = answer_files.working_tree_files(target_root)
+    findings.extend(_block_answer_findings(discovery, files))
+    findings.extend(_answer_file_findings(target_root, discovery, files))
     return FrictionValidation(discovery=discovery, findings=tuple(findings))
 
 
@@ -246,8 +376,9 @@ def _capability_place_findings(
             kind=FrictionFindingKind.MALFORMED_PLACE,
             message=(
                 f"{place.reason}, so friction discovery walks nothing under it; a capability "
-                f"place is `{{path, location?}}`, its `location` naming a `docs.locations` "
-                f"entry written `{{path, root?}}` (COR-050 point 7)."
+                f"place is `{{path, location?, type?, revisits?, derived-links?, description?}}`, "
+                f"its `location` "
+                f"naming a `docs.locations` entry written `{{path, root?}}` (COR-050 point 7)."
             ),
         )
     for declared in settings.places:
@@ -378,7 +509,8 @@ def _capability_held_findings(discovery: Discovery) -> Iterable[FrictionFinding]
             message=(
                 f"{entry.reason}, so friction discovery holds nothing under it, and a place "
                 f"matching its documents reads them as artefacts; a held folder is "
-                f"`{{location, path}}`, `path` a folder within that location (COR-050 point 1)."
+                f"`{{location, path, description?}}`, `path` a folder, or a glob of folders at "
+                f"one depth, within that location (COR-050 point 1)."
             ),
         )
     for folder in discovery.held_folders:
@@ -493,6 +625,13 @@ def _artefact_findings(target_root: Path, discovery: Discovery) -> list[Friction
         findings.append(schema_finding)
     wiring = connections.container_wiring(target_root)
     registry = registered_anchor_kinds(target_root)  # read once for the pass
+    points = _PointAnchors(target_root)
+    named: dict[str, str | None] = {}
+
+    def record_named(path: str) -> str | None:
+        if path not in named:
+            named[path] = record_naming(target_root, path)
+        return named[path]
 
     for artefact in discovery.with_container:
         if schema is not None and artefact.rule_set is None:  # a rule's: the rule-set pass's
@@ -500,25 +639,35 @@ def _artefact_findings(target_root: Path, discovery: Discovery) -> list[Friction
         findings.extend(_unanchored_beside_anchors(artefact))
         findings.extend(_dangling_deferrals(artefact))
         findings.extend(_duplicate_deferrals(artefact))
+        findings.extend(_link_findings(artefact, discovery.links(artefact)))
         findings.extend(_unresolved_kinds(artefact, registry))
+        findings.extend(points.findings(artefact))
+        findings.extend(_part_anchor_findings(artefact, discovery, record_named))
+        findings.extend(_mark_findings(artefact, record_named, points))
 
-    findings.extend(_cycles(discovery))
+    findings.extend(_cycles(discovery, points.record_path))
     return findings
 
 
 def block_findings(
-    artefact: Artefact, schema: dict | None, target_root: Path
+    artefact: Artefact,
+    schema: dict | None,
+    target_root: Path,
+    links: Sequence[RevisitLink] = (),
 ) -> tuple[FrictionFinding, ...]:
     """What this pass finds in one artefact's own block: its shape, a reason for having
-    no anchors beside anchors, dangling and repeated deferrals, and anchor kinds nothing
-    resolves.
+    no anchors beside anchors, dangling and repeated deferrals, the revisit entries and
+    link fields of the `links` its places declare, and anchor kinds nothing resolves.
 
     The per-artefact judgments `validate_friction` applies — the container
     schema and the container's rule (skipped when `schema` is `None`, as the
     pass skips them without a readable schema), then `unanchored-because`
     beside anchors, then every deferral naming no anchor of the artefact, then
-    every deferral of an anchor an earlier entry defers, then every anchor kind
-    nothing installed resolves, which is a report. The
+    every deferral of an anchor an earlier entry defers, then the links
+    (`_link_findings`), then every anchor kind nothing installed resolves, which
+    is a report. `links` are the ones discovery gives the artefact
+    (`Discovery.links`): with none, its revisit entries are one report,
+    `orphaned-revisit`, never an error. The
     cycle check spans artefacts and is not here.
     The writing commands (`friction_write`) read what they would write back
     through this, so a writer never writes a block validation would refuse —
@@ -534,6 +683,7 @@ def block_findings(
     findings.extend(_unanchored_beside_anchors(artefact))
     findings.extend(_dangling_deferrals(artefact))
     findings.extend(_duplicate_deferrals(artefact))
+    findings.extend(_link_findings(artefact, links))
     findings.extend(_unresolved_kinds(artefact, registered_anchor_kinds(target_root)))
     return tuple(findings)
 
@@ -567,11 +717,11 @@ def _container_findings(
     active wiring; surface each finding."""
     report = bs.validate_container(artefact.carrier, schema, wiring=wiring)
     for finding in report.findings:
-        is_error = finding.severity is Severity.ERROR
+        is_error = finding.severity is bs.Severity.ERROR
         yield FrictionFinding(
             location=artefact.location,
             pointer=finding.location,
-            severity=finding.severity,
+            severity=Severity(finding.severity.value),
             kind=(
                 FrictionFindingKind.MALFORMED_BLOCK
                 if is_error
@@ -667,6 +817,115 @@ def _duplicate_deferrals(artefact: Artefact) -> Iterable[FrictionFinding]:
         )
 
 
+def _link_findings(artefact: Artefact, links: Sequence[RevisitLink]) -> Iterable[FrictionFinding]:
+    """What the links the artefact's places declare find in it (COR-050 points 12 and 16).
+
+    - **A link's field** that is no list of texts (`malformed-link-field`), once
+      per field, however many links name it, whichever way they read it. A field
+      that lists a link's targets is also failed for a value no anchor of the
+      artefact has (`unanchored-target`): a target the field names and the
+      anchors leave out would be skipped silently. A field that lists what stays
+      out is not: a value no anchor has keeps nothing out, so the check asks
+      more, never less.
+    - **A revisit entry** that names no target of a link (`dangling-revisit`),
+      and an entry for a target an earlier entry already names
+      (`duplicate-revisit`). Each pointer carries the entry's index as written
+      (`Revisit.index`).
+    - **Revisit entries on an artefact whose places declare no link**
+      (`orphaned-revisit`), once for the list: a report, never an error. The
+      component that declared the link may be uninstalled, and the project
+      cannot mend a component's declarations; the entries are kept, and judged
+      again once a place declares a link.
+    """
+    values = {value for written in artefact.anchors.values() for value in written}
+    for field in dict.fromkeys(f for link in links for f in link.fields):
+        named = next(link for link in links if field in link.fields)
+        listed = field_values(artefact, field)
+        pointer = f"/{_pointer_token(field)}"
+        lists_targets = any(link.targets == field for link in links)
+        if listed is None:
+            role = (
+                "the targets of a link that revisits them"
+                if lists_targets
+                else "the anchors that stay out of a link that revisits every other one"
+            )
+            yield FrictionFinding(
+                location=artefact.location,
+                pointer=pointer,
+                severity=Severity.ERROR,
+                kind=FrictionFindingKind.MALFORMED_LINK_FIELD,
+                message=(
+                    f"`{field}` lists {role} (declared at {named.file}:{named.pointer}), and "
+                    f"is no list of anchor values; write each anchor as its value (COR-050 "
+                    f"point 16)."
+                ),
+            )
+            continue
+        if not lists_targets:
+            continue
+        for value in listed:
+            if value in values:
+                continue
+            yield FrictionFinding(
+                location=artefact.location,
+                pointer=pointer,
+                severity=Severity.ERROR,
+                kind=FrictionFindingKind.UNANCHORED_TARGET,
+                message=(
+                    f"`{field}` lists {value!r}, which no anchor of the artefact has, so a "
+                    f"change to its trigger fields could not revisit it: add the anchor, or "
+                    f"remove the value (COR-050 point 16)."
+                ),
+            )
+    if not links:
+        if artefact.revisits:
+            count = len(artefact.revisits)
+            yield FrictionFinding(
+                location=artefact.location,
+                pointer=f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/{REVISITED_KEY}",
+                severity=Severity.REPORT,
+                kind=FrictionFindingKind.ORPHANED_REVISIT,
+                message=(
+                    f"`{REVISITED_KEY}` holds {count} entr{'y' if count == 1 else 'ies'}, and no "
+                    f"place holding the artefact declares a link that revisits its targets: "
+                    f"kept, and judged again once a place declares one (COR-050 point 16)."
+                ),
+            )
+        return
+    targets = {anchor for link in links for anchor in link_targets(artefact, link)}
+    first: dict[Anchor, int] = {}
+    for entry in artefact.revisits:
+        anchor = entry.anchor
+        pointer = f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/{REVISITED_KEY}/{entry.index}/anchor"
+        earlier = first.setdefault(anchor, entry.index)
+        if earlier != entry.index:
+            yield FrictionFinding(
+                location=artefact.location,
+                pointer=pointer,
+                severity=Severity.ERROR,
+                kind=FrictionFindingKind.DUPLICATE_REVISIT,
+                message=(
+                    f"{anchor.kind} anchor {anchor.value!r} is revisited again: entry {earlier} "
+                    f"names it already, and the list holds one entry per target — keep one "
+                    f"(COR-050 point 16)."
+                ),
+            )
+            continue
+        if anchor in targets:
+            continue
+        why = f"the artefact's links take {links_said(links)}, and none takes it"
+        yield FrictionFinding(
+            location=artefact.location,
+            pointer=pointer,
+            severity=Severity.ERROR,
+            kind=FrictionFindingKind.DANGLING_REVISIT,
+            message=(
+                f"revisit entry names {anchor.kind} anchor {anchor.value!r}, which is no target "
+                f"of a link: {why}; remove the entry (COR-050 point 16)."
+            ),
+        )
+
+
 def _unresolved_kinds(
     artefact: Artefact, registry: Mapping[str, ResolverCommand]
 ) -> Iterable[FrictionFinding]:
@@ -702,30 +961,272 @@ def _unresolved_kinds(
         )
 
 
+class _PointAnchors:
+    """The findings on each anchor that names one point of a record (COR-050 point 7),
+    each record read once from the working tree, its points through `record_points`.
+
+    - **A dead anchor**, an error: the record does not resolve, it holds no
+      point with the id and retires none, or it writes its points as a list,
+      whose numbers no anchor can rely on (COR-058 point 9).
+    - **An ambiguous anchor**, an error: two live points of the record share
+      the id.
+    - **An anchor on a retired point**, a warning naming the point's
+      successors: it stands on nothing, and is no dead anchor, since the
+      record says where the point went. It stays until the anchor is
+      re-pointed.
+
+    A whole-record anchor is the checks' to judge, as before. Validation reads
+    the working tree alone (COR-055 point 2), the one listing discovery reads.
+    """
+
+    def __init__(self, target_root: Path) -> None:
+        self.root = target_root
+        self.tree = WorkingTree(target_root)
+        self._files: frozenset[str] | None = None
+        self._records: dict[str, RecordPoints | None] = {}
+        self._paths: dict[str, str | None] = {}
+
+    def findings(self, artefact: Artefact) -> Iterable[FrictionFinding]:
+        for index, value in _written_anchors(artefact, "record"):
+            record, point = split_anchor(value)
+            if point is None:
+                continue
+            pointer = f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/anchors/record/{index}"
+            rel = self.record_path(value)
+            if rel is None:
+                yield self._finding(
+                    artefact,
+                    pointer,
+                    Severity.ERROR,
+                    FrictionFindingKind.DEAD_POINT_ANCHOR,
+                    f"record anchor {value!r} is dead: it names no record (COR-050 point 7).",
+                )
+                continue
+            points = self._read(rel)
+            found = (
+                AnchoredPoint(point, PointState.MISSING)
+                if points is None
+                else points.anchored(point)
+            )
+            if found.state is PointState.RETIRED:
+                yield self._finding(
+                    artefact,
+                    pointer,
+                    Severity.WARNING,
+                    FrictionFindingKind.RETIRED_POINT_ANCHOR,
+                    f"record anchor {value!r} names a retired point: {record} retires point "
+                    f"{point}, and its content is in {successors_phrase(found.successors)}. The "
+                    f"anchor stands on nothing until it is re-pointed, which a revalidation "
+                    f"records (COR-050 points 6 and 7).",
+                )
+            elif found.state is PointState.AMBIGUOUS:
+                yield self._finding(
+                    artefact,
+                    pointer,
+                    Severity.ERROR,
+                    FrictionFindingKind.AMBIGUOUS_POINT_ANCHOR,
+                    f"record anchor {value!r} {point_problem(record, found)}: give one of them "
+                    f"the next unused number (COR-050 point 7, COR-058 point 3).",
+                )
+            elif found.dead:
+                yield self._finding(
+                    artefact,
+                    pointer,
+                    Severity.ERROR,
+                    FrictionFindingKind.DEAD_POINT_ANCHOR,
+                    f"record anchor {value!r} is dead: {point_problem(record, found)} "
+                    f"(COR-050 point 7).",
+                )
+
+    @property
+    def files(self) -> frozenset[str]:
+        if self._files is None:
+            self._files = frozenset(self.tree.files())
+        return self._files
+
+    def points_of(self, value: str) -> RecordPoints | None:
+        """The points of the record a record anchor's value, or a mark's key, names in the
+        working tree, read once per file; `None` where it names no record that reads."""
+        rel = self.record_path(value)
+        return None if rel is None else self._read(rel)
+
+    def record_path(self, value: str) -> str | None:
+        """The file a record anchor's value names in the working tree, through the record
+        resolver (`friction_check.record_file`), whole or on a point, resolved once per
+        record; `None` where it names no record."""
+        record = split_anchor(value)[0]
+        if record not in self._paths:
+            self._paths[record] = record_file(self.root, self.files, record)
+        return self._paths[record]
+
+    def _read(self, rel: str) -> RecordPoints | None:
+        if rel not in self._records:
+            raw = self.tree.read_bytes([rel]).get(rel)
+            self._records[rel] = None if raw is None else read_points_bytes(raw)
+        return self._records[rel]
+
+    @staticmethod
+    def _finding(
+        artefact: Artefact,
+        pointer: str,
+        severity: Severity,
+        kind: FrictionFindingKind,
+        message: str,
+    ) -> FrictionFinding:
+        return FrictionFinding(artefact.location, pointer, severity, kind, message)
+
+
+def _mark_findings(
+    artefact: Artefact, record_named: Callable[[str], str | None], points: _PointAnchors
+) -> Iterable[FrictionFinding]:
+    """The findings on each mark of the artefact (COR-067 points 1 and 2; ADR-112 point 1).
+
+    - **A mark that fails**, an error, once for each reason the one judgement of
+      a mark gives (`friction_marks.judge_marks`). It marks nothing, and the
+      artefact's other marks stand.
+    - **A mark of a point its record does not hold as a live point**, a warning:
+      the record holds no point with the id, retires it, shares it between two
+      points, writes its points as a list, or does not resolve.
+    - **A mark of the whole of a record whose points have headings**, a warning:
+      it counts for each of the record's points until it is moved to them.
+
+    A mark that fails is not warned of as well. The record is read from the working
+    tree, as an anchor on its point is (`_PointAnchors`).
+    """
+    for mark in judge_marks(artefact, record_named):
+        pointer = f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/{MARKS_KEY}/{_pointer_token(mark.key)}"
+        if not mark.holds:
+            for why in mark.fails:
+                yield FrictionFinding(
+                    artefact.location,
+                    pointer,
+                    Severity.ERROR,
+                    FrictionFindingKind.FAILING_MARK,
+                    f"the mark of {mark.key!r} fails, and marks nothing: {why}.",
+                )
+            continue
+        record, point = mark.record, mark.point
+        read = points.points_of(mark.key)
+        if point is None:
+            if read is not None and read.points:
+                yield FrictionFinding(
+                    artefact.location,
+                    pointer,
+                    Severity.WARNING,
+                    FrictionFindingKind.WHOLE_RECORD_MARK,
+                    f"the mark of {record!r} marks the whole of a record whose points have "
+                    f"headings: it counts for each of its points until it is moved to them "
+                    f"(COR-067 point 2).",
+                )
+            continue
+        found = None if read is None else read.anchored(point)
+        if found is not None and found.state is PointState.LIVE:
+            continue
+        if found is None:
+            why = f"it names no record the working tree holds as {record}"
+        elif found.state is PointState.RETIRED:
+            why = (
+                f"{record} retires point {point}, its content in "
+                f"{successors_phrase(found.successors)}"
+            )
+        else:
+            why = point_problem(record, found)
+        yield FrictionFinding(
+            artefact.location,
+            pointer,
+            Severity.WARNING,
+            FrictionFindingKind.MARK_NOT_LIVE,
+            f"the mark of {mark.key!r} names no live point: {why}; move it to the point that "
+            f"holds what it carries out (COR-067 point 2).",
+        )
+
+
+def _part_anchor_findings(
+    artefact: Artefact, discovery: Discovery, record_named: Callable[[str], str | None]
+) -> Iterable[FrictionFinding]:
+    """The findings on each anchor on a document's section or its lead (COR-050 points 2,
+    7 and 12), each an error, whatever made it so — its artefact gone included:
+
+    - **a dead anchor**: no artefact by its name, or no heading of the document
+      with its slug, as a renamed heading leaves it;
+    - **an ambiguous anchor**: two headings of the document share its slug;
+    - **a refused anchor**: a section or the lead of a collection file, a
+      collection entry, an extension point among them, or a record, with the
+      anchor to use where there is one.
+
+    A whole anchor that names nothing is the checks' to judge. The anchor is read
+    as both checks read it (`artefact_parts.anchored_part`), against the working
+    tree's discovery.
+    """
+    for index, value in _written_anchors(artefact, "artefact"):
+        found = anchored_part(discovery, value, record_named)
+        problem = found.problem
+        if not found.names_part or problem is None:
+            continue
+        pointer = f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/anchors/artefact/{index}"
+        if found.state is PartState.AMBIGUOUS:
+            kind = FrictionFindingKind.AMBIGUOUS_SECTION_ANCHOR
+            message = (
+                f"artefact anchor {value!r} {problem}: rename one of the headings, or anchor "
+                f"another part (COR-050 point 7)."
+            )
+        elif found.state is PartState.REFUSED:
+            kind = FrictionFindingKind.REFUSED_SECTION_ANCHOR
+            message = f"artefact anchor {value!r} {problem} (COR-050 point 2)."
+        else:
+            kind = FrictionFindingKind.DEAD_SECTION_ANCHOR
+            mend = (
+                " A renamed heading leaves its anchors dead: re-point the anchor, which a "
+                "revalidation records."
+                if found.target is not None
+                else ""
+            )
+            message = f"artefact anchor {value!r} is dead: {problem} (COR-050 point 7).{mend}"
+        yield FrictionFinding(artefact.location, pointer, Severity.ERROR, kind, message)
+
+
+def _written_anchors(artefact: Artefact, kind: str) -> list[tuple[int, str]]:
+    """Each anchor of `kind` the block writes as text, with its index in the list as
+    written, so a finding points at it even beside an entry that is not text."""
+    friction = artefact.friction
+    if not isinstance(friction, Mapping):
+        return []
+    anchors = cast("Mapping[str, Any]", friction).get("anchors")
+    if not isinstance(anchors, Mapping):
+        return []
+    written = cast("Mapping[str, Any]", anchors).get(kind)
+    if not isinstance(written, list):
+        return []
+    values = cast("list[Any]", written)
+    return [(index, value) for index, value in enumerate(values) if isinstance(value, str)]
+
+
 def _pointer_token(segment: str) -> str:
     """One JSON Pointer reference token (RFC 6901 escaping)."""
     return segment.replace("~", "~0").replace("/", "~1")
 
 
-def _cycles(discovery: Discovery) -> list[FrictionFinding]:
-    """Cycles through `anchors.artefact`, each reported once with its path.
+def _cycles(
+    discovery: Discovery, record_path: Callable[[str], str | None]
+) -> list[FrictionFinding]:
+    """Cycles between artefacts, each reported once with its path (COR-050 point 5).
 
-    Edges go from an artefact to every artefact its `anchors.artefact`
-    values name (a value naming nothing is a dead anchor — the checks' finding,
-    not this pass's). A depth-first walk in discovery order finds each cycle
-    the first time it closes; the cycle is rotated to start at its smallest
-    member so the same cycle reached from two sides is reported once.
+    The edges are the one edge set truth-chain order reads too
+    (`friction_check.upstream_artefacts`): an artefact anchor to the artefact it
+    names, an anchor on a document's section or its lead to the document
+    (`artefact_parts.whole_target`), and a record anchor, whole or on a point, to
+    the record, where the record's file is an artefact. `record_path` gives the
+    file a record anchor names in the working tree. A path anchor and an anchor of
+    a registered kind name files, so neither is followed. So an anchor on a part of
+    its own artefact is a cycle, as is a record's anchor on itself or on one of its
+    own points. A value naming nothing is a dead anchor — the checks' finding, not
+    this pass's. A depth-first walk in discovery order finds each cycle the first
+    time it closes; the cycle is rotated to start at its smallest member so the
+    same cycle reached from two sides is reported once.
     """
     order = list(discovery.artefacts)
-    edges: dict[int, list[int]] = {}
-    index_of = {id(a): i for i, a in enumerate(order)}
-    for i, artefact in enumerate(order):
-        targets: list[int] = []
-        for reference in artefact.anchors_of_kind("artefact"):
-            target = discovery.find(reference)
-            if target is not None:
-                targets.append(index_of[id(target)])
-        edges[i] = targets
+    upstream = upstream_artefacts(discovery, record_path)
+    edges = {i: [edge.index for edge in found] for i, found in enumerate(upstream)}
 
     WHITE, GREY, BLACK = 0, 1, 2
     colour = dict.fromkeys(range(len(order)), WHITE)
@@ -749,7 +1250,7 @@ def _cycles(discovery: Discovery) -> list[FrictionFinding]:
                 canonical = _rotate_to_smallest(cycle, order)
                 if canonical not in seen_cycles:
                     seen_cycles.add(canonical)
-                    findings.append(_cycle_finding([order[i] for i in canonical]))
+                    findings.append(_cycle_finding(canonical, order, upstream, discovery))
             elif colour[child] == WHITE:
                 colour[child] = GREY
                 path.append(child)
@@ -766,21 +1267,333 @@ def _rotate_to_smallest(cycle: list[int], order: list[Artefact]) -> tuple[int, .
     return tuple(cycle[pivot:] + cycle[:pivot])
 
 
-def _cycle_finding(members: list[Artefact]) -> FrictionFinding:
+#: What an anchor of an artefact on itself names, in the order a finding lists them.
+_ITSELF = "itself"
+_OWN_PART = "a section or the lead of itself"
+_OWN_POINT = "one of its own points"
+
+
+def _own_part(anchor: Anchor, discovery: Discovery) -> str:
+    """What an anchor on its own artefact names (COR-050 points 2 and 5): the artefact
+    itself, a section or the lead of it, or one of the record's own points."""
+    if anchor.kind == "record":
+        return _ITSELF if split_anchor(anchor.value)[1] is None else _OWN_POINT
+    return _ITSELF if discovery.find(anchor.value) is not None else _OWN_PART
+
+
+def _listed_with_and(items: list[str]) -> str:
+    """`a`, `a, and b`, or `a, b, and c`."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def _cycle_finding(
+    cycle: tuple[int, ...],
+    order: list[Artefact],
+    upstream: tuple[tuple[Upstream, ...], ...],
+    discovery: Discovery,
+) -> FrictionFinding:
+    """The finding on one cycle, `cycle` its members by their index in `order`, at the
+    first member, naming the kind of the anchor by which it rests on the next member:
+    `anchors/artefact` or `anchors/record`. An artefact that anchors a part of itself — a
+    section or the lead, or one of a record's own points — is told so, with each anchor
+    on itself it writes, whole or a part."""
+    members = [order[i] for i in cycle]
     head = members[0]
+    closing = [
+        edge.anchor
+        for k, index in enumerate(cycle)
+        for edge in upstream[index]
+        if edge.index == cycle[(k + 1) % len(cycle)]
+    ]
+    pointer = f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/anchors/{closing[0].kind}"
+    if len(cycle) == 1:
+        named_parts = {_own_part(anchor, discovery) for anchor in closing}
+        if named_parts - {_ITSELF}:
+            parts = [part for part in (_ITSELF, _OWN_PART, _OWN_POINT) if part in named_parts]
+            named = ", ".join(repr(anchor.value) for anchor in closing)
+            return FrictionFinding(
+                location=head.location,
+                pointer=pointer,
+                severity=Severity.ERROR,
+                kind=FrictionFindingKind.CYCLE,
+                message=(
+                    f"the artefact anchors {_listed_with_and(parts)} ({named}), which is a "
+                    f"cycle: its own edits would flag it, and so would its own revalidation — "
+                    f"anchor what lies outside it (COR-050 point 5)."
+                ),
+            )
+    kinds = [kind for kind in ("artefact", "record") if any(a.kind == kind for a in closing)]
     shown = " -> ".join(a.id for a in members) + f" -> {head.id}"
-    what = "anchors to itself" if len(members) == 1 else "form a cycle through anchors.artefact"
+    through = " and ".join(f"anchors.{kind}" for kind in kinds)
+    what = "anchors to itself" if len(members) == 1 else f"form a cycle through {through}"
     return FrictionFinding(
         location=head.location,
-        pointer=f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/anchors/artefact",
+        pointer=pointer,
         severity=Severity.ERROR,
         kind=FrictionFindingKind.CYCLE,
         message=(
             f"{'the artefact' if len(members) == 1 else 'the artefacts'} {what}: {shown}; "
             f"a cycle has no order in which its members could be revalidated — remove one "
-            f"of the artefact anchors (COR-050 point 5)."
+            f"of the {' or '.join(kinds)} anchors (COR-050 point 5)."
         ),
     )
+
+
+# --- the answer files ----------------------------------------------------
+
+#: The findings about the answer files (COR-062 point 10).
+ANSWER_KINDS = frozenset(
+    {
+        FrictionFindingKind.UNREADABLE_ANSWER_FILE,
+        FrictionFindingKind.MALFORMED_ANSWER_FILE,
+        FrictionFindingKind.DUPLICATE_ANSWER_ENTRY,
+        FrictionFindingKind.DUPLICATE_ANSWER_DEFERRAL,
+        FrictionFindingKind.DUPLICATE_ANSWER_REVISIT,
+        FrictionFindingKind.MUTUAL_READ,
+        FrictionFindingKind.ANSWER_ON_WHAT_IS_GONE,
+    }
+)
+
+
+#: The answer keys a block may no longer hold (COR-062 point 1), in the order named.
+_BLOCK_ANSWER_KEYS = (answer_files.REVALIDATED_KEY, REVISITED_KEY)
+
+
+def _block_answer_findings(
+    discovery: Discovery, files: Mapping[str, answer_files.AnswerFile]
+) -> list[FrictionFinding]:
+    """Each answer left in an artefact's own block (COR-062 points 10 and 11; see the
+    module docstring): an error, naming the move. Where no answer file exists, the
+    project's answers have not moved, so one error says so and names the move, never one
+    per artefact. In a file the project receives by sync, a report: the project cannot
+    mend it there, and its source moves it (point 9)."""
+    findings: list[FrictionFinding] = []
+    own: list[Artefact] = []
+    for artefact in discovery.artefacts:
+        if not answer_files.block_holds_answers(artefact):
+            continue
+        if not artefact.received:
+            own.append(artefact)
+            continue
+        findings.append(
+            FrictionFinding(
+                artefact.location,
+                _block_pointer(artefact),
+                Severity.REPORT,
+                FrictionFindingKind.ANSWER_IN_BLOCK,
+                f"its block holds {_held_keys(artefact)}, an answer the project receives by "
+                f"sync: its source moves it into answer files, and the project cannot mend it "
+                f"here (COR-062 points 9 and 10)",
+            )
+        )
+    if not own:
+        return findings
+    move = f"run the move from the project's root, `{answer_files.MOVE_COMMAND}`"
+    if not files:
+        findings.append(
+            FrictionFinding(
+                answer_files.FOLDER,
+                "",
+                Severity.ERROR,
+                FrictionFindingKind.ANSWERS_NOT_MOVED,
+                answer_files.not_moved_message(len(own)),
+            )
+        )
+        return findings
+    findings.extend(
+        FrictionFinding(
+            artefact.location,
+            _block_pointer(artefact),
+            Severity.ERROR,
+            FrictionFindingKind.ANSWER_IN_BLOCK,
+            f"its block holds {_held_keys(artefact)}, and answers live in answer files: "
+            f"{move}, which takes it out into a new answer file (COR-062 points 10 and 11)",
+        )
+        for artefact in own
+    )
+    return findings
+
+
+def _block_keys(artefact: Artefact) -> list[str]:
+    block = cast(Mapping[str, Any], artefact.friction)
+    return [key for key in _BLOCK_ANSWER_KEYS if key in block]
+
+
+def _held_keys(artefact: Artefact) -> str:
+    return " and ".join(f"`{key}`" for key in _block_keys(artefact))
+
+
+def _block_pointer(artefact: Artefact) -> str:
+    return f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/{_block_keys(artefact)[0]}"
+
+
+def _answer_file_findings(
+    target_root: Path, discovery: Discovery, files: Mapping[str, answer_files.AnswerFile]
+) -> list[FrictionFinding]:
+    """What validation finds in the working tree's answer files `files` (COR-062 point 10;
+    see the module docstring). Nothing where there is none."""
+    if not files:
+        return []
+    findings: list[FrictionFinding] = []
+    schema, why = answer_files.load_schema(target_root)
+    if schema is None:
+        findings.append(
+            FrictionFinding(
+                location=str(bs.BACKBONE_SCHEMAS_DIR / f"{answer_files.SCHEMA_KIND}.schema.json"),
+                pointer="",
+                severity=Severity.REPORT,
+                kind=FrictionFindingKind.SCHEMA_UNAVAILABLE,
+                message=why or "no answer-file schema",
+            )
+        )
+    locate = answer_files.working_locator(discovery, target_root)
+    keyed: dict[str, list[answer_files.Entry]] = {}
+    for name in sorted(files):
+        answer_file = files[name]
+        rel = answer_files.path_of(name)
+        if answer_file.document is None:
+            findings.append(
+                FrictionFinding(
+                    rel,
+                    "",
+                    Severity.ERROR,
+                    FrictionFindingKind.UNREADABLE_ANSWER_FILE,
+                    f"the answer file {answer_file.problem or 'cannot be read'}, so it answers "
+                    f"nothing — mend it, or remove it if no change has landed it (COR-062 "
+                    f"point 10)",
+                )
+            )
+            continue
+        if schema is not None:
+            findings.extend(
+                FrictionFinding(
+                    rel, pointer, Severity.ERROR, FrictionFindingKind.MALFORMED_ANSWER_FILE, message
+                )
+                for pointer, message in answer_files.shape_findings(answer_file, schema)
+            )
+        seen: dict[str, int] = {}
+        for entry in answer_file.entries:
+            artefact = locate(entry.location)
+            key = entry.location if artefact is None else artefact.location
+            keyed.setdefault(key, []).append(entry)
+            earlier = seen.setdefault(key, entry.index)
+            if earlier != entry.index:
+                findings.append(
+                    FrictionFinding(
+                        rel,
+                        f"/{answer_files.ANSWERS_KEY}/{entry.index}",
+                        Severity.ERROR,
+                        FrictionFindingKind.DUPLICATE_ANSWER_ENTRY,
+                        f"a second entry for {key}: entry {earlier} answers it already, and a "
+                        f"file holds one entry per artefact (COR-062 point 10)",
+                    )
+                )
+            findings.extend(_repeated_in_answer(rel, entry))
+            findings.extend(_gone(rel, entry, artefact, discovery))
+    findings.extend(_mutual_reads(keyed))
+    return findings
+
+
+def _repeated_in_answer(rel: str, entry: answer_files.Entry) -> Iterable[FrictionFinding]:
+    """A second deferral of one anchor, and a second revisit entry for one target, within
+    one answer (COR-050 points 4 and 16, COR-062 point 10)."""
+    base = f"/{answer_files.ANSWERS_KEY}/{entry.index}"
+    deferred: dict[Anchor, int] = {}
+    for deferral in entry.deferrals:
+        earlier = deferred.setdefault(deferral.anchor, deferral.index)
+        if earlier != deferral.index:
+            yield FrictionFinding(
+                rel,
+                f"{base}/revalidated/deferred/{deferral.index}/anchor",
+                Severity.ERROR,
+                FrictionFindingKind.DUPLICATE_ANSWER_DEFERRAL,
+                f"{deferral.anchor.kind} anchor {deferral.anchor.value!r} is deferred again: "
+                f"entry {earlier} defers it already, and an answer holds one deferral per "
+                f"anchor (COR-050 point 4)",
+            )
+    revisited: dict[Anchor, int] = {}
+    for revisit in entry.revisits:
+        earlier = revisited.setdefault(revisit.anchor, revisit.index)
+        if earlier != revisit.index:
+            yield FrictionFinding(
+                rel,
+                f"{base}/{REVISITED_KEY}/{revisit.index}/anchor",
+                Severity.ERROR,
+                FrictionFindingKind.DUPLICATE_ANSWER_REVISIT,
+                f"{revisit.anchor.kind} target {revisit.anchor.value!r} is revisited again: "
+                f"entry {earlier} names it already, and an answer holds one entry per target "
+                f"(COR-062 point 10)",
+            )
+
+
+def _gone(
+    rel: str, entry: answer_files.Entry, artefact: Artefact | None, discovery: Discovery
+) -> Iterable[FrictionFinding]:
+    """An answer on what is gone answers nothing: reported, never failed (COR-062 points 5
+    and 10)."""
+    base = f"/{answer_files.ANSWERS_KEY}/{entry.index}"
+
+    def report(pointer: str, message: str) -> FrictionFinding:
+        return FrictionFinding(
+            rel,
+            pointer,
+            Severity.REPORT,
+            FrictionFindingKind.ANSWER_ON_WHAT_IS_GONE,
+            f"{message}, so it answers nothing; a prune removes it once no answer in the file "
+            f"is live (COR-062 points 5 and 8)",
+        )
+
+    if artefact is None:
+        yield report(
+            f"{base}/{answer_files.ARTEFACT_KEY}",
+            f"{entry.location} holds no artefact, followed through the renames of its file",
+        )
+        return
+    declared = {
+        Anchor(kind, value) for kind, values in artefact.anchors.items() for value in values
+    }
+    for deferral in entry.deferrals:
+        if deferral.anchor not in declared:
+            yield report(
+                f"{base}/revalidated/deferred/{deferral.index}/anchor",
+                f"the deferral names {deferral.anchor.kind} anchor {deferral.anchor.value!r}, "
+                f"which {artefact.location} no longer declares",
+            )
+    if not entry.revisits:
+        return
+    # An artefact no link reads takes no target: each revisit entry on it answers nothing,
+    # as the reading of a state judges it (`StateAnswers.liveness`).
+    links = discovery.links(artefact)
+    targets = {anchor for link in links for anchor in link_targets(artefact, link)}
+    for revisit in entry.revisits:
+        if revisit.anchor not in targets:
+            yield report(
+                f"{base}/{REVISITED_KEY}/{revisit.index}/anchor",
+                f"the revisit entry names {revisit.anchor.kind} target "
+                f"{revisit.anchor.value!r}, which no link of {artefact.location} takes",
+            )
+
+
+def _mutual_reads(keyed: Mapping[str, list[answer_files.Entry]]) -> Iterable[FrictionFinding]:
+    """Two answers on one artefact that each name the other's file have read neither:
+    validation fails the pair, once at each file (COR-062 point 4)."""
+    for key, entries in sorted(keyed.items()):
+        for position, first in enumerate(entries):
+            for second in entries[position + 1 :]:
+                if first.file == second.file:
+                    continue
+                if second.file in first.read and first.file in second.read:
+                    for entry, other in ((first, second), (second, first)):
+                        yield FrictionFinding(
+                            answer_files.path_of(entry.file),
+                            f"/{answer_files.ANSWERS_KEY}/{entry.index}/{answer_files.READ_KEY}",
+                            Severity.ERROR,
+                            FrictionFindingKind.MUTUAL_READ,
+                            f"its answer on {key} names {other.file}, whose answer on it names "
+                            f"this file back: two answers that each name the other have read "
+                            f"neither (COR-062 point 4) — the later one names the earlier, "
+                            f"never both",
+                        )
 
 
 # --- the `friction` member of `pkit validate` -----------------------------
@@ -802,6 +1615,7 @@ def summary_lines(result: FrictionValidation) -> list[str]:
     synced = sum(1 for f in result.findings if f.kind in SYNCED_KINDS)
     unread = sum(1 for f in result.findings if f.kind in SURFACE_KINDS)
     held = sum(1 for f in result.findings if f.kind in HELD_KINDS)
+    answers = sum(1 for f in result.findings if f.kind in ANSWER_KINDS)
     not_walked = f"; {unfollowed} capability place(s) not walked" if unfollowed else ""
     if synced:
         not_walked += f"; {synced} place(s) matching a synced copy"
@@ -809,7 +1623,9 @@ def summary_lines(result: FrictionValidation) -> list[str]:
         not_walked += f"; {unread} capability surface entr{'y' if unread == 1 else 'ies'} not read"
     if held:
         not_walked += f"; {held} finding(s) on held folders and documents"
-    if not d.places and not unfollowed and not unread and not held:
+    if answers:
+        not_walked += f"; {answers} finding(s) on answer files"
+    if not d.places and not unfollowed and not unread and not held and not answers:
         counts = "no places declared; dormant."
     elif d.is_dormant:
         counts = (
@@ -822,13 +1638,21 @@ def summary_lines(result: FrictionValidation) -> list[str]:
         counts = (
             f"{places} place(s), {artefacts} artefact(s), {carrying} carrying the "
             f"`{bs.CONTAINER_KEY}` container{unreadable}; mode {d.settings.mode_or_default}; "
-            f"{len(result.errors)} error(s), {len(result.reports)} report(s){not_walked}."
+            f"{len(result.errors)} error(s), {_warnings(result)}{len(result.reports)} "
+            f"report(s){not_walked}."
         )
     return [counts]
 
 
+def _warnings(result: FrictionValidation) -> str:
+    """The warnings in the count line, `n warning(s), `, or nothing when there are none,
+    so the line reads as it did where nothing warns."""
+    return f"{len(result.warnings)} warning(s), " if result.warnings else ""
+
+
 UMBRELLA_SEVERITY = {
     Severity.ERROR: validators.Severity.ERROR,
+    Severity.WARNING: validators.Severity.WARNING,
     Severity.REPORT: validators.Severity.REPORT,
 }
 

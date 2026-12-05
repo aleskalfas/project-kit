@@ -119,7 +119,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any
 
-from _lib import body_parent_ref
+from _lib import body_parent_ref, issue_list
 
 # Sibling module — the gh shell-out helper that pins the adopter's host/owner
 # (DEC-023). Imported the same way `_lib.substrate_writes` does, with a defensive
@@ -515,8 +515,14 @@ class IssueRecord:
     """An issue and its native parent, from one read of its record.
 
     ``issue`` holds the fields the pm scripts read off ``gh issue view --json``,
-    in that shape: ``title``, ``body``, ``labels`` (``{"name": …}`` objects),
-    ``state`` (``OPEN`` / ``CLOSED``) and ``milestone``. ``parent`` is the issue's
+    in that shape: ``id`` (the issue's node id, by which its card on a board is
+    found), ``database_id`` (the integer id a REST write of a relation names, such
+    as a blocked-by link, ``None`` where the record carries none), ``title``,
+    ``body``, ``labels`` (``{"name": …}`` objects), ``state``
+    (``OPEN`` / ``CLOSED``), ``stateReason`` (how it closed, as ``COMPLETED`` or
+    ``NOT_PLANNED``, ``None`` where the record says nothing) and ``milestone``;
+    and ``repository``, the ``owner/repo`` the record names as the issue's, or
+    ``None`` where it names none. ``parent`` is the issue's
     native parent, ``None`` when it has none (or when the instance's issue record
     does not carry the field); its ``repository`` is relative to the issue's own.
     """
@@ -531,16 +537,14 @@ class UnreadIssue:
 
     ``why`` is pm's reading of the failure; ``said`` is what ``gh`` printed for
     it (:class:`Said` — GitHub's error body, else gh's own stderr), quoted as
-    written, ``None`` when it printed nothing. ``not_an_issue`` tells the read
-    that succeeded but found no issue numbered so in this repository — a pull
-    request, or an issue transferred elsewhere whose read was redirected — from
-    a read that failed: the first is an answer about the number, the second
-    says nothing about it.
+    written, ``None`` when it printed nothing. ``not_issue`` is True where the
+    read answered and showed that the number names no issue of this
+    repository: a pull request, or an issue transferred elsewhere.
     """
 
     why: str
     said: Said | None = None
-    not_an_issue: bool = False
+    not_issue: bool = field(default=False, compare=False)
 
     @property
     def detail(self) -> str:
@@ -568,10 +572,8 @@ def read_issue_record(
     which the endpoint also answers for, and for a record numbered other than
     ``issue_number``: GitHub redirects the read of an issue transferred to
     another repository, and gh follows the redirect to an issue that is not the
-    one asked for. Those two say ``not_an_issue``: the number was read, and
-    names no issue in the repository read. A ``repository`` outside the
-    hosting service's alphabet (:func:`is_repository_name`) is unread, and no
-    request is made for it.
+    one asked for. A ``repository`` outside the hosting service's alphabet
+    (:func:`is_repository_name`) is unread, and no request is made for it.
     """
     if repository is not None and not is_repository_name(repository):
         return UnreadIssue(f"{repository!r} is not a repository name")
@@ -591,7 +593,7 @@ def read_issue_record(
     if not isinstance(record, dict):
         return UnreadIssue("gh's answer was not an issue's record")
     if "pull_request" in record:
-        return UnreadIssue(f"{name} is a pull request", not_an_issue=True)
+        return UnreadIssue(f"{name} is a pull request", not_issue=True)
     number = record.get("number")
     if not isinstance(number, int) or isinstance(number, bool):
         return UnreadIssue("gh's answer was not an issue's record")
@@ -599,23 +601,40 @@ def read_issue_record(
         return UnreadIssue(
             f"the record gh returned is #{number}'s, not {name}'s "
             "(an issue transferred elsewhere, whose read was redirected)",
-            not_an_issue=True,
+            not_issue=True,
         )
     labels = [
         {"name": str(label.get("name", "")) if isinstance(label, dict) else str(label)}
         for label in record.get("labels") or []
     ]
     issue = {
+        "id": str(record.get("node_id") or ""),
+        "database_id": _database_id(record.get("id")),
         "title": str(record.get("title") or ""),
         "body": str(record.get("body") or ""),
         "labels": labels,
         "state": str(record.get("state") or "").upper(),
+        "stateReason": str(record["state_reason"]).upper() if record.get("state_reason") else None,
         "milestone": record.get("milestone"),
+        "repository": _url_repository(str(record.get("repository_url") or "")),
     }
     parent = _parse_native_parent(
         str(record.get("parent_issue_url") or ""), str(record.get("repository_url") or "")
     )
     return IssueRecord(issue=issue, parent=parent)
+
+
+def _database_id(value: Any) -> int | None:
+    """A record's integer id, or None where it carries none."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def refusal_said(stdout: str, stderr: str) -> Said | None:
+    """What ``gh api`` printed for a refused call, as the operator is told it:
+    GitHub's error body's words, else gh's own stderr, else None. A writer of
+    another relation, such as a blocked-by link, quotes a refusal as this seam
+    quotes one (ADR-109 point 8)."""
+    return _Refusal.read(stdout, stderr).said
 
 
 def _parse_native_parent(parent_url: str, repository_url: str) -> NativeParent | None:
@@ -1548,10 +1567,14 @@ class IssueCorpus:
     ``complete`` is the honest signal the consumers lacked: each of them fetched
     its own corpus with a different ceiling and only one noticed when it struck
     one, so the same seam answered with four different notions of completeness.
+    ``state_issues`` holds the number of each state issue the read left out of
+    ``rows`` (DEC-058 point 3), by which a command tells a number it was named
+    from one no issue of work holds.
     """
 
     rows: tuple[dict[str, Any], ...]
     complete: bool
+    state_issues: frozenset[int] = frozenset()
 
     @property
     def bodies(self) -> dict[int, str]:
@@ -1602,36 +1625,41 @@ def fetch_issue_corpus(
     partial instead of presenting a short answer as the whole one. ``state``
     likewise exists for renderers; a gate must not filter, since a closed child
     still counts.
+
+    The listing runs through the capability's one read of its issues
+    (:func:`issue_list.list_issues`), which leaves state issues out, so no
+    state issue is ever a row of the corpus (DEC-058 point 3).
     """
-    args = [
-        "gh",
-        "issue",
-        "list",
-        "--state",
-        state,
-        "--limit",
-        str(limit),
-        "--json",
-        fields,
-    ]
     try:
-        proc = _gh_call(args, config)
+        listing = issue_list.list_issues(
+            config, ["--state", state, "--limit", str(limit)], fields=fields, gh_call=_gh_call
+        )
     except FileNotFoundError:
         return None
-    if proc.returncode != 0:
+    return corpus_of(listing, limit=limit)
+
+
+def corpus_of(
+    listing: issue_list.IssueListing, *, limit: int = CORPUS_CEILING
+) -> IssueCorpus | None:
+    """The corpus a listing of every issue gives, made with ``--limit limit``, and
+    whether it is whole, as :func:`fetch_issue_corpus` judges it. ``None`` where the
+    listing failed. A caller that lists every issue through the one read of issues
+    with fields of its own, as the waits seam's graph does with each issue's links,
+    judges its listing here, so the seam keeps one notion of a whole corpus."""
+    if listing.rows is None:
         return None
-    try:
-        parsed = json.loads(proc.stdout or "[]")
-    except (ValueError, json.JSONDecodeError):
-        return None
-    if not isinstance(parsed, list):
-        return None
-    rows = tuple(row for row in parsed if isinstance(row, dict))
+    rows = tuple(row for row in listing.rows if isinstance(row, dict))
     # Measure the ceiling against what `gh` RETURNED, not against what survived
-    # filtering: a dropped non-dict row would otherwise make a struck ceiling
-    # read as complete. Measured against the limit actually requested, so a
-    # renderer's lowered limit is judged against its own ask.
-    return IssueCorpus(rows=rows, complete=len(parsed) < limit)
+    # filtering: a dropped non-dict row or state issue would otherwise make a
+    # struck ceiling read as complete. Measured against the limit actually
+    # requested, so a renderer's lowered limit is judged against its own ask.
+    left_out = frozenset(
+        row["number"]
+        for row in listing.state_rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    )
+    return IssueCorpus(rows=rows, complete=listing.returned < limit, state_issues=left_out)
 
 
 def resolve_children(

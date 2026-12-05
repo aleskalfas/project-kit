@@ -15,7 +15,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from project_kit import changesets, cli, release, session_guard, versioning
+from project_kit import changesets, release, versioning
 from project_kit.cli import main
 from project_kit.manifest import read_backbone_manifest
 from project_kit.migrations import parse_version_tuple
@@ -155,6 +155,50 @@ def test_apply_generates_changelog_from_notes(tmp_path: Path) -> None:
     assert "- Add `pkit release`." in changelog
 
 
+@pytest.mark.parametrize(("component", "moving"), [("backbone", "minor"), ("claude-code", "patch")])
+def test_apply_writes_no_changelog_line_for_a_none_changeset(
+    tmp_path: Path, component: str, moving: str
+) -> None:
+    """PRJ-002: a `none` changeset is recorded but adds no changelog line, even
+    when another changeset moves its component (#1753)."""
+    source_kit = _make_kit(tmp_path)
+    _add(source_kit, component, moving, "Add a command.", "a.yaml")
+    _write_categorised(
+        source_kit, component, "none", "Record a design-ahead decision.", "Added", "b.yaml"
+    )
+
+    plan = release.compute_release(source_kit)
+    (rel,) = plan.releases
+    assert rel.notes == ["Add a command."]
+    release.apply_release(source_kit, plan, tag=False, today=date(2026, 10, 18))
+
+    changelog = (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "Add a command." in changelog
+    assert "design-ahead" not in changelog
+    assert "### Added" not in changelog  # the none changeset's category opens no group
+    assert list(changesets.unreleased_dir(tmp_path).glob("*.yaml")) == []  # both consumed
+
+
+def test_a_none_changeset_links_no_pull_request_and_is_not_counted_unlinked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A `none` changeset's `pr` labels nothing: its entry is not written, so no
+    reference is either, and the warning counts only the numbers that label one."""
+    source_kit = _make_kit(tmp_path)  # no remote: bare numbers link nowhere
+    _write_categorised(source_kit, "backbone", "patch", "A fix.", "Fixed", "a.yaml", pr="503")
+    _write_categorised(source_kit, "backbone", "none", "Design ahead.", "Fixed", "b.yaml", pr="504")
+    plan = release.compute_release(source_kit)
+
+    entry = release.render_changelog_entry(
+        plan, date(2026, 10, 18), repository_url="https://github.com/owner/repo"
+    )
+    assert "[#503]: https://github.com/owner/repo/pull/503" in entry
+    assert "#504" not in entry
+
+    release.apply_release(source_kit, plan, tag=False)
+    assert "1 pull-request number(s)" in capsys.readouterr().err
+
+
 def test_apply_prepends_new_entry_above_existing(tmp_path: Path) -> None:
     source_kit = _make_kit(tmp_path)
     (source_kit.parent / "CHANGELOG.md").write_text(
@@ -182,20 +226,24 @@ def test_apply_deletes_consumed_changesets(tmp_path: Path) -> None:
     assert remaining == []
 
 
-def test_apply_cuts_tag_on_backbone_bump(tmp_path: Path) -> None:
+@pytest.mark.parametrize("pending", ["minor", "none"], ids=["a-release", "nothing-to-release"])
+def test_apply_refuses_to_tag_a_final_release_and_writes_nothing(
+    pending: str, tmp_path: Path
+) -> None:
+    """The release commit does not exist yet: a final release is tagged once its
+    release PR merges, by `pkit version tag` (ADR-092 point 6)."""
     source_kit = _make_kit(tmp_path)
-    _add(source_kit, "backbone", "minor", "x", "a.yaml")
+    _add(source_kit, "backbone", pending, "x", "a.yaml")
     plan = release.compute_release(source_kit)
-    release.apply_release(source_kit, plan, tag=True)
+    with pytest.raises(click.ClickException, match=r"refusing `--tag`.*`pkit version tag --push`"):
+        release.apply_release(source_kit, plan, tag=True)
 
-    result = subprocess.run(
-        ["git", "tag", "-l", "v1.6.0"],
-        capture_output=True,
-        text=True,
-        cwd=source_kit.parent,
-        check=True,
+    assert (source_kit / "VERSION").read_text().strip() == "1.5.0"
+    assert list(changesets.unreleased_dir(tmp_path).glob("*.yaml"))
+    tags = subprocess.run(
+        ["git", "tag", "-l"], capture_output=True, text=True, cwd=tmp_path, check=True
     )
-    assert result.stdout.strip() == "v1.6.0"
+    assert tags.stdout == ""
 
 
 def test_apply_does_not_tag_by_default(tmp_path: Path) -> None:
@@ -219,82 +267,68 @@ def test_apply_empty_plan_is_noop(tmp_path: Path) -> None:
     source_kit = _make_kit(tmp_path)
     plan = release.compute_release(source_kit)
     assert plan.is_empty
-    release.apply_release(source_kit, plan, tag=True)  # must not raise
+    release.apply_release(source_kit, plan)  # must not raise
     assert (source_kit / "VERSION").read_text().strip() == "1.5.0"
 
 
-# --- The cross-repository guard on a pushed tag (#1254) -------------------------
-
-
-@pytest.fixture
-def applied(monkeypatch: pytest.MonkeyPatch) -> list[str | None]:
-    """`apply_release` stubbed: how each run's clearance passed, None for a
-    run that pushes nothing and so carries none."""
-    runs: list[str | None] = []
-
-    def apply(
-        source_kit: Path,
-        plan: release.ReleasePlan,
-        *,
-        clearance: session_guard.Clearance | None,
-        **_: object,
-    ) -> None:
-        runs.append(clearance.passed if clearance is not None else None)
-
-    monkeypatch.setattr(cli, "apply_release", apply)
-    return runs
-
-
-def test_apply_pushing_a_tag_from_another_repository_is_refused_before_anything_is_written(
-    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`--tag --push` changes the hosting service: in another repository than
-    the session's, with no terminal and no flag, the guard refuses at the
-    entry — no version, changelog or changeset is touched, and nothing pushed."""
-    source_kit = _make_kit(tmp_path)
-    _add(source_kit, "backbone", "minor", "x", "a.yaml")
-    sessions.rooted_elsewhere(tmp_path_factory.mktemp("session"), monkeypatch)
-    monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(main, ["release", "apply", "--tag", "--push", "--yes"])
-    assert result.exit_code == 1
-    assert "the cross-repository guard refused" in result.stderr
-    assert "Nothing was written or pushed" in result.stderr
-    assert (source_kit / "VERSION").read_text().strip() == "1.5.0"
-    assert list(changesets.unreleased_dir(tmp_path).glob("*.yaml"))
+# --- `--tag` refused for a final release (ADR-092 point 6) ------------------------
 
 
 @pytest.mark.parametrize(
-    ("args", "passed"),
-    [
-        (["--tag", "--push", "--allow-foreign-repo"], "flag"),
-        (["--tag"], None),
-    ],
-    ids=["pushed-with-the-flag", "tagged-only-locally"],
+    "args",
+    [["--tag"], ["--tag", "--push"], ["--tag", "--push", "--allow-foreign-repo"]],
+    ids=["tag", "tag-and-push", "tag-push-and-the-flag"],
 )
-def test_apply_from_another_repository_goes_with_the_flag_or_without_a_push(
+def test_apply_with_tag_is_refused_before_the_guard_and_anything_is_written(
     args: list[str],
-    passed: str | None,
     tmp_path: Path,
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
-    applied: list[str | None],
 ) -> None:
+    """`--tag` is refused at the entry, naming `pkit version tag` after the merge:
+    nobody is asked to confirm a push that will not be made, no version, changelog
+    or changeset is touched, and nothing is tagged."""
     source_kit = _make_kit(tmp_path)
     _add(source_kit, "backbone", "minor", "x", "a.yaml")
     sessions.rooted_elsewhere(tmp_path_factory.mktemp("session"), monkeypatch)
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(main, ["release", "apply", *args, "--yes"])
-    assert result.exit_code == 0, result.output
-    assert applied == [passed]
+    assert result.exit_code == 1
+    assert "refusing `--tag`" in result.stderr
+    assert "once its release PR merges, by `pkit version tag --push`" in result.stderr
+    assert "Nothing was written" in result.stderr
+    assert "cross-repository guard" not in result.stderr
+    assert (source_kit / "VERSION").read_text().strip() == "1.5.0"
+    assert list(changesets.unreleased_dir(tmp_path).glob("*.yaml"))
 
 
-def test_apply_pushing_a_tag_without_the_guards_clearance_writes_nothing(tmp_path: Path) -> None:
+def test_apply_refuses_a_piped_yes_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A `y` piped into stdin is no person's answer: without `--yes` the release is
+    refused, naming the command with `--yes`, and nothing is written (#2003)."""
     source_kit = _make_kit(tmp_path)
     _add(source_kit, "backbone", "minor", "x", "a.yaml")
-    plan = release.compute_release(source_kit)
-    with pytest.raises(TypeError, match="needs a clearance"):
-        release.apply_release(source_kit, plan, tag=True, push=True)
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(main, ["release", "apply", "--no-broaden"], input="y\n")
+    assert result.exit_code == 1
+    assert "refusing to release: stdin is not a terminal" in result.stderr
+    assert "pkit release apply --no-broaden --yes" in result.stderr
     assert (source_kit / "VERSION").read_text().strip() == "1.5.0"
+    assert list(changesets.unreleased_dir(tmp_path).glob("*.yaml"))
+
+
+@pytest.mark.usefixtures("at_a_terminal")
+def test_apply_at_a_terminal_writes_on_a_yes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_kit = _make_kit(tmp_path)
+    _add(source_kit, "backbone", "minor", "x", "a.yaml")
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(main, ["release", "apply"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert "Write these versions and consume the changesets?" in result.output
+    assert (source_kit / "VERSION").read_text().strip() == "1.6.0"
 
 
 def test_render_changelog_keys_component_only_release_by_date(tmp_path: Path) -> None:
@@ -610,12 +644,14 @@ def test_apply_backbone_bump_preserves_other_manifest_keys(tmp_path: Path) -> No
     assert updated.components[0].kind == "adapter"
 
 
-def test_apply_backbone_bump_rewrites_only_the_manifest_backbone_version_line(
+def test_apply_backbone_bump_rewrites_only_the_manifest_version_lines(
     tmp_path: Path,
 ) -> None:
-    """The one `backbone_version:` line is rewritten in place: a comment and an
-    explicit default `origin:`, which a YAML round-trip drops, keep every byte —
-    so the release's manifest diff is the line the changeset guard admits (#1161)."""
+    """The `backbone_version:` line is rewritten in place and the missing
+    `completed_version:` line added right after it: a comment and an explicit
+    default `origin:`, which a YAML round-trip drops, keep every byte — so the
+    release's manifest diff is the lines the changeset guard admits (#1161,
+    PRJ-007, ADR-065 point 3)."""
     source_kit = _make_kit(tmp_path, backbone="1.5.0")
     original = (
         "schema_version: 1\n"
@@ -634,7 +670,42 @@ def test_apply_backbone_bump_rewrites_only_the_manifest_backbone_version_line(
     release.apply_release(source_kit, release.compute_release(source_kit), tag=False)
 
     assert manifest.read_text(encoding="utf-8") == original.replace(
-        "backbone_version: 1.5.0", "backbone_version: 1.6.0"
+        "backbone_version: 1.5.0\n", "backbone_version: 1.6.0\ncompleted_version: 1.6.0\n"
+    )
+
+
+def test_apply_backbone_bump_rewrites_an_existing_completion_line(tmp_path: Path) -> None:
+    """Both recorded states move to the release, each on its own line (PRJ-007,
+    ADR-065 point 3): the source reads as complete at the version it ships."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    manifest = source_kit / "manifest.yaml"
+    original = (
+        "schema_version: 1\nbackbone_version: 1.5.0\ncompleted_version: 1.5.0\ncomponents: []\n"
+    )
+    manifest.write_text(original, encoding="utf-8")
+    _add(source_kit, "backbone", "minor", "x", "a.yaml")
+
+    release.apply_release(source_kit, release.compute_release(source_kit), tag=False)
+
+    assert manifest.read_text(encoding="utf-8") == original.replace("1.5.0", "1.6.0")
+    updated = read_backbone_manifest(source_kit.parent)
+    assert updated is not None and not updated.transition_incomplete
+
+
+def test_apply_writes_a_completion_left_behind_when_the_backbone_line_is_current(
+    tmp_path: Path,
+) -> None:
+    """Each line is checked on its own: a manifest whose backbone line already names
+    the release still gains the completion beside it."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    manifest = source_kit / "manifest.yaml"
+    manifest.write_text("schema_version: 1\nbackbone_version: 1.6.0\n", encoding="utf-8")
+    _add(source_kit, "backbone", "minor", "x", "a.yaml")
+
+    release.apply_release(source_kit, release.compute_release(source_kit), tag=False)
+
+    assert manifest.read_text(encoding="utf-8") == (
+        "schema_version: 1\nbackbone_version: 1.6.0\ncompleted_version: 1.6.0\n"
     )
 
 
@@ -768,6 +839,67 @@ def test_migration_dir_warns_when_release_moves_no_backbone(tmp_path: Path) -> N
     warnings = release.migration_dir_mismatches(source_kit, plan)
     assert len(warnings) == 1
     assert "backbone/1.6.0" in warnings[0]
+
+
+def _add_component_migration_dir(source_kit: Path, subtree: str, version: str) -> None:
+    (source_kit / subtree / "migrations" / version).mkdir(parents=True, exist_ok=True)
+
+
+def test_component_migration_dir_matching_its_computed_release_is_quiet(tmp_path: Path) -> None:
+    source_kit = _make_kit(tmp_path)
+    _write_capability(source_kit, "houseware", "0.3.0", ">=1.0.0,<1.6.0")
+    _add(source_kit, "houseware", "minor", "house feature", "a.yaml")  # 0.3.0 -> 0.4.0
+    _add_component_migration_dir(source_kit, "capabilities/houseware", "0.4.0")
+    _add_component_migration_dir(source_kit, "capabilities/houseware", "0.3.0")  # history
+    plan = release.compute_release(source_kit)
+
+    assert release.migration_dir_mismatches(source_kit, plan) == []
+
+
+def test_component_migration_dir_warns_on_stale_prediction(tmp_path: Path) -> None:
+    source_kit = _make_kit(tmp_path)
+    _write_capability(source_kit, "houseware", "0.3.0", ">=1.0.0,<1.6.0")
+    _add(source_kit, "houseware", "patch", "house fix", "a.yaml")  # 0.3.0 -> 0.3.1
+    _add_component_migration_dir(source_kit, "capabilities/houseware", "0.4.0")
+    plan = release.compute_release(source_kit)
+
+    assert release.migration_dir_mismatches(source_kit, plan) == [
+        "migration dir capabilities/houseware/migrations/0.4.0 does not match the computed "
+        "capability houseware release 0.3.1 (stale version prediction? see #465)."
+    ]
+
+
+def test_component_migration_dir_warns_when_release_moves_no_component_version(
+    tmp_path: Path,
+) -> None:
+    """The adapter's dir predicts a release no changeset makes, while the backbone moves."""
+    source_kit = _make_kit(tmp_path)
+    _add(source_kit, "backbone", "minor", "x", "a.yaml")  # 1.5.0 -> 1.6.0
+    _add_component_migration_dir(source_kit, "adapters/claude-code", "0.6.0")
+    plan = release.compute_release(source_kit)
+
+    assert release.migration_dir_mismatches(source_kit, plan) == [
+        "migration dir adapters/claude-code/migrations/0.6.0 predicts an adapter claude-code "
+        "release, but the computed release moves no adapter claude-code version (stale "
+        "prediction? see #465)."
+    ]
+
+
+def test_migration_dir_warnings_list_the_backbone_first(tmp_path: Path) -> None:
+    source_kit = _make_kit(tmp_path)
+    _write_capability(source_kit, "houseware", "0.3.0", ">=1.0.0,<1.6.0")
+    _add_component_migration_dir(source_kit, "capabilities/houseware", "0.4.0")
+    _add_migration_dir(source_kit, "1.6.0")
+    _add(source_kit, "claude-code", "patch", "adapter fix", "a.yaml")
+    plan = release.compute_release(source_kit)
+
+    warnings = release.migration_dir_mismatches(source_kit, plan)
+    assert [w.split()[2] for w in warnings] == [
+        "backbone/1.6.0",
+        "capabilities/houseware/migrations/0.4.0",
+    ]
+    summary = release.release_summary(source_kit, plan)
+    assert summary["migration_warnings"] == warnings
 
 
 # --- The declared floor raise (PRJ-002 D4) ----------------------------------
@@ -1366,6 +1498,710 @@ def test_apply_writes_the_raised_floor_into_the_changelog(tmp_path: Path) -> Non
     assert "- **houseware 0.4.0** — Needs the new backbone. Requires backbone >=1.4.0.\n" in (
         changelog
     )
+
+
+# --- The declared floor on another capability (PRJ-002 D4; COR-030) ----------
+
+
+def _write_dependent(
+    source_kit: Path, name: str, version: str, requires: str, *, extra: str = ""
+) -> Path:
+    """A capability that lists project-management in `requires_capabilities`."""
+    pkg = _write_capability(source_kit, name, version, ">=1.0.0,<2.0.0")
+    pkg.write_text(
+        pkg.read_text(encoding="utf-8")
+        + "# The panel folds through project-management's gate.\n"
+        + "requires_capabilities:\n"
+        + "  - name: project-management\n"
+        + f'    version: "{requires}"  # the type axis\n'
+        + extra,
+        encoding="utf-8",
+    )
+    return pkg
+
+
+def _add_capability_floor(
+    source_kit: Path,
+    component: str,
+    kind: str,
+    name: str,
+    floors: dict[str, str],
+    *,
+    body: str = "Uses the new gate.",
+) -> None:
+    """A changeset declaring its component needs a version of each capability."""
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = "".join(f"    {cap}: {value}\n" for cap, value in floors.items())
+    (directory / name).write_text(
+        f"component: {component}\nkind: {kind}\nbody: {body}\n"
+        f"custom:\n  requires_capabilities:\n{lines}",
+        encoding="utf-8",
+    )
+
+
+def _record_component_releases(source_kit: Path, component: str, *versions: str) -> None:
+    """A `CHANGELOG.md` recording `versions` of `component` as its releases."""
+    entries = "".join(f"- **{component} {v}** — A release.\n" for v in versions)
+    (source_kit.parent / "CHANGELOG.md").write_text(
+        f"# Changelog\n\n## 2026-01-01\n\n### Added\n\n{entries}\n", encoding="utf-8"
+    )
+
+
+def test_a_release_floor_rises_to_the_version_the_release_writes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`release` names the project-management this release writes; the floor
+    rises to it in place, its upper bound and comment kept, and the changelog
+    entry of the declaring changeset says so."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.54.0,<1.0.0")
+    silent = _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add(source_kit, "project-management", "minor", "A new floor.", "a.yaml")
+    _add_capability_floor(
+        source_kit, "living-docs", "minor", "b.yaml", {"project-management": "release"}
+    )
+
+    plan = release.compute_release(source_kit)
+    rel = next(r for r in plan.releases if r.component.name == "living-docs")
+    (floor,) = rel.capability_floors
+    assert (floor.old_floor, floor.new_floor, floor.version, floor.moves) == (
+        "0.54.0",
+        "0.55.0",
+        "0.55.0",
+        True,
+    )
+    assert floor.names_release
+    assert floor.lines == ["requires_capabilities project-management floor raised to >=0.55.0"]
+    assert rel.capability_bounds == ()  # the bound admits 0.55.0: nothing to say of it
+    assert release.dependency_range_problems(plan) == []
+
+    release.apply_release(source_kit, plan, tag=False, today=date(2026, 9, 30))
+
+    assert '    version: ">=0.55.0,<1.0.0"  # the type axis\n' in dependent.read_text()
+    assert "  version: 0.2.0\n" in dependent.read_text()
+    assert '    version: ">=0.54.0,<1.0.0"  # the type axis\n' in silent.read_text()
+    assert "raised floor capabilities/living-docs/package.yaml on project-management" in (
+        capsys.readouterr().out
+    )
+    changelog = (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert (
+        "- **living-docs 0.2.0** — Uses the new gate. Requires project-management >=0.55.0.\n"
+    ) in changelog
+
+
+def test_an_explicit_capability_floor_names_a_release_the_tree_records(tmp_path: Path) -> None:
+    """A need an older release meets names that release; the capability need not
+    move, and the floor rises to the version named, not to the current one."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _record_component_releases(source_kit, "project-management", "0.52.0", "0.53.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.50.0,<1.0.0")
+    _add_capability_floor(
+        source_kit, "living-docs", "patch", "a.yaml", {"project-management": '"0.53.0"'}
+    )
+
+    plan = release.compute_release(source_kit)
+    (floor,) = plan.releases[0].capability_floors
+    assert (floor.new_floor, floor.version, floor.moves, floor.names_release) == (
+        "0.53.0",
+        "0.54.0",
+        False,
+        False,
+    )
+    release.apply_release(source_kit, plan, tag=False)
+
+    assert 'version: ">=0.53.0,<1.0.0"' in dependent.read_text()
+
+
+def test_a_capability_floor_at_or_above_the_declared_version_stays(tmp_path: Path) -> None:
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.54.0,<1.0.0")
+    _add_capability_floor(
+        source_kit, "living-docs", "patch", "a.yaml", {"project-management": '"0.54.0"'}
+    )
+
+    plan = release.compute_release(source_kit)
+    (floor,) = plan.releases[0].capability_floors
+    assert not floor.raises
+    assert floor.lines == [
+        "requires_capabilities project-management floor stays >=0.54.0 (already at or above 0.54.0)"
+    ]
+    entry = release.render_changelog_entry(plan, date(2026, 9, 30))
+    assert "Requires project-management" not in entry
+    (summary,) = cast(
+        "list[dict[str, list[dict[str, object]]]]",
+        release.release_summary(source_kit, plan)["releases"],
+    )
+    assert summary["requires_capabilities_floors"] == [
+        {
+            "capability": "project-management",
+            "from": "0.54.0",
+            "to": "0.54.0",
+            "raised": False,
+            "declared": "0.54.0",
+            "names_release": False,
+            "version": "0.54.0",
+            "moves": False,
+            "lines": [
+                "requires_capabilities project-management floor stays >=0.54.0 "
+                "(already at or above 0.54.0)"
+            ],
+            "changelog": None,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("component", "kind", "floors", "problem"),
+    [
+        (
+            "backbone",
+            "minor",
+            {"project-management": "release"},
+            "the backbone has no `requires_capabilities`",
+        ),
+        (
+            "living-docs",
+            "none",
+            {"project-management": '"0.54.0"'},
+            "a `none` changeset moves no version",
+        ),
+        (
+            "living-docs",
+            "minor",
+            {"project-management": "release"},
+            "but no pending changeset moves project-management",
+        ),
+        (
+            "living-docs",
+            "minor",
+            {"project-management": '"0.55.0"'},
+            "names project-management 0.55.0, above the version this tree carries for it (0.54.0",
+        ),
+        (
+            "living-docs",
+            "minor",
+            {"project-management": '"0.51.0"'},
+            "names project-management 0.51.0, which this tree records no release of",
+        ),
+        ("living-docs", "minor", {"project-management": "latest"}, "takes `release`"),
+        ("living-docs", "minor", {"project-management": "0.54"}, "write it in full and quoted"),
+        (
+            "living-docs",
+            "minor",
+            {"backbone": "release"},
+            "names 'backbone', which is the backbone",
+        ),
+        (
+            "living-docs",
+            "minor",
+            {"wildware": "release"},
+            "which is no component this tree carries",
+        ),
+        ("living-docs", "minor", {"evidence": '"0.5.0"'}, "which 'living-docs' does not list"),
+        ("houseware", "minor", {"project-management": '"0.54.0"'}, "lists 2 times"),
+        ("oddware", "minor", {"project-management": '"0.54.0"'}, "the release cannot raise"),
+    ],
+)
+def test_compute_refuses_a_capability_floor_it_cannot_carry(
+    tmp_path: Path, component: str, kind: str, floors: dict[str, str], problem: str
+) -> None:
+    """A declared capability floor is never dropped silently: the release refuses."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _record_component_releases(source_kit, "project-management", "0.52.0", "0.53.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    _write_capability(source_kit, "evidence", "0.5.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.50.0,<1.0.0")
+    _write_dependent(
+        source_kit,
+        "houseware",
+        "0.1.0",
+        ">=0.50.0,<1.0.0",
+        extra='  - name: project-management\n    version: ">=0.40.0"\n',
+    )
+    odd = _write_capability(source_kit, "oddware", "0.1.0", ">=1.0.0,<2.0.0")
+    odd.write_text(
+        odd.read_text()
+        + 'requires_capabilities: [{name: project-management, version: ">=0.5.0"}]\n',
+        encoding="utf-8",
+    )
+    _add_capability_floor(source_kit, component, kind, "a.yaml", floors)
+
+    with pytest.raises(
+        click.ClickException, match="cannot raise a requires_capabilities floor"
+    ) as err:
+        release.compute_release(source_kit)
+    assert problem in err.value.message
+
+
+def test_a_release_floor_raised_past_the_upper_bound_widens_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A need on the project-management this release writes is a claim to run on
+    it (PRJ-002 D4): a `release` floor raised to a major the bound excludes widens
+    the bound up to the next major, and the changelog says both."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add(source_kit, "project-management", "major", "A breaking change.", "a.yaml")
+    _add_capability_floor(
+        source_kit, "software-engineering", "minor", "b.yaml", {"project-management": "release"}
+    )
+
+    plan = release.compute_release(source_kit)
+    rel = next(r for r in plan.releases if r.component.name == "software-engineering")
+    (bound,) = rel.capability_bounds
+    assert (bound.old_bound, bound.new_bound, bound.version, bound.setter.path.name) == (
+        "1.0.0",
+        "2.0.0",
+        "1.0.0",
+        "b.yaml",
+    )
+    assert bound.lines == [
+        "requires_capabilities project-management upper bound widened to <2.0.0 (runs on 1.0.0)"
+    ]
+    release.apply_release(source_kit, plan, tag=False, today=date(2026, 9, 30))
+
+    assert '    version: ">=1.0.0,<2.0.0"  # the type axis\n' in dependent.read_text()
+    assert (
+        "widened upper bound capabilities/software-engineering/package.yaml on "
+        "project-management: <1.0.0 -> <2.0.0"
+    ) in capsys.readouterr().out
+    assert (
+        "- **software-engineering 0.3.0** — Uses the new gate. Requires project-management "
+        ">=1.0.0. Runs on project-management <2.0.0.\n"
+    ) in (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def _add_runs_on(
+    source_kit: Path, component: str, kind: str, name: str, runs_on: dict[str, str]
+) -> None:
+    """A changeset declaring its component runs on each capability's `value`."""
+    directory = changesets.unreleased_dir(source_kit.parent)
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = "".join(f"  {cap}: {value}\n" for cap, value in runs_on.items())
+    (directory / name).write_text(
+        f"component: {component}\nkind: {kind}\nbody: Runs on the new major.\n"
+        f"runs_on_capabilities:\n{lines}",
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.parametrize("broaden", [True, False])
+def test_a_declared_runs_on_widens_the_upper_bound_and_keeps_the_floor(
+    tmp_path: Path, broaden: bool
+) -> None:
+    """`runs_on_capabilities` widens the bound to admit the version this release
+    writes, up to the next major; the floor stays as written, and `--no-broaden`
+    does not skip it — it was declared."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add(source_kit, "project-management", "major", "A breaking change.", "a.yaml")
+    _add_runs_on(
+        source_kit, "software-engineering", "patch", "b.yaml", {"project-management": "release"}
+    )
+
+    plan = release.compute_release(source_kit)
+    rel = next(r for r in plan.releases if r.component.name == "software-engineering")
+    assert rel.capability_floors == ()
+    (summary,) = [
+        r
+        for r in cast(
+            "list[dict[str, object]]", release.release_summary(source_kit, plan)["releases"]
+        )
+        if r["component"] == "software-engineering"
+    ]
+    assert summary["requires_capabilities_bounds"] == [
+        {
+            "capability": "project-management",
+            "from": "1.0.0",
+            "to": "2.0.0",
+            "widened": True,
+            "version": "1.0.0",
+            "lines": [
+                "requires_capabilities project-management upper bound widened to <2.0.0 "
+                "(runs on 1.0.0)"
+            ],
+            "changelog": "Runs on project-management <2.0.0.",
+        }
+    ]
+    release.apply_release(source_kit, plan, tag=False, broaden=broaden, today=date(2026, 9, 30))
+
+    assert '    version: ">=0.54.0,<2.0.0"  # the type axis\n' in dependent.read_text()
+    assert (
+        "- **software-engineering 0.2.1** — Runs on the new major. Runs on project-management "
+        "<2.0.0.\n"
+    ) in (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_a_declared_runs_on_a_bound_that_admits_the_version_leaves_it(tmp_path: Path) -> None:
+    """Widen-only: a bound that admits the version this release writes stays, the
+    plan says so, and the changelog says nothing of it."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add(source_kit, "project-management", "minor", "A new floor.", "a.yaml")
+    _add_runs_on(
+        source_kit, "software-engineering", "patch", "b.yaml", {"project-management": "release"}
+    )
+    before = dependent.read_text()
+
+    plan = release.compute_release(source_kit)
+    rel = next(r for r in plan.releases if r.component.name == "software-engineering")
+    (bound,) = rel.capability_bounds
+    assert not bound.widens
+    assert bound.lines == [
+        "requires_capabilities project-management upper bound stays <1.0.0 (already admits 0.55.0)"
+    ]
+    assert bound.changelog_sentence is None
+    release.apply_release(source_kit, plan, tag=False, today=date(2026, 9, 30))
+
+    assert dependent.read_text() == before.replace("version: 0.2.0", "version: 0.2.1")
+
+
+def test_an_explicit_floor_and_a_declared_runs_on_ride_one_changeset(tmp_path: Path) -> None:
+    """The floor names a release that has shipped, and the bound widens to the
+    major this release writes: one changeset carries both claims."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _record_component_releases(source_kit, "project-management", "0.53.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.50.0,<1.0.0")
+    _add(source_kit, "project-management", "major", "A breaking change.", "a.yaml")
+    directory = changesets.unreleased_dir(source_kit.parent)
+    (directory / "b.yaml").write_text(
+        "component: software-engineering\nkind: minor\nbody: Uses both.\n"
+        "requires_capabilities:\n  project-management: '0.53.0'\n"
+        "runs_on_capabilities:\n  project-management: release\n",
+        encoding="utf-8",
+    )
+
+    plan = release.compute_release(source_kit)
+    release.apply_release(source_kit, plan, tag=False, today=date(2026, 9, 30))
+
+    assert 'version: ">=0.53.0,<2.0.0"' in dependent.read_text()
+    assert (
+        "Uses both. Requires project-management >=0.53.0. Runs on project-management <2.0.0.\n"
+    ) in (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("component", "kind", "runs_on", "problem"),
+    [
+        (
+            "backbone",
+            "minor",
+            {"project-management": "release"},
+            "the backbone has no `requires_capabilities` to widen",
+        ),
+        (
+            "software-engineering",
+            "none",
+            {"project-management": "release"},
+            "a `none` changeset moves no version",
+        ),
+        (
+            "software-engineering",
+            "minor",
+            {"evidence": "release"},
+            "but no pending changeset moves evidence",
+        ),
+        (
+            "software-engineering",
+            "minor",
+            {"project-management": "'1.0.0'"},
+            "`runs_on_capabilities.project-management` takes only `release`",
+        ),
+        (
+            "software-engineering",
+            "minor",
+            {"backbone": "release"},
+            "names 'backbone', which is the backbone",
+        ),
+        (
+            "software-engineering",
+            "minor",
+            {"wildware": "release"},
+            "which is no component this tree carries",
+        ),
+        ("living-docs", "minor", {"project-management": "release"}, "does not list"),
+        ("houseware", "minor", {"project-management": "release"}, "lists 2 times"),
+        ("oddware", "minor", {"project-management": "release"}, "the release cannot widen"),
+    ],
+)
+def test_compute_refuses_a_runs_on_it_cannot_carry(
+    tmp_path: Path, component: str, kind: str, runs_on: dict[str, str], problem: str
+) -> None:
+    """A declared widening is never dropped silently: the release refuses."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    _write_capability(source_kit, "evidence", "0.5.0", ">=1.0.0,<2.0.0")
+    _write_capability(source_kit, "living-docs", "0.1.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.50.0,<1.0.0")
+    _write_dependent(
+        source_kit,
+        "houseware",
+        "0.1.0",
+        ">=0.50.0,<1.0.0",
+        extra='  - name: project-management\n    version: ">=0.40.0"\n',
+    )
+    odd = _write_capability(source_kit, "oddware", "0.1.0", ">=1.0.0,<2.0.0")
+    odd.write_text(
+        odd.read_text()
+        + 'requires_capabilities: [{name: project-management, version: ">=0.5.0"}]\n',
+        encoding="utf-8",
+    )
+    _add(source_kit, "project-management", "minor", "A new floor.", "a.yaml")
+    _add_runs_on(source_kit, component, kind, "b.yaml", runs_on)
+
+    with pytest.raises(
+        click.ClickException, match="cannot widen a requires_capabilities upper bound"
+    ) as err:
+        release.compute_release(source_kit)
+    assert problem in err.value.message
+
+
+def test_an_explicit_floor_past_the_upper_bound_still_refuses_the_release(tmp_path: Path) -> None:
+    """Only `release` claims to run on a version: an explicit floor at a release
+    the bound excludes widens nothing, and `plan` refuses the empty range before
+    `apply` writes anything."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _record_component_releases(source_kit, "project-management", "1.0.0")
+    _write_capability(source_kit, "project-management", "1.0.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add_capability_floor(
+        source_kit, "software-engineering", "minor", "a.yaml", {"project-management": "'1.0.0'"}
+    )
+
+    with pytest.raises(click.ClickException, match="admit no version of project-management"):
+        release.compute_release(source_kit)
+
+
+def test_a_range_that_excludes_the_version_a_release_writes_refuses_the_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A project-management major two dependents' bounds exclude: `plan`, `plan
+    --json` and `apply` refuse before anything is written, naming each dependent,
+    its range, the capability and the version, and what to declare."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    pm = _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.40.0,<1.0.0")
+    _add(source_kit, "project-management", "major", "A breaking change.", "a.yaml")
+    before = dependent.read_text()
+
+    with pytest.raises(click.ClickException) as err:
+        release.compute_release(source_kit)
+    message = err.value.message
+    assert message.startswith(
+        "cannot leave a capability whose range excludes the version of a capability it "
+        "depends on (PRJ-002 D4); nothing was written:"
+    )
+    for name, version_range in (
+        ("living-docs", ">=0.40.0,<1.0.0"),
+        ("software-engineering", ">=0.54.0,<1.0.0"),
+    ):
+        assert (
+            f"{name}: its range on project-management, {version_range!r}, excludes "
+            "project-management 1.0.0, the version this release writes for it. If "
+            f"{name} runs on project-management 1.0.0, declare it on a changeset of {name} "
+            "that moves its version — `runs_on_capabilities: {project-management: release}`"
+        ) in message
+
+    monkeypatch.chdir(tmp_path)
+    for args in (["release", "plan"], ["release", "plan", "--json"], ["release", "apply", "--yes"]):
+        result = CliRunner().invoke(main, args)
+        assert result.exit_code == 1, result.output
+        assert "software-engineering: its range on project-management" in result.output
+
+    assert dependent.read_text() == before
+    assert "  version: 0.54.0\n" in pm.read_text()
+    assert not (tmp_path / "CHANGELOG.md").exists()
+    assert len(list(changesets.unreleased_dir(tmp_path).glob("*.yaml"))) == 1
+
+
+def test_a_range_that_excludes_the_version_the_tree_carries_refuses_the_release(
+    tmp_path: Path,
+) -> None:
+    """A dependency the release does not move is read at the version the tree
+    carries. No declaration answers that, so the refusal names the pair and the
+    correction a branch may make (PRJ-002 D1)."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "1.0.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add(source_kit, "software-engineering", "patch", "A fix.", "a.yaml")
+
+    with pytest.raises(click.ClickException) as err:
+        release.compute_release(source_kit)
+
+    assert (
+        "excludes project-management 1.0.0, the version this release carries for it. No "
+        "pending changeset moves project-management, so no declaration widens the range: "
+        "correct it on a branch to admit project-management 1.0.0, moving only the bound that "
+        "excludes it (PRJ-002 D1). `pkit validate` reports the pair out of range where both "
+        "are installed."
+    ) in err.value.message
+    assert "runs_on_capabilities" not in err.value.message
+
+
+def test_a_release_that_moves_no_version_is_not_refused_for_a_range(tmp_path: Path) -> None:
+    """Only `none` changesets: the release writes no version and no tag, so a
+    range out of step with the tree is left to validation, and the sweep runs."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "1.0.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "software-engineering", "0.2.0", ">=0.54.0,<1.0.0")
+    _add(source_kit, "software-engineering", "none", "Docs only.", "a.yaml")
+
+    plan = release.compute_release(source_kit)
+
+    assert plan.is_empty
+    release.apply_release(source_kit, plan, tag=False)
+    assert list(changesets.unreleased_dir(tmp_path).glob("*.yaml")) == []
+
+
+def test_the_plan_json_carries_no_dependency_warnings(tmp_path: Path) -> None:
+    """A range that excludes a dependency refuses the plan, so its JSON has no
+    key for one."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    _add(source_kit, "project-management", "minor", "A new floor.", "a.yaml")
+
+    summary = release.release_summary(source_kit, release.compute_release(source_kit))
+
+    assert "dependency_warnings" not in summary
+    (rel,) = cast("list[dict[str, object]]", summary["releases"])
+    assert rel["requires_capabilities_bounds"] == []
+
+
+def test_both_floors_close_the_entry_of_the_changeset_that_set_them(tmp_path: Path) -> None:
+    """The backbone's sentence first, then each capability's, in name order."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _record_component_releases(source_kit, "evidence", "0.4.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    _write_capability(source_kit, "evidence", "0.5.0", ">=1.0.0,<2.0.0")
+    _write_dependent(
+        source_kit,
+        "living-docs",
+        "0.1.0",
+        ">=0.50.0,<1.0.0",
+        extra='  - name: evidence\n    version: ">=0.1.0,<1.0.0"\n',
+    )
+    _add(source_kit, "project-management", "minor", "A new floor.", "a.yaml")
+    directory = changesets.unreleased_dir(source_kit.parent)
+    (directory / "b.yaml").write_text(
+        "component: living-docs\nkind: minor\nbody: Uses both.\nrequires_backbone: release\n"
+        "requires_capabilities:\n  project-management: release\n  evidence: '0.4.0'\n",
+        encoding="utf-8",
+    )
+
+    entry = release.render_changelog_entry(release.compute_release(source_kit), date(2026, 9, 30))
+
+    assert (
+        "- **living-docs 0.2.0** — Uses both. Requires backbone >=1.5.0. Requires evidence "
+        ">=0.4.0. Requires project-management >=0.55.0.\n"
+    ) in entry
+
+
+def test_an_explicit_capability_floor_is_bounded_by_the_installed_version(
+    tmp_path: Path,
+) -> None:
+    """The version the tree carries is the one validation reads: a registered
+    capability's manifest, not its package. Its package ahead of its manifest, an
+    explicit floor at the package's version is refused, and one at the
+    manifest's passes."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _record_component_releases(source_kit, "project-management", "0.53.0", "0.54.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.50.0,<1.0.0")
+    receipt = source_kit / "capabilities" / "project-management" / "project" / "manifest.yaml"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text(
+        "schema_version: 1\ncomponent:\n  kind: capability\n  name: project-management\n"
+        "  version: 0.53.0\n",
+        encoding="utf-8",
+    )
+    (source_kit / "manifest.yaml").write_text(
+        "schema_version: 1\nbackbone_version: 1.5.0\ncomponents:\n"
+        "  - kind: capability\n    name: project-management\n"
+        "    manifest: .pkit/capabilities/project-management/project/manifest.yaml\n",
+        encoding="utf-8",
+    )
+    _add_capability_floor(
+        source_kit, "living-docs", "patch", "a.yaml", {"project-management": '"0.54.0"'}
+    )
+
+    with pytest.raises(
+        click.ClickException, match=r"above the version this tree carries for it \(0\.53\.0"
+    ):
+        release.compute_release(source_kit)
+
+    _add_capability_floor(
+        source_kit, "living-docs", "patch", "a.yaml", {"project-management": '"0.53.0"'}
+    )
+    (floor,) = release.compute_release(source_kit).releases[0].capability_floors
+    assert floor.new_floor == "0.53.0"
+
+
+def test_a_registry_that_does_not_read_leaves_the_release_planning(tmp_path: Path) -> None:
+    """The release reads the registry only for the versions the tree carries. A
+    registry entry it cannot read leaves each package's version, as before this
+    read, and validation reports the registry."""
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    (source_kit / "manifest.yaml").write_text(
+        "schema_version: 1\nbackbone_version: 1.5.0\ncomponents:\n  - kind: capability\n",
+        encoding="utf-8",
+    )
+    _add(source_kit, "project-management", "patch", "A fix.", "a.yaml")
+
+    plan = release.compute_release(source_kit)
+
+    assert plan.versions.carries["project-management"] == "0.54.0"
+    assert plan.versions.writes == {"project-management": "0.54.1"}
+
+
+def test_the_release_commit_validates_after_a_release_floor_rises_on_project_management(
+    tmp_path: Path,
+) -> None:
+    """A tree shaped like project-kit's source: project-management registered
+    kit-shipped with no manifest (ADR-059), living-docs incubated. Validation reads
+    project-management from the `package.yaml` whose `version:` line the release
+    writes (PRJ-007 point 1, ADR-065 point 2). So after a release raises living-docs'
+    floor to the project-management it writes, validation still reads the pair in
+    range."""
+    from project_kit import connections
+
+    source_kit = _make_kit(tmp_path, backbone="1.5.0")
+    pm = _write_capability(source_kit, "project-management", "0.54.0", ">=1.0.0,<2.0.0")
+    dependent = _write_dependent(source_kit, "living-docs", "0.1.0", ">=0.54.0,<1.0.0")
+    (source_kit / "manifest.yaml").write_text(
+        "schema_version: 1\nbackbone_version: 1.5.0\ncomponents:\n"
+        "  - kind: capability\n    name: project-management\n"
+        "    manifest: .pkit/capabilities/project-management/project/manifest.yaml\n"
+        "  - kind: capability\n    name: living-docs\n"
+        "    manifest: .pkit/capabilities/living-docs/manifest.yaml\n"
+        "    origin: incubated-in-repo\n",
+        encoding="utf-8",
+    )
+    assert connections.versions_outcome(tmp_path).errors == ()
+    _add(source_kit, "project-management", "minor", "A new floor.", "a.yaml")
+    _add_capability_floor(
+        source_kit, "living-docs", "minor", "b.yaml", {"project-management": "release"}
+    )
+
+    release.apply_release(source_kit, release.compute_release(source_kit), tag=False)
+
+    assert "  version: 0.55.0\n" in pm.read_text(encoding="utf-8")
+    assert 'version: ">=0.55.0,<1.0.0"' in dependent.read_text(encoding="utf-8")
+    capabilities = source_kit / "capabilities"
+    assert not [
+        *capabilities.glob("*/manifest.yaml"),
+        *capabilities.glob("*/project/manifest.yaml"),
+    ]
+    assert connections.versions_outcome(tmp_path).errors == ()
 
 
 # --- Dogfood: the release that ships the backbone-owned journal line ---------

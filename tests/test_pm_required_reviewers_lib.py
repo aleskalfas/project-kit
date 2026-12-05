@@ -27,6 +27,7 @@ import importlib.util
 import sys
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 import pytest
 
@@ -112,6 +113,9 @@ def _resolve(
     files_unresolvable=None,
     opt_outs=None,
     not_code=_UNSET,
+    ruled=(),
+    ruled_reads=None,
+    files_read=None,
 ):
     """Drive resolve_required_local_reviewers with injected fetchers.
 
@@ -131,6 +135,11 @@ def _resolve(
 
     `not_code` is the configured `review.floors.not_code` value (raw); left
     unset, the config carries no `floors` block, as most adopters' do.
+
+    `ruled` is what the ruled-artefacts reader answers: the locations of the
+    altered ruled artefacts, or a string — the reason it cannot answer. Each
+    read appends the PR number to `ruled_reads`, and each changed-files fetch
+    the PR number to `files_read`, when given.
     """
     labels = labels or {}
     changed = changed or []
@@ -150,9 +159,18 @@ def _resolve(
         return [{"name": n} for n in val]
 
     def changed_fn(pr):
+        if files_read is not None:
+            files_read.append(pr)
         if files_unresolvable is not None:
             return rr._Unresolvable(files_unresolvable)
         return list(changed)
+
+    def ruled_fn(pr):
+        if ruled_reads is not None:
+            ruled_reads.append(pr)
+        if isinstance(ruled, str):
+            return rr._Unresolvable(ruled)
+        return tuple(ruled)
 
     return rr.resolve_required_local_reviewers(
         99,
@@ -164,6 +182,7 @@ def _resolve(
         opt_outs=_OO.read_opt_outs(config),
         not_code=rr.read_not_code(config),
         collect_contributions=lambda repo_root: collection,
+        ruled_artefacts=ruled_fn,
     )
 
 
@@ -361,7 +380,7 @@ def test_collection_gated_before_closing_issues(rr, rc) -> None:
     assert res.error.kind == rr.ERROR_COLLECTION
 
 
-# ---- type-axis resolution (DEC-032 amendment) -------------------------
+# ---- type-axis resolution (DEC-032 D1) --------------------------------
 
 
 def _type_collection(rc, *, values=("feature",), reviewer="code-reviewer"):
@@ -451,7 +470,7 @@ def test_type_and_workstream_both_read(rr, rc) -> None:
     assert only_type.required_local == ("reviewer",)
 
 
-# ---- wildcard / axis-present predicate (DEC-032 amendment) -------------
+# ---- wildcard / axis-present predicate (DEC-032 D1) --------------------
 
 
 def _wildcard_type_collection(rc, *, reviewer="code-reviewer"):
@@ -489,7 +508,7 @@ def test_wildcard_requires_axis_present(rr, rc) -> None:
     assert res.required_local == ("reviewer",)
 
 
-# ---- diff-property floor (DEC-032 amendment) --------------------------
+# ---- diff-property floor (DEC-032 D1) ---------------------------------
 
 
 def _floor_collection(rc, *, reviewer="code-reviewer"):
@@ -1094,6 +1113,84 @@ def test_satisfied_floors_reads_only_what_the_list_leaves(rr) -> None:
     ) == {rr.FLOOR_TOUCHES_CODE}
 
 
+#: An answer file, in the folder the backbone gives (COR-062 point 2).
+_FOLDER = ".pkit/project/friction/answers"
+_ANSWER_FILE = f"{_FOLDER}/20261022T090000Z-1a2b3c4d.yaml"
+
+
+def _folder_reader(folder: str | None) -> tuple[list[None], Any]:
+    """A stand-in for the backbone's folder of friction answers, and each time it is
+    asked."""
+    asked: list[None] = []
+
+    def read() -> str | None:
+        asked.append(None)
+        return folder
+
+    return asked, read
+
+
+@pytest.mark.parametrize("patterns", [(".changes/**",), (), ("generated/**",)])
+def test_an_answer_file_is_never_code_whatever_the_not_code_list_says(rr, patterns) -> None:
+    """A path in the backbone's folder of friction answers satisfies no `touches-code`
+    floor, whether or not the list names it, so a change that only answers draws no
+    code review, and a push that only answers stales no such approval (DEC-032 D1)."""
+    asked, read = _folder_reader(_FOLDER)
+    listed = rr.NotCode(patterns=patterns)
+    not_code = rr.NotCode(patterns=patterns, answers_folder=read)
+    assert rr.satisfied_floors([_ANSWER_FILE], not_code) == set()
+    assert rr.satisfied_floors([_ANSWER_FILE, "docs/a.md"], not_code) == set()
+    assert rr.satisfied_floors([_ANSWER_FILE, "src/app.py"], not_code) == {rr.FLOOR_TOUCHES_CODE}
+    assert asked  # read from the backbone, never named here
+    assert not_code == listed  # the reader is no part of the list's identity
+
+
+def test_the_folder_is_asked_only_where_the_floor_turns_on_it(rr) -> None:
+    """Paths the list leaves that touch no code reach no floor whatever the folder
+    holds, so the backbone is not asked."""
+    asked, read = _folder_reader(_FOLDER)
+    not_code = rr.NotCode(answers_folder=read)
+    assert rr.satisfied_floors([_CHANGESET, "docs/a.md"], not_code) == set()
+    assert rr.satisfied_floors([], not_code) == set()
+    assert asked == []
+
+
+@pytest.mark.parametrize("folder", [None, ""])
+def test_a_folder_the_backbone_does_not_give_sets_no_path_apart(rr, folder) -> None:
+    """Without the backbone's folder, an answer file is read by the suffix test, as
+    before: more review, never less (DEC-032 D5)."""
+    _asked, read = _folder_reader(folder)
+    assert rr.satisfied_floors([_ANSWER_FILE], rr.NotCode(answers_folder=read)) == {
+        rr.FLOOR_TOUCHES_CODE
+    }
+    assert rr.satisfied_floors([_ANSWER_FILE]) == {rr.FLOOR_TOUCHES_CODE}  # no reader at all
+
+
+def test_the_resolver_requires_no_code_review_of_a_change_that_only_answers(rr, rc) -> None:
+    """Through the resolver: the code panel's floor is not reached by answer files, and
+    is by code beside them."""
+    asked, read = _folder_reader(_FOLDER)
+
+    def resolved(changed: list[str]) -> Any:
+        return rr.resolve_required_local_reviewers(
+            99,
+            baseline_local=["reviewer"],
+            repo_root=REPO,
+            closing_issue_numbers=lambda _pr: [],
+            issue_labels=lambda _n: [],
+            changed_files=lambda _pr: list(changed),
+            not_code=rr.NotCode(answers_folder=read),
+            collect_contributions=lambda _root: _se_collection(rc),
+            ruled_artefacts=lambda _pr: (),
+        )
+
+    only_answers = resolved([_ANSWER_FILE, _CHANGESET])
+    assert only_answers.ok and only_answers.required_local == ("reviewer",)
+    with_code = resolved([_ANSWER_FILE, "src/app.py"])
+    assert with_code.ok and "code-reviewer" in with_code.required_local
+    assert asked
+
+
 # ---- which reviewers only a floor requires (#1179) ----------------------
 #
 # The freshness rule keeps a floor-scoped reviewer's approval standing until
@@ -1205,3 +1302,316 @@ def test_read_not_code(rr) -> None:
     assert rr.read_not_code(
         {"review": {"floors": {"not_code": [" a/** ", "b/*.yaml"]}}}
     ).patterns == ("a/**", "b/*.yaml")
+
+
+# ---- the touches-ruled-artefact floor (#1386) ----------------------------
+#
+# A contribution can require its reviewer when the change alters an artefact
+# an accepted rule binds on. The backbone answers which, through the injected
+# reader; the resolver asks it for every change while a contribution names the
+# floor, whatever the changed paths, and the not-code list does not narrow it.
+
+_RULES = "rule-set-reviewer"
+_RULED_PAGE = "docs/guides/a.md"
+
+
+def _ruled_collection(rc, *, floor=None, capability="living-docs"):
+    rule = rc.ContributionRule(
+        capability=capability,
+        predicate={},
+        reviewer=_RULES,
+        floor=floor or rc.FLOOR_TOUCHES_RULED_ARTEFACT,
+    )
+    return rc.ContributionCollection(rules=(rule,), capabilities_walked=(capability,))
+
+
+def test_a_change_altering_a_ruled_artefact_requires_the_reviewer(rr, rc) -> None:
+    reads: list[int] = []
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc),
+        closing=[],
+        changed=[_RULED_PAGE, "src/app.py"],
+        ruled=(_RULED_PAGE,),
+        ruled_reads=reads,
+    )
+    assert res.ok
+    assert res.required_local == ("reviewer", _RULES)
+    assert res.contributed_by == {_RULES: "living-docs"}
+    assert res.floors_by_reviewer == {_RULES: frozenset({"touches-ruled-artefact"})}
+    assert reads == [99]
+
+
+def test_a_change_altering_no_ruled_artefact_requires_nothing_more(rr, rc) -> None:
+    """Markdown changed, but nothing the backbone names: outside every scope,
+    under rules that are all proposed, or only a revalidation written."""
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc),
+        closing=[42],
+        labels={42: ["type:docs"]},
+        changed=["docs/notes/n.md"],
+        ruled=(),
+    )
+    assert res.ok and res.required_local == ("reviewer",)
+
+
+def test_a_change_to_the_declared_places_alone_requires_the_reviewer(rr, rc) -> None:
+    """A change only to the configuration that brings a ruled page into the
+    declared places touches no file of it. The backbone lists the page as
+    added, so the floor fires: no changed path says the question may be
+    skipped (DEC-032 D1)."""
+    reads: list[int] = []
+    files_read: list[int] = []
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc),
+        closing=[],
+        changed=[".pkit/project/config.yaml"],
+        ruled=(_RULED_PAGE,),
+        ruled_reads=reads,
+        files_read=files_read,
+    )
+    assert res.ok and res.required_local == ("reviewer", _RULES)
+    assert reads == [99]
+    # The floor reads the backbone's answer, never the PR's changed files.
+    assert files_read == []
+
+
+def test_no_contribution_naming_the_floor_reads_no_commit(rr, rc) -> None:
+    reads: list[int] = []
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_floor_collection(rc),
+        closing=[],
+        changed=[_RULED_PAGE],
+        ruled="the reader must not be asked",
+        ruled_reads=reads,
+    )
+    assert res.ok and res.required_local == ("reviewer",)
+    assert reads == []
+
+
+def test_the_not_code_list_does_not_narrow_the_ruled_floor(rr, rc) -> None:
+    """An adopter listing its pages as not code keeps them under rules review."""
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc),
+        closing=[],
+        changed=[_RULED_PAGE],
+        not_code=["docs/**"],
+        ruled=(_RULED_PAGE,),
+    )
+    assert res.ok and res.required_local == ("reviewer", _RULES)
+
+
+def test_a_ruled_reader_that_cannot_answer_fails_closed_with_its_reason(rr, rc) -> None:
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc),
+        closing=[],
+        changed=[_RULED_PAGE],
+        ruled="this checkout is shallow, so the history between the commits may not be here",
+    )
+    assert not res.ok
+    assert res.error.kind == rr.ERROR_RULED_ARTEFACTS
+    assert "this checkout is shallow" in res.error.message
+    assert res.required_local == ()
+
+
+def test_the_ruled_floor_alone_reads_no_list_of_changed_files(rr, rc) -> None:
+    """The floor asks the backbone, never GitHub's list of changed files, so a
+    list that cannot be read does not touch it."""
+    files_read: list[int] = []
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc),
+        closing=[],
+        files_unresolvable="gh api pulls/99/files failed: boom",
+        ruled=(_RULED_PAGE,),
+        files_read=files_read,
+    )
+    assert res.ok and res.required_local == ("reviewer", _RULES)
+    assert files_read == []
+
+
+def test_an_unreadable_diff_still_fails_the_code_floor_beside_it(rr, rc) -> None:
+    collection = rc.ContributionCollection(
+        rules=_se_collection(rc).rules + _ruled_collection(rc).rules,
+        capabilities_walked=(_SE, "living-docs"),
+    )
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=collection,
+        closing=[],
+        files_unresolvable="gh api pulls/99/files failed: boom",
+        ruled=(_RULED_PAGE,),
+    )
+    assert not res.ok and res.error.kind == rr.ERROR_CHANGED_FILES
+
+
+def test_no_reader_given_fails_closed(rr, rc) -> None:
+    res = rr.resolve_required_local_reviewers(
+        99,
+        baseline_local=["reviewer"],
+        repo_root=REPO,
+        closing_issue_numbers=lambda pr: [],
+        issue_labels=lambda n: [],
+        changed_files=lambda pr: [_RULED_PAGE],
+        collect_contributions=lambda repo_root: _ruled_collection(rc),
+    )
+    assert not res.ok and res.error.kind == rr.ERROR_RULED_ARTEFACTS
+
+
+def test_both_floors_read_their_own_way_on_one_change(rr, rc) -> None:
+    """A page and a `.py` draw both floors, each read its own way."""
+    collection = rc.ContributionCollection(
+        rules=_se_collection(rc).rules + _ruled_collection(rc).rules,
+        capabilities_walked=(_SE, "living-docs"),
+    )
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=collection,
+        closing=[],
+        changed=[_RULED_PAGE, "src/app.py"],
+        ruled=(_RULED_PAGE,),
+    )
+    assert res.ok
+    assert _RULES in res.required_local and "code-reviewer" in res.required_local
+
+
+# ---- an unknown floor (#1386) ------------------------------------------------
+
+
+def test_an_unknown_floor_requires_its_reviewer_on_every_change(rr, rc) -> None:
+    """A floor a later pm defines requires its reviewer here, whatever the diff,
+    and reads no diff for it."""
+    files_read: list[int] = []
+    res = _resolve(
+        rr,
+        baseline=["reviewer"],
+        collection=_ruled_collection(rc, floor="touches-secrets"),
+        closing=[],
+        changed=["README.md"],
+        files_read=files_read,
+    )
+    assert res.ok
+    assert res.required_local == ("reviewer", _RULES)
+    assert res.floors_by_reviewer == {_RULES: frozenset({"touches-secrets"})}
+    assert files_read == []
+
+
+def test_reached_floors_reads_each_floor_its_own_way(rr) -> None:
+    asked: list[str] = []
+
+    def ruled():
+        asked.append("ruled")
+        return (_RULED_PAGE,)
+
+    floors = frozenset({"touches-code", "touches-ruled-artefact", "touches-secrets"})
+    not_code = rr.parse_not_code(["docs/**"])
+    assert rr.reached_floors(
+        floors, ["src/app.py"], not_code=not_code, ruled_artefacts=lambda: ()
+    ) == {"touches-code", "touches-secrets"}
+    # Asked whatever the paths: a change to the declared places alone alters
+    # artefacts whose files it does not touch.
+    assert rr.reached_floors(
+        floors, [".pkit/project/config.yaml"], not_code=not_code, ruled_artefacts=ruled
+    ) == {"touches-code", "touches-ruled-artefact", "touches-secrets"}
+    assert rr.reached_floors(floors, [_RULED_PAGE], not_code=not_code, ruled_artefacts=ruled) == {
+        "touches-ruled-artefact",
+        "touches-secrets",
+    }
+    assert asked == ["ruled", "ruled"]
+    found = rr.reached_floors(
+        frozenset({"touches-ruled-artefact"}),
+        [_RULED_PAGE],
+        ruled_artefacts=lambda: rr._Unresolvable("boom"),
+    )
+    assert isinstance(found, rr._RuledArtefactsUnresolvable) and found.reason == "boom"
+
+
+# ---- the reviewers a floor requires (#2661) ------------------------------
+#
+# land-work's check of the merge reads which reviewers the ruled-artefact floor
+# requires, the contributions read as the resolution reads them, before it asks
+# the backbone about the merge (DEC-064 point 8).
+
+
+def test_floor_reviewers_names_the_reviewers_of_that_floor_alone(rr, rc) -> None:
+    collection = rc.ContributionCollection(
+        rules=(*_ruled_collection(rc).rules, *_se_collection(rc).rules),
+        capabilities_walked=("living-docs", _SE),
+    )
+
+    def floor(kind: str) -> Any:
+        return rr.floor_reviewers(kind, REPO, collect_contributions=lambda _root: collection)
+
+    assert floor(rc.FLOOR_TOUCHES_RULED_ARTEFACT) == (_RULES,)
+    assert floor(rc.FLOOR_TOUCHES_CODE) == ("code-reviewer", "security-reviewer", "docs-reviewer")
+
+
+def test_floor_reviewers_names_none_where_no_contribution_names_the_floor(rr, rc) -> None:
+    assert (
+        rr.floor_reviewers(
+            rc.FLOOR_TOUCHES_RULED_ARTEFACT,
+            REPO,
+            collect_contributions=lambda _root: _se_collection(rc),
+        )
+        == ()
+    )
+
+
+def test_floor_reviewers_leaves_out_an_opted_out_contribution(rr, rc) -> None:
+    opt_out = {"capability": "living-docs", "reviewer": _RULES, "reason": "Reviewed by hand."}
+    opt_outs = _OO.read_opt_outs({"review": {"agents": {"contributed_opt_out": [opt_out]}}})
+    assert (
+        rr.floor_reviewers(
+            rc.FLOOR_TOUCHES_RULED_ARTEFACT,
+            REPO,
+            opt_outs=opt_outs,
+            collect_contributions=lambda _root: _ruled_collection(rc),
+        )
+        == ()
+    )
+
+
+@pytest.mark.parametrize(
+    ("collection", "opt_outs", "kind"),
+    [
+        ("undeployed", [], "collection-error"),
+        ("ruled", [_DOCS_OPT_OUT], "opt-out-invalid"),
+        ("ruled", "not a list", "opt-out-invalid"),
+    ],
+    ids=["undeployed agent", "opt-out naming nothing installed", "malformed opt-outs"],
+)
+def test_floor_reviewers_fails_as_the_resolution_fails(rr, rc, collection, opt_outs, kind) -> None:
+    """What fails the resolution on the contributions fails this too (DEC-032 D5), and
+    the resolution fails the same way."""
+    collected = (
+        _design_collection(rc, deployed=False)
+        if collection == "undeployed"
+        else _ruled_collection(rc)
+    )
+    config = {"review": {"agents": {"contributed_opt_out": opt_outs}}}
+    found = rr.floor_reviewers(
+        rc.FLOOR_TOUCHES_RULED_ARTEFACT,
+        REPO,
+        opt_outs=_OO.read_opt_outs(config),
+        collect_contributions=lambda _root: collected,
+    )
+    assert isinstance(found, rr.RequiredReviewersError)
+    assert found.kind == kind
+    resolved = _resolve(
+        rr, baseline=[], collection=collected, closing=[], opt_outs=opt_outs, ruled=()
+    )
+    assert not resolved.ok and resolved.error.kind == kind

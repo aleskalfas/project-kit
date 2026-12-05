@@ -27,14 +27,14 @@ import importlib.util
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from ruamel.yaml import YAML
 
-from project_kit import cli_render
+from project_kit import cli_render, harness_support, lifecycle_ownership
 
 if TYPE_CHECKING:
     from packaging.version import Version
@@ -68,7 +68,7 @@ def _decide_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "decide.py"
     if not path.is_file():
         raise PermissionsError(f"decision core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)  # noqa: TID251  # the tree's own decision core, the code the hook runs (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"decision core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
@@ -84,12 +84,26 @@ def _projection_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "projection.py"
     if not path.is_file():
         raise PermissionsError(f"projection core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)  # noqa: TID251  # the tree's own projector, the code the hook's core uses (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"projection core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def decision_core(target_root: Path) -> Any:
+    """The target tree's decision core (`_decide_mod`), for a caller outside
+    this module: the rules of an agent run read their session catalog and
+    model through it, at the run's pinned commit (ADR-066 point 3)."""
+    return _decide_mod(target_root)
+
+
+def projection_core(target_root: Path) -> Any:
+    """The target tree's projection core (`_projection_mod`), for a caller
+    outside this module: the rules of an agent run are projected through it,
+    at the run's pinned commit (ADR-066 point 5)."""
+    return _projection_mod(target_root)
 
 
 def _load_model(target_root: Path) -> dict[str, Any]:
@@ -254,6 +268,8 @@ def explain(target_root: Path, agent: str | None) -> str:
             "above)"
         )
 
+    lines += _run_rules_lines(target_root)
+
     lines += [
         "",
         cli_render.style("heading", _EXPLAIN_LEGEND[0]),
@@ -263,6 +279,38 @@ def explain(target_root: Path, agent: str | None) -> str:
         *_EXPLAIN_COMMANDS[1:],
     ]
     return "\n".join(lines) + "\n"
+
+
+def _run_rules_lines(target_root: Path) -> list[str]:
+    """The rules of each agent run an installed capability declares (ADR-066
+    point 5, "Shown, not hidden"): every rule, with the capability that
+    contributed it. No session's model holds them, so they are listed apart,
+    and `pkit agents rules` shows what each run is allowed. Empty when no
+    capability declares one."""
+    from project_kit import run_rules
+
+    runs = run_rules.declared_runs(target_root)
+    if not runs:
+        return []
+    lines = [
+        "",
+        cli_render.style(
+            "heading",
+            "RULES OF AGENT RUNS — denies each command's unwatched runs take, in their own "
+            "settings alone (ADR-066)",
+        ),
+    ]
+    for run in runs:
+        named = f"{run.capability}:{run.command}" if run.command else run.capability
+        lines.append(f"  {named}  (contributed by capability: {run.capability})")
+        if run.problem:
+            lines.append(f"    ⚠ no run starts under these rules: {run.problem}")
+        for rule in run.rules:
+            privs = ", ".join(_grant_priv_ids(rule.get("privilege")))
+            lines.append(f"    {rule.get('subject', '?')} — DENY {privs}")
+        if run.command:
+            lines.append(f"    what a run is allowed: `pkit agents rules {named}`")
+    return lines
 
 
 # ---- catalog ---------------------------------------------------------------
@@ -400,6 +448,14 @@ def overview(target_root: Path) -> str:
             "  sandbox OFF — scripting prompts; "
             "`pkit permissions sandbox enable` for prompt-free scripting in the OS box"
         )
+    # A committed fail-open reaches every clone (ADR-005 point 6): reported
+    # whether this machine's box is on or off, with the step that moves it.
+    # A local one is reported while the box is off, where it lies latent.
+    fail_open_lines = _committed_fail_open_lines(target_root) + _local_fail_open_while_off_lines(
+        target_root
+    )
+    if fail_open_lines:
+        sandbox_line += "\n" + "\n".join(fail_open_lines)
 
     lines: list[str] = [
         cli_render.style("title", f"Permission catalog — {len(privileges)} privilege(s)")
@@ -489,6 +545,8 @@ def overview(target_root: Path) -> str:
             cap = g.get("_capability", "?")
             privs = ", ".join(_grant_priv_ids(g.get("privilege")))
             lines.append(f"  {subj} — DENY {privs}  (contributed by capability: {cap})")
+
+    lines += _run_rules_lines(target_root)
 
     cap_note = "ships with core; capability:<name> = added by an installed capability"
     lines += [
@@ -604,11 +662,42 @@ def diff(target_root: Path, agent: str | None) -> tuple[str, bool]:
     return "\n".join(lines) + "\n", not extra
 
 
+#: An adapter's enforcement declaration, in the adapter's folder (COR-028 point 3).
+ENFORCEMENT_DECLARATION = "permission-enforcement.yaml"
+
+
+def _unenforced_by_adapter(target_root: Path) -> list[tuple[str, list[str] | None]]:
+    """Each adapter the backbone manifest registers, in its order, with the
+    dimensions its enforcement declaration declares enforced `none`. None where
+    the adapter declares nothing: no declaration in its folder, or one that names
+    no dimension, which is never read as every dimension enforced. A registered
+    name that is no plain name is never read as a path."""
+    found: list[tuple[str, list[str] | None]] = []
+    for adapter in harness_support.registered_adapters(target_root):
+        raw: Any = None
+        if harness_support.is_adapter(target_root, adapter):
+            path = target_root / ".pkit" / "adapters" / adapter / ENFORCEMENT_DECLARATION
+            raw = _load_yaml(path).get("dimensions")
+        if not isinstance(raw, Mapping) or not raw:
+            found.append((adapter, None))
+            continue
+        dimensions = cast(Mapping[str, Any], raw)
+        unenforced = [
+            name
+            for name, spec in dimensions.items()
+            if isinstance(spec, Mapping)
+            and cast(Mapping[str, Any], spec).get("enforcement") == "none"
+        ]
+        found.append((adapter, unenforced))
+    return found
+
+
 def _gap_report(target_root: Path, proj: dict[str, Any]) -> list[str]:
     """The shared out-of-harness gap report: model intent that does NOT realize
     into session-wide settings — grants the hook enforces at runtime, grants no
-    native layer expresses, and adapter-declared unenforceable dimensions. Used
-    by both `diff` and `apply` so the two never describe the gap differently."""
+    native layer expresses, and the dimensions each registered adapter declares
+    unenforceable, or that it declares nothing. Used by both `diff` and `apply`
+    so the two never describe the gap differently."""
     out: list[str] = []
     if proj["runtime"]:
         out.append(
@@ -620,17 +709,21 @@ def _gap_report(target_root: Path, proj: dict[str, Any]) -> list[str]:
             f"  {len(proj['unprojectable'])} grant(s) no native layer expresses "
             f"(scoped / recognizer-shape — see ADR-004)"
         )
-    enf = _load_yaml(
-        target_root / ".pkit" / "adapters" / "claude-code" / "permission-enforcement.yaml"
-    )
-    unenforceable = [
-        d for d, spec in enf.get("dimensions", {}).items() if spec.get("enforcement") == "none"
-    ]
-    if unenforceable:
-        out.append(
-            f"⚠ not natively enforceable (declare + enforce out-of-harness): "
-            f"{', '.join(unenforceable)}"
-        )
+    declared = _unenforced_by_adapter(target_root)
+    # A lone adapter's line needs no name; beside another, each names its adapter.
+    named = len(declared) > 1
+    for adapter, unenforced in declared:
+        if unenforced is None:
+            out.append(
+                f"⚠ {adapter} declares nothing (no dimension in its "
+                f"{ENFORCEMENT_DECLARATION}): none is known to be enforced"
+            )
+        elif unenforced:
+            by = f" by {adapter}" if named else ""
+            out.append(
+                f"⚠ not natively enforceable{by} (declare + enforce out-of-harness): "
+                f"{', '.join(unenforced)}"
+            )
     return out
 
 
@@ -846,8 +939,10 @@ def scaffold_fragment(target_root: Path, capability: str) -> list[Path]:
 
     Refuses an unknown capability (no `package.yaml`) and refuses to clobber an
     existing fragment file — the same no-overwrite discipline the other
-    `new`/scaffold commands hold. Returns the paths stamped (a subset of the
-    two, since an already-present file is left untouched).
+    `new`/scaffold commands hold. Refuses, before it writes anything, a
+    capability whose `permissions/` the project receives as a synced copy, which
+    the next sync overwrites (core rule 1). Returns the paths stamped (a subset
+    of the two, since an already-present file is left untouched).
     """
     if not _PRIV_ID.match(capability) or ":" in capability:
         raise PermissionsError(f"invalid capability name {capability!r}; expected kebab-case.")
@@ -860,6 +955,17 @@ def scaffold_fragment(target_root: Path, capability: str) -> list[Path]:
             f"the name."
         )
     perms_dir = cap_dir / "permissions"
+    refusal = lifecycle_ownership.synced_copy_refusal(
+        target_root,
+        perms_dir,
+        f"capability {capability!r}",
+        "Scaffold the project's own fragment in a capability the project incubates, with "
+        "`pkit permissions scaffold <capability>`, or record the project's own grant with "
+        "`pkit permissions grant`. A capability's own fragment is authored where the "
+        "capability is authored.",
+    )
+    if refusal is not None:
+        raise PermissionsError(refusal)
     perms_dir.mkdir(parents=True, exist_ok=True)
     stamped: list[Path] = []
     for filename, template in (
@@ -1036,10 +1142,10 @@ def _settings_local_path(target_root: Path) -> Path:
     return target_root / ".claude" / "settings.local.json"
 
 
-def _core_settings_denies(target_root: Path) -> list[str]:
-    """The harness baseline's fail-closed native denies — the double-lock half
-    that holds even if the hook faults. Sourced from the adapter's canonical
-    core settings so there is no second hand-maintained deny list here."""
+def _core_settings_rules(target_root: Path, side: str) -> list[str]:
+    """The harness baseline's native rules on one side, `deny` or `ask`, from
+    the adapter's canonical core settings, so there is no second
+    hand-maintained list here."""
     core = (
         target_root / ".pkit" / "adapters" / "claude-code" / "settings" / "core" / "settings.json"
     )
@@ -1049,7 +1155,30 @@ def _core_settings_denies(target_root: Path) -> list[str]:
         data = json.loads(core.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
-    return list(data.get("permissions", {}).get("deny", []))
+    return list(data.get("permissions", {}).get(side, []))
+
+
+def _core_settings_denies(target_root: Path) -> list[str]:
+    """The harness baseline's fail-closed native denies — the double-lock half
+    that holds even if the hook faults: the guardrails' and the naming deny's
+    (ADR-099 point 1)."""
+    return _core_settings_rules(target_root, "deny")
+
+
+def _core_settings_asks(target_root: Path) -> list[str]:
+    """The harness baseline's native asks on the commands the interlock locks,
+    which hold even if the hook faults (ADR-095 point 4)."""
+    return _core_settings_rules(target_root, "ask")
+
+
+def _ensure_core_asks(perms: dict[str, Any], target_root: Path) -> list[str]:
+    """Add to a settings file's `permissions` each of the baseline's native asks
+    it lacks, after its own; return the asks added."""
+    present: list[str] = list(perms.get("ask") or [])
+    added = [a for a in _core_settings_asks(target_root) if a not in present]
+    if added:
+        perms["ask"] = present + added
+    return added
 
 
 def _adapter_installed(target_root: Path, name: str) -> bool:
@@ -1146,7 +1275,7 @@ def _enforcement_on(target_root: Path) -> bool:
 
 # ---- enforcement-runtime self-check (ADR-002 point 4) ----------------------
 #
-# Distinct from the decision-time fail-open (§32 in ADR-002). An
+# Distinct from the decision-time fail-open (ADR-002 point 3). An
 # enforcement-runtime fault means the hook CANNOT START — its python3 runtime
 # can't be found, the script has a syntax error, or `decide.py` is missing.
 # When the runtime is dead, the hook never reaches decide() and silently
@@ -1257,7 +1386,8 @@ def _confinement_write_probe() -> str:
 
 def enable(target_root: Path) -> str:
     """Register the PreToolUse enforcement hook, ensure the fail-closed native
-    guardrail denies are present (the double-lock), and run the startup
+    guardrail denies and the interlock's native asks are present (the
+    double-lock, ADR-095 point 4), and run the startup
     self-check to detect dead-hook enforcement-runtime faults loudly (per
     ADR-002 point 4). Idempotent."""
     if not _adapter_installed(target_root, "claude-code"):
@@ -1286,6 +1416,9 @@ def enable(target_root: Path) -> str:
         changes.append(f"ensured {len(added)} native guardrail deny(ies)")
     else:
         changes.append("native guardrail denies already present")
+    added_ask = _ensure_core_asks(perms, target_root)
+    if added_ask:
+        changes.append(f"ensured {len(added_ask)} native interlock ask(s)")
 
     _write_settings(target_root, settings)
     result = "live enforcement enabled: " + "; ".join(changes) + "."
@@ -1368,8 +1501,11 @@ def disable(target_root: Path) -> str:
 # auto-allow with `failIfUnavailable: true` (session refuses if the box can't
 # start, rather than silently running unsandboxed — the harness default is
 # fail-open). The sole way to write `failIfUnavailable: false` is the loud,
-# per-invocation `--dangerously-allow-unconfined` operator gesture; it is never
-# persisted as a default — re-running `enable` without it restores the floor.
+# per-invocation `--dangerously-allow-unconfined` operator gesture, and it never
+# writes into the committed file (ADR-005 point 6): the committed floor stays
+# `true`, and the gesture's `false` goes to the gitignored `settings.local.json`,
+# where it wins on this machine alone (ADR-029, ADR-032 Rule A). Re-running
+# `enable` without it restores the floor.
 #
 # The fail-closed invariant does not rest on `allowUnsandboxedCommands: false`
 # (ADR-005 point 6): the unsandboxed *fail-over* path (a command that fails
@@ -1527,13 +1663,15 @@ def _os_sandbox_unsupported_here() -> bool:
     return _sys.platform == "darwin"
 
 
-def _sandbox_enable_macos_gated(target_root: Path) -> str:
+def _sandbox_enable_macos_gated(
+    target_root: Path, dangerously_allow_unconfined: bool = False
+) -> str:
     """The macOS branch of `sandbox_enable` (#312/#313): do NOT enable the OS
     sandbox. Actively write `sandbox.enabled: false` to the harness-co-owned
     local file (ADR-032 Rule B — the key the `/sandbox` panel reads) so a box a
     previous run (or a hand-edit) left ON is CORRECTED to off, then return a
-    loud, specific message naming both blockers. Idempotent: when the union is
-    already off, no write is made.
+    loud, specific message naming both blockers. Idempotent: a run that finds
+    the box off and the fail mode already routed writes nothing.
 
     Disable-not-just-skip rationale: the failure mode this task exists to fix is
     a Mac adopter whose toolchain is silently broken BY an enabled box; leaving a
@@ -1542,7 +1680,13 @@ def _sandbox_enable_macos_gated(target_root: Path) -> str:
     (excludedCommands, denyRead, …) is untouched, matching `sandbox_disable`.
     (Tension worth an architect note: this overrides an operator who may have
     hand-set `enabled: true` on macOS. On this platform that state is
-    non-functional, so correcting it is the safer default; see report.)"""
+    non-functional, so correcting it is the safer default; see report.)
+
+    The one exception is `failIfUnavailable` (ADR-005 point 6): the fail mode is
+    routed here too, through the same `_route_fail_mode` the other platforms
+    use, so a committed `false` reaches no clone and the step the status report
+    names works on a Mac. Here it corrects only an existing committed value
+    other than `true` and never adds a missing floor key."""
     changes: list[str] = []
     if _sandbox_block(target_root).get("enabled") is True:
         local = _read_settings_local(target_root)
@@ -1555,6 +1699,17 @@ def _sandbox_enable_macos_gated(target_root: Path) -> str:
         )
     else:
         changes.append("sandbox already off")
+
+    committed = _read_settings(target_root)
+    # The live committed block, or a detached {} when there is none: nothing
+    # committed to correct, and `floor_if_missing=False` never creates one.
+    committed_sb = _sandbox_block_in(committed)
+    before = dict(committed_sb)
+    changes += _route_fail_mode(
+        target_root, committed_sb, dangerously_allow_unconfined, floor_if_missing=False
+    )
+    if committed_sb != before:
+        _write_settings(target_root, committed)
 
     lines = [
         cli_render.style("title", "OS sandbox NOT enabled — unsupported on macOS (Seatbelt)"),
@@ -1576,7 +1731,181 @@ def _sandbox_enable_macos_gated(target_root: Path) -> str:
         "  `pkit permissions setup autonomy` still applies the autonomy profile;",
         "  only the OS-confinement half is skipped here.",
     ]
+    if dangerously_allow_unconfined:
+        lines += [
+            "",
+            "  ⚠ DANGEROUS: fail-open recorded for this machine only (failIfUnavailable:",
+            "    false in settings.local.json). It is inert while the box is gated off, but",
+            "    takes effect silently if the box is turned on later (e.g. the `/sandbox`",
+            "    panel). Re-run `pkit permissions sandbox enable` without the flag to remove it.",
+        ]
+        lines += ["  " + line for line in _settings_local_unignored_lines(target_root)]
     return "\n".join(lines) + "\n"
+
+
+def _settings_local_unignored_lines(target_root: Path) -> list[str]:
+    """Warn when git does not ignore `.claude/settings.local.json` here.
+
+    The dangerous flag's per-machine `false` stays off every other clone only
+    while that file is never committed (ADR-005 point 6, ADR-029). pkit writes
+    the file itself, so the harness's own ignore step never runs, and the
+    `.gitignore` entry is an install step that may be missing. `git
+    check-ignore` exits 0 when the path is ignored, 1 when it is not, and 128
+    outside a repository; only 1 is a finding. Read-only; empty when the file
+    is ignored, when this is no repository, or when git is absent."""
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(target_root), "check-ignore", "-q", ".claude/settings.local.json"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if result.returncode != 1:
+        return []
+    return [
+        "⚠ .claude/settings.local.json is NOT ignored by git in this repository, so",
+        "  the fail-open could still be committed. Add `.claude/settings.local.json`",
+        "  to .gitignore. If git already tracks it, also run",
+        "  `git rm --cached .claude/settings.local.json`.",
+    ]
+
+
+def _route_fail_mode(
+    target_root: Path,
+    committed_sb: dict[str, Any],
+    dangerously_allow_unconfined: bool,
+    *,
+    floor_if_missing: bool = True,
+) -> list[str]:
+    """Route `failIfUnavailable` for `sandbox enable` (ADR-005 point 6).
+
+    The committed floor is `true`: `committed_sb` (the caller's committed
+    `sandbox` block, written back by the caller) is set to `true` whatever it
+    held, so neither a previous dangerous run nor a hand-edit can leave every
+    clone fail-open. With `floor_if_missing=False` (the macOS gated branch,
+    which promises to leave the committed floor alone) only an existing value
+    other than `true` is corrected, and a missing key stays missing. The
+    operator's `--dangerously-allow-unconfined` gesture is per-machine (ADR-032
+    Rule A: a personal risk choice; ADR-029: a deviation), so its `false` goes
+    only to the gitignored `settings.local.json`, where the harness's local-wins
+    scalar precedence makes it this machine's fail mode. Without the gesture, a
+    local value other than `true` is removed, which restores the floor on this
+    machine too. This is the one writer of the key, routing it (ADR-029 point
+    2). Idempotent; writes the local file only on a real change.
+
+    A committed `false` (written there by an earlier `sandbox enable` before
+    this routing) is mended in the same pass: with the gesture it moves to the
+    local file, written before the committed copy is restored, so this
+    machine's fail mode never flips mid-move; without it, the floor is
+    restored. Either way the change line names it, because the mend reaches
+    every clone only once the committed file is committed.
+
+    Returns the change fragments for the caller's report line."""
+    changes: list[str] = []
+    local = _read_settings_local(target_root)
+    local_sb = _sandbox_block_in(local)
+    if dangerously_allow_unconfined:
+        if local_sb.get("failIfUnavailable") is not False:
+            local.setdefault("sandbox", {})["failIfUnavailable"] = False
+            _write_settings_local(target_root, local)
+            changes.append(
+                "FAIL-OPEN on this machine only (failIfUnavailable: false in settings.local.json)"
+            )
+    elif "failIfUnavailable" in local_sb and local_sb.get("failIfUnavailable") is not True:
+        # Removed whoever set it, a hand-edit included: ADR-005 point 6 has a
+        # run without the gesture restore the fail-closed floor. This differs
+        # on purpose from the seal, whose reversal touches only a seal pkit
+        # authored (ADR-008 rule 2): the seal tightens, this value loosens.
+        local_sb.pop("failIfUnavailable")
+        _write_settings_local(target_root, local)
+        changes.append(
+            "fail-closed restored on this machine (removed failIfUnavailable from "
+            "settings.local.json)"
+        )
+
+    committed_value = committed_sb.get("failIfUnavailable")
+    if committed_value is not True and (floor_if_missing or "failIfUnavailable" in committed_sb):
+        committed_sb["failIfUnavailable"] = True
+        if committed_value is False:
+            changes.append(
+                "the committed settings.json carried failIfUnavailable: false — "
+                + ("moved to settings.local.json" if dangerously_allow_unconfined else "removed")
+                + "; committed floor restored (failIfUnavailable: true) — commit "
+                ".claude/settings.json so no clone runs fail-open"
+            )
+        else:
+            changes.append("fail-closed (failIfUnavailable: true)")
+    return changes
+
+
+def _committed_fail_open_lines(target_root: Path) -> list[str]:
+    """Report a committed `failIfUnavailable: false` (ADR-005 point 6).
+
+    The dangerous flag is a per-machine gesture and never writes into the
+    committed `settings.json`; an earlier `sandbox enable` did, so one
+    operator's fail-open may already sit in a committed file and reach every
+    clone. Read-only; empty when the committed file holds no such value. The
+    lines name the step that moves it: `sandbox enable` routes the key on
+    every run (`_route_fail_mode`)."""
+    committed = _sandbox_block_in(_read_settings_or_empty(target_root, _settings_path(target_root)))
+    if committed.get("failIfUnavailable") is not False:
+        return []
+    return [
+        "  ⚠ committed fail-open — .claude/settings.json carries `failIfUnavailable: false`,",
+        "    so every clone runs UNCONFINED when the box can't start. The dangerous flag is",
+        "    per-machine and belongs in settings.local.json (ADR-005 point 6). To move it, run",
+        "    `pkit permissions sandbox enable --dangerously-allow-unconfined` (fail-open on",
+        "    this machine only) or `pkit permissions sandbox enable` (fail-closed), then",
+        "    commit .claude/settings.json.",
+        *_enable_turns_box_on_lines(target_root),
+    ]
+
+
+def _local_fail_open_while_off_lines(target_root: Path) -> list[str]:
+    """Report the flag's local `false` while this machine's box is off.
+
+    The value is inert then, but takes effect silently once the box is turned
+    on, for example through the harness's `/sandbox` panel. The fail-mode line
+    of `sandbox status` shows only while the box is on, so this line keeps the
+    operator's recorded fail-open visible. Read-only; empty when the box is on
+    or the local file holds no such value."""
+    if _sandbox_block(target_root).get("enabled") is True:
+        return []
+    local = _sandbox_block_in(
+        _read_settings_or_empty(target_root, _settings_local_path(target_root))
+    )
+    if local.get("failIfUnavailable") is not False:
+        return []
+    return [
+        "  ⚠ fail-open recorded for this machine (failIfUnavailable: false in",
+        "    settings.local.json) — inert while the box is off, it takes effect if the box",
+        "    is turned on. `pkit permissions sandbox enable` without the flag removes it.",
+        # The committed report, shown beside this one, already carries the note.
+        *(
+            []
+            if _committed_fail_open_lines(target_root)
+            else _enable_turns_box_on_lines(target_root)
+        ),
+    ]
+
+
+def _enable_turns_box_on_lines(target_root: Path) -> list[str]:
+    """Note that the `sandbox enable` step a report names also turns the box on.
+
+    Only where the box is off and `sandbox enable` would turn it on: off
+    macOS, whose gated branch never does. `sandbox disable` afterwards keeps
+    the box off and leaves the routed fail mode as it is."""
+    if _os_sandbox_unsupported_here() or _sandbox_block(target_root).get("enabled") is True:
+        return []
+    return [
+        "    `sandbox enable` also turns the box on here. To keep it off, run",
+        "    `pkit permissions sandbox disable` afterwards.",
+    ]
 
 
 def sandbox_enable(
@@ -1604,7 +1933,7 @@ def sandbox_enable(
     # The intent-layer half of the autonomy posture (profile grants/denies) is
     # applied independently in `setup autonomy` step [1/4] and is unaffected.
     if _os_sandbox_unsupported_here():
-        return _sandbox_enable_macos_gated(target_root)
+        return _sandbox_enable_macos_gated(target_root, dangerously_allow_unconfined)
     # ADR-029 + ADR-032 routing: the operator-invariant floor (`autoAllowBash
     # IfSandboxed`, `failIfUnavailable`, the credential `denyRead` floor) is
     # COMMITTED → `settings.json`. Two keys route per-machine: the
@@ -1634,16 +1963,10 @@ def sandbox_enable(
         sb["autoAllowBashIfSandboxed"] = True
         changes.append("auto-allow for sandboxed Bash")
 
-    # The fail-closed invariant (ADR-004): always written, so a previous
-    # dangerous run (or a hand-edit) can't leave the floor lowered.
+    # The fail-closed invariant (ADR-004): the committed floor is always
+    # `true`, and the operator's fail-open gesture is routed per-machine.
+    changes += _route_fail_mode(target_root, sb, dangerously_allow_unconfined)
     fail_closed = not dangerously_allow_unconfined
-    if sb.get("failIfUnavailable") is not fail_closed:
-        sb["failIfUnavailable"] = fail_closed
-        changes.append(
-            "fail-closed (failIfUnavailable: true)"
-            if fail_closed
-            else "FAIL-OPEN (failIfUnavailable: false)"
-        )
 
     # The seal is a widening/deviation → routed to the per-machine local file.
     # Its current value is read from the runtime union (committed + local).
@@ -1704,12 +2027,14 @@ def sandbox_enable(
         lines.append(uv_accommodation_note)
     if dangerously_allow_unconfined:
         lines.append(
-            "⚠ DANGEROUS: failIfUnavailable is OFF — if the OS sandbox cannot "
-            "start, the session silently runs UNCONFINED (the fail-open ADR-004 "
-            "forbids). Per-invocation operator gesture only; re-run "
-            "`pkit permissions sandbox enable` without the flag to restore the "
-            "fail-closed floor."
+            "⚠ DANGEROUS: failIfUnavailable is OFF on this machine — if the OS "
+            "sandbox cannot start, the session silently runs UNCONFINED (the "
+            "fail-open ADR-004 forbids). Per-invocation operator gesture only: "
+            "written to the per-machine settings.local.json, never to the "
+            "committed settings.json. Re-run `pkit permissions sandbox enable` "
+            "without the flag to restore the fail-closed floor."
         )
+        lines += _settings_local_unignored_lines(target_root)
     if strict:
         lines.append(
             "strict: the unsandboxed fail-over escape hatch is locked — commands "
@@ -1817,6 +2142,9 @@ def sandbox_status(target_root: Path) -> str:
         ),
         "",
     ]
+    # A committed fail-open reaches every clone, including those whose box is
+    # on, so it is reported whether this machine's box is on or off.
+    committed_fail_open = _committed_fail_open_lines(target_root)
     if not enabled:
         lines.append(
             "  "
@@ -1824,6 +2152,8 @@ def sandbox_status(target_root: Path) -> str:
             + " — scripting (bash / python3) rides the normal permission flow "
             "(prompts); run `pkit permissions sandbox enable`."
         )
+        lines += committed_fail_open
+        lines += _local_fail_open_while_off_lines(target_root)
         return "\n".join(lines) + "\n"
 
     auto = sb.get("autoAllowBashIfSandboxed", True)  # harness default: true
@@ -1845,15 +2175,31 @@ def sandbox_status(target_root: Path) -> str:
         "  auto-allow      "
         + ("on — sandboxed Bash runs prompt-free" if auto else "off — sandboxed Bash still prompts")
     )
-    lines.append(
-        "  fail mode       "
-        + (
-            "closed — session refuses if the box can't start (the ADR-004 invariant)"
-            if fail_closed
-            else "⚠ OPEN — if the box can't start the session runs UNCONFINED; "
+    # The dangerous flag's per-machine `false` is told apart from a committed
+    # one: the first is this operator's own gesture, the second reaches every
+    # clone and is reported on its own lines below. "This machine only" is
+    # said only when no committed `false` is there as well.
+    local_open = not committed_fail_open and (
+        _sandbox_block_in(
+            _read_settings_or_empty(target_root, _settings_local_path(target_root))
+        ).get("failIfUnavailable")
+        is False
+    )
+    if fail_closed:
+        fail_mode = "closed — session refuses if the box can't start (the ADR-004 invariant)"
+    elif local_open:
+        fail_mode = (
+            "⚠ OPEN on this machine only (failIfUnavailable: false in settings.local.json) — "
+            "if the box can't start the session runs UNCONFINED; re-run `sandbox enable` "
+            "without the flag to restore fail-closed"
+        )
+    else:
+        fail_mode = (
+            "⚠ OPEN — if the box can't start the session runs UNCONFINED; "
             "re-run `sandbox enable` to restore fail-closed"
         )
-    )
+    lines.append("  fail mode       " + fail_mode)
+    lines += committed_fail_open
     if probe_result == "denied":
         confinement_line = (
             "  actual confinement  VERIFIED — out-of-workspace write DENIED by the OS  ✓"
@@ -1975,7 +2321,8 @@ def apply(target_root: Path) -> str:
     `_profile`-annotated grant layer. The profile-less projection
     (`committed_expected`) unions additively into the committed
     `.claude/settings.json` exactly as before — never removes or replaces
-    there — alongside the fail-closed guardrail denies (the double-lock).
+    there — alongside the fail-closed guardrail denies and the interlock's
+    native asks (the double-lock, ADR-095 point 4).
     Because `project()` is a per-grant monotone union, a rule derivable from
     BOTH the profile and a committed source lands in `committed_expected` and
     is never ledgered (ADR-046 condition 2) — a future refactor must preserve
@@ -2038,8 +2385,9 @@ def apply(target_root: Path) -> str:
     allow.extend(added_allow)
     added_deny = [d for d in _core_settings_denies(target_root) if d not in deny]
     deny.extend(added_deny)
+    added_ask = _ensure_core_asks(perms, target_root)
 
-    committed_changed = bool(added_allow or added_deny)
+    committed_changed = bool(added_allow or added_deny or added_ask)
     if committed_changed:
         _write_settings(target_root, settings)
 
@@ -2084,11 +2432,13 @@ def apply(target_root: Path) -> str:
 
     lines: list[str] = []
     if committed_changed:
-        parts = []
+        parts: list[str] = []
         if added_allow:
             parts.append(f"{len(added_allow)} allow rule(s)")
         if added_deny:
             parts.append(f"{len(added_deny)} guardrail deny(ies)")
+        if added_ask:
+            parts.append(f"{len(added_ask)} interlock ask(s)")
         lines.append(
             cli_render.style(
                 "strong",
@@ -3329,7 +3679,8 @@ def confinement_show(target_root: Path, name: str) -> str:
         if a.get("kind") == "allow-host" and a.get("effect") == "narrowing":
             lines.append(
                 f"              ↳ session-wide egress to {tgt}; not a security boundary "
-                f"(no TLS inspection — ADR-004 §61 / ADR-015)"
+                f"(no TLS inspection — ADR-004, Alternatives considered, "
+                f'"Relabel `network-egress` as natively enforced…" / ADR-015)'
             )
     widening = _widening(spec.get("allowances", []))
     if widening:
@@ -3684,22 +4035,19 @@ def _widening_required_on_platform(tool: str, cmd: str) -> bool:
 
 # The macOS uv Seatbelt panic (ADR-014): a fixed SCDynamicStore mach-service
 # denial that no narrowing accommodation fixes, so the command must run OUTSIDE
-# the box. The panic is present in EVERY current uv release until an upstream fix
-# ships — so the auto-apply carve-out (ADR-027 condition 1) is gated on the
-# FIXED release, not on a known-bad ceiling: an installed uv is still affected
-# whenever it is BELOW the known-fixed release (and, while no fix is known, ALL
-# readable versions are affected). Gating on a known-bad ceiling would be wrong —
-# the day a still-broken uv ships above the first known-bad release, a ceiling
-# test would (incorrectly) stop auto-applying.
+# the box. The auto-apply carve-out (ADR-027 condition 1) is gated on the
+# known-FIXED release, not on a known-bad ceiling: an installed uv is still
+# affected whenever it is BELOW the known-fixed release. Gating on a known-bad
+# ceiling would be wrong — a still-broken uv above the first known-bad release
+# (0.9.8) would (incorrectly) stop auto-applying.
 #
-# There is no known-FIXED release yet (`None`) — when one ships, set
-# `_UV_KNOWN_FIXED_RELEASE` to it; a uv at or above it leaves the box able to
-# host the command, so auto-apply self-disables (and self-heal removes any entry
-# it previously applied). `_UV_KNOWN_BAD_FLOOR` records the FIRST observed
-# known-bad release for documentation/provenance only — it does NOT gate
-# auto-apply (see `_uv_required_exclusion`).
-_UV_KNOWN_BAD_FLOOR = "0.9.8"  # informational: first observed known-bad
-_UV_KNOWN_FIXED_RELEASE: str | None = None
+# `_UV_KNOWN_FIXED_RELEASE` is the release ADR-027 point 8 records: run under the
+# Seatbelt rules Claude Code sets up, it does not panic at the probe. A uv at or
+# above it leaves the box able to host the command, so auto-apply self-disables
+# (and self-heal removes any entry it previously applied). Earlier releases may
+# be fixed too, but none was run, so they keep the exclusion; to move the gate,
+# change ADR-027 point 8 and this value together.
+_UV_KNOWN_FIXED_RELEASE = "0.13.12"
 
 # Distinct provenance tag for the auto-applied platform-REQUIRED exclusion
 # (ADR-027 condition 3). NOT `_manual` (operator-set) — so status, teardown, and
@@ -3756,13 +4104,12 @@ def _uv_required_exclusion(target_root: Path) -> bool:
         where uv runs confined once its cache is accommodated — condition 2);
       - a uv repo marker is present (real project use — `uv.lock` / `pyproject`
         via the toolkit's own detect globs — condition 3, not bare PATH);
-      - the installed uv is BELOW the known-fixed release — i.e. the
-        SystemConfiguration panic still occurs. The panic is in every release
-        until a fix ships, so while `_UV_KNOWN_FIXED_RELEASE is None` EVERY
-        readable version qualifies (we do NOT gate on a known-bad ceiling — an
-        above-ceiling still-unfixed uv must keep auto-applying).
+      - the installed uv is BELOW the known-fixed release,
+        `_UV_KNOWN_FIXED_RELEASE` — i.e. the SystemConfiguration panic still
+        occurs (we do NOT gate on a known-bad ceiling — an above-ceiling
+        still-unfixed uv must keep auto-applying).
 
-    A uv at/above a known-fixed release returns False → the box can host the
+    A uv at/above the known-fixed release returns False → the box can host the
     command again, so auto-apply self-disables and self-heal (condition 6)
     removes any entry it previously applied. The looser platform+name predicate
     (`_widening_required_on_platform`) stays for the NUDGE path; this is the
@@ -3780,9 +4127,16 @@ def _uv_required_exclusion(target_root: Path) -> bool:
         # NOT auto-apply (the keystone is verified-not-believed). The nudge path
         # still surfaces the gesture for the operator to run by hand.
         return False
-    # Gate on the FIXED release: no fix known (None) → every readable version is
-    # affected → required; otherwise required iff still below the fix.
-    return _UV_KNOWN_FIXED_RELEASE is None or installed < Version(_UV_KNOWN_FIXED_RELEASE)
+    # Gate on the FIXED release: required iff still below the fix.
+    return installed < Version(_UV_KNOWN_FIXED_RELEASE)
+
+
+def uv_required_exclusion(target_root: Path) -> bool:
+    """ADR-027's test for the macOS `uv` exclusion, for a caller outside this
+    module: the backbone's run command, which applies the exclusion to a
+    confined agent run (ADR-066 point 6). It reads the test at call time, so a
+    test that replaces the test replaces it here too."""
+    return _uv_required_exclusion(target_root)
 
 
 def _gh_required_exclusion(target_root: Path) -> bool:
@@ -3881,7 +4235,8 @@ def _widening_desc(tool: str, cmd: str) -> tuple[str, str]:
                 (
                     "`gh` can't run inside the box (a fixed Seatbelt mach-service "
                     "denial; no setting fixes it), so it must run unconfined — its "
-                    "network egress is then UNCONFINED (ADR-004 §61). Not optional — "
+                    "network egress is then UNCONFINED (ADR-004, Alternatives considered, "
+                    '"Relabel `network-egress` as natively enforced…"). Not optional — '
                     "the documented macOS stance (ADR-014/ADR-030). `setup autonomy` "
                     "auto-applies this in a `.github/` project. Still gated by the "
                     "permission hook."
@@ -4405,24 +4760,27 @@ def _required_apply_lines(cmd: str) -> list[str]:
     """The LOUD apply banner for a freshly auto-applied `_required` exclusion —
     member-specific (ADR-030 condition 2). `uv` names its local-runtime carve-out;
     `gh` names its UNCONFINED network egress (the materially larger boundary
-    statement — ADR-004 §61). A candidate with no bespoke copy falls back to a
+    statement — ADR-004, Alternatives considered, "Relabel `network-egress` as
+    natively enforced…"). A candidate with no bespoke copy falls back to a
     generic loud line so the set never applies silently."""
     if cmd == "uv":
         return [
             "  ⚠ REQUIRED exclusion auto-applied: `uv` (and `pkit`, which runs "
             "via `uv run`) now runs OUTSIDE the OS box — UNCONFINED, with full "
             "host filesystem and network reach.",
-            "    macOS-mandatory and necessity-verified: uv "
-            f"{_UV_KNOWN_BAD_FLOOR}-class hits a fixed Seatbelt panic the box "
+            "    macOS-mandatory and necessity-verified: uv below "
+            f"{_UV_KNOWN_FIXED_RELEASE} hits a fixed Seatbelt panic the box "
             "cannot host (ADR-014/ADR-027). NOT recorded in any committed file "
             "(per-machine only); reported by `sandbox status` and counted by "
-            "`probe`; still gated by the permission hook. A fixed uv "
-            "self-disables this on the next setup run.",
+            "`probe`; still gated by the permission hook. A uv at "
+            f"{_UV_KNOWN_FIXED_RELEASE} or later self-disables this on the next "
+            "setup run.",
         ]
     if cmd == "gh":
         return [
             "  ⚠ REQUIRED exclusion auto-applied: `gh` runs OUTSIDE the box — its "
-            "network egress is UNCONFINED (ADR-004 §61). Full host reach for a "
+            "network egress is UNCONFINED (ADR-004, Alternatives considered, "
+            '"Relabel `network-egress` as natively enforced…"). Full host reach for a '
             "command whose whole purpose is talking to GitHub.",
             "    macOS-mandatory and necessity-verified: gh's Go TLS handshake "
             "hits a fixed `com.apple.SecurityServer` Seatbelt denial the box "
@@ -4462,11 +4820,11 @@ def _required_confirm_line(cmd: str) -> str:
 # such attributes, classifies each as a genuine OVERRIDE (defeats the posture)
 # or inert CRUFT (harmless leftover), and — consent-gated — REMOVES them.
 #
-# Boundary vs #313: the required-for-autonomy attribute (`autoAllowBash
-# IfSandboxed`) is AUTO-enforced ON by `sandbox_enable` (loud, no ask — its
-# whole payoff). This pass handles the OTHER overrides, which may be the
-# operator's deliberate choice, so they get warn + consent-to-remove, NEVER
-# silent removal. The two compose: #313 is not in this detector's scope.
+# Every override may be the operator's deliberate choice, so each gets warn +
+# consent-to-remove, NEVER silent removal. That holds for auto-allow too
+# (#2280): `sandbox_enable` writes the committed `autoAllowBashIfSandboxed:
+# true`, but a local `false` (the `/sandbox` panel's choice) wins over it, so
+# the confinement step cannot reconcile it and only the consented removal does.
 #
 # Edits ONLY the gitignored `settings.local.json` — the committed
 # `settings.json` baseline is never read-for-write nor written here.
@@ -4519,11 +4877,15 @@ def _detect_overlay_overrides(target_root: Path) -> list[_OverlayFinding]:
       - `sandbox.allowUnsandboxedCommands: true` → OVERRIDE: un-seals the strict
         seal (ADR-028), re-arming the per-command `dangerouslyDisableSandbox`
         escape autonomy mode exists to inert.
+      - `sandbox.autoAllowBashIfSandboxed: false` where the box is intended ON →
+        OVERRIDE (#2280): the box confines, yet every sandboxed command still
+        prompts. Where the box is intended OFF (macOS) auto-allow suppresses no
+        prompt, so a local `false` there defeats nothing and is not reported.
       - `sandbox.excludedCommands` while the effective sandbox is OFF → CRUFT: a
         dead exclusion list (nothing is confined, so nothing is excluded-from).
 
-    Order is stable (enabled, seal, then cruft) so the report and removal are
-    deterministic."""
+    Order is stable (enabled, seal, auto-allow, then cruft) so the report and
+    removal are deterministic."""
     local_sb = _sandbox_block_in(_read_settings_local(target_root))
     if not local_sb:
         return []
@@ -4567,6 +4929,23 @@ def _detect_overlay_overrides(target_root: Path) -> list[_OverlayFinding]:
                 "`dangerouslyDisableSandbox` escape autonomy mode seals shut",
                 restore="re-run `pkit permissions setup autonomy` (re-asserts the seal), "
                 "or `pkit permissions sandbox enable --strict`",
+            )
+        )
+
+    # --- autoAllowBashIfSandboxed: false → the confined box still prompts -----
+    # The committed floor is `true` (ADR-032 Rule A); a scalar local `false` wins
+    # over it at runtime (ADR-029). Only an override where the box is intended on.
+    if intended_on and local_sb.get("autoAllowBashIfSandboxed") is False:
+        findings.append(
+            _OverlayFinding(
+                key="autoAllowBashIfSandboxed",
+                kind="override",
+                current="local `autoAllowBashIfSandboxed: false` (intended: true — the "
+                "committed floor)",
+                why="the box confines, yet every sandboxed command still prompts — "
+                "defeating the prompt-free half of the autonomy posture",
+                restore="re-run `pkit permissions setup autonomy`, or "
+                "`pkit permissions sandbox enable` (asserts the committed `true`)",
             )
         )
 
@@ -4714,7 +5093,7 @@ def _overlay_override_report(
     # Re-detect at removal time so we strip only what is STILL a finding on the
     # live local file. In the autonomy flow the confinement step may have already
     # reconciled a finding between detection and here (e.g. the seal re-assert,
-    # #313's auto-enforce, flipping `allowUnsandboxedCommands` to false) — that
+    # ADR-028, flipping `allowUnsandboxedCommands` to false) — that
     # one is no longer an override and must not be removed. The re-detect makes
     # the two passes compose without double-handling.
     live = _detect_overlay_overrides(target_root)
@@ -4814,7 +5193,10 @@ def setup_autonomy(
         sb = _sandbox_block(target_root)
         was_on = sb.get("enabled") is True
         sealed = sb.get("allowUnsandboxedCommands") is False
-        if was_on and sb.get("failIfUnavailable") is True and sealed:
+        # A committed `false` reaches every clone even when a local `true`
+        # holds this machine fail-closed, so it is never "already" done.
+        committed_fail_open = bool(_committed_fail_open_lines(target_root))
+        if was_on and sb.get("failIfUnavailable") is True and sealed and not committed_fail_open:
             lines.append(
                 "  [3/4] confinement   ✓ already — OS sandbox enabled "
                 "(fail-closed, unsandboxed escape sealed)"
@@ -4825,6 +5207,11 @@ def setup_autonomy(
                 "  [3/4] confinement   ✓ done — OS sandbox enabled "
                 "(fail-closed, strict — unsandboxed escape sealed, credential denyRead floor)"
             )
+            if committed_fail_open:
+                lines.append(
+                    " " * 22 + "the committed settings.json carried failIfUnavailable: false — "
+                    "restored to true; commit .claude/settings.json so no clone runs fail-open"
+                )
 
     # Confinement accommodations (ADR-008 + ADR-010 host): make the box usable —
     # narrowing only, applied automatically. Rendered as a hanging-indent

@@ -34,10 +34,16 @@ Pointer:
    one an adapter registers — the registry reads capabilities alone — a
    command that declares what it reads beyond the working tree (`reads`, the
    same point) declares the query contract too — its values are the schema's
-   to check — a contribution names `command` or `value` but not both,
+   to check — a write category a capability declares is named
+   `<capability>.<word>`, its owner is an agent the capability ships whose
+   `owns` names it and no other agent of the capability's does, and its default
+   query declares the query contract and no `reads`, while an adapter declares
+   none (ADR-088 point 1) — a contribution names `command` or `value` but not both,
    documentation locations are
    relative sub-paths, friction places lie inside a declared location or the
-   project and held folders inside a declared location, an offered process
+   project and held folders inside a declared location, the target of each
+   derived link a place declares compiles as a regular expression (COR-050
+   point 5), an offered process
    point names a definition of the component whose
    `interface.version`, where it declares one, equals the point's
    `schema_version` (COR-053 point 5), and the generated `depends-on` list says
@@ -68,8 +74,9 @@ was free — which is why `pkit new capability` refuses such a name and install
 and register do not. One that declares no `commands:` block surfaces no
 namespace and is not reported. And a folder of held documents that oversteps
 its bounds (COR-050 point 1) — equal to or enclosing a documentation root or
-another declaration's place, or sharing files with its own component's place,
-another held folder or a rule-set folder — is an ERROR at its `friction.held`
+any declaration's place, its own component's included, sharing files with
+another component's held folder or a rule-set folder, or equal to, enclosing
+or within another of its own held folders — is an ERROR at its `friction.held`
 entry, read from friction discovery's one judgment of it
 (`friction_discovery.held_folders`), which also leaves it holding nothing:
 every held file has one holder, and no declaration empties another's. And an
@@ -122,7 +129,14 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 from ruamel.yaml import YAML
 
-from project_kit import lifecycle_ownership, process_dependencies, process_journal, validators
+from project_kit import (
+    agent_overlay_values,
+    lifecycle_ownership,
+    process_dependencies,
+    process_journal,
+    validators,
+    write_categories,
+)
 from project_kit.backbone_schemas import (
     BackboneSchemaMissing,
     expand_schema_error,
@@ -176,10 +190,13 @@ class Severity(Enum):
     are an unknown key under a schema that leaves its object open (pass 2), a
     `runtime_ignore` entry declaring the process journals the project commits
     (pass 3), and an installed capability's alias another name shadows
-    (`shadowed_alias_message`)."""
+    (`shadowed_alias_message`). Reports never do either: they are the type
+    findings on a capability's places that artefact discovery names this pass
+    to report (`_type_findings`)."""
 
     ERROR = "error"
     WARNING = "warning"
+    REPORT = "report"
 
 
 class Provenance(Enum):
@@ -495,6 +512,14 @@ def _repository_findings(
             for index, value in enumerate(values):
                 _check_relative(findings, f"/{key}/{index}", value, "a repository-relative path")
 
+    # The host that reaches the capabilities' rules index lies inside the project's root
+    # (ADR-076 point 4).
+    loaded_rules: Any = raw.get("loaded_rules")
+    if isinstance(loaded_rules, Mapping):
+        host: Any = cast("Mapping[str, Any]", loaded_rules).get("host")
+        if host is not None:
+            _check_relative(findings, "/loaded_rules/host", host, "a repository-relative path")
+
     for index, pattern in enumerate(_items(raw.get("runtime_ignore"))):
         if isinstance(pattern, str) and journal.drops_claim(pattern):
             findings.append(
@@ -573,8 +598,9 @@ def _repository_findings(
     if isinstance(friction, Mapping):
         # A held folder is written as a place is (COR-050 point 1), so both lists
         # are held to the same two checks; a held folder also names the location
-        # it lies within, and is a folder there, never a glob — which the schema
-        # says too, and this pass repeats for a tree without one.
+        # it lies within, and is a folder there, or a glob of folders at one
+        # depth, never `**` and never a glob in its last segment — which the
+        # schema says too, and this pass repeats for a tree without one.
         for key, noun in (("places", "place"), ("held", "held folder")):
             for index, entry in enumerate(_items(friction.get(key))):
                 if not isinstance(entry, Mapping):
@@ -593,12 +619,22 @@ def _repository_findings(
                         "held folder names no `location`: a held folder lies within one of the "
                         "component's `docs.locations` (COR-050 point 1).",
                     )
-                if key == "held" and relative and any(c in "*?[" for c in str(path)):
+                if key == "held" and relative and "**" in str(path):
                     _error(
                         f"/friction/{key}/{index}/path",
-                        f"held folder {path!r} is a glob: a held folder is a folder "
-                        f"(COR-050 point 1).",
+                        f"held folder {path!r} spans folders with `**`: a held folder is a "
+                        f"folder, or a glob of folders at one depth (COR-050 point 1).",
                     )
+                elif (
+                    key == "held" and relative and _GLOB.intersection(PurePosixPath(str(path)).name)
+                ):
+                    _error(
+                        f"/friction/{key}/{index}/path",
+                        f"held folder {path!r} ends in a glob: only the segments before the "
+                        f"folder's own name may be globs (COR-050 point 1).",
+                    )
+                if key == "places":
+                    _derived_link_findings(_error, index, place.get("derived-links"))
                 location = place.get("location")
                 if isinstance(location, str) and location not in location_names:
                     declared = f" (declared: {sorted(location_names)})." if location_names else "."
@@ -624,7 +660,257 @@ def _repository_findings(
             )
         )
 
+    declared_set = raw.get(PROJECT_RULE_SET_KEY)
+    if isinstance(declared_set, Mapping):
+        findings.extend(
+            _project_rule_set_findings(
+                raw,
+                cast("Mapping[Any, Any]", declared_set),
+                component_dir,
+                _component_name(raw, expected_name, component_dir),
+            )
+        )
+
+    declared_writes = raw.get(write_categories.WRITE_CATEGORIES_KEY)
+    if isinstance(declared_writes, Mapping):
+        findings.extend(
+            _write_category_findings(
+                raw,
+                cast("Mapping[Any, Any]", declared_writes),
+                component_dir,
+                _component_name(raw, expected_name, component_dir),
+                leaves,
+            )
+        )
+
     return findings
+
+
+def _write_category_findings(
+    raw: Mapping[Any, Any],
+    declared: Mapping[Any, Any],
+    component_dir: Path,
+    name: str,
+    leaves: Mapping[tuple[str, ...], Mapping[Any, Any]],
+) -> list[PackageFinding]:
+    """The write categories a capability declares (ADR-088 point 1), against what it ships.
+
+    Each key is the category's whole name: the capability's name, a dot, a word.
+    Its `owner` is an agent the capability ships whose `owns` names the category,
+    and no other agent of the capability names it there: one path has one owning
+    agent (COR-073 point 1). Its `default-query` names a leaf of `commands:` that
+    declares the query contract and no `reads`, since install asks it while the
+    settled state may not be readable. Only a capability holds the block."""
+    findings: list[PackageFinding] = []
+    _error = _error_appender(findings)
+    key = write_categories.WRITE_CATEGORIES_KEY
+    component: Any = raw.get("component")
+    kind: Any = (
+        cast("Mapping[Any, Any]", component).get("kind") if isinstance(component, Mapping) else None
+    )
+    if kind == "adapter":
+        _error(
+            f"/{key}",
+            f"an adapter declares `{key}`: only a capability ships agents whose writes "
+            "it declares (ADR-088 point 1) — declare it in a capability's package metadata.",
+        )
+        return findings
+    agents = write_categories.capability_agents(component_dir)
+    try:
+        reader = _overlay_reader(component_dir)
+    except agent_overlay_values.Unreachable as exc:
+        _error(f"/{key}", f"the owners of the write categories cannot be told: {exc.message}")
+        return findings
+    owners = {
+        agent: write_categories.owned_placeholders(reader, source)
+        for agent, source in agents.items()
+    }
+    for category, entry in declared.items():
+        path = f"/{key}/{_token(category)}"
+        prefix, dot, word = str(category).partition(write_categories.SEPARATOR)
+        if not dot or prefix != name or not write_categories.WORD.match(word):
+            _error(
+                path,
+                f"write category {str(category)!r} is not named `{name}.<word>`: a category a "
+                "capability declares is its name, a dot, then a word of its own (COR-073 "
+                "point 1).",
+            )
+            continue
+        if not isinstance(entry, Mapping):
+            continue  # the shape pass reports the type
+        fields = cast("Mapping[str, Any]", entry)
+        owner = fields.get(write_categories.OWNER_KEY)
+        if isinstance(owner, str):
+            if owner not in agents:
+                shipped = f" (it ships: {sorted(agents)})." if agents else " (it ships none)."
+                _error(
+                    f"{path}/{write_categories.OWNER_KEY}",
+                    f"write category {category!r} names owner {owner!r}, which is no agent the "
+                    f"capability ships under agents/{shipped}",
+                )
+            elif str(category) not in owners[owner]:
+                _error(
+                    f"{path}/{write_categories.OWNER_KEY}",
+                    f"write category {category!r} names owner {owner!r}, whose `owns` does not "
+                    f"name <{category}>: the declaration and the definition must agree on who "
+                    "writes (ADR-088 point 1).",
+                )
+        elif owner is None:
+            _error(path, f"write category {category!r} names no `{write_categories.OWNER_KEY}`.")
+        for other in sorted(agent for agent, owned in owners.items() if str(category) in owned):
+            if other != owner:
+                _error(
+                    path,
+                    f"agent {other!r} names <{category}> in its `owns`, but the category's owner "
+                    f"is {owner!r}: a declared category has one owning agent (COR-073 point 1).",
+                )
+        query = fields.get(write_categories.DEFAULT_QUERY_KEY)
+        if isinstance(query, str):
+            query_path = f"{path}/{write_categories.DEFAULT_QUERY_KEY}"
+            leaf = resolve_command(leaves, query)
+            if leaf is None:
+                _error(
+                    query_path, f"write category {category!r}: {undeclared_command(query, leaves)}"
+                )
+            elif leaf.get(QUERY_CONTRACT_KEY) is not True:
+                _error(
+                    query_path,
+                    f"write category {category!r} names default query {query!r}, which does not "
+                    f"declare the query contract (`{QUERY_CONTRACT_KEY}: true` on its `commands:` "
+                    "entry).",
+                )
+            elif READS_KEY in leaf:
+                _error(
+                    query_path,
+                    f"write category {category!r} names default query {query!r}, which declares "
+                    f"`{READS_KEY}`: install asks the query while the settled state may not be "
+                    "readable, so it answers from the working tree alone (ADR-088 point 1).",
+                )
+    return findings
+
+
+def _overlay_reader(component_dir: Path) -> ModuleType:
+    """The reader of overlay values that tells which categories a definition's `owns`
+    names (ADR-110 point 1): the copy in the `.pkit/` tree the component lies in, a
+    project's or a release's, else the running pkit's own. Raises
+    `agent_overlay_values.Unreachable`."""
+    tree = component_dir.parent.parent
+    if not (tree / agent_overlay_values.READER).is_file():
+        from project_kit.install import find_source_kit
+
+        tree = find_source_kit()
+    return agent_overlay_values.load(tree.parent, release=tree)
+
+
+#: The key a capability declares its one project rule set under (COR-017), which
+#: `declared_rule_sets` reads.
+PROJECT_RULE_SET_KEY = "project_rule_set"
+
+
+def _project_rule_set_findings(
+    raw: Mapping[Any, Any], declared: Mapping[Any, Any], component_dir: Path, name: str
+) -> list[PackageFinding]:
+    """The project rule set a capability declares (COR-017), against what it ships.
+
+    Its install creates the set inheriting one of the capability's own method sets at
+    that set's major, so the set it names must be one the capability ships, with a
+    version that reads. The created set's name must be none of the capability's own
+    sets' names, or install would always find it taken (COR-051 point 3). Its scope
+    selects by the capability's own types, so each is one the capability declares
+    (COR-056 point 2). An adapter's declaration creates nothing: install is a
+    capability's."""
+    from project_kit import rule_sets  # the rule-set reader reads package metadata too
+
+    findings: list[PackageFinding] = []
+    _error = _error_appender(findings)
+    path = f"/{PROJECT_RULE_SET_KEY}"
+    component: Any = raw.get("component")
+    kind: Any = (
+        cast("Mapping[Any, Any]", component).get("kind") if isinstance(component, Mapping) else None
+    )
+    if kind == "adapter":
+        _error(
+            path,
+            "an adapter declares a project rule set: only a capability's install creates "
+            "one (COR-017), so this declaration creates nothing — declare it in a "
+            "capability's package metadata.",
+        )
+        return findings
+    shipped = {
+        rule_set.name: rule_set
+        for rule_set in rule_sets.component_rule_sets(name, component_dir).rule_sets
+        if rule_set.name is not None
+    }
+    inherits = declared.get("inherits")
+    if isinstance(inherits, str):
+        method = shipped.get(inherits)
+        if method is None:
+            listed = f" (it ships: {sorted(shipped)})." if shipped else " (it ships none)."
+            _error(
+                f"{path}/inherits",
+                f"the declared project rule set inherits {inherits!r}, which is no method rule "
+                f"set the capability ships under rule-sets/{listed}",
+            )
+        elif method.major is None:
+            _error(
+                f"{path}/inherits",
+                f"the declared project rule set inherits {inherits!r}, whose version in "
+                f"{method.path} does not read, so install cannot pin its major (COR-051 "
+                f"point 7).",
+            )
+    set_name = declared.get("name")
+    if isinstance(set_name, str) and set_name in shipped:
+        _error(
+            f"{path}/name",
+            f"the declared project rule set is named {set_name!r}, as one of the capability's "
+            f"own method sets is: rule-set names are unique (COR-051 point 3), so install "
+            f"would always find the name taken.",
+        )
+    friction = raw.get("friction")
+    registry: Any = (
+        cast("Mapping[Any, Any]", friction).get("types") if isinstance(friction, Mapping) else None
+    )
+    own: set[str] = (
+        {f"{name}:{t}" for t in cast("Mapping[Any, Any]", registry)}
+        if isinstance(registry, Mapping)
+        else set()
+    )
+    scope = declared.get("scope")
+    types: Any = (
+        cast("Mapping[Any, Any]", scope).get("types") if isinstance(scope, Mapping) else None
+    )
+    for index, type_name in enumerate(_items(types)):
+        if isinstance(type_name, str) and type_name not in own:
+            _error(
+                f"{path}/scope/types/{index}",
+                f"the declared project rule set selects type {type_name!r}, which is not one "
+                f"the capability declares under friction.types: a capability cannot know a "
+                f"project's paths or its other types, so the set's scope names its own types "
+                f"(COR-056 point 2).",
+            )
+    return findings
+
+
+def _derived_link_findings(error: Callable[[str, str], None], index: int, forms: Any) -> None:
+    """Each derived link of the place at `index` whose `target` does not compile as a
+    regular expression (COR-050 point 5): it sets nothing aside, so the links it means
+    would count as content. The schema judges the shape."""
+    from project_kit import friction_discovery as fd  # discovery reads package metadata too
+
+    for number, form in enumerate(_items(forms)):
+        fields: Mapping[str, Any] = (
+            cast("Mapping[str, Any]", form) if isinstance(form, Mapping) else {}
+        )
+        target = fields.get("target")
+        if not isinstance(target, str) or not target:
+            continue
+        reason = fd.compiles(target)
+        if reason is not None:
+            error(
+                f"/friction/places/{index}/derived-links/{number}/target",
+                f"derived link target {target!r} is no regular expression ({reason}), so it "
+                f"sets nothing aside: write a pattern that compiles (COR-050 point 5).",
+            )
 
 
 def _anchor_kind_findings(
@@ -742,6 +1028,22 @@ def _connection_findings(
                     continue
                 if group == "accepts":
                     check_companion(f"{path}/schema", point.get("schema"))
+                    question: object = cast("Mapping[str, Any]", point).get("question")
+                    check_command(f"{path}/question", question)
+                    leaf = (
+                        resolve_command(command_leaves, question)
+                        if isinstance(question, str)
+                        else None
+                    )
+                    if leaf is not None and leaf.get(QUERY_CONTRACT_KEY) is True:
+                        _error(
+                            f"{path}/question",
+                            f"point {address!r} names command {question!r} as its question, "
+                            f"which declares the query contract (`{QUERY_CONTRACT_KEY}: true`): "
+                            "a question records the person's answers, so it writes and is no "
+                            "query (COR-061 point 1). Drop the declaration, or name another "
+                            "command.",
+                        )
                 elif point.get("kind") == "event":
                     check_companion(f"{path}/schema", point.get("schema"))
                     check_command(f"{path}/command", point.get("command"))
@@ -880,7 +1182,8 @@ def undeclared_command(
 ) -> str | None:
     """Why `reference` — a path through `commands:`, tokens separated by spaces —
     names no leaf, or None when it does. One check for every command reference:
-    an offered event's emitter, a filler, a subscriber, a validator."""
+    an offered event's emitter, a filler, a subscriber, a point's question, a
+    validator."""
     if resolve_command(command_leaves, reference) is not None:
         return None
     known = sorted(" ".join(t) for t in command_leaves)
@@ -1024,6 +1327,7 @@ def validate_installed_packages(target_root: Path) -> PackagesPass:
     unreachable = set(shadowed_capability_names(target_root, static))
     unbounded = _held_folder_findings(target_root)
     kinds_shared = _shared_anchor_kind_findings(target_root)
+    typed = _type_findings(target_root)
     shared = _shared_component_names(target_root)
     reports: list[PackageReport] = []
     for entry, component_dir, package in _registered_packages(target_root):
@@ -1046,6 +1350,7 @@ def validate_installed_packages(target_root: Path) -> PackagesPass:
                     *shadowed.get(entry.name, []),
                     *unbounded.get(entry.name, []),
                     *kinds_shared.get(entry.name, []),
+                    *typed.get(entry.name, []),
                 ],
             )
         elif entry.kind == "adapter":
@@ -1214,6 +1519,10 @@ def _shadowed_alias_findings(
     return out
 
 
+#: The characters that make a path a glob, as friction discovery reads one.
+_GLOB = frozenset("*?[")
+
+
 def _held_folder_findings(target_root: Path) -> dict[str, list[PackageFinding]]:
     """Each installed capability's held folders that overstep their bounds, as errors
     located at the entry, keyed by the capability (COR-050 point 1).
@@ -1238,8 +1547,9 @@ def _held_folder_findings(target_root: Path) -> dict[str, list[PackageFinding]]:
                 f"held folder {declared.value!r} (at {declared.resolved!r}) "
                 f"{folder.skipped.detail}, so it holds nothing and the places matching its files "
                 f"read them as artefacts: a held folder never equals or encloses a documentation "
-                f"root or another declaration's place, and shares no file with its own "
-                f"component's place, another held folder or a rule-set folder (COR-050 point 1).",
+                f"root or any declaration's place, its own component's included, shares no file "
+                f"with another component's held folder or a rule-set folder, and is not nested "
+                f"with another of its own held folders (COR-050 point 1).",
             )
         )
     return out
@@ -1268,6 +1578,24 @@ def _shared_anchor_kind_findings(target_root: Path) -> dict[str, list[PackageFin
                     f"unresolved until one registration remains (COR-050 point 2).",
                 )
             )
+    return out
+
+
+def _type_findings(target_root: Path) -> dict[str, list[PackageFinding]]:
+    """The type findings artefact discovery names this pass to report (COR-056
+    point 3; ADR-057 point 2), keyed by the capability whose place each is about,
+    each at the severity discovery's one table gives it
+    (`friction_discovery.TYPE_FINDINGS`): a place naming a type its own registry
+    does not declare, a tie only components' places make, and one capability's
+    typed place typing another's file. All are reports: the project cannot mend
+    a component's package metadata."""
+    from project_kit import friction_discovery as fd  # discovery reads package metadata too
+
+    out: dict[str, list[PackageFinding]] = {}
+    for finding in fd.shared_types(target_root).reported_by(fd.PACKAGES_MEMBER):
+        out.setdefault(fd.capability_name(finding.source), []).append(
+            PackageFinding(finding.pointer, Severity(finding.severity.value), finding.message)
+        )
     return out
 
 
@@ -1300,6 +1628,7 @@ def shadowed_alias_message(shadow: ShadowedAlias) -> str:
 UMBRELLA_SEVERITY = {
     Severity.ERROR: validators.Severity.ERROR,
     Severity.WARNING: validators.Severity.WARNING,
+    Severity.REPORT: validators.Severity.REPORT,
 }
 
 

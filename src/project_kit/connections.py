@@ -105,7 +105,13 @@ from ruamel.yaml import YAML
 
 from project_kit import backbone_schemas as bs
 from project_kit import docs_roots, rule_sets, validators
-from project_kit.manifest import read_backbone_manifest, read_component_manifest
+from project_kit.capabilities import is_optional_dependency
+from project_kit.manifest import (
+    ComponentRegistryEntry,
+    read_backbone_manifest,
+    read_component_manifest,
+    recorded_capability_manifest,
+)
 from project_kit.package_validate import (
     POINT_SEPARATOR,
     ROLE_QUALIFIER,
@@ -235,6 +241,7 @@ class Point:
     process_id: str | None = None  # process: the offered definition's id
     fingerprint: str | None = None  # sha256 of the canonical companion schema, when readable
     description: str | None = None  # the declaration's prose; read by people, never parsed
+    question: str | None = None  # data: the definer's command that asks the person (COR-061)
 
     @property
     def policy(self) -> str | None:
@@ -516,6 +523,15 @@ def load_declarations(target_root: Path) -> Declarations:
     return Declarations.from_installed(_installed_components(target_root))
 
 
+def installed_versions(target_root: Path) -> dict[str, str]:
+    """Each registered component's installed version, as validation reads it
+    (`_version_of_record`): its manifest's, else its authored package's. A
+    component whose version reads as nothing is left out. The release step bounds
+    a declared floor on a capability by it, so the floor it writes is one
+    validation reads that capability as meeting (PRJ-002 D4)."""
+    return {c.name: c.version for c in _installed_components(target_root) if c.version}
+
+
 def _installed_components(target_root: Path) -> list[Installed]:
     """Every registered component whose package file reads, in registry order."""
     backbone = read_backbone_manifest(target_root)
@@ -530,9 +546,7 @@ def _installed_components(target_root: Path) -> list[Installed]:
             Installed(
                 name=name,
                 kind=entry.kind if entry is not None else CAPABILITY,
-                version=_version_of_record(
-                    target_root, entry.manifest if entry is not None else None, package
-                ),
+                version=_version_of_record(_manifest_of_record(target_root, entry), package),
                 file=file,
                 component_dir=component_dir,
                 package=package,
@@ -1307,6 +1321,12 @@ def range_admits(version_range: Any, version: Any) -> bool | None:
     capability (COR-030). Validation reads it here; so do the install, register
     and upgrade gates.
 
+    The range is read with its pre-releases admitted, so a range that names no
+    pre-release admits a release candidate within its bounds, whatever
+    `packaging`'s default (ADR-089 point 4). Ordering keeps its exclusions:
+    `>=2.0.0` and `<2.0.0` both refuse `2.0.0rc1`. Every gate judges one version;
+    a caller that picks a version from a list chooses its own pre-releases.
+
     `None` when either side cannot be read — a range that is not a non-empty
     PEP 440 specifier set, a version that is not a PEP 440 version — which every
     reader takes as no constraint: the packages pass reports a malformed range.
@@ -1315,7 +1335,7 @@ def range_admits(version_range: Any, version: Any) -> bool | None:
     actual = _version(version) if isinstance(version, str) else None
     if spec is None or actual is None:
         return None
-    return actual in spec
+    return spec.contains(actual, prereleases=True)
 
 
 def _range_findings(
@@ -1323,7 +1343,9 @@ def _range_findings(
 ) -> tuple[list[Finding], dict[Relation, int]]:
     """`requires_backbone` against the installed backbone; `requires_capabilities`
     ranges against installed versions (COR-030): the dependent carries the error,
-    the dependency is warned with each dependent named. With how many were checked."""
+    the dependency is warned with each dependent named. An optional dependency that
+    is not installed passes; an installed one meets its range as a required one
+    does. With how many were checked."""
     findings: list[Finding] = []
     checked = {Relation.BACKBONE_RANGE: 0, Relation.CAPABILITY_RANGE: 0}
     capabilities = {i.name: i for i in declarations.installed if i.kind == CAPABILITY}
@@ -1359,6 +1381,8 @@ def _range_findings(
             pointer = f"/requires_capabilities/{index}"
             target = capabilities.get(name)
             if target is None:
+                if is_optional_dependency(dependency):
+                    continue  # the dependent works without it (COR-030)
                 findings.append(
                     Finding(
                         component.file,
@@ -1463,6 +1487,7 @@ def _points_of(component: Installed) -> list[Point]:
                     process_id=_optional_str(raw, "process"),
                     fingerprint=_fingerprint(component.component_dir, schema),
                     description=_optional_str(raw, "description"),
+                    question=_optional_str(raw, "question") if kind is PointKind.DATA else None,
                 )
             )
     return points
@@ -1548,15 +1573,28 @@ def _definition_file_exists(declarations: Declarations, capability: str, process
     return (component.component_dir / SCHEMAS_DIR / f"{process_id}.yaml").is_file()
 
 
-def _version_of_record(
-    target_root: Path, manifest: str | None, package: Mapping[str, Any]
-) -> str | None:
+def _manifest_of_record(target_root: Path, entry: ComponentRegistryEntry | None) -> Path | None:
+    """The manifest a registered component's version of record is read from.
+
+    A capability's is read as every reader of its record reads it: at its root
+    where one is still there, else under its `project/`
+    (`manifest.recorded_capability_manifest`, ADR-065 point 2). Another
+    component's is the one its registry entry names.
+    """
+    if entry is None:
+        return None
+    if entry.kind == CAPABILITY:
+        return recorded_capability_manifest(target_root, entry.name)
+    return target_root / entry.manifest
+
+
+def _version_of_record(manifest: Path | None, package: Mapping[str, Any]) -> str | None:
     """The installed version: the component manifest's, else the authored package's —
     an incubated capability has no kit-written manifest (COR-031) — in the order the
     dependency gate reads it (`capabilities.get_installed_capability_version`)."""
     if manifest is not None:
         try:
-            component = read_component_manifest(target_root / manifest)
+            component = read_component_manifest(manifest)
         except Exception:
             component = None  # `pkit validate`'s manifest checks report it
         if component is not None and component.version:

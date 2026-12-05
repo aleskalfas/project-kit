@@ -43,11 +43,14 @@ The stamp is adopter state, so it lives in the capability's adopter-owned
 while every kit-owned path refreshes wholesale and root-level orphans are
 pruned; since #812 the capability path also never *seeds* it from source). It deliberately does
 **not** live in the capability's
-``manifest.yaml``: that file is re-stamped from scratch by
+``manifest.yaml``. When this gate was built, that file sat at the
+capability's root and was re-stamped from scratch by
 ``_stamp_component_manifest`` on every install / refresh, so a stamp written
 there would be erased by the next ``pkit sync``, and — because the kit source
-tree carries its own ``manifest.yaml`` — an adopter would inherit the *kit's*
-stamp on install. Either failure re-opens the hole this gate closes.
+tree carried its own ``manifest.yaml`` there — an adopter would inherit the
+*kit's* stamp on install. Either failure re-opens the hole this gate closes.
+The manifest now sits under ``project/`` too, and a restamp keeps its
+``backend_state`` (#1458). The stamp stays in a file of its own.
 
 ``project/`` has the mirror-image hazard: a stamp committed in one repo can
 still arrive in another and be read as "already bootstrapped" there. Install no
@@ -88,6 +91,14 @@ included — and it assumes nothing a bootstrap provides: it reads the doc
 mapping from the config, and no config is no obligations. Gated, it would turn
 every un-bootstrapped project's `pkit validate` into an error on an unresolved
 point. The verb that acts on the point, `check-doc-mapping`, stays gated.
+
+The five fixer verbs are exempt too ([project-management:DEC-056-drift-fixers]
+points 1 and 2). They read the fixers point and read or write the grant list,
+and assume no label or board a bootstrap provides. Their validator,
+`check-fixers`, runs inside `pkit validate`, as `fill-doc-check` does. The
+question, `ask-fixers`, is to be asked at the end of an install or upgrade,
+which may come before the project bootstraps. The commands it prints, and the
+one validation names, must then run there too.
 
 The gate is called explicitly at the top of each gated entry point — not in the
 dispatcher (direct script invocation, which happens constantly, would bypass
@@ -135,8 +146,8 @@ BY_MIGRATE = "migrate"
 BY_MIGRATION_GRANDFATHER = "migration-grandfather"
 
 # The five setup-and-diagnosis verbs that must work on an un-bootstrapped
-# project, and the one query the backbone runs, each with the reason it is
-# exempt. This mapping IS the exemption list: the coverage guard reads it, and
+# project, the one query the backbone runs, and the five fixer verbs, each with
+# the reason it is exempt. This mapping IS the exemption list: the coverage guard reads it, and
 # a verb absent from here must call the gate.
 EXEMPT_VERBS: dict[str, str] = {
     "bootstrap": (
@@ -164,6 +175,31 @@ EXEMPT_VERBS: dict[str, str] = {
         "resolves — `pkit validate` included; it reads only the doc mapping (no "
         "config, no obligations), and `check-doc-mapping`, which acts on the "
         "point, stays gated"
+    ),
+    # The fixer verbs (DEC-056 points 1 and 2; the module docstring).
+    "check-fixers": (
+        "the fixers validator, run by `pkit validate`: a gated validator would "
+        "fail every un-bootstrapped project's validation with no answer, and it "
+        "reads only the fixers point and the grant list"
+    ),
+    "ask-fixers": (
+        "the fixers question, which install and upgrade are to ask, possibly "
+        "before the project bootstrapped; it reads the fixers point and writes "
+        "only the grant list, nothing a bootstrap provides"
+    ),
+    "grant-fixer": (
+        "the command line the fixers question prints when nobody can answer it, "
+        "so it must run wherever the question runs; it writes only the grant list"
+    ),
+    "revoke-fixer": (
+        "the command validation names for a grant no entry gives, and a grant "
+        "must stay revocable wherever it could be given; it writes only the "
+        "grant list"
+    ),
+    "list-fixers": (
+        "the read-only view of the fixers point and the grant list, which "
+        "the fixers question and its commands run beside; it reads no label "
+        "or board a bootstrap provides"
     ),
 }
 

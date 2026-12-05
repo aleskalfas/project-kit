@@ -117,8 +117,9 @@ def _stage(tmp_path: Path, map_text: str | None) -> Path:
 
 
 def _answer_the_tracker(monkeypatch, child: dict, parent: dict) -> None:
-    """The seam's record reads answer #42 (the child) and #9 (its parent); no
-    other gh call may run (git, for the invoker's identity, answers nothing)."""
+    """The seam's record reads answer #42 (the child) and #9 (its parent), and
+    the read of the account gh acts as answers a user's; no other gh call may
+    run (git, for the invoker's identity, answers nothing)."""
     records = {42: child, 9: parent}
 
     def read_issue_record(config, *, issue_number):
@@ -126,6 +127,8 @@ def _answer_the_tracker(monkeypatch, child: dict, parent: dict) -> None:
         return containment.IssueRecord(issue=issue, parent=None)
 
     def no_gh(cmd, *args, **kwargs):
+        if [str(c) for c in cmd[:3]] == ["gh", "api", "users/me"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout="me\tUser\n", stderr="")
         if cmd and str(cmd[0]) == "gh":
             raise AssertionError(f"unexpected gh call: {cmd}")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")

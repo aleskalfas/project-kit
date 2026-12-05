@@ -11,13 +11,15 @@ source:
   captured_at: 2026-05-21
 ---
 
+> **Partially superseded by [project-management:DEC-085-issue-waits].** "Blocked by" between two issues is the tracker's own blocked-by link, or a typed `Blocked by: #N` line in the waiting issue's `## Dependencies` section where the project selects it, read for every command through one reader. Overturned: "Blocked by" in the relations table's row of textual relations. Among what stands: containment, its native sub-issues and its textual parent line, and "follow-up to" and "see also", textual in a body section.
+
 ## Context
 
 The hierarchy from [project-management:DEC-004-six-level-hierarchy] needs a mechanism that links children to parents in a way that's both UI-visible (so a parent surfaces its children automatically) and readable in contexts where the GitHub UI isn't rendering (PR bodies, diffs, exported issues, archived snapshots). It also needs containment rules so the validator can refuse impossible filings (a Feature inside a Feature, an EPIC under another EPIC).
 
 ## Decision
 
-> **Refined by [project-management:DEC-039-containment-substrate-selection]:** native sub-issues are canonical *where the tracker supports them*; where unavailable (older GHES) or the operator deliberately selects textual, containment degrades to a textual representation (the child-side parent-ref + a render-on-demand children view). This narrows the unconditional "always native" below to native-*where-available* — the native ideal is unchanged; the fallback is project-kit's substrate adaptation per DEC-036.
+Native sub-issues are canonical *where the tracker supports them*, and the native reads and writes below apply there. Where they are unavailable (older GHES), or the operator deliberately selects textual, containment degrades to a textual representation: the child-side parent-ref and a render-on-demand children view. That fallback is the substrate adaptation of [project-management:DEC-036-substrate-pluggable-adoption] (refinement per [project-management:DEC-039-containment-substrate-selection]).
 
 ### Canonical mechanism: native sub-issues
 
@@ -56,7 +58,7 @@ The containment graph formalises the Feature/Umbrella distinction from [project-
 
 ### Alternatives considered
 
-- **Textual only (no native sub-issues).** Rejected — fails the parent-side visibility test. Even with agent-maintained textual conventions, GitHub's UI doesn't render parents without native links.
+- **Textual only (no native sub-issues), where the tracker supports them.** Rejected — fails the parent-side visibility test. Even with agent-maintained textual conventions, GitHub's UI doesn't render parents without native links.
 - **Native only (no textual projection).** Rejected — loses readability outside the GitHub Issue UI.
 - **Loose containment (anything contains anything).** Rejected — erases the Feature/Umbrella distinction.
 

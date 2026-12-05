@@ -1,7 +1,8 @@
 """Tests for discovery (#998, COR-053 point 8): `pkit capabilities show` for
 installed and uninstalled capabilities, the install and uninstall plans — each
 checked against what the operation then does — and the suggestions the status
-report makes from local catalogues only."""
+report makes from local catalogues only. Also a capability's loaded rules, read
+before its install by `show` and the install's dry run (#2446, COR-070 point 3)."""
 
 from __future__ import annotations
 
@@ -19,14 +20,18 @@ from project_kit import capabilities as caps
 from project_kit import capability_plans as plans
 from project_kit import cli as cli_mod
 from project_kit import connections as cx
+from project_kit import install
 from project_kit import status as status_mod
 from project_kit.cli import main
 from project_kit.manifest import (
     ComponentRegistryEntry,
     read_backbone_manifest,
+    read_kit_version,
     write_backbone_manifest,
 )
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.agent_definitions_support import stage_picker
+from tests.test_loaded_rules import loaded_set
 
 DOCS = "pkit::documentation"
 READERS = f"{DOCS}:readers"
@@ -48,10 +53,21 @@ def repo(make_adopter_repo: MakeAdopterRepo) -> AdopterRepo:
 
 
 @pytest.fixture
-def kit_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A scratch kit source, the one the CLI and the status report read."""
-    source = tmp_path / ".kit-source"
+def kit_source(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A scratch kit source, the one the CLI and the status report read.
+
+    Outside the project, so sync's test never takes the project for the
+    methodology's source. A usable kit at the version the project records, its
+    `VERSION` and `decisions/`, so sync's guard lets `install` run (ADR-065
+    point 7).
+    """
+    source = tmp_path_factory.mktemp("kit-source")
     (source / "capabilities").mkdir(parents=True)
+    (source / "decisions").mkdir()
+    (source / "VERSION").write_text(
+        f"{read_kit_version(install.find_source_kit())}\n", encoding="utf-8"
+    )
+    stage_picker(source)
     monkeypatch.setattr(cli_mod, "find_source_kit", lambda: source)
     monkeypatch.setattr(status_mod, "find_source_kit", lambda: source)
     return source
@@ -283,6 +299,72 @@ def test_show_renders_every_section_and_refuses_an_unknown_name(
     assert "no capability named 'nothing-here'" in missing.output
 
 
+# --- a capability's rules, read before its install (COR-070 point 3) ------------------
+
+
+def _with_loaded_set(cap_dir: Path) -> Path:
+    """The capability ships a loaded set, `ALPHA`, of one accepted rule."""
+    (cap_dir / "rule-sets").mkdir(exist_ok=True)
+    (cap_dir / "rule-sets" / "alpha.md").write_text(
+        loaded_set(cap_dir.name, "ALPHA"), encoding="utf-8"
+    )
+    return cap_dir
+
+
+def test_show_lists_the_loaded_set_a_capability_ships_and_none_without_one(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _with_loaded_set(_in_source(kit_source, _docs_provider()))
+    _in_source(kit_source, _consumer())
+
+    def shown(*args: str) -> str:
+        result = CliRunner().invoke(main, ["capabilities", "show", *args])
+        assert result.exit_code == 0, result.output
+        return result.output
+
+    shipped = shown("docs-a")
+    assert "Loaded rules (1)" in shipped
+    assert (
+        "    docs-a:ALPHA 1.0.0 — installing the capability is the consent to its rules "
+        "(COR-070 point 3):\n      RS-ALPHA-001  One rule\n"
+    ) in shipped
+    assert json.loads(shown("docs-a", "--json"))["loaded_rules"] == {
+        "citation": "docs-a:ALPHA",
+        "version": "1.0.0",
+        "rules": [{"id": "RS-ALPHA-001", "title": "One rule"}],
+    }
+
+    assert shown("evidence").endswith("Loaded rules (0)\n    none\n")
+    assert json.loads(shown("evidence", "--json"))["loaded_rules"] is None
+    assert not caps.is_installed(repo.root, "docs-a")
+
+
+def test_an_install_dry_run_names_each_rule_it_would_newly_bind(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    _with_loaded_set(_in_source(kit_source, _docs_provider()))
+    _in_source(kit_source, _consumer())
+    runner = CliRunner()
+    bound = (
+        "  Loaded rules — what this step newly binds (COR-070 point 3):\n"
+        "    docs-a:ALPHA 1.0.0 (first delivered):\n"
+        "      binds    RS-ALPHA-001  One rule\n"
+    )
+
+    dry = runner.invoke(main, ["capabilities", "install", "docs-a", "--dry-run"])
+    assert dry.exit_code == 0, dry.output
+    assert bound in dry.output
+    assert not caps.is_installed(repo.root, "docs-a")
+    # The install names the same rules once it has written.
+    installed = runner.invoke(main, ["capabilities", "install", "docs-a"])
+    assert installed.exit_code == 0, installed.output
+    assert bound in installed.output
+
+    without = runner.invoke(main, ["capabilities", "install", "evidence", "--dry-run"])
+    assert without.exit_code == 0, without.output
+    assert "Loaded rules" not in without.output
+
+
 # --- the install plan -----------------------------------------------------------------
 
 
@@ -433,6 +515,43 @@ def test_the_install_plan_lists_bare_role_keys_it_makes_ambiguous(
     assert plan.role_blocks == (
         plans.RoleBlockChange("notes/guide.md", "documentation", plans.AMBIGUOUS),
     )
+
+
+def test_the_install_plan_names_a_type_whose_name_a_bare_project_type_uses(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    """COR-056 point 2: installed, the capability's `run` would take the name the
+    project's bare `run` uses, and validation would fail. The plan says so, and
+    names each project place that gives the bare type."""
+    _in_source(
+        kit_source,
+        _package(
+            "typed",
+            friction={
+                "types": {"run": {"description": "A run."}, "log": {"description": "A log."}}
+            },
+        ),
+    )
+    repo.write(
+        {
+            CONFIG: "friction:\n  places:\n    - {path: notes, type: run}\n"
+            "    - {path: logs, type: own}\n    - {path: runs, type: run}\n"
+        }
+    )
+    result = CliRunner().invoke(main, ["capabilities", "install", "typed", "--plan", "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["type_names"] == [
+        {
+            "type": "typed:run",
+            "places": [
+                f"{CONFIG}:/friction/places/0/type",
+                f"{CONFIG}:/friction/places/2/type",
+            ],
+        }
+    ]
+    human = CliRunner().invoke(main, ["capabilities", "install", "typed", "--plan"])
+    assert "Type names the project uses (1)" in human.output
+    assert "typed:run: a bare project type takes its name" in human.output
 
 
 # --- the uninstall plan -------------------------------------------------------------

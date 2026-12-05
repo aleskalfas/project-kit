@@ -3,10 +3,12 @@
 # Per-issue-type required sections (with `## <Name>` headings, checkbox
 # flags, severities); the universal body rules every body must satisfy
 # regardless of type; the optional `Integration:` pre-line shape; the
-# checkbox semantics (validated at tick, hard-stop at close, sticky
+# typed lines a command reads in a body, and the one form each is written
+# in; the checkbox semantics (validated at tick, hard-stop at close, sticky
 # ticks, two ticked-states); and the sub-task promotion procedure.
 #
-# Consumed by create-issue (generates the right scaffold at filing) and
+# Consumed by create-issue (generates the right scaffold at filing, and
+# checks the required sections and universal rules before it files) and
 # validate-body (checks required sections, universal rules, integration
 # marker shape, checkbox close-gate, sub-task promotion mechanics).
 
@@ -39,6 +41,7 @@ bodies:
       - "## Out of scope"
       - "## Approach"
       - "## Related"
+      - "## Deferred builds"
 
   feature:
     required_sections:
@@ -59,6 +62,7 @@ bodies:
       - "## Dependencies"
       - "## Approach"
       - "## Use cases"
+      - "## Deferred builds"
 
   umbrella:
     required_sections:
@@ -72,6 +76,7 @@ bodies:
       - "## Why"
       - "## Out of scope"
       - "## Related"
+      - "## Deferred builds"
 
   task:
     required_sections:
@@ -99,6 +104,7 @@ bodies:
       - "## Related"
       - "## Out of scope"
       - "## Use cases"
+      - "## Deferred builds"
 
 universal_body_rules:
   - rule: |
@@ -114,23 +120,36 @@ universal_body_rules:
       `hierarchy: gated` keeps the hard-reject below. The containment
       invariants in issue-types.yaml are NOT softened by advisory mode.
     severity: "[validation-severity:hard-reject]"
-  - rule: |
+  - id: body.h1
+    rule: |
       No h1 (`# ...`) headings — the issue title is the h1. Sections
       use `## Title`.
     severity: "[validation-severity:hard-reject]"
-  - rule: |
+  - id: body.file-line-refs
+    rule: |
       No `file:line` references like `foo/bar.py:42`. Line numbers go
       stale; name the file and the identifier separately.
     severity: "[validation-severity:warning]"
-  - rule: |
+  - id: body.implementation-recipe
+    rule: |
       No `## Implementation` or `## How` recipes. Bodies describe
       outcomes, not how to build them. Implementation belongs in the
       PR or a separate design doc.
     severity: "[validation-severity:warning]"
-  - rule: |
-      No predicted decision IDs (e.g., references to DEC-NNN that
-      haven't been authored yet). Reference only IDs that already
-      exist.
+  - id: body.predicted-decision-id
+    rule: |
+      No predicted decision IDs (e.g., a `COR-NNN`, or a capability's
+      `DEC-NNN`, that hasn't been authored yet). Reference only IDs that
+      already exist. A core, project or architecture record's id
+      (`COR-NNN`, `PRJ-NNN`, `ADR-NNN`) and a capability's decision
+      named with its capability (`[<capability>:DEC-NNN-<slug>]`, or
+      `<capability>:DEC-NNN`) are looked up through `pkit refs lookup`,
+      and each one no record holds is reported. A bare `DEC-NNN` names
+      no record until its capability is named, so it is not checked. An
+      id in a fenced code block, an HTML comment or a struck-through
+      span is not read. A report, never a refusal, at the severity
+      below. When the records cannot be read, one notice says which ids
+      were not checked, and why, at the same severity.
     severity: "[validation-severity:warning]"
   - id: body.use-case-citation
     rule: |
@@ -173,7 +192,82 @@ integration_marker:
     first line, with no blank line between. When absent, the body
     opens directly with the parent-ref.
   agent_managed: true
+  # With the checks of waits on, the refusal of an edit that takes an issue off an
+  # integration branch not merged governs in place of this severity: removing the
+  # marker is then a hard reject until the branch merges or its owner closes as
+  # not planned (project-management DEC-085 point 8).
   removal_authorisation_severity: "[validation-severity:bypassable-with-audit]"
+
+# Every typed line a command reads in an issue's body, in one place: each line's
+# shape, where it sits, the record that defines it and the module that reads it.
+# The `Integration:` marker above keeps its own block.
+typed_lines:
+  written_form: |
+    Each typed line is written plain: no list marker, one item a line, as in
+    `Builds: PRJ-NNN#4`. The templates, the pm skill's examples and every
+    command that writes such a line write it so. A line in a section that
+    opens with a list marker, bulleted or numbered, as a line typed by hand
+    may, is read the same as one written plain. The parent line, the body's
+    first line, is read only as written plain.
+  lines:
+    parent:
+      shapes:
+        - "<Label>: #<N>"
+        - "Milestone: [#<N>](../milestone/<N>)"
+      section: first-line
+      records:
+        - project-management:DEC-005
+      reader: scripts/_lib/body_parent_ref.py
+      list_marker_read: false
+      meaning: |
+        The issue's parent: the body's first line, below the `Integration:`
+        marker where one stands. `<Label>` is the parent's type, as
+        issue-types.yaml's `parent_ref_form` gives the forms each type
+        allows. A body opens with none where its type may omit it (as an
+        EPIC may), where the project's hierarchy is advisory, and on a watch
+        issue.
+    blocked-by:
+      shapes:
+        - "Blocked by: #<N>"
+        - "Blocked by: nothing"
+      section: "## Dependencies"
+      records:
+        - project-management:DEC-085#1
+        - project-management:DEC-085#6
+      reader: scripts/_lib/waits.py
+      list_marker_read: true
+      meaning: |
+        A wait on issue `<N>`. The capability writes waits as such lines where
+        the project selects `waits: textual`, and reads a line as a wait
+        whatever form the project selects, reporting one recorded only in the
+        form not selected. Or the declaration that a Task waits for nothing,
+        written whatever form the project selects. Words after the number, or
+        after `nothing`, explain, and name no wait.
+    builds:
+      shapes:
+        - "Builds: <point>"
+      section: "## Deferred builds"
+      records:
+        - project-management:DEC-087#1
+      reader: scripts/_lib/build_claims.py
+      list_marker_read: true
+      meaning: |
+        A claim on a deferred build. `<point>` is the record's point as an
+        anchor names it, such as `PRJ-NNN#4`, or `<capability>:DEC-NNN#2` for
+        a capability's record. Words after the point explain, and claim
+        nothing.
+    watches:
+      shapes:
+        - "Watches: <start>"
+      section: "## Deferred builds"
+      records:
+        - project-management:DEC-087#1
+        - project-management:DEC-087#2
+      reader: scripts/_lib/build_claims.py
+      list_marker_read: true
+      meaning: |
+        A watch issue's start, word for word from the record's name. A body
+        that holds it holds no `Builds:` line.
 
 # Methodology-managed version-provenance footer (per DEC-041 / ADR-037).
 # A sentinel-delimited region the capability's scripts maintain at the
@@ -212,39 +306,52 @@ provenance_marker:
     - "No checkbox (`- [ ]` / `- [x]`)."
   misplacement_severity: "[validation-severity:warning]"
 
-# The answers a change wrote, in its PR body (per DEC-055). A section the
-# capability's scripts write from the change check's own list — open-pr,
-# edit-pr and land-work, never an agent — replaced whole on every write.
-# The artefacts' words are never input: every reader of the body strips
-# the section before it scans.
+# The list of the answers a change wrote, which earlier runs of the
+# capability's scripts wrote into a PR body (per DEC-055). No script writes
+# it any longer (DEC-065 point 1): the answers are read from the change
+# check. land-work removes a section an earlier run left, open-pr and edit-pr
+# drop one from the body they write, and every reader of the body strips it
+# before it scans, so the artefacts' words are never input.
 friction_answers_marker:
   heading: "## Documentation this change affects"
   start_marker: "<!-- pkit-friction-answers:start"
   end_marker: "<!-- pkit-friction-answers:end -->"
   position: |
-    The last section of the body, before the provenance footer. Each
-    marker is a line of its own, and counts only as a whole line; the
-    start marker's line goes on to name the head the list is for and the
-    merge-base it was taken against (`head=<oid> base=<oid> -->`). A
-    change that wrote no answers and alters no friction setting has no
-    such section.
+    Where an earlier run wrote it: the last section of the body, before
+    the provenance footer. Each marker is a line of its own, and counts
+    only as a whole line; the start marker's line goes on to name the head
+    the list was for and the merge-base it was taken against
+    (`head=<oid> base=<oid> -->`). No script writes the section.
   agent_managed: true
   strip_before_scan: true
   strip_rule: |
     Strip each region — the start marker's line through the end marker's
     — with the heading directly above it, before a reader scans the body:
     the closing references, the Doc impact requirement, the mapping's
-    override and the placeholder check read the body without it. A start
-    marker with no end marker after it is stripped with everything after
-    it up to the provenance footer, or the end of the body; an end marker
-    with no start marker is stripped alone. The heading with no marker
-    under it — a list no command wrote — is stripped with everything
-    under it, up to the next heading of level one or two outside a fenced
-    code block, a marker, or the provenance footer. `## Friction answers`,
-    the heading an earlier run of these scripts wrote the section under,
-    is read as the heading in each of these rules, so a section it left
-    is stripped and replaced whole. No text the section lists holds
-    `<!--` or `-->`: the commands that write it never write such a list.
+    override and the placeholder check read the body without it.
+    `## Friction answers`, the heading an earlier run of these scripts wrote
+    the section under, is read as the heading too. Only a region with both
+    its markers is stripped. A marker with no partner, and a section under
+    either heading with no markers, are the body's own text: a start marker
+    with no end marker draws a warning, and nothing is removed. No text an
+    earlier run listed holds `<!--` or `-->`: the commands that wrote it
+    never wrote such a list.
+  # The author's own section: the sentences on what changed in each
+  # `updated` document live here, where the reviewer of the answers and the
+  # person who authorises the merge read them (DEC-065 point 1).
+  sentences_heading: "## What changed in each updated document"
+  sentences_rule: |
+    One top-level list item per document the change revalidated as
+    `updated`, bulleted or numbered and starting in the line's first
+    column: the document in a code span, named as the change check names
+    it (its path, or `path#id` for an entry of a collection), then a colon
+    or a dash, then one sentence on what changed in it. An item runs on
+    over the lines under it up to a blank line, another list item, a
+    heading, an HTML comment or a thematic break. Of two items for one
+    document, the first is read. The section ends at the next heading of
+    level one or two. review-work refuses an `updated` document the change
+    check marks at the PR's head with no sentence here, and land-work tells
+    the person who authorises the merge each sentence beside its document.
 
 checkbox_rules:
   validation_timing: |

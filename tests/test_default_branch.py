@@ -409,6 +409,63 @@ def test_no_git_is_an_answer_without_commits(tmp_path: Path) -> None:
     assert db.base(tmp_path).problem is not None
 
 
+def test_no_repository_is_said_in_plain_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Outside any repository the problem says that git cannot read the branches here,
+    with git's own reason in place of the fixes: no remote, branch or base would help."""
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))  # no repository above it
+    branch = db.resolve(plain)
+    assert (branch.commit, branch.unborn) == (None, False)
+    assert branch.problem is not None
+    assert branch.problem.startswith(
+        "the default branch 'main' cannot be read: git cannot read the branches here (git says: "
+    ), branch.problem
+    for misleading in ("no remote", "no local branch", "declare", "--base"):
+        assert misleading not in branch.problem
+    assert db.base(plain).problem == branch.problem
+
+
+def test_a_damaged_reference_is_never_called_no_repository(tmp_path: Path) -> None:
+    """In a repository git can read, a reference naming a missing object fails the
+    listing too: the problem gives git's reason and never says there is no repository."""
+    repo = _repo(tmp_path)
+    missing = "1234567890abcdef1234567890abcdef12345678"
+    tracking = repo.root / ".git" / "refs" / "remotes" / "origin" / "main"
+    tracking.parent.mkdir(parents=True)
+    tracking.write_text(f"{missing}\n", encoding="utf-8")
+    problem = db.resolve(repo.root).problem
+    assert problem is not None
+    assert problem.startswith(
+        "the default branch 'main' cannot be read: git cannot read the branches here (git says: "
+    ), problem
+    assert "repository" not in problem.split("(git says: ")[0]
+    assert db.head(repo.root).problem is None  # HEAD reads: the repository is readable
+
+
+def test_no_git_to_run_is_said_in_plain_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Where git cannot run at all, the problem says so, in place of the fixes."""
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no git on it
+    branch = db.resolve(tmp_path)
+    assert (branch.commit, branch.unborn) == (None, False)
+    assert branch.problem == "the default branch 'main' cannot be read: git could not be run here."
+
+
+def test_a_repository_without_the_branch_keeps_its_fixes(tmp_path: Path) -> None:
+    """Only a listing git could not make reads as no repository: in a repository that
+    holds no such branch and no remote, the problem still names the declaration."""
+    repo = GitRepo.init(tmp_path / "elsewhere", branch="topic")
+    repo.commit("first", {"a.txt": "a\n"})
+    problem = db.resolve(repo.root).problem
+    assert problem is not None
+    assert "there is no remote and no local branch 'main'" in problem
+    assert "git cannot read the branches" not in problem
+
+
 # --- the base of a comparison (point 3) --------------------------------------------------------
 
 
@@ -1034,18 +1091,21 @@ PM_BRANCH: Any = _load_lib(PM, "_lib.default_branch")
 SA_BACKBONE: Any = _load_lib(SA, "_lib.backbone")
 
 
-def _answering(name: str | None, source: str = "default", stderr: str = "") -> Any:
-    """A runner standing in for `pkit repository base --json`: `None` answers nothing."""
+def _answering(name: str | None, source: str = db.DEFAULTED, stderr: str = "") -> Any:
+    """A runner standing in for `pkit repository base --json`, answering the document the
+    backbone prints, every key in it, for the local branch `name`: `None` answers
+    nothing."""
 
     def run(argv: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
         assert argv[: len(PM_BRANCH.ARGV)] == list(PM_BRANCH.ARGV)
         if name is None:
             return subprocess.CompletedProcess(argv, 1, "", "Error: no")
-        document = {
-            "schema_version": 1,
-            "default_branch": {"name": name, "source": source, "ref": name, "commit": "c"},
-            "base": {"ref": name, "tip": "c", "fork": "c", "problem": None},
-        }
+        local = db.RESOLVED_LOCAL
+        document = db.Settled(
+            db.DefaultBranch(name, source, name, "c", local, None),
+            db.Base(name, db.DEFAULT_BRANCH, "c", "c", False, local, None),
+            db.Head("c", unborn=False, problem=None),
+        ).as_json()
         return subprocess.CompletedProcess(argv, 0, json.dumps(document), stderr)
 
     return run
@@ -1120,7 +1180,10 @@ def _exiting(code: int, stdout: str, stderr: str = "") -> Any:
             _exiting(2, "", "Usage: pkit\nError: No such command 'repository'.\n"),
             "the installed backbone predates it — upgrade it",
         ),
-        (_exiting(0, '{"schema_version": 1}'), "names no default"),
+        (
+            _exiting(0, '{"schema_version": 1}'),
+            "pm cannot read its answer: `default_branch` is missing",
+        ),
         (_exiting(0, '{"schema_version": 2}'), "it answered schema_version 2; pm reads 1"),
     ],
     ids=["no-pkit", "timeout", "failed", "older-backbone", "no-answer", "another-version"],
@@ -1173,10 +1236,11 @@ def test_software_analysis_refuses_a_reading_it_cannot_read(
 
 # --- no reader resolves on its own -----------------------------------------------------------
 
-#: What resolving a base by hand takes, in a script's code.
+#: What resolving a base by hand takes, in a script's code. `git merge-base --is-ancestor`
+#: asks whether one commit is in another's history and computes no base, so it is not one.
 _BASE_TOKENS = {
     r"environ\b[^\n]*CHECK_BASE|getenv\(": "reading $PKIT_CHECK_BASE",
-    r"['\"]merge-base['\"]": "computing a merge-base",
+    r"['\"]merge-base['\"](?!\s*,\s*['\"]--is-ancestor['\"])": "computing a merge-base",
     r"\.\.\.HEAD": "diffing from a merge-base git computes",
     r"f?['\"]origin/": "naming a remote-tracking reference",
     r"['\"]\.pkit/project/config\.yaml['\"]|\.get\(\s*['\"]default-branch['\"]": (
@@ -1204,6 +1268,11 @@ def test_the_guard_recognises_a_base_resolved_by_hand() -> None:
         "naming a remote-tracking reference",
     ]
     assert _base_tokens('"""PKIT_CHECK_BASE, merge-base and origin/main, in prose."""\n') == []
+    ancestry = "on_tip = git('merge-base', '--is-ancestor', commit, tip)\n"
+    assert _base_tokens(ancestry) == []
+    assert _base_tokens(ancestry + "fork = git('merge-base', tip, 'HEAD')\n") == [
+        "computing a merge-base"
+    ]
 
 
 @pytest.mark.parametrize("capability", [SA, PM], ids=["software-analysis", "project-management"])

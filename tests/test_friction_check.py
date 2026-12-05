@@ -1,9 +1,10 @@
 """Tests for the friction change check, `pkit friction check` (Task #990, COR-050).
 
-Every test stands up a real adopter repository (`make_adopter_repo`), commits
-a base state on `main`, branches `feature` off it and makes real commits (or
-leaves uncommitted work) before running the check against `main`. The
-documents come from `tests.friction_documents`.
+Every test stands up a real adopter repository, its install committed once per
+session (`committed_adopter`). It commits a base state on `main`, branches
+`feature` off it and makes real commits (or leaves uncommitted work) before
+running the check against `main`. The documents come from
+`tests.friction_documents`.
 """
 
 from __future__ import annotations
@@ -16,21 +17,52 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
+from project_kit import answer_files as af
 from project_kit import friction_check as fc
 from project_kit import friction_discovery as fd
+from project_kit import friction_git
 from project_kit.cli import main
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.anchor_kind_capabilities import ASKED, register_kinds
-from tests.friction_documents import CONFIG, SOURCE, T1, T2, document, friction_config, guide
+from tests.friction_documents import (
+    ADR,
+    ADR_OVERLAY,
+    CONFIG,
+    NOTES,
+    NOTES_HOLD,
+    POINTED,
+    SOURCE,
+    T1,
+    T2,
+    adr,
+    answer_file_names,
+    commit_install,
+    document,
+    friction_config,
+    guide,
+    notes,
+    pointed_record,
+)
+from tests.in_process import start_in_process
+from tests.shipped_rule_sets import without_shipped_rule_sets
+
+#: The documents here say each artefact's answers beside its anchors, and each write
+#: takes them into answer files, as a change writes them (COR-062 point 1).
+pytestmark = pytest.mark.usefixtures("answers_in_files")
+
+#: The guide as a commit holds it: its answers in an answer file, its block holding its
+#: anchors alone.
+ANSWERED_ELSEWHERE = guide(at=None, outcome=None, because=None)
 
 
 @pytest.fixture
-def repo(make_adopter_repo: MakeAdopterRepo) -> AdopterRepo:
-    return make_adopter_repo()
+def repo(committed_adopter: AdopterRepo) -> AdopterRepo:
+    return committed_adopter
 
 
 def _start(adopter: AdopterRepo, files: dict[str, str], config: str | None = None) -> None:
-    """Commit the base state on `main` (the install included) and branch `feature` off it."""
+    """Commit the base state on `main`, on the install the template committed
+    (`commit_install`), and branch `feature` off it."""
     adopter.write({CONFIG: config or friction_config(), **SOURCE, **files})
     adopter.commit("base", files=None)
     adopter.checkout("feature", create=True)
@@ -126,7 +158,9 @@ def test_a_pre_existing_deferral_does_not_cover_a_new_change(repo: AdopterRepo) 
     ("head", "reason"),
     [
         pytest.param(
-            guide(at=T2), "`unchanged-because` is the same as before", id="same-justification"
+            guide(at=T2),
+            "`unchanged-because` is the same as that of a revalidation it read",
+            id="same-justification",
         ),
         pytest.param(
             guide(at=T2, outcome="updated", because=None),
@@ -396,6 +430,125 @@ def test_an_entry_moved_between_collection_files_needs_a_revalidation(repo: Adop
     assert result.findings[0].artefact == "RS-2"
 
 
+# An actor's friction block at the base: anchored to the engine, revalidated at T1.
+_ACTOR_BLOCK = {
+    "anchors": {"path": ["src/core/**"]},
+    "revalidated": {"at": T1, "outcome": "unchanged", "unchanged-because": "the engine holds"},
+}
+
+
+# An actor's needs: long enough that git reads a collection of one actor, removed, and
+# that actor's document, added, as a rename.
+_NEEDS = "\n".join(f"- The actor needs the engine's answer number {n}." for n in range(1, 31))
+
+
+def _actors(*entries: str) -> str:
+    """A collection file of actors, each an entry carrying `_ACTOR_BLOCK`, with its section."""
+    front = {entry: {"status": "accepted", "pkit": {"friction": _ACTOR_BLOCK}} for entry in entries}
+    sections = "".join(f"## {entry} — an actor\n\n{_NEEDS}\n\n" for entry in entries)
+    return f"---\n{json.dumps(front, indent=2)}\n---\n\n{sections}"
+
+
+def _renamed(adopter: AdopterRepo) -> list[str]:
+    """The files git reads as renamed from `main` to HEAD, `old<TAB>new`."""
+    listed = adopter.git("diff", "-M", "--name-status", "main", "HEAD").stdout.splitlines()
+    return [line.split("\t", 1)[1] for line in listed if line.startswith("R")]
+
+
+def _actor(entry: str, **overrides: Any) -> str:
+    """The actor `entry` as a document of its own: its id a field, its section its body —
+    so its content differs from the entry's — and `_ACTOR_BLOCK` unless `overrides` say."""
+    values: dict[str, Any] = {
+        "anchors": {"path": ["src/core/**"]},
+        "at": T1,
+        "outcome": "unchanged",
+        "because": "the engine holds",
+    }
+    values.update(overrides)
+    body = f"# {entry} — an actor\n\n{_NEEDS}"
+    return document(entry, status="accepted", body=body, **values)
+
+
+def test_an_entry_that_becomes_a_document_needs_a_revalidation(repo: AdopterRepo) -> None:
+    """The document is paired with the entry it was, as a move (COR-050 point 3), never
+    read as new: a new artefact would count as revalidated (point 6)."""
+    _start(repo, {"docs/actors.md": _actors("ACT-1", "ACT-2")})
+    repo.commit(
+        "ACT-2 becomes a document of its own",
+        {"docs/actors.md": _actors("ACT-1"), "docs/actors/ACT-2.md": _actor("ACT-2")},
+    )
+    result = _run(repo)
+    assert _summary(result) == [("friction", "docs/actors/ACT-2.md", None, None)]
+    assert result.findings[0].artefact == "ACT-2"
+    assert "moved here from docs/actors.md#ACT-2" in result.findings[0].message
+
+
+def test_an_entry_whose_collection_git_pairs_with_its_document_needs_a_revalidation(
+    repo: AdopterRepo,
+) -> None:
+    """The collection's one entry becomes a document and the collection goes: git reads
+    the two files as a rename, and the document is still paired with the entry."""
+    _start(repo, {"docs/actors.md": _actors("ACT-1")})
+    repo.commit(
+        "ACT-1 becomes a document of its own",
+        {"docs/actors.md": None, "docs/actors/ACT-1.md": _actor("ACT-1")},
+    )
+    assert _renamed(repo) == ["docs/actors.md\tdocs/actors/ACT-1.md"]
+    result = _run(repo)
+    assert _summary(result) == [("friction", "docs/actors/ACT-1.md", None, None)]
+    assert "moved here from docs/actors.md#ACT-1" in result.findings[0].message
+
+
+def test_an_entry_become_a_document_starts_its_history_at_the_move(repo: AdopterRepo) -> None:
+    """The `at` the entry carried before its last revalidation is new to the document,
+    whose history starts at the move, as `check --all` reads it — even where git pairs
+    the document with the collection's file. So the move's revalidation stands."""
+    repo.write({CONFIG: friction_config(), **SOURCE, "docs/actors.md": _actors("ACT-1")})
+    repo.commit("base", files=None)
+    revalidated = _actors("ACT-1").replace(T1, T2).replace("engine holds", "engine still holds")
+    repo.commit("revalidate ACT-1", {"docs/actors.md": revalidated})
+    repo.checkout("feature", create=True)
+    repo.commit(
+        "ACT-1 becomes a document, revalidated at its earlier time",
+        {
+            "docs/actors.md": None,
+            "docs/actors/ACT-1.md": _actor("ACT-1", outcome="updated", because=None),
+        },
+    )
+    assert _renamed(repo) == ["docs/actors.md\tdocs/actors/ACT-1.md"]
+    assert _summary(_run(repo)) == [("answered", "docs/actors/ACT-1.md", None, "updated")]
+
+
+def test_a_document_that_becomes_an_entry_needs_a_revalidation(repo: AdopterRepo) -> None:
+    _start(repo, {"docs/actors.md": _actors("ACT-1"), "docs/actors/ACT-2.md": _actor("ACT-2")})
+    repo.commit(
+        "ACT-2 joins the collection",
+        {"docs/actors.md": _actors("ACT-1", "ACT-2"), "docs/actors/ACT-2.md": None},
+    )
+    result = _run(repo)
+    assert _summary(result) == [("friction", "docs/actors.md#ACT-2", None, None)]
+    assert "moved here from docs/actors/ACT-2.md" in result.findings[0].message
+
+
+def test_a_removed_entry_beside_an_unrelated_new_document_stays_a_removal_and_a_new_artefact(
+    repo: AdopterRepo,
+) -> None:
+    """Only the same id pairs an entry with a document: ACT-2 is removed — its dependant's
+    anchor turns dead — and ACT-3 is new, so it counts as revalidated."""
+    dependant = document("journey", anchors={"artefact": ["ACT-2"]}, at=T1, outcome="updated")
+    _start(repo, {"docs/actors.md": _actors("ACT-1", "ACT-2"), "docs/journey.md": dependant})
+    repo.commit(
+        "remove ACT-2; add ACT-3 as a document",
+        {"docs/actors.md": _actors("ACT-1"), "docs/actors/ACT-3.md": _actor("ACT-3")},
+    )
+    result = _run(repo)
+    assert _summary(result) == [
+        ("answered", "docs/actors/ACT-3.md", None, "new"),
+        ("dead-anchor", "docs/journey.md", "artefact:ACT-2", None),
+    ]
+    assert "the diff removed or moved its target" in result.findings[1].message
+
+
 def test_an_entry_body_section_is_part_of_its_content(repo: AdopterRepo) -> None:
     front = {
         "RS-1": {"status": "accepted"},
@@ -538,7 +691,7 @@ def test_a_record_anchor_naming_no_record_is_dead(repo: AdopterRepo) -> None:
 
 
 def test_a_capability_decision_resolves_as_a_record(make_adopter_repo: MakeAdopterRepo) -> None:
-    adopter = make_adopter_repo(capabilities=("evidence",))
+    adopter = make_adopter_repo(capabilities=("evidence",), prepare=commit_install)
     decisions = sorted((adopter.pkit / "capabilities" / "evidence" / "decisions").glob("DEC-*.md"))
     stem = decisions[0].stem
     number = "-".join(stem.split("-")[:2])
@@ -547,6 +700,118 @@ def test_a_capability_decision_resolves_as_a_record(make_adopter_repo: MakeAdopt
     adopter.commit("amend it", {rel: decisions[0].read_text(encoding="utf-8") + "\nMore.\n"})
     assert _summary(_run(adopter)) == [
         ("friction", "docs/guide.md", f"record:evidence:{number}", None)
+    ]
+
+
+# --- a whole record anchor stands on the record's content (#1647, COR-050 point 5) -----------
+
+ON_ADR = guide(anchors={"record": ["ADR-007"]})
+ON_PRJ = guide(anchors={"record": ["PRJ-900"]})
+REVALIDATED = adr(at=T2, outcome="unchanged", because="the engine is still one module")
+
+#: `PRJ-900`, a record no place holds, whose front matter no longer parses.
+UNPARSABLE = pointed_record().replace('"status": "accepted"', '"status": @accepted')
+
+
+def _with_container(record: str) -> str:
+    """The record with a methodology container in its front matter."""
+    author = '"author": "A. Author <a@example.com>"'
+    block = '"pkit": {"friction": {"unanchored-because": "a record received as written"}}'
+    return record.replace(author, f"{author},\n  {block}")
+
+
+def test_a_record_s_content_is_read_as_its_artefact_s_is(repo: AdopterRepo) -> None:
+    """One reading gives an artefact's content and a record's (ADR-057 point 2), line
+    endings read universally; a record whose front matter does not parse is its whole
+    file."""
+    repo.write({CONFIG: friction_config(), **ADR_OVERLAY, ADR: adr()})
+    found = fd.discover_artefacts(repo.root).find("ADR-007")
+    assert found is not None
+    assert fd.record_content(adr().encode()) == fd.content(found)
+    assert fd.record_content(adr().replace("\n", "\r\n").encode()) == fd.content(found)
+    assert fd.record_content(UNPARSABLE.replace("\n", "\r\n").encode()) == (UNPARSABLE, None)
+
+
+def test_a_record_s_revalidation_alone_flags_no_whole_record_anchor(repo: AdopterRepo) -> None:
+    """The record is an artefact a place holds: revalidating it writes only its container,
+    which is no part of what a whole record anchor stands on."""
+    _start(repo, {**ADR_OVERLAY, ADR: adr(), "docs/guide.md": ON_ADR})
+    repo.commit(
+        "the engine changed; the record still holds",
+        {"src/core/engine.py": "ENGINE = 2\n", ADR: REVALIDATED},
+    )
+    assert _summary(_run(repo)) == [("answered", ADR, "path:src/core/**", "unchanged")]
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        pytest.param({"body": "## Decision\n\nThe engine splits in two.\n"}, id="body"),
+        pytest.param({"status": "superseded"}, id="status"),
+    ],
+)
+def test_an_edit_to_a_record_s_content_flags_a_whole_record_anchor(
+    repo: AdopterRepo, edit: dict[str, Any]
+) -> None:
+    _start(repo, {**ADR_OVERLAY, ADR: adr(), "docs/guide.md": ON_ADR})
+    repo.commit("edit the record", {ADR: adr(**edit)})
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", "record:ADR-007", None)]
+
+
+def test_front_matter_that_stops_parsing_flags_a_whole_record_anchor(repo: AdopterRepo) -> None:
+    _start(repo, {POINTED: pointed_record(), "docs/guide.md": ON_PRJ})
+    repo.commit("break the record's front matter", {POINTED: UNPARSABLE})
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", "record:PRJ-900", None)]
+
+
+def test_a_record_whose_front_matter_does_not_parse_is_compared_as_its_whole_file(
+    repo: AdopterRepo,
+) -> None:
+    """Its whole file, line endings read universally: a change of line endings alone is
+    none, and any other edit is one."""
+    _start(repo, {POINTED: UNPARSABLE, "docs/guide.md": ON_PRJ})
+    repo.commit("the record, with CRLF", {POINTED: UNPARSABLE.replace("\n", "\r\n")})
+    assert _summary(_run(repo)) == []
+
+    repo.commit("edit the record", {POINTED: UNPARSABLE.replace("Why this way.", "Another way.")})
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", "record:PRJ-900", None)]
+
+
+def test_a_container_edit_on_a_record_outside_every_place_flags_nothing(repo: AdopterRepo) -> None:
+    """A record no place holds is read as one a place holds: its container is no part of
+    its content, so a record received by sync with its source's block flags nothing."""
+    _start(repo, {POINTED: pointed_record(), "docs/guide.md": ON_PRJ})
+    repo.commit("the record gains a container", {POINTED: _with_container(pointed_record())})
+    assert _summary(_run(repo)) == []
+
+    redated = _with_container(pointed_record()).replace("2026-10-13", "2026-10-14")
+    repo.commit("and a field of its own changes", {POINTED: redated})
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", "record:PRJ-900", None)]
+
+
+def test_a_record_reports_before_its_record_anchored_dependants_and_a_path_orders_nothing(
+    repo: AdopterRepo,
+) -> None:
+    """Truth-chain order follows a record anchor to a record that is an artefact (COR-050
+    point 11). A path anchor on the record's file names a file, so it orders nothing: its
+    artefact keeps its place in the walk, ahead of the record."""
+    by_path = document("by-path", anchors={"path": [ADR]}, at=T1, outcome="updated")
+    by_record = document("by-record", anchors={"record": ["ADR-007"]}, at=T1, outcome="updated")
+    _start(
+        repo,
+        {**ADR_OVERLAY, ADR: adr(), "docs/a-by-path.md": by_path, "docs/a-by-record.md": by_record},
+    )
+    repo.commit(
+        "the engine changed and the record was updated",
+        {
+            "src/core/engine.py": "ENGINE = 2\n",
+            ADR: adr(at=T2, body="## Decision\n\nThe engine splits in two.\n"),
+        },
+    )
+    assert _summary(_run(repo)) == [
+        ("friction", "docs/a-by-path.md", f"path:{ADR}", None),
+        ("answered", ADR, "path:src/core/**", "updated"),
+        ("friction", "docs/a-by-record.md", "record:ADR-007", None),
     ]
 
 
@@ -561,6 +826,201 @@ def test_excluded_paths_do_not_change_an_anchor(repo: AdopterRepo) -> None:
     )
     repo.commit("regenerate", {"src/cli/generated/table.py": "T = 2\n"})
     assert _summary(_run(repo)) == []
+
+
+# --- a path anchor stands on the content of a file a place holds (#1661, COR-050 point 5) ----
+
+ON_NOTES = guide(anchors={"path": [NOTES]})
+
+
+def test_a_revalidation_alone_flags_no_path_anchor_on_its_file(repo: AdopterRepo) -> None:
+    """The cascade stops at an `unchanged` revalidation through a path anchor too: the
+    revalidation writes only the container, which no anchor stands on."""
+    _start(repo, {NOTES: notes(), "docs/guide.md": ON_NOTES})
+    repo.commit(
+        "the engine changed; the notes still hold",
+        {"src/core/engine.py": "ENGINE = 2\n", NOTES: NOTES_HOLD},
+    )
+    assert _summary(_run(repo)) == [("answered", NOTES, "path:src/core/**", "unchanged")]
+
+
+def test_a_deferral_alone_flags_no_path_anchor_on_its_file(repo: AdopterRepo) -> None:
+    _start(repo, {NOTES: notes(), "docs/guide.md": ON_NOTES})
+    deferring = notes(deferred=[("path", "src/core/**", "rewrite after #1")])
+    repo.commit(
+        "the engine changed; defer", {"src/core/engine.py": "ENGINE = 2\n", NOTES: deferring}
+    )
+    assert _summary(_run(repo)) == [("answered", NOTES, "path:src/core/**", "deferred")]
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        pytest.param({"body": "The engine splits in two."}, id="body"),
+        pytest.param({"status": "withdrawn"}, id="own-field"),
+    ],
+)
+def test_an_edit_to_the_content_of_a_placed_file_flags_a_path_anchor_on_it(
+    repo: AdopterRepo, edit: dict[str, Any]
+) -> None:
+    _start(repo, {NOTES: notes(), "docs/guide.md": ON_NOTES})
+    repo.commit("edit the notes", {NOTES: notes(at=T2, **edit)})
+    assert _summary(_run(repo)) == [
+        ("friction", "docs/guide.md", f"path:{NOTES}", None),
+        ("revalidated", NOTES, None, "updated"),
+    ]
+
+
+def test_a_reformatted_front_matter_flags_no_path_anchor_on_a_placed_file(
+    repo: AdopterRepo,
+) -> None:
+    """Its fields are compared parsed, as an artefact's are."""
+    _start(repo, {NOTES: notes(), "docs/guide.md": ON_NOTES})
+    front, body = notes().removeprefix("---\n").split("\n---\n", 1)
+    flow = json.dumps(json.loads(front))
+    repo.commit("the front matter on one line", {NOTES: f"---\n{flow}\n---\n{body}"})
+    assert _summary(_run(repo)) == []
+
+
+def test_a_mode_change_flags_a_path_anchor_on_a_placed_file(repo: AdopterRepo) -> None:
+    _start(repo, {NOTES: notes(), "docs/guide.md": ON_NOTES})
+    repo.git("update-index", "--chmod=+x", NOTES)
+    repo.git("commit", "-q", "-m", "make the notes executable")
+    (repo.root / NOTES).chmod(0o755)
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", f"path:{NOTES}", None)]
+
+
+def test_a_collection_entry_s_revalidation_alone_flags_no_path_anchor_on_its_file(
+    repo: AdopterRepo,
+) -> None:
+    def collection(at: str, outcome: str, because: str | None = None) -> str:
+        revalidated = {"at": at, "outcome": outcome}
+        if because is not None:
+            revalidated["unchanged-because"] = because
+        entry = {
+            "pkit": {"friction": {"anchors": {"path": ["src/core/**"]}, "revalidated": revalidated}}
+        }
+        front = {"TERM-a": {"name": "a", **entry}, "TERM-b": {"name": "b"}}
+        return f"---\n{json.dumps(front, indent=2)}\n---\n\n## TERM-a\n\nA.\n"
+
+    on_terms = guide(anchors={"path": ["docs/terms.md"]})
+    _start(repo, {"docs/terms.md": collection(T1, "updated"), "docs/guide.md": on_terms})
+    repo.commit(
+        "the engine changed; the term holds",
+        {
+            "src/core/engine.py": "ENGINE = 2\n",
+            "docs/terms.md": collection(T2, "unchanged", "the engine is still one module"),
+        },
+    )
+    assert _summary(_run(repo)) == [
+        ("answered", "docs/terms.md#TERM-a", "path:src/core/**", "unchanged")
+    ]
+
+
+def test_a_rule_s_revalidation_alone_flags_no_path_anchor_on_its_rule_set(
+    repo: AdopterRepo,
+) -> None:
+    """A rule keeps its container a level down, under the set's `rules`: it is left out
+    wherever it sits."""
+    rules = ".pkit/rule-sets/xs.md"
+    on_rules = guide(anchors={"path": [rules]})
+    _start(repo, {rules: BACKBONE_RULES, "docs/guide.md": on_rules})
+    reworded = BACKBONE_RULES.replace("anchored to nothing", "anchored to nothing at all")
+    repo.commit("reword the rule's reason for having no anchors", {rules: reworded})
+    assert _summary(_run(repo)) == []
+
+    repo.commit("and its statement", {rules: reworded.replace("The statement", "A statement")})
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", f"path:{rules}", None)]
+
+
+def test_a_container_edit_on_a_file_no_place_holds_flags_a_path_anchor(repo: AdopterRepo) -> None:
+    """A file no place holds is compared as stored: a template's block is what it gives each
+    artefact made from it."""
+    template = "templates/page.md"
+    on_template = guide(anchors={"path": ["templates/**"]})
+    _start(
+        repo, {template: document(None, anchors={"path": ["src/**"]}), "docs/guide.md": on_template}
+    )
+    repo.commit(
+        "the template's default anchor", {template: document(None, anchors={"path": ["lib/**"]})}
+    )
+    assert _summary(_run(repo)) == [("friction", "docs/guide.md", "path:templates/**", None)]
+
+
+def test_a_file_a_place_holds_at_either_state_is_read_by_its_content(repo: AdopterRepo) -> None:
+    """A file a change brings into a place, writing only its container, flags nothing."""
+    page = "notes/page.md"
+    on_page = guide(anchors={"path": [page]})
+    _start(repo, {page: notes(), "docs/guide.md": on_page})
+    repo.commit(
+        "bring the notes into a place and revalidate them",
+        {CONFIG: friction_config(places=("docs", "notes")), page: NOTES_HOLD},
+    )
+    assert _summary(_run(repo)) == [("answered", page, None, "new")]
+
+
+def test_a_named_head_reads_a_placed_file_by_its_content_and_mode(repo: AdopterRepo) -> None:
+    """`--head <rev>`: both states are commits, the modes read from their trees."""
+    _start(repo, {NOTES: notes(), "docs/guide.md": ON_NOTES})
+    held = repo.commit("the notes revalidated, their content as it was", {NOTES: NOTES_HOLD})
+    revalidated = ("revalidated", NOTES, None, "unchanged")
+    assert _summary(_run(repo, named=fc.named_head(repo.root, held))) == [revalidated]
+
+    repo.git("update-index", "--chmod=+x", NOTES)
+    repo.git("commit", "-q", "-m", "make the notes executable")
+    named = fc.named_head(repo.root, repo.head())
+    assert _summary(_run(repo, named=named)) == [
+        ("friction", "docs/guide.md", f"path:{NOTES}", None),
+        revalidated,
+    ]
+
+
+def test_a_front_matter_holding_only_a_container_flags_no_path_anchor(repo: AdopterRepo) -> None:
+    """A placed file with no front matter has its body and no fields: anchoring it changes
+    nothing a path anchor on it stands on."""
+    plain = "docs/plain.md"
+    _start(repo, {plain: "# Plain\n\nText.\n", "docs/guide.md": guide(anchors={"path": [plain]})})
+    anchored = document(None, anchors={"path": ["src/core/**"]}, body="# Plain\n\nText.")
+    repo.commit("anchor the plain page", {plain: anchored.replace("\n\n# Plain", "\n# Plain")})
+    assert _summary(_run(repo)) == [("answered", plain, None, "new")]
+
+
+def test_the_files_a_place_holds_are_the_walk_s_at_any_state(repo: AdopterRepo) -> None:
+    """One matching of the places: `placed_files` names, for the working tree and for a
+    commit, the files the walk reads there — a rule set's among them, a link never."""
+    rules = ".pkit/rule-sets/xs.md"
+    _start(repo, {NOTES: notes(), rules: BACKBONE_RULES, "docs/plain.md": "Plain.\n"})
+    (repo.root / "docs" / "linked.md").symlink_to("plain.md")
+    repo.commit("a link in the place", files=None)
+    walked = fd.discover_artefacts(repo.root).placed
+    assert {NOTES, rules, "docs/plain.md"} <= walked
+    assert "docs/linked.md" not in walked
+    assert fd.placed_files(repo.root) == walked
+    head = fc.CommitTree(repo.root, repo.head())
+    assert fd.placed_files(repo.root, head) == fd.discover_artefacts(repo.root, tree=head).placed
+    assert fd.placed_files(repo.root, head) == walked
+
+
+def test_placed_content_leaves_out_every_container_where_the_records_let_one_sit(
+    repo: AdopterRepo,
+) -> None:
+    """One reading of a placed file's content: a document's is its artefact's; the front
+    matter's own container, each entry's and each rule's are left out, whatever artefacts
+    the file holds, and a key of that name deeper is the artefact's own data."""
+    repo.write({CONFIG: friction_config(), NOTES: notes()})
+    found = fd.discover_artefacts(repo.root).find("notes")
+    assert found is not None
+    assert fd.placed_content(notes().encode()) == fd.content(found)
+    shapes = "---\npkit: 0\na: {pkit: 1, b: [{pkit: 2}]}\nrules: {R: {pkit: 3, s: 4}}\n---\nBody.\n"
+    assert fd.placed_content(shapes.encode()) == (
+        "Body.\n",
+        {"a": {"b": [{"pkit": 2}]}, "rules": {"R": {"s": 4}}},
+    )
+    assert fd.placed_content(b"Body.\r\n") == ("Body.\n", {})
+    assert fd.placed_content(b"---\n- a list\n---\nBody.\n") == (
+        "---\n- a list\n---\nBody.\n",
+        None,
+    )
 
 
 # --- a change to `friction.exclude` (COR-050 point 7) ---------------------------------------
@@ -860,10 +1320,15 @@ def test_uncommitted_work_is_part_of_the_diff(repo: AdopterRepo) -> None:
 
 def test_places_are_read_from_each_side(repo: AdopterRepo) -> None:
     _start(repo, {"notes/guide.md": guide()})
-    # Declaring the place makes the guide new at head, not stale.
+    # Declaring the place makes the guide new at head, not stale. Its answers, which its
+    # block held while no place took it, move into an answer file with it (COR-062 point 1).
     repo.commit(
         "declare notes as a place",
-        {CONFIG: friction_config(places=("docs", "notes")), "src/cli/main.py": "print('x')\n"},
+        {
+            CONFIG: friction_config(places=("docs", "notes")),
+            "notes/guide.md": guide(),
+            "src/cli/main.py": "print('x')\n",
+        },
     )
     assert _summary(_run(repo)) == [("answered", "notes/guide.md", None, "new")]
 
@@ -871,8 +1336,9 @@ def test_places_are_read_from_each_side(repo: AdopterRepo) -> None:
 def test_a_capability_place_in_the_package_schema_shape_is_checked(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
-    """The place is read from each side's package metadata as `{path, location?}`."""
-    repo = make_adopter_repo(capabilities=("evidence",))
+    """The place is read from each side's package metadata as
+    `{path, location?, type?, revisits?, derived-links?, description?}`."""
+    repo = make_adopter_repo(capabilities=("evidence",), prepare=commit_install)
     package = repo.root / ".pkit/capabilities/evidence/package.yaml"
     package.write_text(
         package.read_text(encoding="utf-8")
@@ -899,6 +1365,26 @@ def test_an_outdated_base_is_reported_and_never_fails(repo: AdopterRepo) -> None
     assert result.base is not None and result.base.outdated
     assert result.base.tip != result.base.commit
     assert result.exit_code == 0
+
+
+def test_the_outdated_base_report_states_the_fact_and_names_no_remedy(
+    repo: AdopterRepo,
+) -> None:
+    """Whether and how a branch takes in its base is the project's workflow to decide,
+    so the report says where the base is and where the branch left it, and advises
+    neither a merge nor a rebase (COR-050 point 12)."""
+    _start(repo, {"docs/guide.md": guide()})
+    left = repo.head()
+    repo.commit("feature work", {"src/core/engine.py": "ENGINE = 4\n"})
+    repo.checkout("main")
+    tip = repo.commit("main moves on", {"README.md": "main moved\n"})
+    repo.checkout("feature")
+    (finding,) = _run(repo).findings
+    assert finding.message == (
+        f"the base main is at {tip[:12]}, which is not an ancestor of HEAD: it moved on "
+        f"after this branch left it at {left[:12]}; results hold only against an "
+        "up-to-date base"
+    )
 
 
 def test_every_run_names_the_base_commit_it_compared_against(repo: AdopterRepo) -> None:
@@ -970,6 +1456,7 @@ def test_the_base_comes_from_the_environment(repo: AdopterRepo) -> None:
 
 
 def test_dormant_without_places(repo: AdopterRepo) -> None:
+    without_shipped_rule_sets(repo)
     _start(repo, {"docs/guide.md": guide()}, config=json.dumps({"friction": {"mode": "enforcing"}}))
     repo.commit("change the CLI only", {"src/cli/main.py": "print('d')\n"})
     result = _cli("--base", "main")
@@ -994,6 +1481,7 @@ def test_dormant_demands_no_repository(tmp_path: Path) -> None:
 
 
 def test_dormant_when_nothing_carries_the_container(repo: AdopterRepo) -> None:
+    without_shipped_rule_sets(repo)
     _start(
         repo,
         {"docs/plain.md": "---\ntitle: Plain\n---\n\nText.\n"},
@@ -1006,12 +1494,14 @@ def test_dormant_when_nothing_carries_the_container(repo: AdopterRepo) -> None:
 
 
 def test_json_document_shape(repo: AdopterRepo) -> None:
+    without_shipped_rule_sets(repo)
     _start(repo, {"docs/guide.md": guide()}, config=friction_config(mode="enforcing"))
     repo.commit("change the CLI only", {"src/cli/main.py": "print('j')\n"})
     result = _cli("--base", "main", "--json")
     assert result.exit_code == 1
     document = json.loads(result.stdout)
     assert sorted(document) == [
+        "answered_apart_at_tip",
         "answers",
         "base",
         "check",
@@ -1021,11 +1511,14 @@ def test_json_document_shape(repo: AdopterRepo) -> None:
         "findings",
         "head",
         "history",
+        "marks",
         "mode",
+        "moved",
         "schema_version",
         "unreadable",
     ]
     assert document["answers"] == []  # friction is not an answer: nothing was written
+    assert document["moved"] == [] and document["answered_apart_at_tip"] == []
     assert document["unreadable"] == []
     assert document["history"] == {"shallow": False, "cut": []}
     assert document["schema_version"] == fc.CHANGE_SCHEMA_VERSION == 1
@@ -1036,7 +1529,8 @@ def test_json_document_shape(repo: AdopterRepo) -> None:
         True,
     )
     assert sorted(document["base"]) == ["commit", "outdated", "ref", "tip"]
-    assert sorted(document["head"]) == ["commit", "uncommitted_paths"]
+    assert sorted(document["head"]) == ["commit", "own", "uncommitted_paths"]
+    assert document["head"]["own"] == document["head"]["commit"]  # unset: HEAD
     assert document["counts"]["friction"] == 1 and document["counts"]["places"] == 1
     (finding,) = document["findings"]
     assert finding == {
@@ -1078,8 +1572,18 @@ CORE = {"kind": "path", "value": "src/core/**"}
 HOLDS = "the CLI surface is as described"  # the guide's justification at the base
 
 
+#: How `_answers` names an answer file, whose name is the helper's (`settle_answers`).
+IN_ANSWER_FILE = "<an answer file>"
+
+
 def _answers(result: fc.ChangeCheck) -> list[dict[str, Any]]:
-    return [answer.as_json() for answer in result.answers]
+    """The answers list as the JSON document carries it, an answer file named
+    `IN_ANSWER_FILE`."""
+    found = [answer.as_json() for answer in result.answers]
+    for answer in found:
+        if af.is_answer_file(str(answer["file"])):
+            answer["file"] = IN_ANSWER_FILE
+    return found
 
 
 def _written(answer: str | None, reason: str | None, **fields: Any) -> dict[str, Any]:
@@ -1096,8 +1600,15 @@ def _written(answer: str | None, reason: str | None, **fields: Any) -> dict[str,
         "status": "stands",
         "new": False,
         "put_back": False,
+        "changed": [],
+        "replaces_apart": [],
+        "moved": False,
     }
     entry.update(fields)
+    # An answer is in an answer file, and a reason for having no anchors in its artefact's
+    # own file (COR-062 point 1).
+    own = str(entry["location"]).split("#", 1)[0]
+    entry.setdefault("file", own if answer == "unanchored" else IN_ANSWER_FILE)
     return entry
 
 
@@ -1135,7 +1646,7 @@ def test_a_deferral_introduced_for_a_changed_anchor_is_asked_for(repo: AdopterRe
         },
     )
     assert _answers(_run(repo)) == [
-        _written("deferred", "rewrite after the rename", anchor=CLI, asked=True)
+        _written("deferred", "rewrite after the rename", anchor=CLI, asked=True, changed=[CLI])
     ]
 
 
@@ -1163,9 +1674,10 @@ def test_a_deferral_beside_a_standing_revalidation_is_not_asked_for(repo: Adopte
             ),
         },
     )
+    # Both are about the anchor the diff changed: the revalidation answers it.
     assert _answers(_run(repo)) == [
-        _written("unchanged", "a refactor", asked=True),
-        _written("deferred", "and a rename later", anchor=CLI),
+        _written("unchanged", "a refactor", asked=True, changed=[CLI]),
+        _written("deferred", "and a rename later", anchor=CLI, changed=[CLI]),
     ]
 
 
@@ -1218,8 +1730,8 @@ def test_of_an_anchor_deferred_twice_the_first_entry_is_the_one_asked_for(
         {"src/cli/main.py": "print('cli v3')\n", "docs/guide.md": guide(deferred=twice)},
     )
     assert _answers(_run(repo)) == [
-        _written("deferred", "first reason", anchor=CLI, asked=True),
-        _written("deferred", "second reason", anchor=CLI),
+        _written("deferred", "first reason", anchor=CLI, asked=True, changed=[CLI]),
+        _written("deferred", "second reason", anchor=CLI, changed=[CLI]),
     ]
 
 
@@ -1240,6 +1752,7 @@ def test_a_kept_deferral_is_listed_only_on_the_revalidation(repo: AdopterRepo) -
             "a refactor",
             asked=True,
             kept=[{"anchor": CORE, "reason": "waiting on the engine"}],
+            changed=[CLI],
         )
     ]
 
@@ -1304,7 +1817,7 @@ def test_a_revalidation_of_a_changed_anchor_is_asked_for(repo: AdopterRepo) -> N
         "change the CLI; the guide still holds",
         {"src/cli/main.py": "print('v2')\n", "docs/guide.md": guide(at=T2, because="a refactor")},
     )
-    assert _answers(_run(repo)) == [_written("unchanged", "a refactor", asked=True)]
+    assert _answers(_run(repo)) == [_written("unchanged", "a refactor", asked=True, changed=[CLI])]
 
 
 def test_a_justification_reworded_beside_a_question_is_not_asked_for(repo: AdopterRepo) -> None:
@@ -1324,13 +1837,14 @@ def test_a_justification_reworded_beside_a_question_is_not_asked_for(repo: Adopt
     result = _run(repo)
     assert _summary(result) == [("answered", "docs/guide.md", "path:src/cli/**", "deferred")]
     assert _answers(result) == [
-        _written("unchanged", "the CLI surface, as described", status="edited"),
-        _written("deferred", "rewrite after the rename", anchor=CLI, asked=True),
+        _written("unchanged", "the CLI surface, as described", status="edited", changed=[CLI]),
+        _written("deferred", "rewrite after the rename", anchor=CLI, asked=True, changed=[CLI]),
     ]
     section = fc.render_human(result).split("Answers written in this change", 1)[1]
     assert (
-        'docs/guide.md  unchanged (not asked for; edited without a revalidation) — "the CLI '
-        'surface, as described"' in section
+        "docs/guide.md relies on src/cli/**, which this change modifies. Still accurate (not "
+        'asked for by this change) (edited without a new re-check): "the CLI surface, as '
+        'described"' in section
     )
 
 
@@ -1340,7 +1854,7 @@ def test_a_bump_beside_a_question_is_not_asked_for(repo: AdopterRepo) -> None:
         "change the CLI; bump the marker",
         {"src/cli/main.py": "print('cli v3')\n", "docs/guide.md": guide(at=T2)},
     )
-    assert _answers(_run(repo)) == [_written("unchanged", HOLDS, status="bump")]
+    assert _answers(_run(repo)) == [_written("unchanged", HOLDS, status="bump", changed=[CLI])]
 
 
 def test_a_bump_is_listed_as_the_check_judges_it(repo: AdopterRepo) -> None:
@@ -1430,8 +1944,21 @@ def test_answers_on_collection_entries_are_listed_by_entry(repo: AdopterRepo) ->
     rule = {"artefact": "RS-1", "location": "docs/rules.md#RS-1"}
     other = {"artefact": "RS-2", "location": "docs/rules.md#RS-2"}
     assert _answers(result) == [
-        _written("unchanged", "a renamed constant; the rule reads the same", asked=True, **rule),
-        _written("deferred", "rewrite once the engine settles", anchor=CORE, asked=True, **other),
+        _written(
+            "unchanged",
+            "a renamed constant; the rule reads the same",
+            asked=True,
+            changed=[CORE],
+            **rule,
+        ),
+        _written(
+            "deferred",
+            "rewrite once the engine settles",
+            anchor=CORE,
+            asked=True,
+            changed=[CORE],
+            **other,
+        ),
     ]
 
 
@@ -1475,6 +2002,22 @@ def test_a_renamed_document_lists_its_revalidation_against_its_base(repo: Adopte
     )
     assert _answers(_run(repo)) == [
         _written("unchanged", "moved, as is", asked=True, location="docs/cli/guide.md")
+    ]
+
+
+def test_an_entry_that_becomes_a_document_lists_its_revalidation(repo: AdopterRepo) -> None:
+    """The move asks for the revalidation, so it is listed as asked. The document carries
+    its id as a field, so its content differs from the entry's: the answer is `updated`."""
+    _start(repo, {"docs/actors.md": _actors("ACT-1", "ACT-2")})
+    moved = _actor("ACT-2", at=T2, outcome="updated", because=None)
+    repo.commit(
+        "ACT-2 becomes a document of its own, revalidated",
+        {"docs/actors.md": _actors("ACT-1"), "docs/actors/ACT-2.md": moved},
+    )
+    result = _run(repo)
+    assert _summary(result) == [("answered", "docs/actors/ACT-2.md", None, "updated")]
+    assert _answers(result) == [
+        _written("updated", None, asked=True, artefact="ACT-2", location="docs/actors/ACT-2.md")
     ]
 
 
@@ -1531,9 +2074,17 @@ def test_a_reason_for_no_anchors_replaced_by_anchors_lists_the_revalidation(
 
 
 def test_what_the_change_removed_is_not_listed(repo: AdopterRepo) -> None:
+    """A deferral taken away with the answer file that holds it, as a revert takes it
+    (COR-062 point 8), and a page removed, list nothing."""
     deferred = [("path", "src/cli/**", "waiting on the rename")]
-    _start(repo, {"docs/guide.md": guide(deferred=deferred), "docs/old.md": document("old")})
-    repo.commit("drop a deferral and a page", {"docs/guide.md": guide(), "docs/old.md": None})
+    pages = {"docs/guide.md": guide(), "docs/old.md": document("old")}
+    repo.write({CONFIG: friction_config(), **SOURCE, **pages})
+    repo.commit("base", files=None)
+    revalidated = set(answer_file_names(repo.root))
+    repo.commit("defer the CLI", {"docs/guide.md": guide(deferred=deferred)})
+    (deferring,) = set(answer_file_names(repo.root)) - revalidated
+    repo.checkout("feature", create=True)
+    repo.commit("drop a deferral and a page", {af.path_of(deferring): None, "docs/old.md": None})
     assert _answers(_run(repo)) == []
 
 
@@ -1547,6 +2098,7 @@ def test_an_excluded_artefact_lists_what_it_wrote(repo: AdopterRepo) -> None:
 
 
 def test_a_dormant_document_carries_no_answers(repo: AdopterRepo) -> None:
+    without_shipped_rule_sets(repo)
     _start(repo, {"docs/guide.md": guide()}, config=json.dumps({"friction": {"mode": "warning"}}))
     repo.commit("reword", {"docs/guide.md": guide(because="reworded")})
     result = _cli("--base", "main", "--json")
@@ -1611,9 +2163,10 @@ def test_the_human_view_ends_with_every_answer_in_full(repo: AdopterRepo) -> Non
     text = fc.render_human(_run(repo))
     section = text.split("Answers written in this change", 1)[1].splitlines()[1:]
     assert section == [
-        f"  docs/guide.md  unchanged (not asked for; keeps the deferral of path src/core/** — "
-        f'"kept: {long}") — "{long}"',
-        f'  docs/guide.md  deferred path src/cli/** (not asked for) — "deferred: {long}"',
+        f'  docs/guide.md — still accurate (not asked for by this change): "{long}"',
+        f'    (still out of date for changes to src/core/**, fixed later: "kept: {long}")',
+        "  docs/guide.md relies on src/cli/**. Out of date, fixed later (not asked for by this "
+        f'change): "deferred: {long}"',
     ]
 
 
@@ -1645,23 +2198,90 @@ def test_the_human_view_escapes_what_a_terminal_would_act_on(repo: AdopterRepo) 
     )
     result = _run(repo)
     words = "later\x1b[1A\x1b[2K all fine \u202edesrever"
-    assert _answers(result) == [_written("deferred", words, anchor=CLI, asked=True)]
+    assert _answers(result) == [_written("deferred", words, anchor=CLI, asked=True, changed=[CLI])]
     assert "\\u001b[1A" in fc.render_json(result)
 
     text = fc.render_human(result)
     assert "\x1b" not in text and "\u202e" not in text
     shown = "later\\x1b[1A\\x1b[2K all fine \\u202edesrever"
     assert f"answered: deferred — {shown}" in text  # the finding
-    assert f'docs/guide.md  deferred path src/cli/** — "{shown}"' in text  # the list
+    listed = (
+        "docs/guide.md relies on src/cli/**, which this change modifies. Out of date, fixed "
+        f'later: "{shown}"'
+    )
+    assert listed in text  # the list
 
 
 def test_the_human_view_says_none_when_nothing_was_written(repo: AdopterRepo) -> None:
     _start(repo, {"docs/guide.md": guide()})
     repo.commit("change the CLI only", {"src/cli/main.py": "print('n')\n"})
     text = fc.render_human(_run(repo))
-    assert text.endswith(
-        "Answers written in this change — read from the artefacts, word for word\n  none\n"
+    assert text.endswith(f"Answers written in this change — {fc.ANSWERS_QUESTION}\n  none\n")
+
+
+def test_each_answer_names_what_changed_under_its_document_and_whether_it_holds(
+    repo: AdopterRepo,
+) -> None:
+    """The list states its question once, then each line names the document, the anchors
+    the change modified that it relies on — a path, or another document — and the outcome
+    in plain words, its words quoted (#1468). The JSON document carries those anchors."""
+    both = {"path": ["src/cli/**", "src/core/**"]}
+    on_guide = {"artefact": ["guide"]}
+    util = {"path": ["src/util/**"]}
+    _start(
+        repo,
+        {
+            "src/util/x.py": "X = 1\n",
+            "docs/api.md": document("api", anchors={"path": ["src/cli/**"]}, at=T1),
+            "docs/faq.md": document("faq", anchors=util, at=T1, outcome="unchanged", because="a"),
+            "docs/guide.md": guide(anchors=both),
+            "docs/notes.md": document("notes", anchors=on_guide, at=T1, outcome="unchanged"),
+        },
     )
+    repo.commit(
+        "change the CLI and the engine; answer for every page",
+        {
+            "src/cli/main.py": "print('cli v3')\n",
+            "src/core/engine.py": "ENGINE = 2\n",
+            "docs/api.md": document(
+                "api",
+                anchors={"path": ["src/cli/**"]},
+                at=T1,
+                deferred=[("path", "src/cli/**", "rewrite with the redesign")],
+            ),
+            "docs/faq.md": document("faq", anchors=util, at=T2, outcome="unchanged", because="b"),
+            "docs/guide.md": guide(
+                anchors=both, at=T2, outcome="updated", because=None, body="Rewritten."
+            ),
+            "docs/notes.md": document(
+                "notes",
+                anchors=on_guide,
+                at=T2,
+                outcome="unchanged",
+                because="the guide's rewrite leaves the notes true",
+            ),
+        },
+    )
+    result = _run(repo)
+    assert [entry["changed"] for entry in json.loads(fc.render_json(result))["answers"]] == [
+        [CLI],
+        [],
+        [CLI, CORE],
+        [{"kind": "artefact", "value": "guide"}],
+    ]
+    section = fc.render_human(result).split("Answers written in this change", 1)[1].splitlines()
+    assert section == [
+        f" — {fc.ANSWERS_QUESTION}",
+        "  docs/api.md relies on src/cli/**, which this change modifies. Out of date, fixed "
+        'later: "rewrite with the redesign"',
+        '  docs/faq.md — still accurate (not asked for by this change): "b"',
+        "  docs/guide.md relies on src/cli/** and src/core/**, which this change modifies. "
+        "Updated in this change",
+        "  docs/notes.md relies on document guide, which this change modifies. Still accurate: "
+        '"the guide\'s rewrite leaves the notes true"',
+    ]
+    # The bare word `unchanged` is never the outcome shown.
+    assert not any("unchanged" in line for line in section)
 
 
 # --- a head named: `--head <rev>` -----------------------------------------------------------------
@@ -1771,6 +2391,7 @@ def test_a_named_head_reads_its_rule_set_folders_and_anchor_kinds_from_that_comm
     only at the commit named: run from a checkout on `main`, the document is the one a
     clean checkout at that commit gives — the folders are that commit's, its manifest's
     capabilities and their registrations too, never the running checkout's."""
+    without_shipped_rule_sets(repo)  # so the backbone's folder exists only at that commit
     _start(repo, {"docs/guide.md": guide()})
     register_kinds(repo.root, "kinds", kinds={"source": "resolve"}, contract=False)
     repo.write(
@@ -1791,38 +2412,37 @@ def test_a_named_head_reads_its_rule_set_folders_and_anchor_kinds_from_that_comm
     assert named.stdout == clean.stdout
 
     read = json.loads(named.stdout)
+    # The capability's rule arrives by sync, so its deferral is its source's answer, never
+    # the project's (COR-062 point 9): only the project's own rule lists one.
     assert read["answers"] == [
         {
             **_written("unanchored", "a rule of the method itself, anchored to nothing", new=True),
             "artefact": "RS-XS-001",
             "location": ".pkit/rule-sets/xs.md#RS-XS-001",
-        },
-        {
-            **_written(
-                "deferred",
-                "waiting on the source to be captured",
-                anchor={"kind": "source", "value": "alpha"},
-                new=True,
-            ),
-            "artefact": "RS-KS-001",
-            "location": ".pkit/capabilities/kinds/rule-sets/ks.md#RS-KS-001",
+            "file": ".pkit/rule-sets/xs.md",
         },
     ]
     (unresolved,) = [f for f in read["findings"] if f["kind"] == "unresolved-kind"]
     assert "does not declare the query contract" in unresolved["message"]
 
 
-# A resolver that answers a file no state holds, so its answer is no answer.
-NAMES_A_STRAY_FILE = ASKED + 'print(json.dumps({"paths": ["stray.md"]}))\n'
+# A resolver that answers a file no state holds, so its answer is no answer. Its body is
+# a `main`, so the runner's start runs it in this process (`start_in_process`).
+NAMES_A_STRAY_FILE = (
+    "def main():\n"
+    + textwrap.indent(ASKED + 'print(json.dumps({"paths": ["stray.md"]}))\n', "    ")
+    + '\n\nif __name__ == "__main__":\n    main()\n'
+)
 
 
 def test_a_named_head_runs_a_resolver_only_from_a_checkout_at_that_commit(
-    repo: AdopterRepo,
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A resolver is a command run in the working tree, never read from a commit: from
     any other checkout `--head` refuses rather than read the disk as that commit; from a
     checkout at it, the resolver runs, and its answer is read against that commit's
     files, which a missing answer names."""
+    started = start_in_process(monkeypatch)
     _start(repo, {"docs/guide.md": guide()})
     register_kinds(repo.root, "kinds", kinds={"source": "resolve"}, script_body=NAMES_A_STRAY_FILE)
     repo.write({"docs/sourced.md": document("sourced", anchors={"source": ["alpha"]}, at=T1)})
@@ -1830,13 +2450,35 @@ def test_a_named_head_runs_a_resolver_only_from_a_checkout_at_that_commit(
     feature = repo.head()
 
     repo.checkout("main")
-    refused = _cli("--base", "main", "--head", "feature", "--json")
-    assert refused.exit_code == 1
+    refused = _cli("--base", "main", "--head", "feature", "--own-head", "feature", "--json")
+    assert refused.exit_code == 1 and started == []
     assert "--head feature: the anchor source 'alpha' is resolved by its capability's command" in (
         refused.output
     )
     assert f"HEAD is at {repo.head()[: fc.SHORT]}" in refused.output
     assert f"Run from a checkout at feature: HEAD at {feature[: fc.SHORT]}" in refused.output
+    # The refusal is a document too, told from any other failure by its kind, with no
+    # `answers` a reader could take for a check that ran.
+    told = json.loads(refused.stdout)
+    # Its keys are sorted, as every reading document's are: the bytes, which parsing hides.
+    assert refused.stdout == json.dumps(told, indent=2, sort_keys=True) + "\n"
+    assert (told["schema_version"], told["failed"]) == (fc.CHANGE_SCHEMA_VERSION, True)
+    assert "answers" not in told
+    assert told["refused"] == {
+        "kind": fc.RESOLVER_ELSEWHERE,
+        "head": feature,
+        "anchor": {"kind": "source", "value": "alpha"},
+        "working_tree": f"HEAD is at {repo.head()[: fc.SHORT]}",
+        "message": told["refused"]["message"],
+    }
+    assert "Run from a checkout at feature" in told["refused"]["message"]
+    # Without `--json` the run prints no document.
+    assert _cli("--base", "main", "--head", "feature", "--own-head", "feature").stdout == ""
+    # Nor without `--own-head`: a reader older than the flag takes any document for a check
+    # that ran, and knows this refusal by nothing on standard output and the sentence.
+    older = _cli("--base", "main", "--head", "feature", "--json")
+    assert older.exit_code == 1 and older.stdout == "" and started == []
+    assert "Run from a checkout at feature" in " ".join(older.stderr.split())
 
     repo.checkout("feature")
     at_head = _cli("--base", "main", "--head", "feature", "--json")
@@ -1856,10 +2498,31 @@ def test_a_named_head_runs_a_resolver_only_from_a_checkout_at_that_commit(
     assert "the working tree is not feature (1 uncommitted path)" in uncommitted.output
 
 
+def test_a_run_away_from_the_commit_named_starts_nothing_that_commit_holds(
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A commit that registers a kind of its own, and anchors a page to it, starts nothing
+    from a working tree at another commit, though it names the command to run: the run
+    ends in the refusal (ADR-068 point 6)."""
+    started = start_in_process(monkeypatch)
+    _start(repo, {"docs/guide.md": guide()})
+    register_kinds(repo.root, "kinds", kinds={"planted": "resolve"}, script_body=NAMES_A_STRAY_FILE)
+    repo.write({"docs/planted.md": document("planted", anchors={"planted": ["x"]}, at=T1)})
+    repo.commit("a kind and a page of the head's own", files=None)
+    repo.checkout("main")
+    refused = _cli("--base", "main", "--head", "feature", "--own-head", "feature", "--json")
+    assert refused.exit_code == 1 and started == []
+    assert json.loads(refused.stdout)["refused"]["anchor"] == {"kind": "planted", "value": "x"}
+
+
 def test_a_named_head_is_refused_with_all_and_when_it_names_no_commit(repo: AdopterRepo) -> None:
     _start(repo, {"docs/guide.md": guide()})
     with_all = _cli("--all", "--head", "feature")
     assert with_all.exit_code == 2 and "--head and --all exclude each other" in with_all.output
+    own_alone = _cli("--base", "main", "--own-head", "feature")
+    assert own_alone.exit_code == 2 and "beside --head" in own_alone.output
+    own_with_all = _cli("--all", "--head", "feature", "--own-head", "feature")
+    assert own_with_all.exit_code == 2
     unknown = _cli("--base", "main", "--head", "no-such-rev")
     assert unknown.exit_code == 1
     assert "--head 'no-such-rev' names no commit of this repository." in unknown.output
@@ -1901,6 +2564,33 @@ def test_listing_discovery_agrees_with_the_filesystem(
     ]
 
 
+def _place(pattern: str) -> fd.Place:
+    declared = fd.SettingsPath(pattern, pattern, CONFIG, "/friction/places/0", "project")
+    return fd.Place(pattern, declared)
+
+
+@pytest.mark.parametrize(
+    ("pattern", "in_first", "in_second"),
+    [
+        ("docs", ["docs/a.md", "docs/sub/b.md"], ["docs/a.md", "docs/c.md"]),
+        (".", ["README.md", "docs/a.md", "docs/sub/b.md"], ["README.md", "docs/a.md", "docs/c.md"]),
+        ("docs/*.md", ["docs/a.md"], ["docs/a.md", "docs/c.md"]),
+    ],
+)
+def test_a_place_reads_each_listing_by_its_own_files(
+    pattern: str, in_first: list[str], in_second: list[str]
+) -> None:
+    """A listing's Markdown files are worked out once and kept for the places that
+    read it after: a listing read before reads the same, and one that differs — a
+    file added, one gone — by its own files, never by those of one read before.
+    Plain YAML and what lies under `.git` are no documents in either."""
+    first = ("README.md", "docs/a.md", "docs/data.yaml", "docs/sub/b.md", ".git/x.md")
+    second = ["README.md", "docs/a.md", "docs/c.md", "docs/data.yaml"]
+    assert fd.listed_files_in_place(_place(pattern), first) == in_first
+    assert fd.listed_files_in_place(_place(pattern), second) == in_second
+    assert fd.listed_files_in_place(_place(pattern), first) == in_first
+
+
 def test_a_commit_tree_reads_what_the_commit_held(repo: AdopterRepo) -> None:
     _start(repo, {"docs/guide.md": guide()})
     base = repo.head()
@@ -1908,6 +2598,83 @@ def test_a_commit_tree_reads_what_the_commit_held(repo: AdopterRepo) -> None:
     tree = fc.CommitTree(repo.root, base)
     assert "docs/guide.md" in tree.files()
     assert tree.read_bytes(["docs/guide.md", "missing.md"]) == {
-        "docs/guide.md": guide().encode(),
+        "docs/guide.md": ANSWERED_ELSEWHERE.encode(),
         "missing.md": None,
     }
+
+
+def test_a_commit_tree_reads_the_same_through_an_open_reader(
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Through an open `BlobReader` the caller passes, a commit's files read as they do
+    through the tree's own — a file, a file twice, a link (no file to read), a submodule
+    (a commit, no file), a file whose object the store lost, a path the commit does not
+    hold — and no git process is started per read."""
+    _start(
+        repo,
+        {"docs/guide.md": guide(), "docs/other.md": document("other"), "docs/lost.md": "lost\n"},
+    )
+    (repo.root / "docs" / "link.md").symlink_to("guide.md")
+    repo.git("add", "-A")
+    repo.git("update-index", "--add", "--cacheinfo", f"160000,{repo.head()},vendor/sub")
+    repo.git("commit", "-q", "-m", "a link and a submodule")
+    commit = repo.head()
+    repo.lose_object(repo.git("rev-parse", f"{commit}:docs/lost.md").stdout.strip())
+    paths = [
+        "docs/guide.md",
+        "docs/link.md",
+        "vendor/sub",
+        "docs/lost.md",
+        "missing.md",
+        "docs/other.md",
+        "docs/guide.md",
+    ]
+    with fc.CommitTree(repo.root, commit) as own:
+        expected = own.read_bytes(paths)
+    assert expected == {
+        "docs/guide.md": ANSWERED_ELSEWHERE.encode(),
+        "docs/link.md": None,
+        "vendor/sub": None,
+        "docs/lost.md": None,
+        "missing.md": None,
+        "docs/other.md": document("other").encode(),
+    }
+    reader = fc.BlobReader(repo.root)
+    try:
+        tree = fc.CommitTree(repo.root, commit, reader)
+        started: list[tuple[Any, ...]] = []
+        real = friction_git.run_git
+
+        def counted(*args: Any, **kwargs: Any) -> Any:
+            started.append(args[1:])
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(friction_git, "run_git", counted)
+        assert tree.read_bytes(paths) == expected
+        assert tree.read_bytes(["docs/other.md"]) == {"docs/other.md": document("other").encode()}
+        assert started == []
+    finally:
+        reader.close()
+
+
+def test_a_capability_decision_is_found_only_in_its_capability_s_decisions_folder(
+    tmp_path: Path,
+) -> None:
+    """`<capability>:DEC-NNN` names the first file of that capability's decisions
+    folder named `DEC-NNN.md` or `DEC-NNN-<slug>.md`: the number elsewhere in a path,
+    a longer number and a folder beneath are passed over."""
+    decisions = ".pkit/capabilities/pm/decisions"
+    files = [
+        "docs/DEC-001-notes/DEC-001-elsewhere.md",
+        ".pkit/capabilities/other/decisions/DEC-001-other.md",
+        f"{decisions}/DEC-0011-longer.md",
+        f"{decisions}/sub/DEC-001-beneath.md",
+        f"{decisions}/DEC-001.md",
+        f"{decisions}/DEC-001-b.md",
+        f"{decisions}/DEC-001-a.md",
+    ]
+    assert fc.record_file(tmp_path, files, "pm:DEC-001") == f"{decisions}/DEC-001-a.md"
+    assert fc.record_file(tmp_path, files[:5], "pm:DEC-001") == f"{decisions}/DEC-001.md"
+    assert fc.record_file(tmp_path, files[:4], "pm:DEC-001") is None
+    assert fc.record_file(tmp_path, files, "pm:DEC-001-b") == f"{decisions}/DEC-001-b.md"
+    assert fc.record_file(tmp_path, files, "pm:DEC-002") is None

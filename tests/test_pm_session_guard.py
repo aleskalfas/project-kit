@@ -22,8 +22,11 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+from tests.adopter_repo import sign_nothing
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GUARD_PY = (
@@ -69,6 +72,7 @@ def _git_init_with_origin(path: Path, origin_url: str) -> None:
 def _add_worktree(repo: Path, dest: Path) -> None:
     """Add a linked worktree of `repo` at `dest` (needs a commit to branch from)."""
     # A worktree needs at least one commit on the repo to attach to.
+    sign_nothing(repo)
     _git(
         [
             "-c",
@@ -492,9 +496,13 @@ def test_enforce_keeps_the_operators_flag_whatever_the_comparison_found(guard, t
     assert passage.confirmed
 
 
-def test_autonomy_inferred_from_ci_identity(guard, monkeypatch):
-    """PM_INVOKER_LOGIN (the CI/agent identity signal) marks autonomy even on a tty."""
+def test_autonomy_is_read_from_the_terminal_alone(guard, monkeypatch):
+    """At a terminal the session is interactive whether or not PM_INVOKER_LOGIN is set,
+    since the variable names only the person the agent works for (DEC-076 point 3)."""
     monkeypatch.setenv("PM_INVOKER_LOGIN", "ci-bot")
+    monkeypatch.setattr(guard.sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    assert guard._is_autonomous(None) is False
+    monkeypatch.setattr(guard.sys, "stdin", SimpleNamespace(isatty=lambda: False))
     assert guard._is_autonomous(None) is True
 
 
@@ -539,9 +547,21 @@ _READ_ONLY_EXEMPT = frozenset(
         "pre-check.py",
         "check-mesh.py",
         "check-doc-mapping.py",
+        # The topology's check (DEC-059): reads this clone, writes nothing.
+        "check-topology.py",
+        # The check of the project's waits (DEC-085 point 4): reads the graph of
+        # every issue's waits, writes nothing.
+        "check-waits.py",
+        # The ladder of the work (#1548): reads the issues, their waits and the
+        # open pull requests, writes nothing.
+        "show-ladder.py",
         # The doc-check point's filler (DEC-053): a query the backbone runs —
         # prints the mapping's obligations, writes nothing.
         "fill-doc-check.py",
+        # The fixers point's validator and listing (DEC-056): read the point and
+        # the grant list, write nothing.
+        "check-fixers.py",
+        "list-fixers.py",
         "validate-issue.py",
         "validate-pr.py",
         # Cascade predicates for the lifecycle fold — both declared READ-ONLY.

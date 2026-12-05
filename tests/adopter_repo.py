@@ -85,7 +85,7 @@ class GitRepo:
         repo.git("init", "-q", f"--initial-branch={branch}")
         repo.git("config", "user.name", DEFAULT_AUTHOR.name)
         repo.git("config", "user.email", DEFAULT_AUTHOR.email)
-        repo.git("config", "commit.gpgsign", "false")
+        sign_nothing(root)
         # No automatic maintenance: a commit would otherwise detach `gc --auto`,
         # whose writes under .git (info/refs, objects/info/packs, the multi-pack
         # index) land at any later moment and break a byte-for-byte reading of
@@ -229,6 +229,78 @@ class GitRepo:
         return self.head()
 
 
+def sign_nothing(root: Path) -> None:
+    """Turn signing off in the repository at `root`, in its own configuration, so no
+    commit or tag made there asks the developer's signing agent for anything (#1484).
+    The repository's configuration overrides the developer's global one, and a clone
+    does not inherit it: call this in every repository a test makes and commits in —
+    `git init`ed, cloned — before its first commit. `GitRepo.init` calls it."""
+    for key in ("commit.gpgsign", "tag.gpgsign"):
+        subprocess.run(["git", "config", key, "false"], cwd=root, check=True, capture_output=True)
+
+
+#: What the signing program of a test session says when git asks it to sign.
+REFUSED_TO_SIGN = (
+    "refused to sign: a test commits in a repository that has not turned signing off "
+    '(tests/README.md, "A repository a test commits in")'
+)
+
+_REFUSE = f"""#!/bin/sh
+echo '{REFUSED_TO_SIGN}' >&2
+exit 1
+"""
+
+_REFUSING_GLOBAL_CONFIG = """\
+# A test session's global git configuration (`refusing_global_config`, tests/adopter_repo.py).
+[include]
+{include}
+[commit]
+    gpgSign = true
+[gpg]
+    program = {refuse}
+[gpg "openpgp"]
+    program = {refuse}
+[gpg "x509"]
+    program = {refuse}
+[gpg "ssh"]
+    program = {refuse}
+    defaultKeyCommand = {refuse}
+"""
+
+
+def refusing_global_config(directory: Path, environment: Mapping[str, str]) -> Path:
+    """A global git configuration, written into `directory`, that signs every commit
+    with a program that refuses (#1484): the user's own global files first, the ones
+    git reads in `environment`, then signing turned on and every signing program the
+    refusing one. A repository's own configuration overrides it, so a commit fails
+    there unless the repository has turned signing off (`sign_nothing`). The suite's
+    git reads it (`signing_refused`, `tests/conftest.py`)."""
+    refuse = directory / "refuse-to-sign"
+    refuse.write_text(_REFUSE, encoding="utf-8")
+    refuse.chmod(0o755)
+    # The user's global files, in the order git reads them. `~` is each git process's
+    # HOME, so a test that moves HOME moves what is read.
+    own, xdg = environment.get("GIT_CONFIG_GLOBAL"), environment.get("XDG_CONFIG_HOME")
+    if own:
+        files = [own]
+    else:
+        files = [f"{xdg}/git/config" if xdg else "~/.config/git/config", "~/.gitconfig"]
+    config = directory / "gitconfig"
+    config.write_text(
+        _REFUSING_GLOBAL_CONFIG.format(
+            include="\n".join(f"    path = {_quoted(f)}" for f in files),
+            refuse=_quoted(str(refuse)),
+        ),
+        encoding="utf-8",
+    )
+    return config
+
+
+def _quoted(value: str) -> str:
+    """`value` as a git configuration file spells a string."""
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def _identity_env(author: Author | None, date: datetime | None) -> dict[str, str] | None:
     """Env overrides for one git invocation, or `None` to inherit unchanged."""
     if author is None and date is None:
@@ -295,7 +367,11 @@ class AdopterRepo(GitRepo):
 
     def install_capabilities(self, *names: str) -> None:
         """Install kit-shipped capabilities in the given order, refusing (as the
-        CLI does) when a declared dependency is not installed yet."""
+        CLI does) when a declared dependency is not installed yet, then render the
+        capabilities' rules index, as the CLI's install does after it registers one
+        (ADR-076 point 2)."""
+        if not names:
+            return
         for name in names:
             source = caps.find_capability_in_source(self.source_kit, name)
             if source is None:
@@ -310,6 +386,11 @@ class AdopterRepo(GitRepo):
                     f"list dependencies before dependents"
                 )
             caps.install_capability(self.root, source)
+        ctx = install_mod.InstallContext(
+            target_root=self.root, source_kit=self.source_kit, dry_run=False
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            install_mod.render_rules_index(ctx)
 
     def script_history(self) -> ScriptedHistory:
         """Lay down the scripted history described on `ScriptedHistory`.
@@ -431,8 +512,8 @@ def copy_tree(source: Path, dest: Path) -> None:
     Every file is the copy's own — a test may write any of them and neither the
     source nor another copy sees it — so nothing is hard-linked. A clone where
     the platform has `clonefile(2)`, which costs a few calls whatever the size
-    of the tree; a file-by-file copy where it has not, or where the filesystem
-    refuses a clone."""
+    of the tree; a file-by-file copy, which leaves out `__pycache__`, where it
+    has not, or where the filesystem refuses a clone."""
     dest.mkdir(parents=True, exist_ok=True)
     for entry in sorted(source.iterdir()):
         target = dest / entry.name
@@ -442,7 +523,9 @@ def copy_tree(source: Path, dest: Path) -> None:
         ):
             continue
         if entry.is_dir() and not entry.is_symlink():
-            shutil.copytree(entry, target, symlinks=True)
+            shutil.copytree(
+                entry, target, symlinks=True, ignore=shutil.ignore_patterns("__pycache__")
+            )
         else:
             shutil.copy2(entry, target, follow_symlinks=False)
 
@@ -458,6 +541,16 @@ class _Template:
 
 
 _TemplateKey = tuple[tuple[str, ...], bool, str]
+
+#: How many template builds this process is inside (`building_template`).
+_building = 0
+
+
+def building_template() -> bool:
+    """Whether this process is building an adopter template: the processes the build
+    starts, its install's and its `prepare`'s, belong to no one test, since whichever
+    test asks first pays them (`tests/in_process.py`, the guard)."""
+    return _building > 0
 
 
 class AdopterTemplates:
@@ -523,14 +616,19 @@ class AdopterTemplates:
         """The template `key` names, built with `build` unless a process sharing the
         directory has built it. Built holding the key's lock, into a directory that
         takes the template's name once it is whole, its scripted history written
-        beside it first."""
+        beside it first. While it builds, `building_template` says so."""
+        global _building
         name = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
         root = self._directory / name
         record = self._directory / f"{name}.json"
         with _locked(self._directory / f"{name}.lock"):
             if not root.exists():
                 building = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=self._directory))
-                record.write_text(json.dumps(_shas(build(building))), encoding="utf-8")
+                _building += 1
+                try:
+                    record.write_text(json.dumps(_shas(build(building))), encoding="utf-8")
+                finally:
+                    _building -= 1
                 building.rename(root)
         return _Template(root, _history(json.loads(record.read_text(encoding="utf-8"))))
 

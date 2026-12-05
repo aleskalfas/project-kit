@@ -13,6 +13,7 @@ reads:
     - .pkit/capabilities/evidence/decisions/DEC-001-citation-discipline.md
     - .pkit/capabilities/evidence/decisions/DEC-002-evidence-record-schema.md
     - .pkit/capabilities/evidence/decisions/DEC-003-validation-model.md
+    - .pkit/capabilities/evidence/decisions/DEC-004-records-added-by-command.md
     - .pkit/capabilities/evidence/scripts/validate.py
   records:
     - COR-008
@@ -27,7 +28,7 @@ Pick the operation that fits the work:
 
 | Operation | When to use it | Sub-procedure |
 |---|---|---|
-| **Add an evidence record** | A factual claim is about to land in adopter-authored prose and needs grounding in a source. Stamps a new entry in the relevant scope's `evidence.yaml`. | `add.md` |
+| **Add an evidence record** | A factual claim is about to land in adopter-authored prose and needs grounding in a source. Stamps a new entry in the relevant scope's `evidence.yaml`, with `pkit evidence add` or by hand. | `add.md` |
 | **Validate citations in a scope** | Before committing prose that asserts external facts, or as a CI gate. Confirms every `[ev:<slug>]` token resolves to a record. | `validate.md` |
 
 If the user's request doesn't fit either operation, the skill doesn't apply — look elsewhere.
@@ -46,8 +47,8 @@ Halt if any is `proposed` or `superseded`.
 ### Conventions both operations respect
 
 - **Citation token form.** Every cite is `[ev:<slug>]` where `<slug>` matches a record in the nearest enclosing `evidence.yaml` (per [evidence:DEC-001-citation-discipline]).
-- **Per-scope `evidence.yaml`.** Each directory's evidence records live in its own `evidence.yaml`; nested scopes inherit + override per [evidence:DEC-002-evidence-record-schema].
-- **Validator's contract.** `.pkit/capabilities/evidence/scripts/validate.py` is the source of truth for what counts as a valid citation; per [evidence:DEC-003-validation-model] the validator scans a scope, parses every token, resolves against the scope's `evidence.yaml`, and reports unresolved tokens.
+- **Per-scope `evidence.yaml`.** Each directory's evidence records live in its own `evidence.yaml`, which starts in the shape "Adopter setup" in `.pkit/capabilities/evidence/README.md` gives. A directory below it with an `evidence.yaml` of its own is a scope of its own, which shadows the outer scope there: its citations resolve only against its own records, never the outer ones, and each scope is checked on its own (per [evidence:DEC-002-evidence-record-schema]).
+- **Validator's contract.** `.pkit/capabilities/evidence/scripts/validate.py` is the source of truth for what counts as a valid citation; per [evidence:DEC-003-validation-model] the validator scans a scope, less any nested scope, parses every token, resolves against the scope's `evidence.yaml`, and reports unresolved tokens.
 
 ### Routing to the sub-procedure
 

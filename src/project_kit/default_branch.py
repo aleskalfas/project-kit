@@ -45,7 +45,8 @@ The override is a base, never a declaration: `$PKIT_CHECK_BASE` changes what a
 comparison compares with, and never what `resolve` answers — nor what a command
 that allocates from settled state reads, since such a command reads `resolve`.
 A query the backbone runs — a validator, a data point's filler — never sees
-the override at all (`validators.QUERY_DROPPED_ENV`).
+the override at all (`validators.QUERY_DROPPED_ENV`), nor `$PKIT_CHECK_HEAD`,
+the change's own head a pipeline names beside it for the change check alone.
 
 **The history at hand** (`head`, `is_shallow`): HEAD's commit, or why it names
 none — none yet, HEAD being a branch before its first commit (`Head.unborn`),
@@ -59,7 +60,12 @@ Reading is forgiving (COR-048 point 4): a configuration that does not parse, or
 a value that is not a branch name, reads as the default; the value is kept in
 `DefaultBranch.warning` for a reading command to print, and `pkit validate`
 reports the file. Git is asked, never written to, and a git that cannot run is
-an answer without commits — for HEAD, one that says so — never an exception.
+an answer without commits — for HEAD, and for a branch, one that says so — never
+an exception. Where git cannot run, or cannot list a branch's references here —
+no repository, one it refuses, or a reference naming a missing object — and
+nothing else answers, the problem of the default branch, and of a branch
+`resolve_branch` resolves, says that in plain words, with git's own reason, in
+place of the fixes. A base named for a run keeps its own refusal (`_named`).
 """
 
 from __future__ import annotations
@@ -89,6 +95,11 @@ REMOTE = "origin"
 
 #: The environment variable a pipeline sets once to name every comparison's base (point 3).
 CHECK_BASE_ENV = "PKIT_CHECK_BASE"
+
+#: The environment variable a pipeline sets beside it to name the change's own head, where
+#: it checks out a merge of the change with its base (COR-062 point 4; ADR-068 point 6).
+#: Only the friction change check reads it (`friction_check.own_head`); no base reads it.
+CHECK_HEAD_ENV = "PKIT_CHECK_HEAD"
 
 #: A branch name as git accepts one (`git check-ref-format --branch`) and as the
 #: declaration takes it: not an option, not `HEAD` or `@`, no component opening
@@ -151,6 +162,17 @@ class DefaultBranch:
     warning: str | None = None  # a declared value read as the default, and why
     unborn: bool = False  # no commit yet: no remote, HEAD on it before its first commit
 
+    @property
+    def warnings(self) -> list[str]:
+        """What a reader of the default branch prints on standard error: a declaration
+        read as the default (COR-048 point 4), and — since a local branch can lag the
+        shared one or carry work nobody pushed (point 2) — a branch read from the local
+        branch."""
+        said: list[str] = [self.warning] if self.warning else []
+        if self.resolved == RESOLVED_LOCAL:
+            said.append(_local(f"the default branch {self.name!r}", self.name))
+        return said
+
     def as_json(self) -> dict[str, Any]:
         return {
             "name": self.name,
@@ -184,6 +206,14 @@ class Base:
     outdated: bool | None
     resolved: str | None
     problem: str | None
+
+    @property
+    def warning(self) -> str | None:
+        """What a reader of a named base says of it, on standard error: a base read from
+        the local branch, which can lag the shared one (point 2)."""
+        if self.resolved != RESOLVED_LOCAL:
+            return None
+        return _local(f"the base {self.ref!r}", self.ref)
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -230,12 +260,11 @@ class Settled:
         or carry work nobody pushed (point 2) — a base read from the local branch: the
         default branch when no base is named, else the named one."""
         branch, found = self.default_branch, self.base
-        said: list[str] = [branch.warning] if branch.warning else []
         if found.source == DEFAULT_BRANCH:
-            if branch.resolved == RESOLVED_LOCAL:
-                said.append(_local(f"the default branch {branch.name!r}", branch.name))
-        elif found.resolved == RESOLVED_LOCAL:
-            said.append(_local(f"the base {found.ref!r}", found.ref))
+            return branch.warnings
+        said: list[str] = [branch.warning] if branch.warning else []
+        if found.warning is not None:
+            said.append(found.warning)
         return said
 
     def as_json(self) -> dict[str, Any]:
@@ -276,9 +305,10 @@ def declared(target_root: Path) -> tuple[str, str, str | None]:
 def resolve(target_root: Path, *, standing: bool = False) -> DefaultBranch:
     """The default branch: declared, then resolved as point 2 orders it.
 
-    `standing` asks for it as a standing value reads it — a data point's filler,
-    which no base reaches (COR-054 point 3) — so a problem names the fetch and
-    the declaration as its fixes, and never a base."""
+    `standing` asks for it as a reader that no base reaches reads it — a data
+    point's filler, or a command that allocates past it and takes no base of its
+    own, such as `pkit new decision` (COR-054 point 3) — so a problem names the
+    fetch and the declaration as its fixes, and never a base."""
     declaration = declared(target_root)
     refs = _branch_refs(target_root, declaration[0])
     return _default_branch(target_root, declaration, refs, standing=standing)
@@ -364,6 +394,10 @@ def _resolve_listed(
         return Resolved(
             name, None, None, None, f"{what} has no commit yet: commit first.", unborn=True
         )
+    if refs.unread is not None:
+        # Git could not list the references — no git, no repository it can read, or a
+        # damaged reference — so git's reason, in plain words, stands for the fixes.
+        return Resolved(name, None, None, None, f"{what} cannot be read: {refs.unread}.")
     return Resolved(
         name,
         None,
@@ -447,6 +481,38 @@ def _named(target_root: Path, ref: str, source: str, head_rev: str = "HEAD") -> 
     return _compared(target_root, ref, source, tip, None, head_rev)
 
 
+def branch_named(target_root: Path, ref: str) -> str | None:
+    """The branch a base named for a run names, or `None` where it names none, such as a
+    commit, a tag, `origin/HEAD` or `origin/main~0`. A remote's copy counts by its branch's
+    name, so `origin/main` and `refs/remotes/origin/main` name `main`. What is left of a
+    name counts only as a branch name (`is_branch_name`), so a doubt gives `None`. It is
+    read from the name as given and resolves no branch, so a reader that must tell a
+    branch by its name alone asks here (ADR-081 point 3)."""
+    name = _branch_part(target_root, ref)
+    return name if is_branch_name(name) else None
+
+
+def _branch_part(target_root: Path, ref: str) -> str | None:
+    """What is left of a base's name once its reference's prefix or its remote is taken off."""
+    if ref.startswith("refs/heads/"):
+        return ref.removeprefix("refs/heads/")
+    tracking = ref.removeprefix("refs/remotes/")
+    if tracking != ref or commit_of(target_root, f"refs/remotes/{ref}") is not None:
+        return _without_remote(target_root, tracking)
+    return ref if is_branch_name(ref) and _branch_refs(target_root, ref).known else None
+
+
+def _without_remote(target_root: Path, tracking: str) -> str | None:
+    """A remote-tracking name without its remote, which may hold a slash of its own, or
+    `None` where no remote git lists holds it, so where the branch's name starts is unknown."""
+    listed = _git(target_root, "remote")
+    remotes = listed.stdout.split() if listed is not None and listed.returncode == 0 else []
+    for remote in sorted(remotes, key=len, reverse=True):
+        if tracking.startswith(f"{remote}/"):
+            return tracking.removeprefix(f"{remote}/")
+    return None
+
+
 def _compared(
     target_root: Path, ref: str, source: str, tip: str, resolved: str | None, head_rev: str = "HEAD"
 ) -> Base:
@@ -505,8 +571,10 @@ def _local(what: str, name: str) -> str:
 
 # --- the reading command (point 5) -----------------------------------------------------------
 
-#: The version of the reading's document (`Settled.as_json`); raised when a key a
-#: reader relies on changes its meaning or goes, never for a key added.
+#: The version of the reading's document (`Settled.as_json`). It rises only when one
+#: of the document's own keys, or a value of one of its sets, goes, a break the
+#: changeset declares at `major`; never for a key or a value added. No key or value
+#: comes to mean anything else, in place or by coming back (ADR-097 points 4 and 5).
 SCHEMA_VERSION = 1
 
 
@@ -587,11 +655,13 @@ class _BranchRefs:
     """What this repository holds of the branch `name`: the commit each of its
     references names — the local branch, `origin/<name>` and the local branch's
     upstream, those that name one — and that upstream, in full, with its remote
-    (`None` when it tracks none, or tracks a local branch)."""
+    (`None` when it tracks none, or tracks a local branch). `unread` says why git
+    could not list them, in plain words (`None` when it listed them)."""
 
     name: str
     commits: Mapping[str, str]
     upstream: tuple[str, str] | None
+    unread: str | None = None
 
     @property
     def local(self) -> str:
@@ -621,6 +691,7 @@ def _branch_refs(target_root: Path, name: str) -> _BranchRefs:
     local, tracking = f"refs/heads/{name}", f"refs/remotes/{REMOTE}/{name}"
     completed = _git(target_root, "for-each-ref", f"--format={_LISTING}", local, tracking)
     listed = completed.stdout if completed is not None and completed.returncode == 0 else ""
+    unread = _unlisted(completed)
     commits: dict[str, str] = {}
     upstream: tuple[str, str] | None = None
     for line in listed.splitlines():
@@ -636,7 +707,22 @@ def _branch_refs(target_root: Path, name: str) -> _BranchRefs:
         commit = commit_of(target_root, upstream[0])
         if commit is not None:
             commits[upstream[0]] = commit
-    return _BranchRefs(name, commits, upstream)
+    return _BranchRefs(name, commits, upstream, unread)
+
+
+def _unlisted(completed: subprocess.CompletedProcess[str] | None) -> str | None:
+    """Why a listing of references failed, in plain words, or `None` when it ran. A
+    listing fails where git cannot run, or cannot read the references here: no
+    repository, one it refuses, or a reference naming a missing object. One that
+    matches nothing still succeeds. Git's own line says which, since its messages are
+    translated and never parsed here."""
+    if completed is None:
+        return "git could not be run here"
+    if completed.returncode == 0:
+        return None
+    said = [line.strip() for line in completed.stderr.splitlines() if line.strip()]
+    detail = said[0] if said else f"exit status {completed.returncode}"
+    return f"git cannot read the branches here (git says: {detail})"
 
 
 def head(target_root: Path) -> Head:

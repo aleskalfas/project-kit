@@ -5,11 +5,16 @@ computes each tier's new version from the current state on `main`, writes
 the version numbers, broadens kit-shipped components' `requires_backbone`
 (the broaden moves here per PRJ-002 D4), raises the `requires_backbone` floor
 of each component a changeset declares needs a backbone — the one the release
-ships, or an already-shipped one the changeset names (also PRJ-002 D4) —
-generates the changelog, which states each raised floor, deletes the consumed
-changesets, and (for a backbone bump) cuts the tag via the existing
-`tag_version` (PRJ-004). The files it writes are one list, `release_writes`,
-which the changeset guard recognises a release diff by.
+ships, or an already-shipped one the changeset names (also PRJ-002 D4) — and,
+the same way, the floor of each `requires_capabilities` entry a changeset
+declares for another capability, widens the entry's upper bound where a
+changeset declares the dependent runs on the version the release writes, refuses
+a release that would leave a range excluding a dependency's version, generates
+the changelog, which states each raised floor and widened bound, and deletes the
+consumed changesets. It cuts no tag: a final release is tagged once it lands, by
+`pkit version tag` (PRJ-004; ADR-092 point 6). The files it writes are one list, `release_writes`,
+which the changeset guard recognises a release diff by, beside the answer files
+a release PR adds for the answers its writes need.
 
 Cutover note (PRJ-002 D-implications): this module *adds* the release-
 authority path; it does not retire `pkit version bump`. Both broaden
@@ -26,17 +31,31 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Collection, Generator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Any, cast
 
 import click
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
 
-from project_kit import command_runner, pull_request_landing, session_guard, versioning
+from project_kit import (
+    answer_files,
+    candidates,
+    command_runner,
+    default_branch,
+    pull_request_landing,
+    session_guard,
+    versioning,
+)
 from project_kit.changesets import (
     BACKBONE,
+    CAPABILITY_BOUND_FIELD,
+    CAPABILITY_FLOOR_FIELD,
     FLOOR_FIELD,
     FLOOR_RELEASE,
     Changeset,
@@ -47,7 +66,9 @@ from project_kit.changesets import (
     segment_rank,
     unreleased_dir,
 )
-from project_kit.migrations import _VERSION_DIR_RE, parse_version_tuple
+from project_kit.manifest import BACKBONE_VERSION_KEY, COMPLETED_VERSION_KEY, set_state_line
+from project_kit.migrations import _VERSION_DIR_RE, minor_of, parse_version_tuple
+from project_kit.router import is_source_checkout
 
 # Repo-root-relative path prefixes whose changes count as touching the
 # backbone's surface, for the changeset guard. A heuristic — see the "Limits"
@@ -117,7 +138,8 @@ _LIST_ITEM_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S")
 #
 # `pkit release apply` writes the files `release_writes` names and nothing else,
 # and the changeset guard recognises a release diff as those files and nothing
-# else (`is_release_diff`). The list is made of what the writers write through:
+# else (`is_release_diff`), save the answer files a release PR adds for the
+# answers its writes need (#2381). The list is made of what the writers write through:
 # the version files `discover_components` finds, the self-host manifest, the
 # changelog and the changesets directory, and the pattern of each line rewritten
 # in place — the version and manifest lines below, and versioning.py's
@@ -131,9 +153,12 @@ _LIST_ITEM_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S")
 # regex (not a YAML round-trip) to preserve quoting, key order, and trailing
 # comments — same discipline as versioning.py's requires_backbone rewrite.
 _PACKAGE_VERSION_LINE_RE = re.compile(r"(?m)^(\s+version:\s*)(\d+\.\d+\.\d+)")
-# The self-host manifest's `backbone_version:` line, which a backbone release
-# rewrites (PRJ-007), under the source kit.
+# The self-host manifest's `backbone_version:` and `completed_version:` lines,
+# which a backbone release rewrites in place (PRJ-007; ADR-065 point 3), under
+# the source kit. The completion's line is added beside the backbone's where the
+# manifest has none.
 _MANIFEST_BACKBONE_LINE_RE = re.compile(r"(?m)^(backbone_version:[ \t]*)(\S+)")
+_MANIFEST_COMPLETED_LINE_RE = re.compile(r"(?m)^(completed_version:[ \t]*)(\S*)")
 SELF_HOST_MANIFEST_NAME = "manifest.yaml"
 
 
@@ -161,16 +186,26 @@ def release_writes(source_kit: Path) -> tuple[ReleaseWrite, ...]:
     """The files `pkit release apply` writes in `source_kit`'s repo, and how:
 
     - each component's version file — the backbone's `VERSION` whole, a
-      `package.yaml` only in its `version:` line and a `requires_backbone:` line
-      of the shapes the broaden and a declared floor rewrite;
-    - the self-host manifest's `backbone_version:` line, on a backbone release
-      (`_sync_self_host_manifest_backbone`, PRJ-007);
+      `package.yaml` only in its `version:` line, a `requires_backbone:` line
+      of the shapes the broaden and a declared floor rewrite, and the `version:`
+      line of a `requires_capabilities` entry whose floor or upper bound a
+      changeset declared;
+    - the self-host manifest's `backbone_version:` and `completed_version:`
+      lines, on a backbone release (`_sync_self_host_manifest_backbone`, PRJ-007);
     - `CHANGELOG.md`, created or prepended;
     - the consumed changesets, deleted — in every release, but a diff deleting
       only changesets is none.
+
+    The answer files a release PR adds for the answers its writes need are not
+    among them: the release step writes no answer, and `is_release_diff` admits
+    those files beside the list.
     """
     repo_root = source_kit.parent
-    package_lines = (_PACKAGE_VERSION_LINE_RE, *versioning.REQUIRES_BACKBONE_RELEASE_LINES)
+    package_lines = (
+        _PACKAGE_VERSION_LINE_RE,
+        *versioning.REQUIRES_BACKBONE_RELEASE_LINES,
+        versioning.REQUIRES_CAPABILITIES_RELEASE_LINE,
+    )
     versions = [
         ReleaseWrite(
             _repo_rel(repo_root, component.version_path),
@@ -184,7 +219,7 @@ def release_writes(source_kit: Path) -> tuple[ReleaseWrite, ...]:
         ReleaseWrite(
             _repo_rel(repo_root, source_kit / SELF_HOST_MANIFEST_NAME),
             "M",
-            (_MANIFEST_BACKBONE_LINE_RE,),
+            (_MANIFEST_BACKBONE_LINE_RE, _MANIFEST_COMPLETED_LINE_RE),
         ),
         ReleaseWrite(CHANGELOG_NAME, "AM"),
         ReleaseWrite(
@@ -248,6 +283,93 @@ class FloorRaise:
 
 
 @dataclass(frozen=True)
+class CapabilityFloorRaise:
+    """What a declared floor raise does to one entry of a component's
+    `requires_capabilities`: its floor on another capability (PRJ-002 D4)."""
+
+    capability: str  # the capability depended on
+    old_floor: str  # the floor the entry declares
+    new_floor: str  # the declared floor, or the old floor when that is already higher
+    declared: str  # the highest version of it the component's changesets name
+    version: str  # the version this release writes for it, or carries when it does not move
+    moves: bool  # whether this release moves it
+    # The changeset whose declaration sets the floor: the first, in filename
+    # order, naming `declared`.
+    setter: Changeset
+
+    @property
+    def names_release(self) -> bool:
+        """Whether the declaration that sets the floor says `release`."""
+        return dict(self.setter.requires_capabilities).get(self.capability) == FLOOR_RELEASE
+
+    @property
+    def raises(self) -> bool:
+        """Whether the raise changes the range (it is raise-only)."""
+        return self.new_floor != self.old_floor
+
+    @property
+    def lines(self) -> list[str]:
+        """What `release plan` prints under the component's bump."""
+        if self.raises:
+            return [f"requires_capabilities {self.capability} floor raised to >={self.new_floor}"]
+        return [
+            f"requires_capabilities {self.capability} floor stays >={self.old_floor} "
+            f"(already at or above {self.declared})"
+        ]
+
+    @property
+    def changelog_sentence(self) -> str | None:
+        """What the changelog entry of the setting changeset says of the raise;
+        None when the range does not change."""
+        return f"Requires {self.capability} >={self.new_floor}." if self.raises else None
+
+
+@dataclass(frozen=True)
+class CapabilityBoundWidening:
+    """What a declaration that a component runs on the version this release writes
+    for another capability does to the upper bound of the component's
+    `requires_capabilities` entry for it (PRJ-002 D4): `runs_on_capabilities`, or a
+    `release` floor, which declares the same."""
+
+    capability: str  # the capability depended on
+    old_bound: str | None  # the entry's `<A.B.C` once its floor is raised; None: no bound
+    new_bound: str | None  # the bound the release writes: widened, or the old one
+    version: str  # the version this release writes for the capability
+    # The changeset whose changelog entry states the widening: the first, in
+    # filename order, declaring it either way.
+    setter: Changeset
+
+    @property
+    def widens(self) -> bool:
+        """Whether the widening changes the range (it is widen-only)."""
+        return self.new_bound != self.old_bound
+
+    @property
+    def lines(self) -> list[str]:
+        """What `release plan` prints under the component's bump."""
+        if self.widens:
+            return [
+                f"requires_capabilities {self.capability} upper bound widened to "
+                f"<{self.new_bound} (runs on {self.version})"
+            ]
+        if self.old_bound is None:
+            return [
+                f"requires_capabilities {self.capability} has no upper bound "
+                f"(already admits {self.version})"
+            ]
+        return [
+            f"requires_capabilities {self.capability} upper bound stays <{self.old_bound} "
+            f"(already admits {self.version})"
+        ]
+
+    @property
+    def changelog_sentence(self) -> str | None:
+        """What the changelog entry of the setting changeset says of the widening;
+        None when the range does not change."""
+        return f"Runs on {self.capability} <{self.new_bound}." if self.widens else None
+
+
+@dataclass(frozen=True)
 class ComponentRelease:
     """A single tier's computed bump within a release."""
 
@@ -257,11 +379,25 @@ class ComponentRelease:
     new_version: str
     changesets: list[Changeset]  # the source changesets (carry notes + categories)
     floor_raise: FloorRaise | None = None  # set when a changeset declares the floor field
+    # One per capability the component's changesets declare a floor on, in name order.
+    capability_floors: tuple[CapabilityFloorRaise, ...] = ()
+    # One per capability whose upper bound its changesets widen, or declare that it
+    # runs on, in name order.
+    capability_bounds: tuple[CapabilityBoundWidening, ...] = ()
+
+    @property
+    def changelog_changesets(self) -> list[Changeset]:
+        """The changesets the changelog entry is written from, in changeset
+        order: every one but a `none` changeset, which moves no version and adds
+        no line to the changelog (PRJ-002). No floor or bound sentence is lost
+        with it: `compute_release` refuses a floor or a bound declared on a
+        `none` changeset, so one never sets a range."""
+        return [cs for cs in self.changesets if cs.segment != "none"]
 
     @property
     def notes(self) -> list[str]:
         """The non-empty changelog notes, in changeset order."""
-        return [cs.note for cs in self.changesets if cs.note]
+        return [cs.note for cs in self.changelog_changesets if cs.note]
 
     @property
     def raises_floor(self) -> bool:
@@ -278,6 +414,45 @@ class ComponentRelease:
             return None
         return floor.setter
 
+    def floor_sentences(self, cs: Changeset) -> list[str]:
+        """What `cs`'s changelog entry says of the ranges the release writes: the
+        backbone floor, when `cs` set it, then for each capability, in name order,
+        its floor and then its upper bound, each where `cs` set it."""
+        sentences: list[str] = []
+        floor = self.floor_raise
+        if cs is self.floor_entry and floor is not None and floor.changelog_sentence:
+            sentences.append(floor.changelog_sentence)
+        changes: list[tuple[str, int, str]] = [
+            (raise_.capability, 0, raise_.changelog_sentence)
+            for raise_ in self.capability_floors
+            if raise_.setter is cs and raise_.changelog_sentence
+        ]
+        changes.extend(
+            (bound.capability, 1, bound.changelog_sentence)
+            for bound in self.capability_bounds
+            if bound.setter is cs and bound.changelog_sentence
+        )
+        sentences.extend(sentence for _, _, sentence in sorted(changes))
+        return sentences
+
+
+@dataclass(frozen=True)
+class CapabilityVersions:
+    """What a release knows of each component's version, for a floor on a
+    capability and the ranges that name one: the version it writes for each
+    component it moves, and the version the tree carries for each other. That is
+    the installed version validation reads (`connections.installed_versions`),
+    or the package's for a component the project does not register."""
+
+    writes: Mapping[str, str] = field(default_factory=lambda: {})
+    carries: Mapping[str, str] = field(default_factory=lambda: {})
+    # Each such component's package file, where its own ranges are read.
+    paths: Mapping[str, Path] = field(default_factory=lambda: {})
+
+    def after(self, name: str) -> str | None:
+        """The version of `name` the release leaves: written, else carried."""
+        return self.writes.get(name) or self.carries.get(name)
+
 
 @dataclass(frozen=True)
 class ReleasePlan:
@@ -288,6 +463,8 @@ class ReleasePlan:
     # The backbone version this release ships (`shipped_backbone`). A floor
     # declared `release` is raised to it.
     shipped_backbone: str
+    # Each component's version after the release, for the ranges that name one.
+    versions: CapabilityVersions = field(default_factory=CapabilityVersions)
 
     @property
     def backbone(self) -> ComponentRelease | None:
@@ -310,9 +487,14 @@ def compute_release(source_kit: Path) -> ReleasePlan:
     and computes each moving tier's new version from its current version.
     `none`-only components are consumed but do not move. Raises
     `click.ClickException` if a changeset names an unknown component, or
-    carries a floor field it cannot carry (`floor_problems`) — a declared floor
-    is never dropped silently, and a release that would write part of one is
-    refused before `apply` writes anything.
+    carries a floor or bound field it cannot carry (`floor_problems`,
+    `capability_floor_problems`, `capability_bound_problems`) — a declaration is
+    never dropped silently, and a release that would write part of one is
+    refused before `apply` writes anything. It also refuses a release that would
+    leave a capability whose range excludes the version it writes or carries
+    for a capability it depends on (`dependency_range_problems`, PRJ-002 D4), so
+    `plan` refuses it as `apply` does. A release that moves no version is not
+    refused for a range: it writes nothing a range could exclude.
     """
     components = {c.name: c for c in discover_components(source_kit)}
     changesets = load_changesets(source_kit.parent)
@@ -337,10 +519,35 @@ def compute_release(source_kit: Path) -> ReleasePlan:
         for cs in changesets
         for problem in floor_problems(cs, components, shipped, released)
     ]
+    versions = capability_versions(source_kit, components, grouped)
+    recorded = (
+        recorded_capability_releases(source_kit.parent)
+        if any(cs.requires_capabilities for cs in changesets)
+        else {}
+    )
+    refused_capabilities = [
+        f"changeset {cs.path.name}: {problem}"
+        for cs in changesets
+        for problem in capability_floor_problems(cs, components, versions, recorded)
+    ]
+    refused_bounds = [
+        f"changeset {cs.path.name}: {problem}"
+        for cs in changesets
+        for problem in capability_bound_problems(cs, components, versions)
+    ]
+    messages: list[str] = []
     if refused:
-        raise click.ClickException(
-            "cannot raise a requires_backbone floor:\n  " + "\n  ".join(refused)
+        messages.append("cannot raise a requires_backbone floor:\n  " + "\n  ".join(refused))
+    if refused_capabilities:
+        messages.append(
+            "cannot raise a requires_capabilities floor:\n  " + "\n  ".join(refused_capabilities)
         )
+    if refused_bounds:
+        messages.append(
+            "cannot widen a requires_capabilities upper bound:\n  " + "\n  ".join(refused_bounds)
+        )
+    if messages:
+        raise click.ClickException("\n".join(messages))
 
     backbone_top = _top_segment(grouped.get(BACKBONE, []))
     backbone_moves = backbone_top is not None and backbone_top != "none"
@@ -351,6 +558,7 @@ def compute_release(source_kit: Path) -> ReleasePlan:
         if top is None or top == "none":
             continue  # declared no-bump; consumed only
         component = components[name]
+        floors = _capability_floor_raises(component, group, versions)
         releases.append(
             ComponentRelease(
                 component=component,
@@ -359,10 +567,77 @@ def compute_release(source_kit: Path) -> ReleasePlan:
                 new_version=versioning.next_version(component.version, top),
                 changesets=group,
                 floor_raise=_floor_raise(component, group, shipped, backbone_moves),
+                capability_floors=floors,
+                capability_bounds=_capability_bound_widenings(component, group, versions, floors),
             )
         )
 
-    return ReleasePlan(releases=releases, consumed=changesets, shipped_backbone=shipped)
+    plan = ReleasePlan(
+        releases=releases, consumed=changesets, shipped_backbone=shipped, versions=versions
+    )
+    _refuse_empty_capability_ranges(plan)
+    # A release that moves no version leaves nothing a range could exclude, and
+    # writes no tag: it only consumes `none` changesets.
+    excluded = [] if plan.is_empty else dependency_range_problems(plan)
+    if excluded:
+        raise click.ClickException(
+            "cannot leave a capability whose range excludes the version of a capability it "
+            "depends on (PRJ-002 D4); nothing was written:\n  " + "\n  ".join(excluded)
+        )
+    return plan
+
+
+def capability_versions(
+    source_kit: Path,
+    components: Mapping[str, Component],
+    grouped: Mapping[str, Sequence[Changeset]],
+) -> CapabilityVersions:
+    """Each component's version for a release of the `grouped` changesets: the
+    version it writes for each component a changeset moves (`patch` or above), and
+    the version the tree carries for every component but the backbone.
+
+    The carried version is the installed one validation reads (its manifest's,
+    else its package's; `connections.installed_versions`), so a floor bounded by
+    it is one validation reads as met. A component the project does not register
+    carries its package's version. A name no component takes is left out."""
+    from ruamel.yaml.error import YAMLError
+
+    from project_kit.connections import installed_versions
+
+    writes: dict[str, str] = {}
+    for name, group in grouped.items():
+        top = _top_segment(group)
+        component = components.get(name)
+        if name == BACKBONE or component is None or top is None or top == "none":
+            continue
+        writes[name] = versioning.next_version(component.version, cast("versioning.Segment", top))
+    try:
+        installed = installed_versions(source_kit.parent)
+    except (YAMLError, KeyError, TypeError, ValueError):
+        # A registry that does not read leaves each package's version: `pkit
+        # validate` reports the registry, and the release still plans.
+        installed = {}
+    others = {name: c for name, c in components.items() if name != BACKBONE}
+    return CapabilityVersions(
+        writes=writes,
+        carries={name: installed.get(name, c.version) for name, c in others.items()},
+        paths={name: c.version_path for name, c in others.items()},
+    )
+
+
+def recorded_capability_releases(repo_root: Path) -> dict[str, frozenset[str]]:
+    """The releases of each component the tree's `CHANGELOG.md` records: the
+    version in each `**<component> X.Y.Z**` tag that opens an entry, the tag a
+    component's release writes (`render_changelog_entry`). An explicit floor on a
+    capability names one of them, or the version the tree carries (PRJ-002 D4)."""
+    recorded: dict[str, set[str]] = {}
+    changelog = repo_root / CHANGELOG_NAME
+    if changelog.is_file():
+        for line in changelog.read_text(encoding="utf-8").splitlines():
+            match = _CHANGELOG_COMPONENT_TAG_RE.match(line)
+            if match is not None and versioning.is_release_version(match.group(2)):
+                recorded.setdefault(match.group(1), set()).add(match.group(2))
+    return {name: frozenset(versions) for name, versions in recorded.items()}
 
 
 def shipped_backbone(components: Mapping[str, Component], changesets: Sequence[Changeset]) -> str:
@@ -546,12 +821,18 @@ def _explicit_floor_problems(
     return []
 
 
-def _explicit_form_problem(value: str) -> str:
+def _explicit_form_problem(value: str, *, capability: str | None = None) -> str:
     """The problem with an explicit floor value that is not a release version, with
     a hint for the two slips YAML and habit make likely: an unquoted
-    `major.minor`, which YAML reads as a number, and a part padded with a zero."""
+    `major.minor`, which YAML reads as a number, and a part padded with a zero.
+    With `capability`, the value is that capability's in `requires_capabilities`."""
+    if capability is None:
+        field_name, names, key = FLOOR_FIELD, "the backbone this release ships", FLOOR_FIELD
+    else:
+        field_name = f"{CAPABILITY_FLOOR_FIELD}.{capability}"
+        names, key = f"the {capability} this release writes", capability
     problem = (
-        f"`{FLOOR_FIELD}` takes `{FLOOR_RELEASE}` (the backbone this release ships) or "
+        f"`{field_name}` takes `{FLOOR_RELEASE}` ({names}) or "
         "an already-shipped release version, major.minor.patch with no pre-release "
         f"suffix or leading zero; got {value!r}."
     )
@@ -560,7 +841,7 @@ def _explicit_form_problem(value: str) -> str:
         return (
             f"{problem} A version has three parts, and YAML reads an unquoted "
             f"major.minor such as {value} as a number: write it in full and quoted, "
-            f'`{FLOOR_FIELD}: "{full}"`.'
+            f'`{key}: "{full}"`.'
         )
     if re.fullmatch(r"\d+\.\d+\.\d+", value):
         canonical = ".".join(str(int(part)) for part in value.split("."))
@@ -603,13 +884,357 @@ def recorded_backbone_releases(
     return frozenset(recorded)
 
 
+def capability_floor_problems(
+    cs: Changeset,
+    components: Mapping[str, Component],
+    versions: CapabilityVersions,
+    recorded: Mapping[str, Collection[str]],
+) -> list[str]:
+    """Why `cs`'s `requires_capabilities` cannot raise a floor; empty when it can,
+    or when the changeset carries none.
+
+    Each capability it names takes one of two values (PRJ-002 D4): `release`, the
+    version this release writes for that capability (`versions.writes`), which a
+    release writes only when a pending changeset moves it; or an explicit release
+    version the tree records (`recorded`, from `recorded_capability_releases`, or
+    the version it carries) at or below the version the tree carries
+    (`versions.carries`, the installed version validation reads). The field
+    raises the floor of the one entry for that capability in the component's
+    `requires_capabilities` whose range the release raises
+    (`versioning.requires_capability_entry`), on a changeset that moves the
+    component's version. One reader for the release step, which refuses, and the
+    lint, which reports."""
+    if not cs.requires_capabilities:
+        return []
+    problems: list[str] = []
+    if cs.component == BACKBONE:
+        return [
+            f"`{CAPABILITY_FLOOR_FIELD}` is a capability's field: the backbone has no "
+            f"`{CAPABILITY_FLOOR_FIELD}` to raise."
+        ]
+    if cs.segment == "none":
+        problems.append(
+            f"a `none` changeset moves no version, and raising a floor of {cs.component!r} "
+            "on another capability changes what it requires — declare patch, minor or major."
+        )
+    component = components.get(cs.component)
+    if component is None:
+        problems.append(
+            f"names unknown component {cs.component!r}, so there is no floor to raise. "
+            f"Known: {', '.join(sorted(components))}."
+        )
+        return problems
+    text = component.version_path.read_text(encoding="utf-8")
+    for name, value in cs.requires_capabilities:
+        problems.extend(
+            _capability_floor_value_problems(cs.component, text, name, value, versions, recorded)
+        )
+    return problems
+
+
+def _unknown_dependency_problem(
+    dependent: str, name: str, versions: CapabilityVersions, key: str
+) -> str | None:
+    """Why `name`, in the capability field `key` of a changeset of `dependent`,
+    names no capability the tree carries; None when it names one."""
+    if name != BACKBONE and name in versions.carries:
+        return None
+    what = "the backbone" if name == BACKBONE else "no component this tree carries"
+    hint = f" (for the backbone, `{FLOOR_FIELD}`)" if key == CAPABILITY_FLOOR_FIELD else ""
+    return (
+        f"names {name!r}, which is {what}: `{key}` names a capability {dependent!r} "
+        f"depends on{hint}."
+    )
+
+
+def _dependency_entry_problem(
+    dependent: str, package_text: str, name: str, *, writes: str, then: str
+) -> str | None:
+    """Why `dependent`'s `requires_capabilities` has no one entry for `name` whose
+    range the release `writes` (raises, or widens); None when it has. `then` closes
+    the remedy for an entry that is missing."""
+    listed = _listed_dependencies(package_text, name)
+    if listed == 0:
+        return (
+            f"names {name!r}, which {dependent!r} does not list in its "
+            f"`{CAPABILITY_FLOOR_FIELD}`: add the dependency, its floor no higher than the "
+            f"version the tree carries{then}"
+        )
+    if listed > 1:
+        return (
+            f"names {name!r}, which {dependent!r} lists {listed} times in its "
+            f"`{CAPABILITY_FLOOR_FIELD}`: list it once."
+        )
+    if versioning.requires_capability_entry(package_text, name) is None:
+        return (
+            f"names {name!r}, whose entry in {dependent!r}'s `{CAPABILITY_FLOOR_FIELD}` the "
+            f"release cannot {writes}: a block list item under the top-level key, its `name:` "
+            'and `version:` on lines of their own or on the `- ` line, the version ">=X.Y.Z,'
+            '<A.B.C" or ">=X.Y.Z", double-quoted.'
+        )
+    return None
+
+
+def _capability_floor_value_problems(
+    dependent: str,
+    package_text: str,
+    name: str,
+    value: str,
+    versions: CapabilityVersions,
+    recorded: Mapping[str, Collection[str]],
+) -> list[str]:
+    """Why one capability and value of a `requires_capabilities` field cannot
+    raise `dependent`'s floor on it; empty when it can."""
+    unknown = _unknown_dependency_problem(dependent, name, versions, CAPABILITY_FLOOR_FIELD)
+    if unknown is not None:
+        return [unknown]
+    problems: list[str] = []
+    entry = _dependency_entry_problem(
+        dependent, package_text, name, writes="raise", then=", and declare the raise."
+    )
+    if entry is not None:
+        problems.append(entry)
+    if value == FLOOR_RELEASE:
+        if name not in versions.writes:
+            problems.append(
+                f"says `{FLOOR_RELEASE}` for {name!r}, but no pending changeset moves {name} "
+                f"(patch or above), so this release writes no version of it. Name the "
+                f"version of {name} that shipped the surface {dependent!r} needs."
+            )
+        return problems
+    carried = versions.carries[name]
+    if not versioning.is_release_version(value):
+        problems.append(_explicit_form_problem(value, capability=name))
+    elif not versioning.is_version(carried):
+        problems.append(
+            f"names {name} {value}, but the version this tree carries for {name}, "
+            f"{carried!r}, is not a version, so no floor can be checked against it."
+        )
+    elif not versioning.is_at_or_below(value, carried):
+        problems.append(
+            f"names {name} {value}, above the version this tree carries for it ({carried}, "
+            "the installed version validation reads): an explicit version names a release "
+            f"that has shipped. If main has released {name} {value} since this branch was "
+            f"cut, update the branch from main. For the {name} this release writes, say "
+            f"`{FLOOR_RELEASE}`."
+        )
+    elif value != carried and value not in recorded.get(name, ()):
+        later = sorted(
+            (
+                r
+                for r in recorded.get(name, ())
+                if parse_version_tuple(r) > parse_version_tuple(value)
+            ),
+            key=parse_version_tuple,
+        )
+        hint = (
+            f"the lowest release it records above {value} is {later[0]}"
+            if later
+            else "name one it records"
+        )
+        problems.append(
+            f"names {name} {value}, which this tree records no release of — the releases it "
+            f"records are the `**{name} X.Y.Z**` entries of its {CHANGELOG_NAME} and the "
+            f"version it carries ({carried}); {hint}."
+        )
+    return problems
+
+
+def _listed_dependencies(package_text: str, name: str) -> int:
+    """How many entries of a package file's `requires_capabilities` name `name`,
+    whatever their shape, as YAML reads the file."""
+    return sum(1 for entry in _dependency_entries(package_text) if entry.get("name") == name)
+
+
+def _dependency_entries(package_text: str) -> list[dict[str, object]]:
+    """The mapping entries of a package file's `requires_capabilities` list, as
+    YAML reads the file; empty when it has none or is not a mapping."""
+    data = cast("dict[str, object]", _load_yaml_mapping(package_text) or {})
+    entries = data.get(CAPABILITY_FLOOR_FIELD)
+    if not isinstance(entries, list):
+        return []
+    return [
+        cast("dict[str, object]", entry)
+        for entry in cast("list[object]", entries)
+        if isinstance(entry, dict)
+    ]
+
+
+def _capability_floor_raises(
+    component: Component, group: Sequence[Changeset], versions: CapabilityVersions
+) -> tuple[CapabilityFloorRaise, ...]:
+    """The floor raise on each capability a moving component's changesets name, in
+    name order: to the highest version they name for it. Read before anything is
+    written; `capability_floor_problems` has already refused a value that names
+    nothing and an entry the release cannot raise."""
+    declared: dict[str, list[tuple[Changeset, str]]] = {}
+    for cs in group:
+        for name, value in cs.requires_capabilities:
+            version = versions.writes[name] if value == FLOOR_RELEASE else value
+            declared.setdefault(name, []).append((cs, version))
+    if not declared:
+        return ()
+    text = component.version_path.read_text(encoding="utf-8")
+    raises: list[CapabilityFloorRaise] = []
+    for name in sorted(declared):
+        setter, version = max(declared[name], key=lambda d: parse_version_tuple(d[1]))
+        entry = versioning.requires_capability_entry(text, name)
+        if entry is None or entry.floor is None:
+            raise click.ClickException(
+                f"{component.name}: requires_capabilities has no entry for {name} whose "
+                "floor the release can raise"
+            )
+        raised = parse_version_tuple(entry.floor) < parse_version_tuple(version)
+        after = versions.after(name)
+        raises.append(
+            CapabilityFloorRaise(
+                capability=name,
+                old_floor=entry.floor,
+                new_floor=version if raised else entry.floor,
+                declared=version,
+                version=after or "",
+                moves=name in versions.writes,
+                setter=setter,
+            )
+        )
+    return tuple(raises)
+
+
+def capability_bound_problems(
+    cs: Changeset, components: Mapping[str, Component], versions: CapabilityVersions
+) -> list[str]:
+    """Why `cs`'s `runs_on_capabilities` cannot widen an upper bound; empty when it
+    can, or when the changeset carries none.
+
+    Each capability it names takes `release`, the version this release writes
+    for that capability (`versions.writes`), which a release writes only when a
+    pending changeset moves it (PRJ-002 D4). The field widens the upper bound of
+    the one entry for that capability in the component's `requires_capabilities`
+    whose range the release rewrites (`versioning.requires_capability_entry`), on
+    a changeset that moves the component's version: a wider bound changes what
+    the component claims to run on. One reader for the release step, which
+    refuses, and the lint, which reports."""
+    if not cs.runs_on_capabilities:
+        return []
+    if cs.component == BACKBONE:
+        return [
+            f"`{CAPABILITY_BOUND_FIELD}` is a capability's field: the backbone has no "
+            f"`{CAPABILITY_FLOOR_FIELD}` to widen."
+        ]
+    problems: list[str] = []
+    if cs.segment == "none":
+        problems.append(
+            f"a `none` changeset moves no version, and widening an upper bound of "
+            f"{cs.component!r} on another capability changes what it runs on — declare "
+            "patch, minor or major."
+        )
+    component = components.get(cs.component)
+    if component is None:
+        problems.append(
+            f"names unknown component {cs.component!r}, so there is no upper bound to widen. "
+            f"Known: {', '.join(sorted(components))}."
+        )
+        return problems
+    text = component.version_path.read_text(encoding="utf-8")
+    for name, value in cs.runs_on_capabilities:
+        unknown = _unknown_dependency_problem(cs.component, name, versions, CAPABILITY_BOUND_FIELD)
+        if unknown is not None:
+            problems.append(unknown)
+            continue
+        entry = _dependency_entry_problem(cs.component, text, name, writes="widen", then=".")
+        if entry is not None:
+            problems.append(entry)
+        if value != FLOOR_RELEASE:
+            problems.append(
+                f"`{CAPABILITY_BOUND_FIELD}.{name}` takes only `{FLOOR_RELEASE}`, the "
+                f"version this release writes for {name}; got {value!r}."
+            )
+        elif name not in versions.writes:
+            problems.append(
+                f"says `{FLOOR_RELEASE}` for {name!r}, but no pending changeset moves {name} "
+                "(patch or above), so this release writes no version of it to run on. If a "
+                f"release has already shipped the {name} {cs.component!r} runs on, drop the "
+                "declaration: that release widened the range, or found it wide enough."
+            )
+    return problems
+
+
+def _capability_bound_widenings(
+    component: Component,
+    group: Sequence[Changeset],
+    versions: CapabilityVersions,
+    floors: Sequence[CapabilityFloorRaise],
+) -> tuple[CapabilityBoundWidening, ...]:
+    """The upper-bound widening on each capability a moving component's changesets
+    declare it runs on the version this release writes of — `runs_on_capabilities`,
+    or a `release` floor, which declares the same (PRJ-002 D4) — in name order.
+
+    Each is computed on the entry as the floor raise leaves it, widen-only, up to
+    the next major of that version. A capability only a `release` floor declares
+    is left out when its bound already admits the version, so the plan says
+    nothing of a bound nobody asked about. Read before anything is written;
+    `capability_bound_problems` and `capability_floor_problems` have already
+    refused a declaration that names no version this release writes."""
+    declared: dict[str, Changeset] = {}
+    explicit: set[str] = set()
+    for cs in group:
+        for name, _value in cs.runs_on_capabilities:
+            declared.setdefault(name, cs)
+            explicit.add(name)
+        for name, value in cs.requires_capabilities:
+            if value == FLOOR_RELEASE:
+                declared.setdefault(name, cs)
+    if not declared:
+        return ()
+    text = _with_floors(component.version_path.read_text(encoding="utf-8"), floors)
+    bounds: list[CapabilityBoundWidening] = []
+    for name in sorted(declared):
+        version = versions.writes[name]
+        entry = versioning.requires_capability_entry(text, name)
+        if entry is None:
+            raise click.ClickException(
+                f"{component.name}: requires_capabilities has no entry for {name} whose "
+                "upper bound the release can widen"
+            )
+        widened = versioning.widen_requires_capability_bound(text, name, version)
+        if widened is None and name not in explicit:
+            continue
+        after = (
+            versioning.requires_capability_entry(widened[0], name) if widened is not None else None
+        )
+        bounds.append(
+            CapabilityBoundWidening(
+                capability=name,
+                old_bound=entry.upper,
+                new_bound=after.upper if after is not None else entry.upper,
+                version=version,
+                setter=declared[name],
+            )
+        )
+    return tuple(bounds)
+
+
+#: Why `apply` refuses to tag the release it writes (ADR-092 point 6).
+_FINAL_RELEASE_TAG = (
+    "refusing `--tag`: a final release is tagged only once its release PR merges, by "
+    "`pkit version tag --push` on the default branch, which tags the commit the release "
+    "landed (ADR-092 point 6). Nothing was written."
+)
+
+
+def refuse_final_release_tag(tag: bool) -> None:
+    """Refuse, before anything is written, a `tag` asked of the release `apply` writes:
+    the release commit does not exist yet, and a final release is tagged only on the
+    commit it lands, by `pkit version tag` (ADR-092 point 6)."""
+    if tag:
+        raise click.ClickException(_FINAL_RELEASE_TAG)
+
+
 def apply_release(
     source_kit: Path,
     plan: ReleasePlan,
     *,
     tag: bool = False,
-    push: bool = False,
-    clearance: session_guard.Clearance | None = None,
     broaden: bool = True,
     today: date | None = None,
 ) -> None:
@@ -648,19 +1273,25 @@ def apply_release(
     that would admit no backbone refuses the release
     (`check_raised_ranges`).
 
-    Tagging is **off by default** and deliberately a separate step, matching
-    the codebase's anchoring principle (bump writes; `pkit version tag` tags —
-    per COR-004). PRJ-004 tags the *committed* `.pkit/VERSION`, so the tag must
-    point at the release commit — which does not exist yet when `apply` runs.
-    The intended sequence is: `apply` → commit the release → merge to `main` →
-    `pkit version tag --push` on `main`. Pass `tag=True` only when HEAD is
-    already the release commit (e.g. re-running on `main` post-merge). A tag
-    pushed with `push=True` changes the hosting service, so it needs
-    `clearance`, the cross-repository guard's for the repository, cleared at
-    the entry (ADR-061 point 6): it is required before anything is written.
+    A floor on another capability rises the same way, raise-only and never
+    automatic, in the moving component's `requires_capabilities` entry for it:
+    to the version this release writes for that capability, for `release`, or
+    to the already-shipped one given. Then the entry's upper bound widens where
+    a changeset declares the component runs on the version this release writes
+    for that capability (`runs_on_capabilities`, or a `release` floor), up to
+    the next major, widen-only and never automatic; `--no-broaden` skips neither,
+    since both were declared. `compute_release` has already refused a raise that
+    would leave the entry's range admitting no version, and a range that would
+    exclude the version the release leaves for a capability it names.
+
+    Tagging is a separate step, matching the codebase's anchoring principle
+    (bump writes; `pkit version tag` tags — per COR-004). A final release is
+    tagged only on the commit it lands, which does not exist yet when `apply`
+    runs, so `tag=True` refuses before anything is written
+    (`refuse_final_release_tag`; ADR-092 point 6). The sequence is: `apply` →
+    commit the release → merge to `main` → `pkit version tag --push` on `main`.
     """
-    if tag and push:
-        session_guard.require(clearance, source_kit.parent)
+    refuse_final_release_tag(tag)
     if plan.is_empty:
         click.echo("No pending changesets move a version — nothing to release.")
         # Still consume any `none`-only changesets so the tree is clean.
@@ -670,6 +1301,57 @@ def apply_release(
     check_raised_ranges(plan, broaden=broaden)  # the CLI prints its warnings before confirming
 
     backbone = plan.backbone
+    _write_versions(source_kit, plan)
+
+    if broaden:
+        _broaden_at_release(source_kit, plan)
+    _raise_declared_floors(source_kit, plan)
+    _raise_declared_capability_floors(source_kit, plan)
+    _widen_declared_capability_bounds(source_kit, plan)
+
+    _write_changelog(source_kit.parent, plan, today or date.today())
+    _delete_changesets(plan.consumed)
+
+    if backbone is not None:
+        click.echo(
+            "Next: commit the release, then `pkit version tag --push` on main "
+            f"to cut v{backbone.new_version} (PRJ-004)."
+        )
+
+
+def apply_candidate(
+    source_kit: Path,
+    plan: ReleasePlan,
+    candidate: ReleasePlan,
+    *,
+    broaden: bool = True,
+    today: date | None = None,
+) -> None:
+    """Write a release candidate: `candidate`, the plan as the candidate writes it,
+    each version `plan` moves with the suffix `rcN` (ADR-089 point 1).
+
+    Every check reads `plan`, at release versions, so a cut is refused wherever the
+    final release would be: `check_raised_ranges` refuses an empty range before
+    anything is written. Then it writes as `apply_release` does, but for what
+    PRJ-002 D4 and D5 keep out of a candidate's tree: it raises no floor, on the
+    backbone or on a capability, and deletes no changeset. The broaden and each
+    declared upper bound are written as the final release writes them, at release
+    versions, so the candidate's own components admit it. The changelog's section is
+    headed by the candidate's version, and each component's entry is tagged with its
+    candidate version.
+    """
+    check_raised_ranges(plan, broaden=broaden)
+    _write_versions(source_kit, candidate)
+    if broaden:
+        _broaden_at_release(source_kit, plan)
+    _widen_declared_capability_bounds(source_kit, plan)
+    _write_changelog(source_kit.parent, candidate, today or date.today())
+
+
+def _write_versions(source_kit: Path, plan: ReleasePlan) -> None:
+    """Write the version each release of `plan` moves to: the backbone's to
+    `.pkit/VERSION` and the self-host manifest (PRJ-007), and each component's to its
+    package file."""
     for rel in plan.releases:
         if rel.component.name == BACKBONE:
             rel.component.version_path.write_text(f"{rel.new_version}\n", encoding="utf-8")
@@ -677,21 +1359,6 @@ def apply_release(
             _sync_self_host_manifest_backbone(source_kit, rel.new_version)
         else:
             _write_component_version(rel)
-
-    if broaden:
-        _broaden_at_release(source_kit, plan)
-    _raise_declared_floors(source_kit, plan)
-
-    _write_changelog(source_kit.parent, plan, today or date.today())
-    _delete_changesets(plan.consumed)
-
-    if tag and backbone is not None:
-        versioning.tag_version(source_kit, push=push, clearance=clearance)
-    elif backbone is not None:
-        click.echo(
-            "Next: commit the release, then `pkit version tag --push` on main "
-            f"to cut v{backbone.new_version} (PRJ-004)."
-        )
 
 
 def _broaden_at_release(source_kit: Path, plan: ReleasePlan) -> None:
@@ -749,6 +1416,72 @@ def _raise_declared_floors(source_kit: Path, plan: ReleasePlan) -> None:
             click.echo(f"  raised floor {rel_path}: {changed} (declared by a changeset)")
 
 
+def _raise_declared_capability_floors(source_kit: Path, plan: ReleasePlan) -> None:
+    """Raise each moving component's floor on another capability to the version
+    its changesets declare (PRJ-002 D4). Raise-only; a floor already at or above
+    it is reported and left."""
+    for rel in plan.releases:
+        rel_path = rel.component.version_path.relative_to(source_kit)
+        for floor in rel.capability_floors:
+            changed = versioning.raise_component_requires_capability_floor(
+                rel.component.version_path, floor.capability, floor.declared
+            )
+            if changed is None:
+                click.echo(
+                    f"  floor of {rel_path} on {floor.capability} already admits no version "
+                    f"older than {floor.declared}"
+                )
+            else:
+                click.echo(
+                    f"  raised floor {rel_path} on {floor.capability}: {changed} "
+                    "(declared by a changeset)"
+                )
+
+
+def _widen_declared_capability_bounds(source_kit: Path, plan: ReleasePlan) -> None:
+    """Widen each moving component's upper bound on another capability where its
+    changesets declare it runs on the version this release writes (PRJ-002 D4).
+    Widen-only; a bound already admitting that version is reported and left."""
+    for rel in plan.releases:
+        rel_path = rel.component.version_path.relative_to(source_kit)
+        for bound in rel.capability_bounds:
+            changed = versioning.widen_component_requires_capability_bound(
+                rel.component.version_path, bound.capability, bound.version
+            )
+            if changed is None:
+                click.echo(
+                    f"  upper bound of {rel_path} on {bound.capability} already admits "
+                    f"{bound.version}"
+                )
+            else:
+                click.echo(
+                    f"  widened upper bound {rel_path} on {bound.capability}: {changed} "
+                    "(declared by a changeset)"
+                )
+
+
+def _with_floors(text: str, floors: Sequence[CapabilityFloorRaise]) -> str:
+    """`text`, a moving component's package file, with each floor on a capability
+    in `floors` raised, as `apply` writes it."""
+    for floor in floors:
+        raised = versioning.raise_requires_capability_floor(text, floor.capability, floor.declared)
+        if raised is not None:
+            text = raised[0]
+    return text
+
+
+def _with_capability_ranges(text: str, rel: ComponentRelease) -> str:
+    """`text`, a moving component's package file, with each floor on a capability
+    its changesets declare raised, then each upper bound they declare widened, as
+    `apply` writes it."""
+    text = _with_floors(text, rel.capability_floors)
+    for bound in rel.capability_bounds:
+        widened = versioning.widen_requires_capability_bound(text, bound.capability, bound.version)
+        if widened is not None:
+            text = widened[0]
+    return text
+
+
 def check_raised_ranges(plan: ReleasePlan, *, broaden: bool) -> list[str]:
     """Refuse, before anything is written, a floor raise that would leave a range
     admitting no backbone; return a warning for each raised range that admits its
@@ -768,6 +1501,12 @@ def check_raised_ranges(plan: ReleasePlan, *, broaden: bool) -> list[str]:
     — an upper bound `--no-broaden` keeps as authored may exclude the newest
     backbone on purpose — but the component then ships beside a backbone its
     range refuses, which the warning says. With the broaden that cannot happen.
+
+    A floor on another capability is not checked here: its range does not turn
+    on the broaden, so `compute_release` refuses an empty one
+    (`_refuse_empty_capability_ranges`), and one that excludes the version the
+    release leaves for that capability (`dependency_range_problems`), before
+    `plan` prints anything.
     """
     from project_kit.connections import range_admits
 
@@ -810,6 +1549,92 @@ def check_raised_ranges(plan: ReleasePlan, *, broaden: bool) -> list[str]:
     return warnings
 
 
+def _refuse_empty_capability_ranges(plan: ReleasePlan) -> None:
+    """Refuse, before anything is written, a floor raise on a capability that would
+    leave the entry's range admitting no version of it. The range is taken as
+    `apply` writes it, raised and then widened (`_with_capability_ranges`): a
+    `release` floor widens the bound it passes, and an explicit one, at or below
+    the version the tree carries, does not (PRJ-002 D4)."""
+    from project_kit.connections import range_admits
+
+    for rel in plan.releases:
+        if not rel.capability_floors:
+            continue
+        try:
+            text = _with_capability_ranges(
+                rel.component.version_path.read_text(encoding="utf-8"), rel
+            )
+        except click.ClickException as exc:
+            raise click.ClickException(f"{rel.component.name}: {exc.message}") from None
+        for floor in rel.capability_floors:
+            if not floor.raises:
+                continue
+            entry = versioning.requires_capability_entry(text, floor.capability)
+            written = entry.range if entry is not None else None
+            if range_admits(written, floor.declared) is not True:
+                raise click.ClickException(
+                    f"{rel.component.name}: a changeset raises its requires_capabilities floor "
+                    f"on {floor.capability} to {floor.declared}, but the range the release "
+                    f"would write, {written!r}, does not admit {floor.declared} — it would "
+                    f"admit no version of {floor.capability}. Nothing was written; name a "
+                    "version the range's upper bound admits."
+                )
+
+
+def dependency_range_problems(plan: ReleasePlan) -> list[str]:
+    """One problem for each component the release would leave with a
+    `requires_capabilities` range that excludes the version the release writes or
+    carries for the capability it names, naming both (PRJ-002 D4).
+    `compute_release` refuses the release on any.
+
+    Every component in the tree that lists a dependency is read, its range taken
+    as the release writes it (each floor a changeset declares raised and each
+    upper bound it declares widened, in memory), and the capability it names at
+    the version the release leaves (`CapabilityVersions.after`): the one it
+    writes, else the one the tree carries. A name the tree carries no component
+    of, and a range or version that cannot be read, are left to validation,
+    which reports them."""
+    from project_kit.connections import range_admits
+
+    moving = {rel.component.name: rel for rel in plan.releases}
+    problems: list[str] = []
+    for name in sorted(plan.versions.paths):
+        rel = moving.get(name)
+        path = plan.versions.paths[name]
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if rel is not None:
+            text = _with_capability_ranges(text, rel)
+        for entry in _dependency_entries(text):
+            dependency, version_range = entry.get("name"), entry.get("version")
+            if not isinstance(dependency, str) or not isinstance(version_range, str):
+                continue
+            version = plan.versions.after(dependency)
+            if version is None or range_admits(version_range, version) is not False:
+                continue
+            if dependency in plan.versions.writes:
+                remedy = (
+                    f"If {name} runs on {dependency} {version}, declare it on a changeset of "
+                    f"{name} that moves its version — `{CAPABILITY_BOUND_FIELD}: "
+                    f"{{{dependency}: {FLOOR_RELEASE}}}` — and the release widens the range; "
+                    f"else hold the change of {dependency} that takes it to {version}."
+                )
+            else:
+                remedy = (
+                    f"No pending changeset moves {dependency}, so no declaration widens the "
+                    f"range: correct it on a branch to admit {dependency} {version}, moving "
+                    f"only the bound that excludes it (PRJ-002 D1). `pkit validate` reports "
+                    "the pair out of range where both are installed."
+                )
+            leaves = "writes" if dependency in plan.versions.writes else "carries"
+            problems.append(
+                f"{name}: its range on {dependency}, {version_range!r}, excludes {dependency} "
+                f"{version}, the version this release {leaves} for it. {remedy}"
+            )
+    return problems
+
+
 def _write_component_version(rel: ComponentRelease) -> None:
     path = rel.component.version_path
     original = path.read_text(encoding="utf-8")
@@ -824,23 +1649,26 @@ def _write_component_version(rel: ComponentRelease) -> None:
 
 
 def _sync_self_host_manifest_backbone(source_kit: Path, new_version: str) -> None:
-    """Keep the source repo's own `.pkit/manifest.yaml` backbone_version current.
+    """Keep the source repo's own `.pkit/manifest.yaml` recorded states current.
 
     project-kit self-hosts: its `.pkit/` is both the methodology *source* and a
     notional *install*, but the source repo never runs install/sync/upgrade on
     itself — so its manifest's `backbone_version` froze at genesis while
     `.pkit/VERSION` advanced, leaving `pkit status` permanently misreporting the
     self-host backbone. On a backbone bump the release is the exact moment the
-    source repo's backbone moves, so it records the new value here too (PRJ-007).
+    source repo's backbone moves, so it records the new value here too, as both
+    `backbone_version` and `completed_version` (PRJ-007; ADR-065 point 3).
 
     Keyed to the backbone-bump branch: a capability-only release never reaches
-    this, so `backbone_version` is untouched when the backbone did not move. Only
-    the `backbone_version:` line is rewritten, in place, through the pattern the
-    changeset guard admits it by (`release_writes`): the components registry,
-    schema version, and comments keep every byte, so the release's manifest diff
-    is that one line. A no-op when no manifest exists (an adopter repo running
-    `apply` has no self-host manifest to maintain — this is source-repo-only
-    mechanics).
+    this, so neither key moves when the backbone did not. Each key's own line is
+    rewritten in place, through the pattern the changeset guard admits it by
+    (`release_writes`), and the completion's line is added right after the
+    backbone's where the manifest has none: the components registry, schema
+    version, and comments keep every byte, so the release's manifest diff is
+    those lines. Each line is checked on its own, so a run that finds the
+    backbone already at the new version still writes a completion left behind.
+    A no-op when no manifest exists (an adopter repo running `apply` has no
+    self-host manifest to maintain — this is source-repo-only mechanics).
     """
     path = source_kit / SELF_HOST_MANIFEST_NAME
     if not path.is_file():
@@ -851,11 +1679,16 @@ def _sync_self_host_manifest_backbone(source_kit: Path, new_version: str) -> Non
         raise click.ClickException(
             f"could not find a `backbone_version:` line to rewrite in {path}"
         )
-    if match.group(2) == new_version:
+    updated = text
+    if match.group(2) != new_version:
+        updated = f"{updated[: match.start(2)]}{new_version}{updated[match.end(2) :]}"
+    updated = set_state_line(
+        updated, COMPLETED_VERSION_KEY, new_version, after=BACKBONE_VERSION_KEY
+    )
+    if updated == text:
         return
-    updated = f"{text[: match.start(2)]}{new_version}{text[match.end(2) :]}"
     path.write_text(updated, encoding="utf-8")
-    click.echo(f"Self-host manifest backbone_version -> {new_version}")
+    click.echo(f"Self-host manifest backbone_version and completed_version -> {new_version}")
 
 
 def render_changelog_entry(
@@ -865,13 +1698,18 @@ def render_changelog_entry(
 
     The section is keyed by the backbone's new version + date when the
     backbone moved, else by date alone (a component-only release has no
-    backbone tag to key on). Entries are grouped under Keep-a-Changelog
+    backbone tag to key on). A `none` changeset adds no entry, even when its
+    component moves (`ComponentRelease.changelog_changesets`, PRJ-002).
+    Entries are grouped under Keep-a-Changelog
     category headings; a component that is *not* the backbone is tagged inline
     with its name + new version so a date-keyed section still surfaces which
     component moved. A raised `requires_backbone` floor is stated once per
     component, at the end of the entry of the changeset that set it
     (`ComponentRelease.floor_entry`), so an adopter reads what the component now
-    needs. `pr` references become reference-style `([#N])` links, resolved in a
+    needs. A raised floor on a capability follows it, each in its own sentence,
+    and then the capability's widened upper bound, capabilities in name order
+    (`ComponentRelease.floor_sentences`). `pr` references become
+    reference-style `([#N])` links, resolved in a
     block at the foot of the section (omitted when absent): a URL links as
     written, and a pull request's number links to that pull request of
     `repository_url` (`https://github.com/<owner>/<name>`, which
@@ -889,12 +1727,10 @@ def render_changelog_entry(
     refs: dict[str, str] = {}  # link label -> target, for the trailing block
     for rel in plan.releases:
         is_backbone = rel.component.name == BACKBONE
-        floor_entry = rel.floor_entry
-        floor_sentence = rel.floor_raise.changelog_sentence if rel.floor_raise else None
-        for cs in rel.changesets:
+        for cs in rel.changelog_changesets:
             text = cs.note
-            if cs is floor_entry and floor_sentence:
-                text = _with_sentence(text, floor_sentence)
+            for sentence in rel.floor_sentences(cs):
+                text = _with_sentence(text, sentence)
             if not text:
                 continue
             if not is_backbone:
@@ -998,7 +1834,7 @@ def _write_changelog(repo_root: Path, plan: ReleasePlan, when: date) -> None:
         unlinked = sum(
             1
             for rel in plan.releases
-            for cs in rel.changesets
+            for cs in rel.changelog_changesets
             if cs.pr and _PR_BARE_NUMBER_RE.fullmatch(cs.pr)
         )
         if unlinked:
@@ -1033,14 +1869,22 @@ def _delete_changesets(changesets: list[Changeset]) -> None:
 # --- Automation-facing summary + migration-dir alignment -----------------
 
 
-def release_summary(source_kit: Path, plan: ReleasePlan) -> dict[str, object]:
+def release_summary(
+    source_kit: Path, plan: ReleasePlan, *, warnings: list[str] | None = None
+) -> dict[str, object]:
     """A machine-readable summary of a computed release, for automation.
 
     Emitted as JSON by `pkit release plan --json` so the release-PR workflow
     can decide whether to open a release PR (`empty`), name the branch/tag
     (`backbone_version`), render the PR body (`releases`, each with the floor
-    raise a changeset declared for it, or null), and surface the migration-dir
-    prediction warnings (`migration_warnings`).
+    raise a changeset declared for it, or null, the floors on capabilities it
+    declared, and the upper bounds on capabilities it widens or declared it runs
+    on), and surface the migration-dir prediction warnings
+    (`migration_warnings`). A range that excludes a dependency's version has no
+    key: `compute_release` refuses such a release, so `plan --json` fails.
+    `warnings`, where given, are the migration-dir warnings in place of those
+    `plan`'s versions predict, as for a candidate, whose warnings its release
+    versions give.
     """
     backbone = plan.backbone
     return {
@@ -1054,11 +1898,57 @@ def release_summary(source_kit: Path, plan: ReleasePlan) -> dict[str, object]:
                 "segment": rel.segment,
                 "notes": list(rel.notes),
                 "requires_backbone_floor": _floor_summary(rel.floor_raise),
+                "requires_capabilities_floors": [
+                    _capability_floor_summary(floor) for floor in rel.capability_floors
+                ],
+                "requires_capabilities_bounds": [
+                    _capability_bound_summary(bound) for bound in rel.capability_bounds
+                ],
             }
             for rel in plan.releases
         ],
         "changesets_consumed": len(plan.consumed),
-        "migration_warnings": migration_dir_mismatches(source_kit, plan),
+        "migration_warnings": (
+            migration_dir_mismatches(source_kit, plan) if warnings is None else warnings
+        ),
+    }
+
+
+def _capability_bound_summary(bound: CapabilityBoundWidening) -> dict[str, object]:
+    """One declared upper-bound widening on a capability for `release_summary`: the
+    capability, the bounds before and after (null where the range has none),
+    whether the range changes, the version this release writes for the
+    capability, the lines `release plan` prints, and the changelog sentence (null
+    when the range does not change)."""
+    return {
+        "capability": bound.capability,
+        "from": bound.old_bound,
+        "to": bound.new_bound,
+        "widened": bound.widens,
+        "version": bound.version,
+        "lines": bound.lines,
+        "changelog": bound.changelog_sentence,
+    }
+
+
+def _capability_floor_summary(floor: CapabilityFloorRaise) -> dict[str, object]:
+    """One declared floor raise on a capability for `release_summary`: the
+    capability, the floors before and after, whether the range changes, the
+    version the changesets name and whether the declaration that set it says
+    `release`, the capability's version after the release and whether it moves,
+    the lines `release plan` prints, and the changelog sentence (null when the
+    range does not change)."""
+    return {
+        "capability": floor.capability,
+        "from": floor.old_floor,
+        "to": floor.new_floor,
+        "raised": floor.raises,
+        "declared": floor.declared,
+        "names_release": floor.names_release,
+        "version": floor.version,
+        "moves": floor.moves,
+        "lines": floor.lines,
+        "changelog": floor.changelog_sentence,
     }
 
 
@@ -1085,45 +1975,60 @@ def _floor_summary(floor: FloorRaise | None) -> dict[str, object] | None:
 
 
 def migration_dir_mismatches(source_kit: Path, plan: ReleasePlan) -> list[str]:
-    """Backbone migration dirs whose predicted version the release won't cut.
+    """Migration dirs whose predicted version the release won't cut: the backbone's,
+    and each adapter's and capability's.
 
     Migration dirs are named `<X.Y.0>` and authored in the same change-set as
     the surface change they migrate (COR-010) — so their name *predicts* the
     release version before the release step computes it. A dir naming a version
-    above the current `.pkit/VERSION` that the computed release will NOT produce
-    is an orphaned prediction (the migration-dir-prediction coupling flagged on
-    #465). Returns human-readable warnings; empty when aligned.
+    above the version its tier records (`.pkit/VERSION`, or the component's
+    `package.yaml`) that the computed release will NOT produce for that tier is
+    an orphaned prediction (the migration-dir-prediction coupling flagged on
+    #465). Returns human-readable warnings, the backbone's first and then each
+    component's by name; empty when aligned. A component whose version is not in
+    `major.minor.patch` form has no released version to read past, so its dirs are
+    not compared.
 
     Non-fatal by design: surface is a human judgment (PRJ-002 D2) and a dir may
     legitimately target a later release, so this only warns — it never blocks.
-    Backbone-only: per-component tags/dirs are out of scope (PRJ-004).
     """
-    root = source_kit / "migrations" / "backbone"
-    if not root.is_dir():
-        return []
-
-    current = (source_kit / "VERSION").read_text(encoding="utf-8").strip()
-    current_minor = parse_version_tuple(current)[:2]
-    backbone = plan.backbone
-    computed_minor = parse_version_tuple(backbone.new_version)[:2] if backbone is not None else None
-
+    moving = {rel.component.name: rel for rel in plan.releases}
     warnings: list[str] = []
-    for entry in sorted(root.iterdir()):
-        if not (entry.is_dir() and _VERSION_DIR_RE.match(entry.name)):
+    for component in discover_components(source_kit):
+        if component.name == BACKBONE:
+            root, shown, subject = source_kit / "migrations" / "backbone", "backbone", BACKBONE
+        elif component.subtree is not None:
+            root = source_kit.parent / component.subtree / "migrations"
+            shown = root.relative_to(source_kit).as_posix()
+            subject = f"{component.kind} {component.name}"
+        else:
             continue
-        dir_minor = parse_version_tuple(entry.name)[:2]
-        if dir_minor <= current_minor:
-            continue  # at/below the released version — history, not a prediction
-        if computed_minor is None:
-            warnings.append(
-                f"migration dir backbone/{entry.name} predicts a backbone release, but "
-                f"the computed release moves no backbone version (stale prediction? see #465)."
-            )
-        elif dir_minor != computed_minor:
-            warnings.append(
-                f"migration dir backbone/{entry.name} does not match the computed backbone "
-                f"release {backbone.new_version} (stale version prediction? see #465)."
-            )
+        if not root.is_dir():
+            continue
+        try:
+            current_minor = minor_of(component.version)
+        except click.ClickException:
+            continue
+        rel = moving.get(component.name)
+        computed_minor = minor_of(rel.new_version) if rel is not None else None
+        for entry in sorted(root.iterdir()):
+            if not (entry.is_dir() and _VERSION_DIR_RE.match(entry.name)):
+                continue
+            dir_minor = minor_of(entry.name)
+            if dir_minor <= current_minor:
+                continue  # at/below the released version — history, not a prediction
+            if rel is None:
+                article = "an" if subject[0] in "aeiou" else "a"
+                warnings.append(
+                    f"migration dir {shown}/{entry.name} predicts {article} {subject} release, but "
+                    f"the computed release moves no {subject} version (stale prediction? "
+                    f"see #465)."
+                )
+            elif dir_minor != computed_minor:
+                warnings.append(
+                    f"migration dir {shown}/{entry.name} does not match the computed {subject} "
+                    f"release {rel.new_version} (stale version prediction? see #465)."
+                )
     return warnings
 
 
@@ -1140,9 +2045,15 @@ class GuardResult:
     missing: list[str]
     skipped: bool  # the escape hatch (label / --skip) was active
     release_exempt: bool = False  # the diff is only what a release writes (below)
-    # Changesets whose `requires_backbone` floor this diff declares for a component
-    # it neither touches nor moves (`stray_floors`).
+    # Changesets whose floor — `requires_backbone` or `requires_capabilities` — this
+    # diff declares for a component it neither touches nor moves (`stray_floors`).
     stray_floors: list[Changeset] = field(default_factory=lambda: [])
+    # Each edit this diff makes to the range of an existing `requires_capabilities`
+    # entry (`range_edits`), the ones the guard refuses among them.
+    range_edits: list[RangeEdit] = field(default_factory=lambda: [])
+    # Each pre-release version the tree records, which the default branch never
+    # holds (`pre_releases_bound_for_the_default_branch`, ADR-089 point 3).
+    pre_releases: list[RecordedPreRelease] = field(default_factory=lambda: [])
 
     @property
     def surface_ok(self) -> bool:
@@ -1151,11 +2062,24 @@ class GuardResult:
         return self.skipped or self.release_exempt or not self.missing
 
     @property
+    def refused_ranges(self) -> list[RangeEdit]:
+        """The range edits the guard refuses: all but the correction PRJ-002 D1
+        allows and the release's own writes."""
+        return [edit for edit in self.range_edits if edit.problem is not None]
+
+    @property
     def ok(self) -> bool:
         """The escape hatch and the release exemption waive the surface check
-        only: a stray floor fails the guard either way. A release diff, which
-        only deletes changesets, declares no floor to be stray."""
-        return self.surface_ok and not self.stray_floors
+        only: a stray floor, a refused range edit or a pre-release version fails
+        the guard either way. A release diff, which only deletes changesets,
+        declares no floor to be stray, and its range writes ride on the
+        declarations it consumes."""
+        return (
+            self.surface_ok
+            and not self.stray_floors
+            and not self.refused_ranges
+            and not self.pre_releases
+        )
 
 
 def changed_files(repo_root: Path, base: str) -> list[str]:
@@ -1215,20 +2139,24 @@ def _matches_prefix(path: str, prefixes: tuple[str, ...]) -> bool:
 # and naming a branch `release/*` does not produce it. The signal is
 # intentionally strict: if *any* changed file or line falls outside the list
 # (e.g. a stray `src/` edit), the diff is NOT the release itself and the guard
-# runs normally — so the exemption can never smuggle real surface through. It
-# waives the surface check only, never the floor tie (`GuardResult.ok`).
+# runs normally — so the exemption can never smuggle real surface through. The
+# one file beside the list is an answer file the diff adds
+# (`answer_files.is_answer_file`): a release's version bumps edit files that
+# documents anchor to, so `pkit friction check` asks the release PR for answers,
+# and an answer file is no surface (#2381). It does not mark a release on its
+# own, and an answer file the diff edits or removes is outside the list. The
+# exemption waives the surface check only, never the floor tie (`GuardResult.ok`).
 
 
-def _diff_name_status(repo_root: Path, base: str) -> list[tuple[str, str]]:
-    """(`status`, path) for each change between `base` and HEAD.
+def _diff_name_status(repo_root: Path, revisions: Sequence[str]) -> list[tuple[str, str]]:
+    """(`status`, path) for each change `git diff <revisions>` shows.
 
-    Status is git's `--name-status` letter (`A`/`M`/`D`/…). Mirrors
-    `changed_files`' merge-base scoping (`base...HEAD`). A rename (`Rxxx`) yields
-    its destination path — a release renames nothing (`release_writes`), so a
-    rename is simply not the release and falls through to the normal guard.
+    Status is git's `--name-status` letter (`A`/`M`/`D`/…). A rename (`Rxxx`)
+    yields its destination path — a release renames nothing (`release_writes`),
+    so a rename is simply not the release and falls through to the normal guard.
     """
     result = subprocess.run(
-        ["git", "diff", "--name-status", f"{base}...HEAD"],
+        ["git", "diff", "--name-status", *revisions],
         capture_output=True,
         text=True,
         cwd=repo_root,
@@ -1245,10 +2173,16 @@ def _diff_name_status(repo_root: Path, base: str) -> list[tuple[str, str]]:
     return entries
 
 
-def _file_diff_lines(repo_root: Path, base: str, path: str) -> list[str]:
+def _since(base: str) -> tuple[str]:
+    """The diff from where HEAD left `base` (`base...HEAD`), mirroring
+    `changed_files`' merge-base scoping."""
+    return (f"{base}...HEAD",)
+
+
+def _file_diff_lines(repo_root: Path, revisions: Sequence[str], path: str) -> list[str]:
     """The content (`+`/`-`) lines of one file's diff, hunk headers stripped."""
     result = subprocess.run(
-        ["git", "diff", f"{base}...HEAD", "--", path],
+        ["git", "diff", *revisions, "--", path],
         capture_output=True,
         text=True,
         cwd=repo_root,
@@ -1264,40 +2198,219 @@ def _file_diff_lines(repo_root: Path, base: str, path: str) -> list[str]:
 
 
 def _changes_only(
-    repo_root: Path, base: str, path: str, patterns: tuple[re.Pattern[str], ...]
+    repo_root: Path,
+    revisions: Sequence[str],
+    path: str,
+    patterns: tuple[re.Pattern[str], ...],
 ) -> bool:
     """True when every line one file's diff adds or removes matches one of
     `patterns`. A blank changed line is tolerated (a whitespace-only hunk edge)."""
     return all(
         not line.strip() or any(pattern.match(line) for pattern in patterns)
-        for line in _file_diff_lines(repo_root, base, path)
+        for line in _file_diff_lines(repo_root, revisions, path)
     )
 
 
 def is_release_diff(source_kit: Path, base: str) -> bool:
-    """True when the diff vs `base` is only what `pkit release apply` writes.
+    """True when the diff vs `base` — from where HEAD left it — is only what
+    `pkit release apply` writes, and the answer files it adds for the answers
+    those writes need (`release_change_problem`)."""
+    return release_change_problem(source_kit, _since(base)) is None
 
-    Every changed file must be one the release writes (`release_writes`), with a
-    status that write leaves, and — for a file the release rewrites in place —
-    only the lines it rewrites (verified line-by-line); and the diff must write
-    more than the consumed changesets it deletes.
+
+def release_change_problem(source_kit: Path, revisions: Sequence[str]) -> str | None:
+    """What makes the change `git diff <revisions>` shows more than what
+    `pkit release apply` writes and the answer files it adds for the answers
+    those writes need; None where it is only that — the recogniser `pkit
+    release check` reads a release by, and the content half of the predicate
+    a release lands by (`release_landing_problem`).
+
+    Every changed file must be one the release writes (`release_writes`, read
+    from `source_kit`'s working tree), with a status that write leaves, and —
+    for a file the release rewrites in place — only the lines it rewrites
+    (verified line-by-line), or an answer file the change adds
+    (`answer_files.is_answer_file`, status `A`); and the change must write more
+    than the consumed changesets it deletes and the answer files it adds.
 
     Any other change (a `src/` edit, a doc, a new file under a component subtree,
-    a package.yaml line beside its version and floor) makes the answer False —
-    the diff is then treated as an ordinary PR and the surface guard runs. An
-    empty diff is not a release.
+    a package.yaml line beside its version and floor, an answer file edited or
+    removed) is named — the change is then no release, and the surface guard
+    runs. An empty change is no release either.
     """
     repo_root = source_kit.parent
     writes = release_writes(source_kit)
     marked = False  # a write that shows a release, not only consumed changesets
-    for status, path in _diff_name_status(repo_root, base):
+    for status, path in _diff_name_status(repo_root, revisions):
+        if status == "A" and answer_files.is_answer_file(path):
+            continue  # the answers the release's writes need: no surface, no release
         write = next((w for w in writes if w.covers(status, path)), None)
         if write is None:
-            return False  # anything else ⇒ not the release itself
-        if write.lines and not _changes_only(repo_root, base, path, write.lines):
-            return False  # an edit rode along in a file the release rewrites
+            return f"{path}, which `pkit release apply` does not write so ({status})"
+        if write.lines and not _changes_only(repo_root, revisions, path, write.lines):
+            return f"a line of {path} that `pkit release apply` does not write"
         marked = marked or write.marks_release
-    return marked
+    if not marked:
+        return "no version or changelog `pkit release apply` writes"
+    return None
+
+
+# --- A release lands only what its step wrote, onto its plan's commit -------
+#
+# ADR-092 point 6. A release PR consumes the changesets pending at the commit of
+# the default branch its plan read, so it lands sound only onto that commit, and
+# only with what `pkit release apply` wrote there, plus the answer files its
+# writes need. The history does not say which commit the plan read, so `apply`
+# prints a trailer line naming it, which the release commit and the release
+# PR's body carry. The predicate and the trailer's reading live here, once:
+# `pkit release merge` applies them at its request, and the queue's check
+# (`pkit release check-queue`) to each release a squashing queue's merge holds.
+
+#: The key of the trailer line naming the commit a release's plan read.
+PLAN_COMMIT_KEY = "Release-plan-commit"
+
+# The trailer line whole: the key, and a commit's full 40-character id.
+_PLAN_COMMIT_LINE_RE = re.compile(rf"{PLAN_COMMIT_KEY}: ([0-9a-f]{{40}})")
+
+#: The way on from every refusal of a release that cannot land as it stands.
+RUN_THE_RELEASE_AGAIN = (
+    "Run the release again, so that it is planned from the default branch's head, and never "
+    "amend the release commit."
+)
+
+
+def plan_commit_line(commit: str) -> str:
+    """The trailer line naming `commit`, the commit a release's plan read."""
+    return f"{PLAN_COMMIT_KEY}: {commit}"
+
+
+def plan_commits_named(text: str) -> list[str]:
+    """Each commit a trailer line in `text` names, once, in order: a line that
+    is the trailer whole, anywhere in a commit message or a pull request's
+    body, wherever git would read trailers or not."""
+    named: list[str] = []
+    for line in text.splitlines():
+        match = _PLAN_COMMIT_LINE_RE.fullmatch(line)
+        if match is not None and match.group(1) not in named:
+            named.append(match.group(1))
+    return named
+
+
+def plan_commit(repo_root: Path) -> str:
+    """The commit `pkit release apply` plans from in `repo_root`: HEAD's, in
+    full. Raises `click.ClickException` where git cannot name it."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=False,
+    )
+    commit = result.stdout.strip()
+    if result.returncode != 0 or not commit:
+        raise click.ClickException(
+            "git names no commit at HEAD, so no trailer line can name the commit the release's "
+            "plan read."
+        )
+    return commit
+
+
+def release_landing_problem(
+    source_kit: Path, *, lands_on: str, plan_commit: str, head: str
+) -> str | None:
+    """Why a release whose head is commit `head`, landing onto commit
+    `lands_on`, does not land sound, or None where it does: the predicate
+    every reader applies (ADR-092 point 6). It lands sound where `lands_on` is
+    `plan_commit`, the commit its plan read, and its change from that commit
+    holds only the files and lines `pkit release apply` writes, plus answer
+    files the change adds (`release_change_problem`)."""
+    if lands_on != plan_commit:
+        return (
+            f"it would land on {lands_on[:12]}, and its plan read {plan_commit[:12]}: the "
+            "default branch has moved since the release was planned"
+        )
+    beyond = release_change_problem(source_kit, (plan_commit, head))
+    if beyond is not None:
+        return (
+            f"its change from {plan_commit[:12]}, the commit its plan read, holds more than "
+            f"`pkit release apply` writes: {beyond}"
+        )
+    return None
+
+
+@dataclass(frozen=True)
+class QueuedRelease:
+    """A release a merge queue's merge holds, as the queue's check judged it:
+    its squash commit, the commit's subject, and why it does not land sound,
+    or None where it does."""
+
+    commit: str
+    subject: str
+    problem: str | None
+
+
+def check_queue(source_kit: Path, base: str, head: str = "HEAD") -> list[QueuedRelease]:
+    """The queue's check (ADR-092 point 6): each commit from `base` to `head`,
+    on `head`'s first-parent line and oldest first, whose subject is a
+    `chore(release):` one — a squash commit a queue that squashes made of a
+    release PR — judged by the predicate (`release_landing_problem`), with its
+    parent as the commit it lands on and the trailer in its own message as the
+    plan's commit. A commit without the trailer, or naming more than one plan
+    commit, or with other than one parent, does not land sound. Reads git
+    alone: no fetch and no pull request."""
+    repo_root = source_kit.parent
+    result = subprocess.run(
+        [
+            "git",
+            "log",
+            "-z",
+            "--reverse",
+            "--first-parent",
+            "--format=%H%n%P%n%B",
+            f"{base}..{head}",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=True,
+    )
+    judged: list[QueuedRelease] = []
+    for record in result.stdout.split("\0"):
+        commit, _, rest = record.lstrip("\n").partition("\n")
+        parents, _, message = rest.partition("\n")
+        subject = message.partition("\n")[0]
+        if not commit or not subject.startswith(RELEASE_TITLE_PREFIX):
+            continue
+        judged.append(
+            QueuedRelease(
+                commit, subject, _queued_problem(source_kit, commit, parents.split(), message)
+            )
+        )
+    return judged
+
+
+def _queued_problem(source_kit: Path, commit: str, parents: list[str], message: str) -> str | None:
+    """Why release commit `commit`, with `parents` and `message`, does not
+    land sound in the queue's merge, or None where it does."""
+    named = plan_commits_named(message)
+    problem = trailer_problem(named, "its message")
+    if problem is not None:
+        return problem
+    if len(parents) != 1:
+        return f"it has {len(parents)} parents, so it lands on no one commit"
+    return release_landing_problem(
+        source_kit, lands_on=parents[0], plan_commit=named[0], head=commit
+    )
+
+
+def trailer_problem(named: Sequence[str], where: str) -> str | None:
+    """Why the commits `where` names in trailer lines (`plan_commits_named`)
+    name no one plan's commit, or None where they name exactly one."""
+    if not named:
+        return f"{where} carries no `{PLAN_COMMIT_KEY}:` line naming the commit its plan read"
+    if len(named) > 1:
+        listed = ", ".join(commit[:12] for commit in named)
+        return f"{where} names {len(named)} commits as the one its plan read: {listed}"
+    return None
 
 
 def _repo_rel(repo_root: Path, path: Path) -> str:
@@ -1319,7 +2432,12 @@ def check_changesets(source_kit: Path, base: str, *, skip: bool = False) -> Guar
     here, whatever component it names. The floor tie (`stray_floors`) is waived
     by neither: it judges only a floor this diff declares, which a release diff
     never does, and an escape hatch that could pass one would let any pull
-    request raise any component's floor.
+    request raise any component's floor. Nor is the range tie (`range_edits`),
+    which refuses an edit to an existing `requires_capabilities` entry's range
+    but the correction PRJ-002 D1 allows, for the same reason. Nor, in the
+    methodology's source repository, is the refusal of a pre-release version
+    HEAD's tree records (`pre_releases_bound_for_the_default_branch`), which
+    reads the tree, not the diff (ADR-089 point 3).
     """
     repo_root = source_kit.parent
     components = discover_components(source_kit)
@@ -1336,6 +2454,8 @@ def check_changesets(source_kit: Path, base: str, *, skip: bool = False) -> Guar
         skipped=skip,
         release_exempt=release_exempt,
         stray_floors=stray_floors(repo_root, base, pending, files, touched),
+        range_edits=range_edits(source_kit, base, files, components),
+        pre_releases=pre_releases_bound_for_the_default_branch(source_kit),
     )
 
 
@@ -1364,8 +2484,9 @@ def stray_floors(
     files: Sequence[str],
     touched: Sequence[str],
 ) -> list[Changeset]:
-    """The changesets whose `requires_backbone` floor the diff vs `base` declares
-    for a component it neither touches nor moves (PRJ-002 D4).
+    """The changesets whose floor — on the backbone, `requires_backbone`, or on
+    another capability, `requires_capabilities` — the diff vs `base` declares for
+    a component it neither touches nor moves (PRJ-002 D4).
 
     A floor says the component no longer works on an older backbone, a claim a
     change to the component makes true — or, for a need found after the
@@ -1375,16 +2496,16 @@ def stray_floors(
     component's version (`patch` or above); one on a `none` changeset for a
     component the diff leaves alone has neither behind it.
 
-    The diff declares a floor when it adds or edits a changeset and the floor
-    it carries differs from the one the file held at the merge base — added, or
-    its value or component changed. A pending changeset an earlier pull request
+    The diff declares a floor when it adds or edits a changeset and the floors
+    it carries differ from those the file held at the merge base — added, or
+    a value or the component changed. A pending changeset an earlier pull request
     merged, or one this diff edits elsewhere (its note, say), declares nothing
     here.
     """
     candidates = [
         cs
         for cs in diff_changesets(repo_root, pending, files)
-        if cs.requires_backbone is not None and cs.segment == "none" and cs.component not in touched
+        if cs.declares_range and cs.segment == "none" and cs.component not in touched
     ]
     if not candidates:
         return []
@@ -1393,7 +2514,7 @@ def stray_floors(
         cs
         for cs in candidates
         if _declaration_at(repo_root, merge_base, _repo_rel(repo_root, cs.path))
-        != (cs.component, cs.requires_backbone)
+        != (cs.component, cs.requires_backbone, cs.requires_capabilities, cs.runs_on_capabilities)
     ]
 
 
@@ -1409,9 +2530,23 @@ def _merge_base(repo_root: Path, base: str) -> str:
     return result.stdout.strip()
 
 
-def _declaration_at(repo_root: Path, rev: str, path: str) -> tuple[str, str | None] | None:
-    """The component and floor field of the changeset at `path` in `rev`; None
-    when `rev` has no such file or holds no changeset there."""
+def _declaration_at(
+    repo_root: Path, rev: str, path: str
+) -> tuple[str, str | None, tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]] | None:
+    """The component, floor fields and bound field of the changeset at `path` in
+    `rev`; None when `rev` has no such file or holds no changeset there."""
+    text = _text_at(repo_root, rev, path)
+    if text is None:
+        return None
+    try:
+        cs = parse_changeset_text(text, repo_root / path)
+    except click.ClickException:
+        return None
+    return cs.component, cs.requires_backbone, cs.requires_capabilities, cs.runs_on_capabilities
+
+
+def _text_at(repo_root: Path, rev: str, path: str) -> str | None:
+    """The file at `path` in `rev`; None when `rev` has no such file."""
     result = subprocess.run(
         ["git", "show", f"{rev}:{path}"],
         capture_output=True,
@@ -1419,13 +2554,422 @@ def _declaration_at(repo_root: Path, rev: str, path: str) -> tuple[str, str | No
         cwd=repo_root,
         check=False,
     )
-    if result.returncode != 0:
+    return result.stdout if result.returncode == 0 else None
+
+
+# --- The default branch holds release versions alone (ADR-089 point 3) --------
+#
+# A release candidate's versions live only in its tag: its cut commits them on
+# no branch (ADR-089 point 1). A commit that records one could still reach a
+# branch, by hand or by a mistaken run. So `pkit release check`, which CI runs
+# on every pull request, refuses a tree that records a pre-release version, and
+# `pkit release merge` refuses a release PR whose head records one. Neither
+# refuses a candidate's own commit, the one its tag names. Both refuse only in
+# the methodology's source repository, the one the marker test finds (ADR-059
+# point 3): candidates are cut only there (ADR-089 point 2), and anywhere else an
+# adopter's own component, or a default branch a tester moved to a candidate,
+# may record one.
+
+
+@dataclass(frozen=True)
+class RecordedPreRelease:
+    """A pre-release version a tree records: the backbone's, or a component's."""
+
+    component: str
+    path: str  # repo-root-relative, git's path form: the file that records it
+    version: str
+
+    @property
+    def named(self) -> str:
+        """The version as a refusal names it: the file, the component and the version."""
+        return f"{self.path}: {self.component} at {self.version}"
+
+
+def recorded_pre_releases(source_kit: Path, rev: str) -> list[RecordedPreRelease]:
+    """Each pre-release version the tree at `rev` records: the backbone's in its
+    `VERSION`, and each component's in its `package.yaml`, found as
+    `discover_components` finds them, in its order. A pre-release is PEP 440's, so a
+    development release is one too. A version that does not parse is none here,
+    and validation's to refuse."""
+    with _kit_at(source_kit, rev, ("package.yaml",)) as copy:
+        return [
+            RecordedPreRelease(
+                component.name,
+                component.version_path.relative_to(copy.parent).as_posix(),
+                component.version,
+            )
+            for component in discover_components(copy)
+            if _is_pre_release(component.version)
+        ]
+
+
+def _is_pre_release(version: str) -> bool:
+    try:
+        return Version(version).is_prerelease
+    except InvalidVersion:
+        return False
+
+
+def pre_releases_bound_for_the_default_branch(source_kit: Path) -> list[RecordedPreRelease]:
+    """The pre-release versions `pkit release check` refuses: each one HEAD's tree
+    records, in the methodology's source repository, unless HEAD is a release
+    candidate's own commit (`_is_a_candidates_own_commit`). Empty anywhere else."""
+    repo_root = source_kit.parent
+    if not is_source_checkout(repo_root):
+        return []
+    recorded = recorded_pre_releases(source_kit, "HEAD")
+    if recorded and _is_a_candidates_own_commit(repo_root, "HEAD", recorded):
+        return []
+    return recorded
+
+
+def _is_a_candidates_own_commit(
+    repo_root: Path, rev: str, recorded: Sequence[RecordedPreRelease]
+) -> bool:
+    """Whether `rev` is the commit a release candidate's tag names: where the
+    backbone records a candidate's version, `X.Y.ZrcN`, the clone's tag
+    `vX.Y.ZrcN` names `rev`'s commit."""
+    backbone = next((each.version for each in recorded if each.component == BACKBONE), None)
+    if backbone is None or not versioning.is_candidate_version(backbone):
+        return False
+    tagged = _commit_named(repo_root, f"refs/tags/v{backbone}")
+    return tagged is not None and tagged == _commit_named(repo_root, rev)
+
+
+def _commit_named(repo_root: Path, name: str) -> str | None:
+    """The commit `name` resolves to in `repo_root`, or None where it names none."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=False,
+    )
+    commit = result.stdout.strip()
+    return commit if result.returncode == 0 and commit else None
+
+
+def release_pr_pre_releases(pr: ReleasePrState, repo_root: Path) -> list[RecordedPreRelease]:
+    """The pre-release versions release PR `pr`'s head records, which `pkit release
+    merge` refuses, in the methodology's source repository. Empty anywhere else.
+    Fetches the head where the clone does not hold it; raises
+    `click.ClickException` where it still does not."""
+    if not is_source_checkout(repo_root):
+        return []
+    _fetch_unless_held(repo_root, (pr.head_oid,), base=pr.base_ref, number=pr.number)
+    return recorded_pre_releases(repo_root / ".pkit", pr.head_oid)
+
+
+# --- A range a branch edits (PRJ-002 D1) ---------------------------------------
+#
+# Once a `requires_capabilities` entry exists, its floor and upper bound move at
+# the release, on a changeset's declaration (PRJ-002 D1, D4). The one edit a
+# branch makes to the range is the correction D1 allows: an entry whose range
+# excludes the version the tree carries for the capability it names is corrected
+# to admit it. The guard reads every edit the diff makes to an existing entry's
+# range and refuses all but that correction and the release's own writes. No
+# escape hatch waives it, as none waives the floor tie.
+
+# A range a correction writes, as YAML reads an entry's `version:`: `>=X.Y.Z,<A.B.C`
+# or `>=X.Y.Z`, the shapes the release raises and widens.
+_BOUNDED_RANGE_RE = re.compile(r">=\d+\.\d+\.\d+(?:,<\d+\.\d+\.\d+)?")
+
+# How a range moves once its entry exists, which a refused edit ends with.
+_DECLARE_RANGE = (
+    "Its floor and upper bound move at the release, on a changeset's declaration (PRJ-002 D1, D4)."
+)
+
+
+@dataclass(frozen=True)
+class RangeEdit:
+    """One edit a diff makes to the range of an existing `requires_capabilities`
+    entry: the component whose entry it is, the capability the entry names, and
+    the range at the merge base and at HEAD, as the message shows them."""
+
+    dependent: str
+    capability: str
+    before: str
+    after: str
+    # Why the guard refuses it; None for the correction PRJ-002 D1 allows, or a
+    # write of the release the diff is.
+    problem: str | None = None
+    corrects: bool = False  # the correction PRJ-002 D1 allows
+
+
+def range_edits(
+    source_kit: Path, base: str, files: Sequence[str], components: Sequence[Component]
+) -> list[RangeEdit]:
+    """Each edit the diff vs `base` makes to the range of a `requires_capabilities`
+    entry the merge base already holds, with why the guard refuses it.
+
+    `files` is the diff's changed paths and `components` the tree's. Each changed
+    package file of a component is read at the merge base, where git reports a
+    renamed one under its old path, and at HEAD. A capability's ranges are
+    compared as version ranges (`_range_key`), so a re-quoting or a respelling of
+    the same range is no edit. A capability the diff adds or removes is no edit
+    either: D1 lets the branch that adds a dependency write its entry. Nor is
+    dropping or reordering a capability's entries, which narrows nothing: a
+    capability listed twice is listed once by dropping one.
+
+    An edit passes in two cases. It is the correction PRJ-002 D1 allows
+    (`_correction_problem`). Or the diff is a release (`is_release_diff`) and
+    consumes a changeset of the dependent that declares the capability's floor or
+    upper bound: the release writes the range on that declaration (D4). Without
+    that tie, a diff that only rewrites a range line would read as a release."""
+    repo_root = source_kit.parent
+    changed = set(files)
+    found: list[tuple[str, str, list[object], list[object]]] = []
+    renamed: dict[str, str] | None = None
+    merge_base = ""
+    for component in components:
+        if component.name == BACKBONE:
+            continue
+        path = _repo_rel(repo_root, component.version_path)
+        if path not in changed:
+            continue
+        if renamed is None:
+            renamed = _renamed_from(repo_root, base)
+            merge_base = _merge_base(repo_root, base)
+        before_text = _text_at(repo_root, merge_base, renamed.get(path, path))
+        after_text = _text_at(repo_root, "HEAD", path)
+        if before_text is None or after_text is None:
+            continue  # a package file the base does not hold: every entry is added
+        before, after = _ranges_by_name(before_text), _ranges_by_name(after_text)
+        found.extend(
+            (component.name, name, before[name], after[name])
+            for name in sorted(before.keys() & after.keys())
+            if not Counter(map(_range_key, after[name])) <= Counter(map(_range_key, before[name]))
+        )
+    if not found:
+        return []
+    carried = _carried_at(source_kit, merge_base)
+    consumed = (
+        _consumed_declarations(repo_root, base, merge_base)
+        if is_release_diff(source_kit, base)
+        else frozenset[tuple[str, str]]()
+    )
+    edits: list[RangeEdit] = []
+    for dependent, name, before, after in found:
+        problem = _correction_problem(dependent, name, before, after, carried.get(name))
+        written = problem is not None and (dependent, name) in consumed
+        edits.append(
+            RangeEdit(
+                dependent=dependent,
+                capability=name,
+                before=_shown(before),
+                after=_shown(after),
+                problem=None if written else problem,
+                corrects=problem is None,
+            )
+        )
+    return edits
+
+
+def _ranges_by_name(package_text: str) -> dict[str, list[object]]:
+    """The `version:` of each entry of a package file's `requires_capabilities`, by
+    the name it gives, as YAML reads them; a name listed twice keeps both."""
+    ranges: dict[str, list[object]] = {}
+    for entry in _dependency_entries(package_text):
+        name = entry.get("name")
+        if isinstance(name, str):
+            ranges.setdefault(name, []).append(entry.get("version"))
+    return ranges
+
+
+def _shown(ranges: Sequence[object]) -> str:
+    """An entry's range, or a twice-listed name's ranges, as a message shows them."""
+    return " and ".join("no range" if value is None else repr(value) for value in ranges)
+
+
+def _range_key(value: object) -> object:
+    """What a range is compared by: the version range it reads as, so a respelling
+    of the same range is the same key; the value as written when it reads as none."""
+    if isinstance(value, str):
+        try:
+            return SpecifierSet(value)
+        except InvalidSpecifier:
+            pass
+    return ("unread", repr(value))
+
+
+def _bounds(value: object) -> tuple[Version, Version | None] | None:
+    """The `>=` floor and the `<` upper bound, if any, of a range made of one `>=`
+    and at most one `<`, however spelled; None for any other value."""
+    if not isinstance(value, str):
         return None
     try:
-        cs = parse_changeset_text(result.stdout, repo_root / path)
-    except click.ClickException:
+        specifiers = list(SpecifierSet(value))
+    except InvalidSpecifier:
         return None
-    return cs.component, cs.requires_backbone
+    floors = [s.version for s in specifiers if s.operator == ">="]
+    uppers = [s.version for s in specifiers if s.operator == "<"]
+    if len(floors) != 1 or len(uppers) > 1 or len(specifiers) != len(floors) + len(uppers):
+        return None
+    try:
+        return Version(floors[0]), Version(uppers[0]) if uppers else None
+    except InvalidVersion:
+        return None
+
+
+def _correction_problem(
+    dependent: str,
+    capability: str,
+    before: Sequence[object],
+    after: Sequence[object],
+    carried: str | None,
+) -> str | None:
+    """Why an edit of `dependent`'s range on `capability` is not the correction
+    PRJ-002 D1 allows; None when it is.
+
+    The correction writes one entry for the capability, its range `>=X.Y.Z,<A.B.C`
+    or `>=X.Y.Z`. It corrects an entry of the merge base whose range excludes
+    `carried`, the version the merge base carries for the capability, and is made
+    of one `>=` floor and at most one `<` upper bound. Only the bound that
+    excludes `carried` moves, and only as far as it needs. A floor above it falls
+    to it. An upper bound at or below it rises above it, to its next major at
+    most, as the release widens a bound (`versioning.next_major`). The other bound
+    stays as it was. A bound past the next major would claim a major the tree does
+    not carry, and a floor below `carried` would claim versions nothing in the
+    tree vouches for. Where the merge base lists the capability more than once,
+    the correction may correct any one of its entries and drop the others."""
+    moved = f"{dependent}: its range on {capability} moves from {_shown(before)} to {_shown(after)}"
+    if len(after) != 1:
+        return f"{moved}, and {dependent} lists {capability} more than once: list it once."
+    if carried is None or not versioning.is_release_version(carried):
+        return (
+            f"{moved}. The tree carries no release of {capability} the range could be "
+            f"corrected to admit. {_DECLARE_RANGE}"
+        )
+    problems = [
+        _one_correction_problem(moved, capability, old, after[0], carried) for old in before
+    ]
+    if None in problems:
+        return None
+    return next(problem for problem in problems if problem is not None)
+
+
+def _one_correction_problem(
+    moved: str, capability: str, old: object, new: object, carried: str
+) -> str | None:
+    """Why `new` is not the correction of one range `old` of the merge base, for a
+    capability the merge base carries at `carried`; None when it is
+    (`_correction_problem`)."""
+    from project_kit.connections import range_admits
+
+    old_bounds = _bounds(old)
+    if old_bounds is None:
+        return (
+            f"{moved}. A correction moves a bound of a range made of one `>=` floor and at "
+            f"most one `<` upper bound, and {_shown([old])} is not one. {_DECLARE_RANGE}"
+        )
+    if range_admits(old, carried) is not False:
+        return (
+            f"{moved}. A branch corrects only a range that excludes the version the tree "
+            f"carries, and {_shown([old])} admits {capability} {carried}. {_DECLARE_RANGE}"
+        )
+    written = isinstance(new, str) and _BOUNDED_RANGE_RE.fullmatch(new) is not None
+    new_bounds = _bounds(new) if written else None
+    if new_bounds is None:
+        return f'{moved}. A correction writes a range ">=X.Y.Z,<A.B.C" or ">=X.Y.Z".'
+    version = Version(carried)
+    (old_floor, old_upper), (new_floor, new_upper) = old_bounds, new_bounds
+    if old_floor > version:
+        if new_floor == version and new_upper == old_upper:
+            return None
+        return (
+            f"{moved}. {_shown([old])} excludes {capability} {carried}, the version the "
+            f"tree carries, by its floor: a branch may lower the floor to {carried} and "
+            "change nothing else (PRJ-002 D1)."
+        )
+    ceiling = versioning.next_major(carried)
+    if new_floor == old_floor and new_upper is not None and version < new_upper <= Version(ceiling):
+        return None
+    return (
+        f"{moved}. {_shown([old])} excludes {capability} {carried}, the version the tree "
+        f"carries, by its upper bound: a branch may raise that bound above {carried}, to "
+        f"<{ceiling} at most, and change nothing else (PRJ-002 D1)."
+    )
+
+
+def _renamed_from(repo_root: Path, base: str) -> dict[str, str]:
+    """The path each file the diff vs `base` renames had at the merge base, by its
+    path at HEAD."""
+    result = subprocess.run(
+        ["git", "diff", "--name-status", "-M", f"{base}...HEAD"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=True,
+    )
+    renamed: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].startswith("R"):
+            renamed[parts[2]] = parts[1]
+    return renamed
+
+
+def _carried_at(source_kit: Path, rev: str) -> dict[str, str]:
+    """The version the tree at `rev` carries for each component but the backbone,
+    read as `capability_versions` reads the working tree's: the backbone's version
+    and every package and manifest file under the kit, as `rev` holds them."""
+    with _kit_at(source_kit, rev, ("package.yaml", "manifest.yaml")) as copy:
+        components = {c.name: c for c in discover_components(copy)}
+        return dict(capability_versions(copy, components, {}).carries)
+
+
+@contextmanager
+def _kit_at(source_kit: Path, rev: str, names: tuple[str, ...]) -> Generator[Path]:
+    """The kit as the tree at `rev` holds it, for as long as the context lasts:
+    its backbone's `VERSION` and each file under it named one of `names`,
+    written from `rev` into a temporary folder, whose copy of the kit this
+    yields at the kit's own path from the folder. Nothing is checked out."""
+    import tempfile
+
+    repo_root = source_kit.parent
+    kit = _repo_rel(repo_root, source_kit)
+    listed = subprocess.run(
+        ["git", "ls-tree", "-r", "-z", "--name-only", rev, "--", kit],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=True,
+    ).stdout.split("\0")
+    wanted = [path for path in listed if path == f"{kit}/VERSION" or Path(path).name in names]
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for path in wanted:
+            text = _text_at(repo_root, rev, path)
+            if text is None:
+                continue
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        yield root / kit
+
+
+def _consumed_declarations(
+    repo_root: Path, base: str, merge_base: str
+) -> frozenset[tuple[str, str]]:
+    """(dependent, capability) for each floor or upper bound on a capability that a
+    changeset the diff vs `base` deletes declared at the merge base."""
+    unreleased = _repo_rel(repo_root, unreleased_dir(repo_root)) + "/"
+    declared: set[tuple[str, str]] = set()
+    for status, path in _diff_name_status(repo_root, _since(base)):
+        if status != "D" or not path.startswith(unreleased):
+            continue
+        text = _text_at(repo_root, merge_base, path)
+        if text is None:
+            continue
+        try:
+            cs = parse_changeset_text(text, repo_root / path)
+        except click.ClickException:
+            continue
+        declared.update(
+            (cs.component, name)
+            for name, _value in (*cs.requires_capabilities, *cs.runs_on_capabilities)
+        )
+    return frozenset(declared)
 
 
 # --- The changeset + changelog format lint (the OBJECTIVE subset) ---------
@@ -1452,12 +2996,18 @@ _BARE_REF_RE = re.compile(r"(?:#\d+|ADR-\d+|DEC-\d+|COR-\d+|https?://\S+)", re.I
 # date-only section (a component-only release with no backbone key). The `—`
 # em-dash is what the generator writes; a plain `-` and the canonical KaC
 # `[version]` brackets are also accepted so a hand-edit in either idiom passes.
-# Group 1 is the version, a backbone release the tree records
-# (`recorded_backbone_releases`).
+# Group 1 is the version: a backbone release the tree records
+# (`recorded_backbone_releases`), or the candidate a candidate's tree records
+# (`X.Y.ZrcN`, ADR-089 point 9), which `publish-notes` reads as the lint does.
 _CHANGELOG_VERSION_HEADING_RE = re.compile(
-    r"^## \[?(\d+\.\d+\.\d+)\]?(?: [—-] \d{4}-\d{2}-\d{2})?$"
+    r"^## \[?(\d+\.\d+\.\d+(?:rc\d+)?)\]?(?: [—-] \d{4}-\d{2}-\d{2})?$"
 )
 _CHANGELOG_DATE_HEADING_RE = re.compile(r"^## \d{4}-\d{2}-\d{2}$")
+# The tag that opens a component's changelog entry, `- **<component> X.Y.Z** —`
+# (`render_changelog_entry`): group 1 the component, group 2 the version it
+# released (`recorded_capability_releases`), or its candidate version, `X.Y.ZrcN`,
+# in a candidate's tree.
+_CHANGELOG_COMPONENT_TAG_RE = re.compile(r"^- \*\*([^*\s]+) (\d+\.\d+\.\d+(?:rc\d+)?)\*\* ")
 
 
 @dataclass(frozen=True)
@@ -1474,9 +3024,10 @@ class LintResult:
 
     violations: list[FormatViolation]  # the format subset the escape hatch covers
     skipped: bool  # the escape hatch was active
-    # A floor field the release refuses (`lint_floor`), which the escape hatch
-    # does not cover: it is for prose rules that mis-fire, and an invalid floor
-    # field blocks every later release on `main` until it is fixed.
+    # A floor or bound field the release refuses (`lint_floor`,
+    # `lint_capability_floor`, `lint_capability_bound`), which the escape hatch
+    # does not cover: it is for prose rules that mis-fire, and an invalid field
+    # blocks every later release on `main` until it is fixed.
     floor_violations: list[FormatViolation] = field(default_factory=lambda: [])
 
     @property
@@ -1554,6 +3105,35 @@ def lint_floor(
     ]
 
 
+def lint_capability_floor(
+    cs: Changeset,
+    components: Mapping[str, Component],
+    versions: CapabilityVersions,
+    recorded: Mapping[str, Collection[str]],
+) -> list[FormatViolation]:
+    """The `requires_capabilities` field of one changeset: what `compute_release`
+    would refuse (`capability_floor_problems`), reported where the changeset is
+    written."""
+    where = f"changeset {cs.path.name}"
+    return [
+        FormatViolation(where, problem)
+        for problem in capability_floor_problems(cs, components, versions, recorded)
+    ]
+
+
+def lint_capability_bound(
+    cs: Changeset, components: Mapping[str, Component], versions: CapabilityVersions
+) -> list[FormatViolation]:
+    """The `runs_on_capabilities` field of one changeset: what `compute_release`
+    would refuse (`capability_bound_problems`), reported where the changeset is
+    written."""
+    where = f"changeset {cs.path.name}"
+    return [
+        FormatViolation(where, problem)
+        for problem in capability_bound_problems(cs, components, versions)
+    ]
+
+
 def lint_changelog(text: str) -> list[FormatViolation]:
     """Objective structural checks for `CHANGELOG.md`.
 
@@ -1602,7 +3182,16 @@ def lint_release_format(source_kit: Path, *, skip: bool = False) -> LintResult:
     `source_kit`, the backbone the release would ship and the backbone releases
     the tree records (`lint_floor`), which are read only when a changeset
     carries one. A `.pkit/VERSION` that holds no version bounds no floor: it is
-    reported once, as a floor violation, instead of each floor.
+    reported once, as a floor violation, instead of each floor. A
+    `requires_capabilities` field is checked against the version the release
+    would write for each component and the version the tree carries, and the
+    releases its changelog records (`lint_capability_floor`), and a
+    `runs_on_capabilities` field against the versions the release would write
+    (`lint_capability_bound`), read only when a changeset carries one. A range
+    that excludes a dependency's version is not the lint's: PRJ-002 D4 holds the
+    release on it until each dependent declares it runs on that version. The lint
+    refuses that declaration until the dependency's change is pending, so
+    refusing the range too would let the two land only in one pull request.
     """
     repo_root = source_kit.parent
     changesets = load_changesets(repo_root)
@@ -1619,6 +3208,20 @@ def lint_release_format(source_kit: Path, *, skip: bool = False) -> LintResult:
             released = recorded_backbone_releases(repo_root, components)
             for cs in changesets:
                 floor_violations.extend(lint_floor(cs, components, shipped, released))
+    if any(cs.requires_capabilities or cs.runs_on_capabilities for cs in changesets):
+        components = {c.name: c for c in discover_components(source_kit)}
+        grouped: dict[str, list[Changeset]] = {}
+        for cs in changesets:
+            grouped.setdefault(cs.component, []).append(cs)
+        versions = capability_versions(source_kit, components, grouped)
+        recorded = (
+            recorded_capability_releases(repo_root)
+            if any(cs.requires_capabilities for cs in changesets)
+            else {}
+        )
+        for cs in changesets:
+            floor_violations.extend(lint_capability_floor(cs, components, versions, recorded))
+            floor_violations.extend(lint_capability_bound(cs, components, versions))
 
     violations: list[FormatViolation] = []
     for cs in changesets:
@@ -1671,6 +3274,7 @@ class ReleasePrState:
     mergeable: str  # MERGEABLE / CONFLICTING / UNKNOWN (normalised upper-case)
     checks_passing: bool
     failing_checks: tuple[str, ...]  # names (+ outcome) of non-passing checks
+    body: str = ""  # the PR's description, whose trailer line names its plan's commit
 
 
 @dataclass(frozen=True)
@@ -1766,6 +3370,7 @@ def parse_release_pr(raw: Mapping[str, Any]) -> ReleasePrState:
         mergeable=str(raw.get("mergeable", "")).upper(),
         checks_passing=passing,
         failing_checks=failing,
+        body=str(raw.get("body") or ""),
     )
 
 
@@ -1891,7 +3496,11 @@ def merge_release_pr(
     through a queue the PR is enqueued, pinned to the checked head, and the
     run waits for the queue's merge — `wait_seconds` None as long as the
     queue estimates, 0 not at all — saying through `say` where the PR stands;
-    without one it squash-merges directly, pinned the same way. A dry run
+    without one it squash-merges directly, pinned the same way. Before the
+    landing, in a dry run too, it refuses a release that would not land sound
+    (`release_pr_problem`), and in the methodology's source repository a
+    release PR whose head records a pre-release version
+    (`release_pr_pre_releases`, ADR-089 point 3). A dry run
     reports from the plan and lands nothing. Does **not** tag: the flow's
     post-merge tag step cuts the backbone tag on the resulting push to `main`
     (VERSION-driven).
@@ -1967,6 +3576,21 @@ def merge_release_pr(
         raise click.ClickException(decision.message)
     if ended != pull_request_landing.END_PLANNED:
         return landing.reported(plan)
+    unsound = release_pr_problem(pr, repo_root)
+    if unsound is not None:
+        raise click.ClickException(
+            f"release PR #{number} would not land what its release step wrote onto the commit its "
+            f"plan read: {unsound}. {RUN_THE_RELEASE_AGAIN} Nothing was merged."
+        )
+    recorded = release_pr_pre_releases(pr, repo_root)
+    if recorded:
+        named = "\n".join(f"  {each.named}" for each in recorded)
+        raise click.ClickException(
+            f"release PR #{number} records a pre-release version, and the default branch holds "
+            f"release versions alone (ADR-089 point 3):\n{named}\n{RUN_THE_RELEASE_AGAIN} Where "
+            "the default branch records a pre-release version itself, give it back its release "
+            "version first. Nothing was merged."
+        )
     if dry_run:
         if would == pull_request_landing.ENQUEUE_REQUEST:
             return ReleaseMergeReport(
@@ -2012,6 +3636,7 @@ class _ReleaseLanding:
             seconds=wait_seconds,
             allow_dropped_head=force,
             queued_bad_shape=pull_request_landing.SHAPE_WARN,
+            first_in_queue=True,
         )
         self.say = say
         self.base = pr.base_ref or "the base branch"
@@ -2338,16 +3963,165 @@ def _head_moved(pr: ReleasePrState, end: _End, rerun: str) -> ReleaseNotMerged:
     )
 
 
+#: How long one `git` call that reaches the remote may run in `pkit release
+#: merge`, past which it is ended and the run merges nothing.
+GIT_REMOTE_SECONDS = 60.0
+
+
+def release_pr_problem(pr: ReleasePrState, repo_root: Path) -> str | None:
+    """Why release PR `pr` would not land sound at its request, or None where
+    it would (ADR-092 point 6): read just before the request, on every base,
+    from the head of the PR's base branch — the default branch — read from the
+    remote, and the PR's head, the one its gates checked.
+
+    The release commit is the one commit past the base's head, on the PR's
+    head, whose message carries the trailer line (`plan_commits_named`); the
+    PR's body names the same commit, and only it; and the predicate holds
+    (`release_landing_problem`) with the base's head as the commit it lands
+    on. Fetches the two commits where the clone does not hold them; raises
+    `click.ClickException` where the remote cannot be read."""
+    base = pr.base_ref
+    if not base:
+        return f"`gh pr view {pr.number}` names no base branch for it"
+    lands_on = _remote_head(repo_root, base)
+    _fetch_unless_held(repo_root, (lands_on, pr.head_oid), base=base, number=pr.number)
+    carriers = [
+        (commit, named)
+        for commit, message in _messages_between(repo_root, lands_on, pr.head_oid)
+        if (named := plan_commits_named(message))
+    ]
+    if not carriers:
+        return (
+            f"no commit of {pr.head_ref} past the head of {base} carries a "
+            f"`{PLAN_COMMIT_KEY}:` line naming the commit its plan read"
+        )
+    if len(carriers) > 1:
+        listed = ", ".join(commit[:12] for commit, _ in carriers)
+        return (
+            f"{len(carriers)} commits of {pr.head_ref} carry the trailer line ({listed}), not one"
+        )
+    release_commit, named = carriers[0]
+    problem = trailer_problem(named, f"its release commit {release_commit[:12]}")
+    if problem is not None:
+        return problem
+    in_body = plan_commits_named(pr.body)
+    if not in_body:
+        return (
+            f"its body carries no `{PLAN_COMMIT_KEY}:` line naming the commit its plan read, "
+            "which the squash commit's message takes from the body"
+        )
+    if in_body != named:
+        listed = ", ".join(commit[:12] for commit in in_body)
+        return (
+            f"its body names {listed} as the commit its plan read, and its release commit "
+            f"{release_commit[:12]} names {named[0][:12]}"
+        )
+    return release_landing_problem(
+        repo_root / ".pkit", lands_on=lands_on, plan_commit=named[0], head=pr.head_oid
+    )
+
+
+def _remote_head(repo_root: Path, branch: str) -> str:
+    """The commit `branch` is at on the remote, read now (`git ls-remote`);
+    raises `click.ClickException` where it cannot be read."""
+    ref = f"refs/heads/{branch}"
+    answer = _git_remote(repo_root, ["ls-remote", "--exit-code", default_branch.REMOTE, ref])
+    for line in answer.splitlines():
+        commit, _, name = line.partition("\t")
+        if name == ref and pull_request_landing.full_object_id(commit):
+            return commit.lower()
+    raise click.ClickException(
+        f"`git ls-remote {default_branch.REMOTE} {ref}` names no commit for {branch}. Nothing "
+        "was merged."
+    )
+
+
+def _fetch_unless_held(repo_root: Path, commits: Sequence[str], *, base: str, number: int) -> None:
+    """`commits` held in the clone, fetched with `base` and PR `number`'s head
+    where any is not; raises `click.ClickException` where one still is not."""
+    if all(_holds(repo_root, commit) for commit in commits):
+        return
+    _git_remote(
+        repo_root,
+        [
+            "fetch",
+            "--no-tags",
+            "--quiet",
+            default_branch.REMOTE,
+            f"refs/heads/{base}",
+            f"refs/pull/{number}/head",
+        ],
+    )
+    missing = [commit[:12] for commit in commits if not _holds(repo_root, commit)]
+    if missing:
+        raise click.ClickException(
+            f"the clone does not hold {', '.join(missing)} after a fetch of {base} and PR "
+            f"#{number}'s head from {default_branch.REMOTE}, so the release cannot be read. "
+            "Nothing was merged."
+        )
+
+
+def _holds(repo_root: Path, commit: str) -> bool:
+    result = subprocess.run(
+        ["git", "cat-file", "-e", f"{commit}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def _git_remote(repo_root: Path, args: list[str]) -> str:
+    """`git <args>`, which reaches the remote, bounded by
+    :data:`GIT_REMOTE_SECONDS`: its output, or `click.ClickException` where it
+    fails, cannot start or is ended at its bound."""
+    said = f"`git {' '.join(args)}`"
+    try:
+        result = command_runner.run_bounded(
+            ["git", *args], cwd=repo_root, seconds=GIT_REMOTE_SECONDS
+        )
+    except OSError as exc:
+        raise click.ClickException(f"{said} could not be run ({exc}). Nothing was merged.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise click.ClickException(
+            f"{said} did not answer within {exc.timeout:g} s, and was ended. Nothing was merged."
+        ) from None
+    if result.returncode != 0:
+        why = result.stderr.strip() or f"exit {result.returncode}"
+        raise click.ClickException(f"{said} failed: {why}. Nothing was merged.")
+    return result.stdout
+
+
+def _messages_between(repo_root: Path, base: str, head: str) -> list[tuple[str, str]]:
+    """(commit, message) for each commit `head` holds that `base` does not."""
+    result = subprocess.run(
+        ["git", "log", "-z", "--format=%H%n%B", f"{base}..{head}"],
+        capture_output=True,
+        text=True,
+        cwd=repo_root,
+        check=True,
+    )
+    pairs: list[tuple[str, str]] = []
+    for record in result.stdout.split("\0"):
+        commit, _, message = record.lstrip("\n").partition("\n")
+        if commit:
+            pairs.append((commit, message))
+    return pairs
+
+
 def release_pr_refusal(pr: ReleasePrState) -> ReleaseMergeDecision | None:
     """The refusal of a PR that is not a release PR — a `release/*` head under
-    a `chore(release):` title — else None. A non-release PR is pointed at the
-    issue-PR gate."""
+    a `chore(release):` title — else None. A PR on another head branch is
+    pointed at the backbone's own landing, `pkit pull-request land`, never at
+    a capability's command, which a project may not have installed (COR-014)."""
     if not pr.head_ref.startswith(RELEASE_BRANCH_PREFIX):
         return ReleaseMergeDecision(
             "refuse",
             f"PR #{pr.number} head branch {pr.head_ref!r} is not a release branch "
             f"({RELEASE_BRANCH_PREFIX}*). `pkit release merge` only merges release PRs; "
-            f"use `pkit project-management merge-pr {pr.number}` for an issue PR.",
+            f"land any other PR with `pkit pull-request land {pr.number} --head <sha> "
+            "--subject <title>`.",
         )
     if not pr.title.startswith(RELEASE_TITLE_PREFIX):
         return ReleaseMergeDecision(
@@ -2384,6 +4158,16 @@ def _landing_refusal(pr: ReleasePrState, end: _End) -> str:
             "the gates, so the landing sent nothing: no merge and no enqueue goes out that no "
             f"gate of this run saw. Run `pkit release merge {pr.number}` again: it plans afresh, "
             "and runs its gates before it merges or enqueues anything."
+        )
+    if kind == pull_request_landing.QUEUED_AHEAD:
+        queued: list[object] = list(reading.get("ahead") or [])
+        ahead = ", ".join(f"#{number}" for number in queued)
+        return (
+            f"the merge queue for {base} holds {ahead or 'another pull request'} ahead of release "
+            f"PR #{pr.number}, which would land first, so the release would land on another "
+            "commit than its plan read. Nothing was enqueued. Once the queue ahead of it is "
+            f"empty, run `pkit release merge {pr.number}` again; where any of them merged, "
+            f"{_lower_first(RUN_THE_RELEASE_AGAIN)}"
         )
     if kind in (pull_request_landing.QUEUE_NOT_SQUASH, pull_request_landing.SQUASH_DEFAULTS):
         problem, remedy = _squash_commit_problem(end, base)
@@ -2553,7 +4337,7 @@ def _gh_pr_view(pr_number: int, repo_root: Path) -> dict[str, Any]:
     object ends the run too, having asked nothing."""
     fields = (
         "number,title,state,headRefName,headRefOid,baseRefName,isCrossRepository,"
-        "mergeable,url,statusCheckRollup"
+        "mergeable,url,statusCheckRollup,body"
     )
     try:
         result = command_runner.run_bounded(
@@ -2591,8 +4375,9 @@ def _gh_pr_view(pr_number: int, repo_root: Path) -> dict[str, Any]:
 # that capability's `scripts/_lib/pr_merge.py` (cleanup_local): the
 # capability's scripts run as standalone `uv run --script`s that do not import
 # `project_kit`, and the local branch is not on the hosting service. Keep the
-# two in step: a fix to either (the fork-PR guard, the merged-head guard on the
-# local delete) belongs in both.
+# two in step: a fix to either (the rule of which clone is moved, the fork-PR
+# guard, the merged-head guard on the local delete) belongs in both.
+# `tests/test_local_clean_up_parity.py` holds them to one table of cases.
 
 
 def _warn(message: str) -> None:
@@ -2617,12 +4402,24 @@ def _git_cleanup_local(
     except the branch returned to is the PR's own base (`baseRefName`) — the
     backbone reads no capability config.
 
-    When the checkout cannot happen (detached HEAD, the base branch checked out
-    in another worktree) the pull is skipped — pulling into whatever IS checked
-    out would be wrong — but the branch delete is still attempted. A head with
-    no local copy (a release PR opened by CI) is skipped silently rather than
-    warned about. `-D` (not `-d`) because a squash-merged branch is never an
-    ancestor of the base.
+    The clean-up moves the clone only when it is on the branch that merged
+    with a clean working tree: no uncommitted changes, untracked files
+    included (#2189, as landing's since #2183). A clean clone already on the
+    base, where a release is usually merged from, is fast-forwarded there and
+    never switched; the local head is kept, said in one line, and a
+    fast-forward that fails warns and changes nothing. A clone on another
+    branch, on a detached HEAD, or with uncommitted changes holds someone's
+    work in progress: a checkout would carry it onto the base, for the next
+    commit to land there. Such a clone is left where it is, nothing pulled
+    and the local head kept, said in one line; so is one whose working tree
+    git cannot read.
+
+    When the checkout cannot happen (the base branch checked out in another
+    worktree) the pull is skipped — pulling into whatever IS checked out
+    would be wrong — and the local head, still the branch checked out here,
+    is kept. A head with no local copy (a release PR opened by CI) is skipped
+    silently rather than warned about. `-D` (not `-d`) because a
+    squash-merged branch is never an ancestor of the base.
 
     The local branch goes only with the remote one: it is deleted only when
     `remote`, how the deletion on the service ended, is deleted or gone; one
@@ -2647,16 +4444,40 @@ def _git_cleanup_local(
             check=False,
         )
 
-    notes: list[str] = []
-    result = _git("checkout", base_branch)
-    if result.returncode != 0:
-        _warn(f"git checkout {base_branch} failed: {result.stderr.strip()}")
-    else:
+    def _kept(name: str) -> str:
+        tip = _git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").stdout.strip()
+        return f" Local branch {name} is kept." if tip else ""
+
+    current, why = _read_the_clone(branch, base_branch, _git)
+    if why:
+        return [f"left this clone where it is: {why}.{_kept(repr(branch))}"]
+    if current != branch:
+        # On the base with a clean working tree: fast-forwarded, never
+        # switched, and the merged branch's local copy kept.
         result = _git("pull", "--ff-only")
         if result.returncode != 0:
-            _warn(f"git pull failed: {result.stderr.strip()}")
-        else:
-            notes.append(f"updated local {base_branch!r}.")
+            _warn(
+                f"git pull failed: {result.stderr.strip()}. This clone stays on {base_branch} "
+                f"as it was.{_kept(branch)}"
+            )
+            return []
+        return [
+            f"brought {base_branch!r} up to date in this clone, which is on it, not on "
+            f"{branch!r}, the branch that merged.{_kept(repr(branch))}"
+        ]
+    result = _git("checkout", base_branch)
+    if result.returncode != 0:
+        _warn(
+            f"git checkout {base_branch} failed: {result.stderr.strip()}. This clone stays on "
+            f"{branch}, and local branch {branch} is kept."
+        )
+        return []
+    notes: list[str] = []
+    result = _git("pull", "--ff-only")
+    if result.returncode != 0:
+        _warn(f"git pull failed: {result.stderr.strip()}")
+    else:
+        notes.append(f"updated local {base_branch!r}.")
     if cross_repository:
         return notes
     tip = _git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").stdout.strip()
@@ -2686,6 +4507,30 @@ def _git_cleanup_local(
     else:
         notes.append(f"deleted local branch {branch!r}.")
     return notes
+
+
+def _read_the_clone(
+    branch: str, base_branch: str, git: Callable[..., subprocess.CompletedProcess[str]]
+) -> tuple[str, str]:
+    """The branch this clone is on ("" on a detached HEAD), and why the local
+    clean-up leaves it where it is: "" when the clone is on `branch`, the
+    branch that merged, or on `base_branch` with a clean working tree.
+
+    Both are read before either is judged, as project-management's copy reads
+    them (`_lib/pr_merge._read_the_clone`)."""
+    current = git("symbolic-ref", "--quiet", "--short", "HEAD").stdout.strip()
+    status = git("status", "--porcelain")
+    if current not in (branch, base_branch):
+        on = repr(current) if current else "a detached HEAD"
+        return current, f"it is on {on}, not on {branch!r}, the branch that merged"
+    if status.returncode != 0:
+        return (
+            current,
+            f"git cannot tell whether its working tree is clean ({status.stderr.strip()})",
+        )
+    if status.stdout.strip():
+        return current, "its working tree has uncommitted changes"
+    return current, ""
 
 
 # --- The shareability check (#494) ---------------------------------------
@@ -2827,6 +4672,13 @@ def _load_yaml_mapping(text: str) -> dict | None:
 # which PRJ-004 explicitly foresaw ("release notes can land later as a
 # GitHub Releases overlay without changing the install path").
 
+# The most characters GitHub keeps in a Release's body: its API refuses a
+# longer one with "body is too long (maximum is 125000 characters)". GitHub's
+# REST reference states no figure; this is the one that refusal names, as the
+# release tools that met it report it (#2384). A pull request's body has a
+# lower limit of its own (65,536), which this is not.
+RELEASE_BODY_LIMIT = 125_000
+
 
 def extract_changelog_section(text: str, version: str) -> str:
     """Extract one version's section from `CHANGELOG.md` text.
@@ -2839,6 +4691,14 @@ def extract_changelog_section(text: str, version: str) -> str:
     Raises `click.ClickException` when no section matches `version`.
     """
     lines = text.splitlines()
+    start, end = _changelog_section_bounds(lines, version)
+    return "\n".join(lines[start:end]).rstrip() + "\n"
+
+
+def _changelog_section_bounds(lines: Sequence[str], version: str) -> tuple[int, int]:
+    """The index of `version`'s release heading in the changelog's `lines`, and
+    of the next release heading after it (or the end); raises
+    `click.ClickException` when no section matches `version`."""
     start = next(
         (i for i, raw in enumerate(lines) if _heading_version(raw.rstrip()) == version),
         None,
@@ -2853,7 +4713,76 @@ def extract_changelog_section(text: str, version: str) -> str:
         (j for j in range(start + 1, len(lines)) if lines[j].rstrip().startswith("## ")),
         len(lines),
     )
-    return "\n".join(lines[start:end]).rstrip() + "\n"
+    return start, end
+
+
+def changelog_section_releases(text: str, version: str) -> list[tuple[str, str | None, str]]:
+    """Each component the changelog's section for `version` records a release
+    of, as `(name, previous, new)`: the backbone at `version` first, then each
+    component an entry's `**<component> X.Y.Z**` tag names
+    (`render_changelog_entry`), in name order. `previous` is the version the
+    nearest older section records for it — a version heading for the backbone,
+    a tag for a component — or None where no older section records one. A
+    component whose release wrote no entry (a `none` changeset) is not listed.
+    Raises `click.ClickException` when no section matches `version`."""
+    lines = text.splitlines()
+    start, end = _changelog_section_bounds(lines, version)
+    released: dict[str, str] = {}
+    for line in lines[start + 1 : end]:
+        match = _CHANGELOG_COMPONENT_TAG_RE.match(line)
+        if match is not None:
+            released.setdefault(match.group(1), match.group(2))
+    previous: dict[str, str] = {}
+    for line in lines[end:]:
+        heading = _CHANGELOG_VERSION_HEADING_RE.match(line.rstrip())
+        if heading is not None:
+            previous.setdefault(BACKBONE, heading.group(1))
+        match = _CHANGELOG_COMPONENT_TAG_RE.match(line)
+        if match is not None:
+            previous.setdefault(match.group(1), match.group(2))
+    return [(BACKBONE, previous.get(BACKBONE), version)] + [
+        (name, previous.get(name), released[name]) for name in sorted(released)
+    ]
+
+
+def short_release_notes(text: str, version: str, *, changelog_url: str | None) -> str:
+    """Notes for `version` that fit where its whole changelog section does not.
+
+    They hold the section's heading, where the whole section is, and the
+    version each component moved to, from the one the changelog last recorded
+    for it where it records one (`changelog_section_releases`). `changelog_url`
+    is the address of `CHANGELOG.md` at the revision that holds the section —
+    the release's tag for a Release — and the notes link to the section's
+    heading there; without it they name the file and the section. Written for
+    any page that shows a release's notes and keeps fewer characters than its
+    section holds. Raises `click.ClickException` when no section matches
+    `version`.
+    """
+    lines = text.splitlines()
+    start, _ = _changelog_section_bounds(lines, version)
+    heading = lines[start].rstrip()
+    where = f"the {version} section of `{CHANGELOG_NAME}`"
+    if changelog_url:
+        where = f"[{where}]({changelog_url}#{_heading_anchor(heading)})"
+    out = [
+        heading,
+        "",
+        f"The notes of this release are too long to show here. They are in {where}.",
+        "",
+        "### Versions",
+    ]
+    for name, before, after in changelog_section_releases(text, version):
+        out.append(f"- {name} {before} → {after}" if before else f"- {name} {after}")
+    return "\n".join(out) + "\n"
+
+
+def _heading_anchor(heading: str) -> str:
+    """The anchor GitHub gives a Markdown heading when it renders the file:
+    the heading's text in lower case, with every character but a letter, a
+    digit, `_`, `-` or a space removed and each space made a `-` — so
+    `## 2.0.0 — 2026-10-30` is `200--2026-10-30`."""
+    text = heading.lstrip("#").strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
 
 
 def _heading_version(line: str) -> str | None:
@@ -2884,33 +4813,94 @@ def publish_release_notes(
     `--generate-notes`): it is a notes overlay on the git-tag install path
     (PRJ-004), never an artifact channel. Repo is derived from the ambient
     `gh` context (no hardcoded owner/repo). `--dry-run` returns the notes it
-    would publish without calling `gh`. Raises `click.ClickException` when the
-    version has no changelog section or (via `--verify-tag`) the tag is missing.
+    would publish, and which form they take, without calling `gh`. Raises
+    `click.ClickException` when the version has no changelog section or (via
+    `--verify-tag`) the tag is missing.
+
+    A section longer than a Release keeps (`RELEASE_BODY_LIMIT`) is replaced by
+    `short_release_notes`: each component's bump, and a link to the section in
+    `CHANGELOG.md` at the tag, on the GitHub repository `origin` names
+    (`origin_repository_url`, as the changelog's own links are made). The
+    notes reach `gh` on its standard input, never as an argument, whose
+    length the system caps.
+
+    A candidate's notes, for a version `X.Y.ZrcN`, are read from `CHANGELOG.md` at
+    its tag, since only the tag holds the commit that records them, and its Release
+    is marked a pre-release, so GitHub never shows a candidate as its latest
+    release (ADR-089 point 9). They end with the way into the candidate,
+    `pkit pin <candidate>` beside the first hop (`candidates.way_in_notes`;
+    ADR-092 point 4), after the section or its short notes alike.
 
     `clearance` is the cross-repository guard's for `repo_root`, cleared at the
     entry (`session_guard.clear`), before `gh` is asked anything (ADR-061
     point 6).
     """
     session_guard.require(clearance, repo_root)
+    tag = f"v{version}"
+    candidate = versioning.is_candidate_version(version)
+    text = _changelog_at_tag(repo_root, tag) if candidate else _changelog_here(repo_root)
+    notes = extract_changelog_section(text, version)
+    way_in = f"\n{candidates.way_in_notes(version)}" if candidate else ""
+    form = "its whole changelog section"
+    if len(notes) + len(way_in) > RELEASE_BODY_LIMIT:
+        size = f"{len(notes):,} characters"
+        if way_in:
+            size += f", {len(notes) + len(way_in):,} with how to try the candidate"
+        form = (
+            f"short notes, as its changelog section is {size}, past the "
+            f"{RELEASE_BODY_LIMIT:,} a GitHub Release keeps"
+        )
+        repository_url = origin_repository_url(repo_root)
+        changelog_url = f"{repository_url}/blob/{tag}/{CHANGELOG_NAME}" if repository_url else None
+        notes = short_release_notes(text, version, changelog_url=changelog_url)
+    if candidate:
+        form += ", then how to try the candidate"
+    notes += way_in
+
+    kind = "notes-only GitHub pre-release" if candidate else "notes-only GitHub Release"
+    if dry_run:
+        return f"[dry-run] would publish {kind} {tag} (no artifact) with {form}:\n\n{notes}"
+
+    if _gh_release_exists(tag, repo_root):
+        _gh_release_edit_notes(tag, notes, repo_root, pre_release=candidate)
+        return f"Updated {kind} {tag} with {form} (no artifact)."
+    _gh_release_create_notes(tag, notes, repo_root, pre_release=candidate)
+    return f"Published {kind} {tag} with {form} (no artifact)."
+
+
+def _changelog_here(repo_root: Path) -> str:
+    """The text of the working tree's `CHANGELOG.md`, where a final release's notes
+    are read."""
     changelog = repo_root / CHANGELOG_NAME
     if not changelog.is_file():
         raise click.ClickException(
             f"no {CHANGELOG_NAME} at {changelog} — run `pkit release apply` first."
         )
-    notes = extract_changelog_section(changelog.read_text(encoding="utf-8"), version)
-    tag = f"v{version}"
+    return changelog.read_text(encoding="utf-8")
 
-    if dry_run:
-        return (
-            f"[dry-run] would publish notes-only GitHub Release {tag} "
-            f"(no artifact) with these notes:\n\n{notes}"
+
+def _changelog_at_tag(repo_root: Path, tag: str) -> str:
+    """The text of `CHANGELOG.md` at the commit `tag` names, where a candidate's
+    notes are read: only its tag holds that commit (ADR-089 point 1)."""
+    try:
+        result = subprocess.run(
+            ["git", "show", f"refs/tags/{tag}:{CHANGELOG_NAME}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=repo_root,
+            check=False,
         )
-
-    if _gh_release_exists(tag, repo_root):
-        _gh_release_edit_notes(tag, notes, repo_root)
-        return f"Updated notes-only GitHub Release {tag} (notes only — no artifact)."
-    _gh_release_create_notes(tag, notes, repo_root)
-    return f"Published notes-only GitHub Release {tag} (notes only — no artifact)."
+    except OSError as exc:
+        raise click.ClickException(f"`git` could not be run ({exc}).") from exc
+    if result.returncode != 0:
+        said = result.stderr.strip() or f"exit status {result.returncode}"
+        raise click.ClickException(
+            f"{CHANGELOG_NAME} cannot be read at the tag {tag} (git says: {said}). A "
+            "candidate's notes are read at its tag, since no branch holds its commit: fetch "
+            f"the tag (`git fetch {default_branch.REMOTE} tag {tag}`), and run again."
+        )
+    return result.stdout
 
 
 def _gh_release_exists(tag: str, repo_root: Path) -> bool:
@@ -2935,19 +4925,29 @@ def _gh_release_exists(tag: str, repo_root: Path) -> bool:
     return result.returncode == 0
 
 
-def _gh_release_create_notes(tag: str, notes: str, repo_root: Path) -> None:
+def _gh_release_create_notes(
+    tag: str, notes: str, repo_root: Path, *, pre_release: bool = False
+) -> None:
     """Create a notes-only Release for `tag` — notes body, NO artifact.
 
     `--verify-tag` makes `gh` refuse when the git tag does not exist (the clear
     missing-tag error). Deliberately no positional file argument and no
     `--generate-notes`: the Release is a pure notes overlay on the tag install
-    path (PRJ-004), never an artifact channel. Title is the tag.
+    path (PRJ-004), never an artifact channel. Title is the tag. The notes go
+    on standard input (`--notes-file -`), so no length of theirs meets the
+    cap the system puts on one argument. A `pre_release`, a candidate's, is
+    marked so (`--prerelease`), which GitHub never shows as the latest release.
     """
+    command = ["gh", "release", "create", tag, "--title", tag, "--notes-file", "-", "--verify-tag"]
+    if pre_release:
+        command.append("--prerelease")
     try:
         result = subprocess.run(
-            ["gh", "release", "create", tag, "--title", tag, "--notes", notes, "--verify-tag"],
+            command,
+            input=notes,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             cwd=repo_root,
             check=False,
         )
@@ -2959,17 +4959,25 @@ def _gh_release_create_notes(tag: str, notes: str, repo_root: Path) -> None:
         raise click.ClickException(f"`gh release create {tag}` failed: {result.stderr.strip()}")
 
 
-def _gh_release_edit_notes(tag: str, notes: str, repo_root: Path) -> None:
+def _gh_release_edit_notes(
+    tag: str, notes: str, repo_root: Path, *, pre_release: bool = False
+) -> None:
     """Update an existing Release's notes for `tag` — notes only, NO artifact.
 
     Edits only the notes body (the idempotent re-run path); title and the
-    no-artifact posture are unchanged.
+    no-artifact posture are unchanged. The notes go on standard input, as for
+    `_gh_release_create_notes`. A `pre_release`, a candidate's, is kept marked so.
     """
+    command = ["gh", "release", "edit", tag, "--notes-file", "-"]
+    if pre_release:
+        command.append("--prerelease")
     try:
         result = subprocess.run(
-            ["gh", "release", "edit", tag, "--notes", notes],
+            command,
+            input=notes,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             cwd=repo_root,
             check=False,
         )

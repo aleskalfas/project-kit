@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from click.testing import CliRunner
+from packaging.specifiers import SpecifierSet
 from ruamel.yaml import YAML
 
 from project_kit import capabilities as caps
@@ -814,6 +815,37 @@ def test_capability_dependency_absent_and_out_of_range_split_by_direction(
     assert "`pkit capabilities install gone`" in wiring.findings[2].message
 
 
+def test_an_optional_dependency_passes_absent_and_meets_its_range_installed(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """COR-030: an optional dependency that is not installed passes validation; an
+    installed one outside its range fails it as a required one does."""
+    repo = make_adopter_repo()
+    _stage(
+        repo,
+        "dependent",
+        _package(
+            "dependent",
+            requires_capabilities=[
+                {"name": "base", "version": ">=1.0.0,<2.0.0", "optional": True},
+                {"name": "gone", "version": ">=1.0.0", "optional": True},
+            ],
+        ),
+    )
+    assert cx.resolve_wiring(repo.root).findings == ()
+
+    _stage(repo, "base", _package("base", version="2.0.0"))
+    wiring = cx.resolve_wiring(repo.root)
+    assert _located(repo, wiring.findings) == [
+        (".pkit/capabilities/base/package.yaml:/component/version", "warning"),
+        (".pkit/capabilities/dependent/package.yaml:/requires_capabilities/0", "error"),
+    ]
+    assert "but 2.0.0 is installed" in wiring.findings[1].message
+
+    _stage(repo, "base", _package("base", version="1.5.0"))
+    assert cx.resolve_wiring(repo.root).findings == ()
+
+
 def test_a_dependency_range_naming_an_adapter_is_not_an_installed_capability(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
@@ -845,6 +877,14 @@ def test_a_dependency_range_naming_an_adapter_is_not_an_installed_capability(
         (">=0.1.0", "not a version", None),
         (None, "0.5.0", None),
         (">=0.1.0", None, None),
+        # Read with pre-releases admitted (ADR-089 point 4): a candidate within the
+        # bounds is admitted, and ordering keeps its exclusions.
+        (">=0.1.0,<1.0.0", "0.5.0rc1", True),
+        (">=1.149.0,<3.0.0", "2.0.0rc1", True),
+        (">=2.0.0", "2.0.0rc1", False),  # it sorts below its final release
+        ("<2.0.0", "2.0.0rc1", False),  # `<` keeps a version's own pre-releases out
+        (">=2.0.0rc2", "2.0.0rc1", False),
+        (">=2.0.0rc2", "2.0.0rc3", True),
     ],
 )
 def test_range_admits_is_the_one_comparison_of_a_version_range(
@@ -853,14 +893,27 @@ def test_range_admits_is_the_one_comparison_of_a_version_range(
     assert cx.range_admits(version_range, version) is admits
 
 
+def test_a_range_admits_a_candidate_whatever_packagings_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The reading names its pre-releases itself, so a `packaging` whose default
+    leaves them out, as its earlier releases did, admits a candidate all the same
+    (ADR-089 point 4)."""
+    monkeypatch.setattr(cx, "_specifier", lambda value: SpecifierSet(value, prereleases=False))
+    assert cx.range_admits(">=0.1.0,<1.0.0", "0.5.0rc1") is True
+    assert cx.range_admits(">=2.0.0", "2.0.0rc1") is False
+
+
 def test_the_install_gate_and_validation_compare_a_dependency_range_alike(
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
-    """Both read the range through `range_admits`, so they refuse the same versions."""
+    """Both read the range through `range_admits`, so they refuse the same versions,
+    and admit the same candidates within its bounds (ADR-089 point 4)."""
     repo = make_adopter_repo()
     dependency = {"name": "evidence", "version": ">=0.2.0,<1.0.0"}
     _stage(repo, "notes", _package("notes", requires_capabilities=[dependency]))
-    for version, refused in (("0.1.0", True), ("0.2.0", False), ("1.0.0", True)):
+    candidates = (("0.2.0rc1", True), ("0.5.0rc1", False), ("1.0.0rc1", True))
+    for version, refused in (("0.1.0", True), ("0.2.0", False), ("1.0.0", True), *candidates):
         _stage(repo, "evidence", _package("evidence", version=version))
         validated = [
             f
@@ -868,8 +921,29 @@ def test_the_install_gate_and_validation_compare_a_dependency_range_alike(
             if f.relation is cx.Relation.CAPABILITY_RANGE
         ]
         gated = caps.check_capability_dependencies(
-            repo.root, (caps.CapabilityDependency(**dependency),)
+            repo.root, (caps.CapabilityDependency(dependency["name"], dependency["version"]),)
         )
+        assert bool(validated) is bool(gated) is refused, version
+
+
+def test_the_install_gate_and_validation_read_an_optional_dependency_alike(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """Both read the optional mark through `is_optional_dependency`: absent passes,
+    installed is held to its range (COR-030)."""
+    repo = make_adopter_repo()
+    dependency = {"name": "evidence", "version": ">=0.2.0,<1.0.0", "optional": True}
+    _stage(repo, "notes", _package("notes", requires_capabilities=[dependency]))
+    gate = (caps.CapabilityDependency("evidence", ">=0.2.0,<1.0.0", optional=True),)
+    for version, refused in ((None, False), ("0.1.0", True), ("0.2.0", False)):
+        if version is not None:
+            _stage(repo, "evidence", _package("evidence", version=version))
+        validated = [
+            f
+            for f in cx.resolve_wiring(repo.root).errors()
+            if f.relation is cx.Relation.CAPABILITY_RANGE
+        ]
+        gated = caps.check_capability_dependencies(repo.root, gate)
         assert bool(validated) is bool(gated) is refused, version
 
 
@@ -887,6 +961,24 @@ def test_installed_version_of_record_comes_from_the_component_manifest(
     evidence = wiring.declarations.by_name("evidence")
     assert evidence is not None and evidence.version is not None
     assert any(f.path == "/requires_capabilities/0" for f in wiring.findings)
+
+
+def test_a_capabilitys_version_of_record_reads_its_root_manifest_first(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """Read as the dependency gate reads it (ADR-065 point 2): the manifest under
+    `project/`, and a root one, where an older pkit left it, before it."""
+    repo = make_adopter_repo(capabilities=("evidence",))
+    recorded = caps.get_installed_capability_version(repo.root, "evidence")
+    evidence = cx.resolve_wiring(repo.root).declarations.by_name("evidence")
+    assert evidence is not None and evidence.version == recorded
+
+    root = repo.pkit / "capabilities" / "evidence" / "manifest.yaml"
+    root.write_text("component:\n  kind: capability\n  version: 9.9.9\n", encoding="utf-8")
+
+    evidence = cx.resolve_wiring(repo.root).declarations.by_name("evidence")
+    assert evidence is not None and evidence.version == "9.9.9"
+    assert caps.get_installed_capability_version(repo.root, "evidence") == "9.9.9"
 
 
 def test_no_filler_file_is_no_project_filler_and_resolve_judges_what_the_hook_reports() -> None:
@@ -1176,37 +1268,57 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
             "software-analysis",
             "project-management",
             "software-engineering",
+            "software-engineering-python",
         )
     )
     wiring = cx.resolve_wiring(repo.root)
     assert wiring.findings == (), [f.message for f in wiring.findings]
     # The shipped connections: project-management provides `pkit::work-tracking`,
     # defines its doc-check point and fills it with its own mapping filler
-    # (#1000), and defines its use-case point (#889); living-docs provides
+    # (#1000), and defines its use-case point (#889) and its fixers point
+    # (#1743); living-docs provides
     # `pkit::documentation`, defines its readers and reading-evidence points, and
     # contributes to the doc-check point (#1004); software-analysis provides
     # `pkit::analysis`, defines its revalidation-evidence point, and contributes
     # its actors to the readers point (#1001) and its settled use cases to the
-    # use-case point (#889).
+    # use-case point (#889); software-engineering provides `pkit::code-checks` and
+    # defines the floor's slot, which software-engineering-python fills with its
+    # bundle, a static value (#3631), and provides `pkit::good-practice` and defines
+    # the point of pages, its own page the default (#3737). project-management defines
+    # the point for checks at the landing, which software-engineering fills with the
+    # floor's entry, a static value whose entry names a command (#3635).
     assert [(r.role, r.active) for r in wiring.roles] == [
         ("pkit::analysis", "software-analysis"),
+        ("pkit::code-checks", "software-engineering"),
         ("pkit::documentation", "living-docs"),
+        ("pkit::good-practice", "software-engineering"),
         ("pkit::work-tracking", "project-management"),
     ]
     assert [p.point.address for p in wiring.points] == [
         "pkit::analysis:revalidation-evidence",
+        "pkit::code-checks:bundles",
         "pkit::documentation:readers",
         "pkit::documentation:reading-evidence",
+        "pkit::good-practice:pages",
         "pkit::work-tracking:doc-check",
+        "pkit::work-tracking:fixers",
+        "pkit::work-tracking:landing-checks",
         "pkit::work-tracking:use-cases",
     ]
+    # A static value, such as the fixers of living-docs (#1746) and software-analysis
+    # (#1745), names no command.
     assert sorted(
-        (b.counterpart.capability, b.counterpart.command, b.status) for b in wiring.bindings
+        ((b.counterpart.capability, b.counterpart.command, b.status) for b in wiring.bindings),
+        key=lambda binding: (binding[0], binding[1] or ""),
     ) == [
+        ("living-docs", None, cx.BindingStatus.BOUND),
         ("living-docs", "fill-doc-check", cx.BindingStatus.BOUND),
         ("project-management", "fill-doc-check", cx.BindingStatus.BOUND),
+        ("software-analysis", None, cx.BindingStatus.BOUND),
         ("software-analysis", "fill-readers", cx.BindingStatus.BOUND),
         ("software-analysis", "fill-use-cases", cx.BindingStatus.BOUND),
+        ("software-engineering", None, cx.BindingStatus.BOUND),
+        ("software-engineering-python", None, cx.BindingStatus.BOUND),
     ]
 
 

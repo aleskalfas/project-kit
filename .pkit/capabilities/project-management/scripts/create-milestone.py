@@ -16,9 +16,18 @@ first line per DEC-016, posts to GitHub via `gh api`.
 
 Per [project-management:DEC-016-time-bound-containers]:
   - Category declaration is mandatory before any Milestone is filed.
+    `add-milestone-category` declares one, and the refusal names it.
   - Filing outside declared categories is a hard-reject.
   - The category's title_format must include `{n}` + `{name}` placeholders.
   - Each instance carries an explicit `Close trigger:` first body line.
+
+Per [project-management:DEC-061-pools-of-workers], `--pool <name>` puts the new
+Milestone into a pool of workers the topology of the default branch declares,
+by a `Pool: <name>` line under the `Close trigger:` line (point 2). It is the
+person's act (point 6): asked at a terminal, or `--yes` on their word, and off
+a terminal without it the command refuses. The description logs the change
+and the consent, in a line that never takes the `Pool:` form. A name the
+topology does not declare, or a topology that cannot be read, is refused.
 
 Membership gate per DEC-021 runs at startup.
 
@@ -29,15 +38,17 @@ Or via the dispatcher:
   pkit project-management create-milestone <category> --name "..."
 
 Exit codes:
-  0  milestone created (or dry-run)
-  1  membership refusal
-  2  usage error (no categories declared / category not declared / invalid format)
+  0  milestone created (or dry-run), or the person declined at the prompt
+  1  membership refusal / a pool off a terminal without --yes
+  2  usage error (no categories declared / category not declared / invalid format
+     / a pool the topology does not declare, or cannot be told to declare)
   3  gh failure
 """  # noqa: E501 — a usage line is a command, kept whole
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import re
 import subprocess
@@ -51,7 +62,15 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 import contextlib
 
-from _lib import bootstrap_gate, session_guard, title_rules
+from _lib import (
+    bootstrap_gate,
+    consent,
+    milestone,
+    milestone_categories,
+    pools,
+    session_guard,
+    title_rules,
+)
 from _lib.gh import gh_run, load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
@@ -61,7 +80,7 @@ from _lib.membership import (
 )
 from _lib.milestone import title_format_regex
 
-VALID_CLOSE_TRIGGERS = ("date-based", "content-based", "either")
+VALID_CLOSE_TRIGGERS = milestone_categories.CLOSE_TRIGGERS
 
 
 def main() -> int:
@@ -111,6 +130,17 @@ def main() -> int:
         help="Optional body text after the `Close trigger:` first line.",
     )
     parser.add_argument(
+        "--pool",
+        default=None,
+        metavar="NAME",
+        help=(
+            "Put the new milestone into this pool of workers, one the topology "
+            "declares, by a `Pool:` line in its description (DEC-061 point 2). It is "
+            "the person's act: asked at a terminal, or --yes on their word, and "
+            "logged in the description (DEC-061 point 6)."
+        ),
+    )
+    parser.add_argument(
         "--capability-root",
         type=Path,
         default=None,
@@ -158,7 +188,8 @@ def main() -> int:
             "Per [project-management:DEC-016-time-bound-containers], "
             "at least one milestone_categories: entry is required "
             "before any Milestone is filed. Declare a category first, "
-            "then re-run.",
+            "then re-run:\n"
+            f"  {milestone_categories.declare_line(args.category)}",
             file=sys.stderr,
         )
         return 2
@@ -167,7 +198,9 @@ def main() -> int:
         declared = ", ".join(sorted(categories.keys()))
         print(
             f"error: category {args.category!r} is not declared in "
-            f"milestone_categories:. Declared categories: {declared}.",
+            f"milestone_categories:. Declared categories: {declared}. "
+            "To declare it, run:\n"
+            f"  {milestone_categories.declare_line(args.category)}",
             file=sys.stderr,
         )
         return 2
@@ -191,12 +224,11 @@ def main() -> int:
         )
         return 2
 
-    if "{n}" not in title_format or "{name}" not in title_format:
-        print(
-            f"error: title_format {title_format!r} must contain both "
-            "{n} (number) and {name} (semantic) placeholders.",
-            file=sys.stderr,
-        )
+    # add-milestone-category declares a category by the same check, so each
+    # category it declares can be filed in.
+    problem = milestone_categories.title_format_problem(title_format)
+    if problem is not None:
+        print(f"error: milestone_categories.{args.category}: {problem}", file=sys.stderr)
         return 2
 
     close_trigger = args.close_trigger or cat.get("close_trigger_default")
@@ -216,16 +248,9 @@ def main() -> int:
         if n is None:
             return 3  # gh failure already printed
 
-    # Compose the title + body.
-    try:
-        title = title_format.format(n=n, name=args.name)
-    except KeyError as exc:
-        print(
-            f"error: title_format references undeclared placeholder {exc}. "
-            "Only {n} and {name} are supported.",
-            file=sys.stderr,
-        )
-        return 2
+    # Compose the title + body. The title format's check above admits only the
+    # {n} and {name} placeholders.
+    title = title_format.format(n=n, name=args.name)
 
     # titles.yaml's `milestone` checks (#803): shown before the plan; a blocking
     # one refuses before any gh call.
@@ -242,12 +267,25 @@ def main() -> int:
         body_lines.append("")
         body_lines.append(args.description)
     body = "\n".join(body_lines)
+    if args.pool is not None:
+        refusal = pools.write_refusal(args.pool, capability_root)
+        if refusal is not None:
+            print(f"[refused] create-milestone: {refusal} Nothing was created.", file=sys.stderr)
+            return 2
+        body = milestone.with_log_line(
+            milestone.with_pool_line(body, args.pool),
+            milestone.pool_log_line(
+                None, args.pool, verb="create-milestone", today=dt.date.today().isoformat()
+            ),
+        )
 
     # Preview.
     print("about to create milestone:")
     print(f"  category:      {args.category}")
     print(f"  title:         {title}")
     print(f"  close_trigger: {close_trigger}")
+    if args.pool is not None:
+        print(f"  pool:          {args.pool}  (the person's consent, DEC-061 point 6)")
     if args.due_on:
         print(f"  due_on:        {args.due_on}")
     print("  body:")
@@ -258,7 +296,17 @@ def main() -> int:
         print("\n[dry-run] gh would be invoked; nothing written.")
         return 0
 
-    if not args.yes and sys.stdin.isatty():
+    if args.pool is not None:
+        # Putting a line of work into a pool is the person's act (DEC-061 point 6).
+        stop = consent.authorise(
+            f"Create this milestone in the pool {args.pool}? [y/N] ",
+            yes=args.yes,
+            step=f"Putting the new milestone {title!r} into the pool {args.pool}",
+            verb="create-milestone",
+        )
+        if stop is not None:
+            return stop
+    elif not args.yes and sys.stdin.isatty():
         reply = input("Proceed? [y/N] ").strip().lower()
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)

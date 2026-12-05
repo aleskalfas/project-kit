@@ -24,11 +24,7 @@ import platform
 from dataclasses import dataclass
 from pathlib import Path
 
-from project_kit.manifest import (
-    ORIGIN_KIT_SHIPPED,
-    read_backbone_manifest,
-    read_component_manifest,
-)
+from project_kit.manifest import ORIGIN_KIT_SHIPPED, read_backbone_manifest
 
 #: Placeholder for every project-derived field when no project root resolved
 #: (#693). Never rendered as a value — `render_environment_block` swaps the
@@ -88,7 +84,7 @@ def collect_environment(target_root: Path | None, *, include_private: bool = Fal
     # closed for the no-root case: a maintainer reads it as a fact about the
     # reporter's project rather than as "not collected".
     manifest = read_backbone_manifest(target_root) if target_root is not None else None
-    if manifest is None:
+    if manifest is None or target_root is None:
         backbone_version = adapter = UNRESOLVED
     else:
         backbone_version = manifest.backbone_version
@@ -100,8 +96,7 @@ def collect_environment(target_root: Path | None, *, include_private: bool = Fal
                 # Incubated / in-repo capability — name withheld by default.
                 private += 1
                 continue
-            cm = read_component_manifest(target_root / entry.manifest)
-            caps.append((entry.name, cm.version if cm is not None else "unknown"))
+            caps.append((entry.name, _recorded_capability_version(target_root, entry.name)))
 
     return Environment(
         tool_version=_running_tool_version(),
@@ -114,6 +109,19 @@ def collect_environment(target_root: Path | None, *, include_private: bool = Fal
         python=platform.python_version(),
         project_resolved=manifest is not None,
     )
+
+
+def _recorded_capability_version(target_root: Path, name: str) -> str:
+    """The version the project records for capability *name*, read as every reader of
+    a capability's record reads it (ADR-065 point 2): the root manifest, then the one
+    under ``project/``, then the installed ``package.yaml``. A shipped capability with
+    no manifest, as in the methodology's source (ADR-059), reports its package's
+    version. "unknown" only when none of the three gives one."""
+    # Local import, as `_running_tool_version`'s: `capabilities` is heavy, and this
+    # keeps the environment module cheap to import.
+    from project_kit.capabilities import read_capability_version
+
+    return read_capability_version(target_root, name) or "unknown"
 
 
 def _running_tool_version() -> str:

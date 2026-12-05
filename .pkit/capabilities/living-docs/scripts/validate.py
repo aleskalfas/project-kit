@@ -9,12 +9,19 @@
 """living-docs capability — validate: the project's documentation spaces (DEC-001).
 
 Checks the places the spaces' pages are found in and their assignment to a
-space, what is never a page, the pages' own fields and whether each page's
-reader resolves, each page's body against the structure its kind declares
-(RS-LDOC-004), each space's entry point and definition, whether the two
-spaces are separate, and the captured sources' layout and what names them
-(DEC-001 point 4). `_lib/spaces.py` and `_lib/sources.py` state every check
-and the record point it applies.
+space, what is never a page, the pages' own fields, each page's reader where
+RS-LDOC-003 binds on it, its body against the structure its kind declares
+where RS-LDOC-004 binds (DEC-001 point 3) and its diagrams' text alternatives
+where RS-LDOC-008 binds (DEC-002 point 8), each space's entry point and
+definition with its scope, whether the two spaces are separate, and the
+captured sources' layout and what names them (DEC-001 point 4). It reports,
+never failing, each mention of a file, a record, a rule or a command that a
+page's anchors do not cover where RS-LDOC-001 binds (DEC-001 point 6;
+`_lib/mentions.py`). On those pages it warns, never failing, of each link to
+another page's section that the page does not anchor at that section, and each
+citation of a record that its anchors do not stand on (DEC-001 points 3 and 6).
+`_lib/spaces.py` and `_lib/sources.py` state every check and the record point
+it applies.
 
 The backbone runs it as this capability's validator, the `living-docs:spaces`
 member of `pkit validate` (ADR-058): from the project root, with `--json`
@@ -22,12 +29,16 @@ alone and the offline marker set, reading one findings document from standard
 output. It is a query — bounded, deterministic, read-only, needing no network —
 and `pkit init` and `pkit sync` provision its dependencies in uv's cache. It
 reads through the backbone's read commands: the roots, the places and the
-documents in them through `pkit friction artefacts`, and the readers point
-through `pkit connections resolve`, only when some page names a reader.
+documents in them through `pkit friction artefacts`, where the rules bind
+through `pkit rule-sets reach`, only when there is a page, the readers
+point through `pkit connections resolve`, only when some page names a reader
+where RS-LDOC-003 binds, and the records a page mentions or anchors through
+`pkit refs lookup`, only where RS-LDOC-001 binds on some page.
 
 Usage:
-  pkit living-docs validate           the summary, the findings, the unclassified documents
-                                      and the pages left unanchored
+  pkit living-docs validate           the summary, the findings, the unclassified documents,
+                                      the pages left unanchored and each mention a page's
+                                      anchors do not cover
   pkit living-docs validate --json    the findings document {summary, findings}
 
 Exit codes:
@@ -70,7 +81,7 @@ def main() -> int:
     for line in outcome.summary:
         print(line)
     for finding in outcome.findings:
-        print(f"  {finding.severity:<7}{finding.location}")
+        print(f"  {finding.severity:<8}{finding.location}")
         print(f"    → {finding.message}")
     if outcome.unclassified:
         print(
@@ -90,6 +101,17 @@ def main() -> int:
         print(f"page(s) accepted unanchored, each with its reason ({len(accepted)}):")
         for rel, reason in accepted:
             print(f"  {rel} — {reason}")
+    if outcome.unanchored_mentions:
+        print(
+            f"mention(s) a page's anchors do not cover, each with an anchor that would cover it "
+            f"({len(outcome.unanchored_mentions)}):"
+        )
+        page = None
+        for found in outcome.unanchored_mentions:
+            if found.page != page:
+                page = found.page
+                print(f"  {page}")
+            print(f"    {found.line}: {found.kind} `{found.name}` → {found.grounding}")
     return 1 if outcome.errors else 0
 
 

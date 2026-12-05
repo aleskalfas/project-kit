@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — merge-pr (verb-subject per DEC-020).
@@ -24,6 +25,35 @@ merge:
     refuse. The PR body's own checkboxes also count.
   * PR title must match `titles.yaml`'s `pr` regex (Conventional
     Commits).
+  * The waits gate ([project-management:DEC-085-issue-waits] points 8 and 9),
+    once the project turns the checks of waits on with `waits_checks`, as the
+    default branch holds it once fetched (`_lib/wait_gates`): a hard reject while
+    a wait of a closing Task's own is open, save one on an issue the PR closes,
+    while those cannot be read in full or the Task declares neither its waits nor
+    that it waits for nothing; on a base other than the integration branch the
+    Task names, or an integration branch where it names none; where the change
+    rests on another issue's work that has not landed, citing a record that
+    issue's change proposes or holding commits of its branch, and its Task waits
+    on none of it; where the PR merges into the default branch and cites a record
+    of the project's own that branch does not hold, unless it carries the record
+    accepted (`_lib/change_waits`); and where the key cannot be read. No bypass
+    clears it.
+  * The claims gate ([project-management:DEC-087-deferred-builds-claimed] point
+    4), with no key: where the PR merges into the default branch, a hard reject
+    while its head owes a deferred build of the project's own that its base does
+    not, no artefact marks it at the head, and no open issue the PR does not close
+    claims it with a `Builds:` line; an issue the PR closes counts for a name the
+    PR adds to a record the base holds accepted. Refused too where the backbone
+    gives no answer of a state or the open issues cannot be read in full
+    (`_lib/change_claims`). No bypass clears it.
+  * The hold on a deferred build (DEC-087 point 5, `_lib.claim_closes`): an
+    open issue the PR closes that claims a deferred build is held for the
+    person unless an artefact marks each point it claims, at the PR's head or
+    at the default branch's tip. Each point held is shown, with its start and
+    the other open issues that claim it. The person goes ahead with
+    `--close-unmarked <point>` for each, or a yes at a terminal to the question,
+    which names them; a `--yes` without it, or a run off a terminal, was
+    authorised before the hold was shown, and is refused (exit 2).
   * CI-status gate (#498): the PR's `statusCheckRollup` must be green.
     A failing or still-pending check refuses the merge, naming the
     offending checks, unless `--bypass-ci "<reason>"` is supplied — a
@@ -31,7 +61,19 @@ merge:
     the CI gate that posts the audit-comment template to the PR before
     merging. The CI override is deliberately its own flag, separate from
     any general `--bypass`, so overriding another gate never silently
-    clears a red CI.
+    clears a red CI. A rollup with no checks is what GitHub answers for a
+    project that runs none, and for a head just pushed, before its checks
+    started: it passes only where the PR's base branch requires no check,
+    by its protection and its rulesets, and is refused as a pending check
+    otherwise, naming the cause — the checks the base requires, or why
+    they could not be read (#1965). A rollup the PR's answer leaves out,
+    carries as null, or carries as anything but a list of checks is no
+    answer, never one of no checks: the gate refuses (exit 2), names why
+    and writes nothing, and `--bypass-ci` does not clear it (#1952).
+  * The authorisation (#1760, DEC-055 point 3): `--yes`, or a yes to the
+    question a run at a terminal asks, which names the PR and the head the
+    merge is pinned to. A run with neither refuses once the gates have run
+    (exit 2): nothing is posted or merged.
 
 Side-effects, in order (the merge mechanic lives once in `_lib.pr_merge`,
 shared with `done-work`; #882):
@@ -103,9 +145,12 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  merged (or dry-run reported); on a merged PR, what follows the merge ran,
      now or by an earlier run from this clone
-  1  membership / merge-queue / checkbox / title / CI-status refusal; a PR
-     someone else merged without a queue
-  2  usage error (PR not found)
+  1  membership / merge-queue / checkbox / title / waits / CI-status refusal; a
+     PR someone else merged without a queue
+  2  usage error (PR not found); the PR or its checks could not be read, which
+     merges nothing (#1952); a run with no `--yes` and no terminal to ask at,
+     which merges nothing (#1760); a run held for a deferred build with no
+     go-ahead on it, which merges nothing
   3  gh failure: the merge failed or the queue could not be read; the PR left
      the merge queue without merging, or was taken out of it because its head
      moved; or a merge or an enqueue got no answer and was not seen made on
@@ -115,6 +160,22 @@ Exit codes:
      queue and has not been seen merged, or gh accepted the merge — or a
      merge or an enqueue got no answer back — and GitHub could not be read to
      confirm it
+  5  held: the change clashes with a change ahead of it in line, so nothing
+     was merged; run it again once that change lands (DEC-090 points 4 and 6)
+  6  not tested: the test of the change on its base and the changes ahead of
+     it could not be made, so nothing was merged (DEC-090 point 4)
+  7  the change clashes a third time, after two merges of the base that each
+     resolved a clash, so nothing was merged: ask the person (DEC-090 point 8)
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+before the merge, after the CI-status gate, the change is tested on its base and the
+changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false` turns the
+checks off. A clash with the base refuses the merge (exit 1), naming the merge of the
+base to make. `--bypass-clash "<reason>"` is a person's word: a held change goes ahead
+of the one that holds it, and a change past a third clash goes on, each posted on the
+PR as an audit comment. A dry run posts none. A change ahead that clashes and is idle
+goes back to draft, with a comment, and the test runs again without it (DEC-092); a dry
+run says which it would return.
 """
 
 from __future__ import annotations
@@ -133,23 +194,34 @@ from ruamel.yaml.error import YAMLError
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, merge_queue, pr_merge, session_guard
+from _lib import (
+    bootstrap_gate,
+    change_claims,
+    claim_closes,
+    clashes,
+    merge_queue,
+    pr_merge,
+    session_guard,
+    sync_switch,
+    wait_gates,
+)
 from _lib.audit import bypass_audit_key, render_ci_bypass_audit_body
 
 # DEC-007's checkbox close-gate — the ONE implementation (`_lib.checkbox_gate`),
 # shared with close-issue, done-work and the engine predicate.
 from _lib.checkbox_gate import unticked_boxes as _unticked_boxes
-from _lib.ci_checks import evaluate_ci_gate
+from _lib.ci_checks import RequiredChecks, evaluate_ci_gate, read_required_checks
 from _lib.comment import post_audit_once
+from _lib.escaped_output import escaping
 from _lib.gh import gh_get_issue, gh_run, load_adopter_config
 from _lib.hooks import fire_hooks
 from _lib.membership import (
     CAPABILITY_NAME,
-    Identity,
     check_membership,
     resolve_capability_root,
     resolve_invoker_identity,
 )
+from _lib.pr_head import pull_request_source
 
 # The one closing-reference reader, shared with done-work, open-pr and
 # validate-pr, so every verb agrees on which issues a PR closes (#1086).
@@ -167,8 +239,20 @@ CI_BYPASS_AUDIT_WRITER = "merge-pr-ci-bypass"
 # the merge queue holds the PR, or GitHub could not be read to confirm a merge
 # gh accepted. A re-run from this clone completes it.
 EXIT_ACCEPTED = 4
+# The exits of a merge the test of clashes stops (DEC-090 points 4 and 8): held
+# behind a change ahead, not tested, or a third clash. Nothing merged.
+EXIT_HELD = 5
+EXIT_UNTESTED = 6
+EXIT_CLASHED_TWICE = 7
+_CLASH_EXITS = {
+    clashes.HELD: EXIT_HELD,
+    clashes.UNTESTED: EXIT_UNTESTED,
+    clashes.ASK: EXIT_CLASHED_TWICE,
+    clashes.BASE: 1,
+}
 
 
+@escaping
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -231,8 +315,24 @@ def main() -> int:
     parser.add_argument(
         "--yes",
         action="store_true",
-        help="Skip the confirmation prompt.",
+        help=(
+            "The authorisation to merge. Without it, merge-pr asks at a terminal, and off "
+            "one it refuses (exit 2) once its gates have run, merging nothing. It does not "
+            "cover a change that turns on `sync_board.adds_with_no_terminal`, which is merged "
+            "only on the person's yes at a terminal (DEC-072 point 3)."
+        ),
     )
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+            "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+            "Posted on the PR as an audit comment; a dry run posts none."
+        ),
+    )
+    claim_closes.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -363,18 +463,58 @@ def main() -> int:
             )
             return 1
 
+    # The waits gate (DEC-085 points 8 and 9), once the project turns the checks of
+    # waits on: refused, as a hard reject, while a wait of a closing Task's own is
+    # open, save one on an issue this PR closes, on a base its Task does not name,
+    # where the change rests on unfinished work its Task waits on none of, and,
+    # into the default branch, where it cites a record that branch does not hold.
+    waits_stop = _waits_gate(args.pr_number, pr, closing_issues, capability_root, config)
+    if waits_stop is not None:
+        return waits_stop
+    # The claims gate (DEC-087 point 4), with no key: refused, as a hard reject, where
+    # a merge into the default branch makes a deferred build owed that no open issue
+    # it does not close claims.
+    claims_stop = _claims_gate(args.pr_number, pr, closing_issues, capability_root, config)
+    if claims_stop is not None:
+        return claims_stop
+
+    # The hold on a completed close of an issue that claims a deferred build
+    # (DEC-087 point 5): each point no artefact marks, at the head or at the
+    # default branch's tip, waits for the person's go-ahead, asked for below.
+    builds = _builds_held(args.pr_number, pr, closing_issues, capability_root, config)
+
     # CI-status gate (#498). A reviewer's APPROVED verdict is not evidence CI
     # passed — refuse to land a PR whose checks are red or still running. A
     # deliberate override goes through the dedicated --bypass-ci flag
     # (bypassable-with-audit): the audit comment lands on the PR first, then
     # the merge proceeds. Only --bypass-ci clears a non-green CI — no other
-    # bypass silently lands a red check.
-    ci_gate = evaluate_ci_gate(pr.get("statusCheckRollup"))
+    # bypass silently lands a red check. Checks that cannot be read are no
+    # answer, never an answer of no checks: the gate refuses before anything
+    # is written, `--bypass-ci` or not (#1952). No check reported is also what
+    # GitHub answers for a head just pushed, before its checks started, so it
+    # passes only where the base requires none, and is pending otherwise (#1965).
+    rollup = _read_rollup(pr)
+    if rollup.problem:
+        print(
+            f"\n[refused] CI-status gate for PR #{args.pr_number}: its checks could not be "
+            f"read ({rollup.problem}). Nothing was posted or merged.\n"
+            "  → no answer is not an answer of no checks: the gate refuses rather than "
+            "merge a head whose checks it never saw. Run merge-pr again once GitHub "
+            "answers. --bypass-ci does not clear checks that were never read.",
+            file=sys.stderr,
+        )
+        return 2
+    required = (
+        None if rollup.checks else _read_required_checks(str(pr.get("baseRefName") or ""), config)
+    )
+    ci_gate = evaluate_ci_gate(list(rollup.checks), required)
     if not ci_gate.passing:
         if not args.bypass_ci:
+            cause = f"  {ci_gate.cause}.\n" if ci_gate.cause else ""
             print(
                 "\n[refused] CI-status gate: the PR's checks are not all green.\n"
                 f"  failing/pending: {', '.join(ci_gate.failing_checks)}\n"
+                f"{cause}"
                 "  → wait for the checks to pass, or override this CI gate "
                 'explicitly with `--bypass-ci "<reason>"` (posts an audit '
                 "comment).",
@@ -391,8 +531,17 @@ def main() -> int:
             "  ci-status: [bypass-ci] checks not green "
             f"({', '.join(ci_gate.failing_checks)}); reason: {args.bypass_ci.strip()}"
         )
+    elif ci_gate.no_checks:
+        print(f"  ci-status: green (no check reported, and {base} requires none)")
     else:
         print("  ci-status: green")
+
+    # Last before the merge, the test of the change on its base and the changes
+    # ahead of it in line: a clash holds or stops the merge, and a test that cannot
+    # be made stops it too (DEC-090 point 4).
+    clash = _clash(args, pr, capability_root, config)
+    if clash is not None:
+        return clash
 
     head = str(pr.get("headRefOid") or "")
     if args.dry_run:
@@ -412,12 +561,50 @@ def main() -> int:
             "that merged, and the local checkout tidied; nothing written."
         )
         return 0
-    if not args.yes and sys.stdin.isatty():
-        question = (
-            "Enqueue and, once merged, delete the head branch?"
-            if queue.has_queue
-            else "Squash-merge and delete the head branch?"
+    # The merge is the person's to authorise, for the head it merges (DEC-055
+    # point 3): `--yes`, or a yes to a question naming the head the merge is
+    # pinned to. Off a terminal with no `--yes`, nobody can be asked (#1760).
+    named = f"PR #{args.pr_number} at {head[:7] or 'unknown'}"
+    # A change that turns on the sync's switch is held until the person
+    # authorises this merge themselves, at a terminal: an authorisation given up
+    # front does not cover it, and the person is told what turning it on means
+    # ([project-management:DEC-072-sync-gives-missing-cards] point 3).
+    switch = _switch_hold(head, str(pr.get("baseRefName") or ""), capability_root, config)
+    if switch.held:
+        if args.yes or not sys.stdin.isatty():
+            print(switch.refusal(named, f"pkit pm merge-pr {args.pr_number}"), file=sys.stderr)
+            return 2
+        print(switch.said())
+    # A deferred build a close is held for goes ahead only on the person's word
+    # once shown it: each point named with `--close-unmarked`, or a yes at the
+    # prompt below, which names them. A `--yes` without it was given before the
+    # hold was shown (DEC-087 point 5).
+    unmarked = builds.uncovered(args.close_unmarked)
+    if unmarked.held and (args.yes or not sys.stdin.isatty()):
+        closes = ", ".join(f"#{n}" for n in closing_issues)
+        refusal = unmarked.refusal(
+            f"merging {named}, which closes {closes} as completed,",
+            f"pkit pm merge-pr {args.pr_number} --yes",
         )
+        print(f"\n{refusal}", file=sys.stderr)
+        return 2
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print(
+                f"error: no authorisation to merge {named}. This run has no --yes, and no "
+                "terminal to ask at. Nothing was posted or merged. Show the person what the "
+                f"PR changes, and merge it on their authorisation with `merge-pr "
+                f"{args.pr_number} --yes`.",
+                file=sys.stderr,
+            )
+            return 2
+        question = (
+            f"Enqueue {named} and, once merged, delete the head branch?"
+            if queue.has_queue
+            else f"Squash-merge {named} and delete the head branch?"
+        )
+        if unmarked.held:
+            question = f"{question[:-1]}, though nothing shows {', '.join(unmarked.points)} built?"
         reply = input(f"{question} [y/N] ").strip().lower()
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
@@ -430,7 +617,6 @@ def main() -> int:
         if not _post_ci_bypass_audit(
             args.pr_number,
             args.bypass_ci.strip(),
-            invoker,
             ci_gate.failing_checks,
             config,
             head=head,
@@ -534,8 +720,10 @@ def _after_merge(
 
     # Branch cleanup — never fatal, after the hooks. The head branch on GitHub
     # is the backbone's to delete, only at the head that merged; the local
-    # steps warn and continue, so a head branch checked out in a worktree
-    # (#587) is a warning on the local delete, not a failed merge. The record
+    # steps warn and continue. They switch only a clone on the head branch
+    # with a clean working tree, fast-forward a clean one on the default
+    # branch, and leave any other where it is (#2183), so a head branch checked
+    # out in another worktree (#587) is kept, not a failed merge. The record
     # above says the hooks ran, so a re-run of this verb returns before the
     # deletion: the command the line names is the only way to retry it.
     remote = pr_merge.delete_branch(
@@ -842,7 +1030,6 @@ def _ci_bypass_audit_key(reason: str, head: str) -> str:
 
 
 def _ci_bypass_audit_body(
-    invoker: Identity,
     reason: str,
     failing_checks: tuple[str, ...],
     key: str,
@@ -852,7 +1039,6 @@ def _ci_bypass_audit_body(
     (`_lib.audit.render_ci_bypass_audit_body`) under this script's kind marker."""
     return render_ci_bypass_audit_body(
         CI_BYPASS_AUDIT_MARKER,
-        invoker,
         reason,
         failing_checks,
         head,
@@ -863,7 +1049,6 @@ def _ci_bypass_audit_body(
 def _post_ci_bypass_audit(
     pr_number: int,
     reason: str,
-    invoker: Identity,
     failing_checks: tuple[str, ...],
     config: dict,
     *,
@@ -880,7 +1065,7 @@ def _post_ci_bypass_audit(
         "pr",
         pr_number,
         key,
-        _ci_bypass_audit_body(invoker, reason, failing_checks, key, head),
+        _ci_bypass_audit_body(reason, failing_checks, key, head),
         config,
         run=gh_run,
         present_note="ci-bypass audit comment already present; idempotent skip",
@@ -889,6 +1074,129 @@ def _post_ci_bypass_audit(
 
 
 # ---- gh wrappers ----------------------------------------------------
+
+
+def _clash(args: argparse.Namespace, pr: dict, capability_root: Path, config: dict) -> int | None:
+    """The test of clashes before the merge (DEC-090 point 4): the exit code where it
+    stops the merge, None where the merge goes on. A dry run posts no bypass."""
+    asked = clashes.Asked(
+        {**pr, "number": args.pr_number},
+        clashes.MERGE,
+        f"pkit pm merge-pr {args.pr_number}",
+        None if args.dry_run else args.bypass_clash,
+        dry_run=bool(args.dry_run),
+    )
+    if args.dry_run and args.bypass_clash:
+        print(f"  (dry-run: {clashes.FLAG} would be posted where a clash needs it)")
+    outcome = clashes.check(asked, capability_root, config)
+    stop = _CLASH_EXITS.get(outcome.kind)
+    for line in outcome.lines:
+        print(f"  {line}", file=sys.stderr if stop is not None else sys.stdout)
+    return stop
+
+
+def _switch_hold(head: str, base: str, capability_root: Path, config: dict) -> sync_switch.Hold:
+    """Whether merging ``head`` into ``base`` turns on the sync's switch, read
+    from the host, which holds both whether or not this clone does."""
+    return sync_switch.on_host(head, base, capability_root, config)
+
+
+def _waits_gate(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> int | None:
+    """The waits gate on the merge (DEC-085 points 8 and 9): the exit code of its
+    refusal, said on standard error, or None where it passes or the key is off."""
+    gate = wait_gates.change_gate(
+        capability_root,
+        config,
+        phase=wait_gates.MERGE,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] waits: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"\n[refused] waits gate: PR #{pr_number} does not merge while what it "
+                "rests on has not landed (DEC-085 points 8 and 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _claims_gate(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> int | None:
+    """The claims gate on the merge (DEC-087 point 4): the exit code of its refusal,
+    said on standard error, or None where it passes."""
+    gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=pr_number,
+        base=str(pr.get("baseRefName") or ""),
+        head=str(pr.get("headRefOid") or ""),
+        head_branch=str(pr.get("headRefName") or ""),
+        cross_repository=bool(pr.get("isCrossRepository")),
+        closes=closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"\n[refused] claims gate: PR #{pr_number} does not merge while it makes a "
+                "deferred build owed that no open issue claims (DEC-087 point 4):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _builds_held(
+    pr_number: int, pr: dict, closes: list[int], capability_root: Path, config: dict
+) -> claim_closes.Hold:
+    """The deferred builds the open issues this merge closes claim that no artefact
+    marks, asked at the PR's head, fetched where this clone lacks it, and at the
+    default branch's tip (DEC-087 point 5, `_lib.claim_closes`), each shown. An
+    issue that is closed already, or whose body cannot be read, asks nothing: the
+    checkbox gate refuses one it could not read."""
+    closing: list[claim_closes.Closing] = []
+    for number in closes:
+        issue = _gh_get_issue(number, config)
+        if issue is None or str(issue.get("state") or "").lower() == "closed":
+            continue
+        closing.append(claim_closes.Closing(number, str(issue.get("body") or "")))
+    if not claim_closes.claims(closing):
+        return claim_closes.Hold()
+    hold = claim_closes.find(
+        closing,
+        root=sync_switch.repo_root(capability_root),
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=str(pr.get("headRefOid") or "") or None,
+        source=pull_request_source(
+            str(pr.get("headRefName") or ""),
+            pr_number,
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        ),
+    )
+    for line in hold.lines():
+        print(f"  {line}")
+    return hold
 
 
 def _gh_get_pr(pr_number: int, config: dict) -> dict | None:
@@ -900,7 +1208,7 @@ def _gh_get_pr(pr_number: int, config: dict) -> dict | None:
                 "view",
                 str(pr_number),
                 "--json",
-                "title,body,state,url,headRefName,headRefOid,baseRefName,statusCheckRollup,isCrossRepository",
+                "title,body,state,url,headRefName,headRefOid,baseRefName,statusCheckRollup,isCrossRepository,isDraft",
             ],
             config,
             check=False,
@@ -915,9 +1223,48 @@ def _gh_get_pr(pr_number: int, config: dict) -> dict | None:
         )
         return None
     try:
-        return json.loads(proc.stdout)
+        pr = json.loads(proc.stdout)
     except json.JSONDecodeError:
+        pr = None
+    if not isinstance(pr, dict):
+        print(
+            f"error: gh pr view {pr_number} gave an answer that is not a PR's JSON. "
+            "Nothing was merged.",
+            file=sys.stderr,
+        )
         return None
+    return pr
+
+
+@dataclass(frozen=True)
+class _RollupReading:
+    """The PR's checks, as `gh pr view` answered them — none where no check has
+    reported — or, in `problem`, why the answer carries none, which is not an
+    answer of no checks (#1952, as done-work's since #1946)."""
+
+    checks: tuple[dict, ...] = ()
+    problem: str = ""
+
+
+def _read_rollup(pr: dict) -> _RollupReading:
+    """Read the PR's `statusCheckRollup` for the CI-status gate (#498).
+
+    GitHub answers an empty rollup for a PR no check reported on, which the
+    gate passes only where the PR's base requires no check (#1965). A rollup
+    the answer leaves out, carries as null, or carries as anything but a list
+    of checks is no answer: `problem` names it, and the gate refuses on it
+    (#1952).
+    """
+    rollup = pr.get("statusCheckRollup")
+    if not isinstance(rollup, list) or not all(isinstance(check, dict) for check in rollup):
+        return _RollupReading(problem="gh's answer carries no statusCheckRollup")
+    return _RollupReading(tuple(rollup))
+
+
+def _read_required_checks(base: str, config: dict) -> RequiredChecks:
+    """Read the checks the PR's base branch requires, for a rollup with no
+    check (#1965), through the pm `gh` helper (`_lib.ci_checks`)."""
+    return read_required_checks(base, config, gh_run)
 
 
 def _gh_get_issue(issue_number: int, config: dict) -> dict | None:

@@ -1,0 +1,75 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# What depends on one thing: the starter's network, its right column under a head and
+# wider than its left, since the right holds the paths of what depends on the thing, which
+# never break, where the left holds one short path. The lane between them is wide enough
+# for a tie to show a mark halfway along its shaft, clear of its arrowhead, as a broken tie
+# shows its cut.
+status: experimental
+about: >-
+  One thing and what depends on it: the thing on the left, drawn by the piece's file, in a
+  column seven twentieths of the width less the lane, centred down; on the right, under a
+  head in the starter's head type, what depends on it in a column, each drawn by the
+  piece's document; and ties between them, drawn by the connector unless the content names
+  another, over a lane of thirteen hundredths of the width between the columns.
+
+fields:
+  type: object
+  required: [left, right]
+  properties:
+    left:
+      type: array
+      minItems: 1
+      description: The thing others depend on, top first, each with the fields of the file.
+      items: {type: object}
+    head:
+      type: string
+      description: What the right column holds, in a few words.
+      x-pkit-prose: true
+    right:
+      type: array
+      minItems: 1
+      description: What depends on the thing, top first, each with the fields of the document.
+      items: {type: object}
+    ties:
+      type: array
+      description: The ties between items, each from one item to another, both named by their key paths.
+      items: {type: object}
+    tie:
+      type: object
+      description: The component that draws each tie that names none, the connector unless the content names another.
+
+lists:
+  ties: {component: tie, ends: [from, to]}
+
+values:
+  lane: "=:width * 13 / 100"
+  left-width: "=(:width - lane) * 7 / 20"
+  right-width: "=:width - lane - left-width"
+
+parts:
+  head:
+    when: head
+    text: {content: head, style: starter.type.head, fill: text-primary}
+    x: "=:width - right-width"
+    width: "=right-width"
+  right:
+    repeat: right
+    draw: piece/document
+    x: "=:width - right-width"
+    y: "=head.bottom + min(head.height, @space.2)"
+    width: "=right-width"
+    column: {gap: "=@space.2", align-items: stretch}
+  left:
+    repeat: left
+    draw: piece/file
+    y: "=right.y + (right.height - left.height) / 2"
+    width: "=left-width"
+    column: {gap: "=@starter.gap", align-items: stretch}
+  ties:
+    repeat: ties
+    draw: starter/connector
+
+preferred:
+  height: "=max(left.bottom, right.bottom)"

@@ -11,6 +11,7 @@ import pytest
 
 import project_kit.cli as cli_mod
 import project_kit.report as _rep_for_pins
+from project_kit.acting_account import Reading
 from project_kit.report import (
     KINDS,
     REPORT_TARGET,
@@ -26,7 +27,6 @@ _REAL_RESOLVE_CONTEXT = cli_mod._resolve_report_context
 #: Real gh seams, captured before the autouse pins below replace them —
 #: tests exercising the real functions restore these explicitly.
 _REAL_GH_AUTHENTICATED = _rep_for_pins.gh_authenticated
-_REAL_CURRENT_LOGIN = _rep_for_pins.current_login
 _REAL_ENSURE_KIND_LABEL = _rep_for_pins.ensure_kind_label
 _REAL_LOCAL_REPORTED_NOTES = _rep_for_pins.local_reported_notes
 
@@ -41,7 +41,11 @@ def _pinned_report_context(monkeypatch):
     Tests override per-case (or restore the captured real functions)."""
     monkeypatch.setattr(cli_mod, "_resolve_report_context", lambda *a, **k: (None, None))
     monkeypatch.setattr(_rep_for_pins, "gh_authenticated", lambda: False)
-    monkeypatch.setattr(_rep_for_pins, "current_login", lambda: "tester")
+    monkeypatch.setattr(
+        _rep_for_pins,
+        "posting_account",
+        lambda: Reading(account="tester", kind="user", login="tester"),
+    )
     monkeypatch.setattr(_rep_for_pins, "ensure_kind_label", lambda *a, **k: True)
     # Pin the local reported-note cross-tag read (#664) to empty so list
     # rendering never depends on this checkout's own scratchpad state; the
@@ -353,6 +357,7 @@ def test_cli_file_yes_stages_and_does_not_post(tmp_path, monkeypatch) -> None:
     assert rep.list_staged(tmp_path)  # the payload landed as a draft
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_cli_file_confirm_yes_posts(monkeypatch) -> None:
     monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
     monkeypatch.setattr(
@@ -367,6 +372,7 @@ def test_cli_file_confirm_yes_posts(monkeypatch) -> None:
     assert "filed:" in res.output and "700" in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_cli_file_decline_degrades(monkeypatch) -> None:
     posted = {"v": False}
     monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
@@ -439,7 +445,7 @@ def test_list_my_reports_filters_to_members_and_sorts(monkeypatch) -> None:
         return issues
 
     monkeypatch.setattr(rep, "_gh_json", fake)
-    reports = rep.list_my_reports("o/r")
+    reports = rep.list_my_reports("o/r", account="tester")
     assert reports is not None
     assert [r.number for r in reports] == [3, 1]  # #2 dropped; newest-first
     assert reports[0].state == "closed" and reports[0].kind == "feedback"
@@ -502,7 +508,7 @@ def test_list_my_reports_excludes_ordinary_prefix_titled_issues(monkeypatch) -> 
         },
     ]
     monkeypatch.setattr(rep, "_gh_json", lambda args: issues)
-    reports = rep.list_my_reports("o/r")
+    reports = rep.list_my_reports("o/r", account="tester")
     assert reports is not None
     assert [r.number for r in reports] == [32, 33]  # the pm issues stay OUT
     assert reports[0].kind == "bug" and reports[1].kind == "feedback"
@@ -533,7 +539,7 @@ def test_list_my_reports_unions_locally_reported(tmp_path: Path, monkeypatch) ->
         return None  # #999 unfetchable
 
     monkeypatch.setattr(rep, "_gh_json", fake)
-    reports = rep.list_my_reports("o/r", tmp_path)
+    reports = rep.list_my_reports("o/r", tmp_path, account="tester")
     assert reports is not None
     assert [r.number for r in reports] == [660]
     assert reports[0].kind == "feedback"  # prefix classifies the member
@@ -541,7 +547,6 @@ def test_list_my_reports_unions_locally_reported(tmp_path: Path, monkeypatch) ->
 
 
 def test_list_my_reports_includes_attributed(monkeypatch) -> None:
-    monkeypatch.setattr(rep, "current_login", _REAL_CURRENT_LOGIN)
 
     def fake(args):
         if args[:3] == ["gh", "api", "user"]:
@@ -571,7 +576,7 @@ def test_list_my_reports_includes_attributed(monkeypatch) -> None:
         return None
 
     monkeypatch.setattr(rep, "_gh_json", fake)
-    reports = rep.list_my_reports("o/r")
+    reports = rep.list_my_reports("o/r", account="mike")
     assert reports is not None
     assert [r.number for r in reports] == [9, 1]  # newest first
     assert next(r for r in reports if r.number == 9).attributed is True
@@ -580,7 +585,6 @@ def test_list_my_reports_includes_attributed(monkeypatch) -> None:
 
 def test_list_my_reports_authored_wins_over_attributed(monkeypatch) -> None:
     # an issue both authored and self-attributed should render as authored.
-    monkeypatch.setattr(rep, "current_login", _REAL_CURRENT_LOGIN)
 
     def fake(args):
         if args[:3] == ["gh", "api", "user"]:
@@ -595,7 +599,7 @@ def test_list_my_reports_authored_wins_over_attributed(monkeypatch) -> None:
         return [issue]  # both --author and --search return it
 
     monkeypatch.setattr(rep, "_gh_json", fake)
-    reports = rep.list_my_reports("o/r")
+    reports = rep.list_my_reports("o/r", account="mike")
     assert reports is not None
     assert [r.number for r in reports] == [5]
     assert reports[0].attributed is False  # authored wins the de-dup
@@ -606,7 +610,7 @@ def test_cli_report_list_marks_attributed(monkeypatch) -> None:
     monkeypatch.setattr(
         rep,
         "list_my_reports",
-        lambda t, root=None: [
+        lambda t, root=None, **k: [
             rep.ReportSummary(9, "for mike", "feedback", "open", "2026-08-05", attributed=True)
         ],
     )
@@ -617,7 +621,7 @@ def test_cli_report_list_marks_attributed(monkeypatch) -> None:
 
 def test_list_my_reports_gh_failure_returns_none(monkeypatch) -> None:
     monkeypatch.setattr(rep, "_gh_json", lambda args: None)
-    assert rep.list_my_reports("o/r") is None
+    assert rep.list_my_reports("o/r", account="tester") is None
 
 
 def test_show_report_resolves_tracked_by(monkeypatch) -> None:
@@ -657,7 +661,7 @@ def test_cli_report_list(monkeypatch) -> None:
     monkeypatch.setattr(
         rep,
         "list_my_reports",
-        lambda target, root=None: [
+        lambda target, root=None, **k: [
             rep.ReportSummary(
                 1,
                 "a bug",
@@ -682,7 +686,7 @@ def test_cli_report_list_without_url_degrades_to_bare_row(monkeypatch) -> None:
     monkeypatch.setattr(
         rep,
         "list_my_reports",
-        lambda target, root=None: [rep.ReportSummary(1, "a bug", "bug", "open", "2026-08-01")],
+        lambda target, root=None, **k: [rep.ReportSummary(1, "a bug", "bug", "open", "2026-08-01")],
     )
     res = CliRunner().invoke(main, ["report"])
     assert res.exit_code == 0
@@ -713,7 +717,7 @@ def test_list_my_reports_tree_pairs_each_with_tracked(monkeypatch) -> None:
         return None
 
     monkeypatch.setattr(rep, "_gh_json", fake_gh_json)
-    rows = rep.list_my_reports_tree("o/r")
+    rows = rep.list_my_reports_tree("o/r", account="tester")
     assert rows is not None
     assert len(rows) == 1
     summary, tracked = rows[0]
@@ -758,7 +762,7 @@ def test_list_my_reports_tree_excludes_and_unions_like_flat(tmp_path: Path, monk
         return None
 
     monkeypatch.setattr(rep, "_gh_json", fake_gh_json)
-    rows = rep.list_my_reports_tree("o/r", tmp_path)
+    rows = rep.list_my_reports_tree("o/r", tmp_path, account="tester")
     assert rows is not None
     assert [(s.number, s.kind) for s, _ in rows] == [(660, "feedback")]
     assert rows[0][1] == {7: rep.TrackedFix("closed", "the fix", "https://github.com/o/r/issues/7")}
@@ -769,7 +773,7 @@ def test_cli_report_tree(monkeypatch) -> None:
     monkeypatch.setattr(
         rep,
         "list_my_reports_tree",
-        lambda target, root=None: [
+        lambda target, root=None, **k: [
             (
                 rep.ReportSummary(
                     42,
@@ -800,7 +804,7 @@ def test_cli_report_tree_offline_degrades_to_number_and_state(monkeypatch) -> No
     monkeypatch.setattr(
         rep,
         "list_my_reports_tree",
-        lambda target, root=None: [
+        lambda target, root=None, **k: [
             (
                 rep.ReportSummary(42, "fb", "feedback", "open", "2026-08-03"),
                 {7: rep.TrackedFix("unknown")},
@@ -861,7 +865,7 @@ def test_cli_report_list_tags_locally_reported_note(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(
         rep,
         "list_my_reports",
-        lambda t, root=None: [
+        lambda t, root=None, **k: [
             rep.ReportSummary(659, "channel ux", "feedback", "open", "2026-08-10"),
             rep.ReportSummary(700, "unrelated", "bug", "open", "2026-08-09"),
         ],
@@ -882,7 +886,7 @@ def test_cli_report_tree_tags_locally_reported_note(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(
         rep,
         "list_my_reports_tree",
-        lambda t, root=None: [
+        lambda t, root=None, **k: [
             (
                 rep.ReportSummary(659, "channel ux", "feedback", "open", "2026-08-10"),
                 {},
@@ -1268,8 +1272,10 @@ def test_cli_inbox_resolved_yes_lists_but_never_closes(monkeypatch) -> None:
     assert "#10" in res.output and "listing only" in res.output
 
 
-def test_cli_inbox_resolved_no_input_never_closes(monkeypatch) -> None:
-    # non-interactive without --yes: the confirm aborts on EOF; nothing closes.
+@pytest.mark.parametrize("piped", [None, "y\n"], ids=["no-input", "piped-yes"])
+def test_cli_inbox_resolved_off_a_terminal_never_closes(monkeypatch, piped: str | None) -> None:
+    # Off a terminal without --yes, the close is refused after the listing, and a
+    # `y` piped in is never read as the maintainer's answer (#2003).
     closed = {"v": False}
     monkeypatch.setattr(rep, "in_report_target", lambda: True)
     monkeypatch.setattr(rep, "list_resolved", lambda target: [_RESOLVED_ROW])
@@ -1278,11 +1284,15 @@ def test_cli_inbox_resolved_no_input_never_closes(monkeypatch) -> None:
         "close_report_as_resolved",
         lambda *a, **k: closed.__setitem__("v", True) or True,
     )
-    res = CliRunner().invoke(main, ["report", "inbox", "--resolved"])
+    res = CliRunner().invoke(main, ["report", "inbox", "--resolved"], input=piped)
     assert closed["v"] is False
-    assert res.exit_code != 0  # aborted at the confirm, after listing
+    assert res.exit_code == 1
+    assert "#10" in res.output  # listed first
+    assert "refusing to close the resolved reports" in res.output
+    assert "Post a closing comment" not in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_cli_inbox_resolved_confirm_closes(monkeypatch) -> None:
     calls: list[tuple] = []
     monkeypatch.setattr(rep, "in_report_target", lambda: True)
@@ -1298,6 +1308,7 @@ def test_cli_inbox_resolved_confirm_closes(monkeypatch) -> None:
     assert "Closed #10" in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_cli_inbox_resolved_decline_skips(monkeypatch) -> None:
     closed = {"v": False}
     monkeypatch.setattr(rep, "in_report_target", lambda: True)
@@ -1506,6 +1517,7 @@ def test_cli_draft_path_uses_remote_fallback_without_prompt(tmp_path: Path, monk
     assert urllib.parse.quote_plus("Project: remote-repo") in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_cli_interactive_compose_prompts_once_and_writes_back(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / ".pkit").mkdir()
     monkeypatch.setattr(cli_mod, "find_target_root", lambda: tmp_path)
@@ -1540,6 +1552,34 @@ def test_cli_interactive_compose_prompts_once_and_writes_back(tmp_path: Path, mo
     assert "Project: myproj" in res2.output  # echoed body carries the context
 
 
+def test_cli_api_path_off_a_terminal_asks_no_name_and_writes_nothing(
+    tmp_path: Path, monkeypatch
+) -> None:
+    # Off a terminal the API path asks nothing: the answers piped in name no project,
+    # save no name and post nothing (#2003).
+    (tmp_path / ".pkit").mkdir()
+    monkeypatch.setattr(cli_mod, "find_target_root", lambda: tmp_path)
+    monkeypatch.setattr(cli_mod, "_resolve_report_context", _REAL_RESOLVE_CONTEXT)
+    monkeypatch.setattr(rc_mod, "git_remote_repo_name", lambda root: None)
+    monkeypatch.setattr(rc_mod, "pm_workstream", lambda root: None)
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    posted = {"v": False}
+    monkeypatch.setattr(
+        rep, "file_report_via_gh", lambda *a, **k: posted.__setitem__("v", True) or "url"
+    )
+    res = CliRunner().invoke(
+        main,
+        ["report", "bug", "--title", "t", "--body", "b", "--file"],
+        input="myproj\ny\ny\n",
+    )
+    assert res.exit_code == 1
+    assert "Project name for the report" not in res.output
+    assert not rc_mod.project_config_path(tmp_path).exists()
+    assert posted["v"] is False
+    assert "refusing to post: stdin is not a terminal" in res.output
+
+
+@pytest.mark.usefixtures("at_a_terminal")
 def test_cli_interactive_prompt_blank_omits_and_writes_nothing(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / ".pkit").mkdir()
     monkeypatch.setattr(cli_mod, "find_target_root", lambda: tmp_path)
@@ -1562,13 +1602,12 @@ def test_cli_interactive_prompt_blank_omits_and_writes_nothing(tmp_path: Path, m
 def test_list_my_reports_fetches_bodies_and_reads_project_marker(
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(rep, "current_login", _REAL_CURRENT_LOGIN)
     queries: list[list[str]] = []
 
     def fake(args):
         queries.append(args)
         if args[:3] == ["gh", "api", "user"]:
-            return None  # no login -> attributed query skipped
+            return None
         return [
             {
                 "number": 1,
@@ -1581,7 +1620,7 @@ def test_list_my_reports_fetches_bodies_and_reads_project_marker(
         ]
 
     monkeypatch.setattr(rep, "_gh_json", fake)
-    reports = rep.list_my_reports("o/r")
+    reports = rep.list_my_reports("o/r", account="tester")
     assert reports is not None
     assert reports[0].project == "alpha" and reports[0].workstream == "cli"
     list_query = next(q for q in queries if "list" in q)
@@ -1593,7 +1632,7 @@ def test_cli_report_list_shows_project_per_row(monkeypatch) -> None:
     monkeypatch.setattr(
         rep,
         "list_my_reports",
-        lambda t, root=None: [
+        lambda t, root=None, **k: [
             rep.ReportSummary(1, "a bug", "bug", "open", "2026-08-01", project="alpha")
         ],
     )

@@ -33,7 +33,6 @@ no divergence (DEC-032 D4).
 Gates:
   - Membership (closed-mode refuses non-members).
   - PR must exist for the issue's branch.
-  - The resolved required-local set must be non-empty.
   - Resolution must succeed: a not-ok contribution collection (malformed
     declaration / undeployed contributed agent), an invalid opt-out or
     not-code list, an unresolvable closing-issue lookup, or changed files
@@ -41,18 +40,28 @@ Gates:
     is never silently skipped (fail-closed, DEC-032 D5), consistent with the
     gate's posture.
 
+No local reviewer of the project's own is needed (#1934): the set is worked
+out first, so each reviewer an installed capability contributes runs whether
+or not `local_registered:` names any. A PR whose set is empty, registered and
+contributed alike, runs nothing: the run says so and exits 0, and the gate
+reads any remote reviewer's verdict.
+
 Side-effects:
-  - For each required reviewer: read the PR's head commit and its base
-    branch's head, invoke the reviewer (via the harness's agent runtime) on
-    that head, read the head again, and post the verdict as a comment whose
-    marker names the head the reviewer was shown and the base it was reviewed
+  - Read the PR's head commit and its base branch's head once, then start
+    every required reviewer that is not fresh at the same time (#1594), each
+    invoked (via the harness's agent runtime) on that head, at most
+    `--parallel` of them at once. Once they end, read the head again and post
+    each verdict, in the order of the required set, as a comment whose marker
+    names the head the reviewer was shown and the base it was reviewed
     against (`<!-- pkit-verdict sha=<oid> base=<oid> -->`, #1179). A head
-    that moved during the review is reported and the verdict is still posted
-    against the head it reviewed — the freshness rule then judges the
-    changes since, exactly as for any later push; the native review is
-    skipped, since GitHub would attach it to a head the reviewer never saw.
-    When the head cannot be read the verdict names none and is judged by
-    the latest commit's time.
+    that moved during the reviews is reported and each verdict is still
+    posted against the head it reviewed — the freshness rule then judges the
+    changes since, exactly as for any later push; the native reviews are
+    skipped, since GitHub would attach them to a head the reviewers never
+    saw. When the head cannot be read the verdicts name none and are judged
+    by when the PR's head arrived. Each reviewer's lines print together, in
+    the order of the required set; one reviewer that fails or times out does
+    not stop the others.
   - Skips a required reviewer whose verdict is still fresh (#1178): its
     latest verdict is one the freshness rule (`_lib.verdict_freshness`, the
     one `done-work`'s gate applies, #1179) holds fresh, read with the SAME
@@ -70,25 +79,63 @@ Side-effects:
     PR's verdicts cannot be read, every required reviewer runs.
 
 Agent invocation:
-  At v1, the kit invokes Claude Code agents via the `claude` CLI when
-  available. Adopters with non-Claude-Code harnesses or custom invocation
-  flows can subclass / override by editing this script's `_invoke_agent`
-  function. Per DEC-028, this capability ships a default `pm-reviewer` agent
+  Each reviewer runs through the backbone's run command, `pkit agents run`,
+  reached through `_lib.agent_runs` (ADR-066 point 10). The backbone starts
+  the runner the project's adapter registers, and the runner starts the
+  harness; this script calls no harness. Each reviewer starts in the project's
+  root, whichever folder of the project the command is run in (#2255): a
+  harness started in a folder below it takes none of the project's settings.
+  A project whose registered adapters have no runner gets no reviews, and
+  each reviewer's line says why. A project with another harness answers
+  through its own adapter's runner, not by editing this script. Per DEC-028,
+  this capability ships a default `pm-reviewer` agent
   at `.pkit/capabilities/project-management/agents/pm-reviewer.md` that emits
   the local-path verdict format and applies pm conventions; adopters may
   configure `local_registered: name: pm-reviewer` to use it, register their
   own agent under `.claude/agents/`, or replace the default entirely.
 
+Where reviewers work:
+  In a seat's clone, each reviewer works in a clone of its own, which the
+  backbone's run command makes from the code host at the default branch's
+  head and removes once the run ends (`_lib.reviewer_clones`, ADR-102). So the
+  seat's working tree stays where the seat left it, and no reviewer works where
+  another does. The brief tells the reviewer that its working tree holds the
+  default branch's head, not the change, and that it reads the change by its
+  diff and by its files at the head's commit. Where the clone cannot be asked
+  for, its reviewers do not run, and the run exits 2. Where the backbone cannot
+  write its folder for the clone, as from inside a sandbox on Linux, each
+  reviewer's line names a review at the person's own terminal as the way out.
+  A seat's clone is one whose runtime folder names a seat, and never a linked
+  worktree; elsewhere, reviewers work in the project's root, as above.
+
 Exit codes:
-  0  every required reviewer invoked + comment posted, or skipped as fresh
+  0  every required reviewer invoked + comment posted, or skipped as fresh;
+     or the PR requires no local reviewer
   1  membership refusal
-  2  usage error / no agents configured / gh failure / required set
-     unresolvable (fail-closed); or, called with a pinned head, the PR's head
-     could not be read before a review, and no further reviewer ran
+  2  usage error / gh failure / required set unresolvable (fail-closed); or,
+     called with a pinned head, the PR's head could not be read before the
+     reviews, and no reviewer ran
   3  one or more agent invocations failed (verdicts not posted); or, called
      with a pinned head (`review(argv, pinned_head=…)`, as `land-work` calls
-     it), the PR was found at another head — where its verdicts were read, or
-     before or after a review — and no further reviewer ran
+     it), the PR was found at another head — where its verdicts were read or
+     before the reviews, and no reviewer ran; or after the reviews, and the
+     verdicts they made were posted
+  4  held: the change clashes with a change ahead of it in line, so no
+     reviewer ran; run it again once that change lands (DEC-090 points 3 and 6)
+  5  the change clashes with its base, so no reviewer ran: merge the base into
+     the branch, resolve the clash, push and run it again (DEC-090 point 3)
+  6  the change clashes a third time, after two merges of the base that each
+     resolved a clash, so no reviewer ran: ask the person (DEC-090 point 8)
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+  Before any reviewer runs, where one would, the change is tested on its base and
+  the changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false`
+  turns the checks off. A draft is outside the line. A test that cannot be made lets
+  the review go on, and says so. `--bypass-clash "<reason>"` is a person's word: on a
+  held change it lets the change go ahead of the one that holds it, and past a third
+  clash it lets the change go on, each posted on the PR as an audit comment.
+  A change ahead that clashes and is idle goes back to draft, with a comment, and the
+  test runs again without it (DEC-092); a dry run says which it would return.
 """
 
 from __future__ import annotations
@@ -96,10 +143,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
-import shutil
-import subprocess
 import sys
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -107,10 +153,21 @@ from ruamel.yaml import YAML
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, session_guard
+from _lib import (
+    agent_runs,
+    bootstrap_gate,
+    clashes,
+    friction_answers,
+    head_programs,
+    issue_branch,
+    pr_head,
+    reviewer_clones,
+    session_guard,
+)
 from _lib.agent_verdicts import PATH_LOCAL, gate_candidates, stamp_verdict
 from _lib.audit import short_sha
 from _lib.author_delta import author_delta, base_kept
+from _lib.escaped_output import escaping
 from _lib.gh import gh_get_issue, gh_run, load_adopter_config
 from _lib.membership import (
     CAPABILITY_NAME,
@@ -128,6 +185,7 @@ from _lib.required_reviewers import (
     ERROR_COLLECTION,
     ERROR_NOT_CODE,
     ERROR_OPT_OUT,
+    ERROR_RULED_ARTEFACTS,
     ERROR_TOO_MANY_CHANGED_FILES,
     NOT_CODE_PATH,
     RequiredReviewersError,
@@ -135,11 +193,12 @@ from _lib.required_reviewers import (
 )
 from _lib.review_contributions import collect_contributions
 from _lib.review_opt_outs import OPT_OUT_PATH
+from _lib.ruled_artefacts import ruled_altered
 from _lib.verdict_freshness import FreshnessRule, head_sha
 
 # ---- per-agent reviewer timeout (issue #766) -------------------------
 #
-# The `claude` subprocess invoking each reviewer is capped by a wall-clock
+# The run of each reviewer (`_lib.agent_runs`) is capped by a wall-clock
 # timeout. It is a SINGLE uniform knob applied to every reviewer — deliberately
 # not a per-agent map (COR-007: one value, not a table to maintain). Reviewer
 # agent runs are slow AND variable (observed 300s to >600s on the same
@@ -166,6 +225,16 @@ AGENT_TIMEOUT_ENV = "PKIT_REVIEW_AGENT_TIMEOUT"
 AGENT_EFFORT_ENV = "PKIT_REVIEW_AGENT_EFFORT"
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
+# ---- how many reviewers run at once (issue #1594) ----------------------
+#
+# The reviewers a run invokes start together, so the run waits for the slowest
+# of them, not for their sum. Each is a subprocess of its own, so a
+# thread per reviewer is all the run holds. A cap limits how many run at once:
+# `1` runs them in turn, in the order of the required set. Like the timeout it
+# is one value, resolved once in `review()`. Precedence: `--parallel` flag >
+# `PKIT_REVIEW_PARALLEL` env var > the default, no cap (the whole set at once).
+PARALLEL_ENV = "PKIT_REVIEW_PARALLEL"
+
 
 def _resolve_agent_timeout(cli_value: str | None, env: dict) -> int:
     """Resolve the per-agent reviewer timeout in seconds.
@@ -177,6 +246,9 @@ def _resolve_agent_timeout(cli_value: str | None, env: dict) -> int:
     A non-integer, zero, or negative value is a usage error and raises
     `ValueError` with a helpful message (fail fast) rather than silently
     falling back to the default — a bad knob should be corrected, not ignored.
+    So is a value above the longest limit the backbone's run command takes
+    (`agent_runs.MAX_LIMIT_SECONDS`, a week): every reviewer's run would be
+    refused.
     """
     if cli_value is not None:
         raw: object = cli_value
@@ -198,7 +270,49 @@ def _resolve_agent_timeout(cli_value: str | None, env: dict) -> int:
             f"invalid reviewer timeout from {source}: {value} — must be a "
             "positive number of seconds."
         )
+    if value > agent_runs.MAX_LIMIT_SECONDS:
+        raise ValueError(
+            f"invalid reviewer timeout from {source}: {value} — must be at most "
+            f"{agent_runs.MAX_LIMIT_SECONDS} seconds (a week), the longest limit a run takes."
+        )
     return value
+
+
+def _resolve_parallel(cli_value: str | None, env: dict) -> int | None:
+    """Resolve how many reviewers run at once; None runs the whole set at once.
+
+    Precedence: `--parallel` flag > `PKIT_REVIEW_PARALLEL` env var > no cap.
+    An empty variable is treated as absent. A non-integer, zero, or negative
+    value is a usage error and raises `ValueError` naming its source (fail
+    fast), never a silent fall-back to the default.
+    """
+    if cli_value is not None:
+        raw: object = cli_value
+        source = "--parallel"
+    elif env.get(PARALLEL_ENV):
+        raw = env[PARALLEL_ENV]
+        source = f"${PARALLEL_ENV}"
+    else:
+        return None
+
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"invalid reviewer cap from {source}: {raw!r} is not an integer number of reviewers."
+        ) from None
+    if value <= 0:
+        raise ValueError(
+            f"invalid reviewer cap from {source}: {value} — must be a positive number of reviewers."
+        )
+    return value
+
+
+def _parallel_line(cap: int | None) -> str:
+    """The header line's words for the cap `_resolve_parallel` resolved."""
+    if cap is None:
+        return "all at once"
+    return "one at a time" if cap == 1 else f"at most {cap} at once"
 
 
 def _resolve_agent_effort(
@@ -249,6 +363,9 @@ class ReviewRun:
 
     exit_code: int
     pr_number: int | None = None
+    #: The PR's required local reviewers, as the run worked them out; empty
+    #: when it stopped before that, and when the PR requires none.
+    required: tuple[str, ...] = ()
     #: Reviewers whose fresh verdict was left standing: name → token.
     kept: dict[str, str] = field(default_factory=dict)
     #: The comment body of each kept verdict.
@@ -265,6 +382,21 @@ class ReviewRun:
     #: Why the run stopped short of the reviewers (exit 1 or 2), as the line
     #: it reported that with; empty otherwise.
     reason: str = ""
+    #: What the test of the change on its base and the changes ahead of it found
+    #: before the reviewers ran (DEC-090 point 3); None where it was not made.
+    clash: clashes.Outcome | None = None
+
+
+#: The exits of a review a clash stops before any reviewer runs (DEC-090 points 3
+#: and 8): held behind a change ahead, stopped on its base, or a third clash.
+EXIT_HELD = 4
+EXIT_BASE_CLASH = 5
+EXIT_CLASHED_TWICE = 6
+_CLASH_EXITS = {
+    clashes.HELD: EXIT_HELD,
+    clashes.BASE: EXIT_BASE_CLASH,
+    clashes.ASK: EXIT_CLASHED_TWICE,
+}
 
 
 def _stopped(
@@ -278,25 +410,45 @@ def _stopped(
     return ReviewRun(exit_code, pr_number=pr_number, reason=first or reason)
 
 
+@escaping
 def main() -> int:
     return review().exit_code
 
 
-def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun:
+def review(
+    argv: list[str] | None = None,
+    *,
+    pinned_head: str = "",
+    branch_reading: issue_branch.Reading | None = None,
+    standing: head_programs.Standing | None = None,
+    again: str = "",
+) -> ReviewRun:
     """Run review-pr on `argv` (default: the command line).
 
     `pinned_head` is for a verb that composes this one (`land-work`, #1203): the
-    PR head it waited for the checks on. A reviewer is then invoked only on
-    that head, and a fresh verdict is kept only when it was judged fresh for
-    that head. When the PR is found at another head — where the verdicts are
-    read, before an invocation or after one — no further reviewer runs (exit
-    3, `ReviewRun.moved_to`); when the head cannot be read before an
-    invocation, none runs either (exit 2, `ReviewRun.reason`).
+    PR head it waited for the checks on. The reviewers are then invoked only
+    on that head, and a fresh verdict is kept only when it was judged fresh
+    for that head. When the PR is found at another head where the verdicts
+    are read, or before the reviews, no reviewer runs (exit 3,
+    `ReviewRun.moved_to`); when the head cannot be read before the reviews,
+    none runs either (exit 2, `ReviewRun.reason`). When it is found at
+    another head after the reviews, the verdicts they made are posted against
+    the pinned head, and the run exits 3 with `ReviewRun.moved_to` set.
+
+    `branch_reading` is the issue's branch as that verb read it
+    (`_lib.issue_branch`, #1608), so the run neither reads it again nor finds
+    another.
+
+    `standing` is what that verb's test found of the head, and whether a person
+    named it (DEC-067), so the run neither takes the test again nor asks twice.
+
+    `again` is the command a held review names to run again, that verb's own,
+    by default `pkit pm review-pr <N>` (DEC-090 point 6).
     """
     parser = argparse.ArgumentParser(
         description=(
-            "Invoke every locally-registered review agent against the PR's "
-            "diff; post each verdict as a comment. Per DEC-028."
+            "Invoke every local reviewer the PR requires, registered or contributed, "
+            "against its diff; post each verdict as a comment. Per DEC-028 and DEC-032."
         ),
     )
     parser.add_argument("issue_number", type=int)
@@ -311,8 +463,9 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
         "--no-native",
         action="store_true",
         help="Don't post a native GitHub review (APPROVE / REQUEST_CHANGES) — "
-        "only the comment verdict. Per DEC-028 (amended). The native review is "
-        "what shows in the PR UI and satisfies branch protection; it is skipped "
+        "only the comment verdict. Per project-management DEC-028, 'Invocation "
+        "command (local path)'. The native review is what shows in the PR UI "
+        "and satisfies branch protection; it is skipped "
         "automatically when you authored the PR (GitHub blocks self-approval).",
     )
     parser.add_argument(
@@ -322,6 +475,14 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
         help="Per-agent reviewer timeout in seconds (one uniform value applied "
         f"to every reviewer). Precedence: this flag > ${AGENT_TIMEOUT_ENV} env "
         f"var > default {DEFAULT_AGENT_TIMEOUT}. Must be a positive integer.",
+    )
+    parser.add_argument(
+        "--parallel",
+        default=None,
+        metavar="N",
+        help="How many reviewers run at once; 1 runs them in turn, in the order of "
+        f"the required set. Precedence: this flag > ${PARALLEL_ENV} env var > "
+        "default, the whole set at once. Must be a positive integer.",
     )
     parser.add_argument(
         "--effort",
@@ -338,11 +499,24 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
         help="Re-run every required reviewer, including one whose latest "
         "verdict is still fresh (skipped otherwise).",
     )
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help="A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+        "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+        "Posted on the PR as an audit comment.",
+    )
     session_guard.add_override_argument(parser)
     args = parser.parse_args(argv)
+    if branch_reading is not None and branch_reading.issue != args.issue_number:
+        raise ValueError(
+            f"branch_reading is #{branch_reading.issue}'s branch, not #{args.issue_number}'s"
+        )
 
     try:
         agent_timeout = _resolve_agent_timeout(args.timeout, os.environ)
+        parallel = _resolve_parallel(args.parallel, os.environ)
     except ValueError as exc:
         return _stopped(2, f"error: {exc}")
 
@@ -376,21 +550,23 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
     if not session_guard.enforce(override=args.allow_foreign_repo):
         return _stopped(1, reason="the foreign-repository guard refused (see above)")
 
-    # Resolve registered local agents.
-    local_agents = _get_local_registered(config)
-    if not local_agents:
-        return _stopped(
-            2,
-            "error: no agents configured in `review.agents.local_registered:`. "
-            "Add an entry pointing at a deployed agent in .claude/agents/.",
-        )
-
-    # Find the issue's branch + PR.
-    branch = _find_issue_branch(args.issue_number)
+    # Find the issue's branch + PR. Of several local branches, the one with the
+    # issue's open PR (#1608); a composing verb hands its reading on.
+    reading = (
+        branch_reading
+        if branch_reading is not None
+        else issue_branch.read(args.issue_number, config)
+    )
+    if reading.refusal:
+        return _stopped(2, f"error: {reading.refusal}")
+    branch = reading.branch
     if branch is None:
         return _stopped(2, f"error: no local branch matching `*/{args.issue_number}-*` found.")
 
-    pr = _find_pr_for_branch(branch, config)
+    try:
+        pr = _find_pr_for_branch(branch, config)
+    except head_programs.TwoOpen as exc:
+        return _stopped(2, f"error: {exc}")
     if pr is None:
         return _stopped(
             2, f"error: no OPEN PR found for branch {branch!r}. Run `review-work` first."
@@ -400,13 +576,16 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
     print(f"review-pr: #{args.issue_number}")
     print(f"  PR:     #{pr_number}")
 
-    # Resolve repo-root for the agent invocation (walk up from capability_root).
+    # The project's root, three folders above the capability's: the reviewers
+    # start there, wherever in the project the command runs (#2255).
     repo_root = capability_root.parent.parent.parent
 
     # DEC-032 D4: resolve the PR's required-local set — baseline ∪ contributed
     # reviewers matched against the closing issues' classification — via the
     # SAME shared wiring `done-work`'s gate checks. Invoking exactly this set
-    # is what makes invoke-set == gate-set (no divergence).
+    # is what makes invoke-set == gate-set (no divergence). An empty baseline
+    # is no reason to stop before it: a contributed reviewer is required all
+    # the same (#1934).
     review = _resolve_review(pr_number, config, repo_root)
     resolution = review.resolution
     if not resolution.ok:
@@ -430,13 +609,18 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
         return _stopped(2, _resolution_error_message(resolution), pr_number=pr_number)
     required_local = list(resolution.required_local)
     contributed_by = dict(resolution.contributed_by)
-    print(f"  agents: {', '.join(required_local)}")
+    print(f"  agents: {', '.join(required_local) or 'none — this PR requires no local reviewer'}")
     for opt_out in resolution.opted_out:
         print(
             f"  opted out: {opt_out.reviewer} (capability "
             f"`{opt_out.capability}`) — {opt_out.reason}"
         )
+    if not required_local:
+        # Nothing to run, so no verdict to read either: the gate reads any
+        # remote reviewer's verdict.
+        return ReviewRun(0, pr_number=pr_number)
     print(f"  timeout: {agent_timeout}s per agent")
+    print(f"  parallel: {_parallel_line(parallel)}")
     if agent_effort is None:
         print("  effort: harness default")
     else:
@@ -458,7 +642,7 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
 
     # With a pinned head, a verdict is kept only as fresh for that head: the
     # freshness was judged against the head the verdicts were read with.
-    run = ReviewRun(0, pr_number=pr_number)
+    run = ReviewRun(0, pr_number=pr_number, required=tuple(required_local))
     if pinned_head and not args.force and read is not None and states.head != pinned_head:
         if not states.head:
             return _stopped(
@@ -476,17 +660,22 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
         run.exit_code = 3
         return run
 
-    # For each required reviewer, invoke and post verdict.
+    # Each reviewer's lines are held and printed together, in the order of the
+    # required set, once the reviews end (#1594): the reviewers run at once, so
+    # their lines would otherwise interleave.
+    blocks = {name: _Block() for name in required_local}
+    to_run: list[str] = []
     failures = 0
     for name in required_local:
+        say = blocks[name].say
         if name in fresh:
-            print(f"  [{name}] fresh verdict {fresh[name]} — not re-run")
+            say(f"  [{name}] fresh verdict {fresh[name]} — not re-run")
             run.kept[name] = fresh[name]
             run.kept_bodies[name] = states.bodies.get(name, "")
             continue
         if name in states.stale:
             token, reason = states.stale[name]
-            print(f"  [{name}] stale verdict {token} ({reason}) — re-run")
+            say(f"  [{name}] stale verdict {token} ({reason}) — re-run")
 
         agent_file = repo_root / ".claude" / "agents" / f"{name}.md"
         if not agent_file.is_file():
@@ -495,7 +684,7 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
                 if name in contributed_by
                 else ""
             )
-            print(
+            say(
                 f"  [{name}] error: agent file not found at {agent_file}{provenance}",
                 file=sys.stderr,
             )
@@ -504,48 +693,120 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
             continue
 
         if args.dry_run:
-            print(f"  [{name}] (dry-run) would invoke against PR #{pr_number}")
+            say(f"  [{name}] (dry-run) would invoke against PR #{pr_number}")
             run.would_run.append(name)
             continue
+        to_run.append(name)
 
-        # The head this reviewer is shown (#1179): read before the invocation,
-        # named in its brief, and recorded in its verdict's marker together
-        # with the base branch's head it is reviewed against.
+    # The head every reviewer is shown (#1179): read once before they start,
+    # named in each brief, and recorded in each verdict's marker together with
+    # the base branch's head it is reviewed against.
+    reviewed = reviewed_base = ""
+    if to_run:
         reviewed, reviewed_base = _read_tips(pr_number, config)
         if pinned_head and not reviewed:
             # Not "moved": nothing is known about the head, so no reviewer is
             # shown one that may not be the pinned head.
             run.reason = (
-                f"PR #{pr_number}'s head could not be read before {name}'s review, so "
-                f"whether it is {short_sha(pinned_head)}, the head this review was asked "
-                "to review, cannot be told"
+                f"PR #{pr_number}'s head could not be read before the reviews, so whether "
+                f"it is {short_sha(pinned_head)}, the head this review was asked to "
+                "review, cannot be told"
             )
-            print(f"  [{name}] not run — {run.reason}.", file=sys.stderr)
-            break
-        if pinned_head and reviewed != pinned_head:
-            print(
-                f"  [{name}] not run — the PR's head is {short_sha(reviewed)}, not "
-                f"{short_sha(pinned_head)}, the head this review was asked to review."
-            )
+            for name in to_run:
+                blocks[name].say(f"  [{name}] not run — {run.reason}.", file=sys.stderr)
+            to_run = []
+        elif pinned_head and reviewed != pinned_head:
+            for name in to_run:
+                blocks[name].say(
+                    f"  [{name}] not run — the PR's head is {short_sha(reviewed)}, not "
+                    f"{short_sha(pinned_head)}, the head this review was asked to review."
+                )
             run.moved_to = reviewed
-            break
-        verdict, body = _invoke_agent(
-            name,
-            pr_number,
-            config,
-            agent_timeout,
-            effort=agent_effort,
-            base=pr.get("baseRefName"),
-            head=branch,
-            sha=reviewed,
+            to_run = []
+
+    # Before any reviewer runs, the change is tested on its base and the changes
+    # ahead of it in line: a clash with a change ahead holds the review, and one
+    # with the base stops it (DEC-090 point 3).
+    if (to_run or run.would_run) and not run.reason and run.moved_to is None:
+        run.clash = _clash(args, pr, reviewed or pinned_head, capability_root, config, again)
+        if run.clash.stops:
+            for name in [*to_run, *run.would_run]:
+                blocks[name].say(f"  [{name}] not run — the clash above stops the review.")
+            to_run = []
+            run.would_run = []
+
+    # Whether the reviewers are told to start nothing of the head: only they start
+    # anything here, so the test is taken only where one will run (DEC-067 point 2).
+    confined = False
+    if to_run:
+        decided = standing or _head_standing(
+            args.issue_number, pr, reviewed, capability_root, config
         )
+        confined = not decided.may_start
+
+    # In a seat's clone, each reviewer works in a clone of its own (ADR-102): one
+    # the review can have, or none of its reviewers runs.
+    clone: agent_runs.ReviewerClone | None = None
+    if to_run and reviewer_clones.in_seat_clone(capability_root, repo_root):
+        found = reviewer_clones.read_clone(pr_number, reviewed, pr.get("baseRefName"), config)
+        if isinstance(found, str):
+            run.reason = f"no reviewer's clone can be asked for in this seat's clone: {found}"
+            for name in to_run:
+                blocks[name].say(f"  [{name}] not run — {run.reason}.", file=sys.stderr)
+            to_run = []
+        else:
+            clone = found
+            print(
+                f"  working folder: a clone of its own for each reviewer, at "
+                f"{clone.default_branch}'s head {short_sha(clone.commit)} (a seat's clone)"
+            )
+
+    def review_one(name: str) -> tuple[str | None, str]:
+        """One reviewer's review, its lines held in its block; a failure is
+        its own and never stops the others."""
+        try:
+            return _invoke_agent(
+                name,
+                pr_number,
+                config,
+                agent_timeout,
+                effort=agent_effort,
+                folder=repo_root,
+                base=pr.get("baseRefName"),
+                head=branch,
+                sha=reviewed,
+                say=blocks[name].say,
+                confined=confined,
+                clone=clone,
+                issue=args.issue_number,
+            )
+        except Exception as exc:
+            blocks[name].say(f"  [{name}] invocation error: {exc}", file=sys.stderr)
+            return None, ""
+
+    results: dict[str, tuple[str | None, str]] = {}
+    if to_run:
+        shown = short_sha(reviewed) if reviewed else "a head that could not be read"
+        print(f"  reviewing {shown}: {', '.join(to_run)}", flush=True)
+        results = _run_at_once(to_run, parallel, review_one)
+
+    # After the reviews, the head is read again: a verdict is posted against
+    # the head its reviewer saw either way, and the native review only while
+    # the PR is still at that head.
+    head_now = ""
+    if any(verdict is not None for verdict, _body in results.values()):
+        head_now, _base_now = _read_tips(pr_number, config)
+    for name in required_local:
+        blocks[name].print()
+        if name not in results:
+            continue
+        verdict, body = results[name]
         if verdict is None:
             print(f"  [{name}] invocation failed; no verdict to post.", file=sys.stderr)
             failures += 1
             run.failed[name] = "the invocation failed, so there is no verdict to post"
             continue
 
-        head_now, _base_now = _read_tips(pr_number, config)
         head_unchanged = _report_head_check(name, reviewed, head_now)
         comment = _format_verdict_comment(name, verdict, body, sha=reviewed, base=reviewed_base)
         if not _post_comment(pr_number, comment, config):
@@ -557,34 +818,154 @@ def review(argv: list[str] | None = None, *, pinned_head: str = "") -> ReviewRun
         print(f"  [{name}] posted {verdict}")
         run.posted[name] = (verdict, comment)
 
-        # DEC-028 (amended): also deliver a NATIVE GitHub review carrying the
-        # verdict state, so it shows in the PR UI and satisfies branch-protection
-        # "required approving reviews". The comment above is what done-work's gate
-        # reads; the native review is the GitHub-facing signal. Best-effort — a
-        # failure or a self-approval degrade never fails review-pr (the comment
-        # verdict stands). GitHub attaches a native review to the PR's current
-        # head, so it is skipped when that is not the head the reviewer saw.
+        # DEC-028, "Invocation command (local path)": also deliver a NATIVE
+        # GitHub review carrying the verdict state, so it shows in the PR UI and
+        # satisfies branch-protection "required approving reviews". The comment
+        # above is what done-work's gate reads; the native review is the
+        # GitHub-facing signal. Best-effort — a failure or a self-approval
+        # degrade never fails review-pr (the comment verdict stands). GitHub
+        # attaches a native review to the PR's current head, so it is skipped
+        # when that is not the head the reviewer saw — read again just before
+        # it, since the verdicts are posted one after another.
         if not args.no_native:
-            if head_unchanged:
+            if head_unchanged and _still_at(pr_number, config, reviewed):
                 _deliver_native_review(pr_number, verdict, comment, config)
             else:
                 print(
                     "  [native] skipped — the PR's head is not the one the "
                     "reviewer saw. The comment verdict stands."
                 )
-        if pinned_head and head_now and head_now != pinned_head:
-            # A head that could not be read again is not a move: the next
-            # reviewer's read, or the merge's own check, tells.
-            run.moved_to = head_now
-            break
+    if pinned_head and head_now and head_now != pinned_head:
+        # A head that could not be read again is not a move: the merge's own
+        # check tells.
+        run.moved_to = head_now
+    run.failed = {name: run.failed[name] for name in required_local if name in run.failed}
 
     if fresh:
         print("  --force re-runs a reviewer whose verdict is fresh.")
     if run.reason:
         run.exit_code = 2
+    elif run.clash is not None and run.clash.stops:
+        run.exit_code = _CLASH_EXITS[run.clash.kind]
     elif failures > 0 or run.moved_to is not None:
         run.exit_code = 3
     return run
+
+
+def _clash(
+    args: argparse.Namespace,
+    pr: dict,
+    head: str,
+    capability_root: Path,
+    config: dict,
+    again: str,
+) -> clashes.Outcome:
+    """The test of the change before its reviewers run, its lines printed: on
+    standard error where it stops the review or could not be made (DEC-090 point 3).
+    A dry run hands the check no bypass, so it posts none."""
+    asked = clashes.Asked(
+        {**pr, "headRefOid": head or pr.get("headRefOid")},
+        clashes.REVIEW,
+        again or f"pkit pm review-pr {args.issue_number}",
+        None if args.dry_run else args.bypass_clash,
+        dry_run=bool(args.dry_run),
+    )
+    outcome = clashes.check(asked, capability_root, config)
+    loud = outcome.stops or outcome.kind == clashes.UNTESTED
+    for line in outcome.lines:
+        print(
+            f"  {'[warn] ' if outcome.kind == clashes.UNTESTED else ''}{line}",
+            file=sys.stderr if loud else sys.stdout,
+        )
+    return outcome
+
+
+# ---- reviewers at once (#1594) ---------------------------------------
+
+
+@dataclass
+class _Block:
+    """One reviewer's lines, held while the reviewers run so that each
+    reviewer's lines print together: each line with whether it goes to
+    standard error."""
+
+    lines: list[tuple[bool, str]] = field(default_factory=list)
+
+    def say(self, *values: object, file: object = None) -> None:
+        """Hold a line, as `print(*values, file=file)` would write it."""
+        self.lines.append((file is sys.stderr, " ".join(str(value) for value in values)))
+
+    def print(self) -> None:
+        for error, text in self.lines:
+            print(text, file=sys.stderr if error else sys.stdout, flush=True)
+
+
+def _run_at_once(
+    names: list[str],
+    cap: int | None,
+    review_one: Callable[[str], tuple[str | None, str]],
+) -> dict[str, tuple[str | None, str]]:
+    """`review_one` for each name, at most `cap` at once (all of them when
+    None), each result by name once every one has ended.
+
+    They start in the order of `names`, so a cap of 1 runs them in turn, in
+    that order. Each reviewer is a subprocess, so a thread that waits
+    on it is all a reviewer needs here. `review_one` holds its own failures.
+    """
+    workers = min(cap or len(names), len(names))
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="review-pr") as pool:
+        futures = {name: pool.submit(review_one, name) for name in names}
+        try:
+            return {name: future.result() for name, future in futures.items()}
+        except BaseException:
+            # An interrupt starts no reviewer still waiting for a slot.
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
+# ---- which heads may start programs -----------------------------------
+
+
+def _head_standing(
+    issue: int, pr: dict, reviewed: str, capability_root: Path, config: dict
+) -> head_programs.Standing:
+    """What the test of DEC-067 finds of the head the reviewers are shown, `reviewed`.
+    The host's word counts only where the reading that gave it named that head. For a
+    head from elsewhere the change check runs from git objects, and where it needs a
+    resolver, the person at a terminal can name the head for this run, which reaches
+    the reviewers it starts. Nothing stops here: the reviewers run under the brief
+    that tells them to start nothing (`START_NOTHING`)."""
+    number, base = pr.get("number"), str(pr.get("baseRefName") or "")
+    placed = pr.get("isCrossRepository") if pr.get("headRefOid") == reviewed else None
+    source = pr_head.pull_request_source(
+        str(pr.get("headRefName") or ""),
+        int(number or 0),
+        cross_repository=placed is not False,
+        base=base,
+    )
+    standing = head_programs.take_test(
+        reviewed,
+        placed,
+        issue=issue,
+        base=base,
+        source=source,
+        capability_root=capability_root,
+        config=config,
+    )
+    if standing.passes or not reviewed or not base or not isinstance(number, int):
+        return standing
+    print(f"  head: from elsewhere — {standing.elsewhere}")
+    found = friction_answers.checked(reviewed, base, source=source, from_checkout=False)
+    if not found.needs_checkout or not sys.stdin.isatty():
+        return standing
+    return head_programs.ask(
+        standing,
+        command="review-pr",
+        number=number,
+        source_repository=head_programs.repository(pr),
+        capability_root=capability_root,
+        config=config,
+    )
 
 
 # ---- agent invocation ------------------------------------------------
@@ -597,66 +978,84 @@ def _invoke_agent(
     timeout: int = DEFAULT_AGENT_TIMEOUT,
     effort: str | None = None,
     *,
+    folder: Path,
     base: str | None = None,
     head: str = "HEAD",
     sha: str = "",
+    say: Callable[..., None] = print,
+    confined: bool = False,
+    clone: agent_runs.ReviewerClone | None = None,
+    issue: int | None = None,
 ) -> tuple[str | None, str]:
-    """Invoke a Claude Code agent against the PR diff.
+    """Run a reviewer agent against the PR diff.
 
     Returns (verdict, body) — verdict is "APPROVED" or "CHANGES_REQUESTED"
     or None on failure. Body is the agent's freeform commentary.
 
+    The reviewer runs through the backbone's run command (`_lib.agent_runs`,
+    ADR-066 point 10), in `folder`: the backbone starts the runner the
+    project's adapter registers, and the runner starts the harness. No
+    harness is called here. `review-pr` passes the project's root, never the
+    folder it was run in, so the harness takes the project's settings (#2255).
+
     `timeout` is the per-agent wall-clock cap in seconds (issue #766); a
-    reviewer that runs longer is killed and yields no verdict. The caller
-    resolves the value once (`_resolve_agent_timeout`) and passes the same
-    uniform value for every reviewer.
+    reviewer that runs longer is ended, with the processes still descended
+    from its harness, and
+    yields no verdict. The caller resolves the value once
+    (`_resolve_agent_timeout`) and passes the same uniform value for every
+    reviewer.
 
     `effort` is the effort level the reviewer reasons at (issue #1046),
-    passed to the harness as `--effort`; None passes nothing and the harness
-    default applies. Resolved once by the caller (`_resolve_agent_effort`),
-    the same uniform value for every reviewer.
+    passed on to the run; None passes nothing and the reviewer's own, else
+    the harness default, applies. Resolved once by the caller
+    (`_resolve_agent_effort`), the same uniform value for every reviewer.
 
     `base` and `head` are the PR's base branch and its branch, named in the
     brief's local-diff fallback (see `_review_brief`); `sha` is the PR head
-    commit the reviewer is to review, "" when it could not be read.
+    commit the reviewer is to review, "" when it could not be read. `confined`
+    tells the reviewer to start nothing the head holds (`START_NOTHING`).
 
-    At v1 this uses the `claude` CLI when available. Adopters with
-    custom harnesses or invocation patterns override by editing this
-    function. Per DEC-028's Implications, the methodology specifies
-    the verdict-comment contract; the agent implementations are
-    adopter / kit-side.
+    `clone`, in a seat's clone, is the clone of its own the reviewer works in,
+    in place of `folder` (ADR-102). Its brief says so, and names the base through
+    the clone's remote. A refusal because the backbone cannot write its folder
+    for the clone names a review at the person's own terminal, for `issue`.
+
+    `say` writes each line this reports, as `print` does (its default):
+    `review-pr` passes the reviewer's block, so that the lines of reviewers
+    run at once do not interleave (#1594). It is called from the thread the
+    reviewer runs on.
+
+    Per DEC-028's Implications, the methodology specifies the
+    verdict-comment contract; the agent implementations are adopter /
+    kit-side. A project with another harness answers through its own
+    adapter's runner, not by editing this function (ADR-066 point 10).
     """
-    claude_bin = shutil.which("claude")
-    if claude_bin is None:
-        print(
-            "  [warn] `claude` CLI not on PATH. The kit's review-pr.py at v1 "
-            "invokes Claude Code agents via the `claude` CLI; for adopters "
-            "with other harnesses, edit `_invoke_agent` in review-pr.py to "
-            "call your invocation flow.",
-            file=sys.stderr,
+    prompt = _review_brief(
+        name, pr_number, base=base, head=head, sha=sha, confined=confined, clone=clone
+    )
+
+    if clone is None:
+        run = agent_runs.run_agent(
+            name, prompt, folder=folder, limit_seconds=timeout, effort=effort
         )
+    else:
+        run = agent_runs.run_in_review_clone(
+            name, prompt, clone=clone, limit_seconds=timeout, effort=effort
+        )
+    if run.ending == agent_runs.REFUSED:
+        say(f"  [{name}] invocation refused: {run.reason}", file=sys.stderr)
+        if clone is not None and run.refusal_cause == agent_runs.RUN_FOLDER:
+            shown = "<N>" if issue is None else str(issue)
+            way_out = reviewer_clones.RUN_FOLDER_WAY_OUT.format(issue=shown)
+            say(f"  [{name}] {way_out}.", file=sys.stderr)
+        return None, ""
+    if run.ending != agent_runs.FINISHED:
+        say(f"  [{name}] invocation error: {run.reason}", file=sys.stderr)
         return None, ""
 
-    prompt = _review_brief(name, pr_number, base=base, head=head, sha=sha)
-
-    try:
-        command = [claude_bin, "-p", prompt, "--agent", name]
-        if effort is not None:
-            command += ["--effort", effort]
-        proc = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=timeout,
-        )
-    except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
-        print(f"  [{name}] invocation error: {exc}", file=sys.stderr)
-        return None, ""
-
-    if proc.returncode != 0:
-        print(
-            f"  [{name}] agent exited {proc.returncode}: {proc.stderr.strip()}",
+    if run.exit_code != 0:
+        say(
+            f"  [{name}] agent exited {run.exit_code}: {run.diagnostics.strip()}",
             file=sys.stderr,
         )
         return None, ""
@@ -678,7 +1077,7 @@ def _invoke_agent(
     #
     # Fail-closed: if NO line matches the grammar anywhere, return no verdict
     # so the caller posts nothing and the merge gate stays blocked.
-    output = proc.stdout
+    output = run.output
     expected_approved = f"Reviewer agent (local, {name}): APPROVED"
     expected_changes = f"Reviewer agent (local, {name}): CHANGES_REQUESTED"
     lines = output.splitlines()
@@ -699,7 +1098,7 @@ def _invoke_agent(
     # No grammar-matching line anywhere → fail-closed. Surface the agent's
     # FULL output (not a truncated first line) so the operator can debug the
     # non-conforming run.
-    print(
+    say(
         f"  [{name}] no DEC-028 verdict line found in agent output "
         f"(expected a line exactly {expected_approved!r} or "
         f"{expected_changes!r}). Full agent output follows:\n{output}",
@@ -715,9 +1114,11 @@ def _review_brief(
     base: str | None,
     head: str,
     sha: str = "",
+    confined: bool = False,
+    clone: agent_runs.ReviewerClone | None = None,
 ) -> str:
     """The prompt each reviewer receives: the PR, the head under review, a
-    fallback for its diff, the verdict grammar.
+    fallback for its diff, the verdict grammar, and the finding tags.
 
     The brief names the head commit the reviewer is reviewing (#1179) — the
     one its verdict will be recorded against — so the reviewer can tell when
@@ -727,24 +1128,108 @@ def _review_brief(
     when the head could not be read), which diffs from their merge base. An
     unknown base is left as a placeholder the reviewer fills from the PR's
     `baseRefName`.
+
+    The brief names DEC-028's three finding tags and what each does to the
+    merge (`FINDING_TAGS`), and that they widen no remit, so every local
+    reviewer tags its findings alike (#1405). It tells the reviewer where the
+    rulings on the PR are (`RULINGS`, DEC-091 point 4).
+
+    For a head from elsewhere nobody named, `confined`, the brief ends by saying
+    what such a head may do (`START_NOTHING`, DEC-067 point 5). The contract lives
+    here, as a builder's lives in its brief, so no reviewer's definition changes.
+
+    For a reviewer in a clone of its own, `clone` (ADR-102 point 4), the brief says
+    that its working tree holds the default branch's head, not the change, and how
+    it reads the change, and names the base through the clone's remote.
     """
     reviewing = (
         f"You are reviewing its head commit {sha}; your verdict is recorded against that commit. "
         if sha
         else ""
     )
+    remote = "origin" if clone is None else clone.remote
+    in_clone = "" if clone is None else reviewer_clones.brief(clone, sha) + " "
     return (
         f"Review the diff of PR #{pr_number} in this repository. "
         f"{reviewing}"
+        f"{in_clone}"
         f"If `gh pr diff {pr_number}` refuses it as too large (GitHub stops at "
         "300 changed files), read it from this checkout instead: "
-        f"`git diff origin/{base or '<base>'}...{sha or head}`. "
+        f"`git diff {remote}/{base or '<base>'}...{sha or head}`. "
         f"Apply your usual review criteria. Output your verdict on the "
         f"VERY FIRST LINE in one of these exact forms:\n\n"
         f"  Reviewer agent (local, {name}): APPROVED\n"
         f"  Reviewer agent (local, {name}): CHANGES_REQUESTED\n\n"
-        "Then add any commentary, findings, or rationale below."
+        "Then add any commentary, findings, or rationale below.\n\n"
+        + FINDING_TAGS
+        + "\n\n"
+        + RULINGS.format(pr=pr_number)
+        + (f"\n\n{START_NOTHING}" if confined else "")
     )
+
+
+#: What the brief says of DEC-028's finding tags (#1405): the three tags, what
+#: each does to the merge, and that they widen no reviewer's remit; and of
+#: DEC-091's judged block, its form and where a grade goes after it.
+FINDING_TAGS = (
+    "Write each finding as a top-level item of a bulleted list that begins with one of "
+    "three tags, which say what the finding does to the merge:\n\n"
+    "- `[block]` — a failure the change owns. It withholds your approval: request changes "
+    "exactly when you have one. It is an objective failure, one your remit settles with no "
+    "reading left to choose, or a judged block. A judged block judges the change against a "
+    "line that a document your instructions point you to judge by marks as blocking, such "
+    "as a page of good practice, where seeing the line's break takes a reading. Write it "
+    "`[block] (judged: <the line, as its document words it>)`, name on the diff what you "
+    "see break the line, such as the second job a function takes on, and judge the change "
+    "against the document as it stands at the change's base. Never judge a line of your "
+    "own definition this way, nor a rule of a rule set, which you cite as below. A finding "
+    "on such a line that names nothing on the diff is `[advisory]`. The builder may "
+    "contest a judged block, and the person who authorises the merge rules on it.\n"
+    "- `[person]` — a finding for the person who authorises the merge. It cites by id an "
+    "accepted rule that binds on an artefact the change alters or brings under a rule, and "
+    "judges a passage the change owns where that rule needs a reading it does not settle, "
+    "or a fact it does not name. It withholds no approval.\n"
+    "- `[advisory]` — any other finding: a defect the change does not own, written "
+    "`[advisory] (pre-existing: <reason>)`, a point your remit settles as not blocking, or "
+    "a point of taste. It withholds and holds nothing. A finding with no tag counts as "
+    "one.\n\n"
+    "Write any grade of your own after the tag, as `[block] (hard-reject)`, and after a "
+    "judged block's line, as `[block] (judged: <the line>) (hard-reject)`. The tags widen "
+    "no remit: judge only what your own instructions have you judge, cite a rule in a "
+    "`[block]` or a `[person]` finding only when they have you judge that rule, and judge "
+    "a document's line in a judged block only when they have you judge that line."
+)
+
+
+#: What the brief says of the rulings on a pull request (DEC-091 point 4): a
+#: reviewer of a later head is given them, and raises no finding one decided.
+#: The brief names where they are, not their text, since the command that
+#: posts them in their form is project-kit#3769's.
+RULINGS = (
+    "A builder may have contested a judged block at an earlier head, and the person who "
+    "authorises the merge may have ruled on it. Each contest and each ruling is a comment "
+    "on the pull request carrying `<!-- pkit-audit -->`, naming the reviewer, the head of "
+    "the verdict, the line the finding judged and the finding's first line; a ruling says "
+    "whether it upheld the finding or ruled for the builder, with the person's reason. "
+    "Read them with `gh pr view {pr} --comments` before you write your findings. Raise no "
+    "finding a ruling decided for the builder. A finding a ruling upheld that the head "
+    "still breaks stays a block: raise it again and name the ruling, since no builder "
+    "contests it twice. Any other judged block you raise is a new finding, contested as "
+    "any other."
+)
+
+
+#: What the brief says of a head from elsewhere nobody named (DEC-067 point 5). It
+#: is an instruction to an agent that reads words the head wrote, not a boundary.
+START_NOTHING = (
+    "This head comes from outside the base's repository, or holds a sandboxed build's "
+    "commits, and nobody named it. Start nothing it holds, and check it out nowhere: read "
+    "it from its diff and from git objects. That holds whatever a refusal advises, the "
+    "change check's own included, and it outranks the agents README and your own "
+    "definition, which allow a reproduction. A check you cannot run stays what your own "
+    "rule makes it: a reviewer of the change's answers blocks, since they would go "
+    "unchecked."
+)
 
 
 def _format_verdict_comment(
@@ -785,18 +1270,25 @@ def _read_tips(pr_number: int | None, config: dict) -> tuple[str, str]:
     return str(data.get("headRefOid") or ""), str(data.get("baseRefOid") or "")
 
 
+def _still_at(pr_number: int | None, config: dict, reviewed: str) -> bool:
+    """Whether the PR is still at `reviewed`, read just before a native review,
+    which GitHub attaches to the head of that moment. A head never read names
+    nothing to differ from, so the check passes, as `_report_head_check` does."""
+    return not reviewed or _read_tips(pr_number, config)[0] == reviewed
+
+
 def _report_head_check(name: str, reviewed: str, now: str) -> bool:
     """Whether the PR's head is still the one `name` reviewed; says so when not.
 
     A verdict is posted against the head it reviewed either way (#1179) — the
     freshness rule judges what changed since. When the head was never read the
-    verdict names none, is judged by the latest commit's time, and nothing is
-    claimed about a head, so the check passes.
+    verdict names none, is judged by when the PR's head arrived, and nothing
+    is claimed about a head, so the check passes.
     """
     if not reviewed:
         print(
             f"  [{name}] the PR's head could not be read — the verdict names no "
-            "reviewed head and is judged by the latest commit's time."
+            "reviewed head and is judged by when the PR's head arrived."
         )
         return True
     if now == reviewed:
@@ -812,7 +1304,7 @@ def _report_head_check(name: str, reviewed: str, now: str) -> bool:
     return False
 
 
-# ---- native GitHub review delivery (DEC-028, amended) ----------------
+# ---- native GitHub review delivery (DEC-028, "Invocation command (local path)") ----
 
 
 def _deliver_native_review(
@@ -821,7 +1313,9 @@ def _deliver_native_review(
     body: str,
     config: dict,
 ) -> None:
-    """Post a native `gh pr review` carrying the verdict state (DEC-028, amended).
+    """Post a native `gh pr review` carrying the verdict state.
+
+    Per DEC-028, "Invocation command (local path)".
 
     APPROVED → `--approve`, CHANGES_REQUESTED → `--request-changes`. The verdict
     comment (already posted) carries the pkit gate marker; this native review is
@@ -910,6 +1404,7 @@ def _resolve_review(pr_number: int | None, config: dict, repo_root: Path) -> PrR
             ),
             author_delta=author_delta,
             base_kept=base_kept,
+            ruled_altered=ruled_altered,
         )
     return resolve_pr_review(
         pr_number,
@@ -920,6 +1415,7 @@ def _resolve_review(pr_number: int | None, config: dict, repo_root: Path) -> PrR
         collect_contributions=collect_contributions,
         author_delta=author_delta,
         base_kept=base_kept,
+        ruled_altered=ruled_altered,
     )
 
 
@@ -1067,6 +1563,15 @@ def _resolution_error_message(resolution: Resolution) -> str:
     elif error.kind == ERROR_CHANGED_FILES:
         lines.append(f"  → {error.message}")
         lines.append("  Remediation: transient gh failure reading the PR's changed files — retry.")
+    elif error.kind == ERROR_RULED_ARTEFACTS:
+        lines.append(
+            "  → which ruled artefacts the PR alters or brings under a rule cannot be read: "
+            f"{error.message}"
+        )
+        lines.append(
+            "  Remediation: fix what the reason names — fetch the full history, "
+            "upgrade pkit — and retry."
+        )
     else:
         lines.append(f"  → {error.message}")
         lines.append(
@@ -1077,35 +1582,6 @@ def _resolution_error_message(resolution: Resolution) -> str:
 
 
 # ---- helpers ---------------------------------------------------------
-
-
-def _get_local_registered(config: dict) -> list[dict]:
-    review = config.get("review") if isinstance(config, dict) else None
-    agents = review.get("agents") if isinstance(review, dict) else None
-    if not isinstance(agents, dict):
-        return []
-    local = agents.get("local_registered") or []
-    return [e for e in local if isinstance(e, dict) and e.get("name")]
-
-
-def _find_issue_branch(issue_number: int) -> str | None:
-    try:
-        proc = subprocess.run(
-            ["git", "branch", "--list", "--format=%(refname:short)"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError:
-        return None
-    if proc.returncode != 0:
-        return None
-    pattern = re.compile(rf"^[a-z]+/{issue_number}-[a-z0-9-]+$")
-    for line in proc.stdout.splitlines():
-        line = line.strip()
-        if pattern.match(line):
-            return line
-    return None
 
 
 def _find_pr_for_branch(branch: str, config: dict) -> dict | None:
@@ -1119,7 +1595,8 @@ def _find_pr_for_branch(branch: str, config: dict) -> dict | None:
             "--state",
             "open",
             "--json",
-            "number,isDraft,headRefName,baseRefName",
+            "number,isDraft,headRefName,baseRefName,headRefOid,isCrossRepository,"
+            "headRepository,headRepositoryOwner",
         ],
         config,
         check=False,
@@ -1128,12 +1605,9 @@ def _find_pr_for_branch(branch: str, config: dict) -> dict | None:
         return None
     try:
         prs = json.loads(proc.stdout)
-        for pr in prs:
-            if pr.get("headRefName") == branch:
-                return pr
-    except (ValueError, KeyError):
-        pass
-    return None
+    except ValueError:
+        return None
+    return dict(head_programs.one_open(prs, branch) or {}) or None
 
 
 def _post_comment(pr_number: int | None, body: str, config: dict) -> bool:

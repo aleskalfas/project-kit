@@ -37,6 +37,8 @@ import pytest
 from jsonschema import Draft202012Validator
 from ruamel.yaml import YAML
 
+from tests.pm_board_graphql import FieldsBoard
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CAP_ROOT = REPO_ROOT / ".pkit" / "capabilities" / "project-management"
 SCRIPTS_DIR = CAP_ROOT / "scripts"
@@ -167,27 +169,80 @@ def test_inventory_read_ok_false_when_both_reads_fail(ae, monkeypatch) -> None:
     assert inv.read_ok is False
 
 
+_STATE_ISSUE = {
+    "number": 5,
+    "title": "[Task] seat planner",
+    "state": "OPEN",
+    "labels": [{"name": "P0"}, {"name": "Blocked"}],
+    "milestone": {"title": "Sprint 9"},
+    "body": "<!-- pkit:state-issue v=1 key=seat-planner -->\n## Current state\n",
+}
+
+
+def _serve_with_a_state_issue(args, config=None, **kw):
+    if args[:3] == ["gh", "issue", "list"]:
+        return subprocess.CompletedProcess(args, 0, json.dumps([*AUJ_ISSUES, _STATE_ISSUE]), "")
+    return _serve_auj_reads(args, config, **kw)
+
+
+def test_a_state_issue_is_no_evidence_for_a_binding(ae, monkeypatch) -> None:
+    """#2139: the sample is read through the one read of issues, which leaves a
+    state issue out (DEC-058 point 3). Its labels, prefix, state and milestone
+    count toward nothing."""
+    monkeypatch.setattr(ae, "gh_run", _serve_with_a_state_issue)
+    inv = ae.take_inventory(_config(), sample_limit=200)
+    assert inv.sampled_issue_count == 4
+    assert {o.prefix: o.count for o in inv.title_prefixes} == {"Task": 2, "Epic": 1}
+    assert {o.name: o.issue_usage for o in inv.labels}["P0"] == 1
+    assert (inv.open_count, inv.closed_count) == (2, 2)
+    assert inv.milestones_in_use == ["Sprint 1"]
+    assert inv.sample_truncated is False
+
+
+def test_a_sample_filled_with_a_state_issue_is_still_truncated(ae, monkeypatch) -> None:
+    """Five issues at a limit of five filled the sample, though one is a state
+    issue: the issues past it were never read."""
+    monkeypatch.setattr(ae, "gh_run", _serve_with_a_state_issue)
+    inv = ae.take_inventory(_config(), sample_limit=5)
+    assert inv.sampled_issue_count == 4
+    assert inv.sample_truncated is True
+
+
+def _board(fields: list[dict], node_id: str = "PVT_board") -> FieldsBoard:
+    """Board #7 of `ai-platform-incubation`, holding ``fields`` as a field list
+    names them: each field by its name, a single-select with its options."""
+    held = []
+    for index, field in enumerate(fields):
+        full: dict = {"id": f"PVTF_{index}", "name": field["name"], "type": "ProjectV2Field"}
+        if "options" in field:
+            full["type"] = "ProjectV2SingleSelectField"
+            full["options"] = [
+                {"id": f"opt_{index}_{n}", "name": option["name"]}
+                for n, option in enumerate(field["options"])
+            ]
+        held.append(full)
+    return FieldsBoard(held, node=node_id, number=7, owner="ai-platform-incubation")
+
+
+def _board_read(args: list[str], board: FieldsBoard) -> subprocess.CompletedProcess | None:
+    """The board's answer to a read of it, its fields or its names, or None for
+    any other call."""
+    if args[1:3] == ["api", "graphql"]:
+        return board.reply(args)
+    if args[:3] == ["gh", "project", "view"]:
+        return subprocess.CompletedProcess(args, 0, json.dumps(board.identity()), "")
+    return None
+
+
 def test_inventory_board_fields_read_when_board_configured(ae, monkeypatch) -> None:
+    board = _board([{"name": "Workstream", "options": [{"name": "Spyre"}]}, {"name": "Status"}])
+
     def serve(args, config=None, **kw):
         if args[:3] == ["gh", "label", "list"]:
             return subprocess.CompletedProcess(args, 0, json.dumps([{"name": "P0"}]), "")
         if args[:3] == ["gh", "issue", "list"]:
             return subprocess.CompletedProcess(args, 0, json.dumps(AUJ_ISSUES), "")
-        if args[:3] == ["gh", "project", "field-list"]:
-            return subprocess.CompletedProcess(
-                args,
-                0,
-                json.dumps(
-                    {
-                        "fields": [
-                            {"name": "Workstream", "options": [{"name": "Spyre"}]},
-                            {"name": "Status"},
-                        ]
-                    }
-                ),
-                "",
-            )
-        return subprocess.CompletedProcess(args, 0, "{}", "")
+        return _board_read(args, board) or subprocess.CompletedProcess(args, 0, "{}", "")
 
     monkeypatch.setattr(ae, "gh_run", serve)
     config = {
@@ -207,18 +262,14 @@ def test_inventory_board_fields_read_when_board_configured(ae, monkeypatch) -> N
 
 
 def _serve_with_board(node_id: str = "PVT_board"):
+    board = _board([], node_id)
+
     def serve(args, config=None, **kw):
         if args[:3] == ["gh", "label", "list"]:
             return subprocess.CompletedProcess(args, 0, json.dumps([{"name": "P0"}]), "")
         if args[:3] == ["gh", "issue", "list"]:
             return subprocess.CompletedProcess(args, 0, json.dumps(AUJ_ISSUES), "")
-        if args[:3] == ["gh", "project", "field-list"]:
-            return subprocess.CompletedProcess(args, 0, json.dumps({"fields": []}), "")
-        if args[:3] == ["gh", "project", "view"]:
-            return subprocess.CompletedProcess(
-                args, 0, json.dumps({"id": node_id, "number": 7}), ""
-            )
-        return subprocess.CompletedProcess(args, 0, "{}", "")
+        return _board_read(args, board) or subprocess.CompletedProcess(args, 0, "{}", "")
 
     return serve
 
@@ -487,7 +538,9 @@ def test_workstream_unsupported_echoes_unrecognised_grouping_labels(ae, monkeypa
 
 
 def _serve_board_fields(fields: list[dict], *, labels: list[dict] | None = None):
-    """A fake gh_run serving a board field-list, plus an optional label set."""
+    """A fake gh_run serving a board's fields, plus an optional label set."""
+
+    board = _board(fields, "PVT_b")
 
     def serve(args, config=None, **kw):
         if args[:3] == ["gh", "label", "list"]:
@@ -496,11 +549,7 @@ def _serve_board_fields(fields: list[dict], *, labels: list[dict] | None = None)
             )
         if args[:3] == ["gh", "issue", "list"]:
             return subprocess.CompletedProcess(args, 0, json.dumps([]), "")
-        if args[:3] == ["gh", "project", "field-list"]:
-            return subprocess.CompletedProcess(args, 0, json.dumps({"fields": fields}), "")
-        if args[:3] == ["gh", "project", "view"]:
-            return subprocess.CompletedProcess(args, 0, json.dumps({"id": "PVT_b"}), "")
-        return subprocess.CompletedProcess(args, 0, "{}", "")
+        return _board_read(args, board) or subprocess.CompletedProcess(args, 0, "{}", "")
 
     return serve
 
@@ -637,8 +686,10 @@ def test_labels_win_over_a_board_field_but_the_overlap_is_reported(ae, monkeypat
 
 
 def test_board_declarable_axes_match_the_schema(ae) -> None:
-    """`type` and `state` refuse the arm in the schema, so the ceremony must never
-    draft it for them — a draft it emits has to validate."""
+    """`type` refuses the arm in the schema, so the ceremony must never draft it
+    for it — a draft it emits has to validate. `state` admits the arm, and the
+    ceremony leaves it to the project, which binds its state to its board only by
+    its own choice (DEC-062 point 5)."""
     schema = json.loads(SUBSTRATE_MAP_SCHEMA.read_text(encoding="utf-8"))
     axis_props = schema["properties"]["axes"]["properties"]
     admitted = {
@@ -646,7 +697,9 @@ def test_board_declarable_axes_match_the_schema(ae) -> None:
         for axis, spec in axis_props.items()
         if spec.get("not", {}).get("required") != ["board"]
     }
-    assert set(ae.BOARD_DECLARABLE_AXES) == admitted == {"priority", "workstream"}
+    assert admitted == {"priority", "workstream", "state"}
+    assert set(ae.BOARD_DRAFTED_AXES) == {"priority", "workstream"}
+    assert set(ae.BOARD_DRAFTED_AXES) <= admitted
 
 
 def test_detection_is_scoped_to_the_declarable_axes(ae, monkeypatch) -> None:
@@ -662,7 +715,9 @@ def test_detection_is_scoped_to_the_declarable_axes(ae, monkeypatch) -> None:
     inv = ae.take_inventory(_board_config(), sample_limit=200)
     assert ae._board_field_candidate(inv, "type") is None
     assert ae._board_field_candidate(inv, "state") is None
-    assert ae._board_field_candidate(inv, "priority") == _PRIORITY_FIELD
+    candidate = ae._board_field_candidate(inv, "priority")
+    assert candidate is not None and candidate["name"] == "Priority"
+    assert [option["name"] for option in candidate["options"]] == ["P0", "P1"]
 
 
 def test_board_field_detection_is_still_a_read(ae, monkeypatch) -> None:

@@ -11,17 +11,19 @@ gates:
   - COR-017
 reads:
   records:
+    - COR-010
     - COR-011
-    - PRJ-002
+    - COR-031
+    - COR-059
   paths:
+    - .pkit/rules/core.md
     - .pkit/cli/README.md
-    - .pkit/lifecycle/README.md
+    - .pkit/lifecycle/manifest.md
     - .pkit/permissions/README.md
     - .pkit/decisions/README.md
     - .pkit/decisions/core/COR-017-capability-pattern.md
     - .pkit/decisions/core/COR-005-bundle-pattern.md
     - .pkit/decisions/core/COR-007-pattern-extraction.md
-    - CONTRIBUTING.md
 ---
 
 # Authoring a capability
@@ -84,9 +86,10 @@ A capability registered under any of these names before it was reserved stays re
 
 Read `.pkit/decisions/core/COR-017-capability-pattern.md`. Every capability ships:
 
-- `package.yaml` — component metadata (`schema_version`, `kind: capability`, `name`, `version`, `description`, `requires_backbone`, all required; the package schema refuses a key it does not know — see `.pkit/lifecycle/README.md`, "Package metadata").
+- `package.yaml` — component metadata (`schema_version`, `kind: capability`, `name`, `version`, `description`, `requires_backbone`, all required; the package schema refuses a key it does not know — see `.pkit/lifecycle/manifest.md`, "Package metadata (`package.yaml`)").
 - `README.md` — adopter-facing intro: the discipline, the commands, the conventions.
 - Some non-empty subset of `decisions/`, `skills/`, `agents/`, `scripts/`, `schemas/`. A capability with no decisions and no skills is suspicious — at minimum, you'd expect one decision establishing the discipline's invariant plus one skill or script operationalising it.
+- `migrations/` — the capability's migrations, one folder for each version they bring an installed project to (`<major>.<minor>.0/`). It stays empty until the capability lands a change that breaks against an installed project's state. That change ships its migration here, stamped with `pkit new migration --tier capability --component <name> --name <slug>` through the `migration-author` skill (COR-010). A version transition runs it when it moves the project to that version (COR-059).
 
 ### 3. Stamp the scaffold
 
@@ -101,9 +104,9 @@ The command:
 - Creates `.pkit/capabilities/<name>/`.
 - Stamps `package.yaml` with `kind: capability`, `version: 0.1.0`, a placeholder `description` to replace with the one-line summary, and `requires_backbone` pinned to a range matching the project's current backbone.
 - Stamps `README.md` with placeholder prose explaining the discipline, install command, and citation form.
-- Creates empty `decisions/`, `skills/`, `agents/`, `scripts/`, and `schemas/` subdirectories with `.gitkeep`.
+- Creates empty `decisions/`, `skills/`, `agents/`, `scripts/`, `schemas/` and `migrations/` subdirectories, each holding a `.gitkeep`.
 
-Unlike bundles and adapters, the capability is **not** registered in the backbone manifest by the scaffolding step. Capabilities are kit-shipped from the source-of-edit's perspective; adopters register them per-project via `pkit capabilities install <name>`.
+Unlike `pkit new adapter`, the scaffolding step registers nothing. Once the capability is built, `pkit capabilities register <name>` registers it in place, in the project that authored it: it copies nothing, records the origin `incubated-in-repo`, and deploys the capability's skills and agents (COR-031). `sync` leaves a capability registered this way untouched, since the project's tree is its only source. A project takes a capability the methodology ships with `pkit capabilities install <name>` instead, which copies the capability's subtree in and records the origin `kit-shipped`; in the methodology's own source repository, where the subtree is that source, `install` registers it in place and copies nothing. `.pkit/cli/README.md`, "Capabilities — two ways in", holds both paths.
 
 The command refuses if a capability with that name already exists, if the slug isn't kebab-case, if the name is reserved (`core`, `project`, `adr` or `backbone`), if it is a backbone command's, or if an adapter holds it (see step 1).
 
@@ -119,9 +122,9 @@ Open `.pkit/capabilities/<name>/README.md` and replace the placeholders with:
 
 ### 5. Author the decisions
 
-Capability decisions live in `decisions/` with filenames `DEC-NNN-<slug>.md`. The numbering is scoped to *this* capability — every capability has its own `DEC-001`. Author by hand for now: there is no `pkit new decision` extension for capability namespaces yet (per COR-007, that pattern lands when capability authoring recurs enough to justify the tooling).
+Capability decisions live in `decisions/` with filenames `DEC-NNN-<slug>.md`. The numbering is scoped to *this* capability — every capability has its own `DEC-001`. Stamp each with `pkit new decision <name> <slug>` through the `decision-author` skill, which numbers it within the capability.
 
-Each decision has the same shape as a PRJ decision (axiom + principles-not-inventory disciplines apply; project-neutrality does not — capabilities are explicitly discipline-specific):
+Each decision has the same shape as a PRJ decision, and follows the disciplines every record follows (`.pkit/decisions/README.md`, "Writing a record"). Project-neutrality does not apply — capabilities are explicitly discipline-specific:
 
 ```markdown
 ---
@@ -145,10 +148,11 @@ Cite other capability decisions in the same capability using the form `[<this-ca
 
 ### 6. Author the skills, agents, scripts, and schemas
 
-Skills, agents, scripts, and schemas in a capability follow the same shapes as their area-shipped counterparts (per COR-006). Two notes specific to capabilities:
+Skills, agents, scripts, and schemas in a capability follow the same shapes as their area-shipped counterparts (per COR-006). Three notes specific to capabilities:
 
 - Skills and agents may cite *this capability's* decisions in body prose via the `[<name>:DEC-NNN-slug]` form. The validator (`pkit refs validate`) walks capability subtrees and resolves these citations.
 - Scripts can be Python with PEP 723 inline metadata (so adopters can run them via `uv run` without a host project) or shell. If a script needs Python dependencies, declare them inline so the script is self-installing.
+- If the capability keeps lasting state in the agent workspace — files that must outlast the session that wrote them, such as a queue that waits for a person — keep it under a direct child named after the capability, `.agent-workspace/<name>/`. Every agent working in the checkout shares that folder, and `pkit workspace remove` refuses any path at or under a child named after a registered capability, so an agent clearing its own files never removes the capability's (core rule 16, and `.pkit/cli/README.md`, "Workspace commands").
 
 ### 6b. (Optional) Ship a permission fragment
 
@@ -180,7 +184,7 @@ Walk the capability against COR-017's universal-element checklist:
 
 If any check fails, revise.
 
-### 8. Smoke install + uninstall
+### 8. Register it and check it
 
 Before committing, validate the capability mechanically:
 
@@ -190,16 +194,14 @@ pkit refs validate                              # capability subtree is parsed c
 
 If the capability ships a `permissions/` fragment, also run `pkit schemas validate` — its fragment-token-resolution lint confirms each grant token resolves to a real privilege in the merged catalog (catches a bare-vs-scoped token).
 
-Then in a scratch adopter:
+Then bring it into the project:
 
 ```
-cd /tmp/scratch-adopter && pkit init --here     # --here installs into this fresh non-git dir (bypasses the off-CWD confirm)
-pkit capabilities install <name>               # subtree copies in, manifest registers
-pkit status                                     # capability appears under installed
-pkit capabilities uninstall <name>             # tree removed, manifest unregisters
+pkit capabilities register <name>              # registered in place, origin incubated-in-repo; its skills and agents deploy
+pkit status                                     # capability appears under installed, marked incubated
 ```
 
-Catch any layout or schema mistakes here, not at adopter time.
+`pkit capabilities uninstall <name>` takes it out again: it unregisters the capability and undeploys it, and keeps the subtree, which is the only copy of the work. Catch any layout or schema mistakes here, not at adopter time.
 
 ### 9. Commit
 
@@ -213,11 +215,11 @@ formalises, what it ships, and what motivated bundling it as an opt-in
 capability rather than core content>
 ```
 
-The capability lands at `version: 0.1.0`. Subsequent bumps follow the same surface-change rule the methodology uses for its own backbone (per PRJ-002 in project-kit's own repo; adopter-shipped capabilities use whatever bump policy that project adopts).
+The capability lands at `version: 0.1.0`. It moves from there under the version-bump policy the project records for itself, which says when, how far and who writes the new number (the core rules, `.pkit/rules/core.md`, rule 10). "Moving a capability's version" below says what moves it.
 
 ## Variations
 
 - **Adding decisions/skills/agents to an existing capability** — edit the capability's subtree directly. Refusing to use the scaffolding command for follow-up work is fine; the scaffold is just for the first instance.
 - **Adopters authoring their own capability** — same procedure, same command. An adopter who develops a discipline worth sharing creates it under their own copy of the methodology and contributes upstream if generally useful.
-- **Bumping a capability's version** — bump `version:` in `package.yaml` whenever the capability lands a surface change visible to adopters: new decision, new skill, new agent, new script, removed file, schema change. Adopters pick up the new version on the next `pkit sync` or `pkit capabilities upgrade <name>`.
+- **Moving a capability's version** — the capability's version moves whenever it lands a surface change visible to adopters: new decision, new skill, new agent, new script, removed file, schema change. The project's version-bump policy says how it moves, and a change that breaks against installed state ships its migration in `migrations/` (step 2). A project that installed the capability takes the new version only through a version transition (COR-059). `pkit upgrade` moves the capability with the release that ships it, and `pkit capabilities upgrade <name>` moves it alone, to the version the project's recorded release ships. Either runs its migrations from the version the project records. `pkit sync` copies the capability at the version the project records and moves no version. A capability registered in place moves when its project edits it, since no release ships it.
 - **Swappable implementations of the same capability** — defer until two implementations exist. COR-017's variants note (Implications section) captures this: if the same discipline ships in multiple flavours (e.g., evidence-yaml-python vs evidence-sqlite), pattern-extract a sub-structure when the second flavour lands per COR-007.

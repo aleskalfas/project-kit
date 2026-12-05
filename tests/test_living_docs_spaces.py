@@ -5,16 +5,24 @@ The capability's first artefacts, each held to living-docs DEC-001:
 - the **validator**, `pkit living-docs validate` — the `living-docs:spaces`
   member of `pkit validate` — over an adopter repository with the capability
   installed: one test per rule it applies (an out-of-root place without an
-  assignment, a place enclosing a root, a record declared as a page, another
-  component's place or held document, an entry point outside its space, a page's fields, the
-  most specific place, a definition that does not inherit LDOC), and the
-  readers each page's reader resolves against, named in its summary (reader
-  resolution itself is `test_living_docs_points.py`'s);
-- the **LDOC rule set** validating as a method rule set with its origins, and
-  a space definition instantiated from the template inheriting it;
-- the **page templates** — the signpost and the reference page — each
-  validating: its own fields by the capability's schema, its friction block
-  by the core's;
+  assignment, a place enclosing a root, a decision record that declares a page
+  kind, another owner's document by its type, place or holder, an entry point
+  outside its space, a page's fields, the backbone's order of places, a
+  definition that does not inherit LDOC), and the readers each page's reader
+  resolves against, named in its summary (reader resolution itself is
+  `test_living_docs_points.py`'s);
+- **types** (#1411; DEC-001 points 1, 2 and 4; COR-056): the page and template
+  types the package declares and its places give, a page as a document of the
+  page type, the pages of a project place that gives no type, and the
+  assignment held to the definitions' scopes — each page an assigned place
+  gives a space inside that definition's scope and no other's, and an
+  assigned place giving the page type where its definition selects by type;
+- the **LDOC rule set** validating as a method rule set with its origins and
+  the parts its validator enforces, and a space definition instantiated from
+  the template inheriting it;
+- the **page templates** — the signpost, the reference page and the guide
+  (living-docs DEC-003) — each validating: its own fields by the capability's
+  schema, its friction block by the core's;
 - **page formats** (RS-LDOC-004; #1267): a page's body against the structure
   its kind declares in `schemas/page-kinds.yaml` — a title missing, or written
   as something that is not read as one; a kind declaring no structure,
@@ -28,35 +36,37 @@ The capability's first artefacts, each held to living-docs DEC-001:
   their documents through `pkit friction artefacts` and carry no matcher,
   listing or place reader of their own (#1099; ADR-057 point 2).
 
-The validator runs as a subprocess under this interpreter, as the backbone
-runs it (its `--json` findings document); where `pkit validate` runs it, the
-script's `uv run --script` shebang is pointed at this interpreter, and the
-`pkit` it reads the places and the readers point through is the real CLI under
-this interpreter (`pkit_on_path`), so no test reaches `uv` or the network.
-project-kit's own configuration passing is in `test_self_host_documentation.py`.
+The validator's `main` runs in the test's own process, with `--json` alone, as
+the backbone runs it, and every `pkit` it reads through is answered by the
+backbone's CLI in this process too (`tests/in_process.py`). Where `pkit
+validate` starts it, it is started in this process through the runner's one
+lookup. Two tests keep a real process, each marked with why: `pkit validate`
+starting the validator as its member, and the listing a person reads. There
+the script's `uv run --script` shebang is pointed at this interpreter, and the
+`pkit` it reads through is the real CLI under this interpreter
+(`pkit_on_path`), so no test reaches `uv` or the network. project-kit's own
+configuration passing is in `test_self_host_documentation.py`.
 """
 
 from __future__ import annotations
 
 import ast
-import importlib.util
 import io
 import json
-import os
 import re
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 from jsonschema import Draft202012Validator
 from ruamel.yaml import YAML
 
 from project_kit import backbone_schemas as bs
+from project_kit import document_parts
 from project_kit import friction_discovery as fd
 from project_kit import rule_sets as rs
 from project_kit.cli import main
@@ -66,6 +76,16 @@ from project_kit.manifest import (
     write_backbone_manifest,
 )
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.in_process import (
+    QUERY_ENVIRONMENT,
+    InProcessPkit,
+    Runner,
+    load,
+    route_pkit,
+    run_main,
+    start_in_process,
+)
+from tests.test_rule_sets import anchored_to, rule_set_text, rules
 
 REPO = Path(__file__).resolve().parent.parent
 CAPABILITY = REPO / ".pkit" / "capabilities" / "living-docs"
@@ -85,14 +105,32 @@ def _yaml(data: Mapping[str, Any]) -> str:
     return buffer.getvalue()
 
 
-def _definition(set_name: str, inherits: list[str] | None = None) -> str:
-    """A space definition instantiated from the capability's template."""
+#: The template's scope: its line and the lines indented under it.
+TEMPLATE_SCOPE = re.compile(r"^scope:.*\n(?:[ \t]+.*\n)*", re.MULTILINE)
+
+#: The scope each fixture definition is given in place of the template's: the
+#: space's root and the place assigned to it, by path alone. The fixture's places
+#: outside the roots give no type, and DEC-001 point 1 asks one of them only where
+#: a definition selects by type.
+SPACE_SCOPES: dict[str, Any] = {"USER": ["docs/**", "README.md"], "TECH": ["tech-docs/**"]}
+
+#: A definition written without a scope.
+UNSCOPED = object()
+
+
+def _definition(set_name: str, inherits: list[str] | None = None, scope: Any = None) -> str:
+    """A space definition instantiated from the capability's template, with `scope` —
+    the space's own in `SPACE_SCOPES` by default, none for `UNSCOPED`."""
     template = (CAPABILITY / "templates" / "space-definition.md").read_text(encoding="utf-8")
     text = template.replace("rule-set: SPACE", f"rule-set: {set_name}").replace(
         "<space>", set_name.lower()
     )
     if inherits is not None:
         text = text.replace("inherits: [living-docs:LDOC@1]", f"inherits: {json.dumps(inherits)}")
+    scope = SPACE_SCOPES.get(set_name) if scope is None else scope
+    written = "" if scope is UNSCOPED or scope is None else f"scope: {json.dumps(scope)}\n"
+    text, replaced = TEMPLATE_SCOPE.subn(written, text, count=1)
+    assert replaced == 1
     return text
 
 
@@ -151,17 +189,82 @@ def project(make_adopter_repo: MakeAdopterRepo, pkit_on_path: Path) -> AdopterRe
     return repo
 
 
-def run(repo: AdopterRepo) -> dict[str, Any]:
-    """The validator's findings document, run as the backbone runs it."""
-    completed = subprocess.run(
-        [sys.executable, str(repo.root / SCRIPT), "--json"],
-        cwd=repo.root,
-        capture_output=True,
-        text=True,
-        check=False,
+def unscoped(repo: AdopterRepo) -> None:
+    """Both spaces' definitions written without a scope, for a test of the places
+    alone: the scopes joined with the assignment are tested on their own (DEC-001
+    point 1), and a definition with no scope is reported, never failed."""
+    repo.write(
+        {
+            f"{DEFINITIONS}/user.md": _definition("USER", scope=UNSCOPED),
+            f"{DEFINITIONS}/technical.md": _definition("TECH", scope=UNSCOPED),
+        }
     )
+
+
+def outside_every_space(repo: AdopterRepo) -> None:
+    """The user definition's scope leaves `docs/drafts/` out, so a page there lies in
+    the user space, under its root, and in no definition's scope: no rule of LDOC
+    binds on it (COR-051 point 7; DEC-001 point 3)."""
+    scope = {"paths": ["docs/**", "README.md"], "exclude": ["docs/drafts/**"]}
+    repo.write({f"{DEFINITIONS}/user.md": _definition("USER", scope=scope)})
+
+
+def left_out(*pages: str) -> dict[str, str]:
+    """The report on the user space's pages its definition's scope leaves out (DEC-001
+    point 2): no rule binds on them through it, so nothing is checked there."""
+    named = pages[0] + (f" and {len(pages) - 1} other page(s)" if len(pages) > 1 else "")
+    return {
+        "severity": "report",
+        "location": f"{DEFINITIONS}/user.md",
+        "message": (
+            f"the scope of space 'user''s definition, {DEFINITIONS}/user.md, leaves out {named} "
+            "of the space's pages, so neither living-docs:LDOC's rules nor the space's own bind "
+            "on them through it (COR-051 point 7). Widen the scope to them — its `paths` name "
+            "the space's root and the places assigned to it, and a placeholder such as `<root>` "
+            "names nothing — or move them to the space they belong to. A scope may leave pages "
+            "out on purpose, with `exclude`, so this is reported, never failed (DEC-001 point 2)."
+        ),
+    }
+
+
+def _validated(
+    repo: AdopterRepo, *args: str, pkit: Runner | None = None, page_kinds: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """The validator's `main` with `args`, run in this process from the repository's root
+    in the environment the backbone gives a query (`tests/in_process.py`). Every `pkit` it
+    reads through is answered in this process, by `pkit` when given. `page_kinds`, when
+    given, is read for the kinds' structures in place of the declaration the capability
+    ships, which stays as synced."""
+    validate, backbone, spaces = load("living-docs", "validate.py", "backbone", "spaces")
+    with pytest.MonkeyPatch.context() as patched:
+        route_pkit(patched, backbone, pkit)
+        if page_kinds is not None:
+            patched.setattr(spaces, "PAGE_KINDS", page_kinds)
+        completed = run_main(validate, *args, cwd=repo.root, env=QUERY_ENVIRONMENT)
     assert completed.returncode == 0, completed.stderr
-    return json.loads(completed.stdout)
+    return completed
+
+
+def run(repo: AdopterRepo, *, pkit: Runner | None = None) -> dict[str, Any]:
+    """The validator's findings document, as the backbone reads it: `--json` alone, its
+    `pkit` reads answered by `pkit` when given."""
+    return json.loads(_validated(repo, "--json", pkit=pkit).stdout)
+
+
+def listing(repo: AdopterRepo) -> list[str]:
+    """The lines of the validator's listing for a person, without `--json`."""
+    return _validated(repo).stdout.splitlines()
+
+
+def validated(monkeypatch: pytest.MonkeyPatch) -> Result:
+    """`pkit validate --only living-docs:spaces`, which starts the validator in this
+    process, its command found through the runner's one lookup (`start_in_process`)."""
+    started = start_in_process(monkeypatch)
+    result = CliRunner().invoke(
+        main, ["--color", "never", "validate", "--only", "living-docs:spaces"]
+    )
+    assert [script.name for script in started] == ["validate.py"]
+    return result
 
 
 def errors(document: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -196,6 +299,10 @@ def test_a_clean_project_answers_with_no_finding_and_names_the_readers(
     )
 
 
+@pytest.mark.process(
+    "the validate command's end-to-end test: pkit validate starts the validator, as its "
+    "living-docs:spaces member, and the validator starts pkit"
+)
 def test_the_validator_is_a_member_of_pkit_validate(project: AdopterRepo) -> None:
     result = CliRunner().invoke(
         main, ["--color", "never", "validate", "--only", "living-docs:spaces"]
@@ -238,6 +345,226 @@ def test_an_out_of_root_place_holding_only_what_something_else_claims_needs_none
     declare(project, places=["README.md", "records/"])
     project.write({"records/ADR-002-other.md": RECORD.replace("ADR-001", "ADR-002")})
     assert errors(run(project)) == []
+
+
+def test_a_records_folder_s_readme_outside_every_root_still_needs_an_assignment(
+    project: AdopterRepo,
+) -> None:
+    """Only a place of rule sets is set apart: a README beside records owes one."""
+    declare(project, places=["README.md", "records/"])
+    project.write(
+        {
+            "records/ADR-002-other.md": RECORD.replace("ADR-001", "ADR-002"),
+            "records/README.md": "# Records\n",
+        }
+    )
+    location, message = only_error(run(project))
+    assert location == f"{CONFIG}:/friction/places/1"
+    assert "holds a document nothing else claims (records/README.md)" in message
+
+
+#: A folder of rule sets the change of the internal root left behind outside every
+#: root, declared as a place by `pkit config set docs.internal` (COR-051 point 6).
+OLD_RULE_SETS = "old-docs/rule-sets"
+SIGNPOST = f"{OLD_RULE_SETS}/README.md"
+OLD_SET = "---\nrule-set: OLD\nversion: 1.0.0\nrules: {}\n---\n"
+#: What a place of rule sets passed over is, as the validator words it.
+PASSED_OVER = (
+    "is declared to hold rule sets, gives no type, lies outside every documentation root and "
+    "is assigned to no space"
+)
+
+
+def _rule_sets_left_behind(project: AdopterRepo, signpost: str, **declared: Any) -> None:
+    declare(project, places=["README.md", OLD_RULE_SETS], **declared)
+    project.write({f"{OLD_RULE_SETS}/old.md": OLD_SET, SIGNPOST: signpost})
+
+
+def test_a_place_of_rule_sets_outside_every_root_owes_no_assignment(
+    project: AdopterRepo,
+) -> None:
+    """Its signpost is in no space: no page, no unclassified document (DEC-001 point 1)."""
+    _rule_sets_left_behind(project, "# Rule sets\n")
+    document = run(project)
+    assert document["findings"] == []
+    summary = document["summary"]
+    assert summary[0].startswith(
+        "2 space(s); roots docs/ (user) and tech-docs/ (internal); 2 project place(s), "
+        "1 assigned, 1 of rule sets outside every root in no space;"
+    )
+    assert summary[1].startswith("user: 2 page(s);")
+    assert summary[3].endswith("0 unclassified document(s) for onboarding (DEC-001 point 4).")
+
+
+def test_a_signpost_declaring_a_page_kind_there_is_reported_never_failed(
+    project: AdopterRepo,
+) -> None:
+    _rule_sets_left_behind(project, "---\nreader: user\nkind: signpost\n---\n\n# Rule sets\n")
+    document = run(project)
+    assert errors(document) == []
+    (finding,) = document["findings"]
+    assert finding["severity"] == "report"
+    assert finding["location"] == f"{SIGNPOST}:/kind"
+    assert finding["message"] == (
+        f"{SIGNPOST} declares its page kind, but it lies in no place of a space, and in project "
+        f"place '{OLD_RULE_SETS}', which {PASSED_OVER}, so it is no page and no space counts it. "
+        f"To make it a page, add `{OLD_RULE_SETS}: <space>` under `places` in {LD_CONFIG}, "
+        "naming one of ['user', 'technical'] (DEC-001 point 1)."
+    )
+    assert document["summary"][1].startswith("user: 2 page(s);")
+
+
+def test_a_place_of_rule_sets_once_assigned_gives_its_space_as_any_place(
+    project: AdopterRepo,
+) -> None:
+    unscoped(project)
+    signpost = "---\nreader: user\nkind: signpost\n---\n\n# Rule sets\n"
+    _rule_sets_left_behind(
+        project, signpost, assignments={"README.md": "user", OLD_RULE_SETS: "user"}
+    )
+    document = run(project)
+    assert errors(document) == []
+    assert document["summary"][1].startswith("user: 3 page(s);")
+    assert "of rule sets outside every root in no space" not in document["summary"][0]
+    _rule_sets_left_behind(
+        project, "# Rule sets\n", assignments={"README.md": "user", OLD_RULE_SETS: "user"}
+    )
+    assert run(project)["summary"][3].endswith(
+        "1 unclassified document(s) for onboarding (DEC-001 point 4)."
+    )
+
+
+def test_a_place_of_rule_sets_given_a_type_is_held_to_an_assignment_as_any_place(
+    project: AdopterRepo,
+) -> None:
+    """A type names what the place's documents are, so nothing is passed over."""
+    typed: Any = {"path": OLD_RULE_SETS, "type": "living-docs:page"}
+    declare(project, places=["README.md", typed])
+    project.write(
+        {
+            f"{OLD_RULE_SETS}/old.md": OLD_SET,
+            SIGNPOST: "---\nreader: user\nkind: signpost\n---\n\n# Rule sets\n",
+        }
+    )
+    location, message = only_error(run(project))
+    assert location == f"{CONFIG}:/friction/places/1"
+    assert f"holds a document nothing else claims ({SIGNPOST})" in message
+
+
+def test_a_rule_set_folder_s_signpost_under_a_root_stays_a_page_of_its_space(
+    project: AdopterRepo,
+) -> None:
+    """The default folder lies under the internal root, so nothing is set apart."""
+    project.write(
+        {
+            "tech-docs/rule-sets/cmn.md": OLD_SET.replace("OLD", "CMN"),
+            "tech-docs/rule-sets/README.md": (
+                "---\nreader: maintainer\nkind: signpost\n---\n\n# Rule sets\n"
+            ),
+        }
+    )
+    document = run(project)
+    assert document["findings"] == []
+    assert document["summary"][2].startswith("technical: 2 page(s);")
+
+
+def test_a_signpost_also_in_an_unassigned_place_of_no_rule_sets_owes_it_an_assignment(
+    project: AdopterRepo,
+) -> None:
+    """Passing over the place of rule sets leaves every other place as it is."""
+    declare(project, places=["README.md", "old-docs", OLD_RULE_SETS])
+    project.write({f"{OLD_RULE_SETS}/old.md": OLD_SET, SIGNPOST: "# Rule sets\n"})
+    location, message = only_error(run(project))
+    assert location == f"{CONFIG}:/friction/places/1"
+    assert "project place 'old-docs' lies outside every documentation root" in message
+    assert f"({SIGNPOST})" in message
+
+
+@pytest.mark.parametrize("typed", [False, True])
+def test_a_place_of_rule_sets_passed_over_leaves_its_space_to_the_next_place(
+    project: AdopterRepo, typed: bool
+) -> None:
+    """The next of a document's places in the backbone's order gives its space."""
+    unscoped(project)
+    outer: Any = {"path": "old-docs", "type": "living-docs:page"} if typed else "old-docs"
+    declare(
+        project,
+        places=["README.md", outer, OLD_RULE_SETS],
+        assignments={"README.md": "user", "old-docs": "user"},
+    )
+    project.write(
+        {
+            f"{OLD_RULE_SETS}/old.md": OLD_SET,
+            SIGNPOST: "---\nreader: user\nkind: signpost\n---\n\n# Rule sets\n",
+        }
+    )
+    document = run(project)
+    assert errors(document) == []
+    assert document["summary"][1].startswith("user: 3 page(s);")
+
+
+#: The modules of the capability's script library its tests read directly, loaded with
+#: its `_lib` kept apart (`tests/in_process.py`).
+formats, binding, artefacts = load("living-docs", "formats", "binding", "artefacts")
+
+
+@pytest.mark.parametrize(("rule_sets", "held"), [({"component": None}, True), (None, False)])
+def test_a_place_holds_rule_sets_as_the_backbone_s_answer_marks_it(
+    rule_sets: Any, held: bool
+) -> None:
+    """Read from the answer's `rule_sets`, never from the path: a place the answer
+    marks `null` holds none, and an answer without the key is one the reading cannot
+    tell anything from (ADR-097 point 3)."""
+    place = {
+        "source": "project",
+        "declared": True,
+        "pointer": "/friction/places/0",
+        "written": OLD_RULE_SETS,
+        "location": None,
+        "encloses": [],
+        "type": None,
+    }
+    answer = {
+        "schema_version": 1,
+        "roots": {"user": "docs", "internal": "tech-docs"},
+        "places": [{**place, "rule_sets": rule_sets}],
+        "files": [],
+        "artefacts": [],
+        "types": {},
+        "held": [],
+        "held_files": [],
+    }
+    (read,) = artefacts.reading_of(answer).places
+    assert read.rule_sets is held
+    with pytest.raises(artefacts.Unreadable, match=r"`places\[0\]\.rule_sets` is missing"):
+        artefacts.reading_of({**answer, "places": [place]})
+
+
+@pytest.mark.parametrize(
+    ("entry", "said"),
+    [
+        (
+            SIGNPOST,
+            f"lies in no place of a space, and in project place '{OLD_RULE_SETS}', which "
+            f"{PASSED_OVER}, so no space counts it",
+        ),
+        (f"{OLD_RULE_SETS}/old.md", "is a rule-set file, an anchor target (COR-051), never a page"),
+    ],
+)
+def test_an_entry_point_in_a_place_of_rule_sets_passed_over_says_why_it_is_no_page(
+    project: AdopterRepo, entry: str, said: str
+) -> None:
+    spaces = {
+        "user": {"entry-point": entry, "definition": f"{DEFINITIONS}/user.md"},
+        "technical": {
+            "entry-point": "tech-docs/README.md",
+            "definition": f"{DEFINITIONS}/technical.md",
+        },
+    }
+    _rule_sets_left_behind(project, "# Rule sets\n", spaces=spaces)
+    location, message = only_error(run(project))
+    assert location == f"{LD_CONFIG}:/spaces/user/entry-point"
+    assert said in message
 
 
 def test_an_assignment_names_a_declared_place_and_a_declared_space(project: AdopterRepo) -> None:
@@ -294,7 +621,7 @@ def test_the_most_specific_place_wins(project: AdopterRepo) -> None:
     assert summary[2].startswith("technical: 2 page(s)")
 
 
-def test_a_file_two_project_places_claim_with_equal_specificity_is_an_error(
+def test_a_file_two_project_places_claim_at_equal_rank_is_an_error(
     project: AdopterRepo,
 ) -> None:
     declare(
@@ -302,35 +629,214 @@ def test_a_file_two_project_places_claim_with_equal_specificity_is_an_error(
         places=["README.md", "extra/*.md", "extra/[ab].md"],
         assignments={"README.md": "user", "extra/*.md": "user", "extra/[ab].md": "technical"},
     )
+    unscoped(project)
     project.write({"extra/a.md": PAGE})
     location, message = only_error(run(project))
     assert location == f"{CONFIG}:/friction/places/2"
     assert (
-        "'extra/*.md' and 'extra/[ab].md' both claim extra/a.md with equal specificity" in message
+        "'extra/*.md' and 'extra/[ab].md' both claim extra/a.md at equal rank in the backbone's "
+        "order of places (COR-056 point 3)" in message
     )
+
+
+def test_the_backbone_s_order_of_places_gives_a_page_its_space(project: AdopterRepo) -> None:
+    """DEC-001 point 1 takes the core's order (COR-056 point 3): at equal length of
+    literal part, a glob beats a folder. `extra/` and `extra/*.md` both have the
+    literal part `extra/`, so the glob gives extra/a.md its space. The capability
+    reads the order from the backbone and ranks no place itself."""
+    declare(
+        project,
+        places=["README.md", "extra/", "extra/*.md"],
+        assignments={"README.md": "user", "extra/": "user", "extra/*.md": "technical"},
+    )
+    unscoped(project)
+    project.write({"extra/a.md": PAGE, "extra/deeper/b.md": PAGE})
+    document = run(project)
+    assert errors(document) == []
+    # extra/a.md takes the glob's space; extra/deeper/b.md only the folder matches.
+    assert document["summary"][1].startswith("user: 3 page(s)")
+    assert document["summary"][2].startswith("technical: 2 page(s)")
+
+
+def test_a_file_without_front_matter_in_nested_places_is_reported_never_failed(
+    project: AdopterRepo,
+) -> None:
+    """The backbone ranks the places of artefacts only. A file with no front matter
+    holds no artefact, so where its places would give it different spaces, or one
+    lies outside every root with no assignment, which holds it cannot be told: it
+    is reported and unclassified, never a false failure of a place it may not
+    belong to."""
+    declare(
+        project,
+        places=["README.md", "extra/", "extra/README.md"],
+        assignments={"README.md": "user", "extra/README.md": "technical"},
+    )
+    project.write({"extra/README.md": "# Extra\n"})
+    document = run(project)
+    assert errors(document) == []
+    (report,) = [f for f in document["findings"] if f["location"] == "extra/README.md"]
+    assert report["severity"] == "report"
+    assert "holds no artefact — no front matter the backbone reads" in report["message"]
+    assert "project place 'extra/', project place 'extra/README.md'" in report["message"]
+    assert "1 unclassified document(s)" in document["summary"][3]
+
+
+def test_an_entry_point_without_front_matter_in_nested_places_is_not_failed(
+    project: AdopterRepo,
+) -> None:
+    """An entry point not yet a page, in places that would give it different spaces:
+    one of them gives its space, so it is no failure (DEC-001 point 1)."""
+    declare(
+        project,
+        places=["README.md", "guides/", "guides/api/"],
+        assignments={"README.md": "user", "guides/": "user", "guides/api/": "technical"},
+        spaces={
+            "user": {"entry-point": "README.md", "definition": f"{DEFINITIONS}/user.md"},
+            "technical": {
+                "entry-point": "guides/api/README.md",
+                "definition": f"{DEFINITIONS}/technical.md",
+            },
+        },
+    )
+    project.write({"guides/api/README.md": "# API\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert (
+        "entry point guides/api/README.md, not yet a page (its space not told)"
+        in document["summary"][2]
+    )
+
+
+def test_a_file_without_front_matter_whose_places_agree_takes_their_space(
+    project: AdopterRepo,
+) -> None:
+    """Where every place of a file without front matter gives the same space and none
+    lies outside every root, the order between them is moot."""
+    declare(project, places=["README.md", "docs/guides/"], assignments={"README.md": "user"})
+    project.write({"docs/guides/old.md": "# Old\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert [f for f in document["findings"] if f["location"] == "docs/guides/old.md"] == []
+    assert "1 unclassified document(s)" in document["summary"][3]
+
+
+def test_a_file_without_front_matter_only_in_unassigned_places_needs_an_assignment(
+    project: AdopterRepo,
+) -> None:
+    """Every place of the file lies outside every root with no assignment, so
+    whichever holds it owes one: that fails, without ranking the places."""
+    declare(project, places=["README.md", "extra/", "extra/sub/"])
+    project.write({"extra/sub/a.md": "# A\n"})
+    location, message = only_error(run(project))
+    assert location == "extra/sub/a.md"
+    assert "whichever of them holds it, that place needs an assignment" in message
+
+
+def test_an_entry_point_without_front_matter_only_in_places_of_no_space_fails(
+    project: AdopterRepo,
+) -> None:
+    declare(
+        project,
+        places=["README.md", "extra/", "extra/sub/"],
+        spaces={
+            "user": {"entry-point": "README.md", "definition": f"{DEFINITIONS}/user.md"},
+            "technical": {
+                "entry-point": "extra/sub/README.md",
+                "definition": f"{DEFINITIONS}/technical.md",
+            },
+        },
+    )
+    project.write({"extra/sub/README.md": "# Sub\n"})
+    found = dict(errors(run(project)))
+    message = found[f"{LD_CONFIG}:/spaces/technical/entry-point"]
+    assert "'extra/sub/README.md', lies only in places of no space;" in message
+    assert "whichever of them holds it" in found["extra/sub/README.md"]
+
+
+def test_a_file_without_front_matter_in_an_assigned_place_and_a_root_of_one_space(
+    project: AdopterRepo,
+) -> None:
+    """An assigned place outside every root owes no assignment, so where it and the
+    root give the file one space, the order between them is moot: no report."""
+    declare(
+        project,
+        places=["README.md", "**/CHANGES.md"],
+        assignments={"README.md": "user", "**/CHANGES.md": "user"},
+    )
+    project.write({"docs/CHANGES.md": "# Changes\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert [f for f in document["findings"] if f["location"] == "docs/CHANGES.md"] == []
+
+
+def test_the_capability_s_scripts_rank_no_place_themselves() -> None:
+    """The order of places is the backbone's answer, `ranked_places` (COR-056 point
+    6); no script of the capability measures a place's specificity."""
+    for path in sorted((CAPABILITY / "scripts").rglob("*.py")):
+        code = path.read_text(encoding="utf-8")
+        assert "specificity" not in code, path
+        assert "literal_text_prefix" not in code, path
 
 
 # --- what is never a page (DEC-001 points 1 and 4) ---------------------------------------
 
 
-def test_a_record_declared_as_a_page_is_an_error(project: AdopterRepo) -> None:
+def test_a_decision_record_that_declares_a_page_kind_is_an_error(project: AdopterRepo) -> None:
+    """A decision record under a root that declares a page kind takes the page type
+    (COR-056 point 4); it is never a page, so validation fails it (DEC-001 point 4).
+    One that names a reader alone declares no kind, takes no type, and is a record."""
     adr = "tech-docs/architecture/decisions/ADR-001-a-decision.md"
     project.write(
         {adr: RECORD.replace("status: accepted\n", "status: accepted\nreader: maintainer\n")}
     )
+    document = run(project)
+    assert errors(document) == []
+    assert "1 decision record(s)" in document["summary"][3]
+    project.write({adr: RECORD.replace("status: accepted\n", "status: accepted\nkind: signpost\n")})
+    document = run(project)
+    location, message = only_error(document)
+    assert location == f"{adr}:/kind"
+    assert (
+        "is a decision record (ADR-001), an anchor target (COR-050), and declares a page kind"
+        in (message)
+    )
+    assert "so it takes the type living-docs:page, or counts as it in a tie" in message
+    assert "remove `kind`" in message
+    assert "1 decision record(s)" in document["summary"][3]
+
+
+def test_a_decision_record_in_an_untyped_out_of_root_place_declaring_a_kind_fails_too(
+    project: AdopterRepo,
+) -> None:
+    declare(project, places=["README.md", "records/"], assignments={"README.md": "user"})
+    project.write({"records/ADR-002-other.md": RECORD.replace("ADR-001", "ADR-002") + ""})
+    assert errors(run(project)) == []
+    project.write(
+        {
+            "records/ADR-002-other.md": RECORD.replace("ADR-001", "ADR-002").replace(
+                "status: accepted\n", "status: accepted\nkind: signpost\n"
+            )
+        }
+    )
     location, message = only_error(run(project))
-    assert location == f"{adr}:/reader"
-    assert "is a decision record (ADR-001), an anchor target" in message
-    assert "remove `reader`" in message
+    assert location == "records/ADR-002-other.md:/kind"
+    assert "outside every root that gives no type, so it would be a page" in message
 
 
-def test_a_rule_set_file_declared_as_a_page_is_an_error(project: AdopterRepo) -> None:
+def test_a_rule_set_file_is_never_a_page_and_its_fields_are_the_rule_set_pass_s(
+    project: AdopterRepo,
+) -> None:
+    """A rule-set file holds rules, each of the backbone's type for rules (COR-056
+    point 3). living-docs reads none of its fields: the rule-sets pass refuses a
+    key the rule-set shape does not know."""
     rule_set = "tech-docs/rule-sets/cmn.md"
     front = "rule-set: CMN\nversion: 1.0.0\nrules: {}\nreader: user\nkind: signpost\n"
     project.write({rule_set: f"---\n{front}---\n"})
-    location, message = only_error(run(project))
-    assert location == f"{rule_set}:/reader"
-    assert "is a rule-set file, an anchor target (COR-051)" in message
+    document = run(project)
+    assert errors(document) == []
+    assert "1 rule-set file(s)" in document["summary"][3]
+    refused = [f.pointer for f in rs.validate_rule_sets(project.root).errors]
+    assert "/reader" in refused and "/kind" in refused
 
 
 def _install_component_with_place(
@@ -366,16 +872,74 @@ def _install_component_with_place(
     write_backbone_manifest(repo.root, backbone)
 
 
-def test_another_component_s_place_is_never_a_page(project: AdopterRepo) -> None:
+def test_a_document_of_another_component_s_type_is_never_a_page(project: AdopterRepo) -> None:
+    """The type the backbone gives says whose a document is (DEC-001 point 1): one of
+    another component's type is that component's, never a page, and its own fields
+    are its owner's — a `kind` it carries is never read as a page kind."""
+    _install_component_with_place(
+        project,
+        {
+            "types": {"use-case": {"description": "A use case."}},
+            "places": [{"location": "analysis", "path": ".", "type": "use-case"}],
+        },
+    )
+    project.write({"tech-docs/analysis/uc-001.md": "---\nid: UC-001\nkind: main\n---\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert "1 of another component" in document["summary"][3]
+    assert "0 unclassified document(s)" in document["summary"][3]
+    assert document["summary"][2].startswith("technical: 1 page(s)")
+
+
+def test_a_document_that_counts_as_the_page_type_in_a_tie_is_a_page(project: AdopterRepo) -> None:
+    """Another component's typed place over the whole internal root ties with the
+    root's page type (COR-056 point 3). While the tie stands the document counts
+    as each type, so it is a page until the tie is mended (DEC-001 point 4)."""
+    _install_component_with_place(
+        project,
+        {
+            "types": {"note": {"description": "A note."}},
+            "places": [{"location": "whole", "path": "**", "type": "note"}],
+        },
+    )
+    package = project.root / ".pkit" / "capabilities" / "analysis-test" / "package.yaml"
+    package.write_text(
+        package.read_text(encoding="utf-8").replace(
+            "analysis:\n      path: analysis", "whole:\n      path: .\n      root: internal"
+        ),
+        encoding="utf-8",
+    )
+    found = _artefacts(project)
+    (readme,) = [a for a in found["artefacts"] if a["location"] == "tech-docs/README.md"]
+    assert readme["type"] is None
+    assert {tied["type"] for tied in readme["type_conflict"]} == {
+        "living-docs:page",
+        "analysis-test:note",
+    }
+    document = run(project)
+    assert errors(document) == []
+    assert document["summary"][2].startswith("technical: 1 page(s)")
+
+
+def test_a_document_of_no_type_in_another_component_s_place_is_that_component_s(
+    project: AdopterRepo,
+) -> None:
+    """A component's place that names no type gives none and shadows no other place
+    (COR-056 point 3). A document there that declares no page kind takes no type
+    and stays the component's. One that declares a page kind takes the page type
+    from the root around it, so it is a page."""
     _install_component_with_place(project)
     project.write({"tech-docs/analysis/uc-001.md": "---\nid: UC-001\n---\n"})
     document = run(project)
     assert errors(document) == []
     assert "1 of another component" in document["summary"][3]
-    project.write({"tech-docs/analysis/uc-001.md": "---\nid: UC-001\nkind: signpost\n---\n"})
-    location, message = only_error(run(project))
-    assert location == "tech-docs/analysis/uc-001.md:/kind"
-    assert "is an artefact of analysis-test, which declares the place it is in" in message
+    project.write(
+        {"tech-docs/analysis/uc-001.md": "---\nreader: maintainer\nkind: signpost\n---\n\n# UC\n"}
+    )
+    document = run(project)
+    assert errors(document) == []
+    assert "0 of another component" in document["summary"][3]
+    assert document["summary"][2].startswith("technical: 2 page(s)")
 
 
 def test_a_document_another_component_holds_is_never_a_page_nor_unclassified(
@@ -391,12 +955,11 @@ def test_a_document_another_component_holds_is_never_a_page_nor_unclassified(
     assert errors(document) == []
     assert "1 of another component" in document["summary"][3]
     assert "0 unclassified document(s)" in document["summary"][3]
-    project.write({record: "---\ndate: '2026-10-01'\nreader: user\n---\n"})
-    location, message = only_error(run(project))
-    assert location == f"{record}:/reader"
-    assert "is a document analysis-test holds in a folder it declares (COR-050 point 1)" in (
-        message
-    )
+    # Its own fields are its holder's: a `kind` there is never read as a page kind.
+    project.write({record: "---\ndate: '2026-10-01'\nreader: user\nkind: signpost\n---\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert "1 of another component" in document["summary"][3]
 
 
 # --- entry points (DEC-001 point 1) ------------------------------------------------------
@@ -447,8 +1010,6 @@ def test_an_entry_point_not_yet_a_page_is_shown_not_failed(project: AdopterRepo)
         ("reader: User Guide\nkind: signpost", "docs/guide.md:/reader"),
         ("reader: [user, maintainer]\nkind: signpost", "docs/guide.md:/reader"),
         ("reader: user\nkind: 3", "docs/guide.md:/kind"),
-        ("reader: user", "docs/guide.md"),
-        ("kind: signpost", "docs/guide.md"),
     ],
 )
 def test_a_page_with_a_wrong_reader_or_kind_field_fails(
@@ -460,6 +1021,39 @@ def test_a_page_with_a_wrong_reader_or_kind_field_fails(
     assert "schemas/page.schema.json; DEC-001 point 4" in message
 
 
+def test_a_page_rs_ldoc_003_binds_on_names_its_reader(project: AdopterRepo) -> None:
+    """Where RS-LDOC-003 binds, the part its set declares is checked: the page names
+    its reader (DEC-001 point 3; COR-051 point 2)."""
+    project.write({"docs/guide.md": "---\nkind: signpost\n---\n\n# Guide\n"})
+    assert only_error(run(project)) == (
+        "docs/guide.md",
+        "docs/guide.md names no reader, and RS-LDOC-003 binds on it: the page names its reader "
+        "in its `reader` field, a word that names a reader the readers point holds — add "
+        "`reader: <id>` (DEC-001 point 3; RS-LDOC-003).",
+    )
+
+
+@pytest.mark.parametrize(
+    "front",
+    ["kind: signpost", "reader: User Guide\nkind: signpost", "reader: guest\nkind: signpost"],
+)
+def test_a_page_rs_ldoc_003_does_not_bind_on_has_no_reader_read(
+    project: AdopterRepo, front: str
+) -> None:
+    """A check enforces its part of a rule only where the rule binds (COR-051 point 2):
+    a page no definition's scope selects is bound by no LDOC rule, so its reader is
+    not read — absent, malformed or one the readers point does not hold."""
+    outside_every_space(project)
+    project.write({"docs/drafts/guide.md": f"---\n{front}\n---\n\n# Guide\n"})
+    document = run(project)
+    assert document["findings"] == [left_out("docs/drafts/guide.md")]
+    (line,) = [line for line in document["summary"] if line.startswith("readers")]
+    assert line == (
+        "readers (pkit::documentation:readers): maintainer, user; 3 page reader(s) checked; "
+        "1 page(s) RS-LDOC-003 does not bind on, not checked."
+    )
+
+
 def test_a_document_carrying_neither_field_is_unclassified_for_onboarding(
     project: AdopterRepo,
 ) -> None:
@@ -469,6 +1063,24 @@ def test_a_document_carrying_neither_field_is_unclassified_for_onboarding(
     assert "1 unclassified document(s) for onboarding" in document["summary"][3]
 
 
+@pytest.mark.parametrize("front", ["reader: user", "reader: user\nkind: ''", "kind:"])
+def test_a_document_that_declares_no_page_kind_takes_no_type_and_is_unclassified(
+    project: AdopterRepo, front: str
+) -> None:
+    """The page type's kind field gates it (COR-056 point 4; DEC-001 point 4): a
+    document in a root that declares no page kind — the field absent or empty —
+    takes no type, so it is no page."""
+    project.write({"docs/old.md": f"---\n{front}\n---\n\n# An old page\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert document["summary"][1].startswith("user: 2 page(s)")
+    assert "1 unclassified document(s) for onboarding" in document["summary"][3]
+
+
+@pytest.mark.process(
+    "the validator as a person runs it, without --json: the listing it prints and its exit "
+    "code, from a process of its own"
+)
 def test_a_page_left_unanchored_counts_unless_its_block_gives_an_accepted_reason(
     project: AdopterRepo,
 ) -> None:
@@ -518,6 +1130,59 @@ def test_a_page_left_unanchored_counts_unless_its_block_gives_an_accepted_reason
     assert lines[accepted + 1] == f"  docs/sponsor.md — {reason}"
 
 
+def test_a_page_anchored_only_on_parts_is_anchored(project: AdopterRepo) -> None:
+    """A part anchor is an anchor (COR-050 point 2): a page whose only anchors name a
+    record's point, another page's section or its lead is anchored, and onboarding
+    leaves it out of the pages still to anchor (DEC-001 point 8). Each anchor names a
+    live part, as the backbone resolves it, so validation fails none of them."""
+
+    def page(anchors: str) -> str:
+        return (
+            "---\nreader: user\nkind: signpost\npkit:\n  friction:\n"
+            f"    anchors: {anchors}\n---\n\n# Page\n"
+        )
+
+    project.write(
+        {
+            "docs/cli.md": (
+                "---\nreader: user\nkind: signpost\npkit:\n  friction:\n"
+                "    anchors: {path: [README.md]}\n---\n\n# CLI\n\nThe lead.\n\n"
+                "## Output\n\nWhere it writes.\n"
+            ),
+            "docs/section.md": page('{artefact: ["docs/cli.md#output"]}'),
+            "docs/lead.md": page('{artefact: ["docs/cli.md#"]}'),
+            "docs/point.md": page('{record: ["living-docs:DEC-001#3"]}'),
+        }
+    )
+    document = run(project)
+    assert errors(document) == []
+    (line,) = [line for line in document["summary"] if line.startswith("pages unanchored:")]
+    assert line.startswith("pages unanchored: 3 without an accepted reason,")
+    lines = listing(project)
+    forgotten = lines.index(
+        "page(s) unanchored without an accepted reason, for onboarding to anchor or accept (3):"
+    )
+    assert lines[forgotten + 1 : forgotten + 4] == [
+        "  README.md",
+        "  docs/guide.md",
+        "  tech-docs/README.md",
+    ]
+    # The backbone reads each as a live part: the one reading of a part anchor.
+    listed = json.loads(CliRunner().invoke(main, ["friction", "artefacts", "--json"]).output)[
+        "artefacts"
+    ]
+    parts = {
+        artefact["path"]: [(part["kind"], part["value"]) for part in artefact["part_anchors"]]
+        for artefact in listed
+        if artefact["path"] in {"docs/section.md", "docs/lead.md", "docs/point.md"}
+    }
+    assert parts == {
+        "docs/section.md": [("artefact", "docs/cli.md#output")],
+        "docs/lead.md": [("artefact", "docs/cli.md#")],
+        "docs/point.md": [("record", "living-docs:DEC-001#3")],
+    }
+
+
 # --- definitions (DEC-001 point 2) -------------------------------------------------------
 
 
@@ -547,6 +1212,172 @@ def test_a_definition_lives_in_the_definitions_location_s_rule_sets(project: Ado
     assert f"lies outside {DEFINITIONS}/" in message
 
 
+def test_a_definition_with_no_scope_is_reported_naming_the_scope_to_give_it(
+    project: AdopterRepo,
+) -> None:
+    """A definition with no scope selects no page, so no rule binds through it
+    (COR-051 point 7): reported, never failed, naming the scope that selects the
+    space's pages — its root, the places assigned to it, by the page type — and the
+    places a scope that selects by type asks to give the page type (DEC-001 points
+    1 and 2). Nothing is checked on the space's pages meanwhile."""
+    declare(
+        project,
+        places=["README.md", "docs/internal/"],
+        assignments={"README.md": "user", "docs/internal/": "technical"},
+    )
+    unscoped(project)
+    project.write({"docs/ref.md": _page("reference", "No title.\n")})
+    document = run(project)
+    assert errors(document) == []
+    reports = {
+        f["location"]: f["message"]
+        for f in document["findings"]
+        if f["severity"] == "report" and f["location"].startswith(DEFINITIONS)
+    }
+    assert reports == {
+        f"{DEFINITIONS}/user.md": (
+            f"the definition of space 'user', {DEFINITIONS}/user.md, carries no scope, so it "
+            "selects no page itself: neither living-docs:LDOC's rules nor its own reach the "
+            "space's pages through it, nor do the checks of their parts (COR-051 points 2 and "
+            "7). Give it the scope of the space's pages, `scope: {paths: "
+            "[docs/**, README.md], exclude: [docs/internal/], types: "
+            "[living-docs:page]}` (DEC-001 point 2). Give README.md the page type in "
+            "`friction.places` too, as a scope that selects by type asks (DEC-001 point 1)."
+        ),
+        f"{DEFINITIONS}/technical.md": (
+            f"the definition of space 'technical', {DEFINITIONS}/technical.md, carries no scope, "
+            "so it selects no page itself: neither living-docs:LDOC's rules nor its own reach "
+            "the space's pages through it, nor do the checks of their parts (COR-051 points 2 "
+            "and 7). Give it the scope of the space's pages, `scope: {paths: "
+            "[tech-docs/**, docs/internal/], types: [living-docs:page]}` (DEC-001 point 2)."
+        ),
+    }
+    assert _format_line(document).startswith(
+        "page formats: not checked — RS-LDOC-004 binds on none of the 4 page(s)"
+    )
+
+
+def test_a_definition_whose_scope_leaves_its_pages_out_is_reported(project: AdopterRepo) -> None:
+    """A scope whose path misses the root — a typo, say — leaves every page there out,
+    so nothing is checked on them, and that is reported rather than silent: a scope
+    may leave part of a space out on purpose, so never failed (DEC-001 point 2)."""
+    project.write(
+        {
+            f"{DEFINITIONS}/user.md": _definition("USER", scope=["doc/**", "README.md"]),
+            "docs/ref.md": _page("reference", "No title.\n"),
+        }
+    )
+    document = run(project)
+    assert document["findings"] == [left_out("docs/guide.md", "docs/ref.md")]
+
+
+def test_a_definition_copied_with_the_template_s_placeholder_is_reported(
+    project: AdopterRepo,
+) -> None:
+    """The template's `<root>` names no file: a definition copied without writing the
+    space's paths is reported as soon as it exists, naming the paths to write, and
+    the pages it leaves out besides (DEC-001 point 2)."""
+    template = (CAPABILITY / "templates" / "space-definition.md").read_text(encoding="utf-8")
+    project.write({f"{DEFINITIONS}/user.md": template.replace("rule-set: SPACE", "rule-set: USER")})
+    document = run(project)
+    # README.md, the place assigned to the user space outside the roots, fails point 1
+    # on its own: the copied scope selects by type and names the place nowhere.
+    assert [location for location, _message in errors(document)] == [f"{CONFIG}:/friction/places/0"]
+    placeholder = {
+        "severity": "report",
+        "location": f"{DEFINITIONS}/user.md",
+        "message": (
+            f"the scope of space 'user''s definition, {DEFINITIONS}/user.md, still holds the "
+            "template's placeholder `<root>/**`, which names no file: write the space's root "
+            "and the places assigned to it in its place — `paths: [docs/**, README.md]` "
+            "(DEC-001 point 2). Until then the join with the assignment fails each place "
+            "assigned to the space that the scope misses (DEC-001 point 1)."
+        ),
+    }
+    assert placeholder in document["findings"]
+    assert left_out("docs/guide.md") in document["findings"]
+
+
+def test_the_scope_named_for_nested_roots_leaves_the_inner_one_out(project: AdopterRepo) -> None:
+    """With the internal root inside the user root, the user space's scope leaves the
+    inner root out, and names back a place in it assigned to the user space; the
+    technical space's scope leaves that place out (DEC-001 points 1 and 2)."""
+    tech = "docs/tech/living-docs/rule-sets"
+    declare(
+        project,
+        roots={"user": "docs/", "internal": "docs/tech/"},
+        places=["README.md", "docs/tech/guide/"],
+        assignments={"README.md": "user", "docs/tech/guide/": "user"},
+        spaces={
+            "user": {"entry-point": "README.md", "definition": f"{tech}/user.md"},
+            "technical": {
+                "entry-point": "docs/tech/README.md",
+                "definition": f"{tech}/technical.md",
+            },
+        },
+    )
+    project.write(
+        {
+            "docs/tech/README.md": "---\nreader: maintainer\nkind: signpost\n---\n\n# Tech\n",
+            f"{tech}/user.md": _definition("USER", scope=UNSCOPED),
+            f"{tech}/technical.md": _definition("TECH", scope=UNSCOPED),
+        }
+    )
+    reports = {
+        f["location"]: f["message"]
+        for f in run(project)["findings"]
+        if f["severity"] == "report" and f["location"].startswith(tech)
+    }
+    assert (
+        "`scope: {paths: [docs/**, README.md, docs/tech/guide/], exclude: [docs/tech/**], "
+        "types: [living-docs:page]}`" in reports[f"{tech}/user.md"]
+    )
+    assert (
+        "`scope: {paths: [docs/tech/**], exclude: [docs/tech/guide/], types: [living-docs:page]}`"
+        in reports[f"{tech}/technical.md"]
+    )
+
+
+def test_a_reader_is_not_checked_while_rs_ldoc_003_is_not_accepted(project: AdopterRepo) -> None:
+    """A rule of any status but accepted binds nothing (COR-051 point 4): no page's
+    reader is read, and the summary says why."""
+    ldoc = project.root / LD / "rule-sets" / "ldoc.md"
+    accepted = "  RS-LDOC-003:\n    status: accepted\n"
+    text = ldoc.read_text(encoding="utf-8")
+    assert accepted in text
+    ldoc.write_text(text.replace(accepted, "  RS-LDOC-003:\n    status: proposed\n"), "utf-8")
+    project.write({"docs/guide.md": "---\nkind: signpost\n---\n\n# Guide\n"})
+    document = run(project)
+    assert document["findings"] == []
+    (line,) = [line for line in document["summary"] if line.startswith("readers")]
+    assert line == (
+        "readers: not checked — RS-LDOC-003 is proposed, so it binds nothing (COR-051 point 4)."
+    )
+
+
+def test_a_space_definition_from_the_template_carries_a_scope_selecting_pages() -> None:
+    """Creating a space gives its definition a scope (DEC-001 point 2): the template
+    carries one, selecting by path and by the page type, its paths a placeholder
+    the writer replaces with the space's root and places."""
+    front = _template_front_matter("space-definition")
+    assert front["scope"] == {"paths": ["<root>/**"], "types": ["living-docs:page"]}
+    assert front["inherits"] == ["living-docs:LDOC@1"]
+
+
+def test_a_definition_written_from_the_template_makes_ldoc_bind_on_its_space_s_pages(
+    project: AdopterRepo,
+) -> None:
+    """The fixture's definitions are the template with their paths written in: LDOC's
+    rules bind on every page of their spaces, so the structure and the reader are
+    checked from the first page (DEC-001 point 2)."""
+    document = run(project)
+    assert document["findings"] == []
+    assert _format_line(document).startswith(
+        "page formats (RS-LDOC-004, accepted): 3 page(s) checked"
+    )
+    assert not _format_line(document).endswith("does not bind on, not checked.")
+
+
 def test_a_space_without_a_definition_yet_is_reported(project: AdopterRepo) -> None:
     declare(project, spaces={"user": {"entry-point": "README.md"}})
     document = run(project)
@@ -558,23 +1389,38 @@ def test_a_space_without_a_definition_yet_is_reported(project: AdopterRepo) -> N
 # --- the places, read through the backbone --------------------------------------------
 
 
+#: How a `pkit` older or broken in one command answers it: from the argument list and
+#: the backbone's own answer, read when asked for.
+Answer = Callable[[list[str], Callable[[], subprocess.CompletedProcess[Any]]], Any]
+
+
+def _answering(command: str, answer: Answer) -> Runner:
+    """A `pkit` that answers `command`, its first word after `pkit`, with `answer`, and
+    every other command as the backbone does, in this process."""
+    pkit = InProcessPkit()
+
+    def run(argv: Sequence[str], **options: Any) -> subprocess.CompletedProcess[Any]:
+        words = list(argv)
+
+        def own() -> subprocess.CompletedProcess[Any]:
+            return pkit(words, **options)
+
+        return answer(words, own) if words[1] == command else own()
+
+    return run
+
+
+def _exits_2(said: str) -> Answer:
+    """An answer that exits 2 with `said` on standard error, and no document."""
+    return lambda argv, _own: subprocess.CompletedProcess(argv, 2, "", f"{said}\n")
+
+
 def test_places_the_backbone_gives_no_reading_of_are_one_error_and_nothing_checked(
     project: AdopterRepo,
-    pkit_on_path: Path,
-    tmp_path_factory: pytest.TempPathFactory,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A backbone without the read command: the spaces cannot be told, which is
     one error — never a pass on no places."""
-    old = tmp_path_factory.mktemp("old-pkit")
-    (old / "pkit").write_text(
-        '#!/bin/sh\nif [ "$1" = friction ]; then echo "Error: No such command." >&2; exit 2; fi\n'
-        f'exec "{pkit_on_path}/pkit" "$@"\n',
-        encoding="utf-8",
-    )
-    (old / "pkit").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{old}{os.pathsep}{os.environ['PATH']}")
-    document = run(project)
+    document = run(project, pkit=_answering("friction", _exits_2("Error: No such command.")))
     location, message = only_error(document)
     assert location == CONFIG
     assert message.startswith(
@@ -594,6 +1440,11 @@ def test_roots_that_are_one_folder_are_reported_not_failed(project: AdopterRepo)
     separation = [f for f in document["findings"] if f["location"] == f"{CONFIG}:/docs"]
     assert [f["severity"] for f in separation] == ["report"]
     assert "both documentation roots are 'docs'" in separation[0]["message"]
+    # It names the command that sets them apart, and the folder it recommends (#2084).
+    assert (
+        "`pkit living-docs new space user` offers to set the internal root apart, at "
+        "'tech-docs', before it creates the space"
+    ) in separation[0]["message"]
 
 
 # --- the package metadata ----------------------------------------------------------------
@@ -601,12 +1452,249 @@ def test_roots_that_are_one_folder_are_reported_not_failed(project: AdopterRepo)
 
 def test_the_package_declares_the_roots_and_the_definitions_as_places(project: AdopterRepo) -> None:
     settings = fd.read_friction_settings(project.root)
-    ours = [p.resolved for p in settings.places if p.source == "capability:living-docs"]
-    assert ours == ["docs/**", "tech-docs/**", "tech-docs/living-docs/rule-sets"]
+    ours = [(p.resolved, p.type) for p in settings.places if p.source == "capability:living-docs"]
+    assert ours == [
+        ("docs/**", "living-docs:page"),
+        ("tech-docs/**", "living-docs:page"),
+        ("tech-docs/living-docs/rule-sets", None),
+        ("tech-docs/living-docs/**", "living-docs:template"),
+    ]
     # The definitions are project rule sets: the backbone reads them there.
     places = fd.rule_set_places(project.root, settings)
     definitions = [p for p in places if p.pattern == "tech-docs/living-docs/rule-sets"]
     assert [p.component for p in definitions] == [None]
+
+
+def test_the_package_declares_the_page_and_template_types(project: AdopterRepo) -> None:
+    """DEC-001 points 2 and 4 (COR-056 point 2): `page`, with `kind` as its kind
+    field and project places admitted, and `template`, which admits none."""
+    document = _artefacts(project)
+    types = {name: entry for name, entry in document["types"].items() if "living-docs" in name}
+    assert {name: (t["kind_field"], t["project_places"]) for name, t in types.items()} == {
+        "living-docs:page": ("kind", True),
+        "living-docs:template": (None, False),
+    }
+
+
+def _artefacts(repo: AdopterRepo) -> dict[str, Any]:
+    """The backbone's artefacts document over `repo`, as the validator reads it."""
+    completed = InProcessPkit()(
+        ["pkit", "friction", "artefacts", "--json"],
+        cwd=repo.root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout)
+
+
+def _type_of(document: Mapping[str, Any], location: str) -> str | None:
+    (artefact,) = [a for a in document["artefacts"] if a["location"] == location]
+    return artefact["type"]
+
+
+def test_a_page_under_a_root_is_of_the_page_type_and_a_template_is_not(
+    project: AdopterRepo,
+) -> None:
+    """A root gives the page type to what declares its page kind; the definitions
+    location gives the template type and ranks ahead of the internal root, so a
+    page template copied there is a template, never a page (DEC-001 point 2)."""
+    template = "tech-docs/living-docs/templates/signpost.md"
+    project.write({template: (CAPABILITY / "templates" / "signpost.md").read_text("utf-8")})
+    found = _artefacts(project)
+    assert _type_of(found, "docs/guide.md") == "living-docs:page"
+    assert _type_of(found, "tech-docs/README.md") == "living-docs:page"
+    assert _type_of(found, template) == "living-docs:template"
+    assert _type_of(found, "tech-docs/architecture/decisions/ADR-001-a-decision.md") is None
+    document = run(project)
+    assert errors(document) == []
+    assert "3 in the definitions location" in document["summary"][3]
+    assert document["summary"][2].startswith("technical: 1 page(s)")
+
+
+def test_a_project_place_may_give_the_page_type_or_a_type_of_its_own(project: AdopterRepo) -> None:
+    """The page type admits project places (COR-056 point 2): an out-of-root place
+    that gives it holds pages by their type. A project place inside a root that
+    gives a type of the project's own outranks the root: its documents are the
+    project's, and their `kind` is never read as a page kind."""
+    config = {
+        "docs": {"user": "docs/", "internal": "tech-docs/"},
+        "friction": {
+            "places": [
+                {"path": "README.md", "type": "living-docs:page"},
+                {"path": "docs/changes", "type": "change-note"},
+            ]
+        },
+    }
+    project.write(
+        {
+            CONFIG: _yaml(config),
+            "docs/changes/2026-10-01.md": "---\nkind: fix\n---\n\n# A change\n",
+        }
+    )
+    found = _artefacts(project)
+    assert _type_of(found, "README.md") == "living-docs:page"
+    assert _type_of(found, "docs/changes/2026-10-01.md") == "change-note"
+    document = run(project)
+    assert errors(document) == []
+    assert document["summary"][1].startswith("user: 2 page(s)")
+    assert "1 of a type the project gives" in document["summary"][3]
+    assert "0 unclassified document(s)" in document["summary"][3]
+
+
+def test_a_document_declaring_no_kind_in_a_place_giving_the_page_type_is_unclassified(
+    project: AdopterRepo,
+) -> None:
+    config = {
+        "docs": {"user": "docs/", "internal": "tech-docs/"},
+        "friction": {"places": [{"path": "README.md", "type": "living-docs:page"}]},
+    }
+    project.write({CONFIG: _yaml(config), "README.md": "---\nreader: user\n---\n\n# Project\n"})
+    document = run(project)
+    assert errors(document) == []
+    assert "entry point README.md, not yet a page" in document["summary"][1]
+    assert "1 unclassified document(s)" in document["summary"][3]
+
+
+def test_a_backbone_that_gives_no_types_is_one_error_and_nothing_checked(
+    project: AdopterRepo,
+) -> None:
+    """A backbone whose artefacts document predates types: the validator cannot tell
+    a page by its type, which is one error — never every page read as untyped."""
+
+    def untyped(
+        argv: list[str], own: Callable[[], subprocess.CompletedProcess[Any]]
+    ) -> subprocess.CompletedProcess[Any]:
+        completed = own()
+        if argv[2] == "artefacts":
+            document = json.loads(completed.stdout)
+            document.pop("types", None)
+            for artefact in document.get("artefacts", []):
+                for key in ("type", "type_place", "type_conflict", "ranked_places"):
+                    artefact.pop(key, None)
+            completed.stdout = json.dumps(document)
+        return completed
+
+    location, message = only_error(run(project, pkit=_answering("friction", untyped)))
+    assert location == CONFIG
+    assert "answered without each artefact's type and ranked places" in message
+
+
+# --- the definitions' scopes joined with the assignment (DEC-001 point 1) ----------------
+
+
+def _scoped_definition(set_name: str, scope: Mapping[str, Any] | list[str]) -> str:
+    """A space definition from the template, with `scope` (COR-051 point 2)."""
+    return _definition(set_name, scope=scope)
+
+
+def _out_of_root(project: AdopterRepo, *, typed: bool) -> None:
+    """README.md and CONTRIBUTING.md outside both roots, assigned to the user and
+    the technical space, each given the page type or none."""
+    places: list[Any] = ["README.md", "CONTRIBUTING.md"]
+    if typed:
+        places = [{"path": path, "type": "living-docs:page"} for path in places]
+    declare(project, assignments={"README.md": "user", "CONTRIBUTING.md": "technical"})
+    config = {"docs": {"user": "docs/", "internal": "tech-docs/"}, "friction": {"places": places}}
+    project.write({CONFIG: _yaml(config), "CONTRIBUTING.md": PAGE.replace("user", "maintainer")})
+
+
+def test_a_definition_with_no_scope_joins_nothing(project: AdopterRepo) -> None:
+    _out_of_root(project, typed=False)
+    unscoped(project)
+    document = run(project)
+    assert errors(document) == []
+    assert (
+        "scopes: no space's definition carries one, so no assigned place is joined with a "
+        "scope (DEC-001 point 1)."
+    ) in document["summary"]
+
+
+def test_an_assigned_place_lies_in_its_own_definition_s_scope(project: AdopterRepo) -> None:
+    _out_of_root(project, typed=False)
+    project.write(
+        {
+            f"{DEFINITIONS}/user.md": _scoped_definition("USER", ["docs/**", "README.md"]),
+            f"{DEFINITIONS}/technical.md": _scoped_definition("TECH", ["tech-docs/**"]),
+        }
+    )
+    location, message = only_error(run(project))
+    assert location == f"{LD_CONFIG}:/places/CONTRIBUTING.md"
+    assert (
+        "place 'CONTRIBUTING.md' is assigned to space 'technical' and gives it "
+        "CONTRIBUTING.md, which the scope of that space's definition, "
+        f"{DEFINITIONS}/technical.md, does not cover" in message
+    )
+    project.write(
+        {
+            f"{DEFINITIONS}/technical.md": _scoped_definition(
+                "TECH", ["tech-docs/**", "CONTRIBUTING.md"]
+            )
+        }
+    )
+    document = run(project)
+    assert errors(document) == []
+    assert any(
+        line.startswith("scopes: technical, user — 2 page(s)") for line in document["summary"]
+    )
+
+
+def test_an_assigned_place_lies_in_no_other_definition_s_scope(project: AdopterRepo) -> None:
+    """Checked against every other definition with a scope, even where the place's
+    own space's definition carries none (DEC-001 point 1)."""
+    _out_of_root(project, typed=False)
+    project.write(
+        {
+            f"{DEFINITIONS}/user.md": _scoped_definition("USER", ["*.md", "docs/**"]),
+            f"{DEFINITIONS}/technical.md": _definition("TECH", scope=UNSCOPED),
+        }
+    )
+    location, message = only_error(run(project))
+    assert location == f"{LD_CONFIG}:/places/CONTRIBUTING.md"
+    assert (
+        "which the scope of space 'user''s definition, "
+        f"{DEFINITIONS}/user.md, also covers" in message
+    )
+    assert "leave the place out of that scope with its `exclude`" in message
+    project.write(
+        {
+            f"{DEFINITIONS}/user.md": _scoped_definition(
+                "USER", {"paths": ["*.md", "docs/**"], "exclude": ["CONTRIBUTING.md"]}
+            )
+        }
+    )
+    assert errors(run(project)) == []
+
+
+def test_a_place_assigned_where_the_definition_selects_by_type_gives_the_page_type(
+    project: AdopterRepo,
+) -> None:
+    """Where a space's definition selects by type, an assigned place outside every
+    root that gives no page type would hold pages the scope misses without a word:
+    validation fails the place (DEC-001 point 1)."""
+    _out_of_root(project, typed=False)
+    by_type = {"paths": ["docs/**", "README.md"], "types": ["living-docs:page"]}
+    project.write(
+        {
+            f"{DEFINITIONS}/user.md": _scoped_definition("USER", by_type),
+            f"{DEFINITIONS}/technical.md": _definition("TECH", scope=UNSCOPED),
+        }
+    )
+    location, message = only_error(run(project))
+    assert location == f"{CONFIG}:/friction/places/0"
+    assert (
+        "project place 'README.md' lies outside every documentation root and is assigned to "
+        f"space 'user', whose definition, {DEFINITIONS}/user.md, selects by type, but it names "
+        "no type" in message
+    )
+    assert "`{path: README.md, type: living-docs:page}`" in message
+    _out_of_root(project, typed=True)
+    assert errors(run(project)) == []
+    # A definition that selects by paths alone asks no type of the places.
+    _out_of_root(project, typed=False)
+    project.write({f"{DEFINITIONS}/user.md": _scoped_definition("USER", ["docs/**", "README.md"])})
+    assert errors(run(project)) == []
 
 
 # --- the LDOC rule set and the space definition template (DEC-001 points 2 and 3) --------
@@ -621,11 +1709,56 @@ def test_ldoc_validates_as_a_method_rule_set_with_its_origins(project: AdopterRe
         "1.0.0",
         ".pkit/capabilities/living-docs/rule-sets/ldoc.md",
     )
-    assert [rule.id for rule in ldoc.rules] == [f"RS-LDOC-00{n}" for n in range(1, 7)]
-    for rule in ldoc.rules:
+    assert [rule.id for rule in ldoc.rules] == [f"RS-LDOC-00{n}" for n in range(1, 9)]
+    # Each rule DEC-001 gives anchors the point of DEC-001 that states it (point 3), and
+    # the two whose field the page's front matter carries also the point that gives the
+    # field (point 4).
+    with_field = {"RS-LDOC-003", "RS-LDOC-004"}
+    for rule in ldoc.rules[:6]:
         assert rule.status == "accepted"
         assert rule.origin == {"decision": "living-docs:DEC-001"}
-        assert rule.anchors("record") == ("living-docs:DEC-001",)
+        expected = ("living-docs:DEC-001#3",)
+        if rule.id in with_field:
+            expected += ("living-docs:DEC-001#4",)
+        assert rule.anchors("record") == expected
+    # DEC-002's two rules land proposed, for LDOC's next major to accept (its point 10):
+    # the successor of the rule on one home, and the rule on text alternatives.
+    home, alternative = ldoc.rules[6:]
+    for rule in (home, alternative):
+        assert rule.status == "proposed"
+        assert rule.origin == {"decision": "living-docs:DEC-002"}
+    assert home.anchors("record") == ("living-docs:DEC-001#3", "living-docs:DEC-002#3")
+    assert alternative.anchors("record") == ("living-docs:DEC-002#8",)
+
+
+def test_ldoc_declares_the_parts_its_validation_enforces(project: AdopterRepo) -> None:
+    """DEC-001 point 6 (COR-051 point 2): RS-LDOC-004's structure and RS-LDOC-003's
+    field are the capability's validator's, a command its package registers; the
+    declarations name no check that is not there."""
+    result = rs.validate_rule_sets(project.root)
+    assert result.errors == ()
+    assert [f for f in result.findings if "check" in f.kind.value] == []
+    (ldoc,) = result.discovery.sets_named("LDOC")
+    declared = {
+        rule.id: [(part.owner, part.name) for part in rule.checks]
+        for rule in ldoc.rules
+        if rule.checks
+    }
+    assert declared == {
+        "RS-LDOC-003": [("living-docs", "validate")],
+        "RS-LDOC-004": [("living-docs", "validate")],
+        "RS-LDOC-008": [("living-docs", "validate")],
+    }
+    format_rule, reader_rule = ldoc.rule("RS-LDOC-004"), ldoc.rule("RS-LDOC-003")
+    assert format_rule is not None and reader_rule is not None
+    (structure,) = format_rule.checks
+    assert "sections its kind's declared structure names" in structure.part
+    (field,) = reader_rule.checks
+    assert "`reader` field" in field.part
+    alternative_rule = ldoc.rule("RS-LDOC-008")
+    assert alternative_rule is not None
+    (fence,) = alternative_rule.checks
+    assert "`mermaid` fence" in fence.part and "`accTitle`" in fence.part
 
 
 def test_a_space_definition_from_the_template_inherits_ldoc(project: AdopterRepo) -> None:
@@ -651,7 +1784,7 @@ def _page_schema() -> Draft202012Validator:
 
 def _template_front_matter(name: str) -> dict[str, Any]:
     text = (CAPABILITY / "templates" / f"{name}.md").read_text(encoding="utf-8")
-    front, _body = fd.split_front_matter(text)
+    front, _body = document_parts.split_front_matter(text)
     assert front is not None
     return YAML(typ="safe").load(front)
 
@@ -663,8 +1796,8 @@ PAGE_TEMPLATES = sorted(
 )
 
 
-def test_the_page_templates_are_the_signpost_and_the_reference_page() -> None:
-    assert PAGE_TEMPLATES == ["reference", "signpost"]
+def test_the_page_templates_are_the_guide_the_signpost_and_the_reference_page() -> None:
+    assert PAGE_TEMPLATES == ["guide", "reference", "signpost"]
 
 
 @pytest.mark.parametrize("kind", PAGE_TEMPLATES)
@@ -687,21 +1820,6 @@ def test_the_page_schema_refuses_a_wrong_reader(reader: Any) -> None:
 # --- page formats: a page's body against its kind's structure (RS-LDOC-004; #1267) -------
 
 
-def _library(name: str) -> ModuleType:
-    """A module of the capability's script library, under a name of its own: the
-    library is `_lib` in every capability, so it is never imported by that name."""
-    spec = importlib.util.spec_from_file_location(
-        f"living_docs_lib_{name}", CAPABILITY / "scripts" / "_lib" / f"{name}.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-formats = _library("formats")
-
 PAGE_KINDS = CAPABILITY / "schemas" / "page-kinds.yaml"
 PAGE_KINDS_PATH = f"{LD.as_posix()}/schemas/page-kinds.yaml"
 LDOC = CAPABILITY / "rule-sets" / "ldoc.md"
@@ -716,19 +1834,6 @@ LACKS_TITLE = (
 )
 
 INSTALL, USE = {"level": 2, "text": "Install"}, {"level": 2, "text": "Use"}
-
-#: Runs the validator's check with the kinds' declaration read from another file.
-KINDS_DRIVER = """
-import json, sys
-from pathlib import Path
-
-sys.path.insert(0, sys.argv[1])
-from _lib import spaces
-from _lib.declarations import project_root
-
-spaces.PAGE_KINDS = Path(sys.argv[2])
-print(json.dumps(spaces.check(project_root()).document()))
-"""
 
 
 def _page(kind: str, body: str) -> str:
@@ -749,16 +1854,8 @@ def _declaration(folder: Path, kinds: Mapping[str, Any]) -> Path:
 
 def run_declaring(repo: AdopterRepo, declaration: Path) -> dict[str, Any]:
     """The validator's findings document with the kinds' structures read from
-    `declaration`: what the adopter's copy of the capability ships stays as synced."""
-    completed = subprocess.run(
-        [sys.executable, "-c", KINDS_DRIVER, str(repo.root / LD / "scripts"), str(declaration)],
-        cwd=repo.root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert completed.returncode == 0, completed.stderr
-    return json.loads(completed.stdout)
+    `declaration`: what the capability ships stays as synced."""
+    return json.loads(_validated(repo, "--json", page_kinds=declaration).stdout)
 
 
 def test_a_page_that_follows_its_kind_s_structure_passes(project: AdopterRepo) -> None:
@@ -782,6 +1879,19 @@ def test_a_page_lacking_a_section_fails_naming_the_page_its_kind_the_section_and
     assert [f["severity"] for f in document["findings"]] == ["error"]
     assert only_error(document) == ("docs/ref.md", LACKS_TITLE)
     assert ", 1 departing from it; " in _format_line(document)
+
+
+def test_a_guide_is_checked_for_its_title_alone(project: AdopterRepo) -> None:
+    """A guide's structure is its title (living-docs DEC-003 point 4). Its other
+    sections are the writer's to word, so a guide with no why passes the check, and
+    one with no title fails it."""
+    project.write({"docs/ref.md": _page("guide", "# Ref\n\n## Turn it on\n")})
+    assert run(project)["findings"] == []
+    project.write({"docs/ref.md": _page("guide", "Why it exists.\n\n## Why it exists\n")})
+    assert only_error(run(project)) == (
+        "docs/ref.md",
+        LACKS_TITLE.replace("of kind 'reference'", "of kind 'guide'"),
+    )
 
 
 @pytest.mark.parametrize(
@@ -812,18 +1922,16 @@ def test_a_title_after_code_fenced_under_a_list_item_is_read(project: AdopterRep
 
 
 def test_pkit_validate_fails_on_a_page_departing_from_its_kind_s_structure(
-    project: AdopterRepo,
+    project: AdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     project.write({"docs/ref.md": _page("reference", "What it is, and nothing more.\n")})
-    result = CliRunner().invoke(
-        main, ["--color", "never", "validate", "--only", "living-docs:spaces"]
-    )
+    result = validated(monkeypatch)
     assert result.exit_code == 1
     assert "docs/ref.md, a page of kind 'reference', lacks a title" in result.output
 
 
 def test_a_kind_that_declares_no_structure_is_reported_with_its_pages_and_never_failed(
-    project: AdopterRepo,
+    project: AdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A kind the project adds, and a kind mistyped: each is one report naming the
     kind, the pages that name it and the kinds that are declared."""
@@ -836,7 +1944,9 @@ def test_a_kind_that_declares_no_structure_is_reported_with_its_pages_and_never_
     )
     document = run(project)
     assert errors(document) == []
-    declared = f"{PAGE_KINDS_PATH} declares ['reference', 'signpost'] — name one of them where"
+    declared = (
+        f"{PAGE_KINDS_PATH} declares ['guide', 'reference', 'signpost'] — name one of them where"
+    )
     closing = "a page is of that kind; a kind the project adds is reported, never failed"
     assert [(f["severity"], f["location"], f["message"]) for f in document["findings"]] == [
         (
@@ -858,9 +1968,7 @@ def test_a_kind_that_declares_no_structure_is_reported_with_its_pages_and_never_
         f"{PAGE_KINDS_PATH}, 0 departing from it; 3 page(s) not checked, of 2 kind(s) that "
         "declare no structure."
     )
-    result = CliRunner().invoke(
-        main, ["--color", "never", "validate", "--only", "living-docs:spaces"]
-    )
+    result = validated(monkeypatch)
     assert result.exit_code == 0, result.output
     assert "kind 'tutorial' declares no structure" in result.output
 
@@ -868,7 +1976,7 @@ def test_a_kind_that_declares_no_structure_is_reported_with_its_pages_and_never_
 def test_the_rule_the_check_names_is_an_accepted_rule_of_the_shipped_method() -> None:
     """The check applies one rule by its id (`FORMAT_RULE`): were the shipped LDOC to
     supersede or withdraw it, the check would stop while its successor binds."""
-    front, _body = fd.split_front_matter(LDOC.read_text(encoding="utf-8"))
+    front, _body = document_parts.split_front_matter(LDOC.read_text(encoding="utf-8"))
     assert front is not None
     rules = YAML(typ="safe").load(front)["rules"]
     assert rules[formats.FORMAT_RULE]["status"] == "accepted"
@@ -917,6 +2025,301 @@ def test_a_shared_method_without_the_rule_checks_no_body_and_says_so(
     assert _format_line(document) == (
         f"page formats: not checked — {LD.as_posix()}/rule-sets/ldoc.md holds no RS-LDOC-004."
     )
+
+
+def test_a_page_outside_every_space_is_not_checked_against_its_kind_s_structure(
+    project: AdopterRepo,
+) -> None:
+    """RS-LDOC-004 binds on a page only through a set of the project's own whose scope
+    selects it (COR-051 point 7; DEC-001 point 3). A page no definition's scope
+    selects departs from its kind's structure and fails nothing, and the summary
+    counts it apart."""
+    outside_every_space(project)
+    project.write({"docs/drafts/ref.md": _page("reference", "No title.\n")})
+    document = run(project)
+    # The page is reported as left out of its space's scope, never failed.
+    assert document["findings"] == [left_out("docs/drafts/ref.md")]
+    assert _format_line(document) == (
+        "page formats (RS-LDOC-004, accepted): 3 page(s) checked against the structure their "
+        f"kind declares in {PAGE_KINDS_PATH}, 0 departing from it; 0 page(s) not checked, of "
+        "0 kind(s) that declare no structure; 1 page(s) RS-LDOC-004 does not bind on, not "
+        "checked."
+    )
+    # The same page inside the scope fails.
+    project.write({"docs/ref.md": _page("reference", "No title.\n")})
+    assert only_error(run(project)) == ("docs/ref.md", LACKS_TITLE)
+
+
+def test_a_page_reached_through_a_pin_behind_ldoc_s_major_is_not_checked(
+    project: AdopterRepo,
+) -> None:
+    """No rule binds through a pin behind its set (COR-051 point 7): the definitions
+    pin LDOC at a major it has left, so no page's structure or reader is checked,
+    and the backbone's own `rule-sets` member names the pin."""
+    for name, space in (("USER", "user"), ("TECH", "technical")):
+        project.write({f"{DEFINITIONS}/{space}.md": _definition(name, ["living-docs:LDOC@0"])})
+    project.write({"docs/ref.md": _page("reference", "No title.\n")})
+    document = run(project)
+    assert errors(document) == []
+    assert _format_line(document) == (
+        "page formats: not checked — RS-LDOC-004 binds on none of the 4 page(s) (COR-051 point "
+        "7): living-docs:LDOC binds only through a set of the project's own whose scope selects "
+        "a page, such as a space's definition (DEC-001 point 2)."
+    )
+    (line,) = [line for line in document["summary"] if line.startswith("readers")]
+    assert line == (
+        "readers: not checked — RS-LDOC-003 binds on none of the 4 page(s), so "
+        "pkit::documentation:readers is not read (COR-051 point 7)."
+    )
+
+
+def test_where_the_rules_bind_unread_is_one_error_and_no_structure_or_reader_checked(
+    project: AdopterRepo,
+) -> None:
+    """A `pkit` that gives no answer of where the rules bind: a check of a rule's part
+    runs only where the rule binds, which cannot be told, so neither part is
+    checked, and that is one error (DEC-001 point 3)."""
+    project.write({"docs/ref.md": _page("reference", "No title.\n")})
+    document = run(project, pkit=_answering("rule-sets", _exits_2("no reach here")))
+    location, message = only_error(document)
+    assert location == CONFIG
+    assert message == (
+        "where living-docs:LDOC's rules bind cannot be read — `pkit rule-sets reach --json` "
+        "exited 2 without its document: no reach here. No page's structure, reader or diagram "
+        "is checked until it can: living-docs checks each part of a rule only where the rule "
+        "binds, read through the backbone's `pkit rule-sets reach --json` (DEC-001 point 3; "
+        "COR-051 point 7)."
+    )
+    assert _format_line(document) == (
+        "page formats: not checked — where RS-LDOC-004 binds cannot be read."
+    )
+    assert _diagram_line(document) == (
+        "diagrams: not checked — where RS-LDOC-008 binds cannot be read."
+    )
+
+
+# --- diagrams' text alternatives (RS-LDOC-008; living-docs DEC-002 point 8; #1802) -------
+
+
+def _diagram_line(document: Mapping[str, Any]) -> str:
+    (line,) = [line for line in document["summary"] if line.startswith("diagrams")]
+    return line
+
+
+#: A diagram with no text alternative, and one with both halves of it.
+BARE = "```mermaid\nflowchart LR\n    A --> B\n```\n"
+DESCRIBED = (
+    "```mermaid\nflowchart LR\n    accTitle: Two steps\n    accDescr: A leads to B.\n"
+    "    A --> B\n```\n"
+)
+
+
+def _accept_alternative_rule(repo: AdopterRepo) -> None:
+    """The adopter's copy of LDOC with RS-LDOC-008 accepted, as its next major will
+    accept it (DEC-002 point 10): the rule then binds through the spaces' definitions."""
+    ldoc = repo.root / LD / "rule-sets" / "ldoc.md"
+    text = ldoc.read_text(encoding="utf-8")
+    proposed = "  RS-LDOC-008:\n    status: proposed\n"
+    assert proposed in text
+    ldoc.write_text(
+        text.replace(proposed, "  RS-LDOC-008:\n    status: accepted\n"), encoding="utf-8"
+    )
+
+
+def _lacks(rel: str, line: int, lacks: str) -> tuple[str, str]:
+    return (
+        rel,
+        f"{rel}: the `mermaid` fence at line {line} lacks {lacks} followed by text that is not "
+        "blank, so the diagram has no text alternative. Add `accTitle: <what the diagram is>` and "
+        "`accDescr: <what it shows>` inside the fence, after its first line (RS-LDOC-008; "
+        "DEC-002 point 8).",
+    )
+
+
+def test_the_rule_on_text_alternatives_ships_proposed_and_checks_no_diagram(
+    project: AdopterRepo,
+) -> None:
+    """RS-LDOC-008 binds nothing while it is proposed (COR-051 point 4), so a diagram
+    without a text alternative fails no page, and the summary says why."""
+    front, _body = document_parts.split_front_matter(LDOC.read_text(encoding="utf-8"))
+    assert front is not None
+    rules = YAML(typ="safe").load(front)["rules"]
+    assert rules[formats.ALTERNATIVE_RULE]["status"] == "proposed"
+    project.write({"docs/flow.md": _page("signpost", f"# Flow\n\n{BARE}")})
+    document = run(project)
+    assert document["findings"] == []
+    assert _diagram_line(document) == (
+        "diagrams: not checked — RS-LDOC-008 is proposed, so it binds nothing (COR-051 point 4)."
+    )
+
+
+def test_where_the_rule_binds_a_diagram_without_a_text_alternative_fails(
+    project: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _accept_alternative_rule(project)
+    titled_only = "```mermaid\nflowchart LR\n  accTitle: Two steps\n  A --> B\n```\n"
+    project.write(
+        {
+            "docs/flow.md": _page("signpost", f"# Flow\n\n{BARE}\n{DESCRIBED}\n{titled_only}"),
+            "docs/ok.md": _page("signpost", f"# Ok\n\n{DESCRIBED}"),
+        }
+    )
+    document = run(project)
+    assert errors(document) == [
+        _lacks("docs/flow.md", 8, "an `accTitle` and an `accDescr`"),
+        _lacks("docs/flow.md", 20, "an `accDescr`"),
+    ]
+    assert _diagram_line(document) == (
+        "diagrams (RS-LDOC-008, accepted): 4 `mermaid` fence(s) in 5 page(s) checked for a "
+        "text alternative, 2 lacking one."
+    )
+    result = validated(monkeypatch)
+    assert result.exit_code == 1
+    assert "docs/flow.md: the `mermaid` fence at line 8 lacks" in result.output
+
+
+@pytest.mark.parametrize(
+    "fence",
+    [
+        # the description as a block
+        "```mermaid\nflowchart LR\n  accTitle: Steps\n  accDescr {\n    A leads to B.\n  }\n```\n",
+        "```mermaid\nflowchart LR\n  accTitle: Steps\n  accDescr { A leads to B. }\n```\n",
+        # in a callout, a tilde fence, under a list item, an info string of more words
+        "> [!NOTE]\n> ```mermaid\n> pie\n>   accTitle: Share\n>   accDescr: Half each.\n> ```\n",
+        "~~~mermaid\npie\naccTitle: Share\naccDescr: Half each.\n~~~\n",
+        "- A step:\n\n  ```mermaid\n  pie\n    accTitle: Share\n    accDescr: Half each.\n  ```\n",
+        "```mermaid title\npie\n  accTitle  :  Share\n  accDescr: Half each.\n```\n",
+        # not a diagram: a fence of another language, code that shows one, a comment
+        "```text\nflowchart LR\n```\n",
+        "````markdown\n```mermaid\nflowchart LR\n```\n````\n",
+        "<!--\n```mermaid\nflowchart LR\n```\n-->\n",
+    ],
+)
+def test_a_diagram_with_its_alternative_or_no_diagram_passes(
+    project: AdopterRepo, fence: str
+) -> None:
+    _accept_alternative_rule(project)
+    project.write({"docs/flow.md": _page("signpost", f"# Flow\n\n{fence}")})
+    assert errors(run(project)) == []
+
+
+@pytest.mark.parametrize(
+    ("fence", "lacks"),
+    [
+        ("```mermaid\npie\n  accTitle:\n  accDescr: Half each.\n```\n", "an `accTitle`"),
+        ("```mermaid\npie\n  accTitle: Share\n  accDescr {\n  }\n```\n", "an `accDescr`"),
+        (
+            "```mermaid\npie\n  %% accTitle: Share\n  %% accDescr: Half each.\n```\n",
+            "an `accTitle` and an `accDescr`",
+        ),
+        ("```mermaid\npie\n  accTitle: Share\n  accDescr: Half each.\n", "nothing"),
+    ],
+)
+def test_an_empty_or_commented_alternative_is_none(
+    project: AdopterRepo, fence: str, lacks: str
+) -> None:
+    """Each half is followed by text that is not blank. A Mermaid comment holds neither. A fence
+    never closed runs to the end of the file, and is read as far as it goes."""
+    _accept_alternative_rule(project)
+    project.write({"docs/flow.md": _page("signpost", f"# Flow\n\n{fence}")})
+    expected = [] if lacks == "nothing" else [_lacks("docs/flow.md", 8, lacks)]
+    assert errors(run(project)) == expected
+
+
+def test_a_page_the_rule_does_not_bind_on_is_not_read_for_diagrams(
+    project: AdopterRepo,
+) -> None:
+    _accept_alternative_rule(project)
+    outside_every_space(project)
+    project.write({"docs/drafts/flow.md": _page("signpost", f"# Flow\n\n{BARE}")})
+    document = run(project)
+    assert errors(document) == []
+    assert _diagram_line(document) == (
+        "diagrams (RS-LDOC-008, accepted): 0 `mermaid` fence(s) in 3 page(s) checked for a "
+        "text alternative, 0 lacking one; 1 page(s) RS-LDOC-008 does not bind on, not checked."
+    )
+
+
+def test_the_diagrams_of_a_body_and_what_each_carries() -> None:
+    """`formats.diagrams` reads each `mermaid` fence below the front matter, with its
+    opening line and the halves of its text alternative it carries."""
+    text = f"---\nkind: signpost\n---\n\n# Flow\n\n{BARE}\n{DESCRIBED}"
+    assert formats.diagrams(text) == [
+        formats.Diagram(7, titled=False, described=False),
+        formats.Diagram(12, titled=True, described=True),
+    ]
+    assert formats.Diagram(1, titled=True, described=False).lacking == ("accDescr",)
+    # The headings are read as before: a `#` line inside a diagram is no heading.
+    assert [h.text for h in formats.headings(text + "```mermaid\n# no\n```\n")] == ["Flow"]
+
+
+def test_the_answer_of_where_rules_bind_reads_each_document_s_rules() -> None:
+    """The `pkit rule-sets reach --json` document, read as the validator reads it:
+    each document artefact's rules as cited; an entry of a collection file is no
+    page, so it is left out; a version other than 1 is no answer."""
+    answer = {
+        "schema_version": 1,
+        "commit": None,
+        "artefacts": [
+            {
+                "path": "docs/a.md",
+                "kind": "document",
+                "rules": [{"rule": "living-docs:RS-LDOC-003"}, {"rule": "RS-USER-001"}],
+            },
+            {"path": "rules.md", "kind": "entry", "rules": [{"rule": "living-docs:RS-LDOC-001"}]},
+        ],
+    }
+    read = binding.binding_of(answer)
+    assert read.binds("docs/a.md", "living-docs:RS-LDOC-003")
+    assert not read.binds("docs/a.md", "living-docs:RS-LDOC-004")
+    assert not read.binds("rules.md", "living-docs:RS-LDOC-001")
+    assert not read.binds("docs/b.md", "living-docs:RS-LDOC-003")
+    for wrong in ({**answer, "schema_version": 2}, {"schema_version": 1}):
+        with pytest.raises(binding.Unreadable):
+            binding.binding_of(wrong)
+    # A gate reads where rules bind, never where they would bind (#1607, ADR-057 point 2).
+    assert "--preview" not in binding.ARGV
+
+
+def test_the_validator_reads_a_fill_only_where_the_rule_it_fills_binds(
+    project: AdopterRepo,
+) -> None:
+    """The validator reads where rules bind from the backbone's one answer, so a fill
+    binds for it only where the rule it fills binds (COR-051 point 7; #1616). The shared
+    MID's accepted RS-MID-001 fills a point of the proposed RS-CMN-001, so it binds
+    nowhere, and neither does RS-GUIDE-001, which fills a point RS-MID-001 offers."""
+
+    def sets(status: str) -> dict[str, str]:
+        cmn = rules("RS-CMN-001", offers=["where"], status=status)
+        mid = rules(
+            "RS-MID-001",
+            offers=["how"],
+            fills=["RS-CMN-001#where"],
+            **anchored_to("RS-CMN-001"),
+        )
+        guide = rules("RS-GUIDE-001", fills=["RS-MID-001#how"], **anchored_to("RS-MID-001"))
+        fronts = {
+            "cmn": {"rule-set": "CMN", "version": "1.0.0", "rules": cmn},
+            "mid": {"rule-set": "MID", "version": "1.0.0", "inherits": ["CMN@1"], "rules": mid},
+            "guide": {
+                "rule-set": "GUIDE",
+                "version": "1.0.0",
+                "inherits": ["MID@1"],
+                "scope": ["docs/**"],
+                "rules": guide,
+            },
+        }
+        return {f"tech-docs/rule-sets/{key}.md": rule_set_text(f) for key, f in fronts.items()}
+
+    project.write(sets("proposed"))
+    read = binding.read_binding(project.root, run=InProcessPkit())
+    assert read.binds("docs/guide.md", "living-docs:RS-LDOC-003")
+    assert not read.binds("docs/guide.md", "RS-GUIDE-001")
+    assert not read.binds("docs/guide.md", "RS-MID-001")
+    project.write(sets("accepted"))
+    read = binding.read_binding(project.root, run=InProcessPkit())
+    assert read.binds("docs/guide.md", "RS-GUIDE-001")
+    assert read.binds("docs/guide.md", "RS-MID-001")
 
 
 @pytest.mark.parametrize(
@@ -1172,6 +2575,24 @@ def test_a_line_inside_fenced_code_is_no_heading() -> None:
     assert _headings("```\n# never closed\n") == []
 
 
+def test_a_prose_line_is_one_fenced_code_and_a_comment_do_not_hide() -> None:
+    """What a page mentions is read from its prose lines (#2099): below the front
+    matter, outside fenced code and a comment that opens a line. A comment within a
+    line stays in it, since a mark is written there."""
+    text = (
+        "---\nkind: guide\n---\n"  # lines 1-3
+        "Run `pkit sync` <!-- unanchored: named -->.\n"  # 4
+        "```console\n$ pkit sync\n```\n"  # 5-7
+        "<!--\n`pkit sync`\n-->\n"  # 8-10
+        "> In a quote, `src/app.py`.\n"  # 11
+    )
+    assert formats.prose(text) == [
+        (4, "Run `pkit sync` <!-- unanchored: named -->."),
+        (11, "> In a quote, `src/app.py`."),
+        (12, ""),
+    ]
+
+
 @pytest.mark.parametrize(
     ("opening", "inside", "closing"),
     [
@@ -1219,7 +2640,7 @@ def test_a_line_inside_an_html_comment_is_no_heading() -> None:
 def test_the_body_starts_where_the_backbone_s_front_matter_split_puts_it(text: str) -> None:
     """The capability's scripts import nothing of the backbone, so the reader finds
     the body itself; it finds the one the backbone's split gives."""
-    _front, body = fd.split_front_matter(text)
+    _front, body = document_parts.split_front_matter(text)
     assert [(h.level, h.text) for h in formats.headings(text)] == [
         (h.level, h.text) for h in formats.headings(body)
     ]

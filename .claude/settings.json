@@ -1,6 +1,27 @@
 {
-  "agent": "project-manager",
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.pkit/adapters/claude-code/session-start-hook.py"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.pkit/adapters/claude-code/session-start-hook.py"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "*",
@@ -13,6 +34,7 @@
       }
     ]
   },
+  "agent": "project-manager",
   "sandbox": {
     "enabled": false,
     "autoAllowBashIfSandboxed": true,
@@ -87,6 +109,7 @@
       "Skill(capability-author)",
       "Skill(decision-author)",
       "Skill(demo-recording)",
+      "Skill(docs-author)",
       "Skill(evidence)",
       "Skill(evidence-add)",
       "Skill(evidence-validate)",
@@ -98,6 +121,7 @@
       "Skill(scratchpad-author)",
       "Skill(storyboard-author)",
       "Skill(update-config)",
+      "Skill(visual-author)",
       "Write"
     ],
     "deny": [

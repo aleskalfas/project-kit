@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -45,14 +46,24 @@ from ruamel.yaml.error import YAMLError
 # pre-check and the DEC-032 contribution collector, per COR-007) and the
 # DEC-032 contribution collector itself (reused, not re-implemented).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _lib import axis_carriage, axis_labels, bootstrap_gate, default_branch
+from _lib import (
+    axis_carriage,
+    axis_labels,
+    board_fields,
+    board_status,
+    bootstrap_gate,
+    default_branch,
+    issue_list,
+)
 from _lib.agents import agent_deploy_path, agent_is_deployed
 from _lib.classification_rules import title_prefix_by_value
-from _lib.gh import gh_project_run
 from _lib.label_contributions import collect_label_contributions
+from _lib.lifecycle_inference import STATE_ORDER
 from _lib.review_contributions import (
+    SUPPORTED_FLOORS,
     ContributionCollection,
     collect_contributions,
+    is_known_floor,
 )
 from _lib.review_opt_outs import (
     NO_OPT_OUTS,
@@ -210,19 +221,21 @@ def _run_all_checks(capability_root: Path) -> list[CheckResult]:
         )
         return results
 
-    # 3. gh authentication.
-    results.append(_check_gh_auth())
-
-    # Adopter config — read once; needed by checks 4, 6, 7.
+    # Adopter config — read once; needed by checks 3, 4, 6, 7.
     config_path = capability_root / ADOPTER_CONFIG_PATH
     config, config_result = _check_adopter_config(config_path)
+
+    # 3. gh authentication, on the host the project's `gh` calls reach.
+    results.append(_check_gh_auth(config))
     results.append(config_result)
 
     # Substrate map — read once (per DEC-036 / ADR-026). `None` ⇒ greenfield
     # (no map): every axis is served via the kit's own labels, so the label
-    # checks below run exactly as before. A map present flips the axis checks
-    # from hard-refuse-on-missing-label to a capability matrix (served via
-    # binding / advisory / disabled) — pre-check degrades, never refuses.
+    # checks below run exactly as before. A present map binds each axis it
+    # names: an axis it takes off the kit's own labels is reported in a
+    # capability matrix (served via binding / advisory / disabled) — pre-check
+    # degrades, never refuses — and a `kit-label` axis is checked as with no map
+    # (DEC-062 point 4).
     substrate_map = axis_labels.load_substrate_map(capability_root)
     if substrate_map is not None:
         # A present map that the loader fail-closed to degrade-all (no axes)
@@ -231,26 +244,19 @@ def _run_all_checks(capability_root: Path) -> list[CheckResult]:
         # the file distinctly so a malformed map is diagnosable, not silent
         # (G-3 / the loader docstring's promise).
         results.append(_check_substrate_map_parse(capability_root))
+        results.extend(_check_waits_selection(substrate_map))
         results.extend(_check_substrate_capability_matrix(substrate_map))
-        # Cross-substrate conflict: an axis claimed by the BOARD (config's
-        # `has_projects_v2_board: true`) *and* bound to labels by the map. Each
-        # writer/reader believes its own file, so the axis ends up unset on both
-        # substrates and the review gate becomes unsatisfiable (#708). Greenfield
-        # (no map) cannot express the conflict, so this lives inside the
-        # present-map block, beside the matrix that reads the same map.
-        results.extend(_check_substrate_board_conflict(config, substrate_map))
-        # The `board:` arm's own three checks (DEC-051 decision points 2 + 3).
-        # All read the same already-loaded pair of files; none performs a `gh`
-        # call. Ordered hard-gate first, advisories after, matching the file's
+        # The `board:` arm's own checks (DEC-051 decision point 2). Both read
+        # the same already-loaded pair of files; neither performs a `gh` call.
+        # Ordered hard-gate first, the advisory after, matching the file's
         # convention of putting the thing that flips the exit code up front.
         results.extend(_check_substrate_board_arm_satisfiable(config, substrate_map))
-        results.extend(_check_board_axis_absent_from_map(config, substrate_map))
         results.extend(_check_board_arm_default_has_hook(capability_root, substrate_map))
 
-    # 3b. gh: block validation + host-pinned auth (per DEC-023).
+    # 3b. gh: block validation (per DEC-023). The configured host's
+    #     authentication is check 3's.
     if config is not None:
         results.append(_check_gh_block(config))
-        results.append(_check_gh_host_auth(config))
 
     # 4. Repo accessibility.
     results.append(_check_repo_accessible())
@@ -266,7 +272,14 @@ def _run_all_checks(capability_root: Path) -> list[CheckResult]:
         # cache (if present) or an ownerless view.
         name_with_owner = _resolve_repo_name_with_owner()
         board_owner = name_with_owner.split("/", 1)[0] if "/" in name_with_owner else None
-        results.append(_check_board(board_id, config=config, owner=board_owner))
+        board_result = _check_board(board_id, config=config, owner=board_owner)
+        results.append(board_result)
+        # 5b. The board's Status names the five states, where it is a projection
+        #     this project keeps (DEC-006). Only on a board that resolves.
+        if board_result.status == "ok" and config is not None:
+            results.append(
+                _check_board_status(capability_root, config, substrate_map, owner=board_owner)
+            )
     else:
         results.append(
             CheckResult(
@@ -278,10 +291,8 @@ def _run_all_checks(capability_root: Path) -> list[CheckResult]:
 
     # 6. Required labels. Which substrate carries each axis is asked of
     #    `_lib/axis_carriage` inside the check, per axis — NOT decided here and
-    #    passed down. `has_board` is deliberately not threaded: the flag answers
-    #    carriage only where the map is silent, and deciding it at this level
-    #    before the seam is consulted is the ordering inversion DEC-051 decision
-    #    point 4 removes.
+    #    passed down. `has_board` is deliberately not threaded: the flag carries
+    #    no axis (DEC-062 point 1).
     results.extend(_check_labels(capability_root, config, substrate_map))
 
     # 6b. State labels presence. Same rule: the check asks carriage for `state`
@@ -354,19 +365,95 @@ def _check_command_on_path(cmd: str) -> CheckResult:
     return CheckResult(f"`{cmd}` on PATH", "ok", detail)
 
 
-def _check_gh_auth() -> CheckResult:
-    """Verify `gh auth status` reports an authenticated host (ambient)."""
-    proc = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
-        return CheckResult(
-            "`gh` authenticated",
-            "fail",
-            "`gh auth status` reports no active authentication",
-            remediation="Run `gh auth login` and follow the prompts.",
+_GH_AUTH_CHECK = "`gh` authenticated"
+# The host `gh` reaches for a call that names none, where neither `GH_HOST` nor
+# a sole logged-in host decides it.
+_GH_DEFAULT_HOST = "github.com"
+
+
+def _check_gh_auth(config: dict[str, Any] | None) -> CheckResult:
+    """Verify `gh` is authenticated on the host the project's `gh` calls reach.
+
+    `gh auth status` with no host exits non-zero when any host it is logged in
+    to fails, such as a second account whose keychain read times out, though
+    the project's own host passes. So the check names the host and judges it
+    alone (#3007): the configured `gh.host`, which wins over the shell's
+    `GH_HOST` (DEC-023), else the host `gh` picks for a call that names none
+    (:func:`_gh_default_host`). Where `gh` cannot list its hosts, the check
+    judges every host, as it did before it named one.
+    """
+    configured = _configured_gh_host(config)
+    if configured is not None:
+        host, source = configured, "configured as `gh.host`"
+        hint = "DEC-023 requires the adopter's configured host to be authenticated locally."
+    else:
+        host, source = _gh_default_host()
+        hint = (
+            "Where the project lives on another host, set `gh.host` in "
+            "project/config.yaml to it instead (DEC-023)."
         )
-    # First line of `gh auth status` typically names the host.
-    first_line = (proc.stderr or proc.stdout).strip().split("\n", maxsplit=1)[0]
-    return CheckResult("`gh` authenticated", "ok", first_line)
+    argv = ["gh", "auth", "status", *(["-h", host] if host else [])]
+    proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        login = f"gh auth login -h {host}" if host else "gh auth login"
+        return CheckResult(
+            _GH_AUTH_CHECK,
+            "fail",
+            f"`{' '.join(argv)}` reports no active authentication",
+            remediation=f"Run `{login}` and follow the prompts. {hint}",
+        )
+    return CheckResult(_GH_AUTH_CHECK, "ok", f"host={host} ({source})" if host else source)
+
+
+def _configured_gh_host(config: dict[str, Any] | None) -> str | None:
+    """The `gh.host` the config sets, or None where it sets none (DEC-023).
+
+    A value of the wrong shape counts as none, as `_lib/gh.gh_env` reads it;
+    :func:`_check_gh_block` reports the shape.
+    """
+    gh_block = config.get("gh") if isinstance(config, dict) else None
+    host = gh_block.get("host") if isinstance(gh_block, dict) else None
+    return host if isinstance(host, str) and host else None
+
+
+def _gh_default_host() -> tuple[str | None, str]:
+    """The host `gh` reaches for a call that names none, and how it was picked.
+
+    `GH_HOST` where the shell sets it, else the one host `gh` is logged in to,
+    else github.com. The host is None where `gh` cannot list the hosts it is
+    logged in to, as one too old for `gh auth status --json`.
+    """
+    env_host = os.environ.get("GH_HOST")
+    if env_host:
+        return env_host, "from `GH_HOST`"
+    hosts = _gh_logged_in_hosts()
+    if hosts is None:
+        return None, "every host `gh` is logged in to passes; this `gh` cannot list them"
+    if len(hosts) == 1:
+        return hosts[0], "the one host `gh` is logged in to"
+    return _GH_DEFAULT_HOST, "`gh`'s default host"
+
+
+def _gh_logged_in_hosts() -> list[str] | None:
+    """The hosts `gh` is logged in to, or None where it cannot list them.
+
+    `gh auth status --json hosts` lists each host and exits zero whatever its
+    accounts report, so a failing host hides no other.
+    """
+    proc = subprocess.run(
+        ["gh", "auth", "status", "--json", "hosts"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return None
+    hosts = data.get("hosts") if isinstance(data, dict) else None
+    return list(hosts) if isinstance(hosts, dict) else None
 
 
 def _check_gh_block(config: dict[str, Any]) -> CheckResult:
@@ -433,41 +520,6 @@ def _check_gh_block(config: dict[str, Any]) -> CheckResult:
         summary_parts.append(f"default_owner={raw['default_owner']}")
     summary = ", ".join(summary_parts) if summary_parts else "empty block (no overrides)"
     return CheckResult("`gh:` config block valid", "ok", summary)
-
-
-def _check_gh_host_auth(config: dict[str, Any]) -> CheckResult:
-    """When `gh.host` is set, verify `gh auth status -h <host>` succeeds.
-
-    Per DEC-023's adopter-portability discipline: a correct `config.yaml`
-    should be enough for any team member or agent to reach the configured
-    host. If `gh` isn't authenticated against the configured host, the
-    pre-check fails early with a remediation pointing at `gh auth login`.
-    """
-    host = (config.get("gh") or {}).get("host") if isinstance(config.get("gh"), dict) else None
-    if not isinstance(host, str) or not host:
-        return CheckResult(
-            "`gh` authenticated against configured host",
-            "skip",
-            "no `gh.host` configured",
-        )
-    proc = subprocess.run(
-        ["gh", "auth", "status", "-h", host],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        return CheckResult(
-            "`gh` authenticated against configured host",
-            "fail",
-            f"`gh auth status -h {host}` reports no active authentication",
-            remediation=(
-                f"Run `gh auth login -h {host}` and follow the prompts. "
-                "DEC-023 requires the adopter's configured host to be "
-                "authenticated locally."
-            ),
-        )
-    return CheckResult("`gh` authenticated against configured host", "ok", f"host={host}")
 
 
 def _check_bootstrap_stamp(capability_root: Path) -> CheckResult:
@@ -610,25 +662,20 @@ def _check_board(
     # Resolving an ORG-OWNED board (#444). The prior check ran a bare
     # `gh project view <n>` with no `--owner`, which false-negatives on an
     # org-owned board: an ownerless `gh project view 2` fails, while
-    # `gh project view 2 --owner <org>` (or the cached node id) resolves it.
-    # The runtime create path already gets this right —
-    # `create-issue._resolve_project_node_id` is cache-first on
-    # `projects_v2_node_id`, and `_gh_add_to_board` threads `--owner`. This
-    # health check mirrors that ordering so it accepts exactly the boards the
-    # runtime accepts.
+    # `gh project view 2 --owner <org>` resolves it.
     #
     # CHOICE (cache-first, then owner-threaded fallback): trust a cached
     # `projects_v2_node_id` as sufficient evidence the board resolves before
     # making any API call. The tradeoff is CACHE STALENESS vs. an extra
     # owner-threaded round-trip — a cached id could in principle be stale (the
-    # board deleted/recreated since adoption). We accept that here deliberately:
-    # (a) the runtime create path trusts the SAME cache to seed board fields, so
-    # a health check that distrusted it would false-alarm on a config the
-    # runtime happily uses — the check must not be stricter than the thing it
-    # gates; and (b) pre-check is read-only, so a stale-cache pass surfaces at
-    # the first real board write (which re-resolves), not as silent corruption.
-    # On a cache MISS we live-resolve with `--owner` threaded from the repo's
-    # `owner/name`, which is what fixes the org-owned false-negative.
+    # board deleted/recreated since adoption). pre-check is read-only, so a
+    # stale-cache pass surfaces at the first real board read, which counts the
+    # board only where its own answer names it ([pkit:ADR-096] point 1). Whether
+    # this check reads the board live whatever the cache holds is
+    # project-kit#3193's to decide, with the record it proposes.
+    # On a cache MISS we live-resolve through the board read seam, with the
+    # owner threaded from the repo's `owner/name`, which is what fixes the
+    # org-owned false-negative.
     cached_node_id = config.get("projects_v2_node_id") if isinstance(config, dict) else None
     if isinstance(cached_node_id, str) and cached_node_id:
         return CheckResult(
@@ -637,27 +684,100 @@ def _check_board(
             f"board #{board_id} resolves (cached node id in config)",
         )
 
-    # Route through the `gh project` sole-constructor (#453): it threads the
-    # configured `GH_HOST` (a raw `subprocess.run` would land on github.com and
-    # false-negative on a GHES host) and splices `--owner` — preferring
-    # `gh.default_owner`, else the repo-derived `owner` passed here.
-    view_args = ["gh", "project", "view", str(board_id), "--format", "json"]
-    proc = gh_project_run(view_args, config or {}, fallback_owner=owner, check=False)
-    if proc.returncode != 0:
-        owner_hint = f" --owner {owner}" if owner else ""
+    # Through the board read seam, which owns every read of the board
+    # ([pkit:ADR-096] point 6): its `gh project` constructor threads the
+    # configured `GH_HOST` and splices `--owner` — preferring `gh.default_owner`,
+    # else the repo-derived `owner` passed here — and the answer counts only
+    # where it names the configured board.
+    board_config = dict(config or {}, has_projects_v2_board=True, projects_v2_board_id=board_id)
+    read = board_fields.read_project_node_id(board_config, owner=owner)
+    if not read.ok:
         return CheckResult(
             "Projects v2 board",
             "fail",
-            f"`gh project view {board_id}{owner_hint}` failed",
+            f"board #{board_id} did not answer: {read.error}",
             remediation=(
-                "Verify the board id with `gh project list --owner <org>`. "
+                "Verify the board id with `gh project list --owner <owner>`. "
                 "Update `projects_v2_board_id` in the config if it has moved. "
-                "For an org-owned board, ensure the repo's owner owns the board "
-                "(the check threads `--owner` from the repo), or cache the "
-                "board's node id as `projects_v2_node_id` at adoption."
+                "For a board under an owner other than the repository's, set "
+                "`gh.default_owner` to that owner in the config (DEC-023), so every "
+                "read of the board names it."
             ),
         )
     return CheckResult("Projects v2 board", "ok", f"board #{board_id} resolves")
+
+
+_BOARD_STATUS_CHECK = "board's Status names the five states"
+
+
+def _check_board_status(
+    capability_root: Path,
+    config: dict[str, Any],
+    substrate_map: axis_labels.SubstrateMap | None,
+    *,
+    owner: str | None = None,
+) -> CheckResult:
+    """WARN when the board's Status offers no option for one of the five states.
+
+    Where the Status is a projection the project keeps (DEC-006, `_lib/board_status`),
+    each move writes the card's Status to the option its state takes, the state's
+    display name in workflow.yaml. A missing option leaves the card as it was, and
+    the move stands, so this warns rather than fails. Where the map binds the state
+    to the board, its Status is the state's source, not a projection, and where a
+    present map leaves the state out, no Status is written for it: the check skips
+    with no board read in both, as the project's people check the options there
+    ([project-management:DEC-062-axes-chosen-in-the-map] point 5)."""
+    if not board_status.maintained(config, substrate_map):
+        if axis_carriage.is_board_carried("state", config, substrate_map):
+            why = (
+                "the map binds the state to the board: its Status is the state's "
+                "source, not a projection this check covers"
+            )
+        else:
+            why = (
+                "the map leaves the state out, so no Status is written for it and the "
+                "board's Status stays with the people who move it"
+            )
+        return CheckResult(_BOARD_STATUS_CHECK, "skip", why)
+    workflow = _read_yaml_file(capability_root / "schemas" / "workflow.yaml")
+    read = board_status.read_status_field(config, repository_owner=owner)
+    if read.field is None:
+        return CheckResult(
+            _BOARD_STATUS_CHECK,
+            "warn",
+            f"the board's Status could not be read: {read.error}",
+            remediation=(
+                "Until it can be, a move leaves each card's Status as it was. Give the "
+                "board a single-select `Status` field, or fix what `gh` said above."
+            ),
+        )
+    missing = board_status.missing_options(read.field, workflow)
+    if missing:
+        return CheckResult(
+            _BOARD_STATUS_CHECK,
+            "warn",
+            f"the board's Status field has no option for {', '.join(missing)}",
+            remediation=(
+                "Add each to the board's Status field, in the board's settings. Until "
+                "then a move to that state leaves the card's Status as it was; then run "
+                "`pkit pm sync-board` to set the cards it left."
+            ),
+        )
+    names = [board_status.option_name(workflow, state) or state for state in STATE_ORDER]
+    return CheckResult(
+        _BOARD_STATUS_CHECK,
+        "ok",
+        f"the board's Status offers the five states: {', '.join(names)}",
+    )
+
+
+def _read_yaml_file(path: Path) -> dict[str, Any]:
+    """``path`` as a mapping, or an empty one where it cannot be read."""
+    try:
+        data = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+    except (OSError, YAMLError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _axis_label_check_skipped(
@@ -669,11 +789,7 @@ def _axis_label_check_skipped(
 
     The reason comes from :func:`axis_carriage.describe`, so the line names the
     substrate the SAME accessor resolved rather than a phrase derived here from a
-    second reading of the map. That matters most for the two arms the old
-    map-only wording could not express: an axis carried on the board by the flag
-    alone (absent from the map entirely) read as "unsupported/absent — degraded",
-    which is the opposite of the truth, and an axis bound `board: true` read as
-    "bound to the adopter's substrate", which said nothing useful.
+    second reading of the map.
     """
     return CheckResult(
         f"`{axis}:*` kit labels",
@@ -738,6 +854,14 @@ def _check_substrate_map_parse(capability_root: Path) -> CheckResult:
     )
 
 
+def _check_waits_selection(substrate_map: axis_labels.SubstrateMap) -> list[CheckResult]:
+    """A warning where the map declares no blocked-by links under `waits:
+    native`, where the declaration counts for nothing and the map's parse
+    reports it (ADR-109 point 2); nothing otherwise."""
+    ignored = substrate_map.waits.ignored
+    return [] if ignored is None else [CheckResult("substrate-map.yaml waits", "warn", ignored)]
+
+
 def _check_substrate_capability_matrix(
     substrate_map: axis_labels.SubstrateMap,
 ) -> list[CheckResult]:
@@ -749,6 +873,12 @@ def _check_substrate_capability_matrix(
     rule). This surfaces the matrix as an informational block so the operator
     sees, up front, which axes the substrate can express. It never fails — a
     degraded axis is a supported brownfield state, not a misconfiguration.
+
+    The matrix covers each axis the map takes off the kit's own labels
+    ([project-management:DEC-062-axes-chosen-in-the-map] point 4, scoping
+    DEC-037 point 2's matrix). An axis bound with `kit-label: true` is read,
+    written and checked as with no map, so its line says that the kit-label
+    checks below cover it.
 
     The seam's `axis_disposition` is the single source of truth for served-vs-
     degraded; pre-check renders it, it does not re-derive it.
@@ -766,13 +896,24 @@ def _check_substrate_capability_matrix(
         CheckResult(
             "substrate-map present",
             "ok",
-            "brownfield mode — axes resolve through project/substrate-map.yaml "
-            "(per DEC-036). Greenfield default is no map.",
+            "each axis resolves through its binding in project/substrate-map.yaml "
+            "(per DEC-036), and an axis the map omits degrades. The map puts the "
+            "project in no mode beyond its bindings (DEC-062 point 4).",
         )
     ]
     for axis in axis_labels.AXES:
         disposition = axis_labels.axis_disposition(axis, substrate_map)
-        if _axis_declares_board(axis, substrate_map):
+        if axis_labels.axis_expects_kit_labels(axis, substrate_map):
+            results.append(
+                CheckResult(
+                    f"axis `{axis}` served",
+                    "ok",
+                    f"bound via `kit-label: true` — the kit's own `{axis}:*` labels "
+                    "carry it, read, written and checked as with no map (DEC-062 "
+                    "point 3); the kit-label checks below cover it.",
+                )
+            )
+        elif _axis_declares_board(axis, substrate_map):
             results.append(
                 CheckResult(
                     f"axis `{axis}` served",
@@ -818,34 +959,16 @@ def _check_substrate_capability_matrix(
     return results
 
 
-# ----- cross-substrate conflict (writer/reader disagreement, #708) ----
-
-# The axes `has_projects_v2_board: true` can claim for the BOARD. The flag claims
-# one only where the map is silent about it (absent, or `unsupported: true`); a
-# map binding governs the axis it names and the flag is not consulted for it
-# ([project-management:DEC-051] decision points 1 and 3). Every writer, reader
-# and check asks `_lib/axis_carriage` which substrate that yields, so this tuple
-# decides nothing on its own: here it only scopes the conflict check below to
-# the axes where a `label:` binding takes the axis away from a configured board.
-# It is the carriage accessor's own set, not a copy, so the two cannot drift.
-#
-# `type` is absent because the board never claims it — PR-title alignment reads
-# it, and a board field is invisible from a PR — so a `label` binding on `type`
-# is not a conflict.
-BOARD_CLAIMED_AXES: tuple[str, ...] = axis_carriage.BOARD_CLAIMABLE_AXES
+# ----- the `board:` arm ---------------------------------------------
 
 # The axes on which the map may DECLARE board carriage — the `board: true` arm's
 # admissibility set, per [project-management:DEC-051] decision point 2 and the
-# schema's per-axis `not: {required: [board]}` restrictions. A strict subset of
-# BOARD_CLAIMED_AXES: `state` is board-CLAIMED by the flag today but not
-# board-DECLARABLE in the map, because reading a board Status field needs a new
-# detector kind rather than a new binding. `type` is neither (always a label:
-# PR-title alignment reads it, and a board field is invisible from a PR).
-#
-# Keep the two tuples distinct rather than collapsing them — a remediation that
-# tells a `state` adopter to write `board: true` hands them a map the schema
-# rejects.
-BOARD_DECLARABLE_AXES: tuple[str, ...] = ("priority", "workstream")
+# schema's per-axis `not: {required: [board]}` restrictions. `type` is never
+# among them: PR-title alignment reads it, and a board field is invisible from a
+# PR. On `state` the board's Status is the source of an open issue's position
+# (DEC-062 point 5). The board flag claims no axis of its own (DEC-062 point 1),
+# so an axis is on the board only where the map declares it so.
+BOARD_DECLARABLE_AXES: tuple[str, ...] = ("priority", "workstream", "state")
 
 
 def _axis_declares_board(axis: str, substrate_map: axis_labels.SubstrateMap) -> bool:
@@ -860,168 +983,12 @@ def _axis_declares_board(axis: str, substrate_map: axis_labels.SubstrateMap) -> 
     carriage: "did the adopter WRITE `board: true` in the map?", a question about
     the declaration itself — which is what the satisfiability check and the
     remediations are about. Do NOT use it to decide which substrate carries a
-    value; that is :func:`axis_carriage.carriage`, and an axis can be
-    board-carried by the flag with no declaration at all.
+    value; that is :func:`axis_carriage.carriage`.
     """
     return axis_labels.axis_is_board_carried(axis, substrate_map)
 
 
-def _check_substrate_board_conflict(
-    config: dict[str, Any] | None,
-    substrate_map: axis_labels.SubstrateMap,
-) -> list[CheckResult]:
-    """WARN when the board flag and a `label:` binding both speak to one axis.
-
-    The reported failure (#708, a brownfield adopter with a Projects v2 board):
-    `config.yaml` declares `has_projects_v2_board: true` — so every *writer*
-    treats a board-claimed axis as a board field and writes no label — while
-    `project/substrate-map.yaml` binds that same axis to the adopter's own
-    labels, which is where every *reader* then looks. Neither side is wrong on
-    its own terms, and each reads only its own file, so nothing detects the
-    disagreement: `create-issue` writes no label, `set-field` will not write one,
-    no board field is written either (only an `after_create_issue` hook does
-    that), and `review-pr` hard-rejects on the missing label. The axis ends up
-    unset on BOTH substrates and the capability's own verbs cannot satisfy the
-    capability's own gate — the adopter's only escape is a raw `gh issue edit`.
-
-    **Why this warns rather than fails.** It used to fail, and correctly: before
-    a rule existed for which declaration wins, the state was genuinely
-    unsatisfiable — the writer honoured the flag and wrote no label, nothing
-    wrote the board field, and the reader looked for a label that was never
-    written, so the axis ended up set on NEITHER substrate and the capability's
-    own verbs could not satisfy the capability's own gate. That is the reported
-    failure (#708).
-
-    The rule now exists: a binding governs the axis it names, and the flag is not
-    consulted for that axis ([project-management:DEC-051] decision point 1). The
-    writers and readers ask one accessor, so they cannot disagree, and the value
-    lands on the adopter's own labels exactly as their map asked. Keeping a hard
-    refusal here would block the very configuration the rule sanctions.
-
-    What survives is worth saying once: the board's field for that axis goes
-    unused. That is information an adopter may want — they configured a board
-    field that nothing will write — but it is not a broken prerequisite, so it is
-    reported and the gate passes. Note this is the ONLY softening: the
-    genuinely-unsatisfiable pair (`board: true` on an axis while no board is
-    configured) stays a hard refusal in its own check, and must not be swept in
-    with this one.
-
-    **Only `label` bindings conflict.** The predicate is the seam's
-    :func:`axis_labels.axis_is_label_bound` (a value→label remap onto the
-    adopter's own labels) — the shape the report hits and the only one where a
-    suppressed label write starves a label read. `board: true` does not conflict:
-    it *names the board* as the substrate, which is the same answer the flag
-    gives. Nor does `derive` (state read from open/closed, which a board does not
-    suppress) or `title-prefix` (carried in the title, not a label). An axis
-    marked `unsupported: true` does not conflict either — it names no substrate,
-    so it makes no competing claim — but that is the whole of what it says, and
-    it must NOT be read as agreeing with the writer that the board carries the
-    value: `unsupported` declares the axis has *no* encoding and degrades every
-    rule needing it, where `board: true` declares it SERVED ([project-management:
-    DEC-051] decision point 1). The remediation below says `board: true` for that
-    reason; until the arm existed it said `unsupported: true`, which told adopters
-    to declare the opposite of what they meant.
-
-    Binding shape is read only through the seam, per ADR-026 — the `board:` arm
-    included: its predicate is :func:`axis_labels.axis_is_board_carried`, which
-    :func:`_axis_declares_board` wraps for the "did the map declare it?" question.
-    """
-    if not (config and config.get("has_projects_v2_board")):
-        return [
-            CheckResult(
-                "cross-substrate axis conflict",
-                "skip",
-                "no board configured — `has_projects_v2_board` is not true, so no "
-                "axis can be claimed by both the board and substrate-map.yaml.",
-            )
-        ]
-
-    board_id = config.get("projects_v2_board_id")
-    board_ref = f" (board #{board_id})" if board_id is not None else ""
-
-    conflicting = [
-        axis for axis in BOARD_CLAIMED_AXES if axis_labels.axis_is_label_bound(axis, substrate_map)
-    ]
-    if not conflicting:
-        return [
-            CheckResult(
-                "cross-substrate axis conflict",
-                "ok",
-                "no axis is claimed by both substrates — every board-claimed axis "
-                f"({', '.join(BOARD_CLAIMED_AXES)}) is absent, `unsupported`, "
-                "`board: true`, or bound to a non-label substrate in "
-                "substrate-map.yaml.",
-            )
-        ]
-
-    return [
-        CheckResult(
-            f"axis `{axis}` carriage",
-            "warn",
-            (
-                f"`{axis}` is carried by your OWN labels, not by the board. "
-                f"project/substrate-map.yaml binds `{axis}` with a `label:` "
-                f"remap, and a binding governs the axis it names, so "
-                f"`has_projects_v2_board: true`{board_ref} is not consulted for "
-                f"`{axis}` ([project-management:DEC-051] decision point 1). "
-                f"Writers write the label your remap names and readers look for "
-                f"the same one, so this configuration works — it is reported "
-                f"only because one consequence is easy to miss: your board's "
-                f"`{axis.title()}` field goes UNUSED for this axis. Nothing "
-                f"writes it and no gate reads it."
-            ),
-            remediation=(
-                f"Nothing to fix if that is what you meant — this is a warning, "
-                f"not a failure, and the value lands on your labels. If you "
-                f"intended the BOARD to carry `{axis}` instead, remove the "
-                f"`label:` binding: {_board_backed_remediation(axis)}"
-            ),
-        )
-        for axis in conflicting
-    ]
-
-
-def _board_backed_remediation(axis: str) -> str:
-    """The "declare the board as this axis's substrate" half of the remediation.
-
-    Per-axis because the `board:` arm is admissible on `priority` and `workstream`
-    ONLY ([project-management:DEC-051] decision point 2, enforced by the schema's
-    per-axis `not: {required: [board]}`). Telling a `state` adopter to write
-    `board: true` would hand them a map that `pkit schemas validate` rejects — so
-    `state` gets the only honest instruction available today: drop the competing
-    binding and let the flag govern, which is the carriage an axis the map does
-    not bind keeps (DEC-051 decision point 3).
-
-    NOTE what this REPLACED: both arms used to read "mark the axis `unsupported:
-    true` … (the shape a board-backed axis uses)". `unsupported` means the axis
-    has no encoding at all and every rule needing it degrades — the opposite of
-    board carriage. That guidance is withdrawn (DEC-051 decision point 1).
-    """
-    hook_clause = (
-        "Add an `after_create_issue` `set-board-field` hook so new issues get a "
-        "board value — already-filed issues need their board field backfilled."
-    )
-    if axis in BOARD_DECLARABLE_AXES:
-        return (
-            f"Board-backed: declare the substrate in project/substrate-map.yaml "
-            f"as `{axis}: {{ board: true }}` — the value lives on a field of your "
-            f"configured board. The arm is parameterless by design: the field's "
-            f"identity is a write parameter declared on the hook, not a second "
-            f"declaration in the map. {hook_clause}"
-        )
-    return (
-        f"Board-backed: the map cannot yet declare board carriage for `{axis}` — "
-        f"`board:` is admissible on "
-        f"{_axis_list(list(BOARD_DECLARABLE_AXES))} only, because reading a board "
-        f"Status field needs a new detector kind rather than a new binding "
-        f"(DEC-051 decision point 2). Remove the `label:` binding for `{axis}` so "
-        f"the map makes no claim on it; its carriage then stays with "
-        f"`has_projects_v2_board` exactly as today (DEC-051 decision point 3). "
-        f"{hook_clause}"
-    )
-
-
-# ----- the `board:` arm's own checks (DEC-051 decision point 2 + 3) ----
+# ----- the `board:` arm's own checks (DEC-051 decision point 2) -----
 
 
 def _check_substrate_board_arm_satisfiable(
@@ -1038,13 +1005,10 @@ def _check_substrate_board_arm_satisfiable(
     and the arm's own schema description); the schema cannot enforce it because
     the two declarations live in different files.
 
-    **This refusal must NOT be softened.** DEC-051 decision point 5 turns the
-    NEIGHBOURING double-claim refusal (:func:`_check_substrate_board_conflict`)
-    into a warning, because the rule it settles makes that state legal. This one
-    is new *with* that rule and stays hard — decision point 2 says so in as many
-    words ("that refusal is new, and must not inherit the softening in point 5").
-    A softening pass over this file must leave this check alone: nothing makes an
-    absent board satisfy a declaration that the board carries the value.
+    **This refusal must NOT be softened.** DEC-051 decision point 2 says so in as
+    many words ("that refusal is new, and must not inherit the softening in
+    point 5"). Nothing makes an absent board satisfy a declaration that the board
+    carries the value.
     """
     declaring = [
         axis for axis in BOARD_DECLARABLE_AXES if _axis_declares_board(axis, substrate_map)
@@ -1096,9 +1060,7 @@ def _check_substrate_board_arm_satisfiable(
             remediation=(
                 f"Make the two files agree about `{axis}`. If you DO have a board: "
                 f"set `has_projects_v2_board: true` (and `projects_v2_board_id`) in "
-                f"project/config.yaml, and declare the field on an "
-                f"`after_create_issue` `set-board-field` hook — the map's arm is "
-                f"parameterless, so the hook is where the field's identity lives. "
+                f"project/config.yaml, {_board_field_where(axis)} "
                 f"If you do NOT have a board: replace `board: true` with the "
                 f"substrate that actually carries `{axis}` (a `label:` remap onto "
                 f"your own labels, or a `title-prefix:` remap), or "
@@ -1112,62 +1074,20 @@ def _check_substrate_board_arm_satisfiable(
     ]
 
 
-def _check_board_axis_absent_from_map(
-    config: dict[str, Any] | None,
-    substrate_map: axis_labels.SubstrateMap,
-) -> list[CheckResult]:
-    """INFORM when a board-declarable axis is absent from a present map, under a board.
-
-    [project-management:DEC-051] decision point 3 keeps carriage for an axis the
-    map does not name exactly as it is today — under a configured board, the flag
-    carries it. Making a present map authoritative instead (anything unlisted
-    degrades) is tidier and was REJECTED: it is a silent behaviour change
-    delivered by upgrade to every board adopter with a partial map, whose priority
-    would stop being written and stop being demanded with nothing reported. The
-    cleanliness is bought with **this diagnostic instead of semantics** — same
-    destination, nobody's working configuration changes meaning.
-
-    So this is informational and never a failure. It reports the state the adopter
-    is in (the flag carries the axis) and the one-line edit that makes it explicit
-    (`board: true`), and stops there.
-
-    Scoped deliberately:
-
-    * **Only when a map is present.** A project with no map is greenfield and has
-      nothing to declare; the caller runs this inside the present-map block.
-    * **Only under a configured board.** With no board, an absent axis is
-      degrading rather than board-carried, and nudging toward `board: true` would
-      point at the unsatisfiable pair :func:`_check_substrate_board_arm_satisfiable`
-      refuses.
-    * **Only for strictly ABSENT axes.** An axis written `unsupported: true` is an
-      explicit declaration; re-reading it as an oversight is exactly the
-      overreach decision point 3 rejects. (An adopter holding the withdrawn
-      `unsupported`-means-board workaround is reached by the capability migration
-      that keys on the three-way signature, not by this nudge.)
-    """
-    if not (config and config.get("has_projects_v2_board")):
-        return []
-
-    absent = [axis for axis in BOARD_DECLARABLE_AXES if axis not in substrate_map.axes]
-    if not absent:
-        return []
-
-    return [
-        CheckResult(
-            f"axis `{axis}` carried by the board (undeclared)",
-            "skip",
-            (
-                f"INFO — `{axis}` is absent from project/substrate-map.yaml, so "
-                f"its carriage comes from `has_projects_v2_board: true` in "
-                f"project/config.yaml: your board carries it. That is unchanged "
-                f"and stays working (DEC-051 decision point 3). Declaring "
-                f"`{axis}: {{ board: true }}` in the map would say so explicitly, "
-                f"so the substrate is readable from the map rather than inferred "
-                f"from a flag. Optional — nothing degrades if you leave it."
-            ),
+def _board_field_where(axis: str) -> str:
+    """Where the board field an axis bound `board: true` lives is declared: the
+    board's own Status for `state`, which the capability reads and writes by its
+    name (DEC-062 point 5), and an `after_create_issue` hook for the others."""
+    if axis == "state":
+        return (
+            "and give the board a single-select `Status` field offering the five "
+            "states: the capability reads and writes it by that name."
         )
-        for axis in absent
-    ]
+    return (
+        "and declare the field on an `after_create_issue` `set-board-field` hook — "
+        "the map's arm is parameterless, so the hook is where the field's identity "
+        "lives."
+    )
 
 
 def _check_board_arm_default_has_hook(
@@ -1203,10 +1123,13 @@ def _check_board_arm_default_has_hook(
     the `default:` describes, it does not make the axis unsatisfiable — the value
     can still be set per-issue. Same posture as the DEC-042 contributed-label warn.
     """
+    # `state` is left out: its board field is the Status, which the capability
+    # writes on every move and at filing (DEC-062 point 5), so no hook seeds it.
     armed_with_default = [
         axis
         for axis in BOARD_DECLARABLE_AXES
-        if _axis_declares_board(axis, substrate_map)
+        if axis != "state"
+        and _axis_declares_board(axis, substrate_map)
         and isinstance(substrate_map.axes.get(axis, {}).get("default"), str)
     ]
     if not armed_with_default:
@@ -1329,19 +1252,16 @@ def _check_labels(
     The kit's `<axis>:*` labels are demanded for an axis only when they are that
     axis's SUBSTRATE, which is asked per axis of :func:`axis_carriage.expects_kit_labels`
     ([project-management:DEC-051-axis-carriage-activation] decision point 4).
-    Greenfield with no board is unchanged: every axis is kit-label-carried and
-    every check runs, hard-refusing a missing label. Every other carriage — the
-    adopter's own labels, a title prefix, a derived state, a board field, or
-    nothing — skips the check rather than failing on labels the adopter cannot
-    create, naming the substrate that does carry it.
+    With no map, and for an axis the map binds with `kit-label: true`, the axis is
+    kit-label-carried and its check runs, hard-refusing a missing label. Every
+    other carriage — the adopter's own labels, a title prefix, a derived state, a
+    board field, or nothing — skips the check rather than failing on labels the
+    adopter cannot create, naming the substrate that does carry it.
 
-    **`has_board` is gone from the signature, deliberately.** It used to skip the
-    `priority` / `workstream` checks wholesale, a board-versus-label decision
-    taken before the seam was consulted — so a board adopter whose map bound
-    `priority` to their own labels got one combined "board configured" skip line
-    that was false for that axis. The flag still governs where the map is silent;
-    it is just asked through the accessor, per axis, like every other consumer.
-    The `type` axis already resolved in that order here and is the in-tree oracle.
+    **`has_board` is not in the signature, deliberately.** The board flag carries
+    no axis ([project-management:DEC-062-axes-chosen-in-the-map] point 1): an axis
+    is on the board only where the map binds it there, and the accessor answers
+    that per axis, like every other consumer.
     """
     results: list[CheckResult] = []
 
@@ -1384,10 +1304,10 @@ def _check_labels(
     except (json.JSONDecodeError, KeyError, TypeError):
         existing = set()
 
-    # Required labels: type:* always (type is always-as-label, board or no
-    # board) — UNLESS a substrate-map binds the axis to the adopter's own
-    # substrate, in which case the kit's `type:*` labels are not expected to
-    # exist (the matrix already reported the axis's disposition; fail-closed —
+    # Required labels: type:* where the kit's labels carry it (type is never on
+    # the board) — UNLESS a substrate-map binds the axis to the adopter's own
+    # substrate, or leaves it out, in which case the kit's `type:*` labels are
+    # not expected to exist (the matrix already reported the axis's disposition; fail-closed —
     # the seam never resolves a bound/unsupported axis to a kit-label write).
     if not axis_carriage.expects_kit_labels("type", config, substrate_map):
         results.append(_axis_label_check_skipped("type", config, substrate_map))
@@ -1412,11 +1332,9 @@ def _check_labels(
                 )
             )
 
-    # priority:* and workstream:*, each gated on its OWN carriage. Under a
-    # configured board with no map both resolve to `board` and both skip, exactly
-    # as the old combined `if has_board` line did — but now one axis can be
-    # board-carried while the other is bound to the adopter's labels, which is
-    # the reported configuration (#708) the combined line could not express.
+    # priority:* and workstream:*, each gated on its OWN carriage: one axis can
+    # be board-carried while the other is on the kit's labels or the adopter's
+    # own, which a combined `if has_board` line could not express (#708).
     if not axis_carriage.expects_kit_labels("priority", config, substrate_map):
         results.append(_axis_label_check_skipped("priority", config, substrate_map))
     else:
@@ -1835,21 +1753,17 @@ def _check_state_labels(
     """Verify all lifecycle state:* labels exist on the repo.
 
     Relevant only where the kit's own `state:*` labels ARE the state substrate,
-    which is asked of :func:`axis_carriage.expects_kit_labels` — greenfield with
-    no board claiming `state`. Reads the canonical state IDs from workflow.yaml
-    and checks each `state:<id>` label is present on the remote. Reports [fail]
-    with a remediation pointer to `bootstrap` when any are missing.
+    which is asked of :func:`axis_carriage.expects_kit_labels` — no map, or a
+    `kit-label: true` binding on `state`. Reads the canonical state IDs from
+    workflow.yaml and checks each `state:<id>` label is present on the remote.
+    Reports [fail] with a remediation pointer to `bootstrap` when any are missing.
 
-    Every other carriage skips, naming the substrate instead: a board field (the
-    flag, where the map is silent), the adopter's own labels (a `label` binding),
-    a `derive` predicate (open/closed + a blocked label, the DEC-033 detector
-    swap), or nothing at all. The board arm used to be decided by the CALLER —
-    `if not has_board` around the call — so under a board this check did not run
-    and said nothing; the caller now calls unconditionally and the carriage
+    Every other carriage skips, naming the substrate instead: the board's Status
+    (a `board: true` binding), the adopter's own labels (a `label` binding), a
+    `derive` predicate (open/closed + a blocked label, the DEC-033 detector
+    swap), or nothing at all. The caller calls unconditionally, so the carriage
     answer is reported here, where it can be seen
     ([project-management:DEC-051-axis-carriage-activation] decision point 4).
-    Note `state` is board-CLAIMABLE by the flag but not board-DECLARABLE in the
-    map (BOARD_DECLARABLE_AXES) — the accessor knows the difference.
 
     The carriage question is answered BEFORE the `gh label list` call, so a
     skipping adopter pays no network round-trip.
@@ -1973,10 +1887,12 @@ def _check_title_prefix_alignment(
     issue_types_path = capability_root / "schemas" / "issue-types.yaml"
     classification_path = capability_root / "schemas" / "classification.yaml"
 
-    # Under a present map, the kit's prefix vocabulary is not the yardstick;
-    # decide up front whether to validate against the adopter's prefixes or skip.
+    # Where the kit's own labels do not carry `type` — a present map that binds
+    # it elsewhere, or leaves it out — the kit's prefix vocabulary is not the
+    # yardstick; decide up front whether to validate against the adopter's
+    # prefixes or skip. A `kit-label` type reads as no map does (DEC-062 point 4).
     adopter_prefixes: set[str] | None = None
-    if substrate_map is not None:
+    if not axis_labels.axis_expects_kit_labels("type", substrate_map):
         # Read the adopter's declared `type` prefixes through the seam's single
         # binding-shape reader (`axis_labels.axis_title_prefix_remap`) — the SAME
         # accessor validate-issue's structural-type inference uses, so the two
@@ -2049,24 +1965,15 @@ def _check_title_prefix_alignment(
             )
         ]
 
-    # Fetch a sample of open issues.
-    proc = subprocess.run(
-        [
-            "gh",
-            "issue",
-            "list",
-            "--state",
-            "open",
-            "--limit",
-            str(_TITLE_PREFIX_SAMPLE_LIMIT),
-            "--json",
-            "number,title,labels",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
+    # Fetch a sample of open issues of work, through the capability's one read
+    # of its issues, which leaves state issues out (DEC-058 point 3). It runs
+    # `gh` with no adopter `gh:` block, as this check always has.
+    listing = issue_list.list_issues(
+        {},
+        ["--state", "open", "--limit", str(_TITLE_PREFIX_SAMPLE_LIMIT)],
+        fields="number,title,labels",
     )
-    if proc.returncode != 0:
+    if listing.returncode != 0:
         return [
             CheckResult(
                 "title-prefix alignment",
@@ -2075,10 +1982,7 @@ def _check_title_prefix_alignment(
             )
         ]
 
-    try:
-        issues = json.loads(proc.stdout)
-    except json.JSONDecodeError:
-        issues = []
+    issues = list(listing.rows or ())
 
     if not issues:
         return [
@@ -2743,6 +2647,25 @@ def _check_resolvable_reviewer_set(
         )
 
     results.extend(_opt_out_results(opt_outs, installed))
+
+    # A floor this pm does not know requires its reviewer on every change
+    # (DEC-032 D1) — a floor a later pm defines, or a misspelt one. Name each,
+    # so a typo that requires a reviewer everywhere is seen.
+    for rule in collection.rules:
+        if rule.floor is not None and not is_known_floor(rule.floor):
+            results.append(
+                CheckResult(
+                    f"review contribution (capability `{rule.capability}`)",
+                    "warn",
+                    f"floor `{rule.floor}` for reviewer `{rule.reviewer}` is not one this "
+                    f"project-management knows ({', '.join(SUPPORTED_FLOORS)}), so the "
+                    "reviewer is required on every pull request",
+                    remediation=(
+                        "Upgrade project-management if the capability needs a newer floor; "
+                        "otherwise the capability's declaration misspells it. See DEC-032."
+                    ),
+                )
+            )
 
     # Build the resolvable set: baseline ∪ contributed reviewer names. A
     # contributed rule the collector already flagged undeployed

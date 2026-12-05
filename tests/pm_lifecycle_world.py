@@ -5,7 +5,7 @@ The scripts run in this process. `subprocess.run` is routed so that `gh` reaches
 an in-memory tracker, `pkit process` reaches the engine's own CLI, and a script
 that runs `move-issue` or `close-issue` runs its `main` here. The engine runs the shipped
 issue-lifecycle definition in a scratch repository, and its predicates answer
-from the tracker through the capability's own predicate code. A test compares
+from the tracker through the capability's own predicate scripts. A test compares
 the tracker's view of an issue's state with the engine's and reads the engine's
 journal.
 
@@ -13,10 +13,15 @@ A test module loads the scripts once (`load_script`), builds the scratch
 repository per test (`make_engine_repo`) and wires a `World` over both
 (`wire`).
 
-A predicate answers in this process, but as its script would: where the
-capability's predicate code could not reach an answer, the script exits 2 and
-the engine reads no answer, so the harness hands the engine the same failure,
-with what the code said on standard error.
+A predicate runs in this process, as the engine's runner runs it otherwise: the
+runner's one lookup resolves its script, and only the start is replaced
+(`tests/in_process.py`, `start_in_process`). The script is loaded into this
+module's `_lib`, so it runs with what a test patched there. Its answer is read as
+a process's is: where it exits 2, the engine reads no answer, with what it said on
+standard error.
+
+A test whose fake `gh` is a script, rather than this tracker, answers it in this
+process too (`fake_gh_in_process`).
 """
 
 from __future__ import annotations
@@ -24,6 +29,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import itertools
 import json
 import re
 import shutil
@@ -35,11 +41,13 @@ from typing import Any
 
 import pytest
 from click.testing import CliRunner
+from ruamel.yaml import YAML
 
 from project_kit import process as process_mod
 from project_kit.cli import main as pkit_main
-from project_kit.command_runner import diagnostic_tail
+from project_kit.command_runner import registered_commands
 from project_kit.process import PredicateFailure, PredicateRunner, ProcessEngine, load_definition
+from tests.in_process import start_in_process
 from tests.process_journal_support import enable_journal_logging
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -47,7 +55,9 @@ CAPABILITY_ROOT = REPO_ROOT / ".pkit" / "capabilities" / "project-management"
 SCRIPTS_DIR = CAPABILITY_ROOT / "scripts"
 ADDRESS = "project-management:issue-lifecycle"
 
-INVOKER = SimpleNamespace(github_login="octocat", email="octocat@example.com")
+INVOKER = SimpleNamespace(
+    github_login="octocat", email="octocat@example.com", unresolved_cause=None
+)
 #: Who merges a pull request: another authority than the invoker, so the engine's
 #: cross-authority gate on Review → Done passes.
 MERGER = "a-reviewer"
@@ -64,7 +74,11 @@ AUTHORED_BODY = (
     "## Doc impact\n\nNo doc impact.\n"
 )
 
+_LOG_PAGE = re.compile(r"repos/\{owner\}/\{repo\}/issues/(\d+)/comments\?per_page=(\d+)&page=(\d+)")
+_COMMENT_URL = re.compile(r"#issuecomment-(\d+)$")
+
 sys.path.insert(0, str(SCRIPTS_DIR))
+import _lib  # noqa: E402
 from _lib import bootstrap_gate, session_guard  # noqa: E402
 from _lib import lifecycle_inference as inference  # noqa: E402
 from _lib import lifecycle_predicates as predicates  # noqa: E402
@@ -98,10 +112,14 @@ class Tracker:
     milestone, and its merged pull requests.
 
     An issue is read through `gh issue view` and through its REST record
-    (`gh api repos/{owner}/{repo}/issues/<n>`), which also carries its native
-    parent: `native_parents` maps an issue to the issue it is natively a
-    sub-issue of, in this repository or — given as `owner/repo#<n>` — in
-    another. The issues are listed through `gh issue list`, and a parent's
+    (`gh api repos/{owner}/{repo}/issues/<n>`). Its comment log is also read a
+    page at a time through GitHub's REST endpoint (`gh api
+    repos/{owner}/{repo}/issues/<n>/comments?per_page=…&page=…`), each comment
+    with the id that ends the url `gh issue view` gives it, numbered across the
+    repository's issues in the order they were posted. The REST record also
+    carries the issue's native parent: `native_parents` maps an issue to the
+    issue it is natively a sub-issue of, in this repository or — given as
+    `owner/repo#<n>` — in another. The issues are listed through `gh issue list`, and a parent's
     native sub-issues in this repository through `gh api …/sub_issues`, in the
     entry shape GitHub answers with. A closed issue's `state_reason` is
     GitHub's close reason enum
@@ -113,9 +131,11 @@ class Tracker:
     view` fails, as a predicate's read of an unreachable issue does;
     `comments_fail` holds issues whose `gh issue comment` fails, posting
     nothing; `comment_reads_fail` holds issues whose comments cannot be read,
-    while every other field of theirs can."""
+    through either read, while every other field of theirs can."""
 
     def __init__(self) -> None:
+        #: This repository's `owner/name`, which each issue's url names.
+        self.repository = "acme/repo"
         self.issues: dict[int, dict[str, Any]] = {}
         self.comments: dict[int, list[dict[str, Any]]] = {}
         self.timeline: dict[int, list[dict[str, Any]]] = {}
@@ -128,11 +148,12 @@ class Tracker:
         self.comments_fail: set[int] = set()
         self.comment_reads_fail: set[int] = set()
         self.closes = 0
+        self._comment_ids = itertools.count(1)
 
-    def merge(self, pr: int, closes: list[int], merged_by: str = MERGER) -> None:
+    def merge(self, pr: int, closes: list[int], merged_by: str = MERGER, branch: str = "") -> None:
         """Merge pull request `pr`, whose body closes `closes`, as `merged_by`,
-        and close each of those issues the way GitHub does: closed, labels
-        untouched."""
+        from head branch `branch`, and close each of those issues the way
+        GitHub does: closed, labels untouched."""
         body = "".join(f"Closes #{n}\n" for n in closes)
         self.merged_prs[pr] = {
             "number": pr,
@@ -140,6 +161,7 @@ class Tracker:
             "mergedAt": MOMENT,
             "mergedBy": {"login": merged_by},
             "body": body,
+            "headRefName": branch,
             "url": f"https://github.com/acme/repo/pull/{pr}",
         }
         for number in closes:
@@ -187,8 +209,15 @@ class Tracker:
             if number in self.comments_fail:
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             body = _option(argv, "--body")
+            cid = next(self._comment_ids)
             self.comments[number].append(
-                {"body": body, "viewerDidAuthor": True, "includesCreatedEdit": False}
+                {
+                    "body": body,
+                    "viewerDidAuthor": True,
+                    "includesCreatedEdit": False,
+                    "url": f"https://github.com/{self.repository}/issues/{number}"
+                    f"#issuecomment-{cid}",
+                }
             )
             return _done(argv)
         if argv[1:3] == ["pr", "view"]:
@@ -209,6 +238,10 @@ class Tracker:
         if argv[1:3] == ["issue", "list"]:
             fields = str(_option(argv, "--json")).split(",")
             return _done(argv, stdout=json.dumps([self._row(n, fields) for n in self.issues]))
+        page = _LOG_PAGE.fullmatch(argv[-1])
+        if argv[1] == "api" and page:
+            number, size, index = (int(g) for g in page.groups())
+            return self._log_page(argv, number, size, index)
         listed = re.fullmatch(r"repos/\{owner\}/\{repo\}/issues/(\d+)/sub_issues", argv[-1])
         if argv[1] == "api" and listed:
             return self._sub_issues(argv, int(listed.group(1)))
@@ -224,6 +257,7 @@ class Tracker:
             return _done(argv, 1, stderr="gh: Not Found (HTTP 404)")
         record = {
             "id": 1000 + number,
+            "node_id": f"I_{number}",
             "number": number,
             "title": issue["title"],
             "body": issue["body"],
@@ -241,6 +275,28 @@ class Tracker:
         elif parent is not None:
             record["parent_issue_url"] = f"{REPOSITORY_URL}/issues/{parent}"
         return _done(argv, stdout=json.dumps(record))
+
+    def _log_page(
+        self, argv: list[str], number: int, size: int, index: int
+    ) -> subprocess.CompletedProcess[str]:
+        """A page of the issue's comment log, each comment as GitHub's REST
+        answer gives it: its id, its author, the invoker, its creation and its
+        body."""
+        if number in self.comment_reads_fail:
+            return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+        rows = []
+        for comment in self.comments[number][(index - 1) * size : index * size]:
+            cid = _COMMENT_URL.search(comment["url"])
+            assert cid is not None, f"a comment on #{number} carries no id: {comment}"
+            rows.append(
+                {
+                    "id": int(cid.group(1)),
+                    "user": {"login": INVOKER.github_login, "type": "User"},
+                    "created_at": MOMENT,
+                    "body": comment["body"],
+                }
+            )
+        return _done(argv, stdout=json.dumps(rows))
 
     def reads(self, number: int) -> int:
         """How many times the issue was read, through either read."""
@@ -271,6 +327,7 @@ class Tracker:
         issue = self.issues[number]
         row = {
             "number": number,
+            "id": f"I_{number}",
             "title": issue["title"],
             "body": issue["body"],
             "state": issue["state"],
@@ -302,6 +359,7 @@ class Tracker:
             return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
         issue = self.issues[number]
         record = {
+            "id": f"I_{number}",
             "title": issue["title"],
             "body": issue["body"],
             "state": issue["state"],
@@ -310,7 +368,7 @@ class Tracker:
             "milestone": issue["milestone"],
             "labels": [{"name": name} for name in issue["labels"]],
             "assignees": [{"login": login} for login in issue["assignees"]],
-            "url": f"https://github.com/acme/repo/issues/{number}",
+            "url": f"https://github.com/{self.repository}/issues/{number}",
             "comments": self.comments[number],
         }
         return _done(argv, stdout=json.dumps({f: record[f] for f in fields.split(",")}))
@@ -510,28 +568,19 @@ class World:
         ]
 
 
-def _predicate_answer(run_name: str, number: int) -> dict[str, Any] | None:
-    """What the capability's predicate code answers for `run_name`, or None
-    when no script of the capability runs it."""
-    if run_name == "detect-state":
-        return predicates.classify_state(number)
-    if run_name.startswith("detect-"):
-        return predicates.detect_state(number, run_name.removeprefix("detect-"))
-    if run_name == "gate-checkboxes-ticked":
-        return predicates.gate_checkboxes_ticked(number)
-    if run_name == "gate-pr-merged":
-        return predicates.gate_pr_merged(number)
-    return None
+#: The runner's own predicate run, before `wire` routes it through `answer_from_tracker`.
+_RUN = PredicateRunner._invoke
 
 
 def answer_from_tracker(
     runner: PredicateRunner, run_name: str, with_args: Any
 ) -> dict[str, Any] | PredicateFailure:
-    """The engine's predicate run, answered in this process by the capability's
-    own predicate code (which reads the tracker through `gh`), under its
-    script's exit-code contract: an answer the predicate could not reach is no
-    answer — the script exits 2, with what the predicate said on standard
-    error — never the payload it carries.
+    """The engine's predicate run, made by the runner itself with the script its
+    one lookup resolves started in this process (`start_in_process`). The script
+    is loaded into this module's `_lib`, so it runs with what a test patched
+    there, and reads the tracker through `gh`. Its answer is read as a process's
+    is: an answer the predicate could not reach is no answer, the script exiting
+    2 with what it said on standard error.
 
     The tracker holds this repository's issues only. A subject that is not one
     of them — a closure-fold member in another repository, `owner/repo#<n>`, or
@@ -545,25 +594,85 @@ def answer_from_tracker(
             f"the in-memory tracker holds this repository's issues only: "
             f"{runner.subject!r} {where}",
         )
-    said = io.StringIO()
-    with contextlib.redirect_stderr(said):
-        answer = _predicate_answer(run_name, subject)
-    if answer is None:
-        return PredicateFailure("could not start: no script of the capability runs it")
-    if answer.get(predicates.INDETERMINATE_KEY):
-        return PredicateFailure("exited 2", diagnostic_tail(said.getvalue()))
-    return answer
+    with pytest.MonkeyPatch.context() as patched:
+        start_in_process(patched, lib=_lib)
+        return _RUN(runner, run_name, with_args)
+
+
+def fake_gh_in_process(monkeypatch: pytest.MonkeyPatch, source: str) -> None:
+    """Answer every `gh` call `subprocess.run` makes in this process, by the fake `gh`
+    whose script is `source`: run as its process ran, `sys.argv` the call, with its
+    standard output and standard error captured apart, as text or bytes as the call
+    asks, and the code it exited with. The call's `check` is honoured. Every other
+    program runs as it did."""
+    code = compile(source, "gh", "exec")
+    real = subprocess.run
+
+    def run(args: Any, *rest: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+        argv = [str(arg) for arg in args] if not isinstance(args, str) else [args]
+        if Path(argv[0]).name != "gh":
+            return real(args, *rest, **kwargs)
+        out, err = io.StringIO(), io.StringIO()
+        returncode: Any = 0
+        saved = sys.argv
+        sys.argv = argv
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                exec(code, {"__name__": "__main__"})
+        except SystemExit as exc:
+            returncode = exc.code if isinstance(exc.code, int) else 1
+        finally:
+            sys.argv = saved
+        stdout: Any = out.getvalue()
+        stderr: Any = err.getvalue()
+        if not (kwargs.get("text") or kwargs.get("universal_newlines")):
+            stdout, stderr = stdout.encode(), stderr.encode()
+        done = subprocess.CompletedProcess(argv, returncode, stdout, stderr)
+        if kwargs.get("check"):
+            done.check_returncode()
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
+def _runs(node: Any) -> list[str]:
+    """Every command a predicate in `node`, a definition or a part of one, runs."""
+    if isinstance(node, list):
+        return [run for item in node for run in _runs(item)]
+    if not isinstance(node, dict):
+        return []
+    named = [node["run"]] if isinstance(node.get("run"), str) else []
+    return named + [run for value in node.values() for run in _runs(value)]
+
+
+def _predicate_scripts() -> list[Path]:
+    """The scripts the shipped lifecycle's predicates run, each found as the
+    runner's one lookup finds it."""
+    workflow = CAPABILITY_ROOT / "schemas" / "workflow.yaml"
+    definition = YAML(typ="safe").load(workflow.read_text(encoding="utf-8"))
+    scripts = {
+        command.name: command.script for command in registered_commands(CAPABILITY_ROOT).values()
+    }
+    return sorted({scripts[run] for run in _runs(definition)})
+
+
+#: What `make_engine_repo` copies into the scratch repository's `scripts/`.
+PREDICATE_SCRIPTS = _predicate_scripts()
 
 
 def make_engine_repo(tmp_path: Path) -> Path:
     """A scratch repository holding the shipped issue-lifecycle definition, the
-    package that registers its predicates and the shape contract, with journal
-    logging on."""
+    package that registers its predicates, the scripts they run and the shape
+    contract, with journal logging on. The scripts are copies, so a test that
+    rewrites one there leaves the capability's own as it was."""
     repo = tmp_path / "engine"
     capability = repo / ".pkit" / "capabilities" / "project-management"
     (capability / "schemas").mkdir(parents=True)
     shutil.copy(CAPABILITY_ROOT / "schemas" / "workflow.yaml", capability / "schemas")
     shutil.copy(CAPABILITY_ROOT / "package.yaml", capability)
+    (capability / "scripts").mkdir()
+    for script in PREDICATE_SCRIPTS:
+        shutil.copy(script, capability / "scripts")
     defs = repo / ".pkit" / "schemas" / "_defs"
     defs.mkdir(parents=True)
     shutil.copy(REPO_ROOT / ".pkit" / "schemas" / "_defs" / "process.schema.json", defs)
@@ -586,3 +695,7 @@ def wire(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(script, "resolve_invoker_identity", lambda config=None: INVOKER)
     for script in scripts[1:]:
         monkeypatch.setattr(script, "fire_hooks", lambda *a, **kw: None)
+    # The checks of waits are off, as in a project that never turned them on.
+    gates = world.mi.wait_gates
+    off = gates.waits_key.Key(gates.waits_key.OFF, "`waits_checks` is off in a test")
+    monkeypatch.setattr(gates, "gate_key", lambda *a, **kw: off)

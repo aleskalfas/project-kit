@@ -127,6 +127,7 @@ def test_the_subtree_is_the_source_only_where_the_running_code_resolves_it(
 # --- uninstall: never deletes the source ---------------------------------------
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_uninstall_says_what_it_would_have_deleted_and_unregisters_only(
     source_repo: Path,
 ) -> None:
@@ -151,6 +152,7 @@ def test_uninstall_says_what_it_would_have_deleted_and_unregisters_only(
     assert _snapshot(_cap_dir(source_repo)) == before
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_declining_the_unregister_writes_nothing(source_repo: Path) -> None:
     before = _registered(source_repo)
     manifest = (source_repo / ".pkit" / "manifest.yaml").read_bytes()
@@ -158,6 +160,23 @@ def test_declining_the_unregister_writes_nothing(source_repo: Path) -> None:
     result = CliRunner().invoke(main, ["capabilities", "uninstall", _NAME], input="n\n")
 
     assert result.exit_code == 1, result.output
+    assert caps.is_installed(source_repo, _NAME)
+    assert (source_repo / ".pkit" / "manifest.yaml").read_bytes() == manifest
+    assert _snapshot(_cap_dir(source_repo)) == before
+
+
+def test_a_piped_yes_does_not_unregister(source_repo: Path) -> None:
+    """Off a terminal a `y` piped in is no person's answer: the unregister is refused,
+    naming `--yes`, and nothing is written (#2003)."""
+    before = _registered(source_repo)
+    manifest = (source_repo / ".pkit" / "manifest.yaml").read_bytes()
+
+    result = CliRunner().invoke(main, ["capabilities", "uninstall", _NAME], input="y\n")
+
+    assert result.exit_code == 1, result.output
+    said = _output(result)
+    assert f"refusing to unregister '{_NAME}': stdin is not a terminal" in said
+    assert f"pkit capabilities uninstall {_NAME} --yes" in said
     assert caps.is_installed(source_repo, _NAME)
     assert (source_repo / ".pkit" / "manifest.yaml").read_bytes() == manifest
     assert _snapshot(_cap_dir(source_repo)) == before
@@ -280,6 +299,50 @@ def test_install_registers_an_authored_capability_without_copying(source_repo: P
     assert _snapshot(_cap_dir(source_repo)) == before
 
 
+def test_install_in_the_source_creates_the_declared_project_rule_set(source_repo: Path) -> None:
+    """The declared set is the project's file, not a copy of the capability, so install
+    creates it in the source as anywhere (COR-017)."""
+    cap = _cap_dir(source_repo)
+    (cap / "rule-sets").mkdir()
+    (cap / "rule-sets" / "hw.md").write_text(
+        "---\nrule-set: HW\nversion: 1.0.0\nrules: {}\n---\n\n# HW\n", encoding="utf-8"
+    )
+    with (cap / "package.yaml").open("a", encoding="utf-8") as package:
+        package.write(
+            "friction:\n  types:\n    task:\n      description: A task.\n"
+            "project_rule_set:\n  name: TASKS\n  inherits: HW\n"
+            f"  scope:\n    types: [{_NAME}:task]\n  title: The project's tasks\n"
+        )
+
+    result = CliRunner().invoke(main, ["capabilities", "install", _NAME])
+
+    assert result.exit_code == 0, result.output
+    created = source_repo / "docs" / "rule-sets" / "tasks.md"
+    assert (
+        f"created the project rule set TASKS at docs/rule-sets/tasks.md, inheriting {_NAME}:HW@1"
+    ) in result.output
+    assert f"inherits: [{_NAME}:HW@1]" in created.read_text(encoding="utf-8")
+
+
+def test_install_in_the_source_writes_the_declared_default(source_repo: Path) -> None:
+    """The overlay is the project's file, so install in the source writes a write
+    category's default as anywhere (ADR-088 point 5): here `[]`, as it declares no query."""
+    cap = _cap_dir(source_repo)
+    (cap / "agents").mkdir()
+    (cap / "agents" / "tutor.md").write_text(
+        f"---\nname: tutor\ndescription: t\nowns:\n  - <{_NAME}.notes>\n---\n# tutor\n",
+        encoding="utf-8",
+    )
+    with (cap / "package.yaml").open("a", encoding="utf-8") as package:
+        package.write(f"write_categories:\n  {_NAME}.notes:\n    owner: tutor\n")
+
+    result = CliRunner().invoke(main, ["capabilities", "install", _NAME])
+
+    assert result.exit_code == 0, result.output
+    overlay = source_repo / ".pkit" / "agents" / "project" / "overlay.yaml"
+    assert f"{_NAME}.notes: []  # pkit-written: []" in overlay.read_text(encoding="utf-8")
+
+
 def test_install_dry_run_in_the_source_writes_nothing(source_repo: Path) -> None:
     before = _snapshot(_cap_dir(source_repo))
 
@@ -329,6 +392,37 @@ def test_upgrade_redeploys_an_authored_capability_without_copying(
     assert _snapshot(_cap_dir(source_repo)) == before
 
 
+@pytest.mark.parametrize("command", ["install", "upgrade"])
+def test_syncs_guard_lets_the_source_pass_whatever_it_records(
+    source_repo: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """The source moves no version (ADR-059 point 2), so sync's guard lets `install`
+    and `upgrade` run there as before, even over recorded states that stop them in
+    an adopter: another backbone version and no completion (ADR-065 point 7)."""
+    from project_kit.manifest import record_backbone_target
+
+    if command == "upgrade":
+        _registered(source_repo)
+    record_backbone_target(source_repo, "1.0.0")
+    manifest = source_repo / ".pkit" / "manifest.yaml"
+    manifest.write_text(
+        "".join(
+            line
+            for line in manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+            if not line.startswith("completed_version:")
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(install, "run_installed_adapter_primitives", lambda _ctx: None)
+
+    result = CliRunner().invoke(main, ["capabilities", command, _NAME])
+
+    assert result.exit_code == 0, result.output
+    assert "refusing" not in result.output
+    assert "authored in this repository, the methodology's source" in _output(result)
+    assert caps.is_installed(source_repo, _NAME)
+
+
 def test_a_refresh_onto_itself_is_refused_before_anything_runs(source_repo: Path) -> None:
     """A caller that skips the CLI and refreshes the source from itself is refused before
     its migrations or its copy, rather than crashing mid-copy or pruning a skipped
@@ -342,3 +436,20 @@ def test_a_refresh_onto_itself_is_refused_before_anything_runs(source_repo: Path
 
     assert not (source_repo / "migration-ran").exists()
     assert _snapshot(_cap_dir(source_repo)) == before
+
+
+# --- the real tree: no capability manifest --------------------------------------
+
+
+def test_the_source_holds_no_capability_manifest() -> None:
+    """Nothing in the source stamps a capability's manifest (ADR-059), so the source
+    holds none, and each capability is read from the `package.yaml` the release writes
+    (ADR-065 point 2, PRJ-007 point 1). A stray manifest would freeze a version
+    nothing keeps in step."""
+    capabilities = Path(__file__).resolve().parent.parent / ".pkit" / "capabilities"
+    stray = sorted(
+        path.relative_to(capabilities).as_posix()
+        for pattern in ("*/manifest.yaml", "*/project/manifest.yaml")
+        for path in capabilities.glob(pattern)
+    )
+    assert stray == []

@@ -21,7 +21,7 @@
 # left the adopter in label-fallback mode with no signal until classification
 # landed in the wrong substrate. Validation now names the offending key.
 
-schema_version: 1
+schema_version: 2
 
 # Adopter-data binding (per COR-023): a project's config.yaml matches this
 # schema. Adopter files MAY also carry the self-describing top-level field
@@ -31,7 +31,7 @@ schema_version: 1
 # `**/config.yaml` form the sibling schemas use. `workstreams.yaml` /
 # `substrate-map.yaml` / `instance-ownership.yaml` are distinctive names;
 # `config.yaml` is not — a bare `**/config.yaml` would also claim the
-# backbone's `.pkit/project/config.yaml`, the permission capability's
+# backbone's `.pkit/project/config.yaml`, the permission model's
 # `.pkit/permissions/project/config.yaml`, and any application config an
 # adopter happens to keep in their repo, turning correct files into loud
 # validation failures. (A cross-capability collision surfaces as an
@@ -51,16 +51,19 @@ pkit_schema: project-management:config
 # (per [project-management:DEC-013-branch-and-pr-conventions]) — is declared
 # once, for every reader, as the backbone's `repository.default-branch` in
 # `.pkit/project/config.yaml` (COR-054), `main` when undeclared. This file
-# declares no default branch; the 0.55.0 upgrade retires a `default_branch:`
-# key into the backbone's.
+# declares no default branch; upgrading the capability retires a
+# `default_branch:` key into the backbone's.
 
 # Legacy shim: the canonical workstream taxonomy lives in
 # `project/workstreams.yaml` (per [project-management:DEC-018-workstream-
 # taxonomy-and-lifecycle]), but `pre-check.py` still requires this key.
 workstreams: []
 
-# Classification substrate (per [project-management:DEC-012-classification-axes]).
-# false / absent = label-fallback mode; true requires projects_v2_board_id.
+# Whether the project has a Projects v2 board (per
+# [project-management:DEC-062-axes-chosen-in-the-map] point 1): true names which
+# board, with projects_v2_board_id, and puts every issue on it (DEC-019). It
+# carries no axis — an axis lives on the board only where
+# project/substrate-map.yaml binds it there with `board: true`.
 has_projects_v2_board: false
 
 # Optional — uncomment what applies:
@@ -68,6 +71,11 @@ has_projects_v2_board: false
 # projects_v2_board_id: 12            # the board NUMBER from `gh project list`
 # projects_v2_node_id: PVT_xxx        # board→node-id cache; bootstrap populates it
 # pre_close_triage_lead_days: 3       # per DEC-016
+# waits_checks: true                  # per DEC-085 point 11 — read as the default branch holds it
+# clash_checks: false                 # per DEC-090 point 11 — turns off the checks of clashes between changes; read as the default branch holds it
+# pull_request_checks: false         # per DEC-093 point 2 — declares that pull requests run no checks; read as the default branch holds it
+# idle_change_days: 7                # per DEC-092 point 1 and DEC-094 point 3 — days of no work after which a change that holds another goes back to draft, and an author's own pull request holds back their new work; 0 turns both off; read as the default branch holds it
+# example_paths: [/tests/]           # per DEC-085 point 9 — lines there cite no record; read as the default branch holds it
 #
 # gh:                                 # per DEC-023 — both fields optional
 #   host: github.example.com          #   target a non-`github.com` host
@@ -82,8 +90,12 @@ has_projects_v2_board: false
 #   sources:
 #     friction: enforcing             #   advisory (default) | enforcing; never `mapping`
 #
+# fixers:                             # per DEC-056 — the grant list; empty by default
+#   living-docs:                      #   written by ask-fixers, grant-fixer, revoke-fixer
+#     granted: [living-docs:page]
+#
 # milestone_categories:               # per DEC-016 — declare before filing one
-#   milestone:
+#   milestone:                        #   written by add-milestone-category
 #     title_format: "Milestone {n}: {name}"
 #     close_trigger_default: content-based
 #     description: "Outcome bundle of related EPICs."
@@ -92,6 +104,8 @@ has_projects_v2_board: false
 #   mode: agent
 #   agents:
 #     effort: medium                  # one uniform reviewer effort; absent = harness default (#1046)
+#     start_after_checks:             # the checks that start the review, such as all but the test suite (#2638)
+#       - lint                        #   absent = they start once every check has passed
 #     local_registered:
 #       - name: pm-reviewer
 #     contributed_opt_out:            # per DEC-032 — withdraw one contributed reviewer (#148)
@@ -99,8 +113,12 @@ has_projects_v2_board: false
 #         reviewer: docs-reviewer
 #         reason: "Docs are reviewed by the tech-writing team."
 #   floors:                           # per DEC-032 — the diff-property floors (#1178)
-#     not_code:                       #   paths that satisfy no floor; absent = [".changes/**"]
+#     not_code:                       #   paths that satisfy no touches-code floor; absent = [".changes/**"]
 #       - ".changes/**"
+#
+# sync_board:                         # per DEC-072 — the board sync's settings
+#   adds_with_no_terminal: false      #   true lets a run with no terminal add cards where
+#                                     #   the board holds the state; off by default
 #
 # mesh_peers:                         # per DEC-022
 #   - github://owner/repo

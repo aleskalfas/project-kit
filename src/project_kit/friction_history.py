@@ -14,6 +14,15 @@ point reaches (`History.ancestors`), which commits touched a path
 (`History.touched`), a file's names over time (`History.versions`, renames
 followed as git's rename detection paired them).
 
+**The commits on the first-parent line** (point 7; `first_parent_changes`). The
+newest commits on the line of first parents from the newest commit, each with
+the paths it changed against its first parent: what the warning on an
+over-broad anchor counts its flags in (ADR-080 point 2). A commit with one
+parent is read from the one log; a merge, against its first parent, from one
+`git diff-tree` for them all. A line that ends at a shallow clone's cut,
+short of the count asked for, is told apart from one that ends at the root
+(`cut_short`): the clone lacks history that exists.
+
 **The revalidation point** (point 3; `Walker.carried`). An artefact's history
 is its file's, renames followed, back to where the file was last added — for
 a collection entry, back to where the entry was last added to its file. A
@@ -27,6 +36,12 @@ another line — are each a point. Which came first is read from ancestry,
 never from timestamps or the log's date order. Without `at`, the marker is the
 block itself.
 
+**Where an artefact starts** (point 3; `Walker.added`). The newest version of its
+file that holds it where no parent's file does: for a document, where its file was
+last added, and for a collection entry, where the entry was last added to its file.
+The answer reader reads no answer and no point from before it (`answer_files`,
+COR-062 point 6), so an entry removed and added back starts its answers again.
+
 **The deferral point** (point 4; `Walker.deferral_point`). The newest version
 that introduced the entry on the anchor — present there, absent at every
 parent — unless that introduction puts back an entry the artefact carried
@@ -37,16 +52,17 @@ held it, tested again the same way. Rewording within a stretch moves nothing.
 **Reading little** (critic G4). A file's versions are parsed once each, by
 object id, shared by every artefact in the file; and a version whose bytes
 hold none of what the walk looks for — the value, in any spelling YAML's
-timestamp grammar allows (`stamps_in`), the block's key, every word of a
-deferral's reason (`reason_words`) — carries none of it, so it is never
-parsed.
-
-**The times a file's history wrote** (`read_writes`). Where the change check
-must tell a written-back `at` from a new one, one `git log -p` of the
-artefact's file lists, for every time it ever held, the commits that changed
-how often it holds it — `git log -S` for every spelling at once, each time
-read as the UTC instant it denotes — so a write-back is never missed for how
-its stamp was typed, and one reading serves every artefact of a collection.
+timestamp grammar allows (`stamps_in`), sought in its front matter alone,
+where every artefact's data is read; the block's key; every word of a
+deferral's reason (`reason_words`), sought in its front matter alone too,
+where it writes no backslash — carries none of it, so it is never parsed.
+The walk that finds where each entry of a collection file was last added
+reads each version of the file from git once, however many of its entries
+it seeks: it keeps their bytes by object id while it walks that file, and
+lets them go when it walks another, so it holds one file's versions at most
+(`Walker.added`). So does the walk to a deferral's point, however many
+deferrals of the file it walks for, keeping each version's front matter
+alone (`Walker.deferral_point`).
 
 **A shallow clone.** The boundary commit is listed as adding every file. A
 value — or a deferral entry — the file already carries there has its point
@@ -90,15 +106,17 @@ import heapq
 import re
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 
+from project_kit.document_parts import split_front_matter
 from project_kit.friction_discovery import (
     Anchor,
     Artefact,
     ArtefactKind,
+    SetAside,
     entry_reason,
     parse_artefacts,
     parsed_at,
@@ -125,9 +143,12 @@ _GITLINK_MODE = "160000"
 # resolves an unquoted `at` by; a quoted one validates only as `YYYY-MM-DDTHH:MM:SSZ`,
 # which it reads too: the date, then `T`, `t` or whitespace — a line break inside a
 # plain scalar included — then the time, month, day and hour with one digit or two; an
-# optional fraction; an optional zone, `Z` or an offset. Its groups are the fields.
+# optional fraction; an optional zone, `Z` or an offset. Its groups are the fields. The
+# year is four `\d`s written out, not `\d{4}`: the same match, but a pattern that opens
+# on a digit class lets the engine skip to the next digit rather than try every byte,
+# which halves the time a scan of a history's blobs takes.
 _STAMP = re.compile(
-    rb"(\d{4})-(\d\d?)-(\d\d?)(?:[Tt]|\s+)(\d\d?):(\d\d):(\d\d)(?:\.\d*)?"
+    rb"(\d\d\d\d)-(\d\d?)-(\d\d?)(?:[Tt]|\s+)(\d\d?):(\d\d):(\d\d)(?:\.\d*)?"
     rb"(?:\s*(?:Z|([-+])(\d\d?)(?::?(\d\d))?))?"
 )
 
@@ -137,11 +158,8 @@ _INSTANT = "%Y-%m-%dT%H:%M:%S"
 # The bytes every version carrying a `friction` block holds.
 _BLOCK_KEY = b"friction"
 
-# Lines of context `read_writes` reads around each change: a time written across lines,
-# its zone on a third, is read whole wherever one of its lines changed.
-_CONTEXT = 2
-
-# How many blobs the walker keeps in memory between a prefilter and a parse.
+# How many blobs the walker keeps in memory between a prefilter and a parse, beside
+# what it keeps for the walk of one file (`Walker._kept`, `Walker._kept_data`).
 _RECENT = 16
 
 # The shortest word of a deferral's reason worth searching for.
@@ -539,6 +557,94 @@ def _merge_entry(fields: Sequence[str], named: Sequence[str], parents: int) -> M
     return MergeEntry(status, path, old_path, None, after, before, sources)
 
 
+# --- the commits on the first-parent line ------------------------------------------
+
+
+@dataclass(frozen=True)
+class LineChange:
+    """What one commit on the first-parent line that leads to the history's newest commit
+    changed: a commit whose first parent this clone holds, with the paths it changed
+    against that parent alone (COR-050 point 7; ADR-080 point 2).
+
+    A commit with one parent is listed as the one log lists it. A merge is
+    listed against its first parent, so what the side it merged brought in is
+    what it changed, as the change check reads a pull request merged by a merge
+    commit."""
+
+    index: int  # the commit's position in the log
+    entries: tuple[DiffEntry, ...]
+
+
+def first_parent_changes(root: Path, history: History, count: int) -> tuple[LineChange, ...]:
+    """The newest `count` commits on the first-parent line from the history's newest commit,
+    newest first, each with what it changed (`LineChange`); fewer where the line holds
+    fewer.
+
+    The line ends at a commit whose first parent the clone does not hold: the
+    root, or a shallow clone's cut, which the log lists as adding every file.
+    Neither is counted, having no parent to be compared with (`cut_short` tells
+    them apart). The merges on the line are read against their first parents in
+    one `git diff-tree --stdin`; every other commit is read from the log, with no
+    process started.
+    """
+    line: list[int] = []
+    index: int | None = 0 if history.commits else None
+    while index is not None and len(line) < count:
+        parents = history.parent_positions[index]
+        first = parents[0] if parents else None
+        if first is None:
+            break
+        line.append(index)
+        index = first
+    merges = [i for i in line if len(history.commits[i].parents) > 1]
+    against = _against_first_parents(root, history, merges) if merges else {}
+    return tuple(LineChange(i, against.get(i, history.commits[i].entries)) for i in line)
+
+
+def _against_first_parents(
+    root: Path, history: History, merges: Sequence[int]
+) -> dict[int, tuple[DiffEntry, ...]]:
+    """Each merge's paths against its first parent alone, from one `git diff-tree --stdin`:
+    one line `<merge> <first parent>` each, so the merge is compared with that parent as
+    if it were its only one. The output gives each merge's id, then its raw entries."""
+    shas = [history.commits[i].sha for i in merges]
+    lines = "".join(
+        f"{sha} {history.commits[i].parents[0]}\n" for sha, i in zip(shas, merges, strict=True)
+    )
+    raw = run_git(
+        root,
+        "diff-tree",
+        "--stdin",
+        "-r",
+        "-z",
+        "--raw",
+        "--no-abbrev",
+        "-M",
+        stdin=lines.encode("ascii"),
+    ).stdout
+    tokens = [token for token in raw.decode("utf-8", "surrogateescape").split("\0") if token]
+    by_sha: dict[str, tuple[DiffEntry, ...]] = {}
+    at = 0
+    while at < len(tokens):
+        sha = tokens[at].strip()
+        start = at = at + 1
+        while at < len(tokens) and tokens[at].startswith(":"):
+            letter = tokens[at].split(" ")[4][:1]
+            at += 3 if letter in ("R", "C") else 2
+        by_sha[sha] = tuple(_raw_entries(tokens[start:at]))
+    return {i: by_sha.get(sha, ()) for sha, i in zip(shas, merges, strict=True)}
+
+
+def cut_short(history: History, changes: Sequence[LineChange], count: int) -> bool:
+    """Whether `changes`, the first-parent line `first_parent_changes` read for `count`,
+    are fewer than `count` because the line ends at a shallow clone's cut: the clone
+    lacks history that exists, where a line that ends at the root holds all there is."""
+    if len(changes) >= count or not history.commits:
+        return False
+    stop = history.parent_positions[changes[-1].index][0] if changes else 0
+    return stop is not None and history.is_cut(stop)
+
+
 def shallow_commits(root: Path) -> frozenset[str]:
     """The commits at which a shallow clone is cut; empty for a full clone."""
     shallow = run_git(root, "rev-parse", "--is-shallow-repository").stdout.decode().strip()
@@ -550,147 +656,6 @@ def shallow_commits(root: Path) -> frozenset[str]:
         return frozenset(line.strip() for line in path.read_text().splitlines() if line.strip())
     except OSError:
         return frozenset()
-
-
-# --- the times a file's history wrote ------------------------------------------------
-
-# Every byte a time `_STAMP` reads can be written with: a cut between two others leaves
-# no time on both sides of it.
-_STAMP_BYTES = frozenset(b"0123456789-+:.TtZ \t\r\n\f\v")
-
-
-# How many bytes `_shared` compares at a time before it narrows down.
-_STRIDE = 4096
-
-
-def _shared(a: bytes, b: bytes) -> int:
-    """How many bytes `a` and `b` share at their start: compared a stride at a time, then
-    narrowed down by halving the stride that differs."""
-    limit = min(len(a), len(b))
-    low = 0
-    while low + _STRIDE <= limit and a[low : low + _STRIDE] == b[low : low + _STRIDE]:
-        low += _STRIDE
-    high = min(low + _STRIDE, limit)
-    while low < high:  # a[:low] == b[:low] holds throughout
-        mid = (low + high + 1) // 2
-        low, high = (mid, high) if a[low:mid] == b[low:mid] else (low, mid - 1)
-    return low
-
-
-def _apart(was: bytes, now: bytes) -> tuple[bytes, bytes]:
-    """`was` and `now` without what they share at either end, each cut moved off any byte
-    a time can be written with: a time on the shared stretch is held as often by both,
-    and none straddles a cut, so how often each time is held differs between the two
-    exactly as between the whole texts — read in a fraction of the bytes where one line
-    holds a whole collection's front matter."""
-    start = _shared(was, now)
-    while start and was[start - 1] in _STAMP_BYTES:
-        start -= 1
-    finish = min(_shared(was[::-1], now[::-1]), len(was) - start, len(now) - start)
-    while finish and was[len(was) - finish] in _STAMP_BYTES:
-        finish -= 1
-    return was[start : len(was) - finish], now[start : len(now) - finish]
-
-
-@dataclass(frozen=True)
-class Writes:
-    """Which commits of a file's history changed how often it holds each time, and its
-    block's key (`read_writes`): only those can have written a value there, since a
-    write makes the file hold it once more.
-
-    `stamps` maps each instant (`stamp`) to those commits; `block` lists the commits
-    that changed how often the file holds the block's key.
-    """
-
-    stamps: Mapping[str, frozenset[str]]
-    block: frozenset[str]
-
-    def of(self, value: Any) -> frozenset[str] | None:
-        """The commits that can have written `value` — a parsed `at`, or `BLOCK` — into
-        the file, empty where none can; `None` for a value no reading tells, an `at` that
-        is no aware time, which the walk alone can judge."""
-        if value is BLOCK:
-            return self.block
-        if isinstance(value, datetime) and value.tzinfo is not None:
-            return self.stamps.get(stamp(value), frozenset())
-        return None
-
-
-def read_writes(root: Path, head: str, path: str) -> Writes:
-    """`git log -p` of the file at `path` from `head` — renames followed, a merge diffed
-    against each parent, the root's whole file read as added — read for the times it
-    writes (`Writes`).
-
-    What `git log -S` lists for one fixed spelling, for every time and every spelling
-    at once: each hunk is read as the two slices of the file it shows, before and
-    after, and a commit is listed for a time where the two hold it a different number
-    of times, each time read as the instant it denotes (`stamps_in`) — so a stamp
-    reformatted in place is no write, and one typed with a space, a lowercase `t` or
-    unpadded fields is found as readily as the canonical form. Each change is read
-    with `_CONTEXT` lines around it, so a time written across lines is read whole.
-    One process serves every artefact of the file.
-    """
-    raw = run_git(
-        root,
-        "log",
-        "-m",
-        "--follow",
-        "--root",
-        "-p",
-        f"-U{_CONTEXT}",
-        "--text",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-show-signature",
-        f"--format={_RECORD_START}%H",
-        head,
-        "--",
-        path,
-    ).stdout
-    stamps: dict[str, set[str]] = {}
-    block: set[str] = set()
-    sha = ""
-    before: list[bytes] = []
-    after: list[bytes] = []
-
-    def hunk_read() -> None:
-        if not before and not after:
-            return
-        was, now = b"\n".join(before), b"\n".join(after)
-        before.clear()
-        after.clear()
-        if was.count(_BLOCK_KEY) != now.count(_BLOCK_KEY):
-            block.add(sha)
-        was, now = _apart(was, now)
-        net = stamps_in(now)
-        net.subtract(stamps_in(was))
-        for instant, count in net.items():
-            if count:
-                stamps.setdefault(instant, set()).add(sha)
-
-    in_hunk = False
-    for line in raw.split(b"\n"):
-        if line.startswith(_RECORD_START.encode()):
-            hunk_read()
-            sha, in_hunk = line[1:].decode(), False
-        elif line.startswith(b"@@"):
-            hunk_read()
-            in_hunk = True
-        elif not in_hunk:
-            continue  # a file's header lines
-        elif line.startswith(b"diff "):  # no line of a hunk starts so: the next file's header
-            hunk_read()
-            in_hunk = False
-        elif line.startswith(b" "):
-            before.append(line[1:])
-            after.append(line[1:])
-        elif line.startswith(b"-"):
-            before.append(line[1:])
-        elif line.startswith(b"+"):
-            after.append(line[1:])
-    hunk_read()
-    return Writes({k: frozenset(v) for k, v in stamps.items()}, frozenset(block))
 
 
 # --- what the walk finds -------------------------------------------------------
@@ -742,11 +707,37 @@ class Points:
     own_paths: frozenset[str]  # every name the file had: a change under one is never an anchor's
     unreachable: str | None  # which point the clone's history does not reach, when one
     cut: bool = False  # the file's history reaches a shallow clone's cut
+    # For answers read from answer files, whether a live revalidation may reach each
+    # deferral of `deferrals` — keeps it in its own entry, or read its file (COR-062 point
+    # 5); `None` for answers read from the block, where ancestry alone decides (COR-050
+    # point 4). An anchor may then have several deferrals, made apart.
+    kept: tuple[bool, ...] | None = None
 
     @property
     def revalidation(self) -> int | None:
         """The newest revalidation point, or `None` when the clone does not reach one."""
         return self.revalidations[0] if self.revalidations else None
+
+    def answering(self, history: History, anchor: Anchor) -> tuple[int, ...]:
+        """The states `anchor` is measured from (COR-050 points 3 and 4): every revalidation
+        point, and its deferral point where no revalidation reaches it — one kept through a
+        revalidation answers nothing. Read from a block, a revalidation point reaches a
+        deferral point by ancestry; read from answer files, ancestry is not enough: the
+        revalidation must also keep the deferral or have read its file (`kept`, COR-062
+        point 5), and each deferral of the anchor made apart adds its own point (COR-062
+        point 7)."""
+        if self.kept is None:
+            deferral = dict(self.deferrals).get(anchor)
+            if deferral is None or deferral in history.reached(self.revalidations):
+                return self.revalidations
+            return (*self.revalidations, deferral)
+        reached = history.reached(self.revalidations)
+        extra = [
+            point
+            for (deferred, point), kept in zip(self.deferrals, self.kept, strict=True)
+            if deferred == anchor and point is not None and not (kept and point in reached)
+        ]
+        return tuple(dict.fromkeys((*self.revalidations, *extra)))
 
 
 @dataclass(frozen=True)
@@ -763,6 +754,20 @@ class _Bytes:
 
     stamps: frozenset[str]  # each time written in it, as the instant it denotes (`stamp`)
     block: bool  # it holds the block's key
+
+
+def _data_of(raw: bytes) -> bytes:
+    """The part of a version's bytes a time is sought in: its front matter, as
+    `parse_artefacts` cuts it, since a body holds no artefact's data — so a long
+    document's body is never scanned for times. The whole where no front matter is
+    cut, or the bytes are not UTF-8 text, so a file whose data is held some other
+    way is never passed over unread."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw
+    front_matter, _body = split_front_matter(text)
+    return raw if front_matter is None else front_matter.encode("utf-8")
 
 
 def stamp(value: datetime) -> str:
@@ -800,9 +805,10 @@ def stamps_in(data: bytes) -> Counter[str]:
 
 
 def reason_words(reason: str | None) -> tuple[str, ...]:
-    """The words of a deferral's reason every text carrying it holds: those written in plain
-    ASCII with no quote or backslash, so no escaped or quoted form can hide one, and of at
-    least `_SHORTEST_WORD` characters — each once, the longest first; none where none is."""
+    """The words of a deferral's reason every text carrying it holds as written, unless it
+    spells one by an escape, which writes a backslash (`Walker._may_carry_reason`): those
+    in plain ASCII with no quote or backslash, so no quoted form hides one, and of at least
+    `_SHORTEST_WORD` characters — each once, the longest first; none where none is."""
     if not reason:
         return ()
     words = {
@@ -827,14 +833,22 @@ class Walker:
     def __init__(self, history: History, blobs: BlobReader) -> None:
         self.history = history
         self._blobs = blobs
-        self._parsed: dict[tuple[str, str], _Parsed] = {}
+        self._parsed: dict[tuple[str, str, SetAside], _Parsed] = {}
         self._bytes: dict[str, _Bytes] = {}
         self._recent: OrderedDict[str, bytes | None] = OrderedDict()
+        self._added: dict[tuple[str, str | None], int | None] = {}
+        self._held: dict[tuple[str, str], bool] = {}
+        self._walking: str | None = None  # the file whose versions `_kept`, `_kept_data` hold
+        self._kept: dict[str, bytes | None] = {}
+        self._kept_data: dict[str, bytes] = {}
 
     # --- one version --------------------------------------------------------------
 
     def _read(self, obj: str) -> bytes | None:
-        """The blob `obj` names; the last few kept, so a prefilter and a parse read it once."""
+        """The blob `obj` names: one kept for the walk of a collection file (`_kept`), else
+        one of the last few read, so a prefilter and a parse read it once, else from git."""
+        if obj in self._kept:
+            return self._kept[obj]
         if obj in self._recent:
             self._recent.move_to_end(obj)
             return self._recent[obj]
@@ -844,17 +858,42 @@ class Walker:
             self._recent.popitem(last=False)
         return raw
 
+    def _walk(self, path: str) -> None:
+        """Start keeping the versions of the file at `path` (`_kept_read`, `_kept_data_read`),
+        letting go of another file's: the walker holds one file's versions at most."""
+        if path != self._walking:
+            self._walking = path
+            self._kept = {}
+            self._kept_data = {}
+
+    def _kept_read(self, obj: str) -> bytes | None:
+        """The blob `obj` names, read from git once for the walk of its file (`_walk`) and
+        kept by object id until the walker walks another."""
+        if obj not in self._kept:
+            self._kept[obj] = self._read(obj)
+        return self._kept[obj]
+
+    def _kept_data_read(self, obj: str) -> bytes:
+        """The part of the blob `obj` names a parse reads data from (`_data_of`), read from
+        git once for the walk of its file (`_walk`) and kept by object id until the walker
+        walks another. Only that part is kept, so a long document's body is not."""
+        found = self._kept_data.get(obj)
+        if found is None:
+            found = self._kept_data[obj] = _data_of(self._read(obj) or b"")
+        return found
+
     def _scan(self, obj: str) -> _Bytes:
         found = self._bytes.get(obj)
         if found is None:
             raw = self._read(obj) or b""
-            found = _Bytes(frozenset(stamps_in(raw)), _BLOCK_KEY in raw)
+            found = _Bytes(frozenset(stamps_in(_data_of(raw))), _BLOCK_KEY in raw)
             self._bytes[obj] = found
         return found
 
     def may_carry(self, state: TreeEntry | None, value: Any) -> bool:
-        """Whether the blob of `state` could carry `value`: `False` only where its bytes
-        hold no spelling of it (`stamps_in`), so it is never parsed to find out."""
+        """Whether the blob of `state` could carry `value`: `False` only where the part of
+        its bytes a parse reads data from holds no spelling of it (`stamps_in`,
+        `_data_of`), so it is never parsed to find out."""
         if state is None or state[0] in (LINK_MODE, _GITLINK_MODE):
             return False
         if value is BLOCK:
@@ -866,19 +905,43 @@ class Walker:
     def holds(self, state: TreeEntry | None, words: Sequence[str]) -> bool:
         """Whether the blob of `state` holds every one of `words` — any blob does where
         there are none."""
+        return self._holds(state, words, self._read)
+
+    def _holds(
+        self,
+        state: TreeEntry | None,
+        words: Sequence[str],
+        read: Callable[[str], bytes | None],
+    ) -> bool:
+        """`holds`, the blob's bytes given by `read`."""
         if state is None or state[0] in (LINK_MODE, _GITLINK_MODE):
             return False
         if not words:
             return True
-        raw = self._read(state[1]) or b""
+        raw = read(state[1]) or b""
         return all(word.encode() in raw for word in words)
+
+    def _may_carry_reason(self, state: TreeEntry | None, words: Sequence[str]) -> bool:
+        """Whether the blob of `state` could carry a deferral whose reason has `words`
+        (`reason_words`): `False` only where the part of its bytes a parse reads data from
+        (`_data_of`) lacks one of them and writes no backslash, so no escape in it spells
+        one otherwise. That part is kept for the walk of its file (`_kept_data_read`), so
+        each version is read from git once however many deferrals of the file are walked."""
+        if state is None or state[0] in (LINK_MODE, _GITLINK_MODE):
+            return False
+        if not words:
+            return True
+        data = self._kept_data_read(state[1])
+        return b"\\" in data or all(word.encode() in data for word in words)
 
     def artefact_in(self, state: TreeEntry | None, path: str, like: Artefact) -> Artefact | None:
         """`like` as the blob of `state` holds it at `path`: the document, or the entry under
-        the same id — read by the same rule as the present (`parse_artefacts`)."""
+        the same id — read by the same rule as the present (`parse_artefacts`). It carries
+        `like`'s derived links (`Artefact.aside`), so an earlier version is read under the
+        later state's, as every comparison reads both (COR-050 point 5)."""
         if state is None or state[0] in (LINK_MODE, _GITLINK_MODE):
             return None
-        key = (state[1], path)
+        key = (state[1], path, like.aside)
         found = self._parsed.get(key)
         if found is None:
             raw = self._read(state[1])
@@ -892,6 +955,7 @@ class Walker:
                     artefacts, _reason = parse_artefacts(
                         path, like.place, text, rule_set=like.rule_set
                     )
+                    artefacts = [replace(a, aside=like.aside) for a in artefacts]
             document = next((a for a in artefacts if a.kind is ArtefactKind.DOCUMENT), None)
             entries: dict[str, Artefact] = {}
             for artefact in artefacts:
@@ -921,9 +985,60 @@ class Walker:
     def _after(self, version: Version) -> TreeEntry | None:
         return version.entry.after
 
+    # --- where the artefact starts ------------------------------------------------
+
+    def added(self, like: Artefact) -> int | None:
+        """Where the artefact `like` names was last added (COR-050 point 3): the log index
+        of the newest version of its file that holds it where no parent's file does. For a
+        document, that is where its file was last added (`History.versions`). For a
+        collection entry, it is where the entry was last added to its file, so an entry
+        removed and added back starts again there. `None` where no commit of this history
+        touches its file.
+
+        A parent is read from its bytes, as `_entry_gone` reads one: a blob that holds the
+        entry's id is taken to hold the entry, which errs toward reading the history further
+        back. One that writes the id only in an escaped spelling, which YAML allows in a key,
+        is taken to hold none, so its child may read as the add. A merge that took the file
+        whole from a side adds nothing, as it is
+        no version of the file, so an entry a line of work removed where the merge kept it
+        keeps its start.
+
+        Each version of a collection file is read from git once while the walker seeks its
+        entries' starts, however many it seeks: kept by object id until it seeks those of
+        another file (`_walk`). So the walker holds one file's versions at most, and a file
+        it comes back to is read again."""
+        key = (like.path, like.id if like.kind is ArtefactKind.ENTRY else None)
+        if key in self._added:
+            return self._added[key]
+        versions = list(self.history.versions(like.path))
+        found = versions[-1].index if versions else None
+        if like.kind is ArtefactKind.ENTRY:
+            self._walk(like.path)
+            for version in versions:
+                if any(self._holds_id(state, like.id) for state, _name in version.parents()):
+                    continue
+                if self._holds_id(self._after(version), like.id) and (
+                    self.same_at(version, like) is not None
+                ):
+                    found = version.index
+                    break
+        self._added[key] = found
+        return found
+
+    def _holds_id(self, state: TreeEntry | None, entry_id: str) -> bool:
+        """Whether the blob of `state` holds `entry_id` (`holds`), asked once per blob and id,
+        the blob read from git once for the walk of its file (`_kept_read`)."""
+        if state is None:
+            return False
+        key = (state[1], entry_id)
+        found = self._held.get(key)
+        if found is None:
+            found = self._held[key] = self._holds(state, (entry_id,), self._kept_read)
+        return found
+
     # --- the revalidation point ---------------------------------------------------
 
-    def carried(self, like: Artefact, value: Any, among: frozenset[int] | None = None) -> Carried:
+    def carried(self, like: Artefact, value: Any) -> Carried:
         """Where the file of `like` first carried `value` — a parsed `at`, or `BLOCK` —
         for the artefact `like` names (COR-050 point 3; see the module docstring).
 
@@ -931,11 +1046,19 @@ class Walker:
         entry, where a write has an earlier carrying of the value among its
         ancestors, back to where the entry was last added to the file, so a
         value it carried before it was removed and restored is no earlier
-        carrying. `among`, where given, are the only commits that can have
-        written the value — those the file's reading lists for it
-        (`read_writes`), since a write changes how often the file holds it — so
-        no other version is read.
+        carrying.
         """
+        found = self.block_writes(like, value)
+        if found.unreachable:
+            return found
+        return self.first_carried(like, found.points, cut=found.cut)
+
+    def block_writes(self, like: Artefact, value: Any) -> Carried:
+        """Every write of `value` in the file of `like`, newest first, as `Carried.points`:
+        each version that carries it where no parent of its commit did, read in the
+        artefact's own block alone (`carried` keeps the first of them). The answer reader
+        adds the writes in answer files to these, for a value's point across homes
+        (`answer_files`, COR-062 point 6)."""
         holds_value = carrier(value)
 
         def carries(state: TreeEntry | None, path: str | None) -> bool:
@@ -943,13 +1066,10 @@ class Walker:
                 return False
             return holds_value(self.artefact_in(state, path, like))
 
-        versions = list(self.history.versions(like.path))
         writes: list[int] = []
         cut = False
-        for version in versions:
+        for version in self.history.versions(like.path):
             at_cut = self.history.is_cut(version.index)
-            if among is not None and not at_cut and version.index not in among:
-                continue
             here = carries(self._after(version), version.path)
             if at_cut:
                 # Listed as added, its parent beyond the clone: what came before cannot be told.
@@ -959,15 +1079,23 @@ class Walker:
                 break
             if here and not any(carries(state, source) for state, source in version.parents()):
                 writes.append(version.index)
-        points = self._first(writes)
+        return Carried(tuple(writes), cut=cut)
+
+    def first_carried(self, like: Artefact, writes: Sequence[int], *, cut: bool = False) -> Carried:
+        """The points among `writes` of a value for `like`: the writes no other write is
+        an ancestor of — for a collection entry, none from before where the entry was
+        last added to its file (`carried`)."""
+        writes = sorted(set(writes))
+        points = self.first(writes)
         if like.kind is ArtefactKind.ENTRY and len(points) < len(writes):
+            versions = list(self.history.versions(like.path))
             gone = self._entry_gone(versions, like, writes[0])
             if gone is not None:
                 before = self.history.ancestors(gone)
-                points = self._first([w for w in writes if w not in before])
+                points = self.first([w for w in writes if w not in before])
         return Carried(tuple(points), cut=cut)
 
-    def _first(self, writes: Sequence[int]) -> list[int]:
+    def first(self, writes: Sequence[int]) -> list[int]:
         """Of `writes`, those no other write is an ancestor of, newest first."""
         return sorted(
             w for w in writes if not any(o != w and o in self.history.ancestors(w) for o in writes)
@@ -1001,9 +1129,12 @@ class Walker:
         — an entry this history does not hold yet, put back on top of it — the
         point of the entry it puts back: `Deferred(None)` where no version
         carries an entry on `anchor` with that reason, so it puts nothing back.
+        A version is parsed to tell only where it may carry that reason
+        (`_may_carry_reason`).
         """
         versions = list(self.history.versions(like.path))
         cut = bool(versions) and self.history.is_cut(versions[-1].index)
+        self._walk(like.path)
 
         def present(state: TreeEntry | None, path: str | None) -> bool:
             if path is None or state is None:
@@ -1012,7 +1143,7 @@ class Walker:
             return found is not None and any(d.anchor == anchor for d in found.deferrals)
 
         def carrying(state: TreeEntry | None, path: str, wanted: str | None) -> bool:
-            if not self.holds(state, reason_words(wanted)):
+            if not self._may_carry_reason(state, reason_words(wanted)):
                 return False
             found = self.artefact_in(state, path, like)
             return found is not None and any(
@@ -1072,56 +1203,49 @@ class Walker:
 
     # --- both, for one artefact ---------------------------------------------------
 
-    def points(self, artefact: Artefact) -> Points:
-        """The revalidation points and every deferral point of `artefact`, from its file's
-        history back to where it was last added (COR-050 points 3 and 4), its file's
-        names, and the renames no revalidation point reaches (`Points.moves`)."""
-        at = parsed_at(artefact)
-        value = BLOCK if at is None else at
-        versions = list(self.history.versions(artefact.path))
+    def unwalked(
+        self, artefact: Artefact, deferrals: tuple[tuple[Anchor, int | None], ...]
+    ) -> Points:
+        """The points of an artefact whose file no commit of this clone touches: none."""
+        return Points(
+            (),
+            deferrals,
+            (),
+            frozenset({artefact.path}),
+            "the commit that added its file (none in this clone touches it)",
+        )
+
+    def walked(
+        self,
+        artefact: Artefact,
+        revalidations: tuple[int, ...],
+        deferrals: tuple[tuple[Anchor, int | None], ...],
+        *,
+        unreachable: str | None,
+        cut: bool,
+        kept: tuple[bool, ...] | None = None,
+    ) -> Points:
+        """`Points` from the points found, with the file's names and the renames no
+        revalidation point reaches (`Points.moves`) read from its history."""
         own: set[str] = {artefact.path}
         renames: list[Version] = []
-        for version in versions:
+        for version in self.history.versions(artefact.path):
             own.add(version.path)
             own.update(source for source in version.sources if source is not None)
             if version.entry.status == "R":
                 renames.append(version)
-        wanted = [d.anchor for d in artefact.deferrals]
-        if not versions:
-            return Points(
-                (),
-                tuple((a, None) for a in wanted),
-                (),
-                frozenset(own),
-                "the commit that added its file (none in this clone touches it)",
-            )
-        found = self.carried(artefact, value)
-        unreachable = "its revalidation point" if found.unreachable else None
-        revalidations = found.points
-        if not revalidations and unreachable is None:
-            # No listed version shows the value: the file's history, as git's rename
-            # detection pairs it, ends first. Its oldest state is the point.
-            revalidations = (versions[-1].index,)
-        deferrals: list[tuple[Anchor, int | None]] = []
-        for anchor in wanted:
-            deferred = self.deferral_point(artefact, anchor)
-            if deferred.unreachable:
-                unreachable = unreachable or f"the deferral point of {anchor.kind} {anchor.value}"
-            point = deferred.point
-            if point is None and not deferred.unreachable:
-                point = versions[-1].index
-            deferrals.append((anchor, point))
         moves: tuple[Version, ...] = ()
         if revalidations:
             reached = self.history.reached(revalidations)
             moves = tuple(v for v in renames if v.index not in reached)
         return Points(
             revalidations=revalidations,
-            deferrals=tuple(deferrals),
+            deferrals=deferrals,
             moves=moves,
             own_paths=frozenset(own),
             unreachable=unreachable,
-            cut=found.cut and unreachable is None,
+            cut=cut,
+            kept=kept,
         )
 
 
@@ -1645,21 +1769,22 @@ __all__ = [
     "Commit",
     "Deferred",
     "History",
+    "LineChange",
     "MergeEntry",
     "Points",
     "Version",
     "Walker",
-    "Writes",
     "carrier",
     "changed",
     "changed_since",
+    "cut_short",
     "differs",
     "file_entry",
     "files_line_changes",
+    "first_parent_changes",
     "line_changes",
     "origin",
     "read_history",
-    "read_writes",
     "reason_words",
     "shallow_commits",
     "stamp",

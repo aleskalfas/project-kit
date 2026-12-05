@@ -15,6 +15,7 @@ from click.testing import CliRunner
 
 import project_kit.cli as cli_mod
 import project_kit.report as rep
+from project_kit.acting_account import Reading
 from project_kit.cli import main
 from project_kit.report import REPORT_TARGET, SendPayload
 
@@ -26,7 +27,9 @@ def _pinned_seams(monkeypatch):
     ensurable, #663). Tests override."""
     monkeypatch.setattr(cli_mod, "_resolve_report_context", lambda *a, **k: (None, None))
     monkeypatch.setattr(rep, "gh_authenticated", lambda: False)
-    monkeypatch.setattr(rep, "current_login", lambda: "tester")
+    monkeypatch.setattr(
+        rep, "posting_account", lambda: Reading(account="tester", kind="user", login="tester")
+    )
     monkeypatch.setattr(rep, "ensure_kind_label", lambda *a, **k: True)
 
 
@@ -65,6 +68,7 @@ def _note(target: Path, text: str, name: str = "2026-08-11-send-note.md") -> Pat
 # --- API-primary gated path ------------------------------------------
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_post_is_default_and_names_identity_and_target(target: Path, monkeypatch) -> None:
     # gh authenticated, no flags: the confirm-gated API post is the path.
     monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
@@ -81,6 +85,33 @@ def test_api_post_is_default_and_names_identity_and_target(target: Path, monkeyp
     assert "filed:" in res.output and "700" in res.output
 
 
+@pytest.mark.parametrize("note_text", ["clean note body\n", "path /Users/alice/x leaked\n"])
+def test_api_post_refuses_a_piped_yes_and_posts_nothing(
+    target: Path, monkeypatch, note_text: str
+) -> None:
+    """Off a terminal, the `y` piped in answers neither the send confirmation nor the
+    redaction one: the post is refused, naming `--yes`, which stages (#2003)."""
+    note = _note(target, note_text)
+    posted = {"v": False}
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(
+        rep,
+        "file_report_via_gh",
+        lambda *a, **k: posted.__setitem__("v", True) or "x",
+    )
+    res = CliRunner().invoke(
+        main,
+        ["report", "bug", "--title", "t", "--body", "b", "--scratchpad", note.name],
+        input="y\ny\n",
+    )
+    assert res.exit_code == 1
+    assert posted["v"] is False
+    assert "refusing to post: stdin is not a terminal" in res.output
+    assert "with --yes to stage it" in res.output
+    assert note.exists()  # nothing posted, so the note is not moved to reported/
+
+
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_post_decline_does_not_post(target: Path, monkeypatch) -> None:
     posted = {"v": False}
     monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
@@ -95,6 +126,7 @@ def test_api_post_decline_does_not_post(target: Path, monkeypatch) -> None:
     assert "Not posted" in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_post_scratchpad_note_posts_body_and_stamps(target: Path, monkeypatch) -> None:
     # A real note travels as the issue body via gh — no URL involved — and is
     # stamped reported on the fully-successful post (COR-043).
@@ -121,6 +153,7 @@ def test_api_post_scratchpad_note_posts_body_and_stamps(target: Path, monkeypatc
 # --- kind visibility on the API post (#663) ---------------------------
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_post_ensures_then_applies_namespaced_label(target: Path, monkeypatch) -> None:
     ensured: list[tuple[str, str]] = []
     sent: dict = {}
@@ -140,6 +173,7 @@ def test_api_post_ensures_then_applies_namespaced_label(target: Path, monkeypatc
     assert "filed:" in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_post_label_failure_degrades_with_warning_and_posts(target: Path, monkeypatch) -> None:
     sent: dict = {}
     monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
@@ -410,6 +444,26 @@ def test_submit_refuses_yes(target: Path, monkeypatch) -> None:
     assert rep.load_staged(target, draft_id) is not None  # draft kept
 
 
+def test_submit_refuses_a_piped_yes_and_keeps_the_draft(target: Path, monkeypatch) -> None:
+    """`report submit` is the person's half: off a terminal a `y` piped in posts
+    nothing, and the draft is kept for a person to submit (#2003)."""
+    draft_id = _stage_via_cli(target)
+    posted = {"v": False}
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(
+        rep,
+        "file_report_via_gh",
+        lambda *a, **k: posted.__setitem__("v", True) or "x",
+    )
+    res = CliRunner().invoke(main, ["report", "submit", draft_id], input="y\n")
+    assert res.exit_code == 1
+    assert posted["v"] is False
+    assert "refusing to post: stdin is not a terminal" in res.output
+    assert f"pkit report submit {draft_id}` at a terminal" in res.output
+    assert rep.load_staged(target, draft_id) is not None
+
+
+@pytest.mark.usefixtures("at_a_terminal")
 def test_submit_confirms_posts_stamps_and_cleans(target: Path, monkeypatch) -> None:
     note = _note(target, "# Note\n\nclean note body\n")
     draft_id = _stage_via_cli(target, "--scratchpad", note.name)
@@ -432,6 +486,33 @@ def test_submit_confirms_posts_stamps_and_cleans(target: Path, monkeypatch) -> N
     assert rep.load_staged(target, draft_id) is None  # stage file removed
 
 
+@pytest.mark.usefixtures("at_a_terminal")
+def test_submit_refuses_before_it_posts_a_note_that_came_to_hold_a_stamp_field(
+    target: Path, monkeypatch
+) -> None:
+    # #2923: the note gained `reported:` after it was staged; the post would leave it twice.
+    note = _note(target, "# Note\n\nclean note body\n")
+    draft_id = _stage_via_cli(target, "--scratchpad", note.name)
+    note.write_text(
+        note.read_text(encoding="utf-8").replace("started:", "reported: not yet\nstarted:"),
+        encoding="utf-8",
+    )
+    posted = {"v": False}
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(
+        rep,
+        "file_report_via_gh",
+        lambda *a, **k: posted.__setitem__("v", True) or "x",
+    )
+    res = CliRunner().invoke(main, ["report", "submit", draft_id], input="y\n")
+    assert res.exit_code == 1, res.output
+    assert "'reported' on line 4" in res.output
+    assert posted["v"] is False
+    assert rep.load_staged(target, draft_id) is not None
+    assert note.is_file()
+
+
+@pytest.mark.usefixtures("at_a_terminal")
 def test_submit_decline_keeps_draft_and_posts_nothing(target: Path, monkeypatch) -> None:
     draft_id = _stage_via_cli(target)
     posted = {"v": False}
@@ -448,6 +529,7 @@ def test_submit_decline_keeps_draft_and_posts_nothing(target: Path, monkeypatch)
     assert rep.load_staged(target, draft_id) is not None
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_submit_resurfaces_staged_redaction_warnings(target: Path, monkeypatch) -> None:
     note = _note(target, "path /Users/alice/project leaked\n")
     draft_id = _stage_via_cli(target, "--scratchpad", note.name)
@@ -460,6 +542,7 @@ def test_submit_resurfaces_staged_redaction_warnings(target: Path, monkeypatch) 
     assert rep.load_staged(target, draft_id) is not None
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_submit_posts_overflow_comment_of_oversize_draft(target: Path, monkeypatch) -> None:
     note = _note(target, "z" * 70_000)
     draft_id = _stage_via_cli(target, "--scratchpad", note.name)
@@ -482,6 +565,7 @@ def test_submit_posts_overflow_comment_of_oversize_draft(target: Path, monkeypat
     assert rep.load_staged(target, draft_id) is None
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_submit_overflow_failure_fails_closed_and_keeps_draft(target: Path, monkeypatch) -> None:
     note = _note(target, "w" * 70_000)
     draft_id = _stage_via_cli(target, "--scratchpad", note.name)
@@ -573,6 +657,7 @@ def test_url_path_without_note_prints_no_followup(target: Path) -> None:
     assert "scratchpad reported" not in res.output
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_decline_url_degrade_ends_with_reported_followup(target: Path, monkeypatch) -> None:
     # Declining the API confirm degrades to the printed URL — a degraded
     # outcome that may still be filed in the browser, so it too must end
@@ -589,6 +674,7 @@ def test_api_decline_url_degrade_ends_with_reported_followup(target: Path, monke
     assert _last_line(res.output) == _FOLLOWUP
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_api_failure_url_degrade_ends_with_reported_followup(target: Path, monkeypatch) -> None:
     note = _note(target, "# Note\n\nclean\n")
     monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
@@ -611,6 +697,7 @@ def test_api_failure_url_degrade_ends_with_reported_followup(target: Path, monke
 # test_submit_confirms_posts_stamps_and_cleans.
 
 
+@pytest.mark.usefixtures("at_a_terminal")
 def test_interactive_api_path_lints_note_and_gates_on_findings(target: Path, monkeypatch) -> None:
     note = _note(target, "path /Users/alice/project leaked\n")
     posted = {"v": False}
@@ -690,3 +777,90 @@ def test_stage_ids_do_not_collide(target: Path) -> None:
     b = rep.stage_report(target, kind="bug", title="t", payload=payload)
     assert a.draft_id != b.draft_id
     assert len(rep.list_staged(target)) == 2
+
+
+# --- the account it posts as (ADR-094 point 6) ----------------------------
+
+
+_UNNAMED = Reading(
+    cause="integration-refused",
+    reason="the service refused `gh api user` because the credential is an integration's",
+)
+
+
+@pytest.mark.usefixtures("at_a_terminal")
+def test_a_post_names_a_bots_account_as_a_bots(target: Path, monkeypatch) -> None:
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(
+        rep,
+        "posting_account",
+        lambda: Reading(account="robot[bot]", kind="bot", login="robot[bot]"),
+    )
+    monkeypatch.setattr(
+        rep, "file_report_via_gh", lambda t, **k: f"https://github.com/{t}/issues/7"
+    )
+    res = CliRunner().invoke(main, ["report", "bug", "--title", "t", "--body", "b"], input="y\n")
+    assert res.exit_code == 0, res.output
+    assert "as @robot[bot], a bot's account" in res.output
+    assert f"Post as @robot[bot] to {REPORT_TARGET}?" in res.output
+
+
+@pytest.mark.usefixtures("at_a_terminal")
+def test_a_post_whose_account_is_not_named_keeps_the_draft(target: Path, monkeypatch) -> None:
+    # Where the reading names no account, nothing is posted, even with a person at
+    # the terminal to confirm: the payload is kept as a draft, and the run says why.
+    posted = {"v": False}
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(rep, "posting_account", lambda: _UNNAMED)
+    monkeypatch.setattr(
+        rep, "file_report_via_gh", lambda *a, **k: posted.__setitem__("v", True) or "x"
+    )
+    res = CliRunner().invoke(main, ["report", "bug", "--title", "t", "--body", "b"], input="y\n")
+    assert res.exit_code == 0, res.output
+    assert posted["v"] is False
+    assert "Not posted: pkit cannot tell which account it would post as" in res.output
+    assert "integration's" in res.output
+    assert "Post as" not in res.output
+    [draft] = rep.list_staged(target)
+    assert f"pkit report submit {draft.draft_id}" in res.output
+
+
+@pytest.mark.usefixtures("at_a_terminal")
+def test_submit_whose_account_is_not_named_keeps_the_draft(target: Path, monkeypatch) -> None:
+    draft_id = _stage_via_cli(target)
+    posted = {"v": False}
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(rep, "posting_account", lambda: _UNNAMED)
+    monkeypatch.setattr(
+        rep, "file_report_via_gh", lambda *a, **k: posted.__setitem__("v", True) or "x"
+    )
+    res = CliRunner().invoke(main, ["report", "submit", draft_id], input="y\n")
+    assert res.exit_code == 1
+    assert posted["v"] is False
+    assert "cannot tell which account it would post as" in res.output
+    assert rep.load_staged(target, draft_id) is not None
+
+
+def test_the_listing_whose_account_is_not_named_says_so(monkeypatch) -> None:
+    monkeypatch.setattr(rep, "gh_authenticated", lambda: True)
+    monkeypatch.setattr(rep, "posting_account", lambda: _UNNAMED)
+    monkeypatch.setattr(
+        rep, "_gh_json", lambda args: pytest.fail(f"the listing asked GitHub: {args}")
+    )
+    res = CliRunner().invoke(main, ["report"])
+    assert res.exit_code == 1
+    assert "pkit cannot tell whose reports to list" in res.output
+
+
+def test_the_listing_lists_by_the_reading_account(monkeypatch) -> None:
+    asked: list[list[str]] = []
+    monkeypatch.setattr(rep, "_gh_json", lambda args: asked.append(args) or [])
+    assert rep.list_my_reports("o/r", account="robot[bot]") == []
+    authored = asked[0]
+    # The service's search names a bot's account `app/<name>` (ADR-094 point 3,
+    # "Requests"); a user's goes by its login.
+    assert authored[authored.index("--author") + 1] == "app/robot"
+    assert "@me" not in authored
+    asked.clear()
+    rep.list_my_reports("o/r", account="alice")
+    assert asked[0][asked[0].index("--author") + 1] == "alice"

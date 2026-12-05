@@ -373,7 +373,7 @@ def test_collect_contributions_end_to_end_undeployed_agent_fails_closed(rr, tmp_
 
 
 # ---------------------------------------------------------------------------
-# D3 pre-existing-defect clause — one rule, three bodies (#883)
+# Point 3's pre-existing-defect clause — one rule, three bodies (#883)
 # ---------------------------------------------------------------------------
 
 _PANEL_AGENTS = ("code-reviewer", "security-reviewer", "docs-reviewer")
@@ -392,7 +392,7 @@ def _pre_existing_clause(agent: str) -> str:
 
 
 def test_pre_existing_clause_is_identical_across_the_panel():
-    """The block threshold is per-agent but shared (DEC-002 D3): the three copies must not drift."""
+    """The block threshold is per-agent but shared (DEC-002 point 3): the copies must not drift."""
     clauses = {agent: _pre_existing_clause(agent) for agent in _PANEL_AGENTS}
     assert len(set(clauses.values())) == 1, (
         "pre-existing-defect clause differs between panel agents"
@@ -400,5 +400,459 @@ def test_pre_existing_clause_is_identical_across_the_panel():
 
 
 @pytest.mark.parametrize("agent", _PANEL_AGENTS)
-def test_pre_existing_clause_cites_d3(agent):
-    assert "[software-engineering:DEC-002-code-review-panel] D3" in _pre_existing_clause(agent)
+def test_pre_existing_clause_cites_point_3(agent):
+    assert "[software-engineering:DEC-002-code-review-panel] point 3" in _pre_existing_clause(agent)
+
+
+# ---------------------------------------------------------------------------
+# docs-reviewer checks the answers a change wrote (COR-050 point 3, #1496)
+# ---------------------------------------------------------------------------
+
+
+def _answers_check() -> list[str]:
+    """The docs reviewer's "The answers a change wrote" section, one item per line."""
+    body = (
+        REPO_ROOT
+        / ".pkit"
+        / "capabilities"
+        / "software-engineering"
+        / "agents"
+        / "docs-reviewer.md"
+    ).read_text(encoding="utf-8")
+    section = body.split("\n## The answers a change wrote\n", 1)[1].split("\n## ", 1)[0]
+    return [line for line in section.splitlines() if line.strip()]
+
+
+@pytest.mark.parametrize(
+    ("lead", "says"),
+    [
+        (
+            "Read the answers from the change check, never from the author.",
+            [
+                "`pkit friction check --base <base> --head <head>`",
+                "Answers written in this change",
+                "reports friction dormant",
+            ],
+        ),
+        (
+            "An `unchanged` reason must hold against the change.",
+            ["is a `[block]`", "leaves out an edit that makes the document untrue"],
+        ),
+        (
+            "A deferral the change writes or rewords must hold, and name an open follow-up.",
+            ["is a `[block]`", "names no issue, or that names a closed one", "not judged again"],
+        ),
+        (
+            "Each `updated` document needs its sentence, and the sentence must match.",
+            [
+                "is a `[block]`",
+                "`## What changed in each updated document`",
+                "with no sentence, or with one that does not match what changed",
+            ],
+        ),
+    ],
+)
+def test_the_docs_reviewer_blocks_on_each_answer_that_does_not_hold(lead, says):
+    """The reviewer other than the answers' writer (COR-050 point 3, DEC-055 point 3)
+    works from the change check's own list, and raises a `[block]` finding — never a
+    verdict line of its own — on each failure the records name."""
+    (item,) = [line for line in _answers_check() if line.startswith(f"- **{lead}**")]
+    for words in says:
+        assert words in item, (lead, words)
+
+
+_NOT_OWED_LEAD = "- **An answer no change owes is decided by someone else, and you check it.**"
+
+
+def test_an_answer_no_change_owes_is_checked_and_named():
+    """An answer on an artefact the change was not asked about, or a reason for having
+    no anchors, is decided by a person or by the delegate a person named, and a reviewer
+    checks it whoever decided it (COR-050 point 3, COR-064 point 4). Who decided it is a
+    fact no reviewer can read, so the reviewer also names it, as an advisory. A reworded
+    deferral on an artefact the check asked about is judged by the other rules."""
+    (item,) = [line for line in _answers_check() if line.startswith(_NOT_OWED_LEAD)]
+    for words in (
+        "An answer on an artefact the change check asked nothing about",
+        "every reason for having no anchors",
+        "or the delegate a person named (COR-050 point 3; COR-064)",
+    ):
+        assert words in item, words
+    items = _sub_items(_answers_check(), _NOT_OWED_LEAD)
+    check = items["Check each, whoever decided it"]
+    for words in (
+        "`pkit friction explain <artefact>`, run at the base",
+        "A revisit entry answers its source and its target as they stand at the head.",
+        "A reason for having no anchors answers what the artefact says.",
+        "One that does not hold is a `[block]`",
+        "Where such an answer is `updated`, its sentence is checked",
+    ):
+        assert words in check, words
+    assert "in an `[advisory]` finding" in items["Name each, too."]
+    assert "`[block]`" in items["Never as the delegate."]
+    assert (
+        "such as a deferral the change rewords, is judged by the bullets above"
+        in items["On an artefact the check asked about."]
+    )
+
+
+def test_the_docs_reviewer_s_answers_check_raises_findings_not_a_verdict_line():
+    intro = _answers_check()[0]
+    assert "Each failure below is a `[block]` finding in your verdict" in intro
+    assert "never a verdict line of its own" in intro
+
+
+def test_the_docs_reviewer_reads_the_sentences_as_the_commands_read_them():
+    """On PR #1519 the reviewer found four sentences in bold present and matching,
+    while the commands read none and told the person the author had not said (#1523).
+    The reviewer judges such a sentence missing, and gives the form the commands
+    read — the one their warning names. What the text says the commands read is
+    held to what they do read, so a change to the reader fails here first."""
+    answers = _load("se_panel_friction_answers", PM_SCRIPTS_DIR / "_lib" / "friction_answers.py")
+    lead = "- **Each `updated` document needs its sentence, and the sentence must match.**"
+    (item,) = [line for line in _answers_check() if line.startswith(lead)]
+    for words in (
+        "Read that section as the project-management commands read it",
+        "The description carries no list of the answers",
+        "read each sentence from that section alone",
+        '"Where the sentences live" of `.pkit/capabilities/project-management/README.md`',
+        "starts in the line's first column with the document in a code span",
+        f"The form to write is ``{answers.SENTENCE_FORM}``.",
+        "one naming the document in bold, with no code span, or after other words",
+        "Of two items for one document, they read only the first.",
+        "whose only sentence the commands cannot read has no sentence, and that is a `[block]`",
+        "gives the form it needs",
+    ):
+        assert words in item, words
+    heading = "## What changed in each updated document\n\n"
+    # The form to write is read; the separator after the code span is not required.
+    for said in (answers.SENTENCE_FORM, "- `path` sentence", "1. `path` — sentence"):
+        assert answers.sentences(heading + said) == {"path": "sentence"}, said
+        assert answers.unread(heading + said) == [], said
+    # The document in bold, with no code span, after other words, or indented whole.
+    for unread in ("- **path:** sentence", "- path: sentence", "- In `path`: sentence"):
+        assert answers.sentences(heading + unread) == {}, unread
+        assert [found.text for found in answers.unread(heading + unread)] == [unread]
+    assert answers.sentences(heading + "  - `path`: sentence") == {}
+    # Of two items for one document, the first.
+    two = heading + "- `path`: First.\n- `path`: Second.\n"
+    assert answers.sentences(two) == {"path": "First."}
+
+
+# ---------------------------------------------------------------------------
+# docs-reviewer judges revalidations answered apart (COR-062 point 7, #2206)
+# ---------------------------------------------------------------------------
+
+_APART_LEAD = (
+    "- **A revalidation that replaces revalidations answered apart must judge their"
+    " combined state**"
+)
+_REPORTED_ONLY_LEAD = (
+    "- **Revalidations answered apart that the change does not replace are reported only.**"
+)
+
+
+def test_the_docs_reviewer_judges_the_combined_state_of_revalidations_answered_apart():
+    """The change check flags each revalidation that replaces revalidations answered
+    apart, and the reviewer checks that it judges their combined state, as core rule 20
+    asks of its writer. The body quotes the flag as the check words it, and names the
+    key of the machine-readable list, so a change to either fails here first."""
+    from project_kit import friction_check as fc
+
+    flagged = fc.WrittenAnswer(
+        artefact="guide",
+        location="docs/guide.md",
+        answer="unchanged",
+        anchor=None,
+        reason="both lines hold",
+        kept=(),
+        asked=True,
+        status=fc.AnswerStatus.STANDS,
+        new=False,
+        replaces_apart=("a.yaml", "b.yaml"),
+    )
+    (flag,) = [f for f in fc._answer_flags(flagged) if "a.yaml and b.yaml" in f]
+    (item,) = [line for line in _answers_check() if line.startswith(_APART_LEAD)]
+    assert f'"{flag.split(" a.yaml", 1)[0]}"' in item
+    assert "replaces_apart" in flagged.as_json() and "`replaces_apart`" in item
+    assert "`pkit friction explain <artefact>`, run at the base" in item
+    # Each outcome a revalidation can give, in the list's own words.
+    items = _sub_items(_answers_check(), _APART_LEAD)
+    assert {label.strip('"') for label in items} == {
+        fc.OUTCOME_WORDS[outcome][:1].upper() + fc.OUTCOME_WORDS[outcome][1:]
+        for outcome in ("updated", "unchanged")
+    }
+    for said in items.values():
+        assert "what changed since each replaced revalidation" in said, said
+        assert "is a `[block]`" in said, said
+
+
+def test_an_answered_apart_finding_is_reported_only_never_a_block():
+    """Answered apart is debt no change owes (COR-062 point 7): the reviewer blocks on
+    none of the check's `answered-apart` findings."""
+    from project_kit import friction_check as fc
+
+    (item,) = [line for line in _answers_check() if line.startswith(_REPORTED_ONLY_LEAD)]
+    assert f"An `{fc.FindingKind.ANSWERED_APART.value}` finding" in item
+    assert "It is never a `[block]`" in item and "as information" in item
+
+
+# ---------------------------------------------------------------------------
+# docs-reviewer checks revisits, and software-engineer writes them
+# (COR-050 points 3 and 16, #1704)
+# ---------------------------------------------------------------------------
+
+_SE_DIR = REPO_ROOT / ".pkit" / "capabilities" / "software-engineering"
+_REVISIT_LEAD = "- **A revisit must meet the change to its document.**"
+
+
+def _sub_items(lines: list[str], lead: str) -> dict[str, str]:
+    """The nested items under the top-level item that starts with `lead`, keyed by
+    the bold label each opens with. Empty when no item starts with `lead`."""
+    items: dict[str, str] = {}
+    inside = False
+    for line in lines:
+        if line.startswith("- "):
+            inside = line.startswith(lead)
+        elif inside and line.startswith("  - **"):
+            label = line[len("  - **") :].split("**", 1)[0]
+            items[label] = line
+    return items
+
+
+def test_sub_items_reads_only_the_named_item():
+    lines = [
+        "- **Another.** Text.",
+        "  - **Elsewhere**: not this one.",
+        "- **The lead.** Text.",
+        "  - **One**: first.",
+        "  - **Two**: second.",
+        "- **After.** Text.",
+        "  - **Three**: not this one either.",
+    ]
+    assert _sub_items(lines, "- **The lead.**") == {
+        "One": "  - **One**: first.",
+        "Two": "  - **Two**: second.",
+    }
+    assert _sub_items(lines, "- **Missing.**") == {}
+
+
+def test_the_docs_reviewer_judges_each_revisit_outcome_in_the_list_s_words():
+    """The reviewer meets a revisit in the change check's list, by the words the list
+    gives its outcome (COR-050 point 16). It judges each outcome the list can give,
+    so a target revisited by changing it and an entry of either outcome are all
+    checked, and a change to those words fails here first."""
+    from project_kit import friction_check as fc
+
+    items = _sub_items(_answers_check(), _REVISIT_LEAD)
+    expected = {
+        fc.OUTCOME_WORDS[outcome][:1].upper() + fc.OUTCOME_WORDS[outcome][1:]
+        for outcome in ("updated", "unchanged", "deferred")
+    }
+    assert {label.strip('"') for label in items} == expected
+    for item in items.values():
+        assert "is a `[block]`" in item, item
+    read = [line for line in _answers_check() if line.startswith("- **Read the answers")]
+    assert f"There a revisit has `answer` `{fc.REVISITED}`" in read[0]
+    for key in ("`outcome`", "`target`", "`links`", "`fields`"):
+        assert key in read[0], key
+
+
+@pytest.mark.parametrize(
+    ("outcome", "says"),
+    [
+        (
+            "Updated in this change",
+            [
+                "a reformat included",
+                "contradicts what the modified trigger fields now say",
+                "a test that still checks the value the change replaced",
+                "contradicts nothing, yet leaves part of the change unmet, is an `[advisory]`",
+            ],
+        ),
+        (
+            "Still accurate",
+            ["why the target still stands against the change", "leaves out an edit"],
+        ),
+        (
+            "Out of date, fixed later",
+            ["name a follow-up issue that is open now", "names no issue, or names a closed one"],
+        ),
+    ],
+)
+def test_the_docs_reviewer_blocks_on_a_revisit_that_does_not_hold(outcome, says):
+    """COR-050 point 3: the reviewer checks each `unchanged` and `deferred` revisit
+    entry the change check asks for, and each target the change revisited by
+    changing it, against the change to its source (point 16)."""
+    item = _sub_items(_answers_check(), _REVISIT_LEAD)[f'"{outcome}"']
+    for words in says:
+        assert words in item, (outcome, words)
+
+
+def test_a_target_revisited_by_its_change_needs_no_sentence():
+    """Point 3 asks a sentence of each artefact revalidated as `updated`. A target
+    revisited by changing it is no revalidation, and may be no artefact at all. A
+    target the change also revalidated as `updated` still owes that sentence."""
+    (lead,) = [line for line in _answers_check() if line.startswith(_REVISIT_LEAD)]
+    for words in (
+        "A revisit line needs no sentence under `## What changed in each updated document`",
+        "since a revisit is no revalidation",
+        "still needs the sentence for that revalidation",
+        "Read what the target stands on at the head (COR-050 point 5)",
+        "Read the diff of the trigger fields the line names as modified",
+    ):
+        assert words in lead, words
+
+
+def test_a_revisit_entry_not_asked_for_is_an_answer_no_change_owes():
+    """An entry the change check does not ask for is an answer no change owes (COR-050
+    point 16, COR-064 point 1): one for a target that owes no answer, or one whose
+    outcome alone changed, which also answers nothing. The reviewer checks it against
+    its source and its target, whoever decided it, wherever its document sits."""
+    (item,) = [line for line in _answers_check() if line.startswith(_NOT_OWED_LEAD)]
+    for words in (
+        'A revisit entry the list flags "not asked for by this change" is such an answer too,'
+        " even on a document the check asked about (COR-050 point 16)",
+        "Its target owes no answer, or only its outcome changed",
+        "An entry whose outcome alone changed also answers nothing.",
+    ):
+        assert words in item, words
+    check = _sub_items(_answers_check(), _NOT_OWED_LEAD)["Check each, whoever decided it"]
+    assert "(COR-064 point 4)" in check
+
+
+def _friction_answers() -> str:
+    body = (_SE_DIR / "agents" / "software-engineer.md").read_text(encoding="utf-8")
+    return body.split("\n## Friction answers\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_software_engineer_writes_the_revisit_entries_its_change_owes():
+    """The producer may run `pkit friction revisit` for what its own change owes, as
+    the agents README's "Friction writers" lets an agent making a change (COR-050
+    points 3 and 16), and leaves any other entry to the person. It commits what the
+    writers write, and judges the combined state of revalidations answered apart where
+    the check flags it (COR-062 points 1 and 7); no answer is owed for a conflict, a
+    rule COR-062 overturns."""
+    section = _friction_answers()
+    for words in (
+        "`pkit friction revalidate`, `pkit friction defer` or `pkit friction revisit`",
+        "The third writes a revisit entry, the answer for a target the artefact links to",
+        "You run them only for what your own change owes: the answers the check asks of it.",
+        "Where the check flags one of your revalidations as replacing revalidations answered"
+        " apart, make that revalidation's reason judge their combined state (COR-062 point 7).",
+        "Commit what the writers write with your change, a new answer file among it",
+        "against the change, and each target you revisited by changing it.",
+        "Each deferral, and each `deferred` revisit entry, you write names an open follow-up",
+        "told those sentences and what is left out of date",
+        "on a target your change asks no revisit of",
+        "- **Change it**, to bring it up to your change, never by an edit made only to clear"
+        " the check.",
+        "- **Write its entry** with `pkit friction revisit`",
+        "write a `deferred` entry, naming the follow-up for its owner",
+        "write a reason new to this change",
+        "Changing only an entry's outcome answers nothing, and is not yours to write.",
+    ):
+        assert words in section, words
+    assert "after you resolved a conflict" not in section
+
+
+def test_dec_002_and_the_readme_name_the_same_revisit_blocks():
+    """DEC-002 point 1 and the README agree on what the reviewer blocks on for a revisit,
+    on what is only advisory, and on the revisit entries that stay a person's
+    decision. The agent body applies the same tests."""
+    record = (_SE_DIR / "decisions" / "DEC-002-code-review-panel.md").read_text(encoding="utf-8")
+    readme = (_SE_DIR / "README.md").read_text(encoding="utf-8")
+    body = "\n".join(_answers_check())
+    point_1 = record.split("\n### 1. The panel\n", 1)[1].split("\n### ", 1)[0]
+    shared = (
+        "for a target that owes an answer, a",
+        "entry the change writes with a new reason that does not hold against the change, or a"
+        " `deferred` one that names no open follow-up",
+        "a target the change revisited by changing it, where the target contradicts what the"
+        " trigger fields the change modified now say",
+        "contradicts nothing, yet leaves part of the change",
+        "a revisit entry the change check does not ask for: one for a target that owes no"
+        " answer, or one whose outcome alone changed",
+    )
+    for words in shared:
+        assert words.lower() in point_1.lower(), ("DEC-002", words)
+        assert words.lower() in readme.lower(), ("README", words)
+    for words in ("contradicts what the modified trigger fields now say", "contradicts nothing"):
+        assert words in body, words
+
+
+# ---------------------------------------------------------------------------
+# The `[person]` tag — one clause, three bodies, as DEC-028 decides (#1976)
+# ---------------------------------------------------------------------------
+
+_PERSON_LEAD = "- **A finding for the person who authorises the merge is tagged `[person]`**"
+
+#: When a panel finding is `[person]`: DEC-028's "Finding tags" conditions, with the
+#: rule drawn from the corpus the panel judges. The README and each body say them alike.
+_PERSON_CONDITIONS = (
+    "a passage the change owns",
+    "cites by id an accepted rule of the `<project-conventions>` corpus that binds on an"
+    " artefact the change alters or brings under a rule",
+    "Judging the passage against that rule needs a reading the rule does not settle, or a"
+    " fact the rule does not name.",
+    "It withholds no approval, and it is shown to the person who authorises the merge",
+)
+
+
+def _person_clause(path: Path) -> str:
+    lines = [
+        line
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.startswith(_PERSON_LEAD)
+    ]
+    assert len(lines) == 1, f"{path}: expected exactly one `[person]` clause, found {len(lines)}"
+    return lines[0]
+
+
+def _canonical(agent: str) -> Path:
+    return _SE_DIR / "agents" / f"{agent}.md"
+
+
+def test_person_clause_is_identical_across_the_panel():
+    """The three bodies tag a finding for the person alike, so they must not drift."""
+    clauses = {agent: _person_clause(_canonical(agent)) for agent in _PANEL_AGENTS}
+    assert len(set(clauses.values())) == 1, "`[person]` clause differs between panel agents"
+
+
+def test_person_clause_says_when_as_dec_028_decides():
+    """A `[person]` finding cites an accepted rule the reviewer judges, on a passage the
+    change owns, that the rule does not settle; it withholds no approval and goes to the
+    person who authorises the merge. Anything softer that no such rule backs stays
+    `[advisory]` (DEC-028 "Finding tags", "What a reviewer tags")."""
+    clause = _person_clause(_canonical(_PANEL_AGENTS[0]))
+    for words in (
+        '[project-management:DEC-028-agent-as-approver-paths], "Finding tags"',
+        *_PERSON_CONDITIONS,
+        "even where this section would otherwise make it advisory",
+        "A judgement call that no such rule backs, and a point of taste, stay `[advisory]`",
+    ):
+        assert words in clause, words
+
+
+@pytest.mark.parametrize("agent", _PANEL_AGENTS)
+def test_the_verdict_names_the_three_tags(agent):
+    """Each body's verdict step tags its findings with all three of DEC-028's tags."""
+    body = _canonical(agent).read_text(encoding="utf-8")
+    verdict = body.split("\n### 4. Emit the verdict\n", 1)[1].split("\n### ", 1)[0]
+    assert "each tagged `[block]`, `[person]` or `[advisory]`" in verdict
+    assert "each tagged `[block]` or `[advisory]`" not in verdict
+
+
+def test_the_readme_and_the_agents_say_the_same_of_person():
+    """The README's item on the `[person]` tag says what each body's clause says."""
+    readme = (_SE_DIR / "README.md").read_text(encoding="utf-8")
+    (item,) = [line for line in readme.splitlines() if line.startswith("- **`[person]`**")]
+    assert "- **`[person]`** marks a finding on a passage the change owns." in item
+    for words in _PERSON_CONDITIONS:
+        assert words in item, words
+
+
+@pytest.mark.parametrize("agent", _PANEL_AGENTS)
+def test_deployed_copy_carries_the_person_clause(agent):
+    """The adapter's deploy step carries the clause into the copy the harness loads."""
+    deployed = REPO_ROOT / ".claude" / "agents" / f"{agent}.md"
+    assert _person_clause(deployed) == _person_clause(_canonical(agent))

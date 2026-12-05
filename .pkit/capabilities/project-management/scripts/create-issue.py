@@ -26,16 +26,114 @@ is `--parent`, or the one the first line asserts under an issue type's own
 label. An EPIC's container is a milestone, never an issue: `--parent` on an
 EPIC is refused before anything is read, and `--milestone` schedules it.
 
+Before anything is written, `--dry-run` included, the body is checked against
+`body-format.yaml` (DEC-010) by the reader validate-issue shares
+(`_lib/body_rules`): a body that lacks a section its type requires, or holds a
+heading of the first level, is refused, and a rule that only warns is reported.
+
+What the issue waits on ([project-management:DEC-085-issue-waits], [pkit:ADR-109]
+point 8): each `--waits-on <N>` is a wait written through the waits seam's writer.
+It is checked before anything is filed, and a wait on an issue that is no issue of
+this repository, or that is an ancestor of the issue filed, is refused, exit 2. The
+body carries it as the project's form asks: a typed `Blocked by: #N` line where the
+project selects `waits: textual`; otherwise a blocked-by link written once the issue
+is filed, the body first naming the issue in its `## Dependencies` section while the
+checks are off. `--waits-on-nothing` writes the declaration that a Task waits for
+nothing. A body is otherwise filed as given: each typed line it holds that the
+writer would refuse, or that lies in the form the project did not select, is
+reported. A Task that declares neither a wait nor that it waits for nothing is
+refused, exit 2, once the project turns the checks on with `waits_checks` as the
+default branch holds it, and reported before then; where the key cannot be read,
+the filing goes on and says so. Text that places a Task after an open issue no wait
+names, or cites a record the branch it merges into does not hold as accepted, is
+reported. A wait whose link is not written once the issue is filed is a later step
+that failed, exit 5.
+
+What the issue claims of deferred builds, and what it watches
+([project-management:DEC-087-deferred-builds-claimed] points 1 to 3): the body's
+`## Deferred builds` section is read through `_lib/build_claims` and checked by
+`_lib/claim_filing` before anything is filed. A `Builds:` line whose point is not
+in the form `PRJ-NNN#N`, `COR-NNN#N`, `ADR-NNN#N` or `<capability>:DEC-NNN#N`, a
+`Watches:` line with no start or beside a `Builds:` line, and a watch issue filed
+under a parent, an issue or a milestone, are refused, exit 2. A watch issue needs no
+parent, so none is required of it. A claim of a point the default branch does not
+hold as a deferred build owed, where the issue records no open wait on another
+issue, and a claim that records no wait on a watch issue, are reported.
+
 A Feature or Task body given with `--body-file` that cites use cases in its
 `## Use cases` section is read against the use-case point (DEC-054): a cited
 use case the point does not hold is reported, and so is a point that could not
 be read; neither refuses the filing nor changes the exit code.
 
+The decision ids any body cites are asked of the backbone, through `pkit refs
+lookup` (DEC-010): one that no record holds is reported, and so are ids that
+could not be checked. Neither refuses the filing nor changes the exit code.
+
 For board-substrate adopters (per DEC-019 +
 `schemas/mandatory-issue-state.yaml`), the new issue is also added to
 the configured Projects v2 board as the final step of filing. The
-default assignee is the resolved invoker identity per DEC-019's
-default_at_filing: filer.
+default assignee is the filer per DEC-019's default_at_filing: the user's
+account GitHub answers the credential acts as, or, under a credential that
+names no user's account, the person the agent works for, `PM_INVOKER_LOGIN`
+(DEC-076 point 3). Where neither names a person, a filing that names no
+`--assignee` refuses, saying why and how the session names one.
+
+`--board` is refused unless it names the configured board's own number, the
+two read as numbers, in every project (DEC-070, DEC-071): every issue belongs
+on the configured board, which every command but filing reads and writes
+alone. So it is refused where it names another board, and wherever no board is
+configured. One naming a number below 1, which no board has, is refused first,
+with a message of its own. Each refusal exits 2, before anything is written or
+asked and before any board is read, `--dry-run` included. One naming the
+configured board's own number goes on.
+
+Where the configuration declares a board and gives no number of 1 or more for
+the board, read as a number, such as a missing number, `null`, `0` or `""`, the
+filing has no board to add the issue to, so it is refused at the same point,
+exit 2, `--dry-run` included, naming `projects_v2_board_id` as the key to set
+(DEC-019).
+
+An issue owes its card from its filing, so before anything is written,
+`--dry-run` included, a filing in a project with a board reads the configured
+board ([pkit:ADR-096] point 4, "Before it"): the board's own read, with its
+Status field, through the board read seam. Where the board did not answer, the
+filing is refused, exit 3, in the seam's words with the way out. Where the map
+binds the state to the board, and the board answered with no single-select
+Status field, or no option for the state the issue is filed into, the filing is
+refused too, exit 1. Where the Status only mirrors the state, a missing field or
+option is one line once the issue is filed. That read is the one the first
+Status is written from, and it gives the `after_create_issue` hooks the board's
+node.
+
+Once the issue is filed, its card counts as added only where the board answers
+with the issue's card ([pkit:ADR-096] point 3). Where the card is not added, or,
+where the map binds the state to the board, its first Status is not written,
+the issue stays filed, the command says so leading with the filed issue, and it
+exits 5: the issue filed, a later step failed. A caller that reads the code,
+such as a loop filing many issues, reads 5 as the issue filed.
+
+With an instance id set (`set-instance`, DEC-035 point 1), the new issue is
+claimed for this clone right after it is filed, so the clone owns the arc it
+files from birth (DEC-035 point 3), through `_lib/instance_claims`. An issue
+filed for another person (`--assignee`) is not claimed (DEC-035 point 5). A
+claim that fails is a warning, and the issue stays filed. With no id set,
+nothing of this runs. In a project with a topology of seats, a clone in a
+planner's seat files with no owner, so the issue enters the shared pool, and a
+clone in any other seat claims what it files for its seat (DEC-059 point 7). A
+clone in a lead's seat files with no owner, under `--for-workers`, the work it
+leaves to its workers, so the work becomes ready for them, and claims only what
+it files for itself to build ([project-management:DEC-081-delegation-between-seats]
+point 3). A planner's seat files so without it. `--for-workers` from any other
+seat, or from no seat, is refused before anything is written. A
+clone that took a seat confirms it on the seat's state issue before anything is
+written, and the command refuses where it cannot (DEC-059 point 6).
+
+A Task filed with `--milestone` into a Milestone of a pool of workers enters
+that pool, which is the person's act (DEC-061 point 6): asked at a terminal,
+or `--yes` on their word, and off a terminal without it the filing is refused
+before anything is written. The consent is recorded in an audit comment on the
+Task. An `after_create_issue` hook that assigns a Milestone is handed this
+run's `--yes`, and asks the same way.
 
 Membership predicate per DEC-021 runs at startup; closed mode refuses
 non-members with the standard structured refusal.
@@ -53,17 +151,29 @@ a successfully created issue is also linked into feedback/change-request #N's
 script never reimplements the Tracked-by edit. The backbone verb owns the
 maintainer-side same-repo check; its refusal is surfaced verbatim. A link
 failure after a successful create never rolls the issue back — it warns
-loudly with the exact remediation command and exits 4.
+loudly with the exact remediation command and exits 4, or 5 where a write the
+filing requires failed beside it, naming each.
 
 Exit codes:
   0  issue created
-  1  membership refusal
-  2  usage error / validation refusal — a parent the new issue's type may not
-     sit under, or a parent number that names no issue here, among them
+  1  membership refusal, or this clone's seat could not be confirmed, or a
+     Task filed into a pool off a terminal without --yes, or the board carries
+     the state and answered with no single-select Status field, or no option
+     for the state the issue is filed into (nothing filed)
+  2  usage error / validation refusal / an assignee refused, as a bot's account
+     or one GitHub did not confirm as a user's (DEC-079 point 1) / --for-workers
+     from a clone that holds neither a lead's nor a planner's seat / a parent the
+     new issue's type may not sit under, or a parent number that names no issue
+     here (nothing filed)
   3  gh failure (auth, network, repo not found, ...), the read of the parent
-     included
-  4  issue created, but --from-report link failed (issue NOT rolled back;
-     remediation command printed)
+     included, or the board the filing adds the issue to did not answer (nothing
+     filed)
+  4  issue created, but --from-report link failed, and every write the filing
+     requires was made (issue NOT rolled back; remediation command printed)
+  5  issue created, but a later step its filing requires failed: its card was
+     not added to the board, or, where the board carries the state, its first
+     Status was not written. Taken too where the --from-report link failed
+     beside it, the message naming each (issue NOT rolled back)
 """
 
 from __future__ import annotations
@@ -73,6 +183,7 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -82,20 +193,40 @@ from ruamel.yaml.error import YAMLError
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
+    assignees,
     axis_carriage,
     axis_labels,
+    board_answer,
+    board_fields,
+    board_status,
     body_parent_ref,
+    body_rules,
     bootstrap_gate,
+    build_claims,
+    claim_filing,
     classification_rules,
     containment,
     containment_graph,
+    decision_ids,
+    instance_claims,
+    missing_card,
+    pools,
     provenance,
     session_guard,
+    sync_switch,
     title_rules,
     use_case_citations,
+    wait_filing,
+    wait_lines,
+    wait_writes,
+    waits,
+    waits_key,
+    workstreams,
 )
+from _lib import lifecycle_inference as infer
+from _lib.comment import post_comment
 from _lib.containment import LinkOutcome, link_sub_issue
-from _lib.gh import gh_project_run, load_adopter_config
+from _lib.gh import gh_project_run, gh_run, load_adopter_config
 from _lib.hooks import fire_hooks
 from _lib.membership import (
     CAPABILITY_NAME,
@@ -103,7 +234,7 @@ from _lib.membership import (
     resolve_capability_root,
     resolve_invoker_identity,
 )
-from _lib.milestone import resolve_milestone
+from _lib.milestone import list_open_milestones, resolve_milestone
 from _lib.placeholder_detection import (
     PHASE_CREATE,
     detect_placeholder_residuals,
@@ -157,7 +288,7 @@ def main() -> int:
         "--workstream",
         default=None,
         help=(
-            "Workstream slug per the adopter's workstreams list. Required "
+            "Workstream slug, one project/workstreams.yaml holds as active. Required "
             "whenever a LABEL carries the workstream axis — greenfield, or a "
             "`label:` binding in substrate-map.yaml — and no `default:` covers it."
         ),
@@ -187,7 +318,21 @@ def main() -> int:
     parser.add_argument(
         "--assignee",
         default=None,
-        help="Assignee GitHub login. Defaults to the resolved invoker identity.",
+        help=(
+            "Assignee GitHub login. Defaults to the filer: the user's account the "
+            "credential acts as, or, under a credential that names no user's account, "
+            "the person PM_INVOKER_LOGIN names (DEC-076 point 3)."
+        ),
+    )
+    parser.add_argument(
+        "--for-workers",
+        action="store_true",
+        help=(
+            "From a lead's seat, file with no owner the work the lead leaves to its "
+            "workers, so it becomes ready for them; without it, a lead's seat claims "
+            "what it files (DEC-081 point 3). A planner's seat files so without it; "
+            "refused from any other seat."
+        ),
     )
     parser.add_argument(
         "--milestone",
@@ -221,8 +366,12 @@ def main() -> int:
         type=int,
         default=None,
         help=(
-            "Projects v2 board ID. Overrides the adopter's "
-            "`projects_v2_board_id` config for this invocation."
+            "Projects v2 board number, refused unless it names the configured "
+            "board, `projects_v2_board_id`: refused where it names another board "
+            "or a number below 1, and wherever no board is configured, since every "
+            "issue belongs on the configured board, which every command reads and "
+            "writes ([project-management:DEC-071-filing-only-configured-board]). "
+            "Leave it out to file onto the configured board."
         ),
     )
     parser.add_argument(
@@ -239,6 +388,27 @@ def main() -> int:
             "same-repo: the backbone verb enforces that and its refusal is "
             "surfaced verbatim. A link failure never rolls the issue back "
             "(exit 4 + remediation command)."
+        ),
+    )
+    waits_group = parser.add_mutually_exclusive_group()
+    waits_group.add_argument(
+        "--waits-on",
+        type=int,
+        action="append",
+        default=None,
+        metavar="N",
+        help=(
+            "An issue the new issue waits on, written through the waits writer "
+            "(DEC-085): checked before filing, then a typed line or, once filed, a "
+            "blocked-by link, as the project's `waits:` selection asks. Repeat for more."
+        ),
+    )
+    waits_group.add_argument(
+        "--waits-on-nothing",
+        action="store_true",
+        help=(
+            "Declare that the Task waits for nothing, in its `## Dependencies` section "
+            "(DEC-085 point 6)."
         ),
     )
     parser.add_argument(
@@ -286,6 +456,42 @@ def main() -> int:
     if not membership.allowed:
         print(membership.refusal_message, file=sys.stderr)
         return 1
+
+    # The adopter's optional substrate-map (ADR-026 / DEC-036). None ⇒
+    # greenfield. Loaded before anything is asked, since the board a filing
+    # names is judged against it first.
+    substrate_map = axis_labels.load_substrate_map(capability_root)
+
+    # Board MEMBERSHIP, not carriage: every issue belongs on the configured board
+    # (DEC-019), whatever substrate carries its classification axes. This read of
+    # `has_projects_v2_board` is the flag's own job and must NOT be routed through
+    # the carriage accessor — doing so would silently drop the membership
+    # requirement for any board adopter who wrote a single label binding
+    # ([project-management:DEC-051-axis-carriage-activation], "board membership
+    # stays with the flag"). It judges the board option first, and then drives
+    # the add to the configured board below.
+    has_board = bool(config.get("has_projects_v2_board", False))
+
+    # A board option that does not name the configured board, in every project
+    # (DEC-070, DEC-071): refused before anything is written or asked, the
+    # foreign-repo question below included, and before any read of a board. It
+    # needs only the configuration, the map and the option, so `--dry-run` meets
+    # it too.
+    board_refusal = _board_option_refusal(
+        args.board, config, substrate_map, board_configured=has_board
+    )
+    if board_refusal is not None:
+        print(board_refusal, file=sys.stderr)
+        return 2
+
+    # A board declared with no number it can be read by, `0` and `""` among them,
+    # leaves the filing no board to add the issue to, which DEC-019 rejects: so it
+    # is refused at the same point, `--dry-run` too, rather than filed onto no
+    # board. A `--board` in that case met its own refusal above.
+    number_refusal = _board_number_refusal(config, board_configured=has_board)
+    if number_refusal is not None:
+        print(number_refusal, file=sys.stderr)
+        return 2
 
     # Foreign-repo mutation guard (COR-039 / ADR-034). Compares the cwd-derived
     # mutation target against the cd-invariant session anchor (CLAUDE_PROJECT_DIR);
@@ -380,12 +586,8 @@ def main() -> int:
             )
         return 2
 
-    # The adopter's optional substrate-map (ADR-026 / DEC-036). None ⇒
-    # greenfield. Loaded here (not just for label resolution below) because the
-    # hierarchy MODE it declares governs whether the parent-requiredness check
-    # just below gates or merely advises, and a parent's type is told through
-    # it (`containment_graph.issue_type`).
-    substrate_map = axis_labels.load_substrate_map(capability_root)
+    # The hierarchy MODE the substrate-map declares (loaded above) governs
+    # whether the parent-requiredness check just below gates or merely advises.
     hierarchy = axis_labels.hierarchy_disposition(substrate_map)
 
     # Validate parent type (if --parent given) / parent-REQUIREDNESS.
@@ -404,7 +606,12 @@ def main() -> int:
     # requiredness; the containment invariants stay hard (they carry no knob —
     # the no-knob-stays-hard fail-safe).
     parent_issue_types = type_entry.get("parent_issue_types") or []
-    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+    # A watch issue, whose body states a deferred build's start in a `Watches:`
+    # line, sits under no parent (DEC-087 point 2): none is required of it, and the
+    # check of its claims refuses one given.
+    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False)) or _files_a_watch(
+        args.body_file
+    )
     milestone_is_valid_parent = "milestone" in parent_issue_types
     parent_ref_missing = (
         args.parent is None
@@ -454,6 +661,17 @@ def main() -> int:
             return 2
         args.milestone = resolved.number
         milestone_title = resolved.title
+
+    # A Task filed into a Milestone of a pool enters that pool, which is the
+    # person's act (DEC-061 point 6): judged here, asked before the write.
+    pool_move = pools.Move(False)
+    if args.type == "task" and args.milestone is not None:
+        pool_move = pools.move(
+            None,
+            args.milestone,
+            rows=list_open_milestones(config, gh=lambda argv: gh_run(argv, config, check=False)),
+            capability_root=capability_root,
+        )
 
     # Workstream requirement when a LABEL carries the axis.
     #
@@ -510,26 +728,27 @@ def main() -> int:
         )
         return 2
 
-    # Workstream value validation against adopter config.
+    # Workstream value validation against the project's workstreams file.
+    #
+    # DEC-012 refuses a value outside the allowed set, and DEC-018 makes
+    # `project/workstreams.yaml` that set: the value must be one the file holds
+    # as active (#1933). The legacy `workstreams:` key of config.yaml is read
+    # only where the file is absent (`_lib/workstreams.read_declared`).
     #
     # Skipped when the substrate-map declares `workstream` unsupported (or absent
     # — absent ≡ unsupported, the load-bearing rule): the writer discards the
-    # value (`resolve_write` DEGRADEs, no label written), so validating it against
-    # config.yaml's list would false-refuse a filing for a value that will never
-    # be written (#559). Kept for greenfield / served — a typo-catch on a value
-    # that WILL be written.
+    # value (`resolve_write` DEGRADEs, no label written), so validating it
+    # would false-refuse a filing for a value that will never be written (#559).
+    # Kept for greenfield / served — a typo-catch on a value that WILL be written.
     workstream_unsupported = (
         axis_labels.axis_disposition("workstream", substrate_map) == "unsupported"
     )
     if args.workstream is not None and not workstream_unsupported:
-        adopter_workstreams = _adopter_workstreams(config)
-        if adopter_workstreams and args.workstream not in adopter_workstreams:
-            print(
-                f"error: workstream {args.workstream!r} is not in the "
-                "adopter's declared workstreams list "
-                f"({', '.join(sorted(adopter_workstreams))}).",
-                file=sys.stderr,
-            )
+        refusal = workstreams.filing_refusal(
+            args.workstream, workstreams.read_declared(capability_root)
+        )
+        if refusal is not None:
+            print(f"error: {refusal}", file=sys.stderr)
             return 2
 
     # Compose the body. Two paths per #218:
@@ -672,6 +891,46 @@ def main() -> int:
         if refused:
             return refused
 
+    # What the issue waits on (DEC-085, ADR-109 point 8): each `--waits-on` checked
+    # before anything is filed, the body carrying it as the project's form asks, and
+    # what the body's own typed lines, its declaration and its hints report. A
+    # refusal stops the filing here, `--dry-run` included.
+    # The records the body cites are looked up once, for the waits' hints and for
+    # the check of the ids it cites (DEC-010).
+    cited_records = decision_ids.once()
+    planned = _plan_waits(
+        args,
+        body,
+        records=cited_records,
+        capability_root=capability_root,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+        parent_number=parent_number,
+        milestone=args.milestone,
+    )
+    if isinstance(planned, int):
+        return planned
+    body = planned.body
+
+    # The body rules (DEC-010), read from body-format.yaml by the reader
+    # validate-issue and edit-issue share: each section the type requires, and
+    # the universal rules. A blocking finding refuses before anything is
+    # written, `--dry-run` included; a warning is shown and filing goes on. A
+    # template-stamped body is checked as a body file is: the schema, not the
+    # template, is the contract.
+    body_findings = body_rules.check(body, args.type, body_format)
+    body_refusals = body_rules.blocking(body_findings)
+    for severity, label, detail in body_findings:
+        if (severity, label, detail) not in body_refusals:
+            print(f"[{severity}] {label}: {detail}", file=sys.stderr)
+    if body_refusals:
+        for severity, label, detail in body_refusals:
+            print(f"error: body refused [{severity}] {label}: {detail}", file=sys.stderr)
+        print("error: nothing was filed.", file=sys.stderr)
+        return 2
+
     # Residual-placeholder check at create-phase (DEC-031).
     # Emits warnings when the composed body is still the raw skeleton so
     # the author sees the unfinished state from the first moment.  Does
@@ -684,14 +943,27 @@ def main() -> int:
     if args.body_file is not None:
         _warn_use_case_citations(body, args.type, body_format)
 
-    # Resolve assignee.
-    assignee = args.assignee or invoker.github_login
+    # The decision ids the body cites that no record holds (DEC-010): reported,
+    # never refused. The backbone is asked only for a body that cites one.
+    _warn_decision_ids(body, body_format, cited_records)
+
+    # Resolve assignee: the filer, by default, the person whose work this is
+    # (DEC-076 point 3). Where no person is named, the refusal says why, and
+    # how the session names one.
+    assignee = args.assignee or invoker.person
     if not assignee:
         print(
-            "error: could not resolve assignee. Pass --assignee explicitly "
-            "or ensure `gh api user` works (sets the default).",
+            f"error: could not resolve the default assignee: {invoker.no_person()}. "
+            "Or pass --assignee.",
             file=sys.stderr,
         )
+        return 2
+    # An assignee names a person: a bot's account is never one, and a bare login
+    # is one only where GitHub answers that it names a user's account (DEC-079
+    # point 1). A precondition, never a finding, so `--force` does not reach it.
+    refused = assignees.refusal(assignee, invoker, config)
+    if refused:
+        print(f"error: {refused}", file=sys.stderr)
         return 2
 
     # Labels. Axis-labels are RESOLVED through the seam's write-path resolver
@@ -738,30 +1010,88 @@ def main() -> int:
             print("  containment: native   (native sub-issue link + textual ref)")
     if args.milestone:
         print(f"  milestone:  #{args.milestone}")
+    if planned.awaited:
+        named = ", ".join(f"#{number}" for number in planned.awaited)
+        form = "typed lines" if planned.writer.textual else "blocked-by links, once filed"
+        print(f"  waits on:   {named}  ({form})")
+    elif args.waits_on_nothing:
+        print("  waits on:   nothing  (declared in its Dependencies section)")
+    if pool_move.asks:
+        print(f"  pool:       {pool_move.said()}  (the person's consent, DEC-061 point 6)")
     print(f"  assignee:   {assignee}")
     print(f"  labels:     {', '.join(labels)}")
+    # Instance ownership (DEC-035): None unless this clone set an instance id,
+    # or holds a seat of a topology (DEC-059), and then nothing below changes.
+    # A seat is confirmed on its state issue before anything is written.
+    try:
+        clone = instance_claims.this_clone(
+            capability_root,
+            invoker.github_login,
+            config,
+            dry_run=args.dry_run,
+            login_cause=invoker.unresolved_cause,
+            credential=instance_claims.credential_of(invoker),
+        )
+    except instance_claims.Unconfirmed as exc:
+        return instance_claims.say_unconfirmed("create-issue", None, exc)
+    if args.for_workers:
+        refusal = instance_claims.for_workers_refusal(clone)
+        if refusal is not None:
+            print(f"[refused] create-issue: {refusal}; nothing was filed.", file=sys.stderr)
+            return 2
+    if clone is not None and not clone.quiet:
+        plan = instance_claims.claim_plan(
+            clone, assignee, filing=True, for_workers=args.for_workers
+        )
+        print(f"  ownership:  {plan}")
     if args.from_report is not None:
         print(
             f"  from-report: #{args.from_report}  "
             "(will link the new issue into its Tracked by via `pkit report link`)"
         )
-    # Board MEMBERSHIP, not carriage: every issue belongs on the configured board
-    # (DEC-019), whatever substrate carries its classification axes. This read of
-    # `has_projects_v2_board` is the flag's own job and must NOT be routed through
-    # the carriage accessor — doing so would silently drop the membership
-    # requirement for any board adopter who wrote a single label binding
-    # ([project-management:DEC-051-axis-carriage-activation], "board membership
-    # stays with the flag").
-    has_board = bool(config.get("has_projects_v2_board", False))
-    board_id = args.board if args.board is not None else config.get("projects_v2_board_id")
+    # The board flag read above, for membership. A `--board` still standing
+    # names the configured board, so the filing reads and writes that board
+    # alone (DEC-071).
+    board_id = config.get("projects_v2_board_id")
     if has_board:
         print(f"  board:      v2/{board_id}  (auto-add per DEC-019)")
+        role = board_status.role(config, substrate_map)
+        if role == "projection":
+            print("  status:     the card's Status set to the issue's state (DEC-006)")
+        elif role == "source":
+            print(
+                "  status:     the card's Status set to the state the issue is filed into, "
+                "the state's source (DEC-062 point 5)"
+            )
+
+    # The board the issue is added to, read before anything is written, so a
+    # board that did not answer refuses the filing rather than leave an issue
+    # with no card ([pkit:ADR-096] point 4, "Before it"). A project with no
+    # board makes no call (ADR-053 point 3); one with a board has its number,
+    # since a board with none was refused above.
+    workflow = _read_yaml(capability_root / "schemas" / "workflow.yaml", yaml_loader)
+    board_first: BoardFirst | None = None
+    if has_board:
+        board_first = _read_board_first(
+            config,
+            substrate_map,
+            workflow,
+            milestone_title=milestone_title,
+            labels=labels,
+        )
+        if board_first.refusal is not None:
+            print(f"[refused] nothing was filed: {board_first.refusal}", file=sys.stderr)
+            return board_first.code
 
     if args.dry_run:
         print("\n[dry-run] gh would be invoked; nothing written.")
         return 0
 
-    if not args.yes and sys.stdin.isatty():
+    if pool_move.asks:
+        stop = pools.authorise(pool_move, subject="the new Task", yes=args.yes, verb="create-issue")
+        if stop is not None:
+            return stop
+    elif not args.yes and sys.stdin.isatty():
         reply = input("Proceed? [y/N] ").strip().lower()
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
@@ -807,6 +1137,28 @@ def main() -> int:
         # One-time immutable filing-version comment (DEC-041): the
         # load-bearing record of the version this issue was born under.
         print(provenance.post_filing_comment(new_issue_number, capability_root, config))
+        # The person's consent to the Task's pool, in its own audit comment
+        # (DEC-061 point 6). A failed post is a warning: the Task stays filed.
+        if pool_move.asks and not post_comment(
+            "issue",
+            new_issue_number,
+            pools.consent_comment("create-issue", pool_move, args.milestone),
+            config,
+            run=gh_run,
+        ):
+            print(
+                f"[warn] #{new_issue_number} was filed into {pool_move.said()}, and the audit "
+                "comment recording the person's consent could not be posted.",
+                file=sys.stderr,
+            )
+        # Claim the filed issue for this clone (DEC-035 point 3). An issue
+        # filed for another person is not this clone's (DEC-035 point 5), a
+        # planner's seat files with no owner (DEC-059 point 7), and so does a
+        # lead's, for its workers (DEC-081 point 3).
+        if clone is not None and instance_claims.claims_at_filing(
+            clone, assignee, for_workers=args.for_workers
+        ):
+            instance_claims.say(instance_claims.claim(new_issue_number, clone, config))
     containment = axis_labels.containment_mode(substrate_map)
     if (
         parent_number is not None
@@ -860,35 +1212,62 @@ def main() -> int:
             containment_mode=containment,
         )
 
+    # The links of the waits asked for, once the issue is filed and its body names
+    # them, so a write cut short leaves it held (ADR-109 point 9). A link not
+    # written is a later step that failed: the issue stands, and the wait is named.
+    later_failed: list[str] = []
+    if new_issue_number is not None:
+        later_failed.extend(_write_waits(planned, new_issue_number))
+
     # Auto-add to board for board-substrate adopters (per DEC-019).
     #
-    # Capture the created board-item node id (and resolve the project node id)
-    # so the `after_create_issue` `set-board-field` hook can seed the non-label
-    # field default onto THIS new item (DEC-037 §3 — the non-label per-create
-    # default; the same field write the one-time back-fill drives over the
-    # corpus). Without these two ids the hook skips ("no board-item id in
-    # context"), so the Projects-v2 field default would never seed on create.
-    # The milestone default (`assign-milestone`) needs only the issue number
-    # and seeds regardless.
+    # Capture the created board-item node id so the `after_create_issue`
+    # `set-board-field` hook can seed the non-label field default onto THIS new
+    # item (DEC-037 §3 — the non-label per-create default; the same field write
+    # the one-time back-fill drives over the corpus), with the board's node from
+    # the read made before the filing. Without the two ids the hook skips ("no
+    # board-item id in context"), so the Projects-v2 field default would never
+    # seed on create. The milestone default (`assign-milestone`) needs only the
+    # issue number and seeds regardless.
+    #
+    # The card, and the first Status where the board carries the state, are
+    # writes the filing requires ([pkit:ADR-096] point 4): each one not made is
+    # named, and the command exits 5 below, the issue standing.
     board_item_id: str | None = None
-    project_node_id: str | None = None
-    if has_board and board_id:
-        board_item_id = _gh_add_to_board(board_id, issue_url, config)
+    project_node_id = board_first.project_id if board_first is not None else None
+    if board_first is not None:
+        board_item_id, why = _gh_add_to_board(board_id, issue_url, config, owner=board_first.owner)
         if board_item_id is None:
-            print(
-                f"[warn] issue created but failed to add to board v2/{board_id}.",
-                file=sys.stderr,
+            later_failed.append(
+                _add_not_made(
+                    board_first,
+                    why,
+                    number=new_issue_number,
+                    workflow=workflow,
+                )
             )
-        else:
-            owner = _owner_from_issue_url(issue_url)
-            project_node_id = _resolve_project_node_id(board_id, owner, config)
+        elif new_issue_number is not None:
+            failure = _set_first_status(new_issue_number, board_item_id, board_first, workflow)
+            if failure is not None:
+                later_failed.append(failure)
 
     # Fire lifecycle hooks per DEC-024. Report-and-continue contract:
     # hook failures don't propagate to this script's exit code. The board-item
     # / project node ids let the `set-board-field` hook target the new item;
     # both stay absent in label-fallback mode (no board), where that hook is a
     # no-op skip by design.
-    issue_context: dict[str, Any] = {"number": new_issue_number, "title": full_title}
+    # The issue's milestone, as this run filed it, lets an `assign-milestone`
+    # hook tell where a Task moves from (DEC-061 point 6), and `--yes` is the
+    # person's consent it may need.
+    issue_context: dict[str, Any] = {
+        "number": new_issue_number,
+        "title": full_title,
+        "milestone": (
+            {"number": args.milestone, "title": milestone_title}
+            if args.milestone is not None
+            else None
+        ),
+    }
     if board_item_id is not None:
         issue_context["board_item_id"] = board_item_id
     fire_hooks(
@@ -900,6 +1279,7 @@ def main() -> int:
         },
         config=config,
         capability_root=capability_root,
+        yes=args.yes,
     )
 
     # --from-report: link the new issue into the report's `## Tracked by` by
@@ -910,10 +1290,324 @@ def main() -> int:
     # maintainer-side same-repo gate; its refusal (or any other failure) is
     # surfaced verbatim, with the exact remediation command, and maps to exit
     # 4 — the issue itself is never rolled back.
-    if args.from_report is not None:
-        return _link_from_report(args.from_report, new_issue_number)
+    link_code = (
+        _link_from_report(args.from_report, new_issue_number) if args.from_report is not None else 0
+    )
+    if later_failed:
+        # A write the filing requires was not made: the issue stands, and the
+        # code says so, apart from the link's own (DEC-048 point 4, as
+        # [pkit:ADR-096] point 4 narrows it). Where the link failed beside it,
+        # both are named, and this code is taken.
+        steps = list(later_failed)
+        if link_code:
+            steps.append(f"its link into report #{args.from_report}'s Tracked by failed (above)")
+        print(
+            f"\n[failed] {issue_url} is filed, and a later step its filing requires "
+            f"failed: {'; '.join(steps)}. The issue stands: finish the step named, and do "
+            "not file it again.",
+            file=sys.stderr,
+        )
+        return 5
+    return link_code
 
-    return 0
+
+@dataclass(frozen=True)
+class PlannedWaits:
+    """The waits a filing writes: the body that carries them, the writer, and the
+    issues `--waits-on` named, whose links the filing writes once the issue is filed."""
+
+    body: str
+    writer: wait_writes.Writer
+    awaited: tuple[int, ...]
+
+
+def _plan_waits(
+    args: argparse.Namespace,
+    body: str,
+    *,
+    capability_root: Path,
+    config: dict[str, Any],
+    issue_types: dict[str, Any],
+    classification: dict[str, Any],
+    substrate_map: axis_labels.SubstrateMap | None,
+    parent_number: int | None,
+    records: decision_ids.Reader,
+    milestone: int | str | None = None,
+) -> PlannedWaits | int:
+    """Check each `--waits-on`, write what the body carries of the waits, and report
+    what the body's waits say (``_lib/wait_filing``) and what its claims on deferred
+    builds and its watch say (``_lib/claim_filing``). The exit code where the filing
+    is refused, nothing filed."""
+    selection = axis_labels.waits_selection(substrate_map)
+    key = waits_key.read(capability_root)
+    reader = waits.Reader(
+        config,
+        selection=selection,
+        issue_types=issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+    )
+    writer = wait_writes.Writer(
+        config,
+        reader=reader,
+        selection=selection,
+        key_on=key.on,
+        issue_types=issue_types,
+        capability_root=capability_root,
+    )
+    parents = (parent_number,) if parent_number is not None else ()
+    awaited = tuple(dict.fromkeys(args.waits_on or ()))
+    targets: list[int] = []
+    for number in awaited:
+        found = writer.targets_for(body, number)
+        if isinstance(found, str):
+            print(
+                f"error: --waits-on {number} is refused: {found}; nothing was filed.",
+                file=sys.stderr,
+            )
+            return 2
+        for target in found:
+            why = writer.check(None, target, parents=parents)
+            if why is not None:
+                print(
+                    f"error: --waits-on {number} is refused: {why}; nothing was filed.",
+                    file=sys.stderr,
+                )
+                return 2
+            targets.append(target)
+    if writer.textual:
+        change = wait_lines.Change(
+            add_typed=tuple(targets), undeclare=bool(targets), declare=args.waits_on_nothing
+        )
+    else:
+        change = wait_lines.Change(
+            add_prose=() if key.on else tuple(targets),
+            undeclare=bool(targets),
+            declare=args.waits_on_nothing,
+        )
+    body = wait_lines.write(body, change)
+    given = wait_filing.Body(
+        body=body,
+        before=None,
+        issue=None,
+        task=args.type == "task",
+        parents=parents,
+        waits_on=tuple(targets),
+        declares=args.waits_on_nothing,
+    )
+    root = sync_switch.repo_root(capability_root)
+    findings = wait_filing.check(
+        given,
+        writer=writer,
+        reader=reader,
+        key=key,
+        records=wait_filing.record_states(root, lookup=records),
+    )
+    findings += claim_filing.check(
+        given,
+        reader=reader,
+        parents=_parents_named(body, parent_number, milestone),
+        owed=lambda: build_claims.owed_on_default_branch(root),
+    )
+    refusals = body_rules.blocking(findings)
+    for severity, label, detail in findings:
+        if (severity, label, detail) not in refusals:
+            print(f"[{severity}] {label}: {detail}", file=sys.stderr)
+    if refusals:
+        for severity, label, detail in refusals:
+            print(f"error: body refused [{severity}] {label}: {detail}", file=sys.stderr)
+        print("error: nothing was filed.", file=sys.stderr)
+        return 2
+    return PlannedWaits(body, writer, awaited)
+
+
+def _write_waits(planned: PlannedWaits, number: int) -> list[str]:
+    """Write the links of the waits the filing asked for, through the writer, now
+    that issue ``number`` is filed and its body carries them. Each wait not written,
+    named for the exit-5 line. A project that selects typed lines has them in the
+    body already."""
+    if planned.writer.textual:
+        return []
+    failed: list[str] = []
+    for awaited in planned.awaited:
+        result = planned.writer.add(number, awaited)
+        prefix = "[ok]" if result.ok else "[warn]"
+        print(f"{prefix} {result.detail}", file=sys.stderr)
+        if not result.ok:
+            failed.append(
+                f"its wait on #{awaited} was not written ({result.outcome}); "
+                f"`pkit pm edit-issue {number} --add-wait {awaited}` writes it"
+            )
+    return failed
+
+
+def _files_a_watch(body_file: Path | None) -> bool:
+    """Whether the body given with `--body-file` is a watch issue's: its `## Deferred
+    builds` section holds a `Watches:` line (DEC-087 point 2). A file that cannot be
+    read is none here; reading the body reports it."""
+    if body_file is None:
+        return False
+    try:
+        text = body_file.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return build_claims.read(text).is_watch
+
+
+def _parents_named(
+    body: str, parent_number: int | None, milestone: int | str | None
+) -> tuple[str, ...]:
+    """Each parent the issue is filed under, named for a refusal: the issue parent,
+    and the milestone `--milestone` or the body's first line names."""
+    named: list[str] = []
+    if parent_number is not None:
+        named.append(f"#{parent_number}")
+    first_line = body_parent_ref.first_line_milestone(body)
+    if milestone is not None:
+        named.append(f"milestone {milestone}")
+    elif first_line is not None:
+        named.append(f"milestone {first_line}")
+    return tuple(named)
+
+
+#: The record a refusal of `--board` cites; one that rests on the board holding
+#: the state cites DEC-070 instead.
+_ONLY_CONFIGURED_BOARD = "[project-management:DEC-071-filing-only-configured-board]"
+
+
+def _board_option_refusal(
+    board: int | None,
+    config: dict[str, Any],
+    substrate_map: axis_labels.SubstrateMap | None,
+    *,
+    board_configured: bool,
+) -> str | None:
+    """Why a filing whose `--board` is ``board`` is refused, or None where it
+    goes on (DEC-071).
+
+    Every issue belongs on the configured board, and every command but filing
+    reads and writes that board alone, so ``board`` goes on only where it is the
+    configured board's own number, the two read as numbers. A number below 1,
+    which no board has, is refused first, whatever the project's case, before
+    ``board`` is compared with the configured board. Every other refusal gives
+    the reason of the project's own case: no board configured, where
+    ``board_configured`` is false, a board configured with no number, the board
+    holding the state ([project-management:DEC-070-filing-another-board]), or a
+    board that does not. No I/O.
+    """
+    if board is None:
+        return None
+    if board < 1:
+        return (
+            f"error: --board {board} is refused: no board has the number {board}, since "
+            f"a board's number is 1 or more ({_ONLY_CONFIGURED_BOARD}). Nothing was filed.\n"
+            "  → Leave --board out to file the issue as project/config.yaml has it."
+        )
+    if not board_configured:
+        return (
+            f"error: --board {board} is refused: project/config.yaml configures no board "
+            "(`has_projects_v2_board`), so a filing adds the issue to no board "
+            f"({_ONLY_CONFIGURED_BOARD}). Nothing was filed.\n"
+            "  → To file the issue, leave --board out.\n"
+            f"  → To have it on board {board}, file it, then {_card_added_after(board)}."
+        )
+    configured = _configured_board_number(config)
+    if configured == board:
+        return None
+    holds_state = board_status.role(config, substrate_map) == "source"
+    holds_state_reason = (
+        "the substrate map binds the state to the board, so every command reads an "
+        "open issue's position from its card on the configured board, and an issue "
+        f"filed onto board {board} would have a position no command reads "
+        "([project-management:DEC-070-filing-another-board]). Nothing was filed."
+    )
+    if configured is None:
+        reason = (
+            holds_state_reason
+            if holds_state
+            else (
+                "with no number for the configured board, every board a filing names "
+                f"is another ({_ONLY_CONFIGURED_BOARD}). Nothing was filed."
+            )
+        )
+        return (
+            f"error: --board {board} is refused: {reason}\n"
+            "  project/config.yaml declares a board (`has_projects_v2_board: true`) but "
+            f"{_no_board_number(config)}, so the filing has no board "
+            "to file onto. That is the fault to mend: set the number there; `pkit pm "
+            "pre-check` checks it."
+        )
+    if holds_state:
+        return (
+            f"error: --board {board} names a board other than the configured one, "
+            f"board {configured}, and is refused: {holds_state_reason}\n"
+            f"  → To file the issue onto board {configured}, leave --board out.\n"
+            f"  → To have it on board {board} too, file it, then {_card_added_after(board)}. "
+            "That card carries no position."
+        )
+    return (
+        f"error: --board {board} names a board other than the configured one, "
+        f"board {configured}, and is refused: every issue belongs on the configured "
+        "board, which every command reads and writes, so an issue filed onto board "
+        f"{board} would have no card where every command looks for one "
+        f"({_ONLY_CONFIGURED_BOARD}). Nothing was filed.\n"
+        f"  → To file the issue onto board {configured}, leave --board out.\n"
+        f"  → To have it on board {board} too, file it, then {_card_added_after(board)}. "
+        "That card is the project's own: no command reads or writes it."
+    )
+
+
+def _card_added_after(board: int) -> str:
+    """The way out a refusal names for an issue wanted on ``board``: a card added
+    there after filing, by the host's own means."""
+    return (
+        f"add a card there by GitHub's own means: `gh project item-add {board} "
+        "--owner <owner> --url <the issue's url>`"
+    )
+
+
+def _configured_board_number(config: dict[str, Any]) -> int | None:
+    """The configured board's number, read as a number, so `7` and `'7'` are one
+    board; None where the configuration gives none, or a value that is no board's
+    number, such as `0` or `""`, since a board's number is 1 or more."""
+    number = board_fields.board_number(config)
+    if number is None:
+        return None
+    try:
+        value = int(number)
+    except ValueError:
+        return None
+    return value if value >= 1 else None
+
+
+def _no_board_number(config: dict[str, Any]) -> str:
+    """What project/config.yaml gives for the number of the board it declares,
+    where that is no board's number, as the refusals say it."""
+    value = config.get("projects_v2_board_id")
+    if value is None:
+        return "gives no number for it (`projects_v2_board_id`)"
+    return (
+        f"gives it `projects_v2_board_id: {json.dumps(value, default=str)}`, which is "
+        "no board's number"
+    )
+
+
+def _board_number_refusal(config: dict[str, Any], *, board_configured: bool) -> str | None:
+    """Why a filing is refused where the configuration declares a board and gives
+    no number of 1 or more for the board, read as a number, or None where it gives one,
+    or declares no board. Every issue belongs on the configured board from its
+    filing ([project-management:DEC-019-mandatory-issue-state]), so a filing with
+    no board to add the issue to files nothing. No I/O."""
+    if not board_configured or _configured_board_number(config) is not None:
+        return None
+    return (
+        "error: project/config.yaml declares a board (`has_projects_v2_board: true`) but "
+        f"{_no_board_number(config)}, so the filing has no board to add the issue to, and "
+        "every issue belongs on the configured board from its filing "
+        "([project-management:DEC-019-mandatory-issue-state]). Nothing was filed.\n"
+        "  → Set `projects_v2_board_id: <N>` in project/config.yaml, where <N> is the "
+        "board's number from `gh project list`."
+    )
 
 
 def _link_from_report(report_n: int, new_issue_number: int | None) -> int:
@@ -996,6 +1690,14 @@ def _warn_use_case_citations(body: str, structural_type: str, body_format: dict)
         print(f"[{severity}] {label}: {detail}", file=sys.stderr)
 
 
+def _warn_decision_ids(body: str, body_format: dict, records: decision_ids.Reader) -> None:
+    """Report on stderr the decision ids *body* cites that no record holds, or that
+    they could not be checked (DEC-010), at the severity the body-format schema
+    gives the rule. Filing is not blocked: the rule is a report."""
+    for severity, label, detail in decision_ids.findings(body, body_format, records):
+        print(f"[{severity}] {label}: {detail}", file=sys.stderr)
+
+
 def _build_labels(
     *,
     kind: str,
@@ -1032,8 +1734,9 @@ def _build_labels(
     **Carriage is resolved first, per axis, for every axis.** Which substrate
     carries an axis is asked of :func:`axis_carriage.carriage`
     ([project-management:DEC-051-axis-carriage-activation] decision point 4): a
-    map binding governs the axis it names, and the board flag governs only where
-    the map is silent. ``priority`` and ``workstream`` used to be appended to the
+    map binding governs the axis it names, and the board flag carries no axis
+    ([project-management:DEC-062-axes-chosen-in-the-map] point 1). ``priority``
+    and ``workstream`` used to be appended to the
     resolution list only ``if not has_board`` — a board-versus-label decision taken
     BEFORE the seam was consulted, so under a configured board a label-bound
     priority never reached the seam and no label was written for an axis whose map
@@ -1367,25 +2070,6 @@ def _parent_ref_form_matchers(parent_ref_form: str) -> list[re.Pattern[str]]:
     return body_parent_ref.form_matchers(parent_ref_form)
 
 
-def _adopter_workstreams(config: dict) -> set[str]:
-    """Extract the adopter's declared workstream slugs.
-
-    Supports both the v0.2.0 shape (`workstreams:` as a bare list in
-    config.yaml) and the v0.5.0 shape (mapping form per DEC-018) as a
-    forward-compatible read.
-    """
-    ws = config.get("workstreams")
-    if isinstance(ws, list):
-        out: set[str] = set()
-        for entry in ws:
-            if isinstance(entry, str):
-                out.add(entry)
-        return out
-    if isinstance(ws, dict):
-        return set(ws.keys())
-    return set()
-
-
 def _parent_ref_line(
     type_entry: dict,
     parent_num: int | None,
@@ -1514,38 +2198,150 @@ def _gh_create_issue(
 def _owner_from_issue_url(issue_url: str) -> str | None:
     """Extract the `<owner>` segment from a github issue URL, or ``None``.
 
-    Both the board membership write (inside ``_gh_add_to_board``) and the
-    project-node-id resolution (``main`` → ``_resolve_project_node_id``) scope to
-    the issue's owner. They parse it independently at each site from the same
-    source URL, so the two agree by construction (pure regex over one input).
+    The board membership write (``_gh_add_to_board``) falls back to it where the
+    filing's read of the board named no owner.
     """
     m = re.match(r"https?://[^/]+/([^/]+)/", issue_url)
     return m.group(1) if m else None
 
 
-def _gh_add_to_board(board_id: int, issue_url: str, config: dict) -> str | None:
-    """Add an issue to a Projects v2 board via gh project item-add.
+@dataclass(frozen=True)
+class BoardFirst:
+    """What a filing read of the board before it filed ([pkit:ADR-096] point 4,
+    "Before it"): the board it adds to, ``config`` naming it, under ``owner``;
+    what its Status is to the project (``role``); the state its first Status
+    writes and the Status field read for it, carried to that write; and the
+    board's node, which the hooks are given. ``refusal`` is why the filing is
+    refused before anything is written, with its exit ``code``."""
 
-    The owner is derived from the issue URL (github.com/<owner>/<repo>/...).
+    config: dict[str, Any]
+    owner: str | None
+    role: board_status.Role | None
+    state: str | None = None
+    status: board_status.FieldRead | None = None
+    project_id: str | None = None
+    refusal: str | None = None
+    code: int = 0
 
-    Returns the created board *item* node id on success (so the
-    `after_create_issue` `set-board-field` hook can target the new item per
-    DEC-037 §3 — the non-label field default), or ``None`` on any failure.
-    The item id is captured here, at the one moment it is freshly known,
-    rather than re-resolved with a board-wide GraphQL scan (the way the
-    one-time back-fill must, since it has no fresh item to read).
+    @property
+    def board(self) -> str:
+        return board_status.board_name(self.config)
 
-    `gh project item-add --format json` returns the created item as
-    ``{"id": "<item-node-id>", ...}``; we read `.id` off that.
+
+def _first_state(
+    role: board_status.Role,
+    milestone_title: str | None,
+    labels: list[str],
+    substrate_map: axis_labels.SubstrateMap | None,
+) -> str:
+    """The state the new card's first Status writes (DEC-006).
+
+    Where the board's Status is a projection, the state is read as
+    `_lib/lifecycle_inference` reads an open issue's: Todo, or Backlog with a
+    milestone. Where the map binds the state to the board, the Status is its
+    source (DEC-062 point 5), and the issue is filed into Backlog with a
+    milestone, Todo otherwise, as the lifecycle reads a new issue's state with no
+    label: the write puts it there."""
+    milestone = {"title": milestone_title} if milestone_title else None
+    if role == "source":
+        return infer.filing_state(milestone)
+    return infer.infer_current_state(
+        state="open", milestone=milestone, labels=labels, substrate_map=substrate_map
+    )
+
+
+def _read_board_first(
+    board_config: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+    workflow: dict,
+    *,
+    milestone_title: str | None,
+    labels: list[str],
+) -> BoardFirst:
+    """Read the board the filing adds the issue to, before anything is written
+    ([pkit:ADR-096] point 4, "Before it").
+
+    The board's own read, through the board read seam, under the board's owner
+    (`board_fields.board_owner`), with its Status field where the project writes
+    one. Refuses, with the broken tool's code (3), where the board did not
+    answer. Where the map binds the state to the board, refuses (1) where the
+    board answered with no single-select Status field, or no option for the
+    state the issue is filed into, since its first Status is a write the filing
+    requires. Where the Status only mirrors the state, those go on."""
+    role = board_status.role(board_config, substrate_map)
+    owner = board_fields.board_owner(board_config)
+    board = board_status.board_name(board_config)
+
+    def unanswered(said: str | None) -> BoardFirst:
+        refusal = (
+            f"{board}, which the issue would be added to, did not answer: "
+            f"{said or 'no words given'}. An issue belongs on the board from its filing "
+            "(DEC-019), so it is not filed until the board answers."
+        )
+        return BoardFirst(board_config, owner, role, refusal=refusal, code=3)
+
+    if role is None:
+        fields = board_fields.read_fields(board_config, owner=owner)
+        if not fields.ok or not fields.project_id:
+            return unanswered(fields.error)
+        return BoardFirst(board_config, owner, role, project_id=fields.project_id)
+    read = board_status.read_status_field(board_config, repository_owner=owner)
+    if not read.answered:
+        return unanswered(read.error)
+    state = _first_state(role, milestone_title, labels, substrate_map)
+    if role == "source":
+        lacks = read.error if read.field is None else _lacks_option(read.field, workflow, state)
+        if lacks is not None:
+            refusal = (
+                f"the board carries the state, and {board} answered, but {lacks}, so the "
+                f"issue's first Status, {state!r}, could not be written (DEC-062 point 5). "
+                "Add it on the board, then file the issue."
+            )
+            return BoardFirst(board_config, owner, role, refusal=refusal, code=1)
+    return BoardFirst(
+        board_config, owner, role, state=state, status=read, project_id=read.project_id
+    )
+
+
+def _lacks_option(field: board_status.StatusField, workflow: dict, state: str) -> str | None:
+    """What the Status field lacks for ``state``: its option, or None where it
+    offers one."""
+    name = board_status.option_name(workflow, state)
+    if name is None:
+        return f"the state {state!r} has no Status option"
+    if board_fields.option_id(field.field, name) is None:
+        return f"its Status field has no {name!r} option"
+    return None
+
+
+def _gh_add_to_board(
+    board_id: int, issue_url: str, config: dict, *, owner: str | None = None
+) -> tuple[str | None, str]:
+    """Add an issue to a Projects v2 board via gh project item-add: the card's
+    id, or None and why the add is not made.
+
+    The board is found under ``owner``, the one the filing read it under, else
+    the owner the issue URL names (github.com/<owner>/<repo>/...); `gh.default_owner`
+    wins over either, as the `gh project` constructor splices it.
+
+    The card's id is returned so the `after_create_issue` `set-board-field`
+    hook can target the new item per DEC-037 §3 — the non-label field default.
+    The item id is captured here, at the one moment it is freshly known, rather
+    than re-resolved with a board-wide read (the way the one-time back-fill
+    must, since it has no fresh item to read).
+
+    The add counts as made only where the board answers with the issue's card
+    (`board_answer.added_card`, [pkit:ADR-096] point 3), whatever the tool's
+    exit status.
     """
-    owner = _owner_from_issue_url(issue_url)
+    owner = owner or _owner_from_issue_url(issue_url)
     if owner is None:
-        return None
+        return None, f"no owner was found for the board, from {issue_url} or the configuration"
     # Route through the `gh project` sole-constructor (#453): it threads the
     # configured `GH_HOST` (a raw `subprocess.run` lands on github.com and fails
     # `unknown owner type` on a GHES/org board, skipping the DEC-024 board-field
     # hook) and splices `--owner` — preferring `gh.default_owner`, else the
-    # URL-derived `owner` passed here.
+    # `owner` passed here.
     cmd = [
         "gh",
         "project",
@@ -1559,60 +2355,67 @@ def _gh_add_to_board(board_id: int, issue_url: str, config: dict) -> str | None:
     try:
         proc = gh_project_run(cmd, config, fallback_owner=owner, check=False)
     except FileNotFoundError:
-        return None
+        return None, "`gh` is not on PATH"
     if proc.returncode != 0:
-        return None
-    try:
-        payload = json.loads(proc.stdout)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    item_id = payload.get("id") if isinstance(payload, dict) else None
-    return item_id if isinstance(item_id, str) and item_id else None
+        return None, " ".join((proc.stderr or "no stderr").split())
+    return board_answer.added_card(proc.stdout, issue_url)
 
 
-def _resolve_project_node_id(board_id: int, owner: str | None, config: dict) -> str | None:
-    """Resolve the Projects-v2 *project* node id from the board NUMBER.
+def _add_not_made(
+    board_first: BoardFirst,
+    why: str,
+    *,
+    number: int | None,
+    workflow: dict,
+) -> str:
+    """What a filing says of a card it could not add to the configured board, the
+    board's words ``why`` among it: the sync, run for the issue, and, where the
+    board holds the state, the Status the filing would have written, the state it
+    filed the issue into, for the person to set on the card
+    ([project-management:DEC-072-sync-gives-missing-cards] point 4). Where the
+    host's answer gave no issue number to run the sync for, it names the sync run
+    for the whole board, which adds this card with every other one missing, and
+    keeps the sync's rules that the host's own add would not: its switch, the
+    Status it writes where the board's Status is the projection, and its
+    read-back."""
+    said = f"its card was not added to {board_first.board}: {why}"
+    if number is None:
+        said += ". The host's answer to the filing gave no number for the issue"
+    holds = board_first.role == "source"
+    said += f". {missing_card.remedy(number, board_holds_state=holds)}"
+    if holds and board_first.state is not None:
+        name = board_status.option_name(workflow, board_first.state) or board_first.state
+        said += f": set it to {name!r}, the state the issue was filed into"
+    return said
 
-    The `set-board-field` hook's field-value write needs the project's GraphQL
-    node id, but the adopter only declares the board *number*
-    (`projects_v2_board_id`). This resolves number → node id via `gh project
-    view --format json` (`.id`), the same read `back-fill.py`'s
-    `_resolve_project_node_id` and `pre-check` use — kept here as the per-create
-    half of that one resolution shape. A READ only; returns ``None`` when the
-    board does not resolve (the hook then skips with "no board configured"
-    rather than guessing).
 
-    Cache-first (#310): the board → node-id mapping is invariant, so the resolved
-    id is cached in adopter config as `projects_v2_node_id` at adoption time
-    (bootstrap / adopt-existing). When that cache is present this returns it and
-    SKIPS the per-create `gh project view` round-trip — the whole point of #310.
-    Only on a cache MISS does it live-resolve. Either path yields the SAME node id;
-    the cache just removes a synchronous read from the hot create path. (This
-    read-through does not write the cache back — population is the adoption
-    ceremonies' job, so a cache miss stays a live read without a create-time write.)
-    """
-    cached = config.get("projects_v2_node_id") if isinstance(config, dict) else None
-    if isinstance(cached, str) and cached:
-        return cached
+def _set_first_status(
+    number: int, item_id: str, board_first: BoardFirst, workflow: dict
+) -> str | None:
+    """Set the new card's Status to the state the issue was filed in (DEC-006),
+    from the Status field the filing read before it filed, with no read of its
+    own ([pkit:ADR-096] point 4, "Before it").
 
-    # Route through the `gh project` sole-constructor (#453): a raw
-    # `subprocess.run` here would land on github.com and fail to resolve an
-    # org-owned board's node id on a GHES host. The constructor threads
-    # `GH_HOST` and splices `--owner` (prefer `gh.default_owner`, else the
-    # caller's URL-derived `owner`).
-    view_args = ["gh", "project", "view", str(board_id), "--format", "json"]
-    try:
-        proc = gh_project_run(view_args, config, fallback_owner=owner, check=False)
-    except FileNotFoundError:
+    Where the board's Status is a projection this project keeps, a write that
+    fails is one line, and the issue stays filed: None. Where the map binds the
+    state to the board, the Status is its source, a write the filing requires:
+    a write that fails is returned, said, for the filing to exit with its code
+    for a later step failed. Where a present map leaves the state out, nothing
+    is written."""
+    if board_first.role is None or board_first.state is None:
         return None
-    if proc.returncode != 0:
+    status = board_status.StatusBoard(
+        board_first.config, workflow, repository_owner=board_first.owner, field=board_first.status
+    )
+    written = status.write(number, board_first.state, item_id=item_id)
+    if board_first.role == "projection" or written.ok:
+        board_status.report(written, stands="the issue is filed")
         return None
-    try:
-        payload = json.loads(proc.stdout)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    node_id = payload.get("id") if isinstance(payload, dict) else None
-    return node_id if isinstance(node_id, str) and node_id else None
+    return (
+        f"its first Status was not set to {written.name!r}: {written.failure}; the board "
+        "carries the state, so its position cannot be read until its card has a Status: "
+        "set it on the board (DEC-051 point 6)"
+    )
 
 
 if __name__ == "__main__":

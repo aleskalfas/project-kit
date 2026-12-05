@@ -27,6 +27,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -64,8 +65,12 @@ def rc():
 # collect_contributions is stubbed, so the actual path is never read.
 CAP_ROOT = Path("/tmp/x/.pkit/capabilities/project-management")
 
-# A commit timestamp every verdict comment post-dates (freshness anchor).
+# When the PR's head arrived on the host: every verdict comment post-dates it
+# (the anchor of a verdict naming no head, #2930). The head commit's own date
+# is the same instant, so a test that moves one shows which is read.
 _COMMIT_TS = "2026-06-01T00:00:00Z"
+# The PR's head, unless a test's view names another.
+_VIEW_HEAD = "f" * 40
 _FRESH_TS = "2026-06-02T00:00:00Z"
 # A second fresh timestamp strictly after _FRESH_TS (for latest-by-timestamp).
 _LATER_TS = "2026-06-03T00:00:00Z"
@@ -120,6 +125,7 @@ def _wire(
     commits=None,
     changed_files=("README.md",),
     pr_view=None,
+    arrived: str | None = _COMMIT_TS,
 ):
     """Stub collect_contributions + the gh layer for one gate check.
 
@@ -133,8 +139,9 @@ def _wire(
         malformed JSON.
       * `issue_fetch_none` — a set of issue numbers whose `gh_get_issue`
         returns None (label fetch failed).
-      * `commits` — override the commits payload (e.g. `[]` to remove the
-        freshness anchor).
+      * `commits` — override the commits payload.
+      * `arrived` — when GitHub's activity on the head branch says the head
+        arrived; None makes that read fail.
 
     `changed_files` is the PR's diff (the paginated files API, one file per
     page entry), read only when a floor-carrying contribution is installed.
@@ -143,6 +150,15 @@ def _wire(
     """
     closing_issue_labels = closing_issue_labels or {}
     commits = [{"committedDate": _COMMIT_TS}] if commits is None else commits
+    view = {
+        "author": {"login": pr_author},
+        "comments": comments,
+        "commits": commits,
+        "headRefOid": _VIEW_HEAD,
+        "headRefName": "feat/99-x",
+        "headRepository": {"nameWithOwner": "owner/repo"},
+        **(pr_view or {}),
+    }
 
     monkeypatch.setattr(dw, "collect_contributions", lambda repo_root: collection)
 
@@ -177,18 +193,20 @@ def _wire(
                 stdout=_files_api_pages(list(changed_files)),
                 stderr="",
             )
-        # gh pr view --json author,comments,commits,headRefOid,baseRefOid
+        if args[:2] == ["gh", "api"] and "/activity" in joined:
+            if arrived is None:
+                return subprocess.CompletedProcess(
+                    args=args, returncode=1, stdout="", stderr="HTTP 403: Forbidden"
+                )
+            moved = [{"after": view["headRefOid"], "timestamp": arrived}]
+            return subprocess.CompletedProcess(
+                args=args, returncode=0, stdout=json.dumps(moved), stderr=""
+            )
+        # gh pr view --json author,comments,commits,headRefOid,baseRefOid,...
         return subprocess.CompletedProcess(
             args=args,
             returncode=0,
-            stdout=json.dumps(
-                {
-                    "author": {"login": pr_author},
-                    "comments": comments,
-                    "commits": commits,
-                    **(pr_view or {}),
-                }
-            ),
+            stdout=json.dumps(view),
             stderr="",
         )
 
@@ -618,39 +636,269 @@ def test_pr_closes_nothing_still_baseline_only(dw, rc, monkeypatch) -> None:
     assert "design-reviewer" not in result.passed_via
 
 
-# ---- FAIL-CLOSED: freshness anchor unestablishable (#145 finding 3) ------
+# ---- FAIL-CLOSED: the head, and when it arrived (#145 finding 3, #2930) -------
 
 
-def test_fail_closed_no_commit_timestamp_refuses(dw, rc, monkeypatch) -> None:
-    """No commits returned → no freshness anchor → REFUSE.
+def test_fail_closed_unknown_head_refuses(dw, rc, monkeypatch) -> None:
+    """No head named and no commits returned → the head is unknown → REFUSE.
 
-    Previously the freshness guard was skipped when latest_commit_ts was
-    empty, accepting every (possibly-stale) verdict. An unestablishable
-    freshness anchor must fail closed (DEC-032 D5)."""
+    Every verdict is judged against the PR's head, so an unknown head must
+    fail closed (DEC-032 D5), never skip the freshness check."""
     _wire(
         dw,
         monkeypatch,
         collection=rc.ContributionCollection(rules=()),
         comments=[_local_verdict_comment("reviewer", "APPROVED")],
         commits=[],
+        pr_view={"headRefOid": ""},
     )
     result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
     assert result.passed is False
-    assert "freshness anchor is unknown" in result.refusal_message
+    assert "the PR's head is unknown" in result.refusal_message
 
 
-def test_fail_closed_commit_missing_timestamp_fields_refuses(dw, rc, monkeypatch) -> None:
-    """A commit with neither committedDate nor authoredDate → REFUSE."""
+def test_a_commit_with_no_date_is_judged_by_its_arrival(dw, rc, monkeypatch) -> None:
+    """The head commit's own dates are not read: one that carries none is
+    judged by when it arrived, like any other."""
     _wire(
         dw,
         monkeypatch,
         collection=rc.ContributionCollection(rules=()),
         comments=[_local_verdict_comment("reviewer", "APPROVED")],
-        commits=[{"oid": "abc123"}],
+        commits=[{"oid": _VIEW_HEAD}],
+    )
+    result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
+    assert result.passed is True, result.refusal_message
+
+
+def test_a_commit_dated_before_the_verdict_and_pushed_after_it_refuses(dw, rc, monkeypatch) -> None:
+    """The head commit is dated before the verdict, and GitHub records it
+    arriving after: the verdict never saw it, whatever the commit's dates say."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[_local_verdict_comment("reviewer", "APPROVED", ts=_FRESH_TS)],
+        commits=[{"oid": _VIEW_HEAD, "committedDate": _COMMIT_TS, "authoredDate": _COMMIT_TS}],
+        arrived=_LATER_TS,
     )
     result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
     assert result.passed is False
-    assert "freshness anchor is unknown" in result.refusal_message
+    assert (
+        f"no reviewed head recorded; posted before the head fffffff arrived at {_LATER_TS}"
+        in result.refusal_message
+    )
+
+
+def test_an_arrival_that_cannot_be_read_refuses_saying_why(dw, rc, monkeypatch) -> None:
+    """GitHub's activity on the head branch cannot be read: a verdict naming
+    no head is stale, and the refusal says why (fail closed)."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[_local_verdict_comment("reviewer", "APPROVED")],
+        arrived=None,
+    )
+    result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
+    assert result.passed is False
+    assert (
+        "no reviewed head recorded; when the head fffffff arrived cannot be read: "
+        "gh api repos/owner/repo/activity failed: HTTP 403: Forbidden"
+    ) in result.refusal_message
+
+
+_UNREAD_AUTHORS = [
+    {"author": {"login": ""}},
+    {"author": None},
+    {"author": {}},
+    # How `gh` writes an author GitHub returns as null.
+    {"author": {"is_bot": True, "login": "app/"}},
+]
+_UNREAD_IDS = ["empty-login", "null-author", "no-login", "gh-null-author"]
+
+
+@pytest.mark.parametrize("pr_view", _UNREAD_AUTHORS, ids=_UNREAD_IDS)
+def test_fail_closed_unread_author_refuses_a_remote_only_reviewer(
+    dw, rc, monkeypatch, pr_view
+) -> None:
+    """With the PR's author unread, no remote reviewer is known to be someone
+    else: a fresh remote APPROVED counts for nothing, so a reviewer registered
+    only on the remote path cannot be satisfied, and the refusal names the
+    author as why — never a remote reviewer counted as independent (#1485)."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[
+            _local_verdict_comment("reviewer", "APPROVED"),
+            _remote_verdict_comment("APPROVED", author="review-bot"),
+        ],
+        pr_view=pr_view,
+    )
+    config = _config(local=("reviewer",), remote=("review-bot",))
+    result = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    assert result.passed is False
+    assert result.refusal_message.splitlines()[:3] == [
+        "[refused] agent-mode approval gate cannot be resolved for PR #99 — the PR's author "
+        "could not be read.",
+        "            → `gh pr view` named no author: no login, a blank one, or `app/` alone.",
+        "            → remote reviewers the gate would have to judge: remote agent (@review-bot)",
+    ]
+    assert "counts no remote verdict" in result.refusal_message
+    assert "A local verdict counts as before." in result.refusal_message
+
+
+@pytest.mark.parametrize("pr_view", _UNREAD_AUTHORS, ids=_UNREAD_IDS)
+def test_unread_author_counts_a_local_verdict_as_before(dw, rc, monkeypatch, pr_view) -> None:
+    """DEC-028 step 3 checks a local verdict with no author exclusion — the
+    developer attests they ran the agent — so with every required reviewer
+    local, an unread author changes nothing: fresh APPROVED verdicts pass the
+    gate exactly as they do with the author read (#1485)."""
+    collection = rc.ContributionCollection(rules=())
+    comments = [
+        _local_verdict_comment("reviewer", "APPROVED", author="author"),
+        _local_verdict_comment("second", "APPROVED", author="author"),
+    ]
+    config = _config(local=("reviewer", "second"))
+    _wire(dw, monkeypatch, collection=collection, comments=comments)
+    read = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    _wire(dw, monkeypatch, collection=collection, comments=comments, pr_view=pr_view)
+    unread = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    assert read.passed is True, read.refusal_message
+    assert unread.passed is True, unread.refusal_message
+    assert unread.passed_via == read.passed_via
+
+
+def test_unread_author_refuses_local_reviewers_as_before(dw, rc, monkeypatch) -> None:
+    """With every required reviewer local, the refusal is the one a readable
+    author gets, word for word: the unread author is no reason in it."""
+    collection = rc.ContributionCollection(rules=())
+    comments = [_local_verdict_comment("reviewer", "CHANGES_REQUESTED", author="author")]
+    _wire(dw, monkeypatch, collection=collection, comments=comments)
+    read = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
+    _wire(dw, monkeypatch, collection=collection, comments=comments, pr_view={"author": None})
+    unread = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
+    assert read.passed is False
+    assert unread.refusal_message == read.refusal_message
+    assert "author could not be read" not in unread.refusal_message
+
+
+def test_unread_author_lets_an_override_satisfy_a_local_reviewer(dw, rc, monkeypatch) -> None:
+    """With every required reviewer local, a per-reviewer override satisfies
+    its slot as it does with the author read."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[],
+        pr_view={"author": None},
+    )
+    result = dw._check_agent_gate(
+        99, {}, _config(), "resolved", CAP_ROOT, override_reviewers=("reviewer",)
+    )
+    assert result.passed is True, result.refusal_message
+    assert [audit.reviewer for audit in result.override_audits] == ["reviewer"]
+
+
+def test_unread_author_refusal_is_not_passed_by_overriding_the_remote_reviewer(
+    dw, rc, monkeypatch
+) -> None:
+    """A per-reviewer override waives a slot, not the read: its audit could not
+    record the remote verdict it waives, so the gate still refuses, and only
+    the whole-gate `--bypass` gets past it (#1485)."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[_local_verdict_comment("reviewer", "APPROVED")],
+        pr_view={"author": None, "headRefOid": "a" * 40},
+    )
+    config = _config(local=("reviewer",), remote=("review-bot",))
+    result = dw._check_agent_gate(
+        99, {}, config, "resolved", CAP_ROOT, override_reviewers=("review-bot",)
+    )
+    assert result.passed is False
+    assert "the PR's author could not be read" in result.refusal_message
+    assert "a per-reviewer override does not get past this refusal" in result.refusal_message
+    # The refusal names the head it read, so a run pinned to another head
+    # reports the move rather than this refusal.
+    assert result.head_oid == "a" * 40
+
+
+def test_unread_author_counts_only_the_local_verdict_of_a_reviewer_on_both_paths(
+    dw, rc, monkeypatch
+) -> None:
+    """A reviewer registered on both paths can still be satisfied by its local
+    verdict, so the gate decides as it does with the author read — but its
+    remote approval does not count, and the refusal says why (#1485)."""
+    collection = rc.ContributionCollection(rules=())
+    comments = [_remote_verdict_comment("APPROVED", author="reviewer")]
+    config = _config(local=("reviewer",), remote=("reviewer",))
+    _wire(dw, monkeypatch, collection=collection, comments=comments)
+    assert dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT).passed is True
+    _wire(dw, monkeypatch, collection=collection, comments=comments, pr_view={"author": None})
+    result = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    assert result.passed is False
+    lines = [line.strip() for line in result.refusal_message.splitlines()]
+    assert lines[0].startswith("[refused] agent-mode approval required")
+    assert "local agent (reviewer): none" in lines
+    assert (
+        "→ the PR's author could not be read, so no remote verdict counts (DEC-028 step 3) "
+        "for: remote agent (@reviewer)"
+    ) in lines
+
+    _wire(
+        dw,
+        monkeypatch,
+        collection=collection,
+        comments=[*comments, _local_verdict_comment("reviewer", "APPROVED")],
+        pr_view={"author": None},
+    )
+    assert dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT).passed is True
+
+
+def test_unread_author_refuses_an_override_of_a_reviewer_on_both_paths(dw, rc, monkeypatch) -> None:
+    """An override of a reviewer on both paths would waive its remote verdict
+    too, which the audit could not record with the author unread: the gate
+    refuses, as it does for a remote-only reviewer, while the same override
+    passes with the author read (#1485)."""
+    collection = rc.ContributionCollection(rules=())
+    comments = [_remote_verdict_comment("CHANGES_REQUESTED", author="reviewer")]
+    config = _config(local=("reviewer",), remote=("reviewer",))
+    override = ("reviewer",)
+    _wire(dw, monkeypatch, collection=collection, comments=comments)
+    read = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT, override_reviewers=override)
+    assert read.passed is True, read.refusal_message
+    _wire(dw, monkeypatch, collection=collection, comments=comments, pr_view={"author": None})
+    unread = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT, override_reviewers=override)
+    assert unread.passed is False
+    assert (
+        "            → remote reviewers the gate would have to judge: remote agent (@reviewer)"
+        in unread.refusal_message.splitlines()
+    )
+
+
+def test_a_readable_author_excludes_only_its_own_verdict(dw, rc, monkeypatch) -> None:
+    """A readable author keeps today's gate: its own verdict is excluded, and
+    every other reviewer's still counts."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[
+            _remote_verdict_comment("APPROVED", author="review-bot"),
+            _remote_verdict_comment("APPROVED", author="author"),
+        ],
+        pr_author="author",
+    )
+    config = _config(local=(), remote=("review-bot", "author"))
+    result = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    assert result.passed is False
+    lines = [line.strip() for line in result.refusal_message.splitlines()]
+    assert "remote agent (@review-bot): APPROVED" in lines
+    assert "remote agent (@author): none" in lines
+    assert "author could not be read" not in result.refusal_message
 
 
 # ---- latest-per-agent BY TIMESTAMP, not list order (#145 finding 4) ------
@@ -1054,7 +1302,8 @@ def test_malformed_not_code_refuses(dw, rc, monkeypatch) -> None:
 _REVIEWED = "a" * 40
 _HEAD = "b" * 40
 _BASE = "c" * 40
-# Posted before the latest commit: under the commit-time rule it would be stale.
+# Posted before the head arrived: judged by that arrival, as a verdict naming
+# no head is, it would be stale.
 _BEFORE_THE_COMMIT = "2026-05-01T00:00:00Z"
 
 
@@ -1183,7 +1432,8 @@ def test_any_change_stales_a_floor_reviewers_rejection(dw, rc, monkeypatch) -> N
 
 def test_a_fresh_rejection_names_the_forced_re_review(dw, rc, monkeypatch) -> None:
     """review-pr skips a reviewer whose CHANGES_REQUESTED is fresh, so the
-    refusal names the way to have it re-review the PR as it stands."""
+    refusal names the way to have it re-review the PR as it stands: review-pr
+    with the issue's number, the number that command takes (DEC-028, #1935)."""
     _wire(
         dw,
         monkeypatch,
@@ -1192,14 +1442,47 @@ def test_a_fresh_rejection_names_the_forced_re_review(dw, rc, monkeypatch) -> No
         pr_view={"headRefOid": _REVIEWED, "baseRefOid": _BASE},
     )
     _author_changed(dw, monkeypatch)
-    result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
+    result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT, issue_number=1712)
     assert result.passed is False
     assert "local agent (reviewer): CHANGES_REQUESTED" in result.refusal_message
     assert (
         "It skips a fresh CHANGES_REQUESTED (local agent (reviewer)): push the fix "
         "it asks for, or have it re-review the PR as it stands with "
-        "`review-pr 99 --force`."
+        "`review-pr 1712 --force`."
     ) in result.refusal_message
+
+
+def test_the_refusal_names_review_pr_with_the_issue_not_the_pr(dw, rc, monkeypatch) -> None:
+    """review-pr reads its argument as an issue's number, so the refusal names
+    it with the issue's number. The pull request's number would find no branch,
+    or another issue's (#1935)."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[_pinned_verdict_comment("reviewer", "CHANGES_REQUESTED")],
+        pr_view={"headRefOid": _REVIEWED, "baseRefOid": _BASE},
+    )
+    _author_changed(dw, monkeypatch)
+    result = dw._check_agent_gate(1801, {}, _config(), "resolved", CAP_ROOT, issue_number=1712)
+    assert result.passed is False
+    assert "b) Run `review-pr 1712` to re-invoke the local agent(s)." in result.refusal_message
+    assert "`review-pr 1712 --force`" in result.refusal_message
+    assert "review-pr 1801" not in result.refusal_message
+
+
+def test_the_refusal_without_an_issue_names_the_placeholder(dw) -> None:
+    """With no issue's number to give, the refusal names review-pr's argument as
+    `<N>` rather than another number."""
+    slot = dw._Slot(
+        reviewer="reviewer",
+        label="local agent (reviewer)",
+        approved=False,
+        overridden=False,
+        verdict=None,
+    )
+    message = dw._agent_gate_refusal(mode_source="resolved", slots=[slot])
+    assert "b) Run `review-pr <N>` to re-invoke the local agent(s)." in message
 
 
 def test_a_verdict_over_a_base_the_pr_left_is_stale(dw, rc, monkeypatch) -> None:
@@ -1263,13 +1546,14 @@ def test_changes_that_cannot_be_read_stale_the_verdict(dw, rc, monkeypatch) -> N
     assert "rebased or force-pushed" in result.refusal_message
 
 
-def test_a_verdict_naming_no_head_is_judged_by_the_commit_time(
+def test_a_verdict_naming_no_head_is_judged_by_the_head_s_arrival(
     dw,
     rc,
     monkeypatch,
 ) -> None:
     """The fallback: a verdict without a reviewed head is fresh after the
-    latest commit and stale before it, its staleness named in the refusal."""
+    head arrived on the host and stale before it, its staleness named in the
+    refusal."""
     _wire(
         dw,
         monkeypatch,
@@ -1281,5 +1565,185 @@ def test_a_verdict_naming_no_head_is_judged_by_the_commit_time(
     result = dw._check_agent_gate(99, {}, _config(), "resolved", CAP_ROOT)
     assert result.passed is False
     assert (
-        "(stale APPROVED — no reviewed head recorded; posted before the latest commit)"
+        "(stale APPROVED — no reviewed head recorded; posted before the head bbbbbbb "
+        f"arrived at {_COMMIT_TS})"
     ) in result.refusal_message
+
+
+def test_unreadable_ruled_artefacts_refuse_with_the_reason(dw) -> None:
+    """The gate refuses, naming the cause, when the ruled artefacts a PR alters
+    cannot be read (#1386, DEC-032 D1)."""
+    import sys
+
+    lib = sys.modules[dw.Resolution.__module__]
+    resolution = dw.Resolution(
+        error=lib.RequiredReviewersError(
+            kind=dw.ERROR_RULED_ARTEFACTS,
+            message="the backbone's `pkit` has no `pkit rule-sets altered` command",
+        )
+    )
+    result = dw._resolution_refusal(resolution)
+    assert result.passed is False
+    assert (
+        "which ruled artefacts the PR alters or brings under a rule cannot be read"
+        in result.refusal_message
+    )
+    assert "has no `pkit rule-sets altered` command" in result.refusal_message
+    assert 'done-work --bypass "<reason>"' in result.refusal_message
+
+
+# ---- the required set is worked out before the gate refuses (#1979) -------
+
+
+def test_a_contributed_reviewer_alone_satisfies_the_gate(dw, rc, monkeypatch) -> None:
+    """With no remote or local reviewer registered, the gate still works out
+    the required set, and merges on the approval of the reviewer a capability
+    contributes (DEC-032 D3)."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=_design_collection(rc),
+        comments=[_local_verdict_comment("design-reviewer", "APPROVED")],
+        closing_issue_labels={42: ["workstream:design"]},
+    )
+    result = dw._check_agent_gate(99, {}, _config(local=(), remote=()), "resolved", CAP_ROOT)
+    assert result.passed is True, result.refusal_message
+    assert "design-reviewer" in result.passed_via
+    assert "ux-ui-design" in result.passed_via
+
+
+def test_a_contributed_reviewer_alone_is_required(dw, rc, monkeypatch) -> None:
+    """Without its approval the gate refuses naming the contributed reviewer,
+    not a project with no reviewer configured."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=_design_collection(rc),
+        comments=[],
+        closing_issue_labels={42: ["workstream:design"]},
+    )
+    result = dw._check_agent_gate(99, {}, _config(local=(), remote=()), "resolved", CAP_ROOT)
+    assert result.passed is False
+    assert "still missing a fresh APPROVED" in result.refusal_message
+    assert "design-reviewer" in result.refusal_message
+    assert "no agents configured" not in result.refusal_message
+
+
+def test_an_unresolvable_set_refuses_with_its_own_cause(dw, rc, monkeypatch) -> None:
+    """With nothing registered, a set that cannot be worked out refuses with
+    its own cause: no reviewer is known to be missing until it is worked out."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=_design_collection(rc, deployed=False),
+        comments=[],
+        closing_issue_labels={42: ["workstream:design"]},
+    )
+    result = dw._check_agent_gate(99, {}, _config(local=(), remote=()), "resolved", CAP_ROOT)
+    assert result.passed is False
+    assert "unsatisfiable" in result.refusal_message
+    assert "no agents configured" not in result.refusal_message
+
+
+def test_no_reviewer_configured_and_none_contributed_refuses(dw, rc, monkeypatch) -> None:
+    """A set with no reviewer in it refuses, saying none is configured and no
+    contribution requires one, though no verdict is missing."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=_design_collection(rc),
+        comments=[],
+        closing_issue_labels={42: ["workstream:backend"]},
+    )
+    result = dw._check_agent_gate(99, {}, _config(local=(), remote=()), "resolved", CAP_ROOT)
+    assert result.passed is False
+    message = result.refusal_message
+    assert "no agents configured" in message
+    assert "review.agents.remote_registered: (none)" in message
+    assert "review.agents.local_registered: (none)" in message
+    assert "no installed capability contributes a reviewer this PR requires" in message
+    assert "review.mode: human" in message
+    assert 'done-work --bypass "<reason>"' in message
+
+
+@pytest.mark.parametrize(
+    ("agents", "named"),
+    [
+        (
+            {"local_registered": [{"agent": "pm-reviewer"}, {"name": ""}]},
+            "review.agents.local_registered: 2 entries, none with a `name`",
+        ),
+        (
+            {"remote_registered": [{"login": "review-bot"}]},
+            "review.agents.remote_registered: 1 entry, none with a `github_login`",
+        ),
+        (
+            {"local_registered": {"name": "pm-reviewer"}},
+            "review.agents.local_registered: not a list",
+        ),
+    ],
+)
+def test_entries_that_name_no_reviewer_refuse_naming_them(
+    dw, rc, monkeypatch, agents, named
+) -> None:
+    """Entries that resolve to no reviewer, with no contribution the PR
+    requires, used to pass the gate with no reviewer at all. It now refuses,
+    naming the entries as the cause."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[],
+    )
+    config = {"review": {"agents": agents}}
+    result = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    assert result.passed is False
+    message = result.refusal_message
+    assert "name no reviewer" in message
+    assert named in message
+    assert "pre-check" in message
+
+
+def test_no_reviewer_refusal_names_the_contributions_opted_out(dw, rc, monkeypatch) -> None:
+    """Where an opt-out withdrew the only reviewer the PR requires, the
+    refusal names it with its reason."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=_design_collection(rc),
+        comments=[],
+        closing_issue_labels={42: ["workstream:design"]},
+    )
+    config: dict[str, Any] = _config(local=(), remote=())
+    config["review"]["agents"]["contributed_opt_out"] = [_DESIGN_OPT_OUT]
+    result = dw._check_agent_gate(99, {}, config, "resolved", CAP_ROOT)
+    assert result.passed is False
+    assert "no agents configured" in result.refusal_message
+    assert (
+        "opted out (review.agents.contributed_opt_out): design-reviewer "
+        "(capability `ux-ui-design`) — This project has no UI."
+    ) in result.refusal_message
+
+
+def test_no_reviewer_refusal_steers_an_override_to_the_whole_gate_bypass(
+    dw, rc, monkeypatch
+) -> None:
+    """A per-reviewer override has no reviewer to waive in an empty set, so
+    the refusal says the whole-gate `--bypass` is the tool."""
+    _wire(
+        dw,
+        monkeypatch,
+        collection=rc.ContributionCollection(rules=()),
+        comments=[],
+    )
+    result = dw._check_agent_gate(
+        99,
+        {},
+        _config(local=(), remote=()),
+        "resolved",
+        CAP_ROOT,
+        override_reviewers=("pm-reviewer",),
+    )
+    assert result.passed is False
+    assert "no agents configured" in result.refusal_message
+    assert "--bypass-reviewer cannot help here" in result.refusal_message

@@ -12,8 +12,15 @@ shape: titles.yaml's title checks per type, per-type required sections,
 classification axes presence + uniqueness, parent-ref first line, and
 the use cases the body cites in its `## Use cases` section against the
 use-case point, read only for a Feature or Task body that cites one
-(DEC-054). Emits findings tagged by the severity tokens from
-validation-severity.yaml (hard-reject / bypassable-with-audit / warning).
+(DEC-054), the decision ids the body cites, asked of the backbone
+only for a body that cites one (DEC-010), and, on a Task, each hint of a
+wait no wait of the Task names, as filing and editing flag it, a warning
+([project-management:DEC-085-issue-waits] point 7, `_lib/wait_filing`).
+Emits findings tagged by the
+severity tokens from validation-severity.yaml (hard-reject /
+bypassable-with-audit / warning).
+The body's required sections and universal rules are read by
+`_lib/body_rules`, the reader create-issue and edit-issue share.
 
 The issue's parent is held to issue-types.yaml's containment graph
 ([project-management:DEC-005-linking-and-containment]), under either hierarchy
@@ -34,6 +41,17 @@ presence gate may demand — is asked of `_lib/axis_carriage`, never of the boar
 flag directly ([project-management:DEC-051-axis-carriage-activation] decision
 point 4). The file's one remaining flag read serves board MEMBERSHIP (DEC-019),
 a different question from carriage.
+
+Membership is read through the board read seam, as every card is
+([pkit:ADR-096] point 5): the issue's card on the configured board, found among
+the issue's own cards, in the request that shows the board answered. It has
+three outcomes: a card, which satisfies the check; a board that answered with no
+card, the drift DEC-019 names (`board_membership.missing`); and a board that did
+not answer (`board_membership.unverified`), reported in the seam's words at
+DEC-019's drift severity and never as an issue off the board. That severity
+lets the issue through, so the check exits as it does. A project with no board
+makes no call, and nor does a state issue, which takes no card (DEC-058 point
+3).
 
 Membership predicate per DEC-021 runs at startup; closed mode refuses
 non-members (the gate applies to all mutating + read commands in the
@@ -57,6 +75,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -69,13 +88,23 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     axis_carriage,
     axis_labels,
+    board_fields,
+    board_status,
     body_parent_ref,
+    body_rules,
     bootstrap_gate,
+    build_claims,
     classification_rules,
     containment,
     containment_graph,
+    decision_ids,
+    missing_card,
     title_rules,
     use_case_citations,
+    wait_filing,
+    wait_writes,
+    waits,
+    waits_key,
 )
 from _lib import lifecycle_inference as infer
 from _lib.gh import gh_get_issue, load_adopter_config
@@ -90,7 +119,9 @@ from _lib.placeholder_detection import (
     PHASE_TRANSITION,
     detect_placeholder_residuals,
 )
+from _lib.state_issues import is_state_issue
 from _lib.structural_type import infer_structural_type
+from _lib.sync_switch import repo_root
 
 SEVERITY_HARD_REJECT = "hard-reject"
 SEVERITY_BYPASSABLE = "bypassable-with-audit"
@@ -104,6 +135,11 @@ class Finding:
     severity: str
     label: str
     detail: str
+
+
+#: Reads an issue's card on the configured board: given the config and the
+#: issue, the seam's :class:`board_fields.ItemLookup`.
+MembershipReader = Callable[[dict, dict], board_fields.ItemLookup]
 
 
 def main() -> int:
@@ -201,6 +237,9 @@ def main() -> int:
         else axis_labels.HIERARCHY_GATED
     )
 
+    # One lookup of the records the body cites, shared by the check of its ids
+    # and of its hints of a wait.
+    lookup = decision_ids.once(decision_ids.lookup)
     findings = _validate_issue(
         issue=issue,
         issue_types=issue_types,
@@ -217,6 +256,15 @@ def main() -> int:
         # The use-case point (DEC-054): read only for a Feature or Task body
         # that cites a use case.
         use_cases=use_case_citations.read_point,
+        # The records (DEC-010): asked of the backbone only for a body that
+        # cites a decision id.
+        records=lookup,
+        # The issue's card on the configured board (DEC-019): read through the
+        # board read seam only where a board is configured.
+        membership=_read_membership,
+        # The hints of a wait in a Task's body that no wait names (DEC-085
+        # point 7), read only for a Task.
+        wait_hints=_wait_hints(capability_root, config, issue_types, classification, lookup),
     )
 
     if args.json:
@@ -254,6 +302,9 @@ def _validate_issue(
     substrate_map: axis_labels.SubstrateMap | None = None,
     issue_number: int | None = None,
     use_cases: use_case_citations.Reader | None = None,
+    records: decision_ids.Reader | None = None,
+    membership: MembershipReader | None = None,
+    wait_hints: WaitHints | None = None,
 ) -> list[Finding]:
     """The issue's findings. ``issue_number`` given, the containment check is
     made — the one check that reads the tracker: the issue's record, for its
@@ -290,7 +341,9 @@ def _validate_issue(
     # Title format / pattern.
     #
     # The kit's title vocabulary (issue-types prefixes + the titles.yaml regex)
-    # is the authority ONLY in greenfield. Under a substrate-map:
+    # is the authority ONLY where the kit's own labels carry `type`: with no map,
+    # or under `type: {kit-label: true}`, which reads as no map does (DEC-062
+    # point 4). Elsewhere under a substrate-map:
     #   * `type` bound to title-prefix ⇒ the type IS title-carried, and the
     #     yardstick is the ADOPTER's prefixes (resolved above). A title matching
     #     none of them resolves to NO structural type — an undeterminable
@@ -303,12 +356,11 @@ def _validate_issue(
     #   * `type` bound to label/derive/unsupported/absent ⇒ the type is NOT
     #     title-carried; no title-format demand is made (its presence gate / the
     #     capability matrix covers the axis via its own substrate).
-    type_title_carried = substrate_map is None or axis_labels.axis_is_title_carried(
-        "type", substrate_map
-    )
+    kit_type = axis_labels.axis_expects_kit_labels("type", substrate_map)
+    type_title_carried = kit_type or axis_labels.axis_is_title_carried("type", substrate_map)
     if type_title_carried and structural_type is None:
         expected = _expected_type_prefixes(issue_types, substrate_map, classification)
-        if substrate_map is None:
+        if kit_type:
             findings.append(
                 Finding(
                     SEVERITY_HARD_REJECT,
@@ -327,7 +379,7 @@ def _validate_issue(
                     f"(expected one of {', '.join(expected)}).",
                 )
             )
-    elif structural_type is not None and substrate_map is None:
+    elif structural_type is not None and kit_type:
         # Greenfield: also run the type's titles.yaml checks — the pattern and
         # every declared wording rule (#803). Under a present map they do not
         # apply (the adopter owns the title format). At a transition a blocking
@@ -462,7 +514,7 @@ def _validate_issue(
             if (
                 kind is not None
                 and structural_type is not None
-                and substrate_map is None
+                and kit_type
                 and classification_rules.kind_drives_title(structural_type, classification or {})
             ):
                 expected_prefix = classification_rules.title_prefix_by_value(
@@ -631,10 +683,8 @@ def _validate_issue(
         )
 
     # Board membership drift (per DEC-019 / mandatory-issue-state.yaml).
-    # Only fires for board-substrate adopters. We surface a finding when
-    # the issue is open + board configured + the issue's `projectItems`
-    # is empty (best-effort; the gh JSON surface for project membership
-    # is limited at v1 so this is gated to data we have).
+    # Only fires for board-substrate adopters, and only where the caller gives
+    # `membership`, the reader of the issue's card on the configured board.
     #
     # This is the file's ONE read of the board flag, and it must stay a flag
     # read: MEMBERSHIP ("is this issue ON the configured board") is a different
@@ -642,67 +692,54 @@ def _validate_issue(
     # it through `axis_carriage` would silently drop DEC-019's requirement for any
     # board adopter who wrote a single label binding — see the carriage accessor's
     # own "What this module does NOT decide".
+    #
+    # A state issue holds no work and takes no card, so its place on the board is
+    # no rule of its ([project-management:DEC-058-state-issues] point 3): the check
+    # leaves it out, reading nothing.
     has_board = bool(config.get("has_projects_v2_board", False))
-    if has_board and state_fields.get("board_membership"):
-        project_items = issue.get("projectItems")
+    if (
+        has_board
+        and state_fields.get("board_membership")
+        and membership is not None
+        and not is_state_issue(body)
+    ):
         board_field = state_fields["board_membership"]
         sev = _severity_from_token(board_field.get("drift_severity"))
-        if isinstance(project_items, list) and len(project_items) == 0:
+        card = membership(config, issue)
+        if card.ok and card.item_id is None:
             findings.append(
                 Finding(
                     sev,
                     "board_membership.missing",
-                    "issue is not on the configured Projects v2 board. Mandatory per DEC-019.",
+                    "issue is not on the configured Projects v2 board. Mandatory per DEC-019."
+                    + _card_remedy(issue, config, substrate_map),
                 )
             )
-        elif not isinstance(project_items, list):
-            # UNVERIFIED is not MISSING, and it is not satisfied either (#740).
-            # `projectItems` absent / null / non-list means membership could not
-            # be DETERMINED — an unreadable board, a token without the project
-            # scope, or a partial-success GraphQL reply carrying an errors array.
-            # The prior condition (`is not None and isinstance(list) and len==0`)
-            # skipped this branch entirely, so an undeterminable membership was
-            # silently indistinguishable from a satisfied one: a check that
-            # passes on a value it could not read is indistinguishable, in the
-            # adopter's repo, from a check that does not exist.
-            #
-            # Reported at DEC-019's OWN `drift_severity` (warning) — this adds no
-            # severity, verdict token, exit code, or network call; the payload is
-            # already fetched. The message is deliberately distinct from
-            # `.missing`: sending an adopter to "add this issue to the board"
-            # when the issue may already be on it is the wrong diagnosis, and a
-            # wrong diagnosis teaches distrust of the gate.
+        elif not card.ok:
+            # UNVERIFIED is not MISSING, and it is not satisfied either (#740):
+            # the board did not answer, so nothing is known of the issue's card
+            # ([pkit:ADR-096] point 5). Reported at DEC-019's OWN
+            # `drift_severity`, wherever the check runs: a fault of the check's
+            # credential is none of the issue's, so it takes neither the reject
+            # DEC-019 gives an issue off the board at filing nor the broken
+            # tool's code. Sending an adopter to "add this issue to the board"
+            # when it may already be on it is the wrong diagnosis.
             findings.append(
                 Finding(
                     sev,
                     "board_membership.unverified",
-                    "could not determine Projects v2 board membership "
-                    "(no projectItems in the issue payload — board unreadable, "
-                    "token missing the project scope, or a partial API reply). "
-                    "Membership is mandatory per DEC-019; this is NOT a report "
-                    "that the issue is off the board.",
+                    "could not determine Projects v2 board membership: "
+                    f"{card.error or 'the board did not answer'}. Membership is "
+                    "mandatory per DEC-019; this is NOT a report that the issue "
+                    "is off the board.",
                 )
             )
 
-    # Per-type required body sections.
+    # Per-type required body sections, read by the reader create-issue and
+    # edit-issue share (DEC-010).
     if structural_type is not None:
-        bodies = body_format.get("bodies") or {}
-        type_body = bodies.get(structural_type)
-        if isinstance(type_body, dict):
-            required = type_body.get("required_sections") or []
-            for section in required:
-                if not isinstance(section, dict):
-                    continue
-                heading = str(section.get("heading", ""))
-                if heading and heading not in body:
-                    severity = _severity_from_token(section.get("severity"))
-                    findings.append(
-                        Finding(
-                            severity,
-                            "body.required-section",
-                            f"missing required section {heading!r} ({structural_type} body).",
-                        )
-                    )
+        for sev, label, detail in body_rules.required_sections(body, structural_type, body_format):
+            findings.append(Finding(sev, label, detail))
 
         # DEC-013 marker form (#763 AC3). When the first content line *attempts*
         # an integration marker (`Integration:` key) but does not match the valid
@@ -729,7 +766,12 @@ def _validate_issue(
         # Parent-ref first line.
         type_entry = (issue_types.get("types") or {}).get(structural_type)
         if isinstance(type_entry, dict):
-            parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+            # A watch issue sits under no parent (DEC-087 point 2), so none is
+            # required of it: `_lib/claim_filing` refuses one given.
+            parent_ref_optional = (
+                bool(type_entry.get("parent_ref_optional", False))
+                or build_claims.read(body).is_watch
+            )
             parent_ref_form = str(type_entry.get("parent_ref_form", ""))
             # Skip when the marker is malformed — the marker finding above already
             # names the real problem; a parent-ref finding here would be misleading.
@@ -850,24 +892,10 @@ def _validate_issue(
             ):
                 findings.append(Finding(sev, label, detail))
 
-    # Universal body rules — minimal subset.
-    if re.search(r"^# [^#]", body, flags=re.MULTILINE):
-        findings.append(
-            Finding(
-                SEVERITY_HARD_REJECT,
-                "body.h1",
-                "body contains an h1 (`# ...`) heading; the issue title "
-                "is the h1. Use `## Title` for sections.",
-            )
-        )
-    if re.search(r"[A-Za-z0-9_/\.\-]+\.[a-z]+:\d+\b", body):
-        findings.append(
-            Finding(
-                SEVERITY_WARNING,
-                "body.file-line-refs",
-                "body contains file:line references; line numbers go stale.",
-            )
-        )
+    # The universal body rules the shared reader checks (DEC-010), each at the
+    # severity body-format.yaml gives it.
+    for sev, label, detail in body_rules.universal(body, body_format):
+        findings.append(Finding(sev, label, detail))
     # The use cases a Feature or Task body cites (DEC-054), at the severity the
     # body-format schema gives the rule: those the use-case point does not hold,
     # or that they could not be checked. `use_cases` reads the point, and only
@@ -876,8 +904,59 @@ def _validate_issue(
         body, structural_type, body_format, use_cases
     ):
         findings.append(Finding(sev, label, detail))
+    # The decision ids the body cites that no record holds (DEC-010), or that
+    # they could not be checked. `records` asks the backbone, and only for a
+    # body that cites one; None asks nothing.
+    for sev, label, detail in decision_ids.findings(body, body_format, records):
+        findings.append(Finding(sev, label, detail))
+    # The hints of a wait in a Task's body that no wait of the Task names
+    # (DEC-085 point 7), each a warning. `wait_hints` reads the issue's waits,
+    # and only for a Task; None reads nothing.
+    if wait_hints is not None and structural_type == "task":
+        number = issue.get("number")
+        for sev, label, detail in wait_hints(body, number if isinstance(number, int) else None):
+            findings.append(Finding(sev, label, detail))
 
     return findings
+
+
+#: The hints of a wait in a Task's body, given the body and the issue's number.
+WaitHints = Callable[[str, "int | None"], "list[tuple[str, str, str]]"]
+
+
+def _wait_hints(
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict | None,
+    lookup: decision_ids.Reader,
+) -> WaitHints:
+    """The reader of the hints of a wait in a Task's body (``_lib/wait_filing``), with
+    the key of waits as the copy at hand holds it, as an edit reads it."""
+
+    def read(body: str, number: int | None) -> list[tuple[str, str, str]]:
+        substrate_map = axis_labels.load_substrate_map(capability_root)
+        selection = axis_labels.waits_selection(substrate_map)
+        reader = waits.Reader(
+            config,
+            selection=selection,
+            issue_types=issue_types,
+            classification=classification,
+            substrate_map=substrate_map,
+        )
+        writer = wait_writes.Writer(
+            config,
+            reader=reader,
+            selection=selection,
+            key_on=waits_key.read(capability_root).on,
+            issue_types=issue_types,
+            capability_root=capability_root,
+        )
+        given = wait_filing.Body(body=body, before=None, issue=number, task=True)
+        records = wait_filing.record_states(repo_root(capability_root), issue=number, lookup=lookup)
+        return wait_filing.hints(given, writer=writer, reader=reader, records=records)
+
+    return read
 
 
 def _expected_type_prefixes(
@@ -945,12 +1024,50 @@ def _read_members(capability_root: Path, yaml_loader: YAML) -> list[dict]:
 
 
 def _gh_get_issue(issue_number: int, config: dict) -> dict | None:
-    """Fetch issue title/body/labels/assignees via `gh issue view`."""
+    """Fetch issue title/body/labels/assignees via `gh issue view`, with the
+    issue's node id and url, by which its card on the board is read
+    (:func:`_read_membership`), and its number and state, by which a missing
+    card's finding names the sync (:func:`_card_remedy`). The issue's own list
+    of cards is not asked: it names no board, so it cannot tell the configured
+    board from another, and its empty answer cannot tell no card from none
+    visible ([pkit:ADR-096] point 5)."""
     return gh_get_issue(
         issue_number,
         config,
-        fields="title,body,labels,assignees,projectItems",
+        fields="id,number,url,state,title,body,labels,assignees",
     )
+
+
+def _read_membership(config: dict, issue: dict) -> board_fields.ItemLookup:
+    """The issue's card on the configured board, read through the board read
+    seam ([pkit:ADR-096] point 5): an archived card counts, and the absence of
+    one counts only where the request shows the board answered. The board is
+    read under its owner (`board_fields.board_owner`): `gh.default_owner`, else
+    the repository's, which the issue's url names."""
+    node = issue.get("id")
+    if not isinstance(node, str) or not node:
+        return board_fields.ItemLookup(
+            ok=False, error="the issue's read carried no node id, so its card was not looked up"
+        )
+    url = issue.get("url")
+    owner = board_fields.board_owner(
+        config, repository_owner=board_fields.url_owner(url if isinstance(url, str) else None)
+    )
+    return board_fields.resolve_item_id(config, issue_node_id=node, owner=owner)
+
+
+def _card_remedy(issue: dict, config: dict, substrate_map: axis_labels.SubstrateMap | None) -> str:
+    """What gives the issue its missing card, as a sentence the finding ends on:
+    the sync, run for the issue ([project-management:DEC-072-sync-gives-missing-cards]
+    point 4). Empty unless the issue's read shows it open, since the sync gives a
+    closed issue no card, and where the read carries no number."""
+    if str(issue.get("state") or "").upper() != "OPEN":
+        return ""
+    number = issue.get("number")
+    if not isinstance(number, int):
+        return ""
+    holds = board_status.role(config, substrate_map) == "source"
+    return f" {missing_card.remedy(number, board_holds_state=holds)}."
 
 
 def _print_findings(issue_number: int, issue: dict, findings: list[Finding]) -> None:

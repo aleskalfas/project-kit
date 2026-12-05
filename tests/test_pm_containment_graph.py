@@ -177,9 +177,9 @@ def test_read_parent_that_fails_is_unread_with_why(monkeypatch) -> None:
     ids=["pull-request", "redirected"],
 )
 def test_read_parent_of_a_number_naming_no_issue_says_so(monkeypatch, why) -> None:
-    _records(monkeypatch, {12: containment.UnreadIssue(why, not_an_issue=True)})
+    _records(monkeypatch, {12: containment.UnreadIssue(why, not_issue=True)})
     read = graph.read_parent(12, {}, ISSUE_TYPES, classification=CLASSIFICATION, substrate_map=None)
-    assert read == graph.ParentRead(12, unread=why, not_an_issue=True)
+    assert read == graph.ParentRead(12, unread=why, not_issue=True)
 
 
 def test_typed_parent_types_a_title_in_hand_without_a_read(monkeypatch) -> None:
@@ -251,7 +251,7 @@ def test_an_unread_parent_refuses_and_says_it_could_not_be_checked() -> None:
 
 
 def test_a_number_naming_no_issue_refuses_and_says_what_it_names() -> None:
-    read = graph.ParentRead(9, unread="#9 is a pull request", not_an_issue=True)
+    read = graph.ParentRead(9, unread="#9 is a pull request", not_issue=True)
     check = graph.check_parent(ISSUE_TYPES, "task", read)
     assert check.verdict is graph.Verdict.NOT_AN_ISSUE and check.refuses
     assert check.message == (
@@ -440,7 +440,7 @@ def test_an_existing_violation_is_a_warning_at_a_transition() -> None:
     [
         (graph.ParentRead(7, unread="gh exited 1"), "#7 could not be read (gh exited 1)"),
         (
-            graph.ParentRead(7, unread="#7 is a pull request", not_an_issue=True),
+            graph.ParentRead(7, unread="#7 is a pull request", not_issue=True),
             "#7 is not an issue in this repository — #7 is a pull request —",
         ),
     ],

@@ -10,17 +10,18 @@ enclosing the analysis — one committed record is:
   unanchored — while it does list the seeded use case that has no anchors —
   nor anywhere else, and the debt listing never names it;
 - **claimed by its owner** in living-docs' summary — "of another component",
-  never an unclassified document — and by the held claim, which a page's field
-  written into it names (living-docs DEC-001 point 1);
+  never an unclassified document — whose fields living-docs never reads, so a
+  page's field written into it fails nothing (living-docs DEC-001 point 1);
 - **found by software-analysis' check** from the declaration of its held
   folder in the artefacts document, never by listing the folder.
+
+The stamp and both capabilities' validators run in the test's own process, their
+`pkit` calls answered there too (`tests/in_process.py`, #2324).
 """
 
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ from project_kit.cli import main
 from project_kit.friction_check import BASE_ENV
 from project_kit.friction_validate import validate_friction
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
-from tests.analysis_repo import ANALYSIS, NEW, RECORDS, prepare, run_script, seed
+from tests.analysis_repo import ANALYSIS, NEW, RECORDS, prepare, run_in_process, seed
 from tests.test_software_analysis_check import check, errors
 
 LD_VALIDATE = Path(".pkit") / "capabilities" / "living-docs" / "scripts" / "validate.py"
@@ -40,13 +41,14 @@ LD_VALIDATE = Path(".pkit") / "capabilities" / "living-docs" / "scripts" / "vali
 UNANCHORED_PAGE = "tech-docs/guide.md"
 
 
-# Slow: the seed and a record stamped, once per session; the first test to ask pays it.
+# The seed and a record stamped, once per session; the first test to ask pays them.
 def _record_a_revalidation(repo: AdopterRepo) -> None:
-    """The analysis prepared and seeded, one planned revalidation recorded, and one page
-    with no anchors beside them — all committed on `main`."""
+    """The analysis prepared and seeded, one revalidation recorded — an artefact a person
+    decided was stale — and one page with no anchors beside them, all committed on
+    `main`."""
     prepare(repo)
     seed(repo)
-    stamped = run_script(
+    stamped = run_in_process(
         repo,
         NEW,
         "revalidation",
@@ -54,11 +56,13 @@ def _record_a_revalidation(repo: AdopterRepo) -> None:
         "--change",
         "#50",
         "--trigger",
-        "planned",
+        "drift",
         "--outcome",
-        "UC-002=holds",
+        "UC-002=analysis-stale",
         "--because",
-        "UC-002=The redesign keeps the report's content; only its layout changes.",
+        "UC-002=The redesign moved the report's layout on purpose, and step 2 now says so.",
+        "--confirmed-by",
+        "Sam",
     )
     assert stamped.returncode == 0, stamped.stderr
     repo.write({UNANCHORED_PAGE: "---\nreader: maintainer\nkind: signpost\n---\n\n# Guide\n"})
@@ -90,11 +94,20 @@ def _record(repo: AdopterRepo) -> str:
 def test_a_record_is_held_by_its_owner_and_walked_by_no_place(project: AdopterRepo) -> None:
     record = _record(project)
     document = _json("friction", "artefacts")
-    (folder,) = document["held"]
+    # The records' folder at the location's top, and its glob one folder down, one
+    # analysis per component (software-analysis DEC-001 point 2), which holds none here.
+    # The overview's folders follow, held the same way (software-analysis DEC-003 point 8).
+    folder, nested, *overview = document["held"]
+    assert [o["path"].rsplit("/", 1)[-1] for o in overview] == ["overview", "overview"]
     assert (folder["source"], folder["path"], folder["files"], folder["skipped"]) == (
         "capability:software-analysis",
         RECORDS,
         [record],
+        None,
+    )
+    assert (nested["source"], nested["files"], nested["skipped"]) == (
+        "capability:software-analysis",
+        [],
         None,
     )
     (held,) = document["held_files"]
@@ -125,13 +138,8 @@ def test_the_whole_repository_check_and_the_debt_never_name_a_record(
 
 
 def test_living_docs_counts_a_record_as_another_component_s(project: AdopterRepo) -> None:
-    completed = subprocess.run(
-        [sys.executable, str(project.root / LD_VALIDATE), "--json"],
-        cwd=project.root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    """living-docs' validator, the adopter's copy, run in the test's own process."""
+    completed = run_in_process(project, LD_VALIDATE, "--json")
     assert completed.returncode == 0, completed.stderr
     (not_pages,) = [
         line for line in json.loads(completed.stdout)["summary"] if line.startswith("not pages:")
@@ -141,25 +149,19 @@ def test_living_docs_counts_a_record_as_another_component_s(project: AdopterRepo
     assert "5 of another component" in not_pages
     assert "0 unclassified document(s)" in not_pages
 
-    # Which claim it is: the held one, named when a page's field is written into it.
+    # Its fields are its holder's: a page's fields written into it are never read.
     record = project.root / _record(project)
     record.write_text(
-        record.read_text(encoding="utf-8").replace("---\n", "---\nreader: user\n", 1),
+        record.read_text(encoding="utf-8").replace(
+            "---\n", "---\nreader: user\nkind: signpost\n", 1
+        ),
         encoding="utf-8",
     )
-    completed = subprocess.run(
-        [sys.executable, str(project.root / LD_VALIDATE), "--json"],
-        cwd=project.root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    (finding,) = [f for f in json.loads(completed.stdout)["findings"] if f["severity"] == "error"]
-    assert finding["location"] == f"{_record(project)}:/reader"
-    assert (
-        "is a document software-analysis holds in a folder it declares (COR-050 point 1)"
-        in (finding["message"])
-    )
+    completed = run_in_process(project, LD_VALIDATE, "--json")
+    document = json.loads(completed.stdout)
+    assert [f for f in document["findings"] if f["severity"] == "error"] == []
+    (not_pages,) = [line for line in document["summary"] if line.startswith("not pages:")]
+    assert "5 of another component" in not_pages
 
 
 def test_software_analysis_finds_its_records_from_the_artefacts_document(

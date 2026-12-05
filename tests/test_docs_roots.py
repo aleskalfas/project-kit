@@ -290,6 +290,47 @@ def test_record_location_writes_once_and_never_overwrites(
     assert written.read_text(encoding="utf-8") == text
 
 
+_RECORDED = (
+    "# --- adr-records: recorded by `pkit` from the documentation roots (COR-049 point 5) ---\n"
+    "adr-records:\n  - docs/decisions\n"
+)
+_OVERRIDE_ONLY = "overrides:\n  architect:\n    adr-records:\n      - elsewhere/\n"
+
+
+@pytest.mark.parametrize(
+    ("overlay", "after"),
+    [
+        pytest.param(
+            "adr-records:\nworkflow-docs:\n  - README.md\n",
+            f"{_RECORDED}workflow-docs:\n  - README.md\n",
+            id="key-with-no-value",
+        ),
+        pytest.param(
+            _OVERRIDE_ONLY,
+            f"{_OVERRIDE_ONLY}\n{_RECORDED}",
+            id="defined-only-in-an-agents-override",
+        ),
+    ],
+)
+def test_record_location_records_where_the_top_level_gives_no_value(
+    make_adopter_repo: MakeAdopterRepo, overlay: str, after: str
+) -> None:
+    """A key given with no value, and a value only an agent's override gives, leave
+    the category undefined at the top level, as the deploy reads it: the location is
+    recorded there, on the key where there is one, and the rest is kept (#3569)."""
+    repo = make_adopter_repo()
+    _overlay(repo, overlay)
+    written = dr.record_location(repo.root, dr.BACKBONE, "adr-records", "docs/decisions/")
+    assert written is not None
+    assert written == repo.root / OVERLAY
+    text = written.read_text(encoding="utf-8")
+    assert text == after
+
+    # Recorded, it is explicit: a second recording changes nothing.
+    assert dr.record_location(repo.root, dr.BACKBONE, "adr-records", "other") is None
+    assert written.read_text(encoding="utf-8") == text
+
+
 def test_reading_never_records(make_adopter_repo: MakeAdopterRepo) -> None:
     repo = make_adopter_repo()
     overlay_before = (repo.root / OVERLAY).read_text(encoding="utf-8")
@@ -478,6 +519,52 @@ def test_a_root_change_after_recording_moves_nothing(make_adopter_repo: MakeAdop
     # And adopt leaves the explicit value alone.
     again = ao.adopt_agent(repo.root, "a", deploy_fn=_deploy_ok)
     assert again.categories_wired == () and again.categories_already_set == ("adr-records",)
+
+
+def test_a_change_of_the_internal_root_names_each_recorded_location_it_leaves_behind(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    # COR-049 point 6: nothing moves, and nothing is left behind in silence (#2084).
+    repo = make_adopter_repo(capabilities=("project-management",))
+    _overlay(
+        repo, "architecture-docs:\n  - README.md\nadr-records:\n  - docs/architecture/decisions/\n"
+    )
+    _declare_locations(repo, "project-management", "    guides: {path: guides}\n")
+    dr.record_location(repo.root, "project-management", "guides", "docs/guides")
+    dr.record_location(repo.root, "project-management", "notes", "docs/notes")
+    dr.record_location(repo.root, "project-management", "kept", "handbook/kept")
+
+    _set_internal_root(repo, "handbook")
+
+    left = dr.left_behind(repo.root, "docs")
+    assert [(lb.location.name, lb.location.path, lb.home) for lb in left] == [
+        (
+            "adr-records",
+            Path("docs/architecture/decisions"),
+            Path("handbook/architecture/decisions"),
+        ),
+        ("guides", Path("docs/guides"), Path("handbook/guides")),
+        ("notes", Path("docs/notes"), None),  # declared nowhere, so it derives from nothing
+    ]
+    assert left[0].notice() == (
+        "kept adr-records = docs/architecture/decisions  (.pkit/agents/project/overlay.yaml)\n"
+        "  recorded under the internal root before this change, docs; it stays there "
+        "(COR-049 point 6). To move it: move what it holds to handbook/architecture/decisions, "
+        "edit that entry, then pkit sync."
+    )
+    assert (
+        left[1]
+        .notice()
+        .startswith(
+            "kept project-management guides = docs/guides  "
+            "(.pkit/capabilities/project-management/project/docs-locations.yaml)\n"
+        )
+    )
+    assert left[1].notice().endswith("move what it holds to handbook/guides, edit that line.")
+    assert left[2].notice().endswith("To move it: move what it holds, edit that line.")
+    # What lay outside the old root, or lies under the new one, is not left behind.
+    assert dr.left_behind(repo.root, "handbook") == []
+    assert dr.left_behind(repo.root, "elsewhere") == []
 
 
 def test_existing_explicit_overlay_values_survive_introducing_the_roots(

@@ -40,8 +40,11 @@ never the working tree, as the check does; neither writes anything.
   and at HEAD, matched as the check decides a dead anchor, `friction.exclude`
   applied, and the files it leaves out; each commit's paths behind its
   finding, what the check read as the change (`fr.CommitBehind`); where a
-  dead path anchor's files went; and the artefact's body as discovery reads
-  it — for a collection entry, the section headed by its id.
+  dead path anchor's files went; for a stale anchor on a record's point, or on
+  a document's section or its lead, the part's diff alone — what it stands on,
+  from the revalidation point to HEAD (COR-050 point 13); and the artefact's
+  body as discovery reads it — for a
+  collection entry, the section headed by its id.
 """
 
 from __future__ import annotations
@@ -55,15 +58,14 @@ from typing import Any
 
 import click
 
-from project_kit import cli_render
+from project_kit import answer_files, cli_render
 from project_kit import friction_repository as fr
+from project_kit.answer_files import Answers
 from project_kit.friction_check import (
     SHORT,
-    CommitTree,
     HeadState,
     anchors_of,
     counted,
-    deferral_reason,
 )
 from project_kit.friction_discovery import (
     Anchor,
@@ -71,15 +73,19 @@ from project_kit.friction_discovery import (
     Discovery,
     ResolverCommand,
     SettingsPath,
-    discover_artefacts,
     held_message,
 )
 from project_kit.friction_write import command_line
 
 _Kind = fr.RepositoryFindingKind
 
-#: The findings that are debt (COR-050 point 9), in the order the summary names them.
-DEBT_KINDS: tuple[fr.RepositoryFindingKind, ...] = (_Kind.STALE, _Kind.DEFERRED)
+#: The findings that are debt (COR-050 point 9), in the order the summary names them:
+#: answered apart among them, two revalidations made apart (COR-062 point 7).
+DEBT_KINDS: tuple[fr.RepositoryFindingKind, ...] = (
+    _Kind.STALE,
+    _Kind.DEFERRED,
+    _Kind.ANSWERED_APART,
+)
 
 #: What a person supplies in an answer: shown in the command, never guessed.
 BECAUSE = "<why the content still holds>"
@@ -91,6 +97,10 @@ UNANCHORED = "unanchored"
 #: An artefact under a `friction.exclude` path, never judged stale or deferred (COR-050
 #: point 7), has this state here, whatever it declares.
 EXCLUDED = "excluded"
+
+#: An artefact the project receives by sync, which owes it no answer and is never judged
+#: stale or deferred there (COR-062 point 9), has this state here, whatever it declares.
+RECEIVED = "received"
 
 
 class FrictionReportError(click.ClickException):
@@ -156,10 +166,10 @@ class DebtEntry:
 
     finding: fr.RepositoryFinding
     origin: fr.Commit
-    reason: str | None  # a deferral's reason as HEAD writes it; `None` for stale debt
+    reason: str | None  # a deferral's reason as HEAD writes it; `None` for other debt
 
     def as_json(self) -> dict[str, Any]:
-        return {
+        document: dict[str, Any] = {
             "kind": self.finding.kind.value,
             "artefact": self.finding.artefact,
             "location": self.finding.location,
@@ -168,6 +178,9 @@ class DebtEntry:
             "reason": self.reason,
             "message": self.finding.message,
         }
+        if self.finding.files:  # answered apart: the answer files made apart
+            document["files"] = list(self.finding.files)
+        return document
 
 
 @dataclass(frozen=True)
@@ -205,21 +218,14 @@ def run_debt(
     check = fr.run_repository_check(target_root, registry=registry)
     if check.dormant or check.head is None:
         return DebtListing(True, None, None, (), ())
-    debt = [
-        (finding, finding.origin)
-        for finding in check.findings
-        if finding.kind in DEBT_KINDS and finding.origin is not None
-    ]
-    reasons = _deferral_reasons(target_root, check.head.commit, [f for f, _ in debt])
     entries = [
         DebtEntry(
             finding,
-            origin,
-            reasons.get((finding.location, finding.anchor))
-            if finding.kind is _Kind.DEFERRED
-            else None,
+            finding.origin,
+            (finding.reason or "") if finding.kind is _Kind.DEFERRED else None,
         )
-        for finding, origin in debt
+        for finding in check.findings
+        if finding.kind in DEBT_KINDS and finding.origin is not None
     ]
     entries.sort(key=lambda entry: entry.origin.date)
 
@@ -238,27 +244,11 @@ def run_debt(
     )
 
 
-def _deferral_reasons(
-    target_root: Path, head: str, findings: Sequence[fr.RepositoryFinding]
-) -> dict[tuple[str | None, Anchor | None], str]:
-    """The reason each deferred finding's entry carries at HEAD, by location and anchor."""
-    deferred = [f for f in findings if f.kind is _Kind.DEFERRED and f.anchor is not None]
-    if not deferred:
-        return {}
-    discovery = discover_artefacts(target_root, tree=CommitTree(target_root, head))
-    by_location = {artefact.location: artefact for artefact in discovery.artefacts}
-    reasons: dict[tuple[str | None, Anchor | None], str] = {}
-    for finding in deferred:
-        artefact = by_location.get(finding.location or "")
-        if artefact is not None and finding.anchor is not None:
-            reasons[(finding.location, finding.anchor)] = deferral_reason(artefact, finding.anchor)
-    return reasons
-
-
-#: The version of the document `render_debt_json` returns. A change a reader could
-#: break against — a key removed, renamed or given another meaning — raises it; a key
-#: added does not. A document without it comes from a backbone that predates it:
-#: version 1.
+#: The version of the document `render_debt_json` returns. It rises only when one of
+#: the document's own keys, or a value of one of its sets, goes, a break the
+#: changeset declares at `major`; never for a key or a value added. No key or value
+#: comes to mean anything else, in place or by coming back (ADR-097 points 4 and 5).
+#: A document without it comes from a backbone that predates it: version 1.
 DEBT_SCHEMA_VERSION = 1
 
 
@@ -301,6 +291,10 @@ _DEBT_LEGEND: dict[fr.RepositoryFindingKind, str] = {
     _Kind.DEFERRED: (
         "friction deliberately postponed — since the commit that introduced the deferral"
     ),
+    _Kind.ANSWERED_APART: (
+        "two revalidations made apart, neither reading the other — since the first commit "
+        "holding both; the next revalidation that reads both clears it"
+    ),
 }
 
 
@@ -336,7 +330,9 @@ def render_debt_human(listing: DebtListing, *, now: datetime | None = None) -> s
             entry.origin.short,
             entry.origin.author,
             f'"{entry.origin.subject}"',
-            _age(now, entry.origin.date) + (f" — {entry.reason}" if entry.reason else ""),
+            _age(now, entry.origin.date)
+            + (f" — {entry.reason}" if entry.reason else "")
+            + (f" — {' and '.join(entry.finding.files)}" if entry.finding.files else ""),
         )
         for entry in listing.entries
     ]
@@ -449,6 +445,9 @@ class ExplainedFinding:
             "anchor": _anchor_json(self.finding.anchor),
             "origin": None if self.finding.origin is None else self.finding.origin.as_json(),
             "message": self.finding.message,
+            "bar": self.finding.bar,
+            "share": self.finding.share,
+            "parts": self.finding.parts_json,
             "commits": [commit.as_json() for commit in self.commits],
             "clears": self.clears,
             "answers": [answer.as_json() for answer in self.answers],
@@ -462,7 +461,11 @@ class ExplainedAnchor:
     `files`, for a path anchor, are the files it stands on at the revalidation
     point and at HEAD, as the check decides a dead anchor, and those its glob
     covers at HEAD that `friction.exclude` leaves out (`fr.AnchorFiles`);
-    `None` for another kind.
+    `None` for another kind. `diff`, for a stale anchor on a record's point, or
+    on a document's section or its lead, is what changed in what the part
+    stands on from the revalidation point to HEAD, a unified diff's lines, and
+    nothing else of the record or the document (COR-050 point 13); `None` for
+    any other anchor.
     """
 
     anchor: Anchor
@@ -473,6 +476,7 @@ class ExplainedAnchor:
     changes: int
     over_broad: bool
     files: fr.AnchorFiles | None = None
+    diff: tuple[str, ...] | None = None
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -482,6 +486,7 @@ class ExplainedAnchor:
             "changes": self.changes,
             "over_broad": self.over_broad,
             "files": None if self.files is None else self.files.as_json(),
+            "diff": None if self.diff is None else list(self.diff),
         }
 
 
@@ -495,17 +500,25 @@ class Explanation:
     report: fr.ArtefactReport | None  # `None`: nothing judged — no anchors, no deferrals, excluded
     anchors: tuple[ExplainedAnchor, ...]  # in written order
     findings: tuple[ExplainedFinding, ...]  # in the check's order
+    # Its answers at HEAD, from the answer files (`answer_files`); `None` where none can
+    # be live: no anchors and no answer file, or no `friction` block.
+    answers: Answers | None = None
 
     @property
     def state(self) -> str:
         if self.artefact.excluded:
             return EXCLUDED
+        if self.artefact.received:
+            return RECEIVED
         return UNANCHORED if self.report is None else self.report.state.value
 
     @property
     def deferred(self) -> tuple[Anchor, ...]:
-        """The anchors the artefact defers, as written."""
-        return tuple(d.anchor for d in self.artefact.deferrals)
+        """The anchors the artefact defers: its live deferrals in the answer files, each
+        anchor once."""
+        if self.answers is None:
+            return ()
+        return tuple(dict.fromkeys(d.anchor for d in self.answers.deferrals))
 
 
 def run_explain(
@@ -534,10 +547,13 @@ def run_explain(
     unjudged: str | None = None  # what an anchor with no finding shows, when not judged
     if check.artefact.excluded:
         unjudged = EXCLUDED
+    elif check.artefact.received:
+        unjudged = RECEIVED
     elif check.report is not None and check.report.state is fr.ArtefactState.UNREACHABLE:
         unjudged = fr.ArtefactState.UNREACHABLE.value
     anchors = tuple(
-        _anchor_state(anchor, findings, unjudged, check.files.get(anchor)) for anchor in declared
+        _anchor_state(anchor, findings, unjudged, check.files.get(anchor), check.diffs.get(anchor))
+        for anchor in declared
     )
     return Explanation(
         head=check.head,
@@ -546,6 +562,7 @@ def run_explain(
         report=check.report,
         anchors=anchors,
         findings=findings,
+        answers=check.answers,
     )
 
 
@@ -662,11 +679,32 @@ def _explained(
         )
     elif kind is _Kind.OVER_BROAD and anchor is not None:
         clears = (
-            f"narrow {_label(anchor)} in the block, then revalidate (a changed anchor list "
-            f"needs a revalidation)"
+            f"replace {_label(anchor)} in the block by the kind of narrower anchor its finding "
+            f"suggests, where one names less, then revalidate (a changed anchor list needs a "
+            f"revalidation)"
+        )
+    elif kind is _Kind.SHARED_ID and anchor is not None:
+        clears = (
+            f"give the artefacts that share its id ids no two share; or, where {_label(anchor)} "
+            f"means a document, name the document by its path in the block, then revalidate (a "
+            f"changed anchor list needs a revalidation)"
+        )
+    elif kind is _Kind.WHOLE_AND_PARTS and anchor is not None:
+        clears = (
+            f"nothing is owed; remove the anchors on its parts from the block, which loses no "
+            f"flag and no ask but gives up a deferral or revisit of one part, the report when a "
+            f"part goes and the narrower explanation, or remove {_label(anchor)} where the "
+            f"artefact rests on those parts alone, which misses a change outside them; then "
+            f"revalidate (a changed anchor list needs a revalidation)"
         )
     elif kind is _Kind.UNREACHABLE:
         clears = "fetch the full history (`git fetch --unshallow`) and run again"
+    elif kind is _Kind.ANSWERED_APART:
+        clears = (
+            "a revalidation that reads both answer files and judges their combined state "
+            "(COR-062 point 7); it is debt, never stale, so nothing waits on it"
+        )
+        answers = revalidate
     else:
         clears = f"see `pkit friction check --all` on {artefact.location}"
     return ExplainedFinding(finding, traced.commits, clears, answers)
@@ -687,6 +725,7 @@ def _anchor_state(
     findings: Sequence[ExplainedFinding],
     unjudged: str | None,
     files: fr.AnchorFiles | None,
+    diff: tuple[str, ...] | None = None,
 ) -> ExplainedAnchor:
     """An anchor's state: its first finding's kind, else `unjudged` — why the artefact
     was not judged — else `current`."""
@@ -696,13 +735,12 @@ def _anchor_state(
     if state is None:
         state = unjudged or "current"
     changes = sum(len(f.commits) for f in about if f.finding.kind is _Kind.STALE)
-    return ExplainedAnchor(anchor, state, changes, _Kind.OVER_BROAD in kinds, files)
+    return ExplainedAnchor(anchor, state, changes, _Kind.OVER_BROAD in kinds, files, diff)
 
 
-#: The version of the document `render_explain_json` returns. A change a reader could
-#: break against — a key removed, renamed or given another meaning — raises it; a key
-#: added does not. A document without it comes from a backbone that predates it:
-#: version 1.
+#: The version of the document `render_explain_json` returns, under the rule the
+#: debt listing's version keeps (`DEBT_SCHEMA_VERSION`). A document without it comes
+#: from a backbone that predates it: version 1.
 EXPLAIN_SCHEMA_VERSION = 1
 
 
@@ -744,8 +782,20 @@ def render_explain_json(explanation: Explanation) -> str:
         ),
         "anchors": [anchor.as_json() for anchor in explanation.anchors],
         "findings": [finding.as_json() for finding in explanation.findings],
+        "answers": _answers_json(explanation),
+        "answers_folder": answer_files.FOLDER,
     }
     return json.dumps(document, indent=2, sort_keys=True) + "\n"
+
+
+def _answers_json(explanation: Explanation) -> Mapping[str, Any] | None:
+    """The artefact's live answers with the points each keeps, as the check gives them
+    (`fr.ArtefactReport.answers`); without a report, its answers alone, pointless."""
+    if explanation.report is not None and explanation.report.answers is not None:
+        return explanation.report.answers
+    if explanation.answers is None:
+        return None
+    return {**explanation.answers.as_json(), "folder": answer_files.FOLDER}
 
 
 _STATE_GLOSS = {
@@ -756,6 +806,7 @@ _STATE_GLOSS = {
     "unresolved": "not judged: an anchor cannot be resolved; its other anchors' findings stand",
     UNANCHORED: "no anchors and no deferrals: nothing to judge",
     EXCLUDED: "under an excluded path: left out of the measures and the debt",
+    RECEIVED: "arrives by sync: it owes this project no answer, and is left out of the debt",
 }
 
 # What the commits under a finding are, by its kind.
@@ -766,11 +817,21 @@ _COMMITS_LABEL = {
     _Kind.DEAD_ANCHOR: "where its files went, oldest first",
 }
 
+#: What clears the second bar's one finding on the artefact (ADR-080 point 3): the
+#: advice for the artefact as a whole, and the revalidation a changed anchor list needs.
+_ASKED_CLEARS = f"{fr.ASKED_ADVICE}; then revalidate (a changed anchor list needs a revalidation)"
+
+
+def _finding_of(explained: ExplainedFinding) -> fr.RepositoryFinding:
+    return explained.finding
+
+
 _ANCHOR_GLOSS = {
     "current": "unchanged since the revalidation point",
     "deferred": "deferred; nothing after its deferral point",
     "unreachable": "not judged: a point lies beyond this shallow clone",
     EXCLUDED: "not judged: the artefact is under an excluded path",
+    RECEIVED: "not judged: the artefact arrives by sync",
 }
 
 
@@ -871,6 +932,14 @@ def _anchor_lines(explanation: Explanation) -> list[str]:
     return lines
 
 
+def _part_noun(anchor: Anchor | None) -> str:
+    """What a part anchor's diff is of: a record's `point`, a document's `lead` (a bare
+    `#`), or its `section` (COR-050 point 2)."""
+    if anchor is None or anchor.kind == "record":
+        return "point"
+    return "lead" if anchor.value.endswith("#") else "section"
+
+
 def _finding_lines(explanation: Explanation, now: datetime) -> list[str]:
     lines = [
         cli_render.style("heading", "FINDINGS")
@@ -882,8 +951,16 @@ def _finding_lines(explanation: Explanation, now: datetime) -> list[str]:
         lines.append("  nothing to answer")
         return lines
     kind_width = max(len(f.finding.kind.value) for f in explanation.findings)
-    for explained in explanation.findings:
+    diffs: dict[Anchor, tuple[str, ...]] = {a.anchor: a.diff for a in explanation.anchors if a.diff}
+    for run in fr.over_broad_runs(explanation.findings, _finding_of):
+        explained = run[0]
         finding = explained.finding
+        if finding.asked:  # the second bar's findings, one for the artefact (ADR-080 point 3)
+            message, under = fr.asked_lines([e.finding for e in run])
+            lines.append(f"  {finding.kind.value:{kind_width}}  {_cell(None)}  {message}")
+            lines.extend(f"      {line}" for line in under)
+            lines.append(f"    clears it — {_ASKED_CLEARS}")
+            continue
         message = finding.message
         if finding.kind is _Kind.DEFERRED and finding.origin is not None:
             message += f", {_age(now, finding.origin.date)}"
@@ -895,6 +972,13 @@ def _finding_lines(explanation: Explanation, now: datetime) -> list[str]:
             author_width = max(len(c.commit.author) for c in explained.commits)
             lines.append(f"    {label}:")
             lines.extend(f"      {_commit_row(c.commit, author_width)}" for c in explained.commits)
+        anchor = finding.anchor
+        diff = diffs.get(anchor, ()) if finding.kind is _Kind.STALE and anchor is not None else ()
+        if diff:
+            lines.append(
+                f"    what the {_part_noun(anchor)} stands on, from its revalidation point to HEAD:"
+            )
+            lines.extend(f"      {line}" for line in diff)
         if explained.answers:
             lines.append(f"    clears it — {explained.clears}:")
             width = max(len(a.answer) for a in explained.answers)
@@ -921,6 +1005,7 @@ __all__ = [
     "EXCLUDED",
     "EXPLAIN_SCHEMA_VERSION",
     "REASON",
+    "RECEIVED",
     "UNANCHORED",
     "Answer",
     "DebtEntry",

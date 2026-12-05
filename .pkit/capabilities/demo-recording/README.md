@@ -9,11 +9,13 @@ pkit:
         - .pkit/capabilities/demo-recording/schemas/**
         - .pkit/capabilities/demo-recording/skills/**
         - .pkit/capabilities/demo-recording/decisions/**
-      record: [COR-007, COR-016, COR-017, COR-020, COR-021, COR-023]
-    revalidated:
-      at: 2026-09-30T23:02:00Z
-      outcome: unchanged
-      unchanged-because: "#840's lint and format pass reshapes the anchored code without changing what it does, so this page still describes it as it is"
+      record:
+        - COR-007
+        - COR-016
+        - COR-017
+        - COR-020
+        - COR-021
+        - COR-023
 ---
 
 # demo-recording capability
@@ -29,7 +31,7 @@ When an adopter runs `pkit capabilities install demo-recording`, they receive:
 - **Decisions** (`decisions/DEC-NNN-*.md`) — the four design choices the capability rests on:
   - `DEC-001-storyboard-as-executable-format` — the markdown document IS the executable form (vs a data-file + generator).
   - `DEC-002-three-layer-plugin-architecture` — parser / plugin interface / recording plugin, with the core knowing nothing domain-specific.
-  - `DEC-003-single-capability-deferred-split` — ship one capability now; split the format from recording only when a second non-recording backend recurs (COR-007).
+  - `DEC-003-single-capability-deferred-split` — ship one capability, the format and the recording together (COR-007).
   - `DEC-004-platform-coupling-and-gate-placement` — assume macOS for v1; gate at the recording-plugin boundary; defer the portability abstraction.
 - **Schema** (`schemas/record-config.{yaml,schema.json}`) — the `record.yaml` shape (per-bundle recording configuration). Adopter `record.yaml` files bind to it (per COR-023).
 - **Scripts** (`scripts/`) — the recording engine:
@@ -140,7 +142,7 @@ Notes on the subtler directives:
 
 - **`boot`** narrates into the bare recording shell (the only surface before tmux panes exist), pauses so the audience reads it, wipes the line with Ctrl-U, then types and submits the command. `narration:` accepts a single line or a YAML `|` block scalar.
 - **`panes`** is state-mutating: subsequent `narrate`/`chat`/`shell` directives use the most recent binding. Before typing into any of those targets, the engine sends `C-b q <N>` (tmux select-pane by number) automatically — no manual pane clicking.
-- **`ready`** polls the RECORDING session's visible text every 0.5s and advances when the pattern's occurrence count strictly **increases** beyond what was visible when polling started. This "wait for a new occurrence" rule handles the common cases uniformly — a tmux status marker appearing (0 → 1), or an assistant emitting a sentinel the chat request already contained (1 → 2). Recommended: append `"…say <SENTINEL> when done"` to a `chat` request and poll for a distinctive token like `STATS-READY`.
+- **`ready`** polls the RECORDING session's visible text every 0.5s and advances when the pattern's occurrence count strictly **increases** beyond what was visible when polling started. This "wait for a new occurrence" rule handles the common cases uniformly — a tmux status marker appearing (0 → 1), or an assistant emitting a sentinel the chat request already contained (1 → 2). Recommended: append `"…say <SENTINEL> when done"` to a `chat` request and poll for a distinctive token like `STATS-READY`. On a timeout, the engine prints a warning and goes on with the next directive, so the take does not halt.
 - **`wait` vs `sleep` vs `ready`** — `wait` is operator-driven (Enter to advance; needs a human, so avoid in autonomous/CI takes); `sleep` is a known fixed duration; `ready` is a programmatic completion signal.
 
 A storyboard runs **autonomously by default** (recording starts on dispatch, stops when the storyboard finishes) — the right default for AI/replay storyboards and CI. Pass `--interactive` for start/stop Enter gates when rehearsing.
@@ -158,6 +160,8 @@ hooks:
 
 Scripts run sequentially in array order; relative paths resolve against `record.yaml`'s directory; each must be executable.
 
+Hooks run only after a recorded take. A `--no-recording` run captures no video, so it runs no hook.
+
 ### Hook environment contract
 
 Every hook runs with its working directory at `DCR_REPO_ROOT` and these variables set:
@@ -166,7 +170,7 @@ Every hook runs with its working directory at `DCR_REPO_ROOT` and these variable
 |---|---|
 | `DCR_SCENARIO` | basename of the storyboard (e.g. `ai`, `human`, `replay`) |
 | `DCR_STORYBOARD` | absolute path to the storyboard `.md` |
-| `DCR_VIDEO_PATH` | absolute path to the final video — `.mp4` when ffmpeg ran, `.mov` otherwise; **empty string** when `--no-recording` was passed |
+| `DCR_VIDEO_PATH` | absolute path to the final video — `.mp4` when ffmpeg ran, `.mov` otherwise |
 | `DCR_CONFIG` | absolute path to `record.yaml` |
 | `DCR_REPO_ROOT` | directory containing `record.yaml`; also the hook's working directory |
 | `DCR_META_<KEY>` | one entry per scalar key in the storyboard's front-matter, key upcased |
@@ -201,17 +205,17 @@ The split is clean and load-bearing (per `DEC-001`):
 
 ## Dependencies
 
-- **macOS** (per `DEC-004`). The recording machinery uses `osascript` + System Events (keystroke injection), iTerm2 AppleScript (window control), and `screencapture`. Recording refuses cleanly off darwin; **storyboard validation is platform-neutral** and runs anywhere Python 3 runs.
+- **macOS** (per `DEC-004`). The recording machinery uses `osascript` + System Events (keystroke injection), iTerm2 AppleScript (window control), and `screencapture`. Recording refuses cleanly off darwin; **storyboard validation is platform-neutral**.
 - **iTerm2** — the window control is iTerm-specific.
-- **Python 3.8+** — stdlib only, no pip dependencies.
+- **Python 3.9+** — stdlib only, no pip dependencies.
 - **ffmpeg** (optional) — for `.mov` → smaller `.mp4` re-encode with corrected colour. Recording works without it (the `.mov` is kept).
 - **Accessibility + Screen Recording permission** for the controlling terminal app.
 
 A Linux port would be a second recording backend behind the plugin seam — deferred until a Linux consumer recurs (per `DEC-004`).
 
-## When the single capability splits
+## One capability
 
-Today this is one capability: the generic format and the recording plugin ship together, with the internal three-layer seam (`DEC-002`) preserved but the package unified (`DEC-003`). The split into a standalone `executable-storyboards` format capability plus a `recording` capability is **deferred** until a second, independent, *non-recording* execution backend actually recurs — a discipline that wants the same step-plus-fenced-directive document with its own directive vocabulary, ships its own plugin against the Layer-2 interface, and would depend on the format. Absent that consumer, splitting would be the speculative extraction COR-007 forbids. The clean layering keeps the split cheap to do later, along the seam that already exists.
+This is one capability: the generic format and the recording plugin ship together, with the internal three-layer seam (`DEC-002`) preserved but the package unified (`DEC-003`).
 
 ## Citing this capability's decisions
 

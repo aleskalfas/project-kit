@@ -1,0 +1,122 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+# The starter's network (starter 1.1.0), with a narrower lane between its columns, so each
+# column is wide enough to hold an agent's name, such as `software-engineer` or
+# `security-reviewer`, whole on one line in the card's head. The starter's lane, a sixth
+# of the width, leaves each column two ninths of it, and the names then broke at their
+# hyphen. A lane of a tenth still holds the fan of ties between the columns. Its option
+# `spread` may also spread the outer columns to the middle one's height, so the first and
+# last cards of three columns share their edges. The rest is the starter's.
+about: >-
+  What is connected to what: items in two columns, or three, each column centred on the
+  pattern's height, and ties between any two items below it, each drawn by the
+  connector. An item is drawn by the card unless it, or the content, names another
+  component. A lane between the columns, a tenth of the width, leaves room for the ties
+  and leaves the columns wide enough for a name of an agent on one line. Where its
+  middle column is its tallest, the outer columns may spread their items to its height.
+
+fields:
+  type: object
+  required: [left, right]
+  properties:
+    left:
+      type: array
+      minItems: 1
+      description: >-
+        The items of the left column, top first, each with the fields of the component
+        that draws it.
+      items: {type: object}
+    middle:
+      type: array
+      description: >-
+        The items of the middle column, drawn where the network has three columns, each
+        with the fields of the component that draws it.
+      items: {type: object}
+    right:
+      type: array
+      minItems: 1
+      description: >-
+        The items of the right column, top first, each with the fields of the component
+        that draws it.
+      items: {type: object}
+    item:
+      type: object
+      description: >-
+        The component that draws each item of a column that names none, with words for
+        its options: the card unless the content names another.
+    ties:
+      type: array
+      description: >-
+        The ties between items below the network, each from one item to another, both
+        named by their key paths.
+      items: {type: object}
+    tie:
+      type: object
+      description: >-
+        The component that draws each tie that names none, with words for its options:
+        the connector unless the content names another.
+
+lists:
+  left: {component: item}
+  middle: {component: item}
+  right: {component: item}
+  ties: {component: tie, ends: [from, to]}
+
+options:
+  # Two columns, the left and the right, or three, the middle between them.
+  columns: [two, three]
+  # Where the outer columns' items lie: each column centred, as the starter lays them, or
+  # the left and right columns spread to the middle column's height, so the first items
+  # of the three columns share their top edge and the last items their bottom edge. The
+  # second is for a network whose middle column is its tallest.
+  spread: [centre, to-middle]
+
+values:
+  # The lane between two columns, where the ties run, and how wide a column is.
+  lane: "=:width / 10"
+  column-width:
+    by: columns
+    two: "=(:width - lane) / 2"
+    three: "=(:width - 2 * lane) / 3"
+
+parts:
+  left:
+    repeat: left
+    draw: starter/card
+    y: "=(:height - left.height) / 2"
+    height: {by: spread, centre: "=:height", to-middle: "=middle.height"}
+    width: "=column-width"
+    column:
+      gap: "=@starter.gap"
+      align-items: stretch
+      justify-content: {by: spread, centre: center, to-middle: space-between}
+  middle:
+    when: {columns: [three]}
+    repeat: middle
+    draw: starter/card
+    x: "=column-width + lane"
+    y: "=(:height - middle.height) / 2"
+    width: "=column-width"
+    column: {gap: "=@starter.gap", align-items: stretch}
+  right:
+    repeat: right
+    draw: starter/card
+    y: "=(:height - right.height) / 2"
+    height: {by: spread, centre: "=:height", to-middle: "=middle.height"}
+    x: "=:width - column-width"
+    width: "=column-width"
+    column:
+      gap: "=@starter.gap"
+      align-items: stretch
+      justify-content: {by: spread, centre: center, to-middle: space-between}
+  # Drawn last, over the columns.
+  ties:
+    repeat: ties
+    draw: starter/connector
+
+# The network asks for the height of its tallest column where its columns are spread to the
+# middle one's, and for the height it gets where they are centred on it.
+preferred:
+  height: "=max(left.height, middle.height, right.height)"

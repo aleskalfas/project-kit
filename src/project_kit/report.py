@@ -20,6 +20,7 @@ to the distribution's fixed report target. Two sides:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -28,7 +29,9 @@ import webbrowser
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
+from project_kit import acting_account
 from project_kit.environment import collect_environment, render_environment_block
 
 #: The distribution's fixed report target (`owner/repo`). Set by whoever ships this
@@ -623,16 +626,52 @@ def _parse_stage_file(path: Path) -> StagedDraft | None:
     )
 
 
+#: The host `gh` reaches for a call that names none, where neither `GH_HOST`
+#: nor a sole logged-in host decides it.
+_GH_DEFAULT_HOST = "github.com"
+
+
 def gh_authenticated() -> bool:
-    """True iff `gh` is installed and authenticated (so the auto-file path can run).
-    Best-effort; any failure ⇒ False ⇒ the caller degrades to the URL."""
+    """True iff `gh` is installed and authenticated on the host it files the
+    report to (so the auto-file path can run). Best-effort; any failure ⇒
+    False ⇒ the caller degrades to the URL.
+
+    `gh auth status` with no host exits non-zero when any host it is logged in
+    to fails, such as a second account whose keychain read times out, though
+    the report target's host passes. So the check names the host `gh` reaches
+    for `--repo REPORT_TARGET` (`_report_target_host`), and judges it alone
+    (#3126). Where `gh` cannot list its hosts, the check judges every host, as
+    it did before it named one."""
     if shutil.which("gh") is None:
         return False
+    host = _report_target_host()
+    argv = ["gh", "auth", "status", *(["-h", host] if host else [])]
     try:
-        proc = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
+        proc = subprocess.run(argv, capture_output=True, text=True, check=False)
     except OSError:
         return False
     return proc.returncode == 0
+
+
+def _report_target_host() -> str | None:
+    """The host `gh` reaches for `--repo REPORT_TARGET`, whose `owner/repo`
+    names none: `GH_HOST` where the shell sets it, else the one host `gh` is
+    logged in to, else github.com. None where `gh` cannot list the hosts it is
+    logged in to, as one too old for `gh auth status --json`.
+
+    `gh auth status --json hosts` lists each host and exits zero whatever its
+    accounts report, so a failing host hides no other."""
+    env_host = os.environ.get("GH_HOST")
+    if env_host:
+        return env_host
+    data = _gh_json(["gh", "auth", "status", "--json", "hosts"])
+    hosts = cast("dict[str, object]", data).get("hosts") if isinstance(data, dict) else None
+    if not isinstance(hosts, dict):
+        return None
+    logged_in = list(cast("dict[str, object]", hosts))
+    if len(logged_in) == 1:
+        return logged_in[0]
+    return _GH_DEFAULT_HOST
 
 
 def ensure_kind_label(target: str, kind: str) -> bool:
@@ -812,20 +851,23 @@ def _summarize(issue: dict) -> ReportSummary:
     )
 
 
-def current_login() -> str | None:
-    """The authenticated `gh` user's login, or None if it can't be determined.
-    Public because the send path names it as the posting identity before every
-    confirm (#662 — the browser-identity misattribution guard)."""
-    data = _gh_json(["gh", "api", "user"])
-    if isinstance(data, dict) and isinstance(data.get("login"), str):
-        return data["login"]
-    return None
+def posting_account() -> acting_account.Reading:
+    """The account a report posts as, and whose reports the listing lists: the
+    acting account, read once in the run (ADR-094 point 6). The send path
+    names it before every confirm (#662 — the browser-identity
+    misattribution guard), and posts nothing where it names none."""
+    return acting_account.read()
 
 
-def list_my_reports(target: str, target_root: Path | None = None) -> list[ReportSummary] | None:
-    """The invoker's reports on `target`, newest first — both those they
-    **authored** and those **attributed** to them (filed on their behalf via
-    `--on-behalf-of`, carrying a `Reported for @login` marker). Membership
+def list_my_reports(
+    target: str, target_root: Path | None = None, *, account: str
+) -> list[ReportSummary] | None:
+    """`account`'s reports on `target`, newest first — both those it
+    **authored** and those **attributed** to it (filed on its behalf via
+    `--on-behalf-of`, carrying a `Reported for @login` marker). `account` is
+    the acting account in the one spelling (ADR-094 point 6); the listing by
+    author names it as the service's search does, a bot's as `app/<name>`
+    (`acting_account.search_name`). Membership
     requires positive provenance (`is_report`, #681) — the classifier's
     prefix/legacy fallbacks no longer sweep in every ordinary prefix-titled
     issue the invoker authored — **unioned** with any issue a local
@@ -841,7 +883,7 @@ def list_my_reports(target: str, target_root: Path | None = None) -> list[Report
             "--repo",
             target,
             "--author",
-            "@me",
+            acting_account.search_name(account),
             "--state",
             "all",
             "--limit",
@@ -858,8 +900,7 @@ def list_my_reports(target: str, target_root: Path | None = None) -> list[Report
             s = _summarize(issue)
             by_number[s.number] = s
 
-    login = current_login()
-    if login:
+    if account:
         attr = _gh_json(
             [
                 "gh",
@@ -868,7 +909,7 @@ def list_my_reports(target: str, target_root: Path | None = None) -> list[Report
                 "--repo",
                 target,
                 "--search",
-                f'in:body "Reported for @{login}"',
+                f'in:body "Reported for @{account}"',
                 "--state",
                 "all",
                 "--limit",
@@ -899,10 +940,10 @@ def list_my_reports(target: str, target_root: Path | None = None) -> list[Report
 
 
 def list_my_reports_tree(
-    target: str, target_root: Path | None = None
+    target: str, target_root: Path | None = None, *, account: str
 ) -> list[tuple[ReportSummary, dict[int, TrackedFix]]] | None:
     """Like `list_my_reports` (same membership rule + locally-reported union,
-    #681), but each report is paired with its `## Tracked by` fixes resolved
+    #681, by `account`), but each report is paired with its `## Tracked by` fixes resolved
     to `TrackedFix` (state + title + url, #664) — for the `--tree` view. One
     extra read per tracked issue; bounded by a personal report list. None on
     the initial gh failure."""
@@ -914,7 +955,7 @@ def list_my_reports_tree(
             "--repo",
             target,
             "--author",
-            "@me",
+            acting_account.search_name(account),
             "--state",
             "all",
             "--limit",

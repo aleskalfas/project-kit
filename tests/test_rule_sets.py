@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -22,13 +23,20 @@ from ruamel.yaml import YAML
 
 from project_kit import backbone_schemas as bs
 from project_kit import connections as cx
-from project_kit import decisions_validate, refs
+from project_kit import decisions_validate, document_parts, refs
 from project_kit import friction_discovery as fd
 from project_kit import friction_validate as fv
 from project_kit import rule_sets as rs
 from project_kit.cli import main
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.adr_folders import FOLDER, NAMES_NONE, OVERLAY, UNTOLD, leave_untold
 from tests.anchor_kind_capabilities import HANGING, RESOLVING, register_kinds
+from tests.shipped_rule_sets import (
+    own,
+    shipped_rules,
+    shipped_statuses,
+    without_shipped_rule_sets,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 CONFIG = ".pkit/project/config.yaml"
@@ -121,21 +129,27 @@ def test_a_valid_rule_set_is_clean_and_parsed(adopter: AdopterRepo) -> None:
     result = validate(adopter)
 
     assert result.findings == (), [f"{f.where}: {f.message}" for f in result.findings]
-    (rule_set,) = result.discovery.rule_sets
+    (rule_set,) = own(result.discovery.rule_sets)
     assert (rule_set.path, rule_set.name, rule_set.major) == (f"{PROJECT_SETS}/cmn.md", "CMN", 1)
     assert rule_set.component is None and rule_set.citation == "CMN"
     first = rule_set.rule("RS-CMN-001")
     assert first is not None and first.section.startswith("## RS-CMN-001 — Rule RS-CMN-001")
     assert first.offers == ("cause-location",)
-    assert rs.summary_lines(result) == [
-        "1 rule set(s), 6 rule(s) (1 proposed, 3 accepted, 1 superseded, 1 withdrawn); "
+    shipped = len(shipped_rules(adopter.root))  # the backbone's set, beside the project's
+    by_status = shipped_statuses(adopter.root)
+    counts, *files = rs.summary_lines(result)
+    assert counts == (
+        f"2 rule set(s), {6 + shipped} rule(s) ({1 + by_status['proposed']} proposed, "
+        f"{3 + by_status['accepted']} accepted, 1 superseded, 1 withdrawn); "
         "0 error(s), 0 report(s)."
-    ]
+    )
+    # then each rules file a session loads, with its count (COR-069 point 5)
+    assert [line.split(":")[0] for line in files] == ["rules file .pkit/rules/core.md"]
 
 
 def test_a_rule_without_status_is_proposed_and_binds_nothing(adopter: AdopterRepo) -> None:
     write_set(adopter, f"{PROJECT_SETS}/cmn.md", cmn())
-    rule = validate(adopter).discovery.rule_sets[0].rule("RS-CMN-002")
+    rule = own(validate(adopter).discovery.rule_sets)[0].rule("RS-CMN-002")
     assert rule is not None
     assert (rule.status, rule.binds) == ("proposed", False)
     # A proposed rule needs no origin; only an accepted one does.
@@ -143,6 +157,7 @@ def test_a_rule_without_status_is_proposed_and_binds_nothing(adopter: AdopterRep
 
 
 def test_nothing_to_check_without_rule_sets(adopter: AdopterRepo) -> None:
+    without_shipped_rule_sets(adopter)
     result = validate(adopter)
     assert result.is_dormant and result.findings == ()
     assert rs.summary_lines(result) == ["no rule sets found."]
@@ -182,6 +197,7 @@ def test_the_location_rule_binds_by_folder_never_by_a_field(
     assert owners == {
         ".pkit/capabilities/evidence/rule-sets/ev.md": ("evidence", "evidence:EV"),
         ".pkit/rule-sets/base.md": ("backbone", "backbone:BASE"),
+        ".pkit/rule-sets/ops.md": ("backbone", "backbone:OPS"),  # the one the backbone ships
         "analysis/rule-sets/ana.md": (None, "ANA"),
         f"{PROJECT_SETS}/cmn.md": (None, "CMN"),
     }
@@ -193,9 +209,101 @@ def test_the_project_folder_follows_the_internal_documentation_root(adopter: Ado
     adopter.write({CONFIG: "name: adopter\ndocs:\n  internal: tech-docs\n"})
     write_set(adopter, "tech-docs/rule-sets/cmn.md", cmn())
     write_set(adopter, f"{PROJECT_SETS}/ignored.md", cmn(**{"rule-set": "IGN"}))
-    assert [s.path for s in rs.discover_rule_sets(adopter.root).rule_sets] == [
+    assert [s.path for s in own(rs.discover_rule_sets(adopter.root).rule_sets)] == [
         "tech-docs/rule-sets/cmn.md"
     ]
+
+
+def test_a_rule_set_left_behind_by_a_hand_edit_of_the_root_fails_validation(
+    adopter: AdopterRepo,
+) -> None:
+    # The root changed by hand: nothing declared the old folder.
+    without_shipped_rule_sets(adopter)  # so no set is found but the two left behind
+    adopter.write({CONFIG: "name: adopter\ndocs:\n  internal: tech-docs\n"})
+    write_set(adopter, f"{PROJECT_SETS}/cmn.md", cmn())
+    write_set(adopter, f"{PROJECT_SETS}/nested/deep.md", cmn(**{"rule-set": "DEEP"}))
+
+    result = validate(adopter)
+
+    assert result.is_dormant
+    assert [(f.location, f.kind) for f in result.errors] == [
+        (f"{PROJECT_SETS}/cmn.md", Kind.UNFOUND),
+        (f"{PROJECT_SETS}/nested/deep.md", Kind.UNFOUND),
+    ]
+    message = result.errors[0].message
+    assert "rule set 'CMN'" in message and "COR-051 point 6" in message
+    assert f"add `{PROJECT_SETS}` to `friction.places`" in message  # the nearest folder
+    assert "move it under `tech-docs/rule-sets/`" in message
+    assert "remove its `rule-set:` key" in message
+    assert rs.summary_lines(result) == ["no rule sets found; 2 error(s)."]
+
+    outcome = rs.outcome(adopter.root)
+    assert [f.location for f in outcome.findings] == [
+        f"{PROJECT_SETS}/cmn.md",
+        f"{PROJECT_SETS}/nested/deep.md",
+    ]
+
+    # Declaring the folder mends it: the sets are found where they are.
+    declared = "friction:\n  places: [docs/rule-sets]\n"
+    adopter.write({CONFIG: f"name: adopter\ndocs:\n  internal: tech-docs\n{declared}"})
+    mended = validate(adopter)
+    assert Kind.UNFOUND not in kinds(mended)
+    assert [s.path for s in mended.discovery.rule_sets] == [
+        f"{PROJECT_SETS}/cmn.md",
+        f"{PROJECT_SETS}/nested/deep.md",
+    ]
+
+
+def test_a_left_behind_file_is_reported_beside_the_sets_that_are_found(
+    adopter: AdopterRepo,
+) -> None:
+    adopter.write({CONFIG: "name: adopter\ndocs:\n  internal: tech-docs\n"})
+    write_set(adopter, "tech-docs/rule-sets/cmn.md", cmn())
+    write_set(adopter, "handbook/rule-sets/old.md", cmn(**{"rule-set": "OLD"}))
+
+    result = validate(adopter)
+
+    assert [(f.location, f.kind) for f in result.errors] == [
+        ("handbook/rule-sets/old.md", Kind.UNFOUND)
+    ]
+    assert [s.path for s in own(result.discovery.rule_sets)] == ["tech-docs/rule-sets/cmn.md"]
+
+
+def test_nothing_is_left_behind_that_does_not_read_as_a_set(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    adopter = make_adopter_repo(capabilities=("evidence",))
+    named = rule_set_text({"rule-set": "X", "version": "1.0.0", "rules": {}})
+    adopter.write(
+        {
+            CONFIG: "name: adopter\ndocs:\n  internal: tech-docs\n",
+            ".gitignore": "vendor/\n",
+            # an ignored copy, such as an installed package's
+            "vendor/pkg/rule-sets/copy.md": named,
+            # a folder's signpost, even one that names a set
+            f"{PROJECT_SETS}/README.md": named,
+            # front matter that names no set, or that does not parse
+            f"{PROJECT_SETS}/notes.md": "---\ntitle: Notes\n---\n\n# Notes\n",
+            f"{PROJECT_SETS}/prose.md": "# Just prose\n",
+            f"{PROJECT_SETS}/broken.md": "---\nrule-set: [unclosed\n---\n",
+            f"{PROJECT_SETS}/empty-name.md": "---\nrule-set:\n---\n",
+            # a capability's method folder, installed or not
+            ".pkit/capabilities/not-installed/rule-sets/ns.md": named,
+            # not in or beneath a folder named `rule-sets`
+            "docs/elsewhere.md": named,
+            "docs/rule-sets-old/x.md": named,
+            # not Markdown
+            f"{PROJECT_SETS}/data.yaml": "rule-set: Y\n",
+        }
+    )
+    write_set(
+        adopter,
+        ".pkit/capabilities/evidence/rule-sets/ev.md",
+        {"rule-set": "EV", "version": "1.0.0", "rules": {}},
+    )
+
+    assert rs.unfound_rule_set_files(adopter.root) == ()
+    assert Kind.UNFOUND not in kinds(validate(adopter))
 
 
 def test_a_file_in_a_rule_set_folder_without_front_matter_is_reported(
@@ -301,6 +409,35 @@ def test_headings_in_fenced_code_are_not_sections(adopter: AdopterRepo) -> None:
     assert validate(adopter).findings == ()
 
 
+def test_both_readers_find_the_same_sections(adopter: AdopterRepo) -> None:
+    """The rule-set pass and the friction pass read a body's sections one way (#1372).
+
+    A heading inside fenced code opens no section and ends none, for either pass. A
+    heading opens with a rule id only when the id is a whole token.
+    """
+    path = f"{PROJECT_SETS}/cmn.md"
+    statement = "The statement of RS-CMN-001.\n"
+    example = "```markdown\n## RS-CMN-042 — an example, not a rule\n```\n\nMore of RS-CMN-001.\n"
+    text = rule_set_text(cmn()).replace(statement, f"{statement}\n{example}")
+    adopter.write({path: f"{text}\n## RS-CMN-007-draft — opens like an id, is not one\n"})
+    (rule_set,) = own(rs.discover_rule_sets(adopter.root).rule_sets)
+    artefacts = {a.id: a.body for a in fd.discover_artefacts(adopter.root).artefacts}
+
+    written = set(re.findall(rs.RULE_ID_PATTERN, rule_set.body))
+    by_rule_set_pass = {s.rule_id for s in rule_set.sections if s.rule_id is not None}
+    by_friction_pass = {
+        rule_id for rule_id in written if document_parts.entry_section(rule_set.body, rule_id)
+    }
+    assert by_rule_set_pass == by_friction_pass == set(cmn()["rules"])
+    # The fenced heading does not end RS-CMN-001's section, for the rule or for its artefact.
+    rule = rule_set.rule("RS-CMN-001")
+    assert rule is not None
+    assert rule.section == f"## RS-CMN-001 — Rule RS-CMN-001\n\n{statement}\n{example}"
+    assert artefacts["RS-CMN-001"] == rule.section
+    # The heading that only opens like an id is the one finding.
+    assert [(f.kind, f.location) for f in validate(adopter).errors] == [(Kind.MALFORMED_ID, path)]
+
+
 # --- ids ----------------------------------------------------------------------------
 
 
@@ -325,7 +462,7 @@ def test_malformed_duplicate_and_foreign_set_ids(adopter: AdopterRepo) -> None:
     duplicate = only(result, Kind.DUPLICATE_ID)
     assert "written 2 times" in duplicate.message and "never reused" in duplicate.message
     # The first value is the one read: RS-CMN-002 stays proposed.
-    rule = result.discovery.rule_sets[0].rule("RS-CMN-002")
+    rule = own(result.discovery.rule_sets)[0].rule("RS-CMN-002")
     assert rule is not None and rule.status == "proposed"
 
 
@@ -393,6 +530,58 @@ def test_a_capability_decision_resolves_through_its_capability(
     write_set(adopter, f"{PROJECT_SETS}/cmn.md", front)
     finding = only(validate(adopter), Kind.MISSING_DECISION)
     assert finding.location == f"{PROJECT_SETS}/cmn.md#RS-CMN-005"
+
+
+def _cite_an_adr(adopter: AdopterRepo) -> str:
+    """An accepted ADR-001 in the folder the installed overlay names, which RS-CMN-003's
+    origin cites; returns where the finding on that citation lies."""
+    adopter.write(
+        {
+            f"{FOLDER}/ADR-001-decided.md": (
+                "---\nid: ADR-001\ntitle: Decided\nstatus: accepted\ndate: 2026-09-01\n"
+                "author: A. Person\n---\n\n## Context\n"
+            )
+        }
+    )
+    front = cmn()
+    front["rules"]["RS-CMN-003"]["origin"] = {"decision": "ADR-001"}
+    write_set(adopter, f"{PROJECT_SETS}/cmn.md", front)
+    return f"{PROJECT_SETS}/cmn.md#RS-CMN-003 /origin/decision"
+
+
+def test_an_origin_citing_an_adr_resolves_through_the_overlay(adopter: AdopterRepo) -> None:
+    _cite_an_adr(adopter)
+    assert validate(adopter).errors == ()
+
+
+@pytest.mark.parametrize(("way", "location"), UNTOLD)
+def test_an_origin_citing_an_adr_whose_folder_cannot_be_told_is_unchecked_never_missing(
+    adopter: AdopterRepo, way: str, location: str
+) -> None:
+    """Where the tree cannot reach the reader of overlay values or the rule for comparing
+    a repository path, or the overlay does not read, which folder holds the ADRs cannot be
+    told: the cited ADR is said to be unchecked, naming why, and never read as missing
+    (ADR-110 point 1)."""
+    where = _cite_an_adr(adopter)
+    leave_untold(adopter.root, way)
+    result = validate(adopter)
+
+    assert [(f.where, f.kind) for f in result.errors] == [(where, Kind.UNTOLD_DECISION)]
+    assert result.errors[0].message.startswith(
+        "cites decision record ADR-001, which cannot be checked: which folder holds the ADR "
+        "records cannot be told"
+    )
+    assert location in result.errors[0].message  # the reason names what could not be read
+
+
+def test_an_origin_citing_an_adr_where_the_overlay_names_no_folder_is_missing(
+    adopter: AdopterRepo,
+) -> None:
+    """An overlay naming no ADR folder leaves the project with no ADR, which is no issue
+    of its own: an ADR an origin cites does not exist."""
+    where = _cite_an_adr(adopter)
+    adopter.write({OVERLAY.as_posix(): NAMES_NONE})
+    assert [(f.where, f.kind) for f in validate(adopter).errors] == [(where, Kind.MISSING_DECISION)]
 
 
 def test_a_source_is_reported_as_an_unresolved_kind_never_passed(adopter: AdopterRepo) -> None:
@@ -864,19 +1053,30 @@ def test_a_capability_inherits_another_only_with_the_dependency(
         (f.pointer, f.message) for f in result.errors if f.kind is Kind.INHERITANCE_NOT_ALLOWED
     ]
     assert [pointer for pointer, _ in refused] == ["/inherits/1", "/inherits/2"]
-    assert "does not declare a dependency on capability demo-recording" in refused[0][1]
+    assert "does not declare a required dependency on capability demo-recording" in refused[0][1]
     assert "cannot inherit the project rule set PRJ" in refused[1][1]
 
     package = adopter.pkit / "capabilities" / "evidence" / "package.yaml"
+    declared = package.read_text(encoding="utf-8")
     package.write_text(
-        package.read_text(encoding="utf-8")
-        + 'requires_capabilities:\n  - name: demo-recording\n    version: ">=0.1.0"\n',
+        declared + 'requires_capabilities:\n  - name: demo-recording\n    version: ">=0.1.0"\n',
         encoding="utf-8",
     )
     remaining = [
         f.pointer for f in validate(adopter).errors if f.kind is Kind.INHERITANCE_NOT_ALLOWED
     ]
     assert remaining == ["/inherits/2"]
+
+    # An optional dependency may be absent, so it admits no inheritance (COR-051 point 7).
+    package.write_text(
+        declared + "requires_capabilities:\n  - name: demo-recording\n"
+        '    version: ">=0.1.0"\n    optional: true\n',
+        encoding="utf-8",
+    )
+    still_refused = [
+        f.pointer for f in validate(adopter).errors if f.kind is Kind.INHERITANCE_NOT_ALLOWED
+    ]
+    assert still_refused == ["/inherits/1", "/inherits/2"]
 
 
 def test_an_inheritance_cycle_is_reported_once(adopter: AdopterRepo) -> None:
@@ -908,7 +1108,7 @@ def test_rule_entries_are_discovered_by_the_friction_pass_as_artefacts(
     )
     discovery = fd.discover_artefacts(adopter.root)
 
-    by_id = {a.id: a for a in discovery.artefacts}
+    by_id = {a.id: a for a in own(discovery.artefacts)}
     assert list(by_id) == ["RS-EV-001", *cmn()["rules"]]  # the set's own keys are not entries
     first = by_id["RS-CMN-001"]
     assert (first.kind, first.location) == (
@@ -921,7 +1121,7 @@ def test_rule_entries_are_discovered_by_the_friction_pass_as_artefacts(
     assert first.rule_set is not None and first.rule_set.component is None
     # A method rule is also reachable the way it is cited.
     assert by_id["RS-EV-001"].identifiers == frozenset({"RS-EV-001", "evidence:RS-EV-001"})
-    assert {p.pattern for p in discovery.places} == {
+    assert {p.pattern for p in own(discovery.places)} == {
         PROJECT_SETS,
         ".pkit/capabilities/evidence/rule-sets",
     }
@@ -935,7 +1135,7 @@ def test_a_crlf_rule_set_is_discovered_and_validated_as_its_lf_twin(adopter: Ado
 
     def reading() -> tuple[object, ...]:
         rule_result = validate(adopter)
-        (rule_set,) = rule_result.discovery.rule_sets
+        (rule_set,) = own(rule_result.discovery.rule_sets)
         friction = fv.validate_friction(adopter.root)
         return (
             rule_result.findings,
@@ -973,7 +1173,7 @@ def test_other_collection_files_are_read_as_before(adopter: AdopterRepo) -> None
     adopter.write(
         {CONFIG: "name: adopter\nfriction:\n  places: [notes]\n", "notes/rules.md": collection}
     )
-    (artefact,) = fd.discover_artefacts(adopter.root).artefacts
+    (artefact,) = own(fd.discover_artefacts(adopter.root).artefacts)
     assert (artefact.id, artefact.rule_set) == ("RS-CMN-001", None)
 
 
@@ -1154,7 +1354,7 @@ def test_decisions_validate_reports_a_rule_id_colliding_across_rule_sets(
     (issue,) = [i for i in report.issues if i.location.startswith("rules ::")]
     assert issue.location == "rules :: RS-CMN-002"
     assert f"{PROJECT_SETS}/a.md, {PROJECT_SETS}/b.md" in issue.message
-    assert report.rules_checked == 7
+    assert report.rules_checked == 7 + len(shipped_rules(adopter.root))
 
     result = CliRunner().invoke(main, ["decisions", "validate"])
     assert result.exit_code != 0
@@ -1165,7 +1365,8 @@ def test_decisions_validate_counts_rules_when_the_space_is_clean(adopter: Adopte
     write_set(adopter, f"{PROJECT_SETS}/cmn.md", cmn())
     result = CliRunner().invoke(main, ["decisions", "validate"])
     assert result.exit_code == 0, result.output
-    assert "and 6 rule(s). No id collisions found." in result.output
+    counted = 6 + len(shipped_rules(adopter.root))  # the backbone's rules beside the project's
+    assert f"and {counted} rule(s). No id collisions found." in result.output
 
 
 # --- `pkit validate`, determinism, the shipped schema --------------------------------
@@ -1187,7 +1388,8 @@ def test_validate_command_prints_the_rule_sets_section_and_fails_on_errors(
     assert result.exit_code == 1, result.output
     out = result.output
     section = out.split("\n  rule-sets\n")[1]
-    assert section.lstrip().startswith("1 rule set(s), 6 rule(s)")
+    shipped = len(shipped_rules(adopter.root))  # the backbone's set, beside the project's
+    assert section.lstrip().startswith(f"2 rule set(s), {6 + shipped} rule(s)")
     assert "1 error(s), 1 report(s)." in section
     assert f"error    {PROJECT_SETS}/cmn.md#RS-CMN-005" in section
     assert f"report   {PROJECT_SETS}/cmn.md#RS-CMN-001:/origin/source" in section
@@ -1195,9 +1397,18 @@ def test_validate_command_prints_the_rule_sets_section_and_fails_on_errors(
 
 
 def test_validate_command_is_quiet_on_a_fresh_install(adopter: AdopterRepo) -> None:
+    """A fresh install holds the backbone's rule sets alone, and they pass (COR-068;
+    ADR-075 point 1). A rule the backbone adds may be proposed on its change's branch
+    (COR-066 point 1)."""
+    rules = len(shipped_rules(adopter.root))
+    assert rules > 0
+    breakdown = ", ".join(f"{n} {s}" for s, n in shipped_statuses(adopter.root).items() if n)
     result = CliRunner().invoke(main, ["validate", "--no-refs"])
     assert result.exit_code == 0, result.output
-    assert "\n  rule-sets\n    no rule sets found." in result.output
+    assert (
+        f"\n  rule-sets\n    1 rule set(s), {rules} rule(s) ({breakdown}); "
+        "0 error(s), 0 report(s).\n"
+    ) in result.output
 
 
 def test_findings_are_deterministic(adopter: AdopterRepo) -> None:
@@ -1226,13 +1437,23 @@ def test_a_tree_without_the_schema_skips_the_kind(adopter: AdopterRepo) -> None:
     assert (finding.kind, finding.severity) == (Kind.SCHEMA_UNAVAILABLE, rs.Severity.REPORT)
     assert "not validated" in finding.message
 
+    # A file left behind needs no schema: it is still an error.
+    write_set(adopter, "handbook/rule-sets/old.md", {"rule-set": "OLD"})
+    left, unavailable = validate(adopter).findings
+    assert (left.location, left.kind, left.severity) == (
+        "handbook/rule-sets/old.md",
+        Kind.UNFOUND,
+        rs.Severity.ERROR,
+    )
+    assert unavailable.kind is Kind.SCHEMA_UNAVAILABLE
+
 
 def test_the_reference_example_has_the_shipped_shape() -> None:
-    """The front matter shown in the schemas README's "Rule-set files" section is valid."""
-    readme = (REPO / ".pkit/schemas/README.md").read_text(encoding="utf-8")
-    section = readme.split("### Rule-set files", 1)[1]
+    """The front matter shown in the backbone file schemas' "Rule-set files" section is valid."""
+    page = (REPO / ".pkit/schemas/backbone-files.md").read_text(encoding="utf-8")
+    section = page.split("\n## Rule-set files\n", 1)[1]
     example = section.split("```yaml\n", 1)[1].split("```", 1)[0]
-    front_matter, body = fd.split_front_matter(example)
+    front_matter, body = document_parts.split_front_matter(example)
     assert front_matter is not None and body.startswith("## RS-DOC-001")
     data = bs.as_written(YAML(typ="safe").load(front_matter))
     schema = json.loads((REPO / ".pkit/schemas/backbone/rule-set.schema.json").read_text())

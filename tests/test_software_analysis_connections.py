@@ -11,8 +11,8 @@ declared here and exercised in `test_software_analysis_use_cases.py`.
 - the contribution through the real backbone: with software-analysis alone it
   is inert — no documentation provider, its filler never run; with living-docs
   installed, the actors in force are readers beside the default ones, a page
-  may name one, and an actors file that cannot be read leaves the readers
-  point unresolved rather than answer without them;
+  may name one, and any one actor file that cannot be read leaves the readers
+  point unresolved rather than answer without it;
 - the evidence point through the real backbone — a project filler's entries
   resolve against the companion schema, a malformed one is the project's error;
   an entry is keyed by artefact, commit and check (#1143), so two fillers'
@@ -29,15 +29,20 @@ declared here and exercised in `test_software_analysis_use_cases.py`.
 The capability's scripts are pointed at this interpreter in the adopter copy,
 and the `pkit` they read through is the real CLI under this interpreter
 (`pkit_on_path`), so no test reaches `uv` or the network.
+
+The check, the filler and living-docs' validator run in the test's own process,
+their `pkit` calls answered there too, and so does each command the backbone's
+runner starts (`tests/in_process.py`, #2325). Two tests keep a process, each
+marked with why: the filler's end-to-end tests, the backbone's runner starting it.
 """
 
 from __future__ import annotations
 
 import ast
 import json
-import os
+import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -54,19 +59,20 @@ from project_kit.manifest import (
 )
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.analysis_repo import (
-    ACTORS,
     CAPABILITY,
     JOURNEYS,
     REPO,
     SA,
     USE_CASES,
     VALIDATE,
+    actor_at,
     installed,
     load,
     prepare_seeded,
+    run_in_process,
     run_script,
-    seed,
 )
+from tests.in_process import InProcessPkit, Runner, start_in_process
 
 FILL = SA / "scripts" / "fill-readers.py"
 FILL_USE_CASES = SA / "scripts" / "fill-use-cases.py"
@@ -77,9 +83,14 @@ ROLE = "pkit::analysis"
 EVIDENCE = "pkit::analysis:revalidation-evidence"
 READERS = "pkit::documentation:readers"
 USE_CASE_POINT = "pkit::work-tracking:use-cases"
+FIXERS_POINT = "pkit::work-tracking:fixers"
 PROJECT_MANAGEMENT = REPO / ".pkit" / "capabilities" / "project-management"
 EVIDENCE_FILLER = "tech-docs/pkit/fillers/pkit/analysis/revalidation-evidence.yaml"
 RECORD = "tech-docs/analysis/revalidations/2026-10-01-first-run.md"
+
+#: The user space's definition, in living-docs' definitions location under the internal
+#: root `tech-docs/`.
+DEFINITION = "tech-docs/living-docs/rule-sets/user.md"
 
 #: Commits by their full names, as the evidence point writes them.
 SHA = "78981922613b2afb6025042ff6bd878ac1994e85"
@@ -105,12 +116,36 @@ def seeded(
 @pytest.fixture
 def documented(project: AdopterRepo) -> AdopterRepo:
     """The adopter with living-docs installed beside it, its validator under this
-    interpreter: a provider of the documentation role."""
+    interpreter: a provider of the documentation role. The user space's definition
+    inherits LDOC and is scoped to the user root's pages, so RS-LDOC-003 binds on them
+    and their readers are checked (living-docs DEC-001 points 2 and 3). A test that
+    resolves the readers point starts its filler in its own process (`in_process`)."""
     project.install_capabilities("living-docs")
     path = project.root / LD / "scripts" / "validate.py"
     body = path.read_text(encoding="utf-8").split("\n", 1)[1]
     path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+    project.write(
+        {
+            f"{LD.as_posix()}/project/config.yaml": (
+                "pkit_schema: living-docs:config\nschema_version: 1\n"
+                f"spaces:\n  user:\n    definition: {DEFINITION}\n"
+            ),
+            DEFINITION: (
+                "---\nrule-set: USER\nversion: 1.0.0\ninherits: [living-docs:LDOC@1]\n"
+                "scope: {paths: [docs/**], types: [living-docs:page]}\nrules: {}\n---\n\n"
+                "# The user space's definition\n"
+            ),
+        }
+    )
     return project
+
+
+@pytest.fixture
+def in_process(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Each command the backbone's runner starts, such as the readers point's filler,
+    started in the test's own process (`tests/in_process.py`, `start_in_process`): the
+    scripts started, in order."""
+    return start_in_process(monkeypatch)
 
 
 def _package(root: Path) -> dict[str, Any]:
@@ -139,16 +174,30 @@ def _resolve(address: str) -> dict[str, Any]:
     return json.loads(result.output)
 
 
-def _check(repo: AdopterRepo) -> dict[str, Any]:
-    """The validator's findings document, run as the backbone runs it."""
-    completed = run_script(repo, VALIDATE, "--json")
+def _check(repo: AdopterRepo, *, pkit: Runner | None = None) -> dict[str, Any]:
+    """The validator's findings document, run as the backbone runs it, in the test's own
+    process (`run_in_process`): its `pkit` calls answered by `pkit` where given."""
+    completed = run_in_process(repo, VALIDATE, "--json", pkit=pkit)
     assert completed.returncode == 0, completed.stderr
     return json.loads(completed.stdout)
 
 
-def _findings(document: Mapping[str, Any], severity: str) -> list[tuple[str, str]]:
+def _beside_unbound(document: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The findings beside the report that no rule of `SAN` binds on the analysis, said of
+    every analysis no set of the project's own makes it bind on (DEC-001 point 1)."""
     return [
-        (f["location"], f["message"]) for f in document["findings"] if f["severity"] == severity
+        f
+        for f in document["findings"]
+        if not f["message"].startswith("no rule of software-analysis:SAN binds")
+    ]
+
+
+def _findings(document: Mapping[str, Any], severity: str) -> list[tuple[str, str]]:
+    """The findings of one severity, beside the report that no rule of `SAN` binds."""
+    return [
+        (f["location"], f["message"])
+        for f in _beside_unbound(document)
+        if f["severity"] == severity
     ]
 
 
@@ -172,7 +221,7 @@ def test_the_package_provides_the_role_and_declares_the_point_and_the_contributi
     assert point["description"].strip()
     assert (CAPABILITY / "schemas" / point["schema"]).is_file()
 
-    contribution, use_cases = connections["extensions"]["contributes"]
+    contribution, use_cases, fixers = connections["extensions"]["contributes"]
     assert contribution == {
         "point": READERS,
         "schema_version": 1,
@@ -200,6 +249,10 @@ def test_the_package_provides_the_role_and_declares_the_point_and_the_contributi
     assert command["query-contract"] is True and command["reads"] == ["settled"]
     assert (CAPABILITY / command["script"]).is_file()
 
+    # The fixers contribution is a static value; `test_software_analysis_fixer.py`
+    # holds its entries.
+    assert fixers["point"] == FIXERS_POINT and "command" not in fixers
+
 
 def _constant(script: Path, name: str) -> Any:
     """A module-level constant of one of the capability's scripts, read from its
@@ -217,7 +270,11 @@ def test_the_filler_answers_the_point_and_version_the_package_declares() -> None
     """The envelope's `schema_version` is the filler's; the version the backbone binds
     the contribution by is the package's. Held equal, the filler never answers a
     version the contribution does not declare."""
-    contributes = _package(CAPABILITY)["connections"]["extensions"]["contributes"]
+    contributes = [
+        c
+        for c in _package(CAPABILITY)["connections"]["extensions"]["contributes"]
+        if "command" in c  # a static value has no filler
+    ]
     for contribution, module in zip(contributes, ("readers", "settled_use_cases"), strict=True):
         filler = CAPABILITY / "scripts" / "_lib" / f"{module}.py"
         assert _constant(filler, "POINT") == contribution["point"]
@@ -314,13 +371,13 @@ def test_alone_the_contributions_are_inert_and_their_fillers_never_run(
 ) -> None:
     """No capability provides the documentation role, or the work-tracking role: each
     contribution is reported as having no active provider, never as an error, and its
-    filler never runs."""
+    filler, where it has one, never runs."""
     for filler in (FILL, FILL_USE_CASES):
         (project.root / filler).write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     result = CliRunner().invoke(main, ["--color", "never", "validate", "--only", "connections"])
     assert result.exit_code == 0, result.output
     assert "pkit::analysis → software-analysis" in result.output
-    for point in (READERS, USE_CASE_POINT):
+    for point in (READERS, USE_CASE_POINT, FIXERS_POINT):
         assert f"software-analysis contributes {point!r}: no active provider" in result.output
     assert "0 error(s), 0 warning(s)." in result.output
     assert _resolve(READERS) == {
@@ -338,39 +395,51 @@ def test_alone_the_contributions_are_inert_and_their_fillers_never_run(
     assert "Roles it provides (1)\n    pkit::analysis — software-analysis" in shown.output
     assert f"contributes {READERS} (v1, command fill-readers)" in shown.output
     assert f"contributes {USE_CASE_POINT} (v1, command fill-use-cases)" in shown.output
+    assert f"contributes {FIXERS_POINT} (v1)" in shown.output  # a value, no command
     assert shown.output.endswith(
-        f"What connects here (2)\n    out software-analysis contributes {READERS}: "
+        f"What connects here (3)\n    out software-analysis contributes {READERS}: "
+        f"no active provider\n    out software-analysis contributes {FIXERS_POINT}: "
         f"no active provider\n    out software-analysis contributes {USE_CASE_POINT}: "
-        "no active provider\n"
+        "no active provider\n\n  Loaded rules (0)\n    none\n"
     )
 
 
-def _actor(name: str, status: str, *needs: str) -> dict[str, Any]:
-    anchors = {"path": ["src/**"]}
-    return {
+def _actor(actor_id: str, name: str, status: str, *needs: str) -> dict[str, str]:
+    """One actor's file, by where it lies — its front matter written as JSON, valid YAML
+    and exact about strings — headed by its id and name."""
+    fields = {
+        "id": actor_id,
         "name": name,
         "status": status,
         "needs": list(needs),
-        "pkit": {"friction": {"anchors": anchors}},
+        "pkit": {"friction": {"anchors": {"path": ["src/**"]}}},
+    }
+    return {
+        actor_at(actor_id): f"---\n{json.dumps(fields, indent=2)}\n---\n\n# {actor_id} — {name}\n"
     }
 
 
 def _actors(repo: AdopterRepo) -> None:
-    """Two actors in force with their needs, and a withdrawn one, in the actors'
-    collection file — front matter written as JSON, valid YAML and exact about strings."""
-    actors = {
-        "ACT-operator": _actor("Operator", "active", "Keep the service up."),
-        "ACT-retired": _actor("Retired", "withdrawn", "Nothing any more"),
-        "ACT-tester": _actor(
-            "Test author",
-            "active",
-            "Run the suite against a clean sandbox",
-            "Read a failure's cause",
-        ),
-    }
-    repo.write({ACTORS: f"---\n{json.dumps(actors, indent=2)}\n---\n\n# Actors\n"})
+    """Two actors in force with their needs, and a withdrawn one, a file each."""
+    repo.write(
+        {
+            **_actor("ACT-operator", "Operator", "active", "Keep the service up."),
+            **_actor("ACT-retired", "Retired", "withdrawn", "Nothing any more"),
+            **_actor(
+                "ACT-tester",
+                "Test author",
+                "active",
+                "Run the suite against a clean sandbox",
+                "Read a failure's cause",
+            ),
+        }
+    )
 
 
+@pytest.mark.process(
+    "fill-readers' end-to-end test: the backbone's runner starts it to resolve the readers "
+    "point, and its document and the lines a person reads come from its own process"
+)
 def test_the_actors_in_force_are_readers_beside_the_defaults(documented: AdopterRepo) -> None:
     _actors(documented)
     entries = {e["id"]: e for e in _resolve(READERS)["entries"]}
@@ -409,12 +478,14 @@ def test_the_actors_in_force_are_readers_beside_the_defaults(documented: Adopter
     ]
 
 
-def test_a_page_may_name_an_actor_as_its_reader(documented: AdopterRepo) -> None:
+def test_a_page_may_name_an_actor_as_its_reader(
+    documented: AdopterRepo, in_process: list[Path]
+) -> None:
     _actors(documented)
     page = "---\nreader: {reader}\nkind: signpost\n---\n\n# A page\n"
     documented.write({"docs/guide.md": page.format(reader="act-tester")})
-    validate = documented.root / LD / "scripts" / "validate.py"
-    completed = run_script(documented, validate.relative_to(documented.root), "--json")
+    validate = LD / "scripts" / "validate.py"
+    completed = run_in_process(documented, validate, "--json")
     assert completed.returncode == 0, completed.stderr
     document = json.loads(completed.stdout)
     assert _findings(document, "error") == []
@@ -425,29 +496,32 @@ def test_a_page_may_name_an_actor_as_its_reader(documented: AdopterRepo) -> None
     # A withdrawn actor is history, not a reader: the page naming it fails living-docs'
     # check, while the analysis, withdrawing an actor soundly, passes its own.
     documented.write({"docs/guide.md": page.format(reader="act-retired")})
-    completed = run_script(documented, validate.relative_to(documented.root), "--json")
+    completed = run_in_process(documented, validate, "--json")
     ((location, _message),) = _findings(json.loads(completed.stdout), "error")
     assert location == "docs/guide.md:/reader"
-    assert run_script(documented, VALIDATE).returncode == 0
+    assert run_in_process(documented, VALIDATE).returncode == 0
+    # Each resolution of the readers point started the filler, in this process.
+    assert [script.name for script in in_process] == ["fill-readers.py"] * 2
 
 
-def test_an_entry_that_is_no_actor_is_no_reader(documented: AdopterRepo) -> None:
-    """The actors file is judged as a whole, an entry alone: an entry whose key is no
-    actor id is not a reader — the filler skips it and still answers — and the
-    capability's own check reports it."""
-    actors = {
-        "ACT-tester": _actor("Test author", "active", "Run the suite"),
-        "USER-stray": _actor("Stray", "active", "Anything"),
-    }
-    documented.write({ACTORS: f"---\n{json.dumps(actors, indent=2)}\n---\n\n# Actors\n"})
-    completed = run_script(documented, FILL, "--json")
+def test_a_file_whose_id_is_no_actor_s_is_no_reader(
+    documented: AdopterRepo, in_process: list[Path]
+) -> None:
+    """An actor file that reads is judged alone: one whose `id` is no actor id is not a
+    reader — the filler skips it and still answers — and the capability's own check
+    reports it."""
+    stray = _actor("USER-stray", "Stray", "active", "Anything")
+    documented.write({**_actor("ACT-tester", "Test author", "active", "Run the suite"), **stray})
+    completed = run_in_process(documented, FILL, "--json")
     assert completed.returncode == 0, completed.stderr
     assert [reader["id"] for reader in json.loads(completed.stdout)["value"]] == ["act-tester"]
     assert [e["id"] for e in _resolve(READERS)["entries"]] == ["act-tester", "maintainer", "user"]
+    assert [script.name for script in in_process] == ["fill-readers.py"]
     locations = [location for location, _message in _findings(_check(documented), "error")]
-    assert f"{ACTORS}#USER-stray" in locations
+    assert f"{actor_at('USER-stray')}:/id" in locations
 
 
+@pytest.mark.usefixtures("in_process")
 def test_no_analysis_contributes_no_reader(documented: AdopterRepo) -> None:
     resolved = _resolve(READERS)
     assert resolved["resolved"], resolved["why"]
@@ -456,18 +530,24 @@ def test_no_analysis_contributes_no_reader(documented: AdopterRepo) -> None:
     assert (ours["state"], ours["query_contract"]) == ("taken", True)
 
 
-def test_an_actors_file_that_cannot_be_read_leaves_the_readers_unresolved(
+@pytest.mark.process(
+    "fill-readers' failing end-to-end test: it fails closed across the process, its exit and "
+    "its standard error the reason the backbone's runner reads as `inert`"
+)
+def test_any_one_actor_file_that_cannot_be_read_leaves_the_readers_unresolved(
     documented: AdopterRepo,
 ) -> None:
     """A command filler fails closed whatever the point's policy (COR-052 point 6):
-    without the actors it gives no answer, never an empty one; and under the
-    readers point's `fail` policy no page's reader is checked against the rest."""
+    without every actor it gives no answer, never a shorter or an empty one; and under
+    the readers point's `fail` policy no page's reader is checked against the rest. One
+    actor file of three that cannot be read is enough (#1346)."""
     _actors(documented)
-    documented.write({ACTORS: "---\nACT-tester: [unclosed\n---\n\n# Actors\n"})
+    tester = actor_at("ACT-tester")
+    documented.write({tester: "---\nid: [unclosed\n---\n\n# ACT-tester — Test author\n"})
     completed = run_script(documented, FILL, "--json")
     assert (completed.returncode, completed.stdout) == (1, "")
     assert completed.stderr == (
-        f"error: the actors cannot be read: {ACTORS}'s front matter does not parse; "
+        f"error: the actors cannot be read: {tester}'s front matter does not parse; "
         "no readers can be given.\n"
     )
     resolved = _resolve(READERS)
@@ -476,13 +556,21 @@ def test_an_actors_file_that_cannot_be_read_leaves_the_readers_unresolved(
     assert ours["state"] == "inert"
     assert ours["reason"] == (
         "command 'fill-readers' exited 1: error: the actors cannot be read: "
-        f"{ACTORS}'s front matter does not parse; no readers can be given"
+        f"{tester}'s front matter does not parse; no readers can be given"
     )
-    # A file that is no collection of actors is no answer either.
-    documented.write({ACTORS: "# Actors, in prose only\n"})
+    # A file with no front matter is no actor, and no answer either.
+    documented.write({tester: "# ACT-tester — Test author, in prose only\n"})
     completed = run_script(documented, FILL, "--json")
     assert completed.returncode == 1
-    assert completed.stderr.startswith(f"error: the actors cannot be read: {ACTORS} has no ")
+    assert completed.stderr.startswith(f"error: the actors cannot be read: {tester} has no ")
+    # Nor is a file holding keyed entries, as the actors' collection file once did.
+    entries = "---\nACT-tester:\n  name: Test author\n  pkit: {friction: {}}\n---\n"
+    documented.write({tester: entries})
+    completed = run_script(documented, FILL, "--json")
+    assert completed.returncode == 1
+    assert completed.stderr.startswith(
+        f"error: the actors cannot be read: {tester} holds keyed entries: "
+    )
 
 
 # --- the evidence point (DEC-001 point 7) ----------------------------------------------------
@@ -679,7 +767,15 @@ def _record(outcomes: Mapping[str, str], evidence: list[Any] | None = None) -> s
     }
     if evidence is not None:
         front["evidence"] = evidence
-    return f"---\n{json.dumps(front, indent=2)}\n---\n\n# 2026-10-01 — First run\n"
+    # A body that holds the record's structure, which the capability checks always
+    # (DEC-001 point 1): an item for each outcome, and a gap for each regression or gap.
+    said = "\n".join(f"- **{key} — {outcome}.** Reviewed." for key, outcome in outcomes.items())
+    flagged = [key for key, o in outcomes.items() if o in ("code-regressed", "gap-found")]
+    gaps = "\n".join(f"- **{key}:** a gap. **Resolution:** reported." for key in flagged)
+    return (
+        f"---\n{json.dumps(front, indent=2)}\n---\n\n# 2026-10-01 — First run\n\n"
+        f"## Outcomes\n\n{said}\n\n## Gaps\n\n{gaps or 'None.'}\n"
+    )
 
 
 def test_a_record_copies_evidence_as_support_for_an_outcome(seeded: AdopterRepo) -> None:
@@ -695,7 +791,7 @@ def test_a_record_copies_evidence_as_support_for_an_outcome(seeded: AdopterRepo)
     document = _check(seeded)
     # The evidence says nothing against the record; UC-002's regression is reported
     # open, as any is until its artefact is revalidated after the record.
-    assert [f for f in document["findings"] if f["severity"] != "report"] == []
+    assert [f for f in _beside_unbound(document) if f["severity"] != "report"] == []
     ((location, message),) = _findings(document, "report")
     assert location == f"{RECORD}:/outcomes/UC-002"
     assert message.startswith("UC-002's regression is open")
@@ -705,7 +801,7 @@ def test_a_record_copies_evidence_as_support_for_an_outcome(seeded: AdopterRepo)
     # The full entry, `steps`, `where` and `by` included, is a copy like any other.
     full = _keyed(EVIDENCE_ENTRY, artefact="UC-001")
     seeded.write({EVIDENCE_FILLER: _evidence(full), RECORD: _record({"UC-001": "holds"}, [full])})
-    assert _check(seeded)["findings"] == []
+    assert _beside_unbound(_check(seeded)) == []
 
 
 def test_evidence_never_replaces_an_outcome(seeded: AdopterRepo) -> None:
@@ -769,7 +865,7 @@ def test_an_evidence_entry_s_id_is_its_own_three_fields(
             "fields (DEC-001 point 7)",
         )
     ]
-    assert run_script(seeded, VALIDATE).returncode == 1
+    assert run_in_process(seeded, VALIDATE).returncode == 1
 
 
 def _withdraw(repo: AdopterRepo, rel: str) -> None:
@@ -857,7 +953,7 @@ def test_a_copy_that_differs_from_the_point_warns(seeded: AdopterRepo) -> None:
             "again otherwise — revalidate UC-001 against it (DEC-001 point 7)",
         )
     ]
-    assert run_script(seeded, VALIDATE).returncode == 0
+    assert run_in_process(seeded, VALIDATE).returncode == 0
 
 
 def test_the_point_s_own_entries_warn_on_a_check_or_id_not_their_own(
@@ -902,7 +998,7 @@ def test_the_point_s_own_entries_warn_on_a_check_or_id_not_their_own(
     ]
     held = {e["id"]: e for e in _resolve(EVIDENCE)["entries"]}
     assert held[_id("UC-002", check=BRIDGE)]["replaces"] == ["pytest-bridge"]
-    assert run_script(seeded, VALIDATE).returncode == 0
+    assert run_in_process(seeded, VALIDATE).returncode == 0
 
 
 def test_a_copy_the_point_no_longer_holds_says_nothing(seeded: AdopterRepo) -> None:
@@ -913,42 +1009,42 @@ def test_a_copy_the_point_no_longer_holds_says_nothing(seeded: AdopterRepo) -> N
         {EVIDENCE_FILLER: _evidence(_entry("UC-001")), RECORD: _record({"UC-001": "holds"}, [old])}
     )
     document = _check(seeded)
-    assert document["findings"] == []
+    assert _beside_unbound(document) == []
     assert document["summary"][1] == (
         f"evidence ({EVIDENCE}): 1 held; 1 copied entry(ies) compared with it."
     )
     seeded.write({EVIDENCE_FILLER: None})
     document = _check(seeded)
-    assert document["findings"] == []
+    assert _beside_unbound(document) == []
     assert document["summary"][1] == (
         f"evidence ({EVIDENCE}) unresolved — unfilled: no filler is declared and the point has "
         "no default; 1 copied entry(ies) not compared."
     )
 
 
-# Slow by design: the seed stamped under a `pkit` of the test's own, so no template has it.
-def test_the_point_is_read_only_when_a_record_copies_evidence(
-    project: AdopterRepo,
-    pkit_on_path: Path,
-    tmp_path_factory: pytest.TempPathFactory,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _without_connections() -> Runner:
+    """A `pkit` that answers nothing for a point: `connections` exits 3 with no output,
+    and every other command is the in-process `pkit`'s."""
+    pkit = InProcessPkit()
+
+    def broken(args: Sequence[str], **options: Any) -> subprocess.CompletedProcess[Any]:
+        if list(args[1:2]) == ["connections"]:
+            return subprocess.CompletedProcess(list(args), 3, "", "")
+        return pkit(args, **options)
+
+    return broken
+
+
+def test_the_point_is_read_only_when_a_record_copies_evidence(seeded: AdopterRepo) -> None:
     """A `pkit` that answers nothing for the point is never asked while no record
     copies evidence; once one does, no document is an unresolved point, which says
     nothing but the summary line."""
-    broken = tmp_path_factory.mktemp("broken-pkit")
-    (broken / "pkit").write_text(
-        f'#!/bin/sh\nif [ "$1" = connections ]; then exit 3; fi\nexec "{pkit_on_path}/pkit" "$@"\n',
-        encoding="utf-8",
-    )
-    (broken / "pkit").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{broken}{os.pathsep}{os.environ['PATH']}")
-    seed(project)
-    project.write({RECORD: _record({"UC-001": "holds"})})
-    document = _check(project)
-    assert document["findings"] == []
-    assert len(document["summary"]) == 1
-    project.write({RECORD: _record({"UC-001": "holds"}, [_entry("UC-001")])})
-    document = _check(project)
-    assert document["findings"] == []
+    broken = _without_connections()
+    seeded.write({RECORD: _record({"UC-001": "holds"})})
+    document = _check(seeded, pkit=broken)
+    assert _beside_unbound(document) == []
+    assert [line for line in document["summary"] if line.startswith("evidence")] == []
+    seeded.write({RECORD: _record({"UC-001": "holds"}, [_entry("UC-001")])})
+    document = _check(seeded, pkit=broken)
+    assert _beside_unbound(document) == []
     assert f"`pkit connections resolve {EVIDENCE} --json` exited 3" in document["summary"][1]

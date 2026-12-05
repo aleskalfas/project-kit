@@ -11,8 +11,8 @@ Two readings, each where it is safe:
   writes nothing until its placeholders are filled. A bracket with no space
   inside, or opening in capitals, is code (`Vec<u8>`, `Map<String, int>`), not
   a placeholder.
-- **By the texts shipped**, for an artefact. What the stamp leaves for a person
-  to write is a template's placeholder, and what a person passes the artefact
+- **By the texts shipped**, for an artefact. What the stamp left for a person
+  to write was a template's placeholder, and what a person passes the artefact
   stamp comes from the skill's commands, so an artefact — its own fields, its
   body — and the artefact stamp's texts are matched against exactly those
   (`left_in`): the capitalised ones a shape would take for code (`<Title>`,
@@ -20,7 +20,9 @@ Two readings, each where it is safe:
   (`maps <user id> to a session`, code a body quotes) never are. The lists are
   append-only: a template reworded keeps its old placeholder here, so what was
   stamped before still fails until it is filled. A test holds them to the
-  templates and the skill.
+  templates and the skill. What the stamp leaves now, in a field a writer
+  fills or a body part, is its hint, which is found by its mark and needs no
+  list (`structure.hints`).
 """
 
 from __future__ import annotations
@@ -31,9 +33,10 @@ from collections.abc import Sequence
 #: The shape both the backbone's writers and the record stamp refuse.
 PLACEHOLDER = re.compile(r"<[a-z][^<>\n]*\s[^<>\n]*>")
 
-#: Every placeholder the artefact templates (`templates/actors.md`, `glossary.md`,
-#: `use-case.md`, `journey.md`) ever shipped in a front matter's value or a body.
-#: Append-only.
+#: Every placeholder the artefact templates (`templates/actor.md`, `glossary.md`,
+#: `use-case.md`, `journey.md`, the three kinds of requirement's, and `actors.md`, the
+#: collection template that `actor.md` replaced) ever shipped in a front matter's value
+#: or a body. Append-only.
 IN_TEMPLATES = (
     "<Display name>",
     "<what this actor needs from the system, in one sentence>",
@@ -59,6 +62,8 @@ IN_TEMPLATES = (
     "<what the actor achieves in this use case>",
     "<what carries over, and how it could break>",
     "<the state that shows the whole path succeeded>",
+    "<record it rests on>",
+    "<test that verifies it>",
 )
 
 #: Every placeholder the `analysis-author` skill's commands ever showed for a text the

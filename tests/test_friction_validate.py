@@ -2,13 +2,16 @@
 findings COR-050 point 12 assigns to validation (Task #988).
 
 Built on the shared adopter-repository fixture: a real install, so the
-container schema is read from the adopter's own `.pkit/schemas/backbone/`.
+container schema is read from the adopter's own `.pkit/schemas/backbone/`. A
+test that commits does so on the install the template committed
+(`commit_install`).
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -25,6 +28,24 @@ from project_kit.manifest import (
     write_backbone_manifest,
 )
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.friction_documents import (
+    ADR,
+    ADR_OVERLAY,
+    LISTED,
+    POINTED,
+    POINTS,
+    adr,
+    blocks_in_history,
+    commit_install,
+    document,
+    listed_record,
+    pointed_record,
+)
+from tests.shipped_rule_sets import own, shipped_rules, without_shipped_rule_sets
+
+#: The documents here say each artefact's answers beside its anchors, and each write
+#: takes them into answer files, as a change writes them (COR-062 point 1).
+pytestmark = pytest.mark.usefixtures("answers_in_files")
 
 CONFIG = ".pkit/project/config.yaml"
 
@@ -104,13 +125,17 @@ def _kinds(result: fv.FrictionValidation) -> list[fv.FrictionFindingKind]:
 # --- discovery -------------------------------------------------------------
 
 
-def test_document_with_valid_block_is_discovered_and_clean(adopter: AdopterRepo) -> None:
-    adopter.write({CONFIG: _config(["docs"]), "docs/guide.md": VALID_DOCUMENT})
+def test_document_with_valid_block_is_discovered_and_read_whole(adopter: AdopterRepo) -> None:
+    """A block as history before the move holds it, answers and all, is read whole, as
+    the walk of history reads it (COR-062 point 6). Its only error is that its answers
+    have not moved (point 11)."""
+    with blocks_in_history():
+        adopter.write({CONFIG: _config(["docs"]), "docs/guide.md": VALID_DOCUMENT})
     result = fv.validate_friction(adopter.root)
 
-    assert result.errors == (), [f.message for f in result.errors]
+    assert _kinds(result) == [fv.FrictionFindingKind.ANSWERS_NOT_MOVED]
     assert not result.is_dormant
-    (artefact,) = result.discovery.artefacts
+    (artefact,) = own(result.discovery.artefacts)
     assert artefact.kind is fd.ArtefactKind.DOCUMENT
     assert artefact.id == "guide"
     assert artefact.path == "docs/guide.md"
@@ -131,7 +156,7 @@ def test_collection_entries_are_artefacts_and_the_malformed_one_is_reported(
     adopter.write({CONFIG: _config(["docs"]), "docs/rules.md": COLLECTION})
     result = fv.validate_friction(adopter.root)
 
-    first, second = result.discovery.artefacts
+    first, second = own(result.discovery.artefacts)
     assert (first.kind, first.id, first.location) == (
         fd.ArtefactKind.ENTRY,
         "RS-CMN-001",
@@ -161,7 +186,7 @@ def test_front_matter_outside_declared_places_is_never_read(adopter: AdopterRepo
         }
     )
     result = fv.validate_friction(adopter.root)
-    assert [a.path for a in result.discovery.artefacts] == ["docs/guide.md"]
+    assert [a.path for a in own(result.discovery.artefacts)] == ["docs/guide.md"]
     assert result.errors == ()
 
 
@@ -175,7 +200,7 @@ def test_plain_yaml_in_a_place_is_not_a_document(adopter: AdopterRepo) -> None:
         }
     )
     result = fv.validate_friction(adopter.root)
-    assert [a.path for a in result.discovery.artefacts] == ["docs/guide.md"]
+    assert [a.path for a in own(result.discovery.artefacts)] == ["docs/guide.md"]
     assert result.errors == ()
 
 
@@ -188,8 +213,11 @@ def test_glob_places_and_duplicate_matches_read_each_file_once(adopter: AdopterR
         }
     )
     result = fv.validate_friction(adopter.root)
-    assert [a.path for a in result.discovery.artefacts] == ["docs/deep/other.md", "docs/guide.md"]
-    assert all(a.place.pattern == "docs/**/*.md" for a in result.discovery.artefacts)
+    assert [a.path for a in own(result.discovery.artefacts)] == [
+        "docs/deep/other.md",
+        "docs/guide.md",
+    ]
+    assert all(a.place.pattern == "docs/**/*.md" for a in own(result.discovery.artefacts))
 
 
 def test_a_place_ending_in_double_star_means_every_markdown_file_beneath(
@@ -204,11 +232,15 @@ def test_a_place_ending_in_double_star_means_every_markdown_file_beneath(
         }
     )
     result = fv.validate_friction(adopter.root)
-    assert [a.path for a in result.discovery.artefacts] == ["docs/deep/other.md", "docs/guide.md"]
+    assert [a.path for a in own(result.discovery.artefacts)] == [
+        "docs/deep/other.md",
+        "docs/guide.md",
+    ]
     assert result.errors == ()
 
 
-# --- capability places (the package schema's `{path, location?}`) ------------
+# --- capability places (the package schema's
+#     `{path, location?, type?, revisits?, derived-links?, description?}`)
 
 EVIDENCE_PACKAGE = ".pkit/capabilities/evidence/package.yaml"
 
@@ -251,7 +283,7 @@ def test_capability_places_are_read_in_the_package_schema_shape(
     )
     result = fv.validate_friction(adopter.root)
 
-    places = result.discovery.places
+    places = own(result.discovery.places)
     assert [(p.pattern, p.declaration.value, p.declaration.pointer) for p in places] == [
         ("tech-docs/evidence/**/*.md", "**/*.md", "/friction/places/0"),
         ("handbook/guides/*.md", "*.md", "/friction/places/1"),
@@ -259,7 +291,7 @@ def test_capability_places_are_read_in_the_package_schema_shape(
     ]
     assert {p.source for p in places} == {"capability:evidence"}
     assert {p.declaration.file for p in places} == {EVIDENCE_PACKAGE}
-    assert [a.id for a in result.discovery.artefacts] == ["run", "guide", "note"]
+    assert [a.id for a in own(result.discovery.artefacts)] == ["run", "guide", "note"]
     assert result.errors == ()
 
 
@@ -290,14 +322,17 @@ def test_a_capability_place_in_another_shape_is_a_finding_and_is_not_walked(
     adopter.write({"docs/evidence/run.md": _document("run", anchors={"path": ["src/**"]})})
     result = fv.validate_friction(adopter.root)
 
-    (place,) = result.discovery.places
+    (place,) = own(result.discovery.places)
     assert place.pattern == "docs/evidence/**/*.md"
-    assert [a.id for a in result.discovery.artefacts] == ["run"]
+    assert [a.id for a in own(result.discovery.artefacts)] == ["run"]
     assert {f.kind for f in result.errors} == {fv.FrictionFindingKind.MALFORMED_PLACE}
     assert {f.location for f in result.errors} == {EVIDENCE_PACKAGE}
     reasons = {f.pointer: f.message.split(", so friction discovery")[0] for f in result.errors}
     assert reasons == {
-        "/friction/places/0": "the place is text ('**/*.md'), not an object `{path, location?}`",
+        "/friction/places/0": (
+            "the place is text ('**/*.md'), not an object "
+            "`{path, location?, type?, revisits?, derived-links?, description?}`"
+        ),
         "/friction/places/1": "the place has no `path`",
         "/friction/places/2": "the place's `path` is a list, not a path or glob",
         "/friction/places/3": "the place's `location` is a list, not a name from `docs.locations`",
@@ -316,8 +351,8 @@ def test_a_capability_place_in_another_shape_is_a_finding_and_is_not_walked(
     }
     assert result.errors[0].message.endswith(
         "so friction discovery walks nothing under it; a capability place is "
-        "`{path, location?}`, its `location` naming a `docs.locations` entry written "
-        "`{path, root?}` (COR-050 point 7)."
+        "`{path, location?, type?, revisits?, derived-links?, description?}`, "
+        "its `location` naming a `docs.locations` entry written `{path, root?}` (COR-050 point 7)."
     )
 
 
@@ -327,6 +362,7 @@ def test_a_malformed_capability_place_fails_validate_even_while_dormant(
     """Nothing is walked, so the pass is dormant — yet the declaration it could not
     read is an error, and the count line says a place was not walked."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     _evidence_declares(adopter, "friction:\n  places: {path: notes}\n")
     result = fv.validate_friction(adopter.root)
 
@@ -352,6 +388,7 @@ def test_a_capability_place_leaving_the_repository_through_a_link_is_a_finding(
     """A place whose location, or whose own path, is a link out of the repository
     is reported where it is declared — and nothing beyond the link is read."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     outside = adopter.root.parent / f"{adopter.root.name}-outside"  # beside the repository
     outside.mkdir()
     (outside / "stray.md").write_text(_document("stray", anchors={"path": ["a"]}))
@@ -413,11 +450,11 @@ def test_a_capability_place_lies_inside_the_recorded_location_when_one_is_record
     docs_roots.record_location(adopter.root, "evidence", "legacy", "records/notes")
     result = fv.validate_friction(adopter.root)
 
-    assert [p.pattern for p in result.discovery.places] == [
+    assert [p.pattern for p in own(result.discovery.places)] == [
         "records/runs/**/*.md",
         "records/notes/*.md",
     ]
-    assert [a.id for a in result.discovery.artefacts] == ["recorded", "note"]
+    assert [a.id for a in own(result.discovery.artefacts)] == ["recorded", "note"]
     assert result.errors == ()
 
 
@@ -426,7 +463,7 @@ def test_discovery_reads_the_recorded_location_of_the_state_it_is_given(
 ) -> None:
     """The change check reads its base commit through a tree: the location
     recorded in that commit places the base's places, not the working tree's."""
-    adopter = make_adopter_repo(capabilities=("evidence",))
+    adopter = make_adopter_repo(capabilities=("evidence",), prepare=commit_install)
     _evidence_declares(
         adopter,
         "docs:\n"
@@ -477,6 +514,7 @@ def test_a_synced_copy_declared_as_a_place_is_refused_even_while_dormant(
     adopter by sync: declared as a place it is an error at its declaration, and
     it is not walked — so the pass is dormant, and the error stands."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     manifest = read_backbone_manifest(adopter.root)
     assert manifest is not None
     (evidence,) = [c for c in manifest.components if c.name == "evidence"]
@@ -542,7 +580,7 @@ def test_a_place_in_the_methodology_source_is_not_a_synced_copy(
     result = fv.validate_friction(adopter.root)
 
     assert result.discovery.synced == ()
-    assert [a.id for a in result.discovery.artefacts] == ["cli", "evidence"]
+    assert [a.id for a in own(result.discovery.artefacts)] == ["cli", "evidence"]
     assert result.errors == (), [f.message for f in result.errors]
 
 
@@ -553,16 +591,20 @@ def test_a_glob_matching_a_synced_copy_and_the_project_s_own_file_refuses_only_t
     other shipped file are synced copies, reported at the declaration and not
     walked; the `project/` tier inside it is the adopter's, and is walked."""
     adopter = make_adopter_repo(capabilities=("evidence",))
-    own = ".pkit/capabilities/evidence/project/notes.md"
+    project_file = ".pkit/capabilities/evidence/project/notes.md"
     place = ".pkit/capabilities/evidence/**/*.md"
     adopter.write(
-        {CONFIG: _config([place]), EVIDENCE_README: _anchored("copied"), own: _anchored("own")}
+        {
+            CONFIG: _config([place]),
+            EVIDENCE_README: _anchored("copied"),
+            project_file: _anchored("own"),
+        }
     )
     result = fv.validate_friction(adopter.root)
 
-    assert [a.path for a in result.discovery.artefacts] == [own]
+    assert [a.path for a in own(result.discovery.artefacts)] == [project_file]
     synced = [m.path for m in result.discovery.synced]
-    assert EVIDENCE_README in synced and own not in synced
+    assert EVIDENCE_README in synced and project_file not in synced
     assert len(synced) > 3  # the message names three and counts the rest
     (finding,) = result.errors
     assert (finding.kind, finding.location, finding.pointer) == (
@@ -590,7 +632,7 @@ def test_without_the_tree_s_ownership_module_the_synced_check_is_reported_skippe
     adopter.write({CONFIG: _config([place]), place: _anchored("cli")})
     result = fv.validate_friction(adopter.root)
 
-    assert [a.id for a in result.discovery.artefacts] == ["cli"]
+    assert [a.id for a in own(result.discovery.artefacts)] == ["cli"]
     assert result.errors == (), [f.message for f in result.errors]
     unavailable = fv.FrictionFindingKind.OWNERSHIP_UNAVAILABLE
     (report,) = [f for f in result.reports if f.kind is unavailable]
@@ -630,6 +672,7 @@ def test_a_capability_surface_entry_in_another_shape_is_a_finding(
     """An entry that is not a path is an error at its entry, never dropped
     silently; the entries that are paths are still read."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     _evidence_declares(adopter, "friction:\n  surface: ['src/**', {path: lib}, 42, '']\n")
     result = fv.validate_friction(adopter.root)
 
@@ -658,6 +701,7 @@ def test_a_capability_surface_that_is_not_a_list_fails_validate_even_while_dorma
     make_adopter_repo: MakeAdopterRepo,
 ) -> None:
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     _evidence_declares(adopter, "friction:\n  surface: src/**\n")
     result = fv.validate_friction(adopter.root)
 
@@ -699,7 +743,8 @@ def test_a_held_document_is_walked_by_no_place_and_neither_measure_counts_it(
     """The project's place encloses the held folder: the record is left out of its
     walk and kept with its owner and that place, never an artefact — so the
     whole-repository check counts it neither as unanchored nor anywhere else."""
-    adopter = make_adopter_repo(capabilities=("evidence",))
+    adopter = make_adopter_repo(capabilities=("evidence",), prepare=commit_install)
+    without_shipped_rule_sets(adopter)
     _evidence_declares(adopter, HELD_RUNS)
     adopter.write(
         {
@@ -711,8 +756,8 @@ def test_a_held_document_is_walked_by_no_place_and_neither_measure_counts_it(
     result = fv.validate_friction(adopter.root)
     discovery = result.discovery
 
-    assert [a.path for a in discovery.artefacts] == ["docs/plain.md"]
-    assert [f.path for f in discovery.files] == ["docs/plain.md"]
+    assert [a.path for a in own(discovery.artefacts)] == ["docs/plain.md"]
+    assert [f.path for f in own(discovery.files)] == ["docs/plain.md"]
     (folder,) = discovery.held_folders
     assert (folder.pattern, folder.component, folder.skipped) == (
         "docs/evidence/records",
@@ -740,6 +785,7 @@ def test_a_friction_block_anywhere_in_a_held_document_fails_validation_even_whil
     an entry's, a rule's under `rules` — located at the block, whether any place
     is declared or not."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     _evidence_declares(adopter, HELD_RUNS)
     entries = "docs/evidence/records/entries.md"
     rules = "docs/evidence/records/rules.md"
@@ -785,6 +831,7 @@ def test_a_held_document_whose_front_matter_does_not_parse_fails_validation(
     the search, so it is an error of its own — dormant or not — and the document
     lists why it is unreadable."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     _evidence_declares(adopter, HELD_RUNS)
     adopter.write({RECORD: "---\ndate: [2026\npkit:\n  friction: {}\n---\n"})
     result = fv.validate_friction(adopter.root)
@@ -811,7 +858,8 @@ def test_a_held_folder_in_another_shape_is_a_finding_and_holds_nothing(
 ) -> None:
     """A held folder names the location it lies within, and is a folder there: one
     discovery cannot read — plain text, no location, a location not declared, a
-    glob, a path leaving its location — is an error at its entry, and holds
+    glob in its last segment or a `**`, a path leaving its location — is an
+    error at its entry, and holds
     nothing, so a place matching its documents walks them as artefacts."""
     adopter = make_adopter_repo(capabilities=("evidence",))
     _evidence_declares(
@@ -825,18 +873,19 @@ def test_a_held_folder_in_another_shape_is_a_finding_and_holds_nothing(
         "    - {path: '.'}\n"
         "    - {location: logs, path: records}\n"
         "    - {location: runs, path: 'records/*'}\n"
-        "    - {location: runs, path: '../records'}\n",
+        "    - {location: runs, path: '../records'}\n"
+        "    - {location: runs, path: '*/records/**'}\n",
     )
     adopter.write({CONFIG: _config(["docs"]), RECORD: "---\ndate: '2026-10-01'\n---\n"})
     result = fv.validate_friction(adopter.root)
 
     assert (result.discovery.held_folders, result.discovery.held) == ((), ())
-    assert [a.path for a in result.discovery.artefacts] == [RECORD]
+    assert [a.path for a in own(result.discovery.artefacts)] == [RECORD]
     assert {f.kind for f in result.errors} == {fv.FrictionFindingKind.MALFORMED_HELD}
     reasons = {f.pointer: f.message.split(", so friction discovery")[0] for f in result.errors}
     assert reasons == {
         "/friction/held/0": (
-            "the held folder is text ('records'), not an object `{path, location?}`"
+            "the held folder is text ('records'), not an object `{location, path, description?}`"
         ),
         "/friction/held/1": (
             "the held folder names no `location`: a held folder lies within one of the "
@@ -846,7 +895,14 @@ def test_a_held_folder_in_another_shape_is_a_finding_and_holds_nothing(
             "the held folder names location 'logs', which `docs.locations` does not declare "
             "(declared: ['runs'])"
         ),
-        "/friction/held/3": "the held folder's `path` 'records/*' is a glob, not a folder",
+        "/friction/held/3": (
+            "the held folder's `path` 'records/*' ends in a glob: only the segments before the "
+            "folder's own name may be globs"
+        ),
+        "/friction/held/5": (
+            "the held folder's `path` '*/records/**' spans folders with `**`, not a folder or a "
+            "glob of folders at one depth"
+        ),
         "/friction/held/4": (
             "the held folder's `path` '../records' leaves its location (absolute, or with a "
             "`..` segment)"
@@ -872,6 +928,7 @@ def test_a_held_folder_leaving_the_repository_through_a_link_is_a_finding(
     and is reported where it is declared, as a place would be — the document
     names why it is skipped."""
     adopter = make_adopter_repo(capabilities=("evidence",))
+    without_shipped_rule_sets(adopter)
     outside = adopter.root.parent / f"{adopter.root.name}-outside"  # beside the repository
     (outside / "records").mkdir(parents=True)
     (outside / "records" / "run.md").write_text("---\ndate: '2026-10-01'\n---\n")
@@ -901,23 +958,26 @@ def test_a_held_folder_leaving_the_repository_through_a_link_is_a_finding(
 
 
 def test_dangling_deferral_is_an_error_naming_the_anchor(adopter: AdopterRepo) -> None:
-    adopter.write(
-        {
-            CONFIG: _config(["docs"]),
-            "docs/guide.md": _document(
-                "guide",
-                anchors={"path": ["src/**"]},
-                revalidated={
-                    "deferred": [
-                        {"reason": "no anchor at all"},  # malformed: the block check reports it
-                        {"anchor": {"kind": "path", "value": "lib/**"}, "reason": "later"},
-                        {"anchor": {"kind": "record", "value": "COR-050"}, "reason": "later"},
-                        {"anchor": {"kind": "path", "value": "src/**"}, "reason": "kept"},
-                    ]
-                },
-            ),
-        }
-    )
+    """A block left holding deferrals, as history before the move holds them, has them
+    judged beside its own failure (COR-062 point 10)."""
+    with blocks_in_history():
+        adopter.write(
+            {
+                CONFIG: _config(["docs"]),
+                "docs/guide.md": _document(
+                    "guide",
+                    anchors={"path": ["src/**"]},
+                    revalidated={
+                        "deferred": [
+                            {"reason": "no anchor at all"},  # malformed: the block check says so
+                            {"anchor": {"kind": "path", "value": "lib/**"}, "reason": "later"},
+                            {"anchor": {"kind": "record", "value": "COR-050"}, "reason": "later"},
+                            {"anchor": {"kind": "path", "value": "src/**"}, "reason": "kept"},
+                        ]
+                    },
+                ),
+            }
+        )
     result = fv.validate_friction(adopter.root)
 
     dangling = [f for f in result.errors if f.kind is fv.FrictionFindingKind.DANGLING_DEFERRAL]
@@ -933,25 +993,26 @@ def test_dangling_deferral_is_an_error_naming_the_anchor(adopter: AdopterRepo) -
 def test_an_anchor_deferred_twice_is_an_error_at_each_later_entry(adopter: AdopterRepo) -> None:
     """COR-050 point 4: one entry per anchor. The first entry stands; each later one for
     the same kind and value is the finding — another anchor's entry between them, or the
-    same value under another kind, is no repeat."""
-    adopter.write(
-        {
-            CONFIG: _config(["docs"]),
-            "docs/guide.md": _document(
-                "guide",
-                anchors={"path": ["src/**", "COR-050"], "record": ["COR-050"]},
-                revalidated={
-                    "deferred": [
-                        {"anchor": {"kind": "path", "value": "src/**"}, "reason": "old words"},
-                        {"anchor": {"kind": "record", "value": "COR-050"}, "reason": "later"},
-                        {"anchor": {"kind": "path", "value": "COR-050"}, "reason": "a path"},
-                        {"anchor": {"kind": "path", "value": "src/**"}, "reason": "new words"},
-                        {"anchor": {"kind": "path", "value": "src/**"}, "reason": "third"},
-                    ]
-                },
-            ),
-        }
-    )
+    same value under another kind, is no repeat. Judged in a block history holds."""
+    with blocks_in_history():
+        adopter.write(
+            {
+                CONFIG: _config(["docs"]),
+                "docs/guide.md": _document(
+                    "guide",
+                    anchors={"path": ["src/**", "COR-050"], "record": ["COR-050"]},
+                    revalidated={
+                        "deferred": [
+                            {"anchor": {"kind": "path", "value": "src/**"}, "reason": "old words"},
+                            {"anchor": {"kind": "record", "value": "COR-050"}, "reason": "later"},
+                            {"anchor": {"kind": "path", "value": "COR-050"}, "reason": "a path"},
+                            {"anchor": {"kind": "path", "value": "src/**"}, "reason": "new words"},
+                            {"anchor": {"kind": "path", "value": "src/**"}, "reason": "third"},
+                        ]
+                    },
+                ),
+            }
+        )
     result = fv.validate_friction(adopter.root)
 
     repeated = [f for f in result.errors if f.kind is fv.FrictionFindingKind.DUPLICATE_DEFERRAL]
@@ -964,7 +1025,11 @@ def test_an_anchor_deferred_twice_is_an_error_at_each_later_entry(adopter: Adopt
         "path anchor 'src/**' is deferred again: entry 0 defers it already, and the list holds "
         "one entry per anchor"
     )
-    assert _kinds(result) == [fv.FrictionFindingKind.DUPLICATE_DEFERRAL] * 2
+    assert _kinds(result) == [
+        fv.FrictionFindingKind.DUPLICATE_DEFERRAL,
+        fv.FrictionFindingKind.DUPLICATE_DEFERRAL,
+        fv.FrictionFindingKind.ANSWERS_NOT_MOVED,
+    ]
 
 
 def test_unanchored_because_alone_is_accepted_and_beside_anchors_is_an_error(
@@ -1022,7 +1087,7 @@ def test_an_empty_unanchored_because_is_a_malformed_block(adopter: AdopterRepo) 
     (finding,) = result.errors
     assert finding.kind is fv.FrictionFindingKind.MALFORMED_BLOCK
     assert finding.pointer == "/pkit/friction/unanchored-because"
-    (artefact,) = result.discovery.artefacts
+    (artefact,) = own(result.discovery.artefacts)
     assert artefact.unanchored_because is None  # no reason: counted as forgotten
 
 
@@ -1062,6 +1127,95 @@ def test_artefact_anchor_may_name_a_document_by_path_or_an_entry_by_id(
     cycles = [f for f in result.errors if f.kind is fv.FrictionFindingKind.CYCLE]
     assert len(cycles) == 1
     assert "A -> RS-CMN-001 -> A" in cycles[0].message
+
+
+# --- cycles through record anchors (#1647, COR-050 point 5) ------------------------------
+
+
+def _cycles(adopter: AdopterRepo) -> list[fv.FrictionFinding]:
+    result = fv.validate_friction(adopter.root)
+    assert all(f.kind is fv.FrictionFindingKind.CYCLE for f in result.errors), [
+        f.message for f in result.errors
+    ]
+    return list(result.errors)
+
+
+@pytest.mark.parametrize("value", ["ADR-007", "ADR-007#3"])
+def test_a_cycle_through_a_record_anchor_is_found(adopter: AdopterRepo, value: str) -> None:
+    """The record a place holds anchors an artefact, which anchors the record back, whole
+    or on a point: the record anchor counts as one on the record."""
+    adopter.write(
+        {
+            CONFIG: _config(["docs"]),
+            **ADR_OVERLAY,
+            ADR: adr(anchors={"artefact": ["guide"]}),
+            "docs/guide.md": document("guide", anchors={"record": [value]}),
+        }
+    )
+    (cycle,) = _cycles(adopter)
+    assert cycle.location == ADR
+    assert cycle.pointer == "/pkit/friction/anchors/artefact"
+    assert "form a cycle through anchors.artefact and anchors.record" in cycle.message
+    assert "ADR-007 -> guide -> ADR-007" in cycle.message
+
+    adopter.write({"docs/guide.md": document("guide", anchors={"path": [ADR]})})
+    assert _cycles(adopter) == []  # a path anchor on the record's file names a file
+
+
+def test_a_record_anchoring_itself_whole_or_on_its_point_is_a_cycle(adopter: AdopterRepo) -> None:
+    adopter.write({CONFIG: _config(["docs"]), **ADR_OVERLAY, ADR: adr()})
+    assert _cycles(adopter) == []
+
+    adopter.write({ADR: adr(anchors={"record": ["ADR-007"]})})
+    (whole,) = _cycles(adopter)
+    assert whole.pointer == "/pkit/friction/anchors/record"
+    assert "the artefact anchors to itself: ADR-007 -> ADR-007" in whole.message
+    assert "remove one of the record anchors" in whole.message
+
+    adopter.write({ADR: adr(anchors={"record": ["ADR-007", "ADR-007#3"]})})
+    (point,) = _cycles(adopter)
+    assert point.pointer == "/pkit/friction/anchors/record"
+    assert point.message.startswith(
+        "the artefact anchors itself, and one of its own points ('ADR-007', 'ADR-007#3'), "
+        "which is a cycle"
+    )
+
+
+def test_no_edge_reaches_a_record_outside_every_place(adopter: AdopterRepo) -> None:
+    """A record no place holds is no artefact: its block is not read, so no cycle passes
+    through it. Once a place holds it, the same anchors close a cycle."""
+    back = pointed_record().replace(
+        '"author": "A. Author <a@example.com>"',
+        '"author": "A. Author <a@example.com>",\n  "pkit": {"friction": '
+        '{"anchors": {"artefact": ["guide"]}}}',
+    )
+    adopter.write(
+        {
+            CONFIG: _config(["docs"]),
+            POINTED: back,
+            "docs/guide.md": document("guide", anchors={"record": ["PRJ-900"]}),
+        }
+    )
+    assert _cycles(adopter) == []
+
+    adopter.write({CONFIG: _config(["docs", ".pkit/decisions/project"])})
+    (cycle,) = _cycles(adopter)
+    assert "PRJ-900 -> guide -> PRJ-900" in cycle.message
+
+
+def test_a_path_anchor_on_an_artefact_s_file_makes_no_cycle(adopter: AdopterRepo) -> None:
+    adopter.write(
+        {
+            CONFIG: _config(["docs"]),
+            "docs/a.md": _document("A", anchors={"path": ["docs/b.md"]}),
+            "docs/b.md": _document("B", anchors={"artefact": ["A"]}),
+        }
+    )
+    assert _cycles(adopter) == []
+
+    adopter.write({"docs/a.md": _document("A", anchors={"artefact": ["docs/b.md"]})})
+    (cycle,) = _cycles(adopter)
+    assert "A -> B -> A" in cycle.message
 
 
 def test_invalid_mode_is_the_configuration_pass_s_finding_and_reads_as_the_default(
@@ -1112,7 +1266,7 @@ def test_nothing_outside_the_repository_is_walked_or_read(adopter: AdopterRepo) 
     )
     result = fv.validate_friction(adopter.root)
 
-    assert [a.path for a in result.discovery.artefacts] == ["docs/guide.md"]
+    assert [a.path for a in own(result.discovery.artefacts)] == ["docs/guide.md"]
     assert result.errors == ()
 
 
@@ -1136,6 +1290,7 @@ def test_unparsable_front_matter_as_the_only_file_in_a_place_keeps_the_pass_awak
     adopter: AdopterRepo,
 ) -> None:
     """A YAML typo in the only container-carrying file must not switch the check off."""
+    without_shipped_rule_sets(adopter)
     adopter.write(
         {
             CONFIG: _config(["docs"]),
@@ -1370,6 +1525,7 @@ def test_validate_resolves_the_wiring_once_for_every_member_that_reads_it(
 
 
 def test_dormant_when_no_places_are_declared(adopter: AdopterRepo) -> None:
+    without_shipped_rule_sets(adopter)
     adopter.write({"docs/guide.md": "---\npkit:\n  frictoin: 1\n---\n"})
     result = fv.validate_friction(adopter.root)
 
@@ -1379,6 +1535,7 @@ def test_dormant_when_no_places_are_declared(adopter: AdopterRepo) -> None:
 
 
 def test_dormant_when_no_artefact_carries_the_container(adopter: AdopterRepo) -> None:
+    without_shipped_rule_sets(adopter)
     adopter.write(
         {
             CONFIG: _config(["docs"]),
@@ -1397,26 +1554,27 @@ def test_dormant_when_no_artefact_carries_the_container(adopter: AdopterRepo) ->
 
 
 def test_results_are_deterministic_across_runs(adopter: AdopterRepo) -> None:
-    adopter.write(
-        {
-            CONFIG: _config(["docs", "notes/*.md"]),
-            "docs/z.md": _document("Z", anchors={"artefact": ["Y"]}),
-            "docs/y.md": _document("Y", anchors={"artefact": ["Z"]}),
-            "docs/rules.md": COLLECTION,
-            "notes/n.md": _document(
-                "N",
-                anchors={"path": ["src/**"]},
-                revalidated={
-                    "deferred": [{"anchor": {"kind": "path", "value": "x"}, "reason": "r"}]
-                },
-            ),
-        }
-    )
+    with blocks_in_history():
+        adopter.write(
+            {
+                CONFIG: _config(["docs", "notes/*.md"]),
+                "docs/z.md": _document("Z", anchors={"artefact": ["Y"]}),
+                "docs/y.md": _document("Y", anchors={"artefact": ["Z"]}),
+                "docs/rules.md": COLLECTION,
+                "notes/n.md": _document(
+                    "N",
+                    anchors={"path": ["src/**"]},
+                    revalidated={
+                        "deferred": [{"anchor": {"kind": "path", "value": "x"}, "reason": "r"}]
+                    },
+                ),
+            }
+        )
     first = fv.validate_friction(adopter.root)
     second = fv.validate_friction(adopter.root)
 
     assert first.findings == second.findings
-    assert [a.location for a in first.discovery.artefacts] == [
+    assert [a.location for a in own(first.discovery.artefacts)] == [
         "docs/rules.md#RS-CMN-001",
         "docs/rules.md#RS-CMN-002",
         "docs/y.md",
@@ -1427,6 +1585,7 @@ def test_results_are_deterministic_across_runs(adopter: AdopterRepo) -> None:
         fv.FrictionFindingKind.MALFORMED_BLOCK,
         fv.FrictionFindingKind.DANGLING_DEFERRAL,
         fv.FrictionFindingKind.CYCLE,
+        fv.FrictionFindingKind.ANSWERS_NOT_MOVED,
     ]
 
 
@@ -1436,6 +1595,7 @@ def test_results_are_deterministic_across_runs(adopter: AdopterRepo) -> None:
 def test_validate_command_prints_the_friction_section_and_fails_on_errors(
     adopter: AdopterRepo,
 ) -> None:
+    without_shipped_rule_sets(adopter)
     adopter.write({CONFIG: _config(["docs"]), "docs/rules.md": COLLECTION})
     result = CliRunner().invoke(main, ["validate", "--no-refs"])
 
@@ -1469,36 +1629,25 @@ def test_validate_command_reports_settings_findings_once_under_configuration(
     assert fv.validate_friction(adopter.root).errors == ()
 
 
-def test_validate_command_is_dormant_and_passes_on_a_fresh_install(adopter: AdopterRepo) -> None:
+def test_validate_command_passes_on_a_fresh_install_awake_on_the_shipped_rules(
+    adopter: AdopterRepo,
+) -> None:
+    """A fresh install declares no place, yet it receives the backbone's rule sets, whose
+    folder is a place declared to hold rule sets and whose rules carry the container
+    (COR-068; ADR-075 point 1): the pass is awake on them alone, and passes."""
+    rules = len(shipped_rules(adopter.root))
+    assert rules > 0
     result = CliRunner().invoke(main, ["validate", "--no-refs"])
     assert result.exit_code == 0, result.output
-    assert "friction" in result.output
-    assert "no places declared; dormant." in result.output
+    friction = result.output.split("\n  friction\n")[1].split("\n  rule-sets\n")[0]
+    assert friction.strip() == (
+        f"1 place(s), {rules} artefact(s), {rules} carrying the `pkit` container; "
+        "mode warning; 0 error(s), 0 report(s)."
+    )
     assert "All checks passed." in result.output
 
 
-# --- Markdown helpers --------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("---\na: 1\n---\nbody\n", ("a: 1\n", "body\n")),
-        ("---\na: 1\n---\n\n\nbody\n", ("a: 1\n", "body\n")),
-        ("---\na: 1\n", (None, "---\na: 1\n")),  # never closed
-        ("--- \na: 1\n---\n", ("a: 1\n", "")),  # trailing space on the opening fence
-        ("----\na: 1\n---\n", (None, "----\na: 1\n---\n")),  # not a fence
-        ("no front matter\n", (None, "no front matter\n")),
-        # Line endings are read universally: both parts come back with `\n`.
-        ("---\r\na: 1\r\n---\r\nbody\r\n", ("a: 1\n", "body\n")),
-        ("---\r\nb: |\r\n  two\r\n  lines\r\n---\r\n", ("b: |\n  two\n  lines\n", "")),
-        ("--- \r\na: 1\r\n---\t\r\n\r\n\r\nbody\r\n", ("a: 1\n", "body\n")),
-        ("---\ra: 1\r---\rbody\r", ("a: 1\n", "body\n")),  # a lone `\r`
-        ("no front matter\r\n", (None, "no front matter\n")),
-    ],
-)
-def test_split_front_matter(text: str, expected: tuple[str | None, str]) -> None:
-    assert fd.split_front_matter(text) == expected
+# --- helpers -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -1516,33 +1665,6 @@ def test_split_front_matter(text: str, expected: tuple[str | None, str]) -> None
 )
 def test_line_break_names_the_one_a_text_is_written_with(text: str, expected: str | None) -> None:
     assert fd.line_break(text) == expected
-
-
-def test_entry_section_runs_to_the_next_heading_of_equal_or_higher_level() -> None:
-    body = "# Set\n\n## RS-1: One\n\ntext\n\n### RS-1 detail\n\nmore\n\n## RS-10 — Ten\n\nten\n"
-    assert fd.entry_section(body, "RS-1") == "## RS-1: One\n\ntext\n\n### RS-1 detail\n\nmore\n"
-    assert fd.entry_section(body, "RS-10") == "## RS-10 — Ten\n\nten\n"
-    assert fd.entry_section(body, "RS-2") == ""
-
-
-def test_entry_section_takes_the_id_as_a_whole_token() -> None:
-    """Two hyphenated ids sharing a prefix: the shorter one's section is never the longer's,
-    whichever comes first."""
-    body = (
-        "## uc-login-sso — Sign in with SSO\n\nsso\n\n"
-        "## uc-login.v2 — Sign in, again\n\nagain\n\n"
-        "## uc-login — Sign in\n\nlogin\n\n"
-        "## uc-login: the details\n\ndetails\n"
-    )
-    assert fd.entry_section(body, "uc-login") == "## uc-login — Sign in\n\nlogin\n"
-    assert fd.entry_section(body, "uc-login-sso") == "## uc-login-sso — Sign in with SSO\n\nsso\n"
-    assert fd.entry_section(body, "uc-login.v2") == "## uc-login.v2 — Sign in, again\n\nagain\n"
-    assert fd.entry_section(body, "uc-log") == ""
-    # Punctuation that continues no id ends it, as the end of the heading does.
-    assert fd.entry_section("## uc-login: Sign in\n\ntext\n", "uc-login") == (
-        "## uc-login: Sign in\n\ntext\n"
-    )
-    assert fd.entry_section("## uc-login.\n\ntext\n", "uc-login") == "## uc-login.\n\ntext\n"
 
 
 def test_is_inside_repository(tmp_path: Path) -> None:
@@ -1593,3 +1715,121 @@ def test_a_glob_with_star_star_inside_a_segment_reads_as_on_python_3_13_and_neve
     )
     files = friction_discovery.files_in_place(root, place)
     assert files == [root / "docs" / "page.md"]
+
+
+# --- anchors on one point of a record (COR-050 point 7) ------------------------------
+
+
+def _pointed(adopter: AdopterRepo, *anchors: str, **record: Any) -> fv.FrictionValidation:
+    adopter.write(
+        {
+            CONFIG: _config(["docs"]),
+            POINTED: pointed_record(**record),
+            "docs/guide.md": _document("guide", anchors={"record": list(anchors)}),
+        }
+    )
+    return fv.validate_friction(adopter.root)
+
+
+_POINT_KINDS = {
+    fv.FrictionFindingKind.DEAD_POINT_ANCHOR,
+    fv.FrictionFindingKind.AMBIGUOUS_POINT_ANCHOR,
+    fv.FrictionFindingKind.RETIRED_POINT_ANCHOR,
+}
+
+
+def _point_findings(result: fv.FrictionValidation) -> list[tuple[str, str, str]]:
+    return [
+        (f.kind.value, f.severity.value, f.pointer)
+        for f in result.findings
+        if f.kind in _POINT_KINDS
+    ]
+
+
+def test_an_anchor_on_a_live_point_and_a_whole_record_anchor_pass(adopter: AdopterRepo) -> None:
+    result = _pointed(adopter, "PRJ-900", "PRJ-900#2", "COR-999")
+    assert _point_findings(result) == []  # a dead whole-record anchor is the checks', as before
+
+
+def test_an_anchor_naming_no_point_of_its_record_is_a_dead_anchor(adopter: AdopterRepo) -> None:
+    result = _pointed(adopter, "PRJ-900#1", "PRJ-900#9", "PRJ-999#1")
+    assert _point_findings(result) == [
+        ("dead-point-anchor", "error", "/pkit/friction/anchors/record/1"),
+        ("dead-point-anchor", "error", "/pkit/friction/anchors/record/2"),
+    ]
+    missing, no_record = (f for f in result.errors if f.kind in _POINT_KINDS)
+    assert "PRJ-900 holds no point 9" in missing.message
+    assert "names no record" in no_record.message
+
+
+def test_a_dead_point_anchor_is_pointed_at_where_the_list_writes_it(
+    adopter: AdopterRepo,
+) -> None:
+    """Beside an entry that is not text, the pointer keeps the index as written."""
+    adopter.write(
+        {
+            CONFIG: _config(["docs"]),
+            POINTED: pointed_record(),
+            "docs/guide.md": _document("guide", anchors={"record": [5, "PRJ-900#9"]}),
+        }
+    )
+    result = fv.validate_friction(adopter.root)
+    assert _point_findings(result) == [
+        ("dead-point-anchor", "error", "/pkit/friction/anchors/record/1"),
+    ]
+
+
+def test_an_anchor_on_a_point_of_a_record_in_list_form_is_dead(adopter: AdopterRepo) -> None:
+    """The record holds a list item numbered 2, and still no point an anchor can name."""
+    adopter.write({LISTED: listed_record()})
+    result = _pointed(adopter, "PRJ-910#2")
+    (finding,) = result.errors
+    assert finding.kind is fv.FrictionFindingKind.DEAD_POINT_ANCHOR
+    assert "PRJ-910 writes its points as a list" in finding.message
+
+
+def test_an_anchor_on_an_id_two_points_share_is_ambiguous(adopter: AdopterRepo) -> None:
+    result = _pointed(adopter, "PRJ-900#2", points=(*POINTS, ("2", "Again", "Twice.")))
+    (finding,) = result.errors
+    assert finding.kind is fv.FrictionFindingKind.AMBIGUOUS_POINT_ANCHOR
+    assert "is ambiguous: 2 points of PRJ-900 have the id 2" in finding.message
+
+
+def test_an_anchor_on_a_retired_point_is_warned_of_naming_its_successors(
+    adopter: AdopterRepo,
+) -> None:
+    retiring = (
+        POINTS[0],
+        ("2", "Retired", "Its content is in points 4 and 5."),
+        ("4", "Fourth", "Part one."),
+        ("5", "Fifth", "Part two."),
+        POINTS[2],
+    )
+    result = _pointed(adopter, "PRJ-900#2", points=retiring, retired={"2": ["4", "5"]})
+    assert result.errors == ()
+    (warning,) = result.warnings
+    assert warning.kind is fv.FrictionFindingKind.RETIRED_POINT_ANCHOR
+    assert "PRJ-900 retires point 2, and its content is in points 4 and 5" in warning.message
+    outcome = fv.outcome(adopter.root)
+    assert [f.severity.value for f in outcome.findings] == ["warning"]
+    assert "0 error(s), 1 warning(s)" in outcome.summary[0]
+
+
+def test_a_malformed_point_in_a_record_anchor_fails_the_container_schema(
+    adopter: AdopterRepo,
+) -> None:
+    result = _pointed(adopter, "PRJ-900#second")
+    malformed = [f for f in result.errors if f.kind is fv.FrictionFindingKind.MALFORMED_BLOCK]
+    assert len(malformed) == 1
+
+
+def test_a_settings_text_read_again_gives_each_reader_its_own_mapping() -> None:
+    """The settings of many commits share their package metadata's text, read once: a
+    reader that changes the mapping it was given changes no other reader's."""
+    text = "friction:\n  places: [docs]\n  exclude: [docs/old]\n"
+    first, _reason = fd._parse_mapping(text)
+    first["friction"]["places"].append("elsewhere")
+    first["added"] = True
+    again, reason = fd._parse_mapping(text)
+    assert again == {"friction": {"places": ["docs"], "exclude": ["docs/old"]}}
+    assert reason is None

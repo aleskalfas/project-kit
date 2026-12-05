@@ -11,6 +11,7 @@ from click.testing import CliRunner
 
 from project_kit import cli, session_guard, versioning
 from tests import sessions
+from tests.adopter_repo import sign_nothing
 
 
 @pytest.fixture
@@ -124,9 +125,11 @@ import subprocess as _subprocess  # noqa: E402 — keep tag tests grouped here
 def tmp_kit_in_git(tmp_path: Path) -> Path:
     """A minimal kit inside a fresh git repo (so `git tag` has a HEAD to tag)."""
     repo = tmp_path
-    _subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    # On `main`, the default branch `tag_version` reads (COR-054 point 1).
+    _subprocess.run(["git", "init", "-q", "--initial-branch=main"], cwd=repo, check=True)
     _subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
     _subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    sign_nothing(repo)  # its commits and the tags `tag_version` makes
 
     source_kit = repo / ".pkit"
     source_kit.mkdir()
@@ -147,6 +150,20 @@ def _cleared(repo: Path) -> session_guard.Clearance:
     cleared = session_guard.clear(repo, confirmed=False, interactive=False)
     assert isinstance(cleared, session_guard.Clearance)
     return cleared
+
+
+def _with_origin(repo: Path, bare_remote: Path) -> None:
+    """`bare_remote` as `repo`'s `origin`, holding its `main`: the default branch
+    `tag_version` reads once a remote exists (COR-054 point 2)."""
+    _subprocess.run(["git", "init", "--bare", "-q", str(bare_remote)], check=True)
+    _subprocess.run(["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True)
+    _subprocess.run(["git", "push", "-q", "origin", "main"], cwd=repo, check=True)
+
+
+def _commit_version(source_kit: Path, version: str) -> None:
+    """`.pkit/VERSION` set to `version` and committed on `main`, as a release would."""
+    (source_kit / "VERSION").write_text(f"{version}\n", encoding="utf-8")
+    _subprocess.run(["git", "commit", "-q", "-am", f"chore: {version}"], cwd=source_kit, check=True)
 
 
 def test_tag_version_creates_annotated_tag(tmp_kit_in_git: Path) -> None:
@@ -172,8 +189,8 @@ def test_tag_version_refuses_when_version_file_missing(tmp_path: Path) -> None:
 
 
 def test_tag_version_refuses_invalid_semver(tmp_kit_in_git: Path) -> None:
-    (tmp_kit_in_git / "VERSION").write_text("not-a-version\n", encoding="utf-8")
-    with pytest.raises(click.ClickException, match="not valid PEP 440"):
+    _commit_version(tmp_kit_in_git, "not-a-version")
+    with pytest.raises(click.ClickException, match="which is no final release version"):
         versioning.tag_version(tmp_kit_in_git)
 
 
@@ -203,8 +220,7 @@ def test_tag_version_push_invokes_git_push(
     """
     repo = tmp_kit_in_git.parent
     bare_remote = repo.parent / "remote.git"
-    _subprocess.run(["git", "init", "--bare", "-q", str(bare_remote)], check=True)
-    _subprocess.run(["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True)
+    _with_origin(repo, bare_remote)
 
     versioning.tag_version(tmp_kit_in_git, push=True, clearance=_cleared(repo))
 
@@ -256,8 +272,7 @@ def test_untag_version_push_deletes_remote_tag(
     # repo.parent — that's the shared pytest session tmp root and would
     # collide with the bare remote created in test_tag_version_push).
     bare_remote = tmp_path_factory.mktemp("untag-remote") / "remote.git"
-    _subprocess.run(["git", "init", "--bare", "-q", str(bare_remote)], check=True)
-    _subprocess.run(["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True)
+    _with_origin(repo, bare_remote)
 
     versioning.tag_version(tmp_kit_in_git, push=True, clearance=_cleared(repo))
     # Sanity check: tag is on the remote.
@@ -310,10 +325,7 @@ def pushable(
     """The kit `pkit version` acts on, its `origin` a bare repository a push
     reaches without a network: (source kit, bare remote)."""
     bare_remote = tmp_path_factory.mktemp("guarded-remote") / "remote.git"
-    _subprocess.run(["git", "init", "--bare", "-q", str(bare_remote)], check=True)
-    _subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=tmp_kit_in_git.parent, check=True
-    )
+    _with_origin(tmp_kit_in_git.parent, bare_remote)
     monkeypatch.setattr(cli, "_target_kit", lambda: tmp_kit_in_git)
     return tmp_kit_in_git, bare_remote
 
@@ -420,21 +432,48 @@ def test_a_push_without_the_guards_clearance_is_not_made(function: Any, pushable
     assert _remote_tags(bare_remote) == ""
 
 
-def test_untag_version_accepts_prerelease_tag(tmp_kit_in_git: Path) -> None:
-    """Pre-release versions (e.g., `v1.2.0rc1`) are valid tag forms per PRJ-004."""
-    (tmp_kit_in_git / "VERSION").write_text("1.2.0rc1\n", encoding="utf-8")
-    versioning.tag_version(tmp_kit_in_git)
-    versioning.untag_version(tmp_kit_in_git)
+def _tagged_with_git(source_kit: Path, version: str) -> str:
+    """`.pkit/VERSION` set to `version`, and its tag made with git alone, so the
+    test holds whatever `pkit version tag` takes."""
+    (source_kit / "VERSION").write_text(f"{version}\n", encoding="utf-8")
+    tag = f"v{version}"
+    _subprocess.run(["git", "tag", "-a", tag, "-m", tag], cwd=source_kit.parent, check=True)
+    return tag
 
-    repo = tmp_kit_in_git.parent
-    result = _subprocess.run(
-        ["git", "tag", "-l", "v1.2.0rc1"],
-        capture_output=True,
-        text=True,
-        cwd=repo,
-        check=True,
+
+def test_untag_version_takes_an_alpha_or_beta_tag(tmp_kit_in_git: Path) -> None:
+    """A pre-release tag that names no candidate, such as `v1.2.0a1`, goes as before."""
+    tag = _tagged_with_git(tmp_kit_in_git, "1.2.0a1")
+    versioning.untag_version(tmp_kit_in_git)
+    assert tag not in _local_tags(tmp_kit_in_git.parent)
+
+
+def test_untag_version_refuses_a_candidates_tag(tmp_kit_in_git: Path) -> None:
+    """A candidate's tag is never moved or deleted (ADR-092 point 4): the refusal
+    names the withdrawal tag in its place, and the tag stays."""
+    tag = _tagged_with_git(tmp_kit_in_git, "1.2.0rc1")
+    with pytest.raises(click.ClickException, match="release candidate's tag") as refused:
+        versioning.untag_version(tmp_kit_in_git)
+    assert "withdrawn/v1.2.0rc1" in refused.value.message
+    assert tag in _local_tags(tmp_kit_in_git.parent)
+
+
+def test_untag_push_refuses_a_candidates_tag_on_the_remote_too(
+    pushable: tuple[Path, Path],
+) -> None:
+    """`--push` deletes nothing either: the candidate's tag stays here and on `origin`."""
+    source_kit, bare_remote = pushable
+    tag = _tagged_with_git(source_kit, "1.2.0rc1")
+    _subprocess.run(
+        ["git", "push", "-q", "origin", tag], cwd=source_kit.parent, check=True, capture_output=True
     )
-    assert result.stdout.strip() == ""
+
+    refused = CliRunner().invoke(cli.main, ["version", "untag", "--push"])
+
+    assert refused.exit_code == 1
+    assert "never moved or deleted" in refused.output
+    assert tag in _local_tags(source_kit.parent)
+    assert f"refs/tags/{tag}" in _remote_tags(bare_remote)
 
 
 # --- unbump_version tests -----------------------------------------------
@@ -447,6 +486,7 @@ def tmp_kit_in_git_with_component(tmp_path: Path) -> Path:
     _subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     _subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
     _subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    sign_nothing(repo)
 
     source_kit = repo / ".pkit"
     source_kit.mkdir()
@@ -500,7 +540,7 @@ def test_unbump_version_reverts_patch(tmp_kit_in_git_with_component: Path) -> No
 def test_unbump_version_refuses_while_tag_exists(tmp_kit_in_git_with_component: Path) -> None:
     """Ordering: must `untag` before `unbump`."""
     versioning.bump_version(tmp_kit_in_git_with_component, "minor")
-    versioning.tag_version(tmp_kit_in_git_with_component)
+    _subprocess.run(["git", "tag", "v0.6.0"], cwd=tmp_kit_in_git_with_component, check=True)
 
     with pytest.raises(click.ClickException, match="still exists locally"):
         versioning.unbump_version(tmp_kit_in_git_with_component)
@@ -644,11 +684,12 @@ def test_promote_version_does_not_broaden(tmp_kit: Path) -> None:
     assert 'requires_backbone: ">=0.1.0,<0.6.0"' in pkg
 
 
-def test_tag_version_accepts_prerelease(tmp_kit_in_git: Path) -> None:
-    """`v1.2.0rc1` is a valid tag form per PRJ-004."""
-    (tmp_kit_in_git / "VERSION").write_text("1.2.0rc1\n", encoding="utf-8")
-    tag = versioning.tag_version(tmp_kit_in_git)
-    assert tag == "v1.2.0rc1"
+def test_tag_version_refuses_a_prerelease(tmp_kit_in_git: Path) -> None:
+    """`pkit version tag` tags final releases only: a candidate's tag stays on the
+    commit its cut made (ADR-092 point 6)."""
+    _commit_version(tmp_kit_in_git, "1.2.0rc1")
+    with pytest.raises(click.ClickException, match="which is no final release version"):
+        versioning.tag_version(tmp_kit_in_git)
 
 
 def test_bump_version_from_prerelease_strips_suffix(tmp_kit: Path) -> None:
@@ -773,3 +814,205 @@ def test_is_at_or_below_orders_by_pep_440(version: str, ceiling: str, at_or_belo
 def test_is_at_or_below_refuses_what_is_not_a_version() -> None:
     with pytest.raises(click.ClickException, match="'latest' is not valid PEP 440"):
         versioning.is_at_or_below("latest", "1.5.0")
+
+
+# --- The floor on another capability (PRJ-002 D4) ---------------------------
+
+_DEPENDENT = (
+    "schema_version: 1\n"
+    "component:\n"
+    "  kind: capability\n"
+    "  name: software-engineering\n"
+    "  version: 0.2.0\n"
+    'requires_backbone: ">=1.0.0,<2.0.0"\n'
+    "# The panel folds through project-management's merge gate.\n"
+    "requires_capabilities:\n"
+    "  - name: project-management\n"
+    '    version: ">=0.54.0,<1.0.0"  # the type axis\n'
+    '  - version: ">=0.1.0"\n'
+    "    name: 'living-docs'\n"
+    "    optional: true\n"
+    "  - name: evidence\n"
+    '    version: "*"\n'
+    "description: After the block.\n"
+)
+
+
+def test_requires_capabilities_entries_reads_each_block_item() -> None:
+    """Each item's `name:` and `version:`, on the `- ` line or a line of its own;
+    a value of another shape has no floor to raise."""
+    entries = versioning.requires_capabilities_entries(_DEPENDENT)
+
+    assert [(e.name, e.range, e.floor) for e in entries] == [
+        ("project-management", ">=0.54.0,<1.0.0", "0.54.0"),
+        ("living-docs", ">=0.1.0", "0.1.0"),
+        ("evidence", None, None),
+    ]
+    assert versioning.requires_capability_entry(_DEPENDENT, "evidence") is None
+    assert versioning.requires_capability_entry(_DEPENDENT, "absent") is None
+
+
+def test_raise_capability_floor_rewrites_only_the_floor() -> None:
+    """The upper bound, the comment, `optional:` and every other line survive, and
+    the changed line is one the changeset guard admits in a release."""
+    raised = versioning.raise_requires_capability_floor(_DEPENDENT, "project-management", "0.55.0")
+
+    assert raised is not None
+    updated, changed = raised
+    assert changed == ">=0.54.0 -> >=0.55.0"
+    assert updated == _DEPENDENT.replace(">=0.54.0,<1.0.0", ">=0.55.0,<1.0.0")
+    (line,) = [
+        new
+        for old, new in zip(_DEPENDENT.splitlines(), updated.splitlines(), strict=True)
+        if old != new
+    ]
+    assert versioning.REQUIRES_CAPABILITIES_RELEASE_LINE.match(line)
+
+    optional = versioning.raise_requires_capability_floor(_DEPENDENT, "living-docs", "0.3.0")
+    assert optional is not None
+    assert "  - version: \">=0.3.0\"\n    name: 'living-docs'\n    optional: true\n" in optional[0]
+
+
+def test_raise_capability_floor_is_raise_only() -> None:
+    assert (
+        versioning.raise_requires_capability_floor(_DEPENDENT, "project-management", "0.54.0")
+        is None
+    )
+    assert (
+        versioning.raise_requires_capability_floor(_DEPENDENT, "project-management", "0.40.0")
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "capability", "version"),
+    [
+        (_DEPENDENT, "evidence", "0.6.0"),  # a range of another shape
+        (_DEPENDENT, "absent", "0.1.0"),
+        (_DEPENDENT, "project-management", "0.55.0rc1"),  # not a release version
+        # A flow list is not read.
+        (
+            'requires_capabilities: [{name: project-management, version: ">=0.54.0"}]\n',
+            "project-management",
+            "0.55.0",
+        ),
+        # Listed twice: which entry the need is on cannot be told.
+        (
+            "requires_capabilities:\n"
+            '  - name: project-management\n    version: ">=0.54.0"\n'
+            '  - name: project-management\n    version: ">=0.50.0"\n',
+            "project-management",
+            "0.55.0",
+        ),
+    ],
+)
+def test_raise_capability_floor_refuses_an_entry_it_cannot_raise(
+    text: str, capability: str, version: str
+) -> None:
+    with pytest.raises(click.ClickException):
+        versioning.raise_requires_capability_floor(text, capability, version)
+
+
+# --- The declared upper bound on another capability (PRJ-002 D4) -------------
+
+
+@pytest.mark.parametrize(
+    ("version", "bound"),
+    [
+        ("1.0.0", "<2.0.0"),  # a major past the bound: up to the next major
+        ("1.3.2", "<2.0.0"),
+        ("2.1.0", "<3.0.0"),
+    ],
+)
+def test_widen_capability_bound_rewrites_only_the_upper_bound(version: str, bound: str) -> None:
+    """The floor, the comment and every other line survive, and the changed line
+    is one the changeset guard admits in a release."""
+    widened = versioning.widen_requires_capability_bound(_DEPENDENT, "project-management", version)
+
+    assert widened is not None
+    updated, changed = widened
+    assert changed == f"<1.0.0 -> {bound}"
+    assert updated == _DEPENDENT.replace(">=0.54.0,<1.0.0", f">=0.54.0,{bound}")
+    entry = versioning.requires_capability_entry(updated, "project-management")
+    assert entry is not None and entry.upper == bound[1:]
+    (line,) = [
+        new
+        for old, new in zip(_DEPENDENT.splitlines(), updated.splitlines(), strict=True)
+        if old != new
+    ]
+    assert versioning.REQUIRES_CAPABILITIES_RELEASE_LINE.match(line)
+
+
+def test_widen_capability_bound_on_a_zero_major_stops_at_the_next_major() -> None:
+    text = 'requires_capabilities:\n  - name: evidence\n    version: ">=0.4.0,<0.6.0"\n'
+
+    widened = versioning.widen_requires_capability_bound(text, "evidence", "0.6.0")
+
+    assert widened is not None
+    assert widened[1] == "<0.6.0 -> <1.0.0"
+    assert '"' + ">=0.4.0,<1.0.0" + '"' in widened[0]
+
+
+@pytest.mark.parametrize(
+    ("capability", "version"),
+    [
+        ("project-management", "0.55.0"),  # the bound admits it: widen-only
+        ("project-management", "0.54.0"),
+        ("living-docs", "5.0.0"),  # no upper bound to widen
+    ],
+)
+def test_widen_capability_bound_leaves_a_bound_that_admits_the_version(
+    capability: str, version: str
+) -> None:
+    assert versioning.widen_requires_capability_bound(_DEPENDENT, capability, version) is None
+
+
+@pytest.mark.parametrize(
+    ("capability", "version"),
+    [
+        ("evidence", "1.0.0"),  # a range of another shape
+        ("absent", "1.0.0"),
+        ("project-management", "1.0.0rc1"),  # not a release version
+    ],
+)
+def test_widen_capability_bound_refuses_an_entry_it_cannot_rewrite(
+    capability: str, version: str
+) -> None:
+    with pytest.raises(click.ClickException):
+        versioning.widen_requires_capability_bound(_DEPENDENT, capability, version)
+
+
+def test_a_key_mentioned_in_a_comment_opens_no_block() -> None:
+    text = (
+        "# requires_capabilities:\n"
+        '#   - name: project-management\n#     version: ">=0.1.0"\n'
+        'requires_backbone: ">=1.0.0"\n'
+    )
+    assert versioning.requires_capabilities_entries(text) == []
+
+
+def test_a_lone_dash_item_and_a_column_zero_item_are_read_and_their_writes_admitted() -> None:
+    """Under a `-` alone on its line the keys sit at their own indent, and a list
+    may sit at the key's column: each is read and raised, and the line the raise
+    rewrites is one the changeset guard admits in a release."""
+    text = (
+        "requires_capabilities:\n"
+        "-\n"
+        "  name: project-management\n"
+        '  version: ">=0.54.0,<1.0.0"\n'
+        '- version: ">=0.1.0"\n'
+        "  name: living-docs\n"
+    )
+
+    assert [(e.name, e.floor) for e in versioning.requires_capabilities_entries(text)] == [
+        ("project-management", "0.54.0"),
+        ("living-docs", "0.1.0"),
+    ]
+    for capability, version, line in (
+        ("project-management", "0.55.0", '  version: ">=0.55.0,<1.0.0"'),
+        ("living-docs", "0.2.0", '- version: ">=0.2.0"'),
+    ):
+        raised = versioning.raise_requires_capability_floor(text, capability, version)
+        assert raised is not None
+        assert line in raised[0].splitlines()
+        assert versioning.REQUIRES_CAPABILITIES_RELEASE_LINE.match(line)

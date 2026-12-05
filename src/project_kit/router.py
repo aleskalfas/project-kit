@@ -37,7 +37,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from collections.abc import MutableMapping
+from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 
 # Bypass: set by an operator to force in-process execution and skip all routing.
@@ -54,14 +54,32 @@ _LOOP_GUARD_ENV = "PKIT_ROUTED"
 # Routing itself is untouched — the subprocess still probes the pin.
 _PIN_UNRESOLVED_ENV = "PKIT_PIN_UNRESOLVED"
 
-# The PRJ-004 canonical distribution URL. Route 2 pins by git tag `v<version>`
-# appended after `@` (PRJ-004's tag-pinning form); tag⟺`.pkit/VERSION`
-# correspondence is a release-discipline property owned by #464 (ADR-039 D3).
-DISTRIBUTION_GIT_URL = "git+ssh://git@github.com/aleskalfas/project-kit.git"
+# The distribution URL compiled into the tool: the repository's public HTTPS URL,
+# the canonical install (PRJ-015 point 1). It is the one value every fetch the tool
+# makes of its own releases reads, and every line it prints that names where pkit
+# comes from (ADR-090 point 1). This is uv's spelling, with its `git+` prefix;
+# git's derives from it (`DISTRIBUTION_REMOTE_URL`). Route 2 pins by git tag
+# `v<version>` appended after `@` (PRJ-004's tag-pinning form); tag⟺`.pkit/VERSION`
+# correspondence is a release-discipline property owned by #464 (ADR-039 D3). The
+# install script, `.pkit/cli/install-pkit.sh`, keeps its own copy, since it runs
+# before any pkit exists to ask, and a test holds the two equal (ADR-090 point 7).
+DISTRIBUTION_GIT_URL = "git+https://github.com/aleskalfas/project-kit.git"
+# git's spelling of the same URL, as `git ls-remote` takes it.
+DISTRIBUTION_REMOTE_URL = DISTRIBUTION_GIT_URL.removeprefix("git+")
+
+# The console script the package declares (`pyproject.toml`, `[project.scripts]`).
+# uv runs from a package only an executable it provides, so a release is run as
+# `uvx --from <source> pkit`. The package's name, `project-kit`, names no
+# executable, and uv refuses it as the command (#3408).
+EXECUTABLE = "pkit"
+
+# git's switch for its terminal prompt. Off, a fetch the server asks a credential
+# of fails at once rather than wait at a terminal for an answer (ADR-090 point 2).
+_TERMINAL_PROMPT_ENV = "GIT_TERMINAL_PROMPT"
 
 # The project-owned pin directive (ADR-049). Its *presence* opts a project into
 # per-project version pinning: the router reads it as the pin source and re-execs
-# `uvx project-kit@<pin>` (route 2) so the pinned version serves every command. A
+# `uvx --from …@v<pin> pkit` (route 2) so the pinned version serves every command. A
 # plain one-line text file — a version, or a PRJ-004 tag/branch/sha token —
 # project-owned and never kit-synced. Deliberately NOT `.pkit/VERSION`: that file
 # records the *source tree's* own identity (route 1's CLI-version stamp), a
@@ -272,10 +290,10 @@ def write_version_pin(root: Path, version: str | None) -> None:
     """Set `root/.pkit/version-pin` to `version`, or remove it when `version` is None.
 
     The one writer of the pin directive (ADR-049): the default pin after an
-    upgrade, the pinned raise, `pkit pin` and `pkit unpin` all come here, and
-    None means unpinned here as it does from `read_version_pin`. The router runs
-    whatever version this file names, so a write cut short must never leave a
-    torn pin for it to route to (#1211). The new pin is written to a temporary
+    upgrade (ADR-064), the pinned raise, `pkit pin` and `pkit unpin` all come
+    here, and None means unpinned here as it does from `read_version_pin`. The
+    router runs whatever version this file names, so a write cut short must never
+    leave a torn pin for it to route to (#1211). The new pin is written to a temporary
     file beside the pin, flushed to disk, and only then renamed over it: the
     file holds the previous pin, byte for byte, or the new one, never part of
     it, and a write that fails leaves no temporary file. Removing is a single
@@ -312,10 +330,31 @@ def is_route_bypassed(environ) -> bool:
 
     Set by `run_bypassed` on the child it bootstraps (ADR-049). A `pkit upgrade`
     reached this way is the target version's own reconcile run *under* a pin
-    raise, not a top-level upgrade — so it skips the redundant ADR-044 tool
+    raise, not a top-level upgrade — so it skips the redundant ADR-063 tool
     staleness probe (which would issue a second `git ls-remote` and print a
     nonsensical "tool is current" line mid-raise)."""
     return _env_true(environ, _BYPASS_ENV)
+
+
+def fell_back_from_pin(environ: Mapping[str, str]) -> bool:
+    """True when the router could not fetch the project's pin and runs this binary
+    instead, and the run is no deliberate bypass (ADR-065 points 8 and 9).
+
+    The router sets its fallback mark, the pin's version, on the environment of
+    the command it degrades (`_notice_pin_unresolved`). `PKIT_NO_ROUTE` marks a
+    run an operator or a raise asked for, so that run is not a fallback. Sync's
+    guard reads it only to choose its message, and `pkit upgrade` refuses under
+    it."""
+    return unresolved_pin(environ) is not None
+
+
+def unresolved_pin(environ: Mapping[str, str]) -> str | None:
+    """The pin the router could not fetch, as its fallback mark names it, or None
+    when the run is no fallback (`fell_back_from_pin`)."""
+    pin = environ.get(_PIN_UNRESOLVED_ENV, "").strip()
+    if not pin or is_route_bypassed(environ):
+        return None
+    return pin
 
 
 def _read_pkit_version(root: Path) -> str | None:
@@ -394,16 +433,43 @@ def _stamp_cli_version(root: Path, environ) -> None:
         environ[_CLI_VERSION_ENV] = version
 
 
+def fetch_environment(environ: Mapping[str, str]) -> dict[str, str]:
+    """A copy of *environ* with git's terminal prompt off, for a process pkit
+    starts only to fetch a release of itself or to probe one (ADR-090 point 2).
+
+    A fetch the server asks a credential of then fails at once, onto its own
+    failure path, rather than wait at a terminal nobody may be at. A process that
+    runs a release's code for the operator's command gets no such copy: the
+    switch would reach every git command that command runs for the project. What
+    the machine's own git configures, a credential helper, an askpass program or
+    a URL rewrite, is left as it is.
+    """
+    return {**environ, _TERMINAL_PROMPT_ENV: "0"}
+
+
+class ReleaseNotFetched(Exception):
+    """The probe of a release failed, so the command that was to run under it did
+    not start (ADR-090 point 2)."""
+
+    def __init__(self, pin: str) -> None:
+        super().__init__(f"pkit {pin} could not be fetched from {DISTRIBUTION_GIT_URL}")
+        self.pin = pin
+
+
 def _run_pinned(pin: str, running: str, argv: list[str], environ: MutableMapping[str, str]) -> None:
     """Route 2: run the command under the pinned wheel, or degrade loudly to self.
 
     Two phases keep degradation clean (ADR-039 D2). First a resolution *probe*
-    (`… project-kit --version`) proves the pin can be fetched/built at all; only
+    (`… pkit --version`) proves the pin can be fetched/built at all; only
     if it can do we run the real command. So an unresolvable pin (offline,
     untagged, missing auth, no `uvx`) is caught *before* the command runs — we
     warn and return so the caller runs self, never double-executing a partially
     applied command. The probe pays a per-version fetch/build the first time,
     cached thereafter (the bounded, eyes-open cost ADR-039 records).
+
+    The probe runs with git's terminal prompt off, so a URL that asks for a
+    credential fails it at once; the run, the operator's command, gets an
+    environment of its own, without the switch (ADR-090 point 2).
     """
     env = dict(environ)
     env[_LOOP_GUARD_ENV] = "1"  # the pinned wheel's router must not route again
@@ -432,7 +498,7 @@ def _notice_pin_unresolved(pin: str, running: str, environ: MutableMapping[str, 
         f"this project pins project-kit {pin}, which could not be resolved (offline, "
         "missing tag, auth, or uvx unavailable)"
     )
-    rerun = f"re-run where `uvx --from {DISTRIBUTION_GIT_URL}@v{pin} project-kit` resolves"
+    rerun = f"re-run where `{pinned_command(pin)}` resolves"
     if _is_older_release(running, pin):
         _warn(
             f"{unresolved}, so this command runs pkit {running} instead, an OLDER pkit than "
@@ -450,9 +516,10 @@ def _notice_pin_unresolved(pin: str, running: str, environ: MutableMapping[str, 
 def _is_older_release(version: str, than: str) -> bool:
     """True iff release *version* is strictly older than release *than*.
 
-    Stdlib-only, for the pre-click hot path: both must be bare
-    `MAJOR.MINOR.PATCH` releases (the only pin `pkit pin` writes, ADR-049);
-    anything else is not ordered, so the caller claims no order it cannot show.
+    Stdlib-only, for the pre-click hot path: each must be a bare
+    `MAJOR.MINOR.PATCH` release (ADR-049) or a release candidate's
+    `MAJOR.MINOR.PATCHrcN`, the two forms a pin takes (ADR-089 point 6).
+    Anything else is not ordered, so the caller claims no order it cannot show.
     """
     parsed, parsed_than = _release_tuple(version), _release_tuple(than)
     if parsed is None or parsed_than is None:
@@ -460,18 +527,40 @@ def _is_older_release(version: str, than: str) -> bool:
     return parsed < parsed_than
 
 
-def _release_tuple(version: str) -> tuple[int, int, int] | None:
-    """*version*'s `MAJOR.MINOR.PATCH` parts, or None when it is not that shape."""
-    parts = version.split(".")
-    if len(parts) != 3 or not all(part.isascii() and part.isdigit() for part in parts):
+def _release_tuple(version: str) -> tuple[int, int, int, int, int] | None:
+    """*version*'s order key, or None when it is neither form a pin takes.
+
+    A candidate sorts below its final release, as PEP 440 orders them: the key
+    is the three parts, then 1 for a release or 0 and N for a candidate `rcN`.
+    """
+    release, rc, candidate = version.partition("rc")
+    parts = release.split(".")
+    if len(parts) != 3 or not all(_is_number(part) for part in parts):
         return None
     major, minor, patch = (int(part) for part in parts)
-    return major, minor, patch
+    if not rc:
+        return major, minor, patch, 1, 0
+    if not _is_number(candidate):
+        return None
+    return major, minor, patch, 0, int(candidate)
+
+
+def _is_number(part: str) -> bool:
+    """True iff *part* is a run of ASCII digits."""
+    return part.isascii() and part.isdigit()
 
 
 def _pinned_base(pin: str) -> list[str]:
-    """The `uvx` prefix that runs project-kit at `pin`'s git tag (`v<pin>`)."""
-    return ["uvx", "--from", f"{DISTRIBUTION_GIT_URL}@v{pin}", "project-kit"]
+    """The `uvx` prefix that runs pkit at `pin`'s git tag (`v<pin>`): the release
+    as the source, then the console script it provides as the command."""
+    return ["uvx", "--from", f"{DISTRIBUTION_GIT_URL}@v{pin}", EXECUTABLE]
+
+
+def pinned_command(pin: str) -> str:
+    """`_pinned_base` as a person types it, for a message that names how to run
+    pkit at `pin`. The package's messages build on it, so the command they name
+    is the one the router runs."""
+    return " ".join(_pinned_base(pin))
 
 
 def run_bypassed(pin: str, argv: list[str], environ=None) -> int:
@@ -493,24 +582,32 @@ def run_bypassed(pin: str, argv: list[str], environ=None) -> int:
     while the outer reconcile still flipped the pin forward (pin-ahead-of-content
     corruption, ADR-049). So drop PKIT_ROUTED from the child env; only
     PKIT_NO_ROUTE is set, and the grandchild reconciles content for real.
+
+    Like route 2, it probes the release first, with git's terminal prompt off,
+    and runs the command only where the probe succeeds; the run gets no switch
+    (ADR-090 point 2). A failed probe raises `ReleaseNotFetched`, and nothing ran.
     """
     env = dict(os.environ if environ is None else environ)
     env[_BYPASS_ENV] = "1"
     env.pop(_LOOP_GUARD_ENV, None)  # never leak the loop guard into the bootstrapped child
+    if not _pin_is_resolvable(pin, env):
+        raise ReleaseNotFetched(pin)
     completed = subprocess.run([*_pinned_base(pin), *argv], env=env)
     return completed.returncode
 
 
-def _pin_is_resolvable(pin: str, env) -> bool:
+def _pin_is_resolvable(pin: str, env: Mapping[str, str]) -> bool:
     """True iff the pinned wheel can be resolved and run (a `--version` probe).
 
     Any launch failure (`uvx` absent) or non-zero exit (fetch/build/tag error)
-    means the pin is unresolvable — the caller then degrades to self.
+    means the pin is unresolvable — the caller then degrades to self, or, in a
+    raise, stops before the run. The probe runs in a copy of *env* with git's
+    terminal prompt off (`fetch_environment`).
     """
     try:
         probe = subprocess.run(
             [*_pinned_base(pin), "--version"],
-            env=env,
+            env=fetch_environment(env),
             capture_output=True,
             text=True,
         )

@@ -984,6 +984,24 @@ def test_a_filler_never_sees_the_base_a_pipeline_names(
     assert _point(repo).value == ["none"]
 
 
+def test_a_filler_never_sees_the_change_s_own_head_a_pipeline_names(
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`PKIT_CHECK_HEAD` is the change check's alone (ADR-068 point 6): no query inherits
+    it, as none inherits the base a pipeline names."""
+    _provider(repo)
+    _command_contributor(
+        repo,
+        "evidence",
+        "head = os.environ.get('PKIT_CHECK_HEAD')\n"
+        + "print(json.dumps({'schema_version': 1, 'value': [head or 'none']}))\n",
+        reads=["settled"],
+    )
+    head = repo.commit("initial")
+    monkeypatch.setenv("PKIT_CHECK_HEAD", head)
+    assert _point(repo).value == ["none"]
+
+
 def test_what_a_filler_read_reads_back_from_the_point_s_document(repo: AdopterRepo) -> None:
     """The run cache keeps a point as its document: what each filler read survives."""
     _provider(repo)
@@ -1133,6 +1151,7 @@ def test_resolve_prints_the_point_as_the_status_report_resolves_it(repo: Adopter
             {"id": "n1", "origin": "notes", "replaces": [], "value": "n1"},
         ],
         "removals": [{"id": "d1", "reason": "Not ours.", "removed_from": [dp.DEFAULT]}],
+        "set_aside": [],
         "fillers": [
             {
                 "source": "project filler",
@@ -1411,7 +1430,8 @@ def test_the_human_output_carries_no_outcome(repo: AdopterRepo) -> None:
 def _listed_outcomes() -> set[str]:
     """The values of `outcome` the CLI reference's `connections resolve` entry lists."""
     text = CLI_README.read_text(encoding="utf-8")
-    entry = text.split("### `connections resolve <address> [--json]`", 1)[1].split("\n## ", 1)[0]
+    entry = text.split("### `connections resolve <address> [--json]`", 1)[1]
+    entry = re.split(r"\n##+ ", entry, maxsplit=1)[0]
     listing = entry.split("- **`outcome`, how the resolution ended.**", 1)[1]
     return set(re.findall(r"^  - `([a-z-]+)` — ", listing, flags=re.MULTILINE))
 

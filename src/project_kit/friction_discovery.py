@@ -19,8 +19,9 @@ is the one reader of those declarations and the one walker of the places:
   to validation — is done in `friction_validate`.
 - `declared_places` — the resolved places, project first (in declaration
   order) then capabilities by name. A capability's place is an object
-  `{path, location?}` (the package schema's `friction-place`): with
-  `location`, inside that entry of the document locations it declares — where
+  `{path, location?, type?, revisits?, derived-links?, description?}` (the package schema's
+  `friction-place`): with `location`, inside that entry of the document
+  locations it declares — where
   `docs_roots.read_capability_locations`, the one reading of a capability's
   locations, puts it: its recorded location, else its declared sub-path under
   the root it names (COR-049 points 4 and 5; COR-050 point 1); without one,
@@ -28,17 +29,21 @@ is the one reader of those declarations and the one walker of the places:
 - `held_folders` — the folders of **held documents** a capability declares
   (`friction.held`, COR-050 point 1): files that belong to it but are not
   artefacts, such as a log of reviews it carried out. A held folder is written
-  as a place is, with a `location` it lies within and a folder — never a glob
-  — as its `path`, and matched as a place is, but nothing in it is walked as
-  an artefact: no place — a root, another component's or the project's, its
-  own or a rule-set folder — reads a held file, so neither measure counts it.
-  It is bounded: one that equals or encloses a documentation root or another
-  declaration's place, or shares a file with another held folder, its own
-  component's place or a rule-set folder, holds nothing and says why
-  (`HeldFolder.skipped`) — one holder per file, and rules stay artefacts
-  (COR-051 point 2). A project declares none: it narrows its own places, and
-  keeps what must not count out of the measures with `exclude` (COR-050
-  point 14).
+  as a place is, with a `location` it lies within and, as its `path`, a folder
+  or a glob of folders at one depth — never `**`, and its last segment plain —
+  and matched as a place is, every Markdown file beneath a folder it names
+  (`HeldFolder.holding`), but nothing in it is walked as an artefact: no
+  place — a root, another component's or the project's, its own or a
+  rule-set folder — reads a held file, so neither measure counts it, and its
+  own component's places leave its files to it. It is bounded: one that
+  equals or encloses a documentation root or any declaration's place, its own
+  component's included, shares a file with another component's held folder
+  or a rule-set folder, or equals, encloses or lies within another of its own
+  held folders, holds nothing and says why (`HeldFolder.skipped`) — one
+  holding component per file, no declaration emptied, and rules stay
+  artefacts (COR-051 point 2). A project declares none: it narrows its own
+  places, and keeps what must not count out of the measures with `exclude`
+  (COR-050 point 14).
 - `rule_set_places` / `rule_set_files` — the location rule for rule-set files
   (COR-051 point 2, ADR-056 point 2): the places declared to hold rule sets,
   each with the component that owns the sets in it, and the Markdown files
@@ -49,14 +54,18 @@ is the one reader of those declarations and the one walker of the places:
   collection file (a Markdown file whose front matter maps ids to entries;
   an entry's content is its data plus the body section headed by its id).
   A rule-set file is the collection whose entries are the values of its
-  `rules` map, one artefact per rule. A plain YAML file in a place is not a
-  document (ADR-056 point 2). `parse_artefacts` is the reading of one file's
-  text this walk applies; the whole-repository check applies it to a file's
-  earlier versions too, so history is read by the same rule as the present.
-  A text is read whatever its line endings (`universal_newlines`, in
-  `split_front_matter`), so a clone that checks files out with `\\r\\n` finds
-  the blocks and the content one with `\\n` finds; a file mixing them is
-  recorded (`DiscoveredFile.mixed_line_endings`) for the validation pass.
+  `rules` map, one artefact per rule. An entry's section is cut by the one
+  reading of where a part of a document lies (`document_parts`), from the
+  headings outside fenced code. The rule-set pass lists a file's sections by
+  the same reading, so the two find the same sections. A plain YAML file in a
+  place is not a document (ADR-056 point 2). `parse_artefacts` is the reading
+  of one file's text this walk applies; the whole-repository check applies it
+  to a file's earlier versions too, so history is read by the same rule as the
+  present. A text is read whatever its line endings (`universal_newlines`, in
+  `document_parts.split_front_matter`), so a clone that checks files out with
+  `\\r\\n` finds the blocks and the content one with `\\n` finds; a file
+  mixing them is recorded (`DiscoveredFile.mixed_line_endings`) for the
+  validation pass.
   A file a declared place matches that is a synced copy is not walked — a
   place is never a synced tree (COR-050 point 14) — and is kept as a
   `SyncedMatch` for the validation pass to report; the question is the tree's
@@ -84,17 +93,65 @@ is the one reader of those declarations and the one walker of the places:
 - `artefacts_document` — the one walk's answer as a stable document: the
   declared places with the files each matches and the skips validation
   applies, every file read with its place and its front matter's own fields,
-  every artefact with its anchors, and the held folders, declared as places
-  are, with every file each holds — of the working tree, or of a commit.
+  every artefact with its anchors, an entry's section span, the span each of
+  its part anchors resolves to, its type and the rule sets whose scope covers
+  it, every declared type, and the held folders,
+  declared as places are, with every file each holds, and the files within
+  each capability's documentation location that no place or held folder of
+  that capability holds (`unplaced_files`) — of the working tree, or of a
+  commit.
   `pkit friction artefacts --json` prints it, and a capability's script reads
   where artefacts are through it, at head or at another state, never by
   walking the places or listing a commit itself (ADR-057 points 1 and 2).
+- `Artefact.body` and `Artefact.span` — a collection entry's section, the
+  text both checks compare as its body, and the lines of its file that text
+  spans: one reading of where the section lies gives both (`_entry_body`,
+  over `document_parts.Body`), so a reader of the span reads exactly what
+  friction compares (COR-050 point 1).
+- `Discovery.types` (`resolve_types`) — every artefact's type (COR-056): the
+  backbone's own types and the installed components' type registries
+  (`FrictionSettings.type_registry`), the type each place names, and the order
+  of the places matching a file (`place_specificity`). Every rule is
+  `backbone:rule`, a project place yields to a component's place that is not
+  root-wide, a root-wide place comes last, and otherwise the more specific
+  place wins. A kind field gates a type, and a tie counts as each type in
+  contention. The type findings are raised here, once, and one table names the
+  member that reports each and its severity (`TYPE_FINDINGS`; ADR-057 point 2).
+- `covering_rule_sets` — the rule sets whose scope covers each artefact
+  (COR-051 point 2): its `paths` and `exclude` are each read as a place is
+  (`listed_files_in_place`), and its `types` select by the one resolution of
+  types. A plain list is its `paths`.
 - `content`, `parsed_at`, `deferral_reason` — what one artefact's block and
   fields say, read the same way by both checks and by the walk through an
   artefact's history (`friction_history`): its content, never the container
   (COR-050 point 5); the parsed instant of `at`, so writing the same instant
   differently is no change (point 3); and a deferral's reason, whitespace
   folded (point 4).
+- `SetAside` — the derived links a component declares on its places (COR-050
+  point 5; `derived-links`, `DerivedLink`), each a regular expression an inline
+  link's target matches whole. Each artefact carries those of every capability
+  place matching its file at the state walked (`Artefact.aside`,
+  `Discovery.aside_of`), and its content, a part's text and a placed file's
+  content read each such link in running text as its words alone
+  (`document_parts.links_set_aside`). A comparison of two states reads both
+  under the later state's: `content(artefact, aside)`, `placed_content(raw,
+  aside)`, and the history walk gives an earlier version the aside of the
+  artefact it stands for (`friction_history.Walker.artefact_in`). A record's
+  content sets nothing aside.
+- `Artefact.marks` — the entries of an artefact's `marks`, each point it
+  says it carries out with the anchors that carry it out (COR-050 point 1;
+  ADR-112 point 1), read forgivingly as its anchors are. Whether a mark
+  counts is one judgement beside this module (`friction_marks`), which reads
+  a record's points through their home, so discovery reads none.
+- `record_content` — what a whole record anchor stands on (COR-050 point 5):
+  a record's content, read from its file's bytes by the one reading that
+  gives an artefact's content (`document_content`), whether or not a place
+  holds the record, so nothing in the methodology's container counts, nor
+  the record's names, which the home of a record's points names. A
+  record whose front matter does not parse to a mapping is its whole file,
+  line endings read universally. Both checks call it, at each state they
+  compare (ADR-057 point 2); the home of a record's points does not compute
+  it.
 
 Nothing here computes friction: the checks (`friction_check`,
 `friction_repository`) and the history walk read the model this module
@@ -104,8 +161,9 @@ git plumbing behind a commit in `friction_git`.
 
 from __future__ import annotations
 
+import bisect
+import copy
 import functools
-import io
 import json
 import os
 import re
@@ -119,10 +177,28 @@ from typing import Any, Protocol, cast
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from project_kit import command_runner, docs_roots, lifecycle_ownership, validators
-from project_kit.backbone_schemas import CONTAINER_KEY, as_written
+from project_kit import block_yaml, command_runner, docs_roots, lifecycle_ownership, validators
+from project_kit.backbone_schemas import CONTAINER_KEY
+from project_kit.document_parts import (
+    Body,
+    SectionSpan,
+    body_first_line,
+    links_set_aside,
+    parse_front_matter,
+    split_front_matter,
+    yaml_reason,
+)
+from project_kit.friction_git import LINK_MODE, CommitTree
 from project_kit.line_breaks import line_break, universal_newlines
 from project_kit.manifest import read_backbone_manifest
+from project_kit.record_points import (
+    NAME_FIELDS,
+    PointState,
+    RecordPoints,
+    Standing,
+    read_points_bytes,
+    split_anchor,
+)
 from project_kit.report_context import project_config_path
 from project_kit.working_tree import WorkingTree, working_tree
 
@@ -135,8 +211,14 @@ FRICTION_KEY = "friction"
 # anchors: the reason a person accepted it with none (COR-050 point 1).
 UNANCHORED_BECAUSE_KEY = "unanchored-because"
 
-# The package schema's shape a capability place is read in: `{path, location?}`,
-# `location` naming an entry of the capability's `docs.locations`, which
+# The key of the block that holds the artefact's marks, beside its anchors: each point
+# of a record it carries out, keyed by the point, with those of its anchors that name
+# what carries the point out (COR-050 point 1, COR-067 point 1; ADR-112 point 1).
+MARKS_KEY = "marks"
+
+# The package schema's shape a capability place is read in:
+# `{path, location?, type?, revisits?, derived-links?, description?}`, `location` naming an
+# entry of the capability's `docs.locations`, which
 # `docs_roots.read_capability_locations` resolves.
 PATH_KEY = "path"
 LOCATION_KEY = "location"
@@ -147,6 +229,55 @@ LOCATION_KEY = "location"
 PLACES_KEY = "places"
 HELD_KEY = "held"
 _ENTRY_NOUN = {PLACES_KEY: "place", HELD_KEY: "held folder"}
+
+# The package schema's shape of one entry of each list, as a finding names it:
+# `friction-place` and `friction-held`.
+_ENTRY_SHAPE = {
+    PLACES_KEY: "{path, location?, type?, revisits?, derived-links?, description?}",
+    HELD_KEY: "{location, path, description?}",
+}
+
+# A type (COR-056 points 1 and 2): the key of a component's type registry in
+# its `friction` block, the keys of a registry entry, and the key of the type a
+# place names — a component's place in its package metadata, a project's place
+# written `{path, type}` in the backbone configuration.
+TYPES_KEY = "types"
+TYPE_KEY = "type"
+TYPE_DESCRIPTION_KEY = "description"
+KIND_FIELD_KEY = "kind-field"
+PROJECT_PLACES_KEY = "project-places"
+
+# A link whose source's change revisits its targets (COR-050 point 16): the key
+# of a component's place that declares its links, the keys of one link — the
+# source's own field listing the targets, or the own fields listing the anchors
+# that stay out, and its trigger fields — and the key of the source's block that
+# holds a reason for each target left as it was.
+REVISITS_KEY = "revisits"
+LINK_TARGETS_KEY = "targets"
+LINK_ALL_BUT_KEY = "all-but"
+LINK_WHEN_KEY = "when"
+REVISITED_KEY = "revisited"
+
+# The derived links a component's command writes on a place and its check holds (COR-050
+# point 5): the key of a component's place that declares their forms, and the key of one
+# form, a regular expression an inline link's target matches whole.
+DERIVED_LINKS_KEY = "derived-links"
+DERIVED_TARGET_KEY = "target"
+
+#: An artefact's own front-matter field, as a link names one: the package schema's
+#: `own-field`, never the methodology's container.
+_OWN_FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
+
+#: A type's name within its owner, and the whole of a bare project type: a word
+#: of lower-case letters and digits, joined by single hyphens, so it holds no
+#: `:` and no `/` (COR-056 point 1).
+TYPE_NAME_PATTERN = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+_TYPE_NAME = re.compile(TYPE_NAME_PATTERN)
+#: A type as a place or a scope writes it: `<owner>:<name>`, or a bare `<name>`.
+_TYPE = re.compile(rf"(?:(?P<owner>[a-z](?:[a-z0-9-]*[a-z0-9])?):)?(?P<name>{TYPE_NAME_PATTERN})")
+
+# Who declares a place the project's configuration declares.
+PROJECT_SOURCE = "project"
 
 # The friction modes COR-050 point 12 names; `warning` is the default (point 14).
 FRICTION_MODES: tuple[str, ...] = ("warning", "enforcing")
@@ -177,6 +308,10 @@ BACKBONE_COMPONENT = "backbone"
 # The front-matter key of a rule-set file whose values are its entries.
 RULES_KEY = "rules"
 
+# The front-matter key of a rule-set file that gives its scope: which artefacts
+# its rules apply to, as places (COR-051 point 2).
+SCOPE_KEY = "scope"
+
 # A signpost in a rule-set folder describes the folder; it is not a rule set,
 # as a README in a decision-record folder is not a record.
 RULE_SETS_SIGNPOST = "README.md"
@@ -186,13 +321,8 @@ _SKIPPED_TOP_LEVEL = frozenset({".git"})
 
 _GLOB_CHARS = frozenset("*?[")
 
-_FRONT_MATTER_FENCE = re.compile(r"^---[ \t]*$", re.MULTILINE)
-_HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$", re.MULTILINE)
-# What continues an id past a heading's opening characters: a word character, or a hyphen or
-# a dot joined to one — so `uc-login` is not the id opening `uc-login-sso` or `uc-login.v2`.
-_ID_CONTINUES = re.compile(r"\w|[-.]\w")
-
-_yaml = YAML(typ="safe")
+# The exact reading behind `block_yaml`: ruamel's pure-Python safe loader, never libyaml.
+_yaml = YAML(typ="safe", pure=True)
 
 
 # --- repository trees ---------------------------------------------------
@@ -236,6 +366,113 @@ class PlaceLocation:
 
 
 @dataclass(frozen=True)
+class CapabilityLocation:
+    """A documentation location an installed capability declares (COR-049 point 4).
+
+    `capability` is the capability's name, `name` the location's entry in its
+    `docs.locations`, and `path` where it lies, repository-relative, as
+    `docs_roots.read_capability_locations` reads it: its recorded location,
+    else its declared sub-path under the root it names (point 5).
+    """
+
+    capability: str
+    name: str
+    path: str
+
+
+@dataclass(frozen=True)
+class RevisitLink:
+    """One link a component's place declares whose source's change revisits its
+    targets (COR-050 point 16).
+
+    The link's own fields choose its targets in one of two ways. `targets` is the
+    source's own field that lists them, each by its anchor's value. Or `all_but`
+    names the own fields that list the anchors that stay out, and every other anchor
+    of the source is a target; `targets` is then `None`. `when` holds the trigger
+    fields, the source's own fields whose change revisits the targets. `file` is the
+    package metadata declaring it, relative to the project root, and `pointer` a JSON
+    Pointer to the link there.
+    """
+
+    targets: str | None
+    when: tuple[str, ...]
+    file: str
+    pointer: str
+    all_but: tuple[str, ...] = ()
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        """The own fields the link reads to choose its targets: the one that lists
+        them, or those that list what stays out."""
+        return (self.targets,) if self.targets is not None else self.all_but
+
+
+@dataclass(frozen=True)
+class DerivedLink:
+    """One form of derived link a component's place declares (COR-050 point 5): an
+    inline link in running text whose target `target`, a regular expression, matches
+    whole. `file` is the package metadata declaring it, relative to the project root,
+    and `pointer` a JSON Pointer to the form there."""
+
+    target: str
+    file: str
+    pointer: str
+
+
+@dataclass(frozen=True)
+class SetAside:
+    """The derived links read as their words alone in a body (COR-050 point 5): the
+    targets of every form the places matching a file declare, sorted, each once. A link
+    is set aside where its target matches any one form whole, each form matched on its
+    own. Empty, it sets nothing aside, and a body reads as written."""
+
+    targets: tuple[str, ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.targets)
+
+    def body(self, text: str) -> str:
+        """`text` with each link of a declared form in running text read as its words
+        alone (`document_parts.links_set_aside`)."""
+        return _set_aside(self.targets, text) if self.targets else text
+
+    @classmethod
+    def of(cls, links: Iterable[DerivedLink]) -> SetAside:
+        return cls(tuple(sorted({link.target for link in links})))
+
+
+#: The aside of a file no place declaring derived links holds: nothing is set aside.
+NOTHING_SET_ASIDE = SetAside()
+
+
+@functools.lru_cache(maxsize=4096)
+def _set_aside(targets: tuple[str, ...], text: str) -> str:
+    """`SetAside.body`, read once per targets and text for the run: the checks read one
+    body at many comparisons."""
+    patterns = _targets_patterns(targets)
+    return links_set_aside(
+        text, lambda target: any(pattern.fullmatch(target) for pattern in patterns)
+    )
+
+
+@functools.lru_cache(maxsize=64)
+def _targets_patterns(targets: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
+    """Each form's pattern compiled on its own, never joined into one: forms that each
+    compile may clash when joined, by a group's name, a numbered back-reference or a flag
+    set for the whole pattern, so each means what it means alone."""
+    return tuple(re.compile(target) for target in targets)
+
+
+def compiles(target: str) -> str | None:
+    """Why a derived link's target is no regular expression, or `None` where it compiles."""
+    try:
+        re.compile(target)
+    except re.error as exc:
+        return str(exc)
+    return None
+
+
+@dataclass(frozen=True)
 class SettingsPath:
     """One path or glob a setting declares, with where it was written.
 
@@ -244,6 +481,16 @@ class SettingsPath:
     joined). `file` is the declaring file relative to the project root and
     `pointer` a JSON Pointer to the value in it, so a finding can name both.
     `location` is the documentation location a capability place names, if any.
+    `type` is the type a place names, in full (COR-056 point 2): for a
+    project's place as written, for a capability's place `<capability>:<name>`
+    — `None` when it names none, or a value its schema refuses. Whether the
+    place gives that type is the type resolution's to judge (`Types`).
+    `revisits` are the links a capability's place declares (COR-050 point 16),
+    in written order: a link the package schema refuses declares nothing, and a
+    project's place declares none. `derived_links` are the forms of the derived
+    links it declares (COR-050 point 5), in written order: a form the package
+    schema refuses, or whose target does not compile, declares nothing, and a
+    project's place declares none.
     """
 
     value: str
@@ -252,6 +499,9 @@ class SettingsPath:
     pointer: str
     source: str  # "project" or "capability:<name>"
     location: PlaceLocation | None = None
+    type: str | None = None
+    revisits: tuple[RevisitLink, ...] = ()
+    derived_links: tuple[DerivedLink, ...] = ()
 
     @property
     def is_capability(self) -> bool:
@@ -279,6 +529,45 @@ class MalformedDeclaration:
 
 
 @dataclass(frozen=True)
+class DeclaredType:
+    """One type its owner declares (COR-056 point 2): an entry of a component's
+    type registry, or one of the backbone's own types.
+
+    `owner` is the component, or `backbone`, and `name` the type's name within
+    it. `kind_field` is the artefact's own field in which an artefact of the
+    type declares its kind (point 4), or `None`. `project_places` is whether a
+    project may give the type to its own places: an entry that does not say
+    admits none, and the backbone's types admit none.
+    """
+
+    owner: str
+    name: str
+    description: str | None = None
+    kind_field: str | None = None
+    project_places: bool = False
+
+    @property
+    def type(self) -> str:
+        """The type's full name, `<owner>:<name>`."""
+        return f"{self.owner}:{self.name}"
+
+
+#: The backbone's type for rules: every rule takes it, whatever place matches its
+#: file (COR-056 point 3).
+RULE_TYPE = f"{BACKBONE_COMPONENT}:rule"
+
+#: The backbone's own types (COR-056 point 2). The backbone gives them without
+#: any place, and no place may name one.
+BACKBONE_TYPES: tuple[DeclaredType, ...] = (
+    DeclaredType(
+        owner=BACKBONE_COMPONENT,
+        name="rule",
+        description="A rule: one entry of a rule-set file (COR-051 point 2).",
+    ),
+)
+
+
+@dataclass(frozen=True)
 class FrictionSettings:
     """The `friction` settings discovery reads (COR-050 points 1 and 14).
 
@@ -293,6 +582,15 @@ class FrictionSettings:
     7). `held` are the capabilities' folders of held documents, resolved as
     their places are; a project declares none. `internal_root` and
     `user_root` are the documentation roots, read from the same state.
+    `types` are the installed capabilities' type registries, each by name in
+    written order, and `installed` the installed capabilities' names (COR-056
+    point 2). `refused_types` are the project's places whose `type` the
+    configuration's schema refuses, each with that value as written in
+    `value`: they give no type, and a reader warns (`refused_type_warnings`).
+    `locations` are the documentation locations the installed capabilities
+    declare, each capability's by name in declaration order: those the reading
+    of a capability's locations places, since the packages pass reports a
+    declaration it cannot place.
     """
 
     mode: Any
@@ -306,11 +604,31 @@ class FrictionSettings:
     held: tuple[SettingsPath, ...] = ()
     malformed_held: tuple[MalformedDeclaration, ...] = ()
     exclude_unreadable: str | None = None
+    types: tuple[DeclaredType, ...] = ()
+    installed: tuple[str, ...] = ()
+    refused_types: tuple[SettingsPath, ...] = ()
+    locations: tuple[CapabilityLocation, ...] = ()
 
     @property
     def roots(self) -> dict[str, str]:
         """The documentation roots by audience, repository-relative (COR-049 point 1)."""
         return {docs_roots.INTERNAL_KEY: self.internal_root, docs_roots.USER_KEY: self.user_root}
+
+    @property
+    def type_registry(self) -> dict[str, DeclaredType]:
+        """Every declared type by its full name: the backbone's own, then each
+        installed capability's registry (COR-056 points 2 and 6)."""
+        return {declared.type: declared for declared in (*BACKBONE_TYPES, *self.types)}
+
+    @property
+    def project_types(self) -> frozenset[str]:
+        """The bare types the project's places give: a project declares its own
+        type by giving it on one of its places (COR-056 point 2)."""
+        return frozenset(
+            place.type
+            for place in self.places
+            if place.source == PROJECT_SOURCE and place.type is not None and ":" not in place.type
+        )
 
     @property
     def mode_or_default(self) -> str:
@@ -375,19 +693,28 @@ def read_friction_settings(
             for index, text in _texts(friction.get(key))
         )
 
-    places = list(project_paths(PLACES_KEY))
+    refused_types: list[SettingsPath] = []
+    places = list(_project_places(friction.get(PLACES_KEY), config_rel, refused_types))
     surface = list(project_paths("surface"))
     exclude = list(project_paths("exclude"))
     held: list[SettingsPath] = []
     malformed_places: list[MalformedDeclaration] = []
     malformed_surface: list[MalformedDeclaration] = []
     malformed_held: list[MalformedDeclaration] = []
+    types: list[DeclaredType] = []
+    capability_locations: list[CapabilityLocation] = []
+    installed = installed_capability_names(target_root, tree)
 
-    for name in installed_capability_names(target_root, tree):
+    for name in installed:
         package_rel = (CAPABILITIES_DIR / name / "package.yaml").as_posix()
         package = load(package_rel)
         recorded = load(docs_roots.capability_locations_relpath(name).as_posix())
         locations = docs_roots.read_capability_locations(package, recorded, roots)
+        capability_locations.extend(
+            CapabilityLocation(capability=name, name=location, path=where.path.as_posix())
+            for location, where in locations.items()
+            if isinstance(where, docs_roots.Location)
+        )
         found, malformed = _capability_places(name, package, package_rel, locations)
         places.extend(found)
         malformed_places.extend(malformed)
@@ -397,6 +724,7 @@ def read_friction_settings(
         found, malformed = _capability_surface(name, package, package_rel)
         surface.extend(found)
         malformed_surface.extend(malformed)
+        types.extend(declared_types(name, package))
 
     return FrictionSettings(
         mode=mode,
@@ -410,7 +738,110 @@ def read_friction_settings(
         held=tuple(held),
         malformed_held=tuple(malformed_held),
         exclude_unreadable=_exclude_unreadable(config, unparsed),
+        types=tuple(types),
+        installed=tuple(installed),
+        refused_types=tuple(refused_types),
+        locations=tuple(capability_locations),
     )
+
+
+def _project_places(
+    value: Any, config_rel: str, refused_types: list[SettingsPath]
+) -> Iterator[SettingsPath]:
+    """The project's `friction.places`, each a bare path or `{path, type}` (COR-056
+    point 2), read forgivingly: an entry in neither shape, or with no path, is
+    passed over, and the configuration pass refuses it. A lone text counts as one
+    entry. A `type` the configuration's schema refuses gives no type (point 3),
+    and is kept in `refused_types`, its pointer at the `type`, so a reader warns.
+    """
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, Sequence):
+        return
+    for index, item in enumerate(cast(Sequence[Any], value)):
+        type_: str | None = None
+        pointer = f"/{FRICTION_KEY}/{PLACES_KEY}/{index}"
+        if isinstance(item, Mapping):
+            entry = _mapping_or_empty(item)
+            path = _text_or_none(entry.get(PATH_KEY))
+            type_ = project_place_type(entry.get(TYPE_KEY))
+            if path is not None and type_ is None and TYPE_KEY in entry:
+                refused_types.append(
+                    SettingsPath(
+                        value=repr(entry.get(TYPE_KEY)),
+                        resolved=path,
+                        file=config_rel,
+                        pointer=f"{pointer}/{TYPE_KEY}",
+                        source=PROJECT_SOURCE,
+                    )
+                )
+        else:
+            path = _text_or_none(item)
+        if path is None:
+            continue
+        yield SettingsPath(
+            value=path,
+            resolved=path,
+            file=config_rel,
+            pointer=pointer,
+            source=PROJECT_SOURCE,
+            type=type_,
+        )
+
+
+def refused_type_warnings(settings: FrictionSettings) -> list[str]:
+    """A warning for each project place whose `type` the configuration's schema
+    refuses: a reader reads it as no type and says so (COR-056 point 3, COR-048
+    point 4), and `pkit validate` refuses it."""
+    return [
+        f"warning: the place {refused.resolved!r} ({refused.file}:{refused.pointer}) names "
+        f"the type {refused.value}, which is not a type a place may give, so it gives no "
+        f"type (COR-056 point 3). `pkit validate` reports it."
+        for refused in settings.refused_types
+    ]
+
+
+def project_place_type(value: Any) -> str | None:
+    """The type a project's place names, when the configuration's schema admits the
+    value: a bare type of the project's own, or `<component>:<name>` — never one of
+    the backbone's, which no place may name (COR-056 point 2). Any other value gives
+    no type (point 3)."""
+    if not isinstance(value, str):
+        return None
+    match = _TYPE.fullmatch(value)
+    if match is None or match["owner"] == BACKBONE_COMPONENT:
+        return None
+    return value
+
+
+def declared_types(name: str, package: Mapping[str, Any]) -> list[DeclaredType]:
+    """A component's type registry, `friction.types` (COR-056 point 2), in written order.
+
+    Read forgivingly: a name that is not a type's name, an entry that is not a
+    mapping, or a `kind-field` that is not text, or is the methodology's
+    container, declares nothing, and the package schema refuses it. A type read
+    without the kind field its entry names would type every document of its
+    places, the reach the kind field exists to prevent.
+    """
+    registry = _mapping_or_empty(_mapping_or_empty(package.get(FRICTION_KEY)).get(TYPES_KEY))
+    found: list[DeclaredType] = []
+    for type_name, raw in registry.items():
+        if not _TYPE_NAME.fullmatch(type_name) or not isinstance(raw, Mapping):
+            continue
+        entry = _mapping_or_empty(raw)
+        kind_field = entry.get(KIND_FIELD_KEY)
+        if kind_field is not None and _text_or_none(kind_field) in (None, CONTAINER_KEY):
+            continue
+        found.append(
+            DeclaredType(
+                owner=name,
+                name=type_name,
+                description=_text_or_none(entry.get(TYPE_DESCRIPTION_KEY)),
+                kind_field=_text_or_none(kind_field),
+                project_places=entry.get(PROJECT_PLACES_KEY) is True,
+            )
+        )
+    return found
 
 
 def _exclude_unreadable(config: Mapping[str, Any], unparsed: str | None) -> str | None:
@@ -436,6 +867,37 @@ def _exclude_unreadable(config: Mapping[str, Any], unparsed: str | None) -> str 
     if any(not (isinstance(item, str) and item.strip()) for item in cast(list[Any], exclude)):
         return f"`{FRICTION_KEY}.exclude` holds an entry that is not a path"
     return None
+
+
+def installed_packages_at(
+    target_root: Path, tree: RepositoryTree
+) -> list[tuple[str, Path, dict[str, Any]]]:
+    """`(name, component_dir, package)` for each capability and adapter the manifest of the
+    state `tree` holds installs, in manifest order, with the package metadata that state
+    holds — read forgivingly, as `installed_capability_names` reads the manifest. A
+    component whose package file the state lacks is left out, as
+    `package_validate.installed_package_files` leaves it out of the working tree."""
+    manifest = _mapping_loader(target_root, tree)(BACKBONE_MANIFEST.as_posix())
+    components: Any = manifest.get("components")
+    if not isinstance(components, list):
+        return []
+    areas = {"capability": "capabilities", "adapter": "adapters"}
+    found: list[tuple[str, Path, dict[str, Any]]] = []
+    for entry in _mappings(cast(list[Any], components)):
+        name, area = entry.get("name"), areas.get(str(entry.get("kind")))
+        if not isinstance(name, str) or area is None:
+            continue
+        component = Path(".pkit") / area / name
+        package_file = (component / command_runner.PACKAGE_FILE).as_posix()
+        raw = tree.read_bytes([package_file]).get(package_file)
+        if raw is None:
+            continue
+        try:
+            package, _problem = _parse_mapping(raw.decode("utf-8"))
+        except UnicodeDecodeError:
+            package = {}
+        found.append((name, target_root / component, package))
+    return found
 
 
 def installed_capability_names(target_root: Path, tree: RepositoryTree | None = None) -> list[str]:
@@ -478,13 +940,19 @@ def _capability_places(
     """A capability's `friction.places` — or, with `key`, its `friction.held` —
     read in the package schema's shape (COR-050 point 1).
 
-    Each entry is an object `{path, location?}`. With `location`, `path` lies
+    A place is an object `{path, location?, type?, revisits?, derived-links?, description?}`,
+    and a held
+    folder `{location, path, description?}`. With `location`, `path` lies
     inside that entry of the capability's `docs.locations`, where `locations`
     — the one reading, `docs_roots.read_capability_locations` — puts it: its
     recorded location, else its declared `{path, root?}` under the root it
     names (COR-049 points 4 and 5). Without one, `path` is repository-relative.
     A held folder lies within one of the capability's locations, so it names
-    one, and its `path` is a folder inside it (`_resolve_capability_place`).
+    one, and its `path` is a folder, or a glob of folders at one depth with a
+    plain last segment, inside it (`_resolve_capability_place`).
+    A place may also name a type of the capability's own registry, `type`,
+    kept in full as `<capability>:<name>` (COR-056 point 2). A name the
+    package schema refuses names no type.
     Only that shape is read: an entry written as plain text or in any other
     shape, or naming a location the capability does not declare or that the
     reading cannot place, gives the walk nothing it could follow, so it is
@@ -517,6 +985,19 @@ def _capability_places(
             )
             continue
         path, pattern, location = resolved
+        written_type = _mapping_or_empty(entry).get(TYPE_KEY) if key == PLACES_KEY else None
+        links = (
+            _revisit_links(_mapping_or_empty(entry).get(REVISITS_KEY), package_file, entry_pointer)
+            if key == PLACES_KEY
+            else ()
+        )
+        derived = (
+            _derived_links(
+                _mapping_or_empty(entry).get(DERIVED_LINKS_KEY), package_file, entry_pointer
+            )
+            if key == PLACES_KEY
+            else ()
+        )
         places.append(
             SettingsPath(
                 value=path,
@@ -531,9 +1012,88 @@ def _capability_places(
                     if location is not None
                     else None
                 ),
+                type=(
+                    f"{name}:{written_type}"
+                    if isinstance(written_type, str) and _TYPE_NAME.fullmatch(written_type)
+                    else None
+                ),
+                revisits=links,
+                derived_links=derived,
             )
         )
     return places, malformed
+
+
+def _own_field(value: Any) -> str | None:
+    """`value` when it names an artefact's own field as a link writes one (the package
+    schema's `own-field`): a word, never the methodology's container; else `None`."""
+    if isinstance(value, str) and _OWN_FIELD.fullmatch(value) and value != CONTAINER_KEY:
+        return value
+    return None
+
+
+def _link_fields(value: Any) -> tuple[str, ...] | None:
+    """`value` when it is a list of at least one own field (`_own_field`), each read
+    once, in written order; else `None`."""
+    if not isinstance(value, list) or not value:
+        return None
+    fields = [_own_field(field) for field in cast(list[Any], value)]
+    if any(field is None for field in fields):
+        return None
+    return tuple(dict.fromkeys(field for field in fields if field is not None))
+
+
+def _revisit_links(value: Any, package_file: str, place_pointer: str) -> tuple[RevisitLink, ...]:
+    """A capability place's `revisits` (COR-050 point 16), read forgivingly. A link
+    chooses its targets either by `targets`, one own field, or by `all-but`, a list
+    of own fields with at least one. A link that names both or neither, either in
+    another shape, or a `when` that is not a list of own fields with at least one,
+    declares nothing, and the package schema refuses it. A field `when` or `all-but`
+    repeats is read once."""
+    if not isinstance(value, list):
+        return ()
+    links: list[RevisitLink] = []
+    for index, raw in enumerate(cast(list[Any], value)):
+        entry = _mapping_or_empty(raw)
+        when = _link_fields(entry.get(LINK_WHEN_KEY))
+        if when is None or (LINK_TARGETS_KEY in entry) == (LINK_ALL_BUT_KEY in entry):
+            continue
+        targets = _own_field(entry.get(LINK_TARGETS_KEY))
+        all_but = _link_fields(entry.get(LINK_ALL_BUT_KEY))
+        if targets is None and all_but is None:
+            continue
+        links.append(
+            RevisitLink(
+                targets=targets,
+                when=when,
+                file=package_file,
+                pointer=f"{place_pointer}/{REVISITS_KEY}/{index}",
+                all_but=all_but or (),
+            )
+        )
+    return tuple(links)
+
+
+def _derived_links(value: Any, package_file: str, place_pointer: str) -> tuple[DerivedLink, ...]:
+    """A capability place's `derived-links` (COR-050 point 5), read forgivingly: each form
+    `{target, description?}` whose `target` is a regular expression that compiles. A form
+    in another shape declares nothing, and the package schema refuses it. One whose target
+    does not compile declares nothing either, and the `packages` check fails it."""
+    if not isinstance(value, list):
+        return ()
+    found: list[DerivedLink] = []
+    for index, raw in enumerate(cast(list[Any], value)):
+        target = _mapping_or_empty(raw).get(DERIVED_TARGET_KEY)
+        if not isinstance(target, str) or not target or compiles(target) is not None:
+            continue
+        found.append(
+            DerivedLink(
+                target=target,
+                file=package_file,
+                pointer=f"{place_pointer}/{DERIVED_LINKS_KEY}/{index}",
+            )
+        )
+    return tuple(found)
 
 
 def _resolve_capability_place(
@@ -547,14 +1107,15 @@ def _resolve_capability_place(
     `path` is the entry's own, `pattern` the repository-relative form the walk
     follows, and `location` the `(name, where it lies)` of the location it
     names, or `None`. A held folder lies within one of the capability's
-    locations (COR-050 point 1): it names one, and its `path` is a folder there
-    — no glob, nothing absolute, no `..` segment. Whether the pattern stays
+    locations (COR-050 point 1): it names one, and its `path` is a folder there,
+    or a glob of folders at one depth with a plain last segment — no `**`,
+    nothing absolute, no `..` segment. Whether the pattern stays
     inside the repository is left to the validation pass, which follows links
     on disk; here only the shape is judged.
     """
     noun = _ENTRY_NOUN[key]
     if not isinstance(entry, Mapping):
-        return _Unresolved(f"the {noun} is {_shape(entry)}, not an object `{{path, location?}}`")
+        return _Unresolved(f"the {noun} is {_shape(entry)}, not an object `{_ENTRY_SHAPE[key]}`")
     written = entry.get(PATH_KEY)
     path = _text_or_none(written)
     if path is None:
@@ -596,12 +1157,22 @@ def _resolve_capability_place(
 
 
 def _held_path_problem(path: str) -> str | None:
-    """Why a held folder's `path` is not a folder within its location, or `None`."""
-    if any(ch in _GLOB_CHARS for ch in path):
-        return "is a glob, not a folder"
+    """Why a held folder's `path` is not a folder, or a glob of folders at one depth
+    with a plain last segment, within its location, or `None`.
+
+    A `**` would let it name folders at any depth, which its bounds are not judged
+    for (`_lies_within`, `_could_share`). A glob in its last segment, `*` say, would
+    let one line take every folder of a root but the files at its top, which the
+    root bound does not see (`_encloses`): only the segments before the folder's
+    own name may be globs, as in `*/revalidations`.
+    """
+    if "**" in path:
+        return "spans folders with `**`, not a folder or a glob of folders at one depth"
     parts = PurePosixPath(path).parts
     if PurePosixPath(path).is_absolute() or ".." in parts:
         return "leaves its location (absolute, or with a `..` segment)"
+    if _is_glob(PurePosixPath(_normal(path)).name):
+        return "ends in a glob: only the segments before the folder's own name may be globs"
     return None
 
 
@@ -683,6 +1254,38 @@ def _mapping_loader(
     return lambda rel: read(rel)[0]
 
 
+#: Why a file at a state does not read where git holds a link there. A reading of the
+#: working tree follows the link, so validation reads what it leads to.
+UNFOLLOWED_LINK = "is a link, which a reading at a commit does not follow"
+
+
+def read_mapping_at(
+    target_root: Path, tree: RepositoryTree, rel: str
+) -> tuple[dict[str, Any], str | None]:
+    """The repository-relative YAML file `rel` as the state `tree` holds it: a mapping with
+    text keys, and why it does not read (`_yaml_reader`), a link being one that does not
+    (`UNFOLLOWED_LINK`), never read as absent. The one reading of a file at a state, which
+    a reader of a configuration key at a commit stands on (ADR-057 point 2)."""
+    found, unread = _yaml_reader(target_root, tree)(rel)
+    if found or unread is not None or rel not in tree.files():
+        return found, unread
+    return found, UNFOLLOWED_LINK if tree.read_bytes([rel]).get(rel) is None else None
+
+
+def read_text_at(tree: RepositoryTree, rel: str) -> tuple[str | None, str | None]:
+    """The repository-relative file `rel` as the state `tree` holds it, as text, for a
+    reader that parses it itself: None where the state lacks it, and why it does not
+    read, a link at a commit (`UNFOLLOWED_LINK`) or text that is not UTF-8, never read as
+    absent. The one reading of a file at a state (ADR-057 point 2)."""
+    raw = tree.read_bytes([rel]).get(rel)
+    if raw is None:
+        return None, UNFOLLOWED_LINK if rel in tree.files() else None
+    try:
+        return raw.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return None, "is not UTF-8 text"
+
+
 def _yaml_reader(
     target_root: Path, tree: RepositoryTree | None
 ) -> Callable[[str], tuple[dict[str, Any], str | None]]:
@@ -718,9 +1321,20 @@ def _load_mapping(path: Path) -> tuple[dict[str, Any], str | None]:
 
 def _parse_mapping(text: str) -> tuple[dict[str, Any], str | None]:
     """YAML text as a mapping with text keys, and why it is none: it does not parse,
-    or it is no mapping. Empty text is an empty mapping."""
+    or it is no mapping. Empty text is an empty mapping.
+
+    A text's parse is kept for the life of the process, keyed on its content (the 256
+    texts read last), and each caller is given a copy of its own: the checks read the
+    settings of many commits, and a capability's package metadata is the same text at
+    most of them."""
+    found, reason = _parsed_mapping(text)
+    return copy.deepcopy(found), reason
+
+
+@functools.lru_cache(maxsize=256)
+def _parsed_mapping(text: str) -> tuple[dict[str, Any], str | None]:
     try:
-        data = _yaml.load(text)
+        data = block_yaml.load(text, lambda: _yaml.load(text))
     except YAMLError:
         return {}, "does not parse as YAML"
     if data is None:
@@ -811,8 +1425,13 @@ class HeldFolder:
 
     @property
     def pattern(self) -> str:
-        """The repository-relative folder, as the walk matches it."""
+        """The repository-relative folder, or glob of folders, as declared and resolved."""
         return self.place.pattern
+
+    @property
+    def holding(self) -> Place:
+        """The place its files are matched by (`_holding_place`)."""
+        return _holding_place(self.place)
 
     @property
     def declaration(self) -> SettingsPath:
@@ -832,17 +1451,22 @@ def held_folders(
     """The folders of held documents, each capability's by name in written order,
     each with why it holds nothing, if it does (COR-050 point 1).
 
-    A held folder is bounded, so that every held file has one holder and no
+    A held folder is bounded, so that one component holds every held file and no
     declaration empties what another declares. One that leaves the repository —
     through its location or a link — holds nothing (`SKIP_OUTSIDE`), and so
-    does one that equals or encloses a documentation root or another
-    declaration's place, or shares files with its own component's place,
-    another held folder or a rule-set folder, whose files the location rule
-    reads as rules (`SKIP_OVERLAP`; COR-051 point 2). Lying inside another
-    declaration's place — a root's, say — is what a held folder is for: that
-    place leaves its files out. Judged on the declarations, never on which files
-    exist, so a folder empty today is judged as it will be read. `rule_sets` are
-    the rule-set places, when the caller has them (`rule_set_places`).
+    does one that equals or encloses a documentation root or any declaration's
+    place, its own component's included, or shares files with another
+    component's held folder or a rule-set folder, whose files the location rule
+    reads as rules (`SKIP_OVERLAP`; COR-051 point 2), or that equals, encloses
+    or lies within another of its own component's held folders. Lying inside a
+    declaration's place, or sharing some of its files — a root's, say, or its
+    own component's place whose glob reaches into it — is what a held folder is
+    for: that place leaves its files out, and the held folder wins. Two of one
+    component's held folders that share only some files hold them for that
+    component either way: the first declared holds each (`_match_places`).
+    Judged on the declarations, never on which files exist, so a folder empty
+    today is judged as it will be read. `rule_sets` are the rule-set places,
+    when the caller has them (`rule_set_places`).
     """
     if not settings.held:
         return ()
@@ -874,42 +1498,60 @@ def _held_overlaps(
     """How a held folder inside the repository oversteps its bounds, one clause
     each (`held_folders`); none when it keeps them.
 
-    The roots are judged as the document's `encloses` judges them (`_encloses`).
-    Another declaration's place is refused only when it lies within the folder,
-    which would empty it (`_lies_within`); its own component's place, another
-    held folder and a rule-set folder whenever they could share a file
-    (`_could_share`).
+    The roots are judged as the document's `encloses` judges them (`_encloses`),
+    on the place the folder's files are matched by (`_holding_place`). A
+    declaration's place, its own component's included, is refused only when it
+    lies within the folder, which would empty it (`_lies_within`): one that
+    shares only some of its files leaves them to the folder. Another component's
+    held folder and a rule-set folder are refused whenever they could share a
+    file (`_could_share`): one component holds each held file, and rules stay
+    artefacts. Another of its own component's held folders is refused only when
+    one of the two lies within the other, which would empty it.
     """
     folder = _normal(held.pattern)
+    holding = _holding_place(held)
     clauses = [
         f"equals or encloses the {audience} documentation root {root!r}"
         for audience, root in settings.roots.items()
-        if _encloses(held, root)
+        if _encloses(holding, root)
     ]
     rule_set_patterns = {_normal(r.pattern) for r in rule_sets}
     for place in declared_places(settings):
         shown = _normal(place.pattern)
         if shown in rule_set_patterns:
             continue  # a rule-set folder, judged as one below
-        if place.source == held.source:
-            if _could_share(place.pattern, folder):
-                clauses.append(f"overlaps its own place {shown!r}")
-        elif _lies_within(place.pattern, folder):
-            clauses.append(f"equals or encloses {_declarer(place.source)}'s place {shown!r}")
+        if _lies_within(place.pattern, folder):
+            whose = "its own" if place.source == held.source else f"{_declarer(place.source)}'s"
+            clauses.append(f"equals or encloses {whose} place {shown!r}")
     clauses += [
         f"overlaps the rule-set folder {_normal(r.pattern)!r}, whose files are rules "
         f"(COR-051 point 2)"
         for r in rule_sets
         if _could_share(r.pattern, folder)
     ]
-    clauses += [
-        f"overlaps {_declarer(other.source)}'s held folder {other.resolved!r}"
-        if other.source != held.source
-        else f"overlaps its own held folder {other.resolved!r}"
-        for other in others
-        if _could_share(other.resolved, folder)
-    ]
+    for other in others:
+        theirs = _normal(other.resolved)
+        if other.source != held.source:
+            if _could_share(_holding_place(Place(theirs, other)).pattern, folder):
+                clauses.append(f"overlaps {_declarer(other.source)}'s held folder {theirs!r}")
+        elif _lies_within(theirs, folder) or _lies_within(folder, theirs):
+            clauses.append(f"overlaps its own held folder {theirs!r}")
     return clauses
+
+
+def _holding_place(folder: Place) -> Place:
+    """The place a held folder's files are matched by, through the one reading of a
+    place (`listed_files_in_place`): a folder is read as a directory is, every
+    Markdown file beneath it; a glob of folders is followed by `**`, every Markdown
+    file beneath any folder it matches."""
+    if _is_glob(folder.pattern):
+        return replace(folder, pattern=f"{_normal(folder.pattern)}/**")
+    return folder
+
+
+def _is_glob(pattern: str) -> bool:
+    """Whether a path or glob carries a glob character."""
+    return any(ch in _GLOB_CHARS for ch in pattern)
 
 
 def _normal(pattern: str) -> str:
@@ -923,25 +1565,71 @@ def _declarer(source: str) -> str:
 
 
 def _lies_within(pattern: str, folder: str) -> bool:
-    """Whether every file `pattern` could match lies at or beneath the literal `folder`."""
+    """Whether every file `pattern` could match lies at or beneath `folder` — a folder,
+    or a glob of folders at one depth, in its normal form.
+
+    Beneath a folder, the pattern is the folder or lies beneath it. Beneath a glob,
+    judged segment by segment: the pattern has at least the glob's segments, and
+    every name each of those matches, the glob's segment matches too
+    (`_segment_within`). Where both segments are globs, containment is seen only
+    when the glob's segment is all `*`, so this errs towards finding a pattern
+    not within — towards refusing too little, where `_could_share` errs towards
+    refusing too much. A held folder's last segment is plain
+    (`_held_path_problem`), so the miss needs a glob within a glob before it.
+    """
     normalised = _normal(pattern)
-    return folder == "." or normalised == folder or normalised.startswith(folder + "/")
+    if folder == ".":
+        return True
+    if not _is_glob(folder):
+        return normalised == folder or normalised.startswith(folder + "/")
+    if normalised == ".":
+        return False
+    segments, parts = normalised.split("/"), folder.split("/")
+    return len(segments) >= len(parts) and all(map(_segment_within, segments, parts))
+
+
+def _segment_within(segment: str, part: str) -> bool:
+    """Whether every name a pattern's `segment` matches, a folder's segment `part`
+    matches too: the same segment; a name `part` matches; or any segment within one
+    segment when `part` is all `*`. A whole `**` spans folders, so it is within none
+    but itself."""
+    if segment == part:
+        return True
+    if segment == "**" or not _is_glob(part):
+        return False
+    if not _is_glob(segment):
+        return re.fullmatch(_segment_regex(part), segment) is not None
+    return set(part) == {"*"}
+
+
+def _segments_meet(segment: str, part: str) -> bool:
+    """Whether one name could match both a pattern's `segment` and a folder's segment
+    `part`: two names when they are the same, a glob and a name when the glob matches
+    it, and two globs always — read as meeting, so a bound refuses rather than
+    misses a file they could share."""
+    if not _is_glob(part):
+        return re.fullmatch(_segment_regex(segment), part) is not None
+    if not _is_glob(segment):
+        return re.fullmatch(_segment_regex(part), segment) is not None
+    return True
 
 
 def _could_share(pattern: str, folder: str) -> bool:
     """Whether `pattern` — a path or a glob, read as a place reads it — could match
-    a file at or beneath the literal `folder`.
+    a file at or beneath `folder`, a folder or a glob of folders at one depth, in
+    its normal form.
 
     A path without glob characters shares files with the folder when one of the
-    two lies within the other. A glob is walked segment by segment against the
-    folder's segments — `**` spanning any number of them — and could match
+    two could lie within the other: their segments meet pairwise, as far as the
+    shorter goes (`_segments_meet`). A glob is walked segment by segment against
+    the folder's segments — `**` spanning any number of them — and could match
     beneath it when it has segments left once the folder's are consumed.
     """
     normalised = _normal(pattern)
     if "." in (normalised, folder):
         return True
-    if not any(ch in _GLOB_CHARS for ch in normalised):
-        return _lies_within(normalised, folder) or folder.startswith(normalised + "/")
+    if not _is_glob(normalised):
+        return all(map(_segments_meet, normalised.split("/"), folder.split("/")))
     segments = normalised.split("/")
 
     def spanned(states: set[int]) -> set[int]:
@@ -963,7 +1651,7 @@ def _could_share(pattern: str, folder: str) -> bool:
             segment = segments[index]
             if segment == "**":
                 following.add(index)
-            elif re.fullmatch(_segment_regex(segment), part):
+            elif _segments_meet(segment, part):
                 following.add(index + 1)
         states = spanned(following)
         if not states:
@@ -991,9 +1679,10 @@ class HeldFile:
 
     No place walks it — a root, another component's or the project's, its own
     or a rule-set folder — so it is never an artefact, and neither measure
-    counts it. `folder` is the held folder holding it — the one, since held
-    folders never share a file (`held_folders`) — whose declaration names its
-    owner. `places` are the places that match it and so left it out, in walk
+    counts it. `folder` is the held folder holding it — the one, or, where two
+    of one component's held folders share it, the first declared, since two
+    components' held folders never share a file (`held_folders`) — whose
+    declaration names its owner. `places` are the places that match it and so left it out, in walk
     order. It is read for its front matter alone: `front_matter` as written
     when that is a mapping, `unreadable` why the file or its front matter could
     not be read, and `blocks` the JSON Pointer, in the front matter, of every
@@ -1125,6 +1814,23 @@ def _under_skipped(rel: Path | PurePosixPath) -> bool:
     return bool(rel.parts) and rel.parts[0] in _SKIPPED_TOP_LEVEL
 
 
+@functools.lru_cache(maxsize=16)
+def _documents(files: tuple[str, ...]) -> tuple[str, ...]:
+    """The Markdown files of a listing, in its order, none under a skipped top level and
+    none in the answer folder, which is never a place (COR-062 point 2): worked out once
+    per listing, however many places read it — a pure function of the listing, so it is
+    the same whichever place asks."""
+    from project_kit.answer_files import in_folder  # the folder's one home (ADR-057 point 2)
+
+    return tuple(
+        f
+        for f in files
+        if PurePosixPath(f).suffix == DOCUMENT_SUFFIX
+        and not _under_skipped(PurePosixPath(f))
+        and not in_folder(f)
+    )
+
+
 def listed_files_in_place(place: Place, files: Sequence[str]) -> list[str]:
     """The Markdown files of a listing — a tree's files — that a place matches, sorted.
 
@@ -1139,13 +1845,9 @@ def listed_files_in_place(place: Place, files: Sequence[str]) -> list[str]:
     if not _textually_inside(place.pattern):
         return []
     pattern = os.path.normpath(place.pattern).replace(os.sep, "/")
-    documents = [
-        f
-        for f in files
-        if PurePosixPath(f).suffix == DOCUMENT_SUFFIX and not _under_skipped(PurePosixPath(f))
-    ]
+    documents = _documents(tuple(files))
     if pattern == ".":
-        matched = documents
+        matched = list(documents)
     elif any(ch in _GLOB_CHARS for ch in pattern):
         if PurePosixPath(pattern).name == "**":
             pattern = f"{pattern}/*{DOCUMENT_SUFFIX}"
@@ -1187,11 +1889,42 @@ def pattern_matcher(pattern: str) -> Callable[[str], bool]:
     normalised = os.path.normpath(pattern).replace(os.sep, "/")
     if normalised == ".":
         return lambda _path: True
-    if any(ch in _GLOB_CHARS for ch in normalised):
+    literal = _literal_path(pattern)
+    if literal is None:
         regex = compile_glob(normalised)
         return lambda path: regex.fullmatch(path) is not None
-    prefix = normalised + "/"
-    return lambda path: path == normalised or path.startswith(prefix)
+    prefix = literal + "/"
+    return lambda path: path == literal or path.startswith(prefix)
+
+
+def _literal_path(pattern: str) -> str | None:
+    """The path a `pattern` without glob characters names, normalised: the file it is,
+    or the folder every file beneath it lies in. `None` for a glob and for `.`."""
+    normalised = os.path.normpath(pattern).replace(os.sep, "/")
+    if normalised == "." or any(ch in _GLOB_CHARS for ch in normalised):
+        return None
+    return normalised
+
+
+class PathIndex:
+    """Repository-relative paths, sorted once, so a pattern without glob characters
+    finds the paths it matches by bisection rather than by reading every path: the
+    paths `pattern_matcher` matches, in sorted order. A glob, and `.`, read every path."""
+
+    def __init__(self, paths: Iterable[str]) -> None:
+        self.paths = tuple(sorted(set(paths)))
+
+    def matching(self, pattern: str) -> tuple[str, ...]:
+        """The paths `pattern` matches (`pattern_matcher`), sorted."""
+        literal = _literal_path(pattern)
+        if literal is None:
+            return tuple(filter(pattern_matcher(pattern), self.paths))
+        at = bisect.bisect_left(self.paths, literal)
+        named = self.paths[at : at + 1] if self.paths[at : at + 1] == (literal,) else ()
+        # The paths beneath it sort from `<literal>/` up to `<literal>0`, `0` following `/`.
+        start = bisect.bisect_left(self.paths, literal + "/", at)
+        end = bisect.bisect_left(self.paths, literal + "0", start)
+        return named + self.paths[start:end]
 
 
 @functools.lru_cache(maxsize=1024)
@@ -1344,22 +2077,70 @@ def _folder_test(target_root: Path, tree: RepositoryTree | None) -> Callable[[st
     return holds
 
 
-def rule_set_files(target_root: Path, places: Sequence[RuleSetPlace]) -> dict[Path, RuleSetPlace]:
+def rule_set_files(
+    target_root: Path, places: Sequence[RuleSetPlace], tree: RepositoryTree | None = None
+) -> dict[str, RuleSetPlace]:
     """Every rule-set file the places claim, with the place that claimed it.
 
     A Markdown file a rule-set place matches is a rule-set file, whatever it
     holds — except the folder's signpost, `README.md`. A file two places match
     is claimed by the first, so a method folder always wins over a project
-    place that happens to reach into it. Keyed by the path the walk yields;
-    found in the working tree's one listing, like every other artefact.
+    place that happens to reach into it. Keyed by repository-relative path, in
+    a tree's listing (`listed_files_in_place`): the state `tree` holds, else the
+    working tree's one listing, like every other artefact. A link is claimed
+    as a file of the listing, and never read as a document. The one claim the
+    walk (`discover_artefacts`) and the rule-set reader both make, so they find
+    the same rule-set files at one state.
     """
-    claimed: dict[Path, RuleSetPlace] = {}
-    tree = working_tree(target_root) if places else None
+    claimed: dict[str, RuleSetPlace] = {}
+    if not places:
+        return claimed
+    files = (tree if tree is not None else working_tree(target_root)).files()
     for rule_set_place in places:
-        for path in files_in_place(target_root, rule_set_place.place, tree):
-            if path.name != RULE_SETS_SIGNPOST:
-                claimed.setdefault(path, rule_set_place)
+        for rel in listed_files_in_place(rule_set_place.place, files):
+            if PurePosixPath(rel).name != RULE_SETS_SIGNPOST:
+                claimed.setdefault(rel, rule_set_place)
     return claimed
+
+
+def is_method_rule_set_path(rel: str) -> bool:
+    """Whether `rel` lies in or beneath a folder the location rule names for method
+    rule sets: the backbone's `.pkit/rule-sets/`, or `.pkit/capabilities/<name>/rule-sets/`
+    of any capability, installed or not (COR-051 point 6)."""
+    parts = PurePosixPath(rel).parts
+    if parts[:2] == BACKBONE_RULE_SETS_DIR.parts:
+        return True
+    return len(parts) > 3 and parts[:2] == CAPABILITIES_DIR.parts and parts[3] == RULE_SETS_SEGMENT
+
+
+def rule_set_folder_left_behind(
+    target_root: Path, settings: FrictionSettings, new_internal_root: str
+) -> str | None:
+    """The project's default rule-set folder a change of the internal root would
+    leave behind, or None (COR-051 point 6).
+
+    The folder is `rule-sets/` under the internal root `settings` read, the
+    root before the change. It is left behind when a rule-set file in or
+    beneath it, one the location rule claims now, would be claimed by no place
+    with the internal root swapped for `new_internal_root` and every other
+    place as it stands. A change of root then declares it as a place, so the
+    location rule's declared places find its sets where they are. Nothing is
+    left behind when the root does not change, when the folder holds no
+    rule-set file, or when every file of it stays claimed: by a place the
+    project declares, or by the new root's folder, beneath which it lies.
+    Read in the working tree's one listing.
+    """
+    old = docs_roots.normalise(settings.internal_root)
+    new = docs_roots.normalise(new_internal_root)
+    if old == new:
+        return None
+    folder = (PurePosixPath(old.as_posix()) / RULE_SETS_SEGMENT).as_posix()
+    listing = working_tree(target_root)
+    before = rule_set_files(target_root, rule_set_places(target_root, settings), listing)
+    moved = replace(settings, internal_root=new.as_posix())
+    after = rule_set_files(target_root, rule_set_places(target_root, moved), listing)
+    inside = [rel for rel in before if rel.startswith(f"{folder}/")]
+    return folder if any(rel not in after for rel in inside) else None
 
 
 # --- anchor kinds and their resolvers (ADR-057 point 3) ------------------
@@ -1554,6 +2335,19 @@ class AnchorResolution:
     paths: tuple[str, ...] = ()
     no_answer: str | None = None
     overran: bool = False
+    # How many answer files it named, left out of `paths`: no anchor stands on one, so an
+    # anchor that names only answer files is dead (COR-062 point 2).
+    answer_files: int = 0
+
+    @property
+    def dead_reason(self) -> str:
+        """Why an anchor whose resolver names nothing it stands on is dead."""
+        if self.answer_files:
+            return (
+                f"its resolver names only answer files ({self.answer_files}), on which no "
+                f"anchor stands"
+            )
+        return "its resolver names no file for it"
 
 
 def resolver_answer(
@@ -1584,7 +2378,10 @@ def resolver_answer(
                 f"{expected}"
             )
         )
+    from project_kit.answer_files import is_answer_file  # the folder's one home
+
     paths: set[str] = set()
+    answers = 0
     for item in cast(list[Any], listed):
         if not isinstance(item, str) or item not in files:
             return AnchorResolution(
@@ -1594,8 +2391,11 @@ def resolver_answer(
                     f"names a file that state holds"
                 )
             )
-        paths.add(item)
-    return AnchorResolution(paths=tuple(sorted(paths)))
+        if is_answer_file(item):
+            answers += 1  # no anchor stands on an answer file (COR-062 point 2)
+        else:
+            paths.add(item)
+    return AnchorResolution(paths=tuple(sorted(paths)), answer_files=answers)
 
 
 def run_resolver(
@@ -1713,6 +2513,19 @@ class AnchorKinds:
             self._resolved[key] = resolution
         return self._resolved[key]
 
+    def resolve_each(self, anchors: Iterable[Anchor]) -> None:
+        """Run, in their order, the resolver of each of `anchors` whose kind can be resolved,
+        each value once (`resolve`), and keep the answers for the run.
+
+        A check that will ask every one of them calls this before anything else
+        it reads. A resolver run inside another run has only the time that run has
+        left (ADR-057 point 3), so asked first, a resolver has the most of it, and
+        however long the rest of the check takes, it takes none of a resolver's
+        time."""
+        for anchor in anchors:
+            if anchor.kind not in CORE_ANCHOR_KINDS and self.unresolved(anchor.kind) is None:
+                self.resolve(anchor)
+
     def files(self, anchor: Anchor) -> tuple[str, ...]:
         """The files an anchor of a registered kind stands on — its resolver's answer —
         or none: for a core kind, a kind nothing resolves, or a resolver that gave no
@@ -1751,6 +2564,42 @@ class Deferral:
 
 
 @dataclass(frozen=True)
+class Revisit:
+    """One `revisited[]` entry whose anchor is written as texts (COR-050 point 16): the
+    target it names, and its outcome and reason as written, the reason whitespace
+    folded — `None` where either is no text. `index` is the entry's position in the
+    list as written, malformed entries before it counted, so a finding's JSON Pointer
+    names the right one."""
+
+    index: int
+    anchor: Anchor
+    outcome: str | None
+    reason: str | None
+
+    @property
+    def words(self) -> tuple[str | None, str | None]:
+        """What the entry answers with: its outcome and its folded reason. An entry
+        answers only where a change wrote these (COR-050 point 16)."""
+        return (self.outcome, self.reason)
+
+
+@dataclass(frozen=True)
+class Mark:
+    """One entry of the block's `marks` (COR-050 point 1; ADR-112 point 1), as written.
+
+    - `key`: the point it marks, as written. Whether it is in the form a key takes is
+      the judgement's (`friction_marks`), and the schema's.
+    - `anchors`: the anchors it names, by kind, in written order, in the layout of the
+      block's `anchors`: `{}` for a mark whose artefact's own text carries the point out.
+      `None` where its value is no mapping of kinds to lists of texts, so it names
+      nothing that reads.
+    """
+
+    key: str
+    anchors: Mapping[str, tuple[str, ...]] | None
+
+
+@dataclass(frozen=True)
 class Artefact:
     """One artefact found in a declared place, with its container parsed.
 
@@ -1763,11 +2612,19 @@ class Artefact:
     - `body`: the document's body, or the entry's section headed by its id
       (empty when the collection has no such section). Content, per COR-050,
       is this together with the carrier's own fields; later checks compare it.
+    - `span`: for an entry, the lines of its file its section spans — exactly
+      the text `body` holds — else `None`: for a document, and for an entry
+      with no section.
+    - `body_line`: for a document, the line of its file its body opens on
+      (`document_parts.body_first_line`), from which the lines its section or
+      its lead spans are counted (`artefact_parts`); `1` for an entry, whose
+      own `span` is counted already.
     - `container` / `friction`: the `pkit` value and its `friction` block, or
       `None` when absent; either may be a non-mapping when malformed — the
       block validator says so.
     - `anchors`: by kind, in written order, from a well-formed `anchors`
-      mapping; `revalidated`: the block as written, when a mapping.
+      mapping; `revalidated`: the block as written, when a mapping. Its marks
+      are read from the block when asked for (`marks`).
     - `rule_set`: for a rule, the rule-set place that claimed its file, else
       `None`. The rule-set file is claimed before the container rule
       (ADR-056 point 2), so the rule-set pass validates a rule's container.
@@ -1775,6 +2632,15 @@ class Artefact:
       walk decided it (`FrictionSettings.exclusion`), else `None`. Such an
       artefact is left out of the measures (COR-050 point 7); an artefact read
       from history, never walked, carries `None`.
+    - `aside`: the derived links its content sets aside (COR-050 point 5), those
+      every capability place matching its file declares at the state walked
+      (`Discovery.aside_of`). An artefact read from history carries the aside of
+      the artefact it stands for (`friction_history.Walker.artefact_in`).
+    - `received`: its file arrives in the project by sync, as a rule of a method
+      rule set does where the methodology is not authored (`synced_copy_test`).
+      It owes the project no answer, and neither check reports it stale, as for
+      an excluded path (COR-062 point 9). An artefact read from history carries
+      `False`.
     """
 
     id: str
@@ -1789,11 +2655,21 @@ class Artefact:
     revalidated: Mapping[str, Any] | None = None
     rule_set: RuleSetPlace | None = None
     excluded_by: SettingsPath | None = None
+    span: SectionSpan | None = None
+    body_line: int = 1
+    aside: SetAside = NOTHING_SET_ASIDE
+    received: bool = False
 
     @property
     def excluded(self) -> bool:
         """Whether `friction.exclude` leaves it out (`excluded_by`)."""
         return self.excluded_by is not None
+
+    @property
+    def owes_no_answer(self) -> bool:
+        """Whether no check asks it for an answer or reports it stale: it lies under an
+        excluded path (COR-050 point 7), or arrives by sync (COR-062 point 9)."""
+        return self.excluded or self.received
 
     @property
     def location(self) -> str:
@@ -1849,8 +2725,68 @@ class Artefact:
                 found.append(Deferral(index=index, anchor=Anchor(kind=kind, value=value)))
         return tuple(found)
 
+    @property
+    def revisits(self) -> tuple[Revisit, ...]:
+        """The `revisited[]` entries whose anchor is written as texts, in written order,
+        each with its written index (COR-050 point 16)."""
+        written = _mapping_or_empty(self.friction).get(REVISITED_KEY)
+        if not isinstance(written, list):
+            return ()
+        found: list[Revisit] = []
+        for index, entry in enumerate(cast(list[Any], written)):
+            if not isinstance(entry, Mapping):
+                continue
+            fields = cast(Mapping[str, Any], entry)
+            anchor = fields.get("anchor")
+            if not isinstance(anchor, Mapping):
+                continue
+            named = cast(Mapping[str, Any], anchor)
+            kind, value = named.get("kind"), named.get("value")
+            if not (isinstance(kind, str) and isinstance(value, str)):
+                continue
+            outcome, reason = fields.get("outcome"), fields.get("reason")
+            found.append(
+                Revisit(
+                    index=index,
+                    anchor=Anchor(kind=kind, value=value),
+                    outcome=outcome if isinstance(outcome, str) else None,
+                    reason=" ".join(reason.split()) if isinstance(reason, str) else None,
+                )
+            )
+        return tuple(found)
+
     def anchors_of_kind(self, kind: str) -> tuple[str, ...]:
         return self.anchors.get(kind, ())
+
+    @property
+    def marks(self) -> tuple[Mark, ...]:
+        """The entries of its block's `marks`, in written order (COR-050 point 1; ADR-112
+        point 1); none where the field is absent or no mapping. Read forgivingly, as the
+        anchors are: whether a mark counts is the judgement's (`friction_marks`), and
+        the field's shape the schema's."""
+        written = _mapping_or_empty(self.friction).get(MARKS_KEY)
+        if not isinstance(written, Mapping):
+            return ()
+        return tuple(
+            Mark(key=str(key), anchors=_mark_anchors(value))
+            for key, value in cast("Mapping[Any, Any]", written).items()
+        )
+
+
+def _mark_anchors(value: Any) -> dict[str, tuple[str, ...]] | None:
+    """A mark's value read in the layout of `anchors`: each kind with its values, or `None`
+    where the value is no mapping of kinds to lists of texts (ADR-112 point 1)."""
+    if not isinstance(value, Mapping):
+        return None
+    anchors: dict[str, tuple[str, ...]] = {}
+    for kind, values in cast("Mapping[Any, Any]", value).items():
+        if not isinstance(kind, str) or not isinstance(values, list):
+            return None
+        listed = cast("list[Any]", values)
+        if not all(isinstance(v, str) for v in listed):
+            return None
+        anchors[kind] = tuple(cast("list[str]", listed))
+    return anchors
 
 
 # --- what an artefact's block says -------------------------------------------
@@ -1859,10 +2795,118 @@ class Artefact:
 # point 2): its content, the parsed marker, and the reason a deferral gives.
 
 
-def content(artefact: Artefact) -> tuple[str, dict[str, Any]]:
-    """An artefact's content (COR-050): its body text and its own fields, never the container."""
-    own = {k: v for k, v in artefact.carrier.items() if k != CONTAINER_KEY}
-    return artefact.body, own
+#: A record's content (COR-050 point 5), as both checks compare it: `(body, own fields)`
+#: where its front matter parses to a mapping, read as a document artefact's content is;
+#: otherwise `(whole file, None)` — its text with `\\n` line breaks, or its bytes where it
+#: is no UTF-8 text.
+RecordContent = tuple[str | bytes, dict[str, Any] | None]
+
+
+def document_content(
+    carrier: Mapping[str, Any], body: str, aside: SetAside = NOTHING_SET_ASIDE
+) -> tuple[str, dict[str, Any]]:
+    """The content of what carries a container, and its body (COR-050 point 5): the body
+    as text, each derived link `aside` gives read as its words alone, and the carrier's
+    own fields, never the container."""
+    return aside.body(body), {k: v for k, v in carrier.items() if k != CONTAINER_KEY}
+
+
+def content(artefact: Artefact, aside: SetAside | None = None) -> tuple[str, dict[str, Any]]:
+    """An artefact's content (COR-050 point 5): its body text and its own fields, never the
+    container, and the derived links of `aside` read as their words alone — by default
+    those its own state declares (`Artefact.aside`). A comparison of two states hands
+    in the later state's, so both are read alike."""
+    sets_aside = artefact.aside if aside is None else aside
+    return document_content(artefact.carrier, artefact.body, sets_aside)
+
+
+def record_content(raw: bytes, aside: SetAside = NOTHING_SET_ASIDE) -> RecordContent:
+    """A record's content (COR-050 point 5), from its file's bytes, whether or not a place
+    holds the record.
+
+    Where its front matter parses to a mapping, the record is read as a document
+    artefact is (`parse_front_matter`, `document_content`): its body as text and its
+    own fields, so nothing in the methodology's container counts, whichever block it
+    is, and the derived links of `aside` — the later state's, for a comparison — are
+    read as their words alone. Nor do its names, the fields the home of a record's
+    points names (`record_points.NAME_FIELDS`; COR-050, its lead): a change to them
+    alone asks nothing of an anchor on the record. Otherwise its whole file, line
+    endings read universally, with `None` for the fields, so a record without such
+    front matter is still compared, never skipped, and never equals one with it.
+    """
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw, None
+    front_matter, body, _reason = parse_front_matter(text)
+    if front_matter is None:
+        return universal_newlines(text), None
+    read, fields = document_content(front_matter, body, aside)
+    return read, {k: v for k, v in fields.items() if k not in NAME_FIELDS}
+
+
+def standing_aside(standing: Standing | None, aside: SetAside) -> Standing | None:
+    """What an anchor on a record's point stands on (`record_points.Standing`), the derived
+    links of `aside` read as their words alone in its section and its shared parts, as a
+    record's content reads them (COR-050 point 5)."""
+    if standing is None or not aside:
+        return standing
+    return replace(
+        standing, section=aside.body(standing.section), shared=aside.body(standing.shared)
+    )
+
+
+def placed_content(raw: bytes, aside: SetAside = NOTHING_SET_ASIDE) -> RecordContent:
+    """The content of a file a place holds, as a path anchor or an anchor of a registered
+    kind reads it (COR-050 point 5), from the file's bytes — the one reading both checks
+    compare such a file by (ADR-057 point 2).
+
+    Read as an artefact's content is: its body as text and its front matter's fields
+    compared parsed, nothing in a container counted wherever the records let one sit,
+    whatever artefacts the file holds (`without_containers`). So a write to the
+    containers alone, such as a revalidation, changes nothing. Where it differs from a
+    record's content (`record_content`): a file with no front matter has its body, line
+    endings read universally, and no fields — so adding a front matter that holds only
+    a container is no change — and an entry's or a rule's container is left out too.
+    Where front matter is there but does not parse to a mapping, its whole file, read
+    as a record's is; bytes that are no UTF-8 text, as they are. The derived links
+    `aside` gives — the later state's, for a comparison — are read as their words alone
+    in the body, as in an artefact's content; a whole file sets nothing aside.
+    """
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw, None
+    front_matter, body, _reason = parse_front_matter(text)
+    if front_matter is not None:
+        return aside.body(body), without_containers(front_matter)
+    if split_front_matter(text)[0] is None:
+        return aside.body(body), {}
+    return universal_newlines(text), None
+
+
+def without_containers(front_matter: Mapping[str, Any]) -> dict[str, Any]:
+    """A front matter's fields with every container left out where the records let one sit
+    (COR-050 points 1 and 5, COR-051 point 2): the front matter's own, each entry's — a
+    mapping at its top level — and each rule's, under `rules`. Whatever artefacts the
+    file holds, so adding a container at the top of a collection file leaves its
+    entries' out still; a key of that name deeper is the artefact's own data, and counts."""
+
+    def bare(value: Any) -> Any:
+        if not isinstance(value, Mapping):
+            return value
+        mapping = cast("Mapping[Any, Any]", value)
+        return {k: v for k, v in mapping.items() if k != CONTAINER_KEY}
+
+    fields: dict[str, Any] = {}
+    for key, value in front_matter.items():
+        if key == CONTAINER_KEY:
+            continue
+        entry = bare(value)
+        if key == RULES_KEY and isinstance(entry, dict):
+            entry = {k: bare(v) for k, v in cast("dict[Any, Any]", entry).items()}
+        fields[key] = entry
+    return fields
 
 
 def revalidated_field(artefact: Artefact, key: str) -> Any:
@@ -1873,7 +2917,14 @@ def revalidated_field(artefact: Artefact, key: str) -> Any:
 
 def parsed_at(artefact: Artefact) -> Any:
     """The parsed value of `at`: the instant, so a quoting or formatting change is no change."""
-    value = revalidated_field(artefact, "at")
+    return parse_at(revalidated_field(artefact, "at"))
+
+
+def parse_at(value: Any) -> Any:
+    """A value of `at` as written, parsed (`parsed_at`): the UTC instant it denotes, or the
+    text stripped where it denotes none; anything else as it is. An answer file's `at` is
+    read by it too (`answer_files`), so a value keeps its point across homes (COR-062
+    point 6)."""
     if not isinstance(value, str):
         return value
     try:
@@ -1904,6 +2955,76 @@ def deferral_reason(artefact: Artefact, anchor: Anchor) -> str:
             if reason is not None:
                 return reason
     return ""
+
+
+def own_field(artefact: Artefact, name: str) -> tuple[bool, Any]:
+    """Whether the artefact writes its own field `name`, and its value as written —
+    parsed, so a change of quoting or layout is no change (COR-050 point 16). The
+    methodology's container is never an own field."""
+    if name == CONTAINER_KEY or name not in artefact.carrier:
+        return False, None
+    return True, artefact.carrier[name]
+
+
+def field_values(artefact: Artefact, name: str) -> tuple[str, ...] | None:
+    """The anchor values the artefact's own field `name` lists, each once, in written
+    order (COR-050 point 16): none where the artefact does not write the field, and
+    `None` where the field is no list of texts — a validation error."""
+    present, value = own_field(artefact, name)
+    if not present:
+        return ()
+    if not isinstance(value, list):
+        return None
+    items = cast(list[Any], value)
+    if not all(isinstance(item, str) for item in items):
+        return None
+    return tuple(dict.fromkeys(cast(list[str], items)))
+
+
+def link_targets(artefact: Artefact, link: RevisitLink) -> tuple[Anchor, ...]:
+    """The artefact's anchors `link` takes, in the anchors' written order (COR-050 point
+    16): those its field lists, or, for a link whose fields list what stays out, every
+    anchor none of them lists. A value names every anchor of the artefact that has it,
+    whatever its kind. A field that is no list of texts lists nothing: a link's field
+    then gives no target, and a field that lists what stays out keeps none out."""
+    listed = frozenset(
+        value for field in link.fields for value in (field_values(artefact, field) or ())
+    )
+    lists_targets = link.targets is not None
+    return tuple(
+        Anchor(kind, value)
+        for kind, written in artefact.anchors.items()
+        for value in written
+        if (value in listed) == lists_targets
+    )
+
+
+def links_said(links: Sequence[RevisitLink]) -> str:
+    """What `links` take, as a message says it (COR-050 point 16): `` the anchors
+    `verified-by` lists `` for links whose field lists their targets, `` every anchor
+    `actors` and `refines` do not list `` for links whose fields list what stays out,
+    the two joined by "and"."""
+    listing = list(dict.fromkeys(link.targets for link in links if link.targets is not None))
+    left_out = list(
+        dict.fromkeys(f for link in links if link.targets is None for f in link.all_but)
+    )
+    said: list[str] = []
+    if listing:
+        said.append(
+            f"the anchors {fields_named(listing)} {'lists' if len(listing) == 1 else 'list'}"
+        )
+    if left_out:
+        verb = "does" if len(left_out) == 1 else "do"
+        said.append(f"every anchor {fields_named(left_out)} {verb} not list")
+    return " and ".join(said)
+
+
+def fields_named(fields: Sequence[str]) -> str:
+    """Own fields as a message names them: `` `statement`, `measure` and `applies-to` ``."""
+    named = [f"`{field}`" for field in fields]
+    if len(named) <= 1:
+        return "".join(named)
+    return f"{', '.join(named[:-1])} and {named[-1]}"
 
 
 @dataclass(frozen=True)
@@ -1974,6 +3095,18 @@ class Discovery:
     def with_container(self) -> tuple[Artefact, ...]:
         return tuple(a for a in self.artefacts if a.has_container)
 
+    @functools.cached_property
+    def placed(self) -> frozenset[str]:
+        """The files a place holds at the state walked (COR-050 point 5): every file the
+        walk read, as `placed_files` names them for a state without walking it."""
+        return frozenset(found.path for found in self.files)
+
+    @functools.cached_property
+    def types(self) -> Types:
+        """Every artefact's type and the type findings (COR-056), resolved once for
+        this discovery (`resolve_types`). Friction never reads them."""
+        return resolve_types(self)
+
     @property
     def is_dormant(self) -> bool:
         """No places declared, or nothing in them to judge (COR-050 point 15).
@@ -1985,15 +3118,69 @@ class Discovery:
         return not self.places or (not self.with_container and not self.unreadable)
 
     def find(self, reference: str) -> Artefact | None:
-        """The artefact an `anchors.artefact` value names, or None; first in walk order wins."""
+        """The artefact an `anchors.artefact` value names, or None; first in walk order wins.
+
+        Where two artefacts or more share the name (`named`), an anchor on it is
+        ambiguous: the checks warn of it, naming the one this gives (COR-050 point 7).
+        """
+        named = self.named(reference)
+        return named[0] if named else None
+
+    def named(self, reference: str) -> tuple[Artefact, ...]:
+        """Every artefact an `anchors.artefact` value names, in walk order: more than one
+        where two artefacts share the id (COR-050 point 7)."""
+        return self._identified.get(reference, ())
+
+    @functools.cached_property
+    def _identified(self) -> Mapping[str, tuple[Artefact, ...]]:
+        """The artefacts by each name an `anchors.artefact` value may give them
+        (`Artefact.identifiers`), each name's in walk order, read once."""
+        found: dict[str, list[Artefact]] = {}
         for artefact in self.artefacts:
-            if reference in artefact.identifiers:
-                return artefact
-        return None
+            for name in artefact.identifiers:
+                found.setdefault(name, []).append(artefact)
+        return {name: tuple(artefacts) for name, artefacts in found.items()}
 
     def holding(self, path: str) -> HeldFile | None:
         """The held file at the repository-relative `path`, or None."""
         return next((held for held in self.held if held.path == path), None)
+
+    @functools.cached_property
+    def places_of(self) -> Mapping[str, tuple[Place, ...]]:
+        """Every place matching each file the walk read, by path, in walk order."""
+        return {found.path: found.places for found in self.files}
+
+    def aside_of(self, path: str) -> SetAside:
+        """The derived links set aside in the file at `path` (COR-050 point 5): the forms
+        every capability place matching it declares, at the state walked. A file the walk
+        did not read sets nothing aside. A project's place declares none."""
+        return aside_of_places(self.places_of.get(path, ()))
+
+    def links(self, artefact: Artefact) -> tuple[RevisitLink, ...]:
+        """The links whose source's change revisits their targets that `artefact` takes
+        (COR-050 point 16): those of every capability place matching its file, each once,
+        in walk order. A project's place declares none, so a broader place of the
+        project's switches no capability's link off."""
+        places = self.places_of.get(artefact.path, (artefact.place,))
+        return tuple(
+            dict.fromkeys(
+                link
+                for place in places
+                if place.declaration.is_capability
+                for link in place.declaration.revisits
+            )
+        )
+
+
+def aside_of_places(places: Iterable[Place]) -> SetAside:
+    """The derived links the capability places among `places` declare, each target once
+    (COR-050 point 5)."""
+    return SetAside.of(
+        link
+        for place in places
+        if place.declaration.is_capability
+        for link in place.declaration.derived_links
+    )
 
 
 def discover_artefacts(
@@ -2030,54 +3217,21 @@ def discover_artefacts(
     is never held, as it is never read.
     """
     settings = settings if settings is not None else read_friction_settings(target_root, tree)
-    # Which rule-set folders are places is read from the state walked — a
-    # commit's own listing, or the disk for the working tree: a folder that
-    # exists only at a commit — one a change adds, or deletes outright — is
-    # walked there, whichever checkout reads it. The working tree's folders are
-    # existence-gated on disk so that a project without rule sets stays dormant
-    # without a repository being demanded.
-    rule_set_places_found = rule_set_places(target_root, settings, tree)
-    places = declared_places(settings)
-    declared = frozenset(places)
-    places += tuple(r.place for r in rule_set_places_found if r.place not in places)
-    if not places and not settings.held:
-        return Discovery(settings=settings, places=places, artefacts=(), unreadable=())
-    folders = held_folders(target_root, settings, rule_set_places_found)
-    listing = tree if tree is not None else working_tree(target_root)
-    files = listing.files()
-    claimed: dict[str, RuleSetPlace] = {}
-    for rule_set_place in rule_set_places_found:
-        for rel in listed_files_in_place(rule_set_place.place, files):
-            if PurePosixPath(rel).name != RULE_SETS_SIGNPOST:
-                claimed.setdefault(rel, rule_set_place)
-    holder: dict[str, HeldFolder] = {}  # each held file: the folder holding it
-    for folder in folders:
-        if folder.skipped is None:
-            for rel in listed_files_in_place(folder.place, files):
-                holder.setdefault(rel, folder)
-    is_synced_copy = synced_copy_test(target_root) if declared else None
-    matched: list[tuple[Place, str]] = []
-    synced: list[SyncedMatch] = []
-    matching: dict[str, list[Place]] = {}  # each walked file: every place matching it
-    left_out: dict[str, list[Place]] = {}  # each held file: every place matching it
-    for place in places:
-        for rel in listed_files_in_place(place, files):
-            if rel in matching:
-                matching[rel].append(place)
-                continue
-            if place in declared and is_synced_copy is not None and is_synced_copy(rel):
-                synced.append(SyncedMatch(place=place, path=rel))
-                continue
-            if rel in holder:
-                left_out.setdefault(rel, []).append(place)
-                continue
-            matching[rel] = [place]
-            matched.append((place, rel))
+    match = _match_places(target_root, settings, tree)
+    if match is None:
+        return Discovery(settings=settings, places=(), artefacts=(), unreadable=())
+    places, listing, holder = match.places, match.listing, match.holder
+    matched, matching, left_out = match.matched, match.matching, match.left_out
+    claimed = rule_set_files(target_root, match.rule_set_places, listing)
 
     artefacts: list[Artefact] = []
     unreadable: list[UnreadableFile] = []
     read: list[DiscoveredFile] = []
-    texts = _document_texts(listing, [rel for _place, rel in matched] + sorted(holder))
+    texts = document_texts(listing, [rel for _place, rel in matched] + sorted(holder))
+    # A rule-set file is walked where a declared place would leave a synced copy out
+    # (COR-051 point 2); a rule in one arrives by sync, and owes no answer (COR-062
+    # point 9). Read on the working tree's install state, as the walk reads it.
+    is_synced_copy = synced_copy_test(target_root) if claimed else None
     for place, rel in matched:
         rule_set = claimed.get(rel)
         text = texts[rel]
@@ -2086,12 +3240,16 @@ def discover_artefacts(
         excluded_by = settings.exclusion(rel)
         front_matter: Mapping[str, Any] | None = None
         mixed = False
-        if isinstance(text, _ReadFailure):
+        if isinstance(text, ReadFailure):
             reason: str | None = text.reason
         else:
             mixed = line_break(text) is None
             front_matter, found, reason = _read_artefacts(rel, place, text, rule_set=rule_set)
-            artefacts.extend(replace(a, excluded_by=excluded_by) for a in found)
+            aside = aside_of_places(matching[rel])
+            received = rule_set is not None and is_synced_copy is not None and is_synced_copy(rel)
+            artefacts.extend(
+                replace(a, excluded_by=excluded_by, aside=aside, received=received) for a in found
+            )
         if reason is not None:
             unreadable.append(
                 UnreadableFile(path=rel, place=place, reason=reason, rule_set=rule_set)
@@ -2120,27 +3278,139 @@ def discover_artefacts(
         places=places,
         artefacts=tuple(artefacts),
         unreadable=tuple(unreadable),
-        synced=tuple(synced),
+        synced=match.synced,
         files=tuple(sorted(read, key=lambda f: f.path)),
-        rule_set_places=rule_set_places_found,
-        held_folders=folders,
+        rule_set_places=match.rule_set_places,
+        held_folders=match.folders,
         held=tuple(held),
     )
 
 
+@dataclass(frozen=True)
+class _PlaceMatch:
+    """What the walk of the places matches at one state, before it reads a file
+    (`_match_places`): the places, the rule-set places among them, the folders of held
+    documents; the listing; each held file with its folder; each walked file with the
+    place it is read under, in walk order, and every place matching it; each held
+    file with every place matching it; the synced copies a declared place matches."""
+
+    places: tuple[Place, ...]
+    rule_set_places: tuple[RuleSetPlace, ...]
+    folders: tuple[HeldFolder, ...]
+    listing: RepositoryTree
+    holder: Mapping[str, HeldFolder]
+    matched: tuple[tuple[Place, str], ...]
+    matching: Mapping[str, list[Place]]
+    left_out: Mapping[str, list[Place]]
+    synced: tuple[SyncedMatch, ...]
+
+
+def _match_places(
+    target_root: Path, settings: FrictionSettings, tree: RepositoryTree | None
+) -> _PlaceMatch | None:
+    """The walk's matching of the places at the state `tree` holds, else the working
+    tree (`discover_artefacts`); `None` where no place and no held folder is declared.
+
+    The one matching of which file a place holds: the walk and `placed_files` both
+    take it (ADR-057 point 2).
+    """
+    # Which rule-set folders are places is read from the state walked — a
+    # commit's own listing, or the disk for the working tree: a folder that
+    # exists only at a commit — one a change adds, or deletes outright — is
+    # walked there, whichever checkout reads it. The working tree's folders are
+    # existence-gated on disk so that a project without rule sets stays dormant
+    # without a repository being demanded.
+    rule_set_places_found = rule_set_places(target_root, settings, tree)
+    places = declared_places(settings)
+    declared = frozenset(places)
+    places += tuple(r.place for r in rule_set_places_found if r.place not in places)
+    if not places and not settings.held:
+        return None
+    folders = held_folders(target_root, settings, rule_set_places_found)
+    listing = tree if tree is not None else working_tree(target_root)
+    files = listing.files()
+    # Each held file: the folder holding it, the first declared where two of one
+    # component's folders share it (`held_folders`).
+    holder: dict[str, HeldFolder] = {}
+    for folder in folders:
+        if folder.skipped is None:
+            for rel in listed_files_in_place(folder.holding, files):
+                holder.setdefault(rel, folder)
+    is_synced_copy = synced_copy_test(target_root) if declared else None
+    matched: list[tuple[Place, str]] = []
+    synced: list[SyncedMatch] = []
+    matching: dict[str, list[Place]] = {}  # each walked file: every place matching it
+    left_out: dict[str, list[Place]] = {}  # each held file: every place matching it
+    for place in places:
+        for rel in listed_files_in_place(place, files):
+            if rel in matching:
+                matching[rel].append(place)
+                continue
+            if place in declared and is_synced_copy is not None and is_synced_copy(rel):
+                synced.append(SyncedMatch(place=place, path=rel))
+                continue
+            if rel in holder:
+                left_out.setdefault(rel, []).append(place)
+                continue
+            matching[rel] = [place]
+            matched.append((place, rel))
+    return _PlaceMatch(
+        places=places,
+        rule_set_places=rule_set_places_found,
+        folders=folders,
+        listing=listing,
+        holder=holder,
+        matched=tuple(matched),
+        matching=matching,
+        left_out=left_out,
+        synced=tuple(synced),
+    )
+
+
+def placed_files(target_root: Path, tree: RepositoryTree | None = None) -> frozenset[str]:
+    """The files a place holds at the state `tree` holds, else the working tree
+    (COR-050 point 5): every file the walk of the places reads there
+    (`discover_artefacts`, `Discovery.placed`) — a Markdown file a place matches, a rule
+    set's included, never a held document, a synced copy or a link — matched by the
+    walk's own matching (`_match_places`) and read from no file but the settings.
+
+    Each state's places are its own: its configuration, the capabilities its manifest
+    installs and their package metadata, its rule-set folders. Whether a file is a
+    synced copy is read from the working tree's install state, as the walk reads it.
+    """
+    settings = read_friction_settings(target_root, tree)
+    match = _match_places(target_root, settings, tree)
+    if match is None:
+        return frozenset()
+    return frozenset(rel for _place, rel in match.matched if not _is_link(match.listing, rel))
+
+
+def _is_link(tree: RepositoryTree, rel: str) -> bool:
+    """Whether the file at `rel` of a state is a link, which the walk never reads: by its
+    entry's mode in a commit, on disk in the working tree. Any other tree is judged as
+    the walk reads it, by whether it gives the file's bytes — so a reader that gives a
+    link's target as its bytes reads the link as a file, as the walk over it would."""
+    if isinstance(tree, WorkingTree):
+        return (tree.root / rel).is_symlink()
+    if isinstance(tree, CommitTree):
+        found = tree.entry(rel)
+        return found is not None and found[0] == LINK_MODE
+    return tree.read_bytes([rel]).get(rel) is None
+
+
 def _held_file(
-    rel: str, folder: HeldFolder, places: tuple[Place, ...], text: str | _ReadFailure
+    rel: str, folder: HeldFolder, places: tuple[Place, ...], text: str | ReadFailure
 ) -> HeldFile:
     """A held file, read for its front matter and every friction block in it.
 
-    Its front matter is parsed as a file in a place is (`_parsed_front_matter`),
+    Its front matter is parsed as a file in a place is (`document_parts.parse_front_matter`),
     and searched whole for a friction block (`_friction_blocks`): no reading of
     it as an artefact is assumed, so a block is found wherever it is written —
     as a document's, an entry's, a rule's, or deeper.
     """
-    if isinstance(text, _ReadFailure):
+    if isinstance(text, ReadFailure):
         return HeldFile(rel, folder, places, front_matter=None, unreadable=text.reason, blocks=())
-    front_matter, _body, reason = _parsed_front_matter(text)
+    front_matter, _body, reason = parse_front_matter(text)
     blocks = tuple(_friction_blocks(front_matter, "")) if front_matter is not None else ()
     return HeldFile(rel, folder, places, front_matter, unreadable=reason, blocks=blocks)
 
@@ -2166,41 +3436,47 @@ def _pointer_token(key: Any) -> str:
 
 
 @dataclass(frozen=True)
-class _ReadFailure:
+class ReadFailure:
+    """Why a file of a tree could not be read as text: it would not open, or is not UTF-8."""
+
     reason: str
 
 
-def _document_texts(
+def document_texts(
     tree: RepositoryTree, rels: Sequence[str]
-) -> dict[str, str | _ReadFailure | None]:
+) -> dict[str, str | ReadFailure | None]:
     """Each matched file's text, or why it could not be read; `None` for a link.
+
+    The one reading of a tree's files as text, for the walk here and for the
+    rule-set reader (`rule_sets.discover_rule_sets`) alike, whichever state the
+    tree is of (ADR-057 point 2).
 
     The working tree is read file by file, so a file that will not open is
     reported as unreadable, whichever reader asked; a commit is read in one pass.
     """
-    contents: Mapping[str, bytes | None | _ReadFailure]
+    contents: Mapping[str, bytes | None | ReadFailure]
     if isinstance(tree, WorkingTree):
         contents = {rel: _read_working_file(tree, rel) for rel in rels}
     else:
         contents = tree.read_bytes(rels)
-    texts: dict[str, str | _ReadFailure | None] = {}
+    texts: dict[str, str | ReadFailure | None] = {}
     for rel in rels:
         raw = contents.get(rel)
-        if raw is None or isinstance(raw, _ReadFailure):
+        if raw is None or isinstance(raw, ReadFailure):
             texts[rel] = raw
             continue
         try:
             texts[rel] = raw.decode("utf-8")
         except UnicodeDecodeError as exc:
-            texts[rel] = _ReadFailure(str(exc))
+            texts[rel] = ReadFailure(str(exc))
     return texts
 
 
-def _read_working_file(tree: WorkingTree, rel: str) -> bytes | None | _ReadFailure:
+def _read_working_file(tree: WorkingTree, rel: str) -> bytes | None | ReadFailure:
     try:
         return tree.read_file(rel)
     except OSError as exc:
-        return _ReadFailure(str(exc))
+        return ReadFailure(str(exc))
 
 
 def parse_artefacts(
@@ -2214,10 +3490,10 @@ def parse_artefacts(
     `(artefacts, None)` — empty when the text carries no front matter, or front
     matter that is not a mapping, since neither makes an artefact — or
     `([], reason)` when the front matter does not parse as YAML. Line endings
-    are read universally (`\\r\\n` and `\\r` as `\\n`, `split_front_matter`), as
-    a text file is read, whether the text came from disk or from git — so an
-    artefact whose line endings changed while its text did not has the same
-    content (COR-050 point 5).
+    are read universally (`\\r\\n` and `\\r` as `\\n`,
+    `document_parts.split_front_matter`), as a text file is read, whether the
+    text came from disk or from git — so an artefact whose line endings changed
+    while its text did not has the same content (COR-050 point 5).
     """
     _front_matter, found, reason = _read_artefacts(rel, place, text, rule_set=rule_set)
     return found, reason
@@ -2228,26 +3504,12 @@ def _read_artefacts(
 ) -> tuple[Mapping[str, Any] | None, list[Artefact], str | None]:
     """`parse_artefacts`, with the file's front matter as written when it is a
     mapping: `(front_matter, artefacts, reason)`."""
-    written, body, reason = _parsed_front_matter(text)
+    written, body, reason = parse_front_matter(text)
     if written is None:
         return None, [], reason
-    return written, _artefacts_of_file(rel, place, written, body, rule_set=rule_set), None
-
-
-def _parsed_front_matter(text: str) -> tuple[Mapping[str, Any] | None, str, str | None]:
-    """A file's front matter as written when it is a mapping, its body, and why the
-    front matter does not parse, if it does not: `(front_matter, body, reason)`.
-    Both are read with `\\n` line breaks, whatever the file's (`split_front_matter`)."""
-    front_matter, body = split_front_matter(text)
-    if front_matter is None:
-        return None, body, None
-    try:
-        data = _yaml.load(io.StringIO(front_matter))
-    except YAMLError as exc:
-        return None, body, _yaml_reason(exc)
-    if not isinstance(data, Mapping):
-        return None, body, None
-    return as_written(data), body, None
+    body_line = body_first_line(text, body)
+    found = _artefacts_of_file(rel, place, written, body, body_line, rule_set=rule_set)
+    return written, found, None
 
 
 def _artefacts_of_file(
@@ -2255,14 +3517,16 @@ def _artefacts_of_file(
     place: Place,
     front_matter: Mapping[str, Any],
     body: str,
+    body_line: int,
     *,
     rule_set: RuleSetPlace | None = None,
 ) -> list[Artefact]:
     """One document, or one artefact per entry of a collection file.
 
-    A rule-set file (`rule_set` given) is a collection whose entries are the
-    values of its `rules` map, each a rule (COR-051 point 2); its other keys
-    are the set's own data, never entries.
+    `body_line` is the line of the file the body opens on, from which an
+    entry's span is counted. A rule-set file (`rule_set` given) is a
+    collection whose entries are the values of its `rules` map, each a rule
+    (COR-051 point 2); its other keys are the set's own data, never entries.
 
     Otherwise, a file is a collection when its front matter does not itself
     carry the container but at least one of its top-level mapping values does
@@ -2272,7 +3536,7 @@ def _artefacts_of_file(
     one document.
     """
     if rule_set is not None:
-        return _rules_of_file(rel, place, front_matter, body, rule_set)
+        return _rules_of_file(rel, place, front_matter, body, body_line, rule_set)
     entries = {k: v for k, v in front_matter.items() if isinstance(v, Mapping)}
     is_collection = CONTAINER_KEY not in front_matter and any(
         CONTAINER_KEY in entry for entry in entries.values()
@@ -2287,23 +3551,34 @@ def _artefacts_of_file(
                 place=place,
                 carrier=front_matter,
                 body=body,
+                body_line=body_line,
             )
         ]
-    return [
-        _artefact(
-            artefact_id=entry_id,
-            rel=rel,
-            kind=ArtefactKind.ENTRY,
-            place=place,
-            carrier=entry,
-            body=entry_section(body, entry_id),
+    found: list[Artefact] = []
+    read = Body.read(body)
+    for entry_id, entry in entries.items():
+        section, span = _entry_body(read, entry_id, body_line)
+        found.append(
+            _artefact(
+                artefact_id=entry_id,
+                rel=rel,
+                kind=ArtefactKind.ENTRY,
+                place=place,
+                carrier=entry,
+                body=section,
+                span=span,
+            )
         )
-        for entry_id, entry in entries.items()
-    ]
+    return found
 
 
 def _rules_of_file(
-    rel: str, place: Place, front_matter: Mapping[str, Any], body: str, rule_set: RuleSetPlace
+    rel: str,
+    place: Place,
+    front_matter: Mapping[str, Any],
+    body: str,
+    body_line: int,
+    rule_set: RuleSetPlace,
 ) -> list[Artefact]:
     """One artefact per rule of a rule-set file, in written order.
 
@@ -2314,19 +3589,25 @@ def _rules_of_file(
     rules = front_matter.get(RULES_KEY)
     if not isinstance(rules, Mapping):
         return []
-    return [
-        _artefact(
-            artefact_id=rule_id,
-            rel=rel,
-            kind=ArtefactKind.ENTRY,
-            place=place,
-            carrier=entry,
-            body=entry_section(body, rule_id),
-            rule_set=rule_set,
+    found: list[Artefact] = []
+    read = Body.read(body)
+    for rule_id, entry in rules.items():
+        if not isinstance(entry, Mapping):
+            continue
+        section, span = _entry_body(read, rule_id, body_line)
+        found.append(
+            _artefact(
+                artefact_id=rule_id,
+                rel=rel,
+                kind=ArtefactKind.ENTRY,
+                place=place,
+                carrier=entry,
+                body=section,
+                span=span,
+                rule_set=rule_set,
+            )
         )
-        for rule_id, entry in rules.items()
-        if isinstance(entry, Mapping)
-    ]
+    return found
 
 
 def _artefact(
@@ -2337,7 +3618,9 @@ def _artefact(
     place: Place,
     carrier: Mapping[str, Any],
     body: str,
+    span: SectionSpan | None = None,
     rule_set: RuleSetPlace | None = None,
+    body_line: int = 1,
 ) -> Artefact:
     container = carrier.get(CONTAINER_KEY)
     friction = container.get(FRICTION_KEY) if isinstance(container, Mapping) else None
@@ -2364,70 +3647,791 @@ def _artefact(
         anchors=anchors,
         revalidated=revalidated,
         rule_set=rule_set,
+        span=span,
+        body_line=body_line,
     )
 
 
-# --- Markdown -----------------------------------------------------------
+# --- an entry's section -----------------------------------------------------
 
 
-def split_front_matter(text: str) -> tuple[str | None, str]:
-    """(front-matter YAML, body) for a Markdown text; `(None, text)` when it has none.
+def _entry_body(read: Body, entry_id: str, body_line: int) -> tuple[str, SectionSpan | None]:
+    """An entry's section (COR-050 point 1), and the lines of its file it spans.
 
-    Front matter is a leading `---` line closed by the next `---` line. Line
-    endings are read universally first (`universal_newlines`), so a text
-    written with `\\r\\n` has the front matter the same text written with `\\n`
-    has, and both parts — `text` too, when there is none — come back with `\\n`
-    line breaks: the one reading of a file's front matter and body. The YAML
-    is returned as text so the caller can report a parse failure against the
-    file.
+    The section is the one the reading of where a part lies finds by the
+    entry's id (`document_parts.Body.section_by_id`), so the span covers exactly
+    the text friction compares as the entry's body. `body_line` is the line of
+    the file the body opens on. Without a section, `("", None)`.
     """
-    text = universal_newlines(text)
-    if not text.startswith("---"):
-        return None, text
-    first_line_end = text.find("\n")
-    if first_line_end == -1 or text[:first_line_end].rstrip() != "---":
-        return None, text
-    closing = _FRONT_MATTER_FENCE.search(text, first_line_end + 1)
-    if closing is None:
-        return None, text
-    return text[first_line_end + 1 : closing.start()], text[closing.end() :].lstrip("\n")
+    extent = read.section_by_id(entry_id)
+    if extent is None:
+        return "", None
+    return read.text_of(extent), read.span_of(extent, body_line)
 
 
-def entry_section(body: str, entry_id: str) -> str:
-    """The body section headed by `entry_id` (COR-050 point 1), or `""`.
+# --- artefact types (COR-056) ---------------------------------------------------
+#
+# An artefact may have one type: a declared name for what it is. A component
+# declares its types in a type registry and names them on its places, and the
+# project names types on its own places. Discovery resolves every artefact's type
+# here, from the places that match its file, in the order the types record sets
+# (COR-056 point 3). It is the one home of that resolution, and of the findings
+# about it (ADR-057 point 2): every reader takes an artefact's type from it, and
+# none ranks places itself. Friction never reads a type.
 
-    A heading that opens with the id as a whole token — the id, then the end
-    of the heading, whitespace, or punctuation that does not continue an id
-    (`_ID_CONTINUES`) — opens the section; it runs to the next heading of the
-    same or a higher level.
+# How a place reads against a file it matches (COR-056 point 3): at equal length
+# of literal part, an exact file before a glob, and a glob before a folder.
+_FILE, _GLOB, _FOLDER = 0, 1, 2
+
+
+def place_specificity(pattern: str, path: str) -> tuple[int, int]:
+    """`(length of its literal part, form)` of a place matching the file `path`
+    (COR-056 point 3), the form `0` for an exact file, `1` for a glob, `2` for a
+    folder.
+
+    A place's literal part is its path up to its first wildcard, counted in
+    characters. A folder's is its path followed by `/`. A glob that is a folder
+    followed by `/**` alone is read as that folder, so one place spelt two ways
+    ranks the same. A path without wildcards is the exact file when it is `path`
+    itself, else the folder holding it. The whole repository, `.` or `**`, is a
+    folder whose literal part is empty.
     """
-    headings = list(_HEADING.finditer(body))
-    for index, match in enumerate(headings):
-        title = match.group(2).strip()
-        if title.startswith(entry_id) and not _ID_CONTINUES.match(title, len(entry_id)):
-            level = len(match.group(1))
-            end = len(body)
-            for later in headings[index + 1 :]:
-                if len(later.group(1)) <= level:
-                    end = later.start()
-                    break
-            return body[match.start() : end].rstrip("\n") + "\n"
-    return ""
+    normal = _normal(pattern)
+    if normal in (".", "**"):
+        return 0, _FOLDER
+    if any(ch in _GLOB_CHARS for ch in normal):
+        folder, _, last = normal.rpartition("/")
+        if last == "**" and folder and not any(ch in _GLOB_CHARS for ch in folder):
+            return len(folder) + 1, _FOLDER
+        return min(normal.index(ch) for ch in _GLOB_CHARS if ch in normal), _GLOB
+    if normal == path:
+        return len(normal), _FILE
+    return len(normal) + 1, _FOLDER
 
 
-def _yaml_reason(exc: YAMLError) -> str:
-    problem = getattr(exc, "problem", None) or str(exc).splitlines()[0]
-    mark = getattr(exc, "problem_mark", None)
-    if mark is not None:
-        return f"{problem} at line {mark.line + 1} col {mark.column + 1}"
-    return str(problem)
+@dataclass(frozen=True)
+class RankedPlace:
+    """A place that matches an artefact's file, with its rank among them: `1` for
+    the first, and places that rank equal share one (COR-056 point 3)."""
+
+    place: Place
+    rank: int
+
+
+@dataclass(frozen=True)
+class ArtefactType:
+    """An artefact's type, as discovery resolves it (COR-056 points 3, 4 and 6).
+
+    - `type`: its full name, or `None`. A rule's is `backbone:rule`. An
+      artefact has none when no typed place types it, when it declines the
+      kind the winning type asks for, or while a tie stands.
+    - `place`: the place that gave it. `None` for a rule, whose type the
+      backbone gives, and for an artefact with no type.
+    - `conflict`: in a tie, each tied type the artefact counts as, with the
+      place giving it. A type with a kind field counts only where the artefact
+      declares its kind. Empty when there is no tie, and when the artefact
+      declares the kind of no tied type: it then has no type.
+    - `places`: every place that matches its file, in COR-056 point 3's order,
+      each with its rank.
+    """
+
+    type: str | None = None
+    place: Place | None = None
+    conflict: tuple[tuple[str, Place], ...] = ()
+    places: tuple[RankedPlace, ...] = ()
+
+    @property
+    def counts_as(self) -> frozenset[str]:
+        """The types the artefact counts as, which a scope's `types` selects by: its
+        type, or each type in contention while a tie stands (COR-056 point 3)."""
+        if self.type is not None:
+            return frozenset({self.type})
+        return frozenset(type_ for type_, _place in self.conflict)
+
+
+class TypeFindingKind(Enum):
+    """What a type finding is about: one of the findings COR-056 points 2 and 3 list."""
+
+    NOT_ADMITTED = "type-not-admitted"  # a project place giving a component's type it may not give
+    NAME_TAKEN = "type-name-taken"  # a bare project type taking a declared type's name
+    TIE = "type-tie"  # typed places, one the project's, ranking equal with different types
+    YIELDS = "type-yields"  # a typed project place yielding to a component's place
+    COMPONENT_TIE = "type-tie-components"  # a tie between places only components declare
+    OUTRANKS = "type-outranks"  # one component's typed place typing another's file
+    UNDECLARED = "type-undeclared"  # a component's place naming a type its registry lacks
+    SCOPE_UNKNOWN = "scope-unknown-type"  # a scope naming a type nobody declares
+
+
+CONFIGURATION_MEMBER = "configuration"
+PACKAGES_MEMBER = "packages"
+RULE_SETS_MEMBER = "rule-sets"
+
+#: The one table that names, for each type finding, the validation member that
+#: reports it and its severity (ADR-057 point 2). COR-056 decides the severity:
+#: what it fails is an `error`, and what it reports without failing is a
+#: `report`. A finding is reported by the member that validates the declaration
+#: it is about: the project's places, a component's places, or a rule set's scope.
+TYPE_FINDINGS: Mapping[TypeFindingKind, tuple[str, validators.Severity]] = {
+    TypeFindingKind.NOT_ADMITTED: (CONFIGURATION_MEMBER, validators.Severity.ERROR),
+    TypeFindingKind.NAME_TAKEN: (CONFIGURATION_MEMBER, validators.Severity.ERROR),
+    TypeFindingKind.TIE: (CONFIGURATION_MEMBER, validators.Severity.ERROR),
+    TypeFindingKind.YIELDS: (CONFIGURATION_MEMBER, validators.Severity.REPORT),
+    TypeFindingKind.COMPONENT_TIE: (PACKAGES_MEMBER, validators.Severity.REPORT),
+    TypeFindingKind.OUTRANKS: (PACKAGES_MEMBER, validators.Severity.REPORT),
+    TypeFindingKind.UNDECLARED: (PACKAGES_MEMBER, validators.Severity.REPORT),
+    TypeFindingKind.SCOPE_UNKNOWN: (RULE_SETS_MEMBER, validators.Severity.ERROR),
+}
+
+
+@dataclass(frozen=True)
+class TypeFinding:
+    """One type finding, located at the declaration it is about: `file`, relative to
+    the project root, and `pointer`, a JSON Pointer into it. `source` is who
+    declares it: `project`, `capability:<name>`, or a rule set's owner. Its member
+    and severity are the table's (`TYPE_FINDINGS`)."""
+
+    kind: TypeFindingKind
+    file: str
+    pointer: str
+    source: str
+    message: str
+
+    @property
+    def member(self) -> str:
+        return TYPE_FINDINGS[self.kind][0]
+
+    @property
+    def severity(self) -> validators.Severity:
+        return TYPE_FINDINGS[self.kind][1]
+
+
+@dataclass(frozen=True)
+class Types:
+    """Every artefact's type, and the findings about types, of one discovery.
+
+    `registry` holds every declared type by its full name: the backbone's own,
+    then each installed component's. `places` holds the type each typed place
+    gives. `artefacts` holds each artefact's type, by its location. `findings`
+    are the type findings, in a deterministic order.
+    """
+
+    registry: Mapping[str, DeclaredType]
+    places: Mapping[Place, str]
+    artefacts: Mapping[str, ArtefactType]
+    findings: tuple[TypeFinding, ...] = ()
+
+    def of(self, artefact: Artefact) -> ArtefactType:
+        """`artefact`'s type: no type for one discovery did not walk."""
+        return self.artefacts.get(artefact.location, ArtefactType())
+
+    def reported_by(self, member: str) -> tuple[TypeFinding, ...]:
+        """The type findings the table names `member` to report."""
+        return tuple(finding for finding in self.findings if finding.member == member)
+
+
+def declares_kind(declared: DeclaredType | None, carrier: Mapping[str, Any]) -> bool:
+    """Whether an artefact may take `declared` as its kind field asks (COR-056 point 4).
+
+    A type with no kind field asks nothing. Otherwise the artefact's own field —
+    a document's front-matter field, an entry's own field — must be present and
+    not empty. Which kind it names is the type owner's, never read here.
+    """
+    if declared is None or declared.kind_field is None:
+        return True
+    value = carrier.get(declared.kind_field)
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, Mapping | list):
+        return bool(cast("Mapping[Any, Any] | list[Any]", value))
+    return True
+
+
+def unknown_type(named: str, settings: FrictionSettings) -> str | None:
+    """Why the type `named` is one no owner declares, or `None` when one does.
+
+    A component's type is declared by its installed component's type registry,
+    the backbone's by the backbone, and a bare type by a project place that gives
+    it (COR-056 point 2). The reason says which owner is missing, or which owner
+    lacks the type.
+    """
+    owner, sep, name = named.partition(":")
+    if not sep:
+        if named in settings.project_types:
+            return None
+        return (
+            "and no place of the project gives it: a project declares its own type by "
+            "giving it on one of its places, `{path, type}` in `friction.places`"
+        )
+    registry = settings.type_registry
+    if named in registry:
+        return None
+    if owner == BACKBONE_COMPONENT:
+        known = ", ".join(t.type for t in BACKBONE_TYPES)
+        return f"and the backbone declares no type {name!r} (its types: {known})"
+    if owner not in settings.installed:
+        return f"and no installed component is named {owner!r}"
+    declared = sorted(t.name for t in settings.types if t.owner == owner)
+    listed = f" (it declares: {', '.join(declared)})" if declared else ""
+    return f"and {owner}'s type registry declares no type {name!r}{listed}"
+
+
+def bare_type_collisions(
+    declared: Iterable[DeclaredType], places: Iterable[SettingsPath]
+) -> list[tuple[SettingsPath, DeclaredType]]:
+    """Each project place whose bare type takes the name of a `declared` type, with
+    that type: the place in written order, then each type it collides with
+    (COR-056 point 2).
+
+    The one comparison of a bare project type with a declared type's name. Validation
+    refuses a collision with a type the backbone or an installed component declares,
+    and the install plan reports one with a type the component would bring.
+    """
+    types = list(declared)
+    return [
+        (place, declared_type)
+        for place in places
+        if place.source == PROJECT_SOURCE and place.type is not None and ":" not in place.type
+        for declared_type in types
+        if declared_type.name == place.type
+    ]
+
+
+class _Order:
+    """The order of places COR-056 point 3 sets, over one discovery."""
+
+    def __init__(self, discovery: Discovery) -> None:
+        settings = discovery.settings
+        self.registry = settings.type_registry
+        self._roots = tuple(settings.roots.values())
+        self._walk = {place: index for index, place in enumerate(discovery.places)}
+        self._root_wide: dict[Place, bool] = {}
+
+    def root_wide(self, place: Place) -> bool:
+        """Whether `place` equals or encloses a documentation root (`_encloses`)."""
+        if place not in self._root_wide:
+            self._root_wide[place] = any(_encloses(place, root) for root in self._roots)
+        return self._root_wide[place]
+
+    def gives(self, place: Place) -> str | None:
+        """The type `place` gives, or `None` (COR-056 points 2 and 3).
+
+        An untyped place gives none. Neither does a component's place naming a type
+        its own registry does not declare, nor a project place naming a component's
+        type no installed registry declares. A bare project type gives itself, and
+        any other declared type counts until its declaration is mended, though
+        validation fails on it.
+        """
+        named = place.declaration.type
+        if named is None:
+            return None
+        if ":" not in named:
+            return named if place.source == PROJECT_SOURCE else None
+        return named if named in self.registry else None
+
+    def yielded_to(self, places: Sequence[Place]) -> Place | None:
+        """The first component's place among `places` that is not root-wide: where one
+        matches a file, no project place gives that file a type (COR-056 point 3)."""
+        return next(
+            (p for p in places if p.source != PROJECT_SOURCE and not self.root_wide(p)), None
+        )
+
+    def ranked(self, path: str, places: Sequence[Place]) -> tuple[RankedPlace, ...]:
+        """`places`, all matching the file `path`, in COR-056 point 3's order.
+
+        A project place that yields to a component's place comes after every place
+        that does not. Then a place that is not root-wide comes before one that is.
+        Then the longer literal part comes first, and at equal length an exact file,
+        then a glob, then a folder. Places that rank equal share a rank and keep walk
+        order.
+        """
+        yielding = self.yielded_to(places) is not None
+
+        def key(place: Place) -> tuple[bool, bool, int, int]:
+            length, form = place_specificity(place.pattern, path)
+            return (
+                yielding and place.source == PROJECT_SOURCE,
+                self.root_wide(place),
+                -length,
+                form,
+            )
+
+        ordered = sorted(places, key=lambda p: (key(p), self._walk.get(p, len(self._walk))))
+        ranked: list[RankedPlace] = []
+        previous: tuple[bool, bool, int, int] | None = None
+        rank = 0
+        for place in ordered:
+            current = key(place)
+            if current != previous:
+                rank, previous = rank + 1, current
+            ranked.append(RankedPlace(place, rank))
+        return tuple(ranked)
+
+    def contenders(
+        self, ranked: Sequence[RankedPlace], yielded_to: Place | None
+    ) -> list[tuple[str, Place]]:
+        """The typed places that rank first, each with the type it gives, in order.
+
+        A place that gives no type takes no part, and a project place that yields
+        is out of contention (COR-056 point 3).
+        """
+        typed = [
+            (r.rank, given, r.place)
+            for r in ranked
+            if (given := self.gives(r.place)) is not None
+            and not (yielded_to is not None and r.place.source == PROJECT_SOURCE)
+        ]
+        if not typed:
+            return []
+        first = typed[0][0]
+        return [(given, place) for rank, given, place in typed if rank == first]
+
+
+def resolve_types(discovery: Discovery) -> Types:
+    """Every artefact's type, and the type findings, of `discovery` (COR-056).
+
+    The one resolution (ADR-057 point 2): `Discovery.types` gives it, and the
+    reading document, the scopes and the validation members read it there.
+    """
+    order = _Order(discovery)
+    places_of = {found.path: found.places for found in discovery.files}
+    artefacts = {
+        artefact.location: _artefact_type(
+            order, artefact, places_of.get(artefact.path, (artefact.place,))
+        )
+        for artefact in discovery.artefacts
+    }
+    findings = [
+        *_declaration_findings(discovery.settings),
+        *_ranking_findings(discovery, order, artefacts),
+        *_scope_type_findings(discovery),
+    ]
+    given = {place: type_ for place in discovery.places if (type_ := order.gives(place))}
+    return Types(
+        registry=order.registry, places=given, artefacts=artefacts, findings=tuple(findings)
+    )
+
+
+def _artefact_type(order: _Order, artefact: Artefact, places: Sequence[Place]) -> ArtefactType:
+    """One artefact's type (COR-056 points 3 and 4).
+
+    Every rule is `backbone:rule`. Otherwise the typed places that rank first
+    decide. One type among them is the artefact's when it declares the kind its
+    type asks for, and otherwise it has none: no less specific place types it
+    instead. Several types among them are a tie, and the artefact counts as each
+    whose kind it declares.
+    """
+    ranked = order.ranked(artefact.path, places)
+    if artefact.rule_set is not None:
+        return ArtefactType(type=RULE_TYPE, places=ranked)
+    first: dict[str, Place] = {}
+    for given, place in order.contenders(ranked, order.yielded_to(places)):
+        first.setdefault(given, place)
+    counted = tuple(
+        (given, place)
+        for given, place in first.items()
+        if declares_kind(order.registry.get(given), artefact.carrier)
+    )
+    if len(first) == 1:
+        if counted:
+            return ArtefactType(type=counted[0][0], place=counted[0][1], places=ranked)
+        return ArtefactType(places=ranked)
+    return ArtefactType(conflict=counted, places=ranked)
+
+
+def _declaration_findings(settings: FrictionSettings) -> Iterator[TypeFinding]:
+    """What the places' own declarations of a type get wrong (COR-056 point 2), each
+    at the place's `type`, in written order: a project place giving a component's
+    type it may not give, a bare project type taking a declared type's name, and a
+    component's place naming a type its own registry does not declare."""
+    registry = settings.type_registry
+    collisions: dict[str, list[DeclaredType]] = {}
+    for place, declared in bare_type_collisions(registry.values(), settings.places):
+        collisions.setdefault(place.pointer, []).append(declared)
+    for place in settings.places:
+        named = place.type
+        if named is None:
+            continue
+        pointer = f"{place.pointer}/{TYPE_KEY}"
+        if place.source != PROJECT_SOURCE:
+            if named not in registry:
+                owner, _sep, name = named.partition(":")
+                yield TypeFinding(
+                    TypeFindingKind.UNDECLARED,
+                    place.file,
+                    pointer,
+                    place.source,
+                    f"place {place.value!r} names the type {name!r}, which {owner}'s type "
+                    f"registry (`friction.types`) does not declare, so it gives no type. "
+                    f"Reported, not failed: the project cannot mend a component's package "
+                    f"metadata (COR-056 points 2 and 3).",
+                )
+            continue
+        if ":" in named:
+            owner = named.partition(":")[0]
+            problem = unknown_type(named, settings)
+            if problem is not None:
+                message = (
+                    f"place {place.value!r} gives the type {named!r}, {problem}. It gives no "
+                    f"type until that is mended (COR-056 points 2 and 3)."
+                )
+            elif not registry[named].project_places:
+                message = (
+                    f"place {place.value!r} gives {owner}'s type {named!r}, which {owner} "
+                    f"does not admit on a project's places (`project-places` in its type "
+                    f"registry). The type still counts until the place is mended "
+                    f"(COR-056 points 2 and 3)."
+                )
+            else:
+                continue
+            yield TypeFinding(
+                TypeFindingKind.NOT_ADMITTED, place.file, pointer, place.source, message
+            )
+        elif place.pointer in collisions:
+            taken = ", ".join(declared.type for declared in collisions[place.pointer])
+            yield TypeFinding(
+                TypeFindingKind.NAME_TAKEN,
+                place.file,
+                pointer,
+                place.source,
+                f"place {place.value!r} gives the bare type {named!r}, which takes the name "
+                f"of {taken}. A bare project type never takes the name of a type the "
+                f"backbone or an installed component declares: write that type in full, "
+                f"or rename the project's own. It still counts as the project's {named!r} "
+                f"until mended (COR-056 point 2).",
+            )
+
+
+def _ranking_findings(
+    discovery: Discovery, order: _Order, artefacts: Mapping[str, ArtefactType]
+) -> Iterator[TypeFinding]:
+    """What the order of places makes of the files that hold artefacts (COR-056
+    point 3): a typed project place that yields to a component's place, a tie, and
+    one component's typed place that types another component's file. Each is
+    reported once per pair or group of places, naming how many files it reaches,
+    at the declaration whose owner can mend it. A rule-set file is passed over:
+    every rule is `backbone:rule`.
+    """
+    by_path: dict[str, list[Artefact]] = {}
+    for artefact in discovery.artefacts:
+        if artefact.rule_set is None:
+            by_path.setdefault(artefact.path, []).append(artefact)
+    yields: dict[tuple[Place, Place], list[str]] = {}
+    ties: dict[tuple[Place, ...], tuple[list[tuple[str, Place]], list[str]]] = {}
+    outranks: dict[tuple[Place, Place], tuple[str, list[str]]] = {}
+    for found in discovery.files:  # by path
+        held = by_path.get(found.path)
+        if not held:
+            continue
+        yielded_to = order.yielded_to(found.places)
+        if yielded_to is not None:
+            for place in found.places:
+                if place.source == PROJECT_SOURCE and order.gives(place) is not None:
+                    yields.setdefault((place, yielded_to), []).append(found.path)
+        contenders = order.contenders(order.ranked(found.path, found.places), yielded_to)
+        if len({given for given, _place in contenders}) > 1:
+            group = tuple(place for _given, place in contenders)
+            ties.setdefault(group, (contenders, []))[1].append(found.path)
+        for artefact in held:
+            resolved = artefacts[artefact.location]
+            winner = resolved.place
+            if winner is None or resolved.type is None or winner.source == PROJECT_SOURCE:
+                continue
+            for place in found.places:
+                if place.source in (PROJECT_SOURCE, winner.source) or order.root_wide(place):
+                    continue
+                files = outranks.setdefault((winner, place), (resolved.type, []))[1]
+                if found.path not in files:
+                    files.append(found.path)
+    for (place, component), files in yields.items():
+        yield TypeFinding(
+            TypeFindingKind.YIELDS,
+            place.declaration.file,
+            place.declaration.pointer,
+            place.source,
+            f"place {place.declaration.value!r} gives the type {order.gives(place)!r}, but it "
+            f"yields to {_declarer(component.source)}'s place {_normal(component.pattern)!r} "
+            f"on {_files(files)}: where a component's own place that is not root-wide matches "
+            f"a file, no project place gives it a type. Reported, not failed "
+            f"(COR-056 point 3).",
+        )
+    for group, (contenders, files) in ties.items():
+        tied = _listed(
+            [
+                f"{_declarer(place.source)}'s place {_normal(place.pattern)!r} (type {given!r})"
+                for given, place in contenders
+            ]
+        )
+        projects = [place for place in group if place.source == PROJECT_SOURCE]
+        kind = TypeFindingKind.TIE if projects else TypeFindingKind.COMPONENT_TIE
+        closing = (
+            "Narrow a place, or give the places one type: until then the artefact counts as "
+            "each type in contention (COR-056 point 3)."
+            if projects
+            else "Reported, not failed: the project cannot mend it in its own files, and the "
+            "artefact counts as each type in contention (COR-056 point 3)."
+        )
+        for place in projects or group:
+            yield TypeFinding(
+                kind,
+                place.declaration.file,
+                place.declaration.pointer,
+                place.source,
+                f"{tied} rank equal and give different types on {_files(files)}. {closing}",
+            )
+    for (winner, place), (given, files) in outranks.items():
+        yield TypeFinding(
+            TypeFindingKind.OUTRANKS,
+            winner.declaration.file,
+            winner.declaration.pointer,
+            winner.source,
+            f"place {winner.declaration.value!r} takes precedence over "
+            f"{_declarer(place.source)}'s place {_normal(place.pattern)!r} and gives the type "
+            f"{given!r} on {_files(files)}. Reported, and the type stands (COR-056 point 3).",
+        )
+
+
+def _files(files: Sequence[str]) -> str:
+    """How a finding names the files it reaches: how many, and the first."""
+    return f"{len(files)} file(s), such as {files[0]!r}"
+
+
+def _listed(items: Sequence[str]) -> str:
+    """`a`, `a and b`, `a, b and c`."""
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _scope_type_findings(discovery: Discovery) -> Iterator[TypeFinding]:
+    """Each type a rule set's scope names that no owner declares (COR-051 point 2,
+    COR-056 point 2), at the entry, rule-set files by path. A value the rule-set
+    schema refuses is that schema's finding, never judged here."""
+    settings = discovery.settings
+    for found in discovery.files:  # by path
+        if found.rule_set is None or found.front_matter is None:
+            continue
+        scope = found.front_matter.get(SCOPE_KEY)
+        if not isinstance(scope, Mapping):
+            continue
+        named = cast("Mapping[str, Any]", scope).get(TYPES_KEY)
+        if not isinstance(named, list):
+            continue
+        for index, value in enumerate(cast("list[Any]", named)):
+            if not isinstance(value, str) or _TYPE.fullmatch(value) is None:
+                continue
+            problem = unknown_type(value, settings)
+            if problem is None:
+                continue
+            yield TypeFinding(
+                TypeFindingKind.SCOPE_UNKNOWN,
+                found.path,
+                f"/{SCOPE_KEY}/{TYPES_KEY}/{index}",
+                found.rule_set.place.source,
+                f"the scope names the type {value!r}, {problem}, so it selects nothing by "
+                f"it. A type in a scope is one its owner declares (COR-051 point 2, "
+                f"COR-056 point 2).",
+            )
+
+
+def shared_discovery(target_root: Path) -> Discovery:
+    """The working tree's discovery, walked once per validate run
+    (`validators.once_per_run`): the `friction` member and the members that report
+    type findings read this one walk (ADR-057 point 2)."""
+    return validators.once_per_run(
+        ("discovery", target_root), lambda: discover_artefacts(target_root)
+    )
+
+
+def shared_types(target_root: Path) -> Types:
+    """The working tree's types, resolved once per validate run over the one walk
+    (`shared_discovery`): each member that reports type findings reads this one
+    answer (ADR-057 point 2)."""
+    return shared_discovery(target_root).types
+
+
+# --- rule-set scopes ----------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Scope:
+    """A rule-set file's scope as discovery reads it (COR-051 point 2).
+
+    `paths` select by file, and `None` means every file matches. `exclude` leaves
+    a selected file out. `types` select by type, and `None` means every artefact
+    matches, with a type or with none. Each path is read as a place is.
+    """
+
+    paths: tuple[Place, ...] | None
+    exclude: tuple[Place, ...]
+    types: frozenset[str] | None
+
+
+def covering_rule_sets(discovery: Discovery) -> dict[str, tuple[str, ...]]:
+    """The rule sets whose scope covers each artefact (COR-051 point 2).
+
+    Keyed by an artefact's location: the paths of the rule-set files whose scope
+    covers it, in path order. An artefact no scope covers is not a key. An
+    artefact is in a scope when `paths` and `types` both select it and `exclude`
+    does not leave it out. Each path is read as a place is
+    (`listed_files_in_place`), never matched by another rule. A type is read from
+    the one resolution (`Discovery.types`): an artefact counts as its type, or
+    as each type in contention while a tie stands (COR-056 point 3). A rule-set
+    file is one the location rule claims, and a set without a scope covers
+    nothing.
+    """
+    types = discovery.types
+    paths = sorted({artefact.path for artefact in discovery.artefacts})
+    covering: dict[str, list[str]] = {}
+    for found in discovery.files:  # by path
+        scope = _scope(found)
+        if scope is None:
+            continue
+        selected = set(paths) if scope.paths is None else _matched(scope.paths, paths)
+        left_out = _matched(scope.exclude, paths)
+        for artefact in discovery.artefacts:
+            if artefact.path not in selected or artefact.path in left_out:
+                continue
+            if scope.types is not None and not types.of(artefact).counts_as & scope.types:
+                continue
+            covering.setdefault(artefact.location, []).append(found.path)
+    return {location: tuple(rule_sets) for location, rule_sets in covering.items()}
+
+
+def _matched(places: Iterable[Place], paths: Sequence[str]) -> set[str]:
+    """The files of `paths` one of `places` matches, each read as a place is."""
+    return {path for place in places for path in listed_files_in_place(place, paths)}
+
+
+def _scope(found: DiscoveredFile) -> Scope | None:
+    """A rule-set file's scope, or `None` for a file that is no rule set, or a set
+    without a scope.
+
+    A plain list is the scope's `paths` (COR-051 point 2). Read forgivingly, as
+    discovery reads every declaration (`_texts`): an entry that is not text is
+    passed over, and a type its schema refuses too. A key whose entries are all
+    passed over selects nothing, and a mapping with neither `paths` nor `types`
+    covers nothing. The rule-set pass judges the shape.
+    """
+    if found.rule_set is None or found.front_matter is None:
+        return None
+    raw = found.front_matter.get(SCOPE_KEY)
+    if raw is None:
+        return None
+    source = found.rule_set.place.source
+
+    def places(value: Any, pointer: str) -> tuple[Place, ...]:
+        return tuple(
+            Place(
+                pattern=entry,
+                declaration=SettingsPath(
+                    value=entry,
+                    resolved=entry,
+                    file=found.path,
+                    pointer=f"{pointer}/{index}",
+                    source=source,
+                ),
+            )
+            for index, entry in _texts(value)
+        )
+
+    if not isinstance(raw, Mapping):
+        return Scope(paths=places(raw, f"/{SCOPE_KEY}"), exclude=(), types=None)
+    scope = cast("Mapping[str, Any]", raw)
+    if "paths" not in scope and TYPES_KEY not in scope:
+        return None
+    return Scope(
+        paths=places(scope.get("paths"), f"/{SCOPE_KEY}/paths") if "paths" in scope else None,
+        exclude=places(scope.get("exclude"), f"/{SCOPE_KEY}/exclude"),
+        types=(
+            frozenset(
+                value for _index, value in _texts(scope.get(TYPES_KEY)) if _TYPE.fullmatch(value)
+            )
+            if TYPES_KEY in scope
+            else None
+        ),
+    )
+
+
+# --- a capability's location, outside its places ---------------------------
+
+
+@dataclass(frozen=True)
+class UnplacedFile:
+    """A Markdown file within a capability's documentation location that no place
+    or held folder of that capability holds (`unplaced_files`).
+
+    `location` is the location it lies within. `excluded_by` is the
+    `friction.exclude` entry it lies under, else `None`: the decision a walked
+    file carries, so its capability leaves it out as the measures leave out an
+    excluded artefact (COR-050 point 7).
+    """
+
+    location: CapabilityLocation
+    path: str
+    excluded_by: SettingsPath | None = None
+
+
+def unplaced_files(discovery: Discovery, listing: RepositoryTree) -> tuple[UnplacedFile, ...]:
+    """The Markdown files of a listing that lie within a documentation location an
+    installed capability declares and that no place or held folder of that
+    capability holds: each location in `discovery.settings.locations` order, its
+    files by path.
+
+    `listing` is the state the walk read: a commit, or the working tree's one
+    listing (`working_tree`), which a run shares with the walk. So the answer
+    agrees with discovery inside a git work tree and outside one (ADR-057 point
+    2). A place holds every file it
+    matches, read as the walk reads it (`listed_files_in_place`), a synced copy
+    included. A held folder holds its files unless it is skipped, and a skipped
+    one holds nothing (`held_folders`). Only the capability's own declarations
+    count, so the backbone knows nothing of how the capability lays out its
+    location, and what a file listed here means is the capability's to decide. A
+    file another component's place or the project's matches is listed too. A
+    link is never listed, as the walk never reads one (`_is_link`).
+    """
+    settings = discovery.settings
+    holders: dict[str, list[Place]] = {}
+    for place in declared_places(settings):
+        if place.declaration.is_capability:
+            holders.setdefault(capability_name(place.source), []).append(place)
+    for folder in discovery.held_folders:
+        if folder.skipped is None:
+            holders.setdefault(folder.component, []).append(folder.holding)
+    files = listing.files()
+    found: list[UnplacedFile] = []
+    for location in settings.locations:
+        within = _documents_within(location.path, files)
+        held: set[str] = set()
+        for holder in holders.get(location.capability, []):
+            held.update(listed_files_in_place(holder, within))
+        found += [
+            UnplacedFile(location, rel, settings.exclusion(rel))
+            for rel in within
+            if rel not in held and not _is_link(listing, rel)
+        ]
+    return tuple(found)
+
+
+def _documents_within(folder: str, files: Sequence[str]) -> list[str]:
+    """The Markdown files of a listing at or beneath the literal `folder`, sorted: none
+    for a folder outside the repository."""
+    if not _textually_inside(folder):
+        return []
+    normal = _normal(folder)
+    documents = _documents(tuple(files))
+    if normal == ".":
+        return sorted(documents)
+    prefix = normal + "/"
+    return sorted(f for f in documents if f.startswith(prefix))
 
 
 # --- the reading document: `pkit friction artefacts` ---------------------
 
-#: The version of the document `artefacts_document` returns. A change a reader
-#: could break against — a key removed, renamed or given another meaning —
-#: raises it; a key added does not.
+#: The version of the document `artefacts_document` returns. It rises only when
+#: one of the document's own keys, or a value of one of its sets, goes, a break
+#: the changeset declares at `major`; never for a key or a value added. No key or
+#: value comes to mean anything else, in place or by coming back (ADR-097 points
+#: 4 and 5).
 ARTEFACTS_SCHEMA_VERSION = 1
 
 #: Why a declared place or held folder holds no files: a capability declaration
@@ -2470,10 +4474,19 @@ def unreadable_configuration(target_root: Path, tree: RepositoryTree | None = No
     except (OSError, UnicodeDecodeError) as exc:
         return f"the configuration {rel} cannot be read: {exc}"
     except YAMLError as exc:
-        return f"the configuration {rel} does not parse as YAML: {_yaml_reason(exc)}"
+        return f"the configuration {rel} does not parse as YAML: {yaml_reason(exc)}"
     if data is not None and not isinstance(data, Mapping):
         return f"the configuration {rel} is not a mapping of keys to values"
     return None
+
+
+def configuration_at(target_root: Path, tree: RepositoryTree | None = None) -> dict[str, Any]:
+    """The backbone configuration's mapping at one state, read as the settings are:
+    forgivingly, `{}` for a file that is absent or does not read as a mapping (COR-048
+    point 4). With a `tree`, the file that state holds."""
+    rel = project_config_path(target_root).relative_to(target_root).as_posix()
+    config, _unparsed = _yaml_reader(target_root, tree)(rel)
+    return config
 
 
 def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) -> dict[str, Any]:
@@ -2499,8 +4512,9 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
       the `location` it names (`name`, `path`, `root`), the resolved `path`,
       `rule_sets` (the component owning the rule sets in it) when it holds rule
       sets, the documentation roots it `encloses`, the `files` it matches and
-      the `synced` copies it matches but are never walked, and `skipped` — why
-      it holds nothing (`malformed`, `outside-repository`), with the detail.
+      the `synced` copies it matches but are never walked, `skipped` — why
+      it holds nothing (`malformed`, `outside-repository`), with the detail —
+      and the `type` it gives, or `None` (COR-056 point 2).
     - `files`: every Markdown file the walk read, by path, with the `places`
       that match it (indices into `places`, the first the one it was read
       under), the rule-set place that claims it (`rule_set`), whether
@@ -2511,9 +4525,35 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
       (`document` or `entry`), `location`, `place`, `rule_set`, whether it
       carries the `container` and a `friction` block, its `anchors` by kind as
       its friction block lists them (the values that are text, in written
-      order), its `unanchored_because` — the reason its block gives for having
-      no anchors, whitespace folded, or `None` (COR-050 point 1) — and its own
-      `fields` (its front matter or entry, as written, the container left out).
+      order), its `marks` — each entry of its block's `marks` that reads in
+      the layout of `anchors`, keyed as written, with its anchors by kind,
+      added within version 1 (ADR-112 point 3) — its `unanchored_because` —
+      the reason its block gives for having no anchors, whitespace folded, or
+      `None` (COR-050 point 1) — its own
+      `fields` (its front matter or entry, as written, the container left
+      out), its `span` — for an entry, the lines of its file its section
+      spans, `{first_line, last_line}`, exactly the text friction compares as
+      its body (`Artefact.span`), else `None` — and `in_scope_of`, the paths
+      of the rule-set files whose scope covers it (`covering_rule_sets`).
+      Both keys were added within version 1, and so were its type's four
+      (COR-056 point 6; `Discovery.types`): its `type`, the `type_place` that
+      gave it (an index into `places`, `None` for a rule and with no type),
+      the `type_conflict` while a tie stands (each tied type it counts as,
+      `{type, place}`), and its `ranked_places`, every place that matches its
+      file in COR-056 point 3's order (`{place, rank}`, places that rank
+      equal sharing a rank). Its `part_anchors`, added within version 1 too:
+      each anchor that names a part of a file, with the span that part
+      resolves to (`_part_anchors`): an entry's section, a document's section
+      or its lead, read through the one reading of an artefact anchor's part
+      (`artefact_parts`), or a record's point, read through the one reading of
+      a record's points (`record_points`). And its `path_anchors`, added within
+      version 1 as well: each path anchor with the files it stands on at the
+      state, by the one rule both friction checks match a path pattern by
+      (`_path_anchors`).
+    - `types`: every declared type by its full name — the backbone's own and
+      each installed component's type registry — with its `component`,
+      `name`, `description`, `kind_field` and `project_places`. Added within
+      version 1.
     - `held`: every folder of held documents a capability declares (COR-050
       point 1), in declaration order — each capability's by name, in written
       order, a malformed declaration where it was written — declared as a place
@@ -2528,6 +4568,12 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
       leaves it out (`excluded`) — its owner then counts it no more than the
       measures count an excluded artefact — its front matter's own `fields`
       and why it is `unreadable`, if it is.
+    - `unplaced`: each installed capability's documentation locations, by the
+      capability's name and then the location's (COR-049 point 4), each with
+      the `path` where it lies and the `files` within it that no place or held
+      folder of that capability holds (`unplaced_files`), each with its `path`
+      and whether `friction.exclude` leaves it out (`excluded`). Read from the
+      same listing as the walk. Added within version 1.
     """
     settings = read_friction_settings(target_root, tree)
     discovery = discover_artefacts(target_root, settings, tree)
@@ -2570,6 +4616,12 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
     held_of: dict[HeldFolder, list[str]] = {}
     for held in discovery.held:
         held_of.setdefault(held.folder, []).append(held.path)
+    in_scope_of = covering_rule_sets(discovery)
+    types = discovery.types
+    anchored_points = _AnchoredPoints(target_root, tree)
+    listing = tree if tree is not None else working_tree(target_root)
+    unplaced = unplaced_files(discovery, listing)
+    standing = _Standing(discovery, listing)
 
     return {
         "schema_version": ARTEFACTS_SCHEMA_VERSION,
@@ -2588,6 +4640,7 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
                 roots=roots,
                 files=files_of.get(entry, []),
                 synced=synced_of.get(entry, []),
+                type_=types.places.get(entry),
             )
             for position, entry in enumerate(entries)
         ],
@@ -2613,11 +4666,27 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
                 "container": artefact.has_container,
                 "friction": artefact.has_friction_block,
                 "anchors": {kind: list(values) for kind, values in artefact.anchors.items()},
+                "marks": _marks_entry(artefact),
                 "unanchored_because": artefact.unanchored_because,
                 "fields": _own_fields(artefact.carrier),
+                "span": _span_entry(artefact.span),
+                "part_anchors": _part_anchors(discovery, artefact, anchored_points),
+                "path_anchors": standing.path_anchors(artefact),
+                "in_scope_of": list(in_scope_of.get(artefact.location, ())),
+                **_type_entry(types.of(artefact), index),
             }
             for artefact in discovery.artefacts
         ],
+        "types": {
+            name: {
+                "component": declared.owner,
+                "name": declared.name,
+                "description": declared.description,
+                "kind_field": declared.kind_field,
+                "project_places": declared.project_places,
+            }
+            for name, declared in types.registry.items()
+        },
         "held": [
             _malformed_held_entry(entry)
             if isinstance(entry, MalformedDeclaration)
@@ -2635,6 +4704,17 @@ def artefacts_document(target_root: Path, tree: RepositoryTree | None = None) ->
             }
             for held in discovery.held
         ],
+        "unplaced": _unplaced_entry(settings.locations, unplaced),
+    }
+
+
+def _marks_entry(artefact: Artefact) -> dict[str, dict[str, list[str]]]:
+    """An artefact's marks as the document gives them (ADR-112 point 3): each that reads
+    in the layout of `anchors`, keyed as written, with its anchors by kind."""
+    return {
+        mark.key: {kind: list(values) for kind, values in mark.anchors.items()}
+        for mark in artefact.marks
+        if mark.anchors is not None
     }
 
 
@@ -2654,6 +4734,7 @@ def _place_entry(
     roots: docs_roots.Roots,
     files: Sequence[str],
     synced: Sequence[str],
+    type_: str | None,
 ) -> dict[str, Any]:
     declaration = place.declaration
     skipped = None
@@ -2682,6 +4763,22 @@ def _place_entry(
         "files": list(files),
         "synced": list(synced),
         "skipped": skipped,
+        "type": type_,
+    }
+
+
+def _type_entry(resolved: ArtefactType, index: Mapping[Place, int]) -> dict[str, Any]:
+    """An artefact's type as the document gives it: `type`, `type_place`,
+    `type_conflict` and `ranked_places` (COR-056 point 6)."""
+    return {
+        "type": resolved.type,
+        "type_place": index[resolved.place] if resolved.place is not None else None,
+        "type_conflict": [
+            {"type": given, "place": index[place]} for given, place in resolved.conflict
+        ],
+        "ranked_places": [
+            {"place": index[ranked.place], "rank": ranked.rank} for ranked in resolved.places
+        ],
     }
 
 
@@ -2714,6 +4811,213 @@ def _malformed_held_entry(declaration: MalformedDeclaration) -> dict[str, Any]:
     }
 
 
+def _unplaced_entry(
+    locations: Sequence[CapabilityLocation], unplaced: Sequence[UnplacedFile]
+) -> dict[str, dict[str, Any]]:
+    """Each capability's locations by name, each with where it lies and the files no
+    place or held folder of that capability holds (`unplaced_files`). A location
+    holding none is listed with no files, so a reader tells it from one the reading
+    cannot place."""
+    entry: dict[str, dict[str, Any]] = {}
+    for location in locations:
+        entry.setdefault(location.capability, {})[location.name] = {
+            "path": location.path,
+            "files": [
+                {"path": found.path, "excluded": found.excluded_by is not None}
+                for found in unplaced
+                if found.location == location
+            ],
+        }
+    return entry
+
+
+def _part_anchors(
+    discovery: Discovery, artefact: Artefact, points: _AnchoredPoints
+) -> list[dict[str, Any]]:
+    """Each anchor of `artefact` that names a part of a file, with the span that part
+    resolves to: by kind name, then each kind's values in the order the block writes
+    them, as the document's sorted `anchors` shows them.
+
+    - **An `artefact` anchor** names a part when the artefact it resolves to is
+      a collection entry, whose content is its data and the body section headed
+      by its id (COR-050 point 1); a rule is one (COR-051 point 2). Its `span`
+      is its section's lines as the entry's own `span` gives them, `None` for an
+      entry with no section. It names a part too when it names one section of a
+      document or its lead (COR-050 point 2). Its `span` is then the lines that
+      section or lead spans, `None` for an empty lead. Either resolves as the
+      friction checks resolve it (`artefact_parts.anchored_part`).
+    - **A `record` anchor** names a part when it names one point of the record
+      (COR-050 point 2), found as the friction checks find it (`_AnchoredPoints`).
+
+    Each is `{kind, value, path, span}`, `path` the file the part lies in. An
+    anchor on a whole document, a whole file or a whole record, a dead,
+    ambiguous or refused anchor and an anchor of another kind name no part, so
+    none is listed. The document lists a record's points only where an anchor
+    names one.
+    """
+    # The change check imports this module; the reading of an anchor's part imports it too.
+    from project_kit.artefact_parts import PartState, anchored_part
+
+    found: list[dict[str, Any]] = []
+    for kind in sorted(artefact.anchors):
+        for value in artefact.anchors_of_kind(kind):
+            if kind == "artefact":
+                part = anchored_part(discovery, value, points.record_named)
+                target = part.target
+                if target is None or part.state not in (PartState.WHOLE, PartState.LIVE):
+                    continue
+                if part.state is PartState.LIVE:
+                    span = _span_entry(part.span)
+                elif target.kind is ArtefactKind.ENTRY:
+                    span = _span_entry(target.span)
+                else:
+                    continue  # a whole document
+                found.append({"kind": kind, "value": value, "path": target.path, "span": span})
+            elif kind == "record":
+                part = points.part(value)
+                if part is not None:
+                    found.append(part)
+    return found
+
+
+class _Standing:
+    """The files each path anchor of the artefacts document stands on, at the state the
+    document reads (COR-050 points 2 and 7), so a script reads them and matches no
+    pattern itself (ADR-057 point 2).
+
+    They are matched by the one rule both friction checks match a path pattern by
+    (`friction_check.Listing.stands_on`): the files of the state's one listing the
+    pattern matches, less those its `friction.exclude` leaves out and the answer
+    files. A dead anchor stands on no file. A pattern several anchors write is
+    matched once.
+    """
+
+    def __init__(self, discovery: Discovery, listing: RepositoryTree) -> None:
+        self.discovery = discovery
+        self.tree = listing
+        self._listing: Any = None
+        self._files: dict[str, list[str]] = {}
+
+    def path_anchors(self, artefact: Artefact) -> list[dict[str, Any]]:
+        """Each path anchor of `artefact`, in the order its block writes them, with the
+        files it stands on, sorted: `{value, files}`."""
+        return [
+            {"value": value, "files": self._standing_on(value)}
+            for value in artefact.anchors_of_kind("path")
+        ]
+
+    def _standing_on(self, pattern: str) -> list[str]:
+        if pattern not in self._files:
+            if self._listing is None:
+                # The change check imports this module; its listing reads the state's one.
+                from project_kit.friction_check import Listing
+
+                self._listing = Listing(self.tree.files(), self.discovery.settings)
+            self._files[pattern] = list(self._listing.matching(pattern))
+        return self._files[pattern]
+
+
+class _AnchoredPoints:
+    """The records the point anchors of the artefacts document name, each read once from
+    the state the document reads, its points through `record_points` (ADR-057 point 2).
+
+    A record anchor's file is found by the friction checks' resolver of it
+    (`friction_check.record_file`), over that state's listing, once for each record
+    however many anchors name it, and what an anchor on one point finds in it by
+    `RecordPoints.anchored` (COR-050 point 7):
+
+    - **a live point** gives the lines of the record's file its section spans
+      (`RecordPoints.span`), the section the checks compare. What else the point
+      stands on, the record's fields and the parts every point shares, has no
+      span here (COR-050 point 5).
+    - **a retired point** gives `None`. It is no dead anchor, so it is listed,
+      and it stands on nothing, so it spans no lines (COR-050 points 5 and 7).
+    - **a dead anchor**, on a record or a point the state does not hold or on a
+      record whose points are a list, and **an ambiguous one**, on an id two
+      live points share, name no part.
+
+    The working tree is listed only when an anchor names a point, through its
+    one listing (`working_tree`), which a run shares with discovery.
+    """
+
+    def __init__(self, target_root: Path, tree: RepositoryTree | None) -> None:
+        self.root = target_root
+        self.tree = tree
+        self._listing: RepositoryTree | None = None
+        self._files: frozenset[str] | None = None
+        self._records: dict[str, RecordPoints | None] = {}
+        self._named: dict[str, str | None] = {}
+        self._paths: dict[str, str | None] = {}
+
+    def record_named(self, path: str) -> str | None:
+        """The record anchor that names the file at `path`, as the friction checks read it
+        (`friction_check.record_naming`), read once: a section or the lead of such a file
+        is refused (COR-050 point 2)."""
+        from project_kit.friction_check import record_naming
+
+        if path not in self._named:
+            self._named[path] = record_naming(self.root, path)
+        return self._named[path]
+
+    def part(self, value: str) -> dict[str, Any] | None:
+        """The part the record anchor `value` names, `{kind, value, path, span}`, or `None`
+        when it names a whole record or no part at all."""
+        record, point_id = split_anchor(value)
+        if point_id is None:
+            return None
+        rel = self._path(record)
+        if rel is None:
+            return None
+        points = self._read(rel)
+        if points is None:
+            return None
+        found = points.anchored(point_id)
+        point = points.point(point_id)
+        if found.state is PointState.LIVE and point is not None:
+            span = _span_entry(points.span(point))
+        elif found.state is PointState.RETIRED:
+            span = None
+        else:
+            return None
+        return {"kind": "record", "value": value, "path": rel, "span": span}
+
+    @property
+    def listing(self) -> RepositoryTree:
+        """The state's listing: the commit's, or the working tree's one listing."""
+        if self._listing is None:
+            self._listing = self.tree if self.tree is not None else working_tree(self.root)
+        return self._listing
+
+    @property
+    def files(self) -> frozenset[str]:
+        if self._files is None:
+            self._files = frozenset(self.listing.files())
+        return self._files
+
+    def _path(self, record: str) -> str | None:
+        """The file the state holds of `record`, looked up once."""
+        # The change check imports this module; the resolver of a record anchor's file is its.
+        from project_kit.friction_check import record_file
+
+        if record not in self._paths:
+            self._paths[record] = record_file(self.root, self.files, record)
+        return self._paths[record]
+
+    def _read(self, rel: str) -> RecordPoints | None:
+        """The record at `rel`, its points read once, or `None` when it is no text."""
+        if rel not in self._records:
+            raw = self.listing.read_bytes([rel]).get(rel)
+            self._records[rel] = None if raw is None else read_points_bytes(raw)
+        return self._records[rel]
+
+
+def _span_entry(span: SectionSpan | None) -> dict[str, int] | None:
+    """A part's span as the document gives it, or `None`."""
+    if span is None:
+        return None
+    return {"first_line": span.first_line, "last_line": span.last_line}
+
+
 def _location_entry(location: PlaceLocation | None) -> dict[str, Any] | None:
     """The documentation location a capability's place or held folder names, or `None`."""
     if location is None:
@@ -2735,6 +5039,7 @@ def _malformed_entry(declaration: MalformedDeclaration) -> dict[str, Any]:
         "files": [],
         "synced": [],
         "skipped": {"reason": SKIP_MALFORMED, "detail": declaration.reason},
+        "type": None,
     }
 
 
@@ -2759,7 +5064,9 @@ def render_artefacts_json(document: Mapping[str, Any]) -> str:
 
 def render_artefacts_human(document: Mapping[str, Any]) -> str:
     """One line per place, then the counts of files and artefacts, then — when a
-    component declares any — one line per held folder, with the files it holds."""
+    component declares any — one line per held folder, with the files it holds,
+    and — when one holds any — one line per capability location holding files no
+    place or held folder of its capability holds."""
     places = document["places"]
     lines = [f"{len(places)} place(s):"]
     for place in places:
@@ -2783,16 +5090,36 @@ def render_artefacts_human(document: Mapping[str, Any]) -> str:
     if held:
         lines.append(f"{len(held)} held folder(s), whose files no place walks:")
         lines += [_skipped(entry, _declaration_line(entry, entry["source"])) for entry in held]
+    unplaced = [
+        (capability, name, entry)
+        for capability, locations in sorted(document["unplaced"].items())
+        for name, entry in sorted(locations.items())
+        if entry["files"]
+    ]
+    if unplaced:
+        lines.append(
+            f"{len(unplaced)} capability location(s) holding files no place or held folder "
+            f"of the capability holds:"
+        )
+        lines += [
+            f"  {entry['path']}  (capability:{capability}, location {name})  "
+            f"{len(entry['files'])} file(s), {sum(1 for f in entry['files'] if f['excluded'])} "
+            f"excluded"
+            for capability, name, entry in unplaced
+        ]
     return "\n".join(lines) + "\n"
 
 
 def _declaration_line(entry: Mapping[str, Any], owner: str) -> str:
-    """A declared place's or held folder's line: where, whose, how many files."""
+    """A declared place's or held folder's line: where, whose, the type a place
+    gives, how many files."""
     where = entry["path"]
     if where is None:
         where = f"{entry['file']} {entry['pointer']}"
     if entry["location"] is not None:
         owner += f", location {entry['location']['name']}"
+    if entry.get("type") is not None:
+        owner += f", type {entry['type']}"
     return f"  {where}  ({owner})  {len(entry['files'])} file(s)"
 
 

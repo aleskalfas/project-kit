@@ -17,9 +17,13 @@ the ADR-051 write-authority guard. The name invited the other reading and cost
 a misfiled report (#823), so read the question, not the identifier. The two are
 deliberately distinct: the first additionally depends on capability
 *registration* and treats everything outside `.pkit/` as not-its, so a caller
-asking about tier must not read it off it. A third, *does this path arrive
+asking about tier must not read it off it. The guard itself asks a wider
+question built on the first, *does this grant reach what sync overwrites?*
+(:func:`grant_reaches`), and this module also says which categories it binds
+(:func:`bound_categories`), so a resolver passes a category and asks (ADR-088
+point 7). A third, *does this path arrive
 here as a synced copy?* (:func:`is_synced_copy`), is the one documentation
-places ask; it builds on the first. Each
+places ask; it asks a capability's origin, then builds on the first. Each
 answer has exactly one definition here; what matters is that no consumer
 re-derives either, not that there is only one question. It lives here (in-tree,
 propagated) rather than in `src/project_kit/`
@@ -35,6 +39,22 @@ were adopter-owned, disagreed with this module, and nothing could notice
 
 Dependency direction is inward, as in ADR-003: the backbone CLI imports this,
 each adapter's resolver imports this, and this module imports neither.
+
+**The one rule for comparing a repository path** (:func:`repository_path`,
+ADR-110 point 1). Every part that compares a value the agents overlay gives as
+a path compares by it, and by no rule of its own. It works on the entry's text
+alone, follows none of its links and asks nothing of what the tree holds; only
+the root the caller gives is resolved. It loads nothing, so the packaging
+build's isolated load answers it as it answers the tier predicate.
+
+**What a capability's agent names** is read through the agents area's reader of
+overlay values, `.pkit/agents/overlay_values.py`, the one reader of which entry
+names a category. This module loads it lazily, from the agents area of the tree
+it sits in, and only where it reads which categories a capability's agent names
+in `owns` (:func:`capability_agent_categories`). That reader never loads this
+module. Where it cannot be loaded, this module raises :class:`CategoriesUnread`
+rather than answer with core's categories alone, which would leave a
+capability's agent's grant unchecked.
 
 :func:`is_sync_managed` is *conservative under `.pkit/`*: everything the kit tree
 holds reads as the kit's unless it falls in an enumerated adopter-owned
@@ -53,7 +73,10 @@ scanning) and deliberately ignores capability origin.
 
 from __future__ import annotations
 
-from pathlib import Path
+import importlib.util
+import sys
+from pathlib import Path, PurePosixPath
+from types import ModuleType
 
 # Capability origin (COR-031), duplicated from the lifecycle vocabulary as plain
 # strings so this module stays import-free. These are wire values in
@@ -61,14 +84,15 @@ from pathlib import Path
 # manifest schema change.
 ORIGIN_KIT_SHIPPED = "kit-shipped"
 ORIGIN_INCUBATED_IN_REPO = "incubated-in-repo"
+ORIGIN_EXTERNALLY_SOURCED = "externally-sourced"  # COR-041: pulled whole, at a pin
 
 # Overlay categories a **core** record introduces that carry *write* authority
 # (they appear in a core agent's `owns:`) and name paths only the adopter can
 # enumerate. Three properties follow from that, and every consumer reads them
 # from here:
 #
-#   1. Entries are checked against `is_sync_managed` — the no-shared-files
-#      invariant at the agent surface (ADR-051 Decision point 2).
+#   1. Entries are checked against `grant_reaches` — the no-shared-files
+#      invariant at the agent surface (ADR-051 Decision point 2, ADR-088 point 7).
 #   2. The category has **no conventional default**: core cannot guess an
 #      adopter's layout, so `pkit agents adopt` cannot serve it and the honest
 #      remediation is `pkit agents reconcile --write` (ADR-051 Implications).
@@ -81,9 +105,35 @@ ORIGIN_INCUBATED_IN_REPO = "incubated-in-repo"
 # citing a write-carrying category some other record introduced is a review-time
 # red flag. Adopter-defined categories are not listed here and stay the
 # adopter's to share across their own agents.
+#
+# Point 7's test binds these and, beside them, every category in the `owns` of
+# an agent a capability ships (`bound_categories`, ADR-088 point 7).
 WRITE_CARRYING_CATEGORIES: frozenset[str] = frozenset(
     {
         "process-authoring-targets",  # ADR-051 — the `process-author` agent's teeth
+    }
+)
+
+# The mark of a category a capability declares: its name, then this, then a word
+# of its own (COR-073 point 1). No component's name and no category of core's or
+# a project's holds it, so the dot alone tells a capability's category apart.
+CAPABILITY_CATEGORY_SEPARATOR = "."
+
+# The characters that make an overlay entry a glob. Point 7's test reads a glob as
+# the folder that holds its first glob character (ADR-088 point 7).
+_GLOB_CHARACTERS = "*?["
+
+# Overlay categories that have a conventional folder, the ones `pkit agents
+# adopt` can fill: it creates the folder and records it (COR-049 point 4). The
+# backbone keeps each one's sub-path in `docs_roots.CONVENTIONAL_SUBPATHS`; the
+# names are held here as well because the deploy resolver, which runs where the
+# backbone is not importable, names `adopt` only for these. A test pins the two
+# equal. Every other undefined category, a project's own among them, has no
+# folder for `adopt` to create (#2469).
+CONVENTIONAL_FOLDER_CATEGORIES: frozenset[str] = frozenset(
+    {
+        "architecture-docs",
+        "adr-records",
     }
 )
 
@@ -96,6 +146,18 @@ _ADOPTER_OWNED_KIT_FILES: frozenset[str] = frozenset(
         "manifest.yaml",  # install-state: recorded backbone version + registry.
         "version-pin",  # the adopter's per-project version pin (ADR-049).
         ".gitignore",  # regenerated per-adopter from runtime_ignore (ADR-009).
+    }
+)
+
+# Files of the rules area that are no synced copy of `core.md`'s kind: the project's
+# own `project.md`, and the capabilities' rules index, `capabilities.md`, which the
+# lifecycle renders for each project from what is installed, as it renders
+# `.gitignore` (ADR-076 point 2). Neither is propagated from the methodology's source,
+# and the packaging leaves the source's own out of the bundle.
+_PROJECT_RULES_FILES: frozenset[str] = frozenset(
+    {
+        "project.md",  # the project's own operational rules (COR-014).
+        "capabilities.md",  # rendered per project from the installed capabilities (ADR-076).
     }
 )
 
@@ -166,7 +228,7 @@ def is_adopter_owned_by_tier(rel_posix: str) -> bool:
     # `.pkit/project/` and `.pkit/<area>/project/`.
     if parts[0] == "project":
         return True
-    if parts[0] == "rules" and len(parts) > 1 and parts[1] == "project.md":
+    if parts[0] == "rules" and len(parts) == 2 and parts[1] in _PROJECT_RULES_FILES:
         return True
     if parts[0] == "scratchpad" and len(parts) > 1 and parts[1] in _SCRATCHPAD_STATE_DIRS:
         return True
@@ -303,7 +365,8 @@ def is_sync_managed(target_root: Path | str, raw_path: str) -> bool:
       `.pkit/capabilities/<name>/project/`,
       `.pkit/adapters/<harness>/project/` (the per-component manifest) and
       `.pkit/adapters/<harness>/settings/project/` — plus
-      `.pkit/rules/project.md`, `.pkit/scratchpad/{active,done,dropped}/` and
+      `.pkit/rules/project.md`, the capabilities' rules index
+      `.pkit/rules/capabilities.md`, `.pkit/scratchpad/{active,done,dropped}/` and
       the adopter-owned top-level files above: the project side of the
       no-shared-files split (COR-001). A `project/` component elsewhere is
       *inside* a kit-owned refresh root and is not the adopter's. This step
@@ -341,34 +404,115 @@ def is_sync_managed(target_root: Path | str, raw_path: str) -> bool:
         return False
     if parts[1] == "capabilities":
         return _capability_path_is_sync_managed(root, parts)
-    if rel == ".pkit/rules/project.md":
-        return False  # adopter-authored sibling of the propagated core.md.
+    if len(parts) == 3 and parts[1] == "rules" and parts[2] in _PROJECT_RULES_FILES:
+        return False  # project.md, the project's own, and the index rendered for it.
     if parts[1] == "scratchpad" and len(parts) >= 3 and parts[2] in _SCRATCHPAD_STATE_DIRS:
         return False
     return True
 
 
 def sync_managed_offences(target_root: Path | str, category: str, values: list[str]) -> list[str]:
-    """The entries of *category* that resolve into sync-managed content.
+    """The entries of *category* that reach what sync overwrites (ADR-088 point 7).
 
-    Empty for a category that is not write-carrying: the constraint exists to
-    protect *write* authority, and an agent legitimately *reads* kit-shipped
+    A resolver passes the category and its values, and asks: this module alone
+    decides whether the test binds the category (`bound_categories`) and which
+    entries it refuses (`grant_reaches`), so no adapter derives either. Empty for
+    a category the test does not bind: an agent legitimately *reads* kit-shipped
     paths through a read-carrying category.
     """
-    if category not in WRITE_CARRYING_CATEGORIES:
+    if category not in bound_categories(target_root):
         return []
-    return [v for v in values if is_sync_managed(target_root, v)]
+    return [v for v in values if grant_reaches(target_root, v)]
+
+
+def bound_categories(target_root: Path | str) -> frozenset[str]:
+    """The categories point 7's test binds, in any channel of any definition.
+
+    Core's write-carrying categories, and each category in the `owns` of an agent
+    a capability ships, whatever the capability's origin, declared or not
+    (COR-073 point 2). The capability's definition decides it, so a project's
+    definition of the same name, which wins at the deploy, is bound as well, as
+    is any other definition that names the category.
+    """
+    return WRITE_CARRYING_CATEGORIES | capability_agent_categories(target_root)
+
+
+def capability_agent_categories(target_root: Path | str) -> frozenset[str]:
+    """Each category the `owns` of an agent a capability ships names, read from
+    every capability folder in the tree.
+
+    An agent is found as the deploy finds it: `agents/<name>.md`, or
+    `agents/<name>/<name>.md`. Which categories a definition names is the agents
+    area's reader of overlay values' answer, loaded from this module's own tree;
+    a definition whose front matter does not read names nothing. Raises
+    :class:`CategoriesUnread` where that reader cannot be loaded, and only where
+    some capability ships an agent.
+    """
+    caps = Path(target_root) / ".pkit" / "capabilities"
+    if not caps.is_dir():
+        return frozenset()
+    found: set[str] = set()
+    for capability in sorted(p for p in caps.iterdir() if p.is_dir()):
+        agents = capability / "agents"
+        if not agents.is_dir():
+            continue
+        for entry in sorted(agents.iterdir()):
+            source = entry / f"{entry.name}.md" if entry.is_dir() else entry
+            if source.suffix != ".md" or not source.is_file():
+                continue
+            reader = _overlay_values()
+            try:
+                text = reader.front_matter_text(source.read_text(encoding="utf-8"))
+                front = _load_yaml(text) if text is not None else None
+            except Exception:
+                continue  # a definition that does not read names nothing
+            found.update(
+                named.category for named in reader.named_categories(front) if "owns" in named.fields
+            )
+    return frozenset(found)
+
+
+class CategoriesUnread(Exception):
+    """Which categories a capability's agent names cannot be told: the agents
+    area's reader of overlay values cannot be loaded. The message names it, why,
+    and the fix."""
+
+
+def grant_reaches(target_root: Path | str, raw_path: str) -> bool:
+    """True when the grant *raw_path* reaches what sync overwrites (ADR-088 point 7).
+
+    A grant may not reach content :func:`is_sync_managed` counts as the
+    methodology's, nor a registered externally-sourced capability's folder
+    outside its `project/` (COR-041). *Reach* means that either path holds the
+    other, as the exactly-one-owner check reads overlap (ADR-051 point 3): a
+    grant of `.pkit/` or of the repository's root lets the agent write every
+    file below it. A glob is read as the folder that holds its first glob
+    character. An entry that is empty, or lies outside the repository, reaches
+    nothing of the methodology's.
+    """
+    root = Path(target_root)
+    parts = _grant_parts(root, raw_path)
+    if parts is None:
+        return False
+    if _holds_sync_managed(parts):
+        return True
+    if is_sync_managed(root, "/".join(parts)):
+        return True
+    return _reaches_externally_sourced(root, parts)
 
 
 # --- synced copies -----------------------------------------------------------
 #
 # A third question, beside the two above: *does this path arrive here as a
-# copy a sync makes from the methodology's source?* Documentation places ask it
+# copy?* — written by a sync from the methodology's source, or pulled whole
+# from the external source a capability is pinned to (COR-041). Documentation places ask it
 # (living-docs DEC-001 point 1): a synced copy is never a place, so that a sync
 # never shows up as friction in the project's own history. It is not the
 # write-authority question — in the methodology's own source repository the
-# kit's trees stay the kit's to manage (ADR-051), yet nothing there is a copy,
-# because the tree *is* the source a sync would copy from (ADR-055 point 3).
+# kit's trees stay the kit's to manage (ADR-051), yet none of them is a copy,
+# because the tree *is* the source a sync would copy from (ADR-055 point 3). An
+# externally-sourced capability is authored in another repository, so its
+# files are a copy in every repository, the methodology's source included.
 
 # The methodology's source repository, told apart the way the entry-point router
 # tells it (`project_kit.router.is_source_checkout`): the package source beside
@@ -392,7 +536,9 @@ def is_methodology_source(target_root: Path | str) -> bool:
     """True when *target_root* is the methodology's own source repository.
 
     There sync propagates nothing — its self-host path re-runs the deploy
-    primitives only — so no tree in it is a synced copy, whatever its origin.
+    primitives only — so no tree authored in it is a synced copy. An
+    externally-sourced capability is authored elsewhere, so `is_synced_copy`
+    asks its origin before this test.
     """
     root = Path(target_root)
     package, tree = (root.joinpath(*marker) for marker in _SOURCE_MARKERS)
@@ -402,15 +548,39 @@ def is_methodology_source(target_root: Path | str) -> bool:
 def is_synced_copy(target_root: Path | str, raw_path: str) -> bool:
     """True when *raw_path* arrives in this repository as a synced copy.
 
-    Keyed on origin, never on the path: a path is a synced copy when it is
-    sync-managed — a backbone tree, or a registered `kit-shipped` capability's
-    subtree outside its `project/` tier (`is_sync_managed`) — *and* this
-    repository is not the methodology's source (`is_methodology_source`),
-    where nothing is copied. An `incubated-in-repo` or unregistered capability
-    is never a copy (COR-031 D1). *raw_path* is a path as an overlay entry or a
-    configuration value writes it, not a glob.
+    Keyed on origin, never on the path. A path is a synced copy in two cases:
+
+    - It lies in a registered `externally-sourced` capability's subtree,
+      outside its `project/` tier, in any repository (COR-041). The capability
+      is authored in another repository and brought to its pin here, so even
+      the methodology's source holds it as a copy.
+    - It is sync-managed — a backbone tree, or a registered `kit-shipped`
+      capability's subtree outside its `project/` tier (`is_sync_managed`) —
+      *and* this repository is not the methodology's source
+      (`is_methodology_source`), where those trees are authored.
+
+    An `incubated-in-repo` or unregistered capability is never a copy
+    (COR-031 D1). *raw_path* is a path as an overlay entry or a configuration
+    value writes it, not a glob.
     """
+    if _is_externally_sourced(Path(target_root), raw_path):
+        return True
     return is_sync_managed(target_root, raw_path) and not is_methodology_source(target_root)
+
+
+def _is_externally_sourced(root: Path, raw_path: str) -> bool:
+    """True when *raw_path* lies in a registered `externally-sourced`
+    capability's subtree, outside its `project/` tier (the consumer's, ADR-040).
+    """
+    rel = _relative_posix(root, raw_path)
+    if rel is None:
+        return False
+    parts = rel.split("/")
+    if len(parts) < 3 or parts[0] != ".pkit" or parts[1] != "capabilities":
+        return False
+    if _on_adopter_tier(parts[1:]):
+        return False
+    return _registered_capability_origin(root, parts[2]) == ORIGIN_EXTERNALLY_SOURCED
 
 
 # --- messages ----------------------------------------------------------------
@@ -428,69 +598,211 @@ def rejection_message(category: str, offences: list[str]) -> list[str]:
     """
     listed = ", ".join(offences)
     return [
-        f"category <{category}> names sync-managed path(s): {listed}",
-        f"<{category}> grants write authority, so it may name only paths "
-        f"`pkit sync` does not overwrite.",
-        "Fix: point the category at your own definition files and predicate-script",
-        "     locations — an incubated capability's subtree, or the `project/` tree",
-        "     inside a kit-shipped one — in .pkit/agents/project/overlay.yaml,",
-        "     then re-run `pkit sync`.",
+        f"category <{category}> names path(s) that reach sync-managed content: {listed}",
+        f"<{category}> grants write authority, so no path in it may lie in, or hold, what "
+        "`pkit sync` overwrites, nor a capability pulled from an external source.",
+        "Fix: list in its place the files and folders the agent writes, in",
+        "     .pkit/agents/project/overlay.yaml, then re-run `pkit sync`.",
     ]
 
 
 def undefined_category_remediation(category: str) -> list[str] | None:
-    """Remediation lines for an *undefined* write-carrying category, or None.
+    """Remediation lines for an *undefined* category with no conventional folder, or None.
 
-    None means "this category has a conventional default; the generic
-    `pkit agents adopt` advice applies". For a write-carrying category it never
-    does — core cannot enumerate the adopter's paths, so there is nothing for
-    `adopt` to create (ADR-051 Implications).
+    None means "this category has a conventional folder; the generic
+    `pkit agents adopt` advice applies". Any other category has no folder for
+    `adopt` to create, so the lines name what works instead (#2469). A
+    capability's category, told by its dot alone, is filled by the commands that
+    write its default (ADR-088 point 6). For a write-carrying category that is
+    structural — core cannot enumerate the adopter's paths (ADR-051
+    Implications) — and `reconcile --write` fills it with an empty list; for the
+    rest, the project sets the paths itself.
     """
-    if category not in WRITE_CARRYING_CATEGORIES:
+    if CAPABILITY_CATEGORY_SEPARATOR in category:
+        return [
+            f"<{category}> is a capability's category: its install writes the default the",
+            "capability declares for it, and so do the fill commands.",
+            "Fix: run `pkit agents reconcile` to see what it would write, then",
+            "     `pkit agents reconcile --write` or `pkit agents adopt <agent>`,",
+            "     then re-run `pkit sync`.",
+        ]
+    if category in WRITE_CARRYING_CATEGORIES:
+        return [
+            f"`pkit agents adopt` cannot serve <{category}> — it names paths only you",
+            "can enumerate, so there is no conventional default to create.",
+            "Fix: run `pkit agents reconcile --write` (it fills the category with an",
+            "     empty list — the agent then deploys inert), then list your own paths",
+            "     in .pkit/agents/project/overlay.yaml and re-run `pkit sync`.",
+        ]
+    if category in CONVENTIONAL_FOLDER_CATEGORIES:
         return None
     return [
-        f"`pkit agents adopt` cannot serve <{category}> — it names paths only you",
-        "can enumerate, so there is no conventional default to create.",
-        "Fix: run `pkit agents reconcile --write` (it fills the category with an",
-        "     empty list — the agent then deploys inert), then list your own paths",
-        "     in .pkit/agents/project/overlay.yaml and re-run `pkit sync`.",
+        f"<{category}> has no conventional folder to create.",
+        "Fix: set its paths in .pkit/agents/project/overlay.yaml, or run",
+        "     `pkit agents reconcile --write` to add a commented stub and set them",
+        "     there, then re-run `pkit sync`.",
     ]
 
 
 # --- internals ---------------------------------------------------------------
 
 
-def _relative_posix(root: Path, raw_path: str) -> str | None:
-    """Normalise an overlay entry to a root-relative POSIX path, or None.
+#: What :func:`repository_path` answers for the repository's root itself.
+REPOSITORY_ROOT = "."
 
-    None when the entry is empty or resolves outside *root* — in either case
-    there is nothing in the kit tree for sync to manage.
+
+def repository_path(target_root: Path | str, raw_path: str) -> str | None:
+    """*raw_path*, a path as the agents overlay or a configuration value writes it,
+    as the one rule every part compares such a path by normalises it (ADR-110
+    point 1): a POSIX path relative to the repository's root, `.` for the root
+    itself, or None where it names no path in the repository.
+
+    The rule works on the entry's text, follows none of its links, and asks
+    nothing of whether the path exists:
+
+    - surrounding whitespace is removed;
+    - empty and `.` segments are dropped, so a leading `./`, a trailing `/` and a
+      doubled `/` go;
+    - a `..` segment removes the segment before it;
+    - a path written absolute is taken relative to the repository's root where,
+      after the segments above, it lies within that root as the caller gives it
+      or with its links followed, the one thing the rule resolves.
+
+    An empty text, and a path that a `..` or an absolute form places outside the
+    root, is None. A backslash is a character of the path, never a separator. The
+    rule normalises no glob.
     """
     text = raw_path.strip()
     if not text:
         return None
-    candidate = Path(text)
-    if candidate.is_absolute():
-        try:
-            candidate = candidate.resolve().relative_to(root.resolve())
-        except (ValueError, OSError):
-            return None
-    # Collapse `.` / `..` lexically rather than on disk: an overlay entry names
-    # a location, which need not exist yet (a predicate directory the author is
-    # about to create still has an owner).
+    absolute = text.startswith("/")
     parts: list[str] = []
-    for part in candidate.parts:
-        if part in (".", ""):
+    for part in text.split("/"):
+        if part in ("", "."):
             continue
         if part == "..":
             if not parts:
-                return None  # escapes the tree
+                if absolute:
+                    continue  # `/..` is `/`
+                return None  # escapes the repository
             parts.pop()
             continue
         parts.append(part)
-    if not parts:
+    if absolute:
+        written = PurePosixPath("/", *parts)
+        for top in _root_forms(Path(target_root)):
+            if written == top:
+                return REPOSITORY_ROOT
+            if top in written.parents:
+                return written.relative_to(top).as_posix()
         return None
-    return "/".join(parts)
+    return "/".join(parts) or REPOSITORY_ROOT
+
+
+def _root_forms(root: Path) -> list[PurePosixPath]:
+    """The repository's root as the caller gives it, made absolute, and with its
+    links followed."""
+    forms = [PurePosixPath(root.absolute().as_posix())]
+    try:
+        resolved = PurePosixPath(root.resolve().as_posix())
+    except OSError:
+        return forms
+    if resolved not in forms:
+        forms.append(resolved)
+    return forms
+
+
+def _relative_posix(root: Path, raw_path: str) -> str | None:
+    """An overlay entry by the rule for comparing paths, or None where it is empty,
+    names the root itself, or lies outside *root*: in each case there is no
+    content of the kit tree it names."""
+    rel = repository_path(root, raw_path)
+    return None if rel in (None, REPOSITORY_ROOT) else rel
+
+
+def _grant_parts(root: Path, raw_path: str) -> list[str] | None:
+    """A grant as root-relative path components, by the rule for comparing paths,
+    a glob read as the folder that holds its first glob character: `[]` for the
+    root, None for an empty entry or one outside the repository."""
+    text = raw_path.strip()
+    if not text:
+        return None
+    first = min((i for i in (text.find(c) for c in _GLOB_CHARACTERS) if i >= 0), default=-1)
+    if first >= 0:
+        head = text[:first]
+        folder = head if head.endswith("/") else head.rpartition("/")[0]
+        text = folder or "."
+    rel = repository_path(root, text)
+    if rel is None:
+        return None
+    return [] if rel == REPOSITORY_ROOT else rel.split("/")
+
+
+def _holds_sync_managed(parts: list[str]) -> bool:
+    """True when the path *parts* names strictly holds what sync overwrites.
+
+    Only the repository's root and `.pkit/` do. Every core area under `.pkit/` is
+    the methodology's, so both always hold some of it. Below them, a path
+    :func:`is_sync_managed` answers False for never holds one it answers True for:
+    the adopter's tier, its files and an unmanaged capability's subtree hold only
+    content of the same owner. A test walks this tree to keep that so.
+    """
+    return parts in ([], [".pkit"])
+
+
+def _reaches_externally_sourced(root: Path, parts: list[str]) -> bool:
+    """True when *parts* lies in, or holds, a registered externally-sourced
+    capability's folder outside its `project/` (COR-041)."""
+    if len(parts) >= 3:
+        return _is_externally_sourced(root, "/".join(parts))
+    if parts not in ([], [".pkit"], [".pkit", "capabilities"]):
+        return False
+    return ORIGIN_EXTERNALLY_SOURCED in _registered_capability_origins(root).values()
+
+
+# The agents area's reader of overlay values, in the tree this module sits in:
+# `<root>/.pkit/lifecycle/ownership.py` → `<root>/.pkit/agents/overlay_values.py`.
+_OVERLAY_VALUES = Path(__file__).resolve().parents[1] / "agents" / "overlay_values.py"
+
+# The reader once loaded: loaded on the first question that needs it, never at
+# this module's level.
+_overlay_values_loaded: list[ModuleType] = []
+
+
+def _overlay_values() -> ModuleType:
+    """The agents area's reader of overlay values, loaded lazily from its file,
+    writing no bytecode into the tree. Raises `CategoriesUnread`."""
+    if _overlay_values_loaded:
+        return _overlay_values_loaded[0]
+    why = None
+    module = None
+    if not _OVERLAY_VALUES.is_file():
+        why = "it is not there"
+    else:
+        spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", _OVERLAY_VALUES)  # noqa: TID251  # the overlay's reader lies in the .pkit tree, no installed package
+        if spec is None or spec.loader is None:
+            why = "it cannot be loaded"
+        else:
+            module = importlib.util.module_from_spec(spec)
+            previous = sys.dont_write_bytecode
+            sys.dont_write_bytecode = True
+            try:
+                spec.loader.exec_module(module)
+            except Exception as exc:
+                why = f"it cannot be loaded: {exc}"
+            finally:
+                sys.dont_write_bytecode = previous
+    if why is None and not callable(getattr(module, "named_categories", None)):
+        why = "it has no named_categories"
+    if why is not None or module is None:
+        raise CategoriesUnread(
+            "cannot tell which categories a capability's agent names in `owns`, so the "
+            f"check of write grants cannot tell which categories it binds: the reader of "
+            f"overlay values at {_OVERLAY_VALUES} ({why}). Fix: run `pkit sync`, which "
+            "copies it with this module."
+        )
+    _overlay_values_loaded.append(module)
+    return module
 
 
 def _capability_path_is_sync_managed(root: Path, parts: list[str]) -> bool:
@@ -523,22 +835,34 @@ def _registered_capability_origin(root: Path, name: str) -> str | None:
     An unreadable manifest yields `kit-shipped` for every capability — the
     conservative direction, matching this module's bias.
     """
+    origins = _registered_capability_origins(root)
+    if origins is _UNREADABLE:
+        return ORIGIN_KIT_SHIPPED
+    return origins.get(name)
+
+
+# What `_registered_capability_origins` answers for a manifest that does not read.
+_UNREADABLE: dict[str, str] = {}
+
+
+def _registered_capability_origins(root: Path) -> dict[str, str]:
+    """Each registered capability's recorded origin, by name: empty where no
+    manifest is, and `_UNREADABLE`, itself empty, where one does not read."""
     manifest = root / ".pkit" / "manifest.yaml"
     if not manifest.is_file():
-        return None
+        return {}
     try:
         data = _load_yaml(manifest.read_text(encoding="utf-8")) or {}
     except Exception:
-        return ORIGIN_KIT_SHIPPED
+        return _UNREADABLE
     if not isinstance(data, dict):
-        return ORIGIN_KIT_SHIPPED
+        return _UNREADABLE
     components = data.get("components") or []
     if not isinstance(components, list):
-        return ORIGIN_KIT_SHIPPED
+        return _UNREADABLE
+    origins: dict[str, str] = {}
     for entry in components:
-        if not isinstance(entry, dict):
+        if not isinstance(entry, dict) or entry.get("kind") != "capability":
             continue
-        if entry.get("kind") != "capability" or str(entry.get("name", "")) != name:
-            continue
-        return str(entry.get("origin", ORIGIN_KIT_SHIPPED))
-    return None
+        origins.setdefault(str(entry.get("name", "")), str(entry.get("origin", ORIGIN_KIT_SHIPPED)))
+    return origins

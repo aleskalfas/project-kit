@@ -175,23 +175,58 @@ def test_gh_get_pr_requests_status_rollup(mp, monkeypatch) -> None:
     )
 
 
-def _identity(mp):
-    return mp.Identity(github_login="octocat", email="octo@example.com")
+@pytest.mark.parametrize("stdout", ["<html>", "[]", "null"])
+def test_a_pr_view_answer_that_is_no_pr_names_why(mp, monkeypatch, capsys, stdout) -> None:
+    """An answer that is not a PR's JSON is no PR to gate, said rather than
+    read as one (#1952)."""
+    monkeypatch.setattr(
+        mp,
+        "gh_run",
+        lambda args, config, **k: subprocess.CompletedProcess(args, 0, stdout, ""),
+    )
+    assert mp._gh_get_pr(496, {}) is None
+    assert capsys.readouterr().err == (
+        "error: gh pr view 496 gave an answer that is not a PR's JSON. Nothing was merged.\n"
+    )
+
+
+def test_a_rollup_with_checks_is_read(mp) -> None:
+    rollup = [{"name": "tests", "status": "COMPLETED", "conclusion": "FAILURE"}]
+    reading = mp._read_rollup({"statusCheckRollup": rollup})
+    assert (reading.checks, reading.problem) == (tuple(rollup), "")
+
+
+def test_a_rollup_with_no_checks_is_read_as_none_reported(mp) -> None:
+    """GitHub answers an empty rollup for a head no check reported on: an
+    answer of no checks, told apart from no answer (#1952)."""
+    reading = mp._read_rollup({"statusCheckRollup": []})
+    assert (reading.checks, reading.problem) == ((), "")
+
+
+@pytest.mark.parametrize(
+    "pr",
+    [{}, {"statusCheckRollup": None}, {"statusCheckRollup": {}}, {"statusCheckRollup": ["x"]}],
+)
+def test_a_rollup_the_answer_does_not_carry_names_why(mp, pr) -> None:
+    """A rollup left out, null, or not a list of checks is no answer, never one
+    of no checks (#1952)."""
+    reading = mp._read_rollup(pr)
+    assert (reading.checks, reading.problem) == ((), "gh's answer carries no statusCheckRollup")
 
 
 def test_ci_bypass_audit_body_follows_schema_template(mp) -> None:
-    """Audit body matches validation-severity.yaml's `Bypassed by <name> <<email>>: <reason>`."""
+    """Audit body matches validation-severity.yaml's `Bypassed: <reason>`, and
+    names no authoriser beside its poster, and no email (DEC-078 point 2)."""
     key = mp._ci_bypass_audit_key("advisory changeset guard", "sha1")
     body = mp._ci_bypass_audit_body(
-        _identity(mp),
         "advisory changeset guard on a decision-only PR",
         ("changeset-guard (FAILURE)",),
         key,
     )
     assert body.startswith(mp.CI_BYPASS_AUDIT_MARKER)
     assert body.splitlines()[-1] == key
-    assert "Bypassed by octocat <octo@example.com>: " in body
-    assert "advisory changeset guard on a decision-only PR" in body
+    assert "Bypassed: advisory changeset guard on a decision-only PR" in body
+    assert "octocat" not in body and "@" not in body
     assert "changeset-guard (FAILURE)" in body
 
 
@@ -217,7 +252,6 @@ def test_post_ci_bypass_audit_posts_comment(mp, monkeypatch) -> None:
     ok = mp._post_ci_bypass_audit(
         496,
         "deliberate override",
-        _identity(mp),
         ("x (FAILURE)",),
         {},
     )
@@ -226,7 +260,7 @@ def test_post_ci_bypass_audit_posts_comment(mp, monkeypatch) -> None:
     assert comment_calls, "expected a `gh pr comment` call posting the audit"
     argv = comment_calls[0]
     body_idx = argv.index("--body")
-    assert "Bypassed by octocat" in argv[body_idx + 1]
+    assert "Bypassed: deliberate override" in argv[body_idx + 1]
 
 
 def test_post_ci_bypass_audit_idempotent_skip(mp, monkeypatch) -> None:
@@ -238,7 +272,6 @@ def test_post_ci_bypass_audit_idempotent_skip(mp, monkeypatch) -> None:
     captured: list[list[str]] = []
     key = mp._ci_bypass_audit_key("override", "sha1")
     prior = mp._ci_bypass_audit_body(
-        _identity(mp),
         "override",
         ("x (FAILURE)",),
         key,
@@ -271,7 +304,6 @@ def test_post_ci_bypass_audit_idempotent_skip(mp, monkeypatch) -> None:
     ok = mp._post_ci_bypass_audit(
         496,
         "override",
-        _identity(mp),
         ("x (FAILURE)",),
         {},
         head="sha1",
@@ -305,7 +337,6 @@ def test_post_ci_bypass_audit_reports_gh_failure(mp, monkeypatch) -> None:
     ok = mp._post_ci_bypass_audit(
         496,
         "override",
-        _identity(mp),
         ("x (FAILURE)",),
         {},
     )
@@ -319,10 +350,26 @@ def test_post_ci_bypass_audit_reports_gh_failure(mp, monkeypatch) -> None:
 # hard-refuses; --bypass-ci clears it, posts the audit, and merges.
 
 
+# A rollup GitHub's answer leaves out: `_wire_merge_seams` drops the field.
+_ABSENT = object()
+
+
 def _wire_merge_seams(
-    mp, monkeypatch, *, rollup, head_branch="fix/42-slug", cross_repository=False, state="open"
+    mp,
+    monkeypatch,
+    *,
+    rollup,
+    head_branch="fix/42-slug",
+    cross_repository=False,
+    state="open",
+    required=(),
+    base=None,
 ):
     """Stub merge-pr's heavy seams so main() reaches the CI gate on *rollup*.
+
+    *required* is the checks the PR's base requires, by name, or the reason
+    they cannot be read as a string (#1965); `calls["required_read"]` lists
+    each base they were read for. *base*, when given, is the PR's base branch.
 
     `calls["order"]` records the post-merge side-effects (merge, hooks, remote
     ref delete, local cleanup) so a test can assert their sequence; the merge
@@ -340,7 +387,9 @@ def _wire_merge_seams(
     monkeypatch.setattr(
         mp,
         "resolve_invoker_identity",
-        lambda config=None: mp.Identity(github_login="octocat", email="o@e.com"),
+        lambda config=None: sys.modules["_lib.membership"].Identity(
+            github_login="octocat", email="o@e.com"
+        ),
     )
     monkeypatch.setattr(
         mp,
@@ -352,6 +401,12 @@ def _wire_merge_seams(
         )(),
     )
     monkeypatch.setattr(mp.session_guard, "enforce", lambda **kw: True)
+    # The hold on a change that turns on the sync's switch reads the host; this
+    # wiring's change turns nothing on (its hold: `tests/test_pm_sync_switch.py`).
+    monkeypatch.setattr(mp, "_switch_hold", lambda *a, **kw: mp.sync_switch.NOT_HELD)
+    # The hold on a deferred build reads each closing issue; this wiring's issues
+    # claim none (the hold: `tests/test_pm_claim_closes.py`).
+    monkeypatch.setattr(mp, "_builds_held", lambda *a, **kw: mp.claim_closes.Hold())
     # This file targets merge-pr's CI / checkbox gates, not the #747 prerequisite gate (covered in
     # test_pm_bootstrap_gate*.py); the fake capability root above has no tree
     # to stamp, so neutralise the gate here.
@@ -361,29 +416,39 @@ def _wire_merge_seams(
         "_read_yaml",
         lambda path, loader: {"formats": {"pr": {"pattern": r"^fix: .+$"}}},
     )
-    monkeypatch.setattr(
-        mp,
-        "_gh_get_pr",
-        lambda pr_number, config: {
-            "title": "fix: a thing",
-            "body": "Closes #42\n## Test plan\n- [x] ok",
-            "state": state,
-            "url": "http://pr/99",
-            "headRefName": head_branch,
-            "headRefOid": "sha-head",
-            "statusCheckRollup": rollup,
-            "isCrossRepository": cross_repository,
-        },
-    )
+    pr = {
+        "title": "fix: a thing",
+        "body": "Closes #42\n## Test plan\n- [x] ok",
+        "state": state,
+        "url": "http://pr/99",
+        "headRefName": head_branch,
+        "headRefOid": "sha-head",
+        "statusCheckRollup": rollup,
+        "isCrossRepository": cross_repository,
+    }
+    if rollup is _ABSENT:
+        del pr["statusCheckRollup"]
+    if base is not None:
+        pr["baseRefName"] = base
+    monkeypatch.setattr(mp, "_gh_get_pr", lambda pr_number, config: pr)
+
+    def _stub_required(base, config):
+        calls.setdefault("required_read", []).append(base)
+        if isinstance(required, str):
+            return mp.RequiredChecks(base, problem=required)
+        return mp.RequiredChecks(base, tuple(required))
+
+    monkeypatch.setattr(mp, "_read_required_checks", _stub_required)
     monkeypatch.setattr(
         mp,
         "_gather_unticked_findings",
         lambda pr_number, pr_body, closing, config: {},
     )
 
-    def _stub_ci_audit(pr_number, reason, invoker, checks, config, *, head=""):
+    def _stub_ci_audit(pr_number, reason, checks, config, *, head=""):
         calls["ci_audit"] = True
         calls["ci_audit_head"] = head
+        calls["ci_audit_checks"] = checks
         return True
 
     def _stub_merge(pr_number, *, pr_title, admin, config, head_oid="", allow_foreign_repo=False):
@@ -494,6 +559,106 @@ def test_merge_green_ci_no_bypass_needed(mp, monkeypatch):
     assert calls["ci_audit"] is False
 
 
+# ---- checks that cannot be read (#1952), and no check reported (#1965) --
+#
+# GitHub answers an empty rollup in a project that runs no checks, and for a
+# head just pushed, before its checks started. It passes only where the PR's
+# base requires no check; otherwise it is refused as a pending one is, naming
+# the cause. A rollup that cannot be read is no answer, never one of no checks:
+# the gate refuses, names why, and writes nothing, as done-work's does (#1946).
+
+
+def test_a_rollup_with_no_checks_passes_where_the_base_requires_none(mp, monkeypatch, capsys):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=[], base="main")
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--yes"])
+    assert rc == 0
+    assert calls["merged"] is True
+    assert calls["ci_audit"] is False
+    assert calls["required_read"] == ["main"]
+    out = capsys.readouterr().out
+    assert "  ci-status: green (no check reported, and main requires none)" in out
+
+
+def test_a_rollup_with_checks_reads_no_requirement(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN, required=("checks",))
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
+    assert "required_read" not in calls
+
+
+@pytest.mark.parametrize(
+    ("required", "pending", "cause"),
+    [
+        (
+            ("checks", "docs"),
+            "checks (EXPECTED), docs (EXPECTED)",
+            "main requires checks: they have not started yet, or will not start",
+        ),
+        (
+            "HTTP 403: Forbidden",
+            "none reported (required checks unread: HTTP 403: Forbidden)",
+            "the checks main requires could not be read (HTTP 403: Forbidden), so the gate "
+            "cannot tell that it requires none",
+        ),
+    ],
+)
+def test_a_rollup_with_no_checks_is_pending_where_the_base_may_require_some(
+    mp, monkeypatch, capsys, required, pending, cause
+):
+    """Refused as a pending check is: nothing posted or merged (#1965)."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=[], required=required, base="main")
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--yes"])
+    assert rc == 1
+    assert (calls["merged"], calls["ci_audit"], calls["order"]) == (False, False, [])
+    err = " ".join(capsys.readouterr().err.split())
+    assert "[refused] CI-status gate: the PR's checks are not all green." in err
+    assert f"failing/pending: {pending} no check has been reported on the PR's head, and " in err
+    assert f"{cause}. → wait for the checks to pass" in err
+
+
+def test_bypass_ci_clears_a_rollup_with_no_checks_the_base_requires(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=[], required=("checks",), base="main")
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--yes", "--bypass-ci", "the runner is down"])
+    assert rc == 0
+    assert calls["ci_audit_checks"] == ("checks (EXPECTED)",)
+    assert calls["merged"] is True
+
+
+def test_read_required_checks_reads_through_the_pm_gh_helper(mp, monkeypatch) -> None:
+    asked = []
+
+    def gh(args, config, **kwargs):
+        asked.append(args[-1])
+        return subprocess.CompletedProcess(args, 0, '{"protected": false}', "")
+
+    monkeypatch.setattr(mp, "gh_run", gh)
+    reading = mp._read_required_checks("main", {})
+    assert reading.problem == "GitHub's rules for main are not a list of rules"
+    assert asked == [
+        "repos/{owner}/{repo}/branches/main",
+        "repos/{owner}/{repo}/rules/branches/main",
+    ]
+
+
+@pytest.mark.parametrize("rollup", [_ABSENT, None])
+@pytest.mark.parametrize("bypass", [[], ["--bypass-ci", "flaky"]])
+def test_a_rollup_that_cannot_be_read_refuses_and_writes_nothing(
+    mp, monkeypatch, capsys, rollup, bypass
+):
+    """Refused, exit 2 as a PR view gh fails: nothing posted or merged —
+    `--bypass-ci` included, since it overrides checks that were read."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=rollup)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--yes", *bypass])
+    assert rc == 2
+    assert (calls["merged"], calls["ci_audit"], calls["order"]) == (False, False, [])
+    assert calls["records"] == {}
+    err = capsys.readouterr().err
+    assert (
+        "[refused] CI-status gate for PR #99: its checks could not be read (gh's answer "
+        "carries no statusCheckRollup). Nothing was posted or merged."
+    ) in err
+    assert "--bypass-ci does not clear checks that were never read" in err
+
+
 # --- post-merge sequence: hooks, then best-effort cleanup (#882) --------
 #
 # merge-pr shares done-work's merge mechanic (`_lib.pr_merge`): squash-merge
@@ -570,37 +735,44 @@ def test_head_branch_checked_out_in_worktree_is_a_warning_not_a_failure(
     capsys,
 ):
     """#587's trigger under the shared mechanic: the head branch is checked
-    out in a worktree, so the local `branch -D` is refused. The merge and the
-    hooks complete, the verb exits 0, and the refusal is a warning."""
+    out in another worktree, so this clone, on main, is not on it. The merge
+    and the hooks complete and the verb exits 0. The local clean-up
+    fast-forwards main here, never switches, and keeps the branch, in one
+    line (#2183)."""
     import subprocess
 
     real_cleanup = mp.pr_merge.cleanup_local
     calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
     monkeypatch.setattr(mp.pr_merge, "cleanup_local", real_cleanup)
-    branch_err = "error: cannot delete branch 'fix/42-slug' used by worktree at '/repo/wt-42'"
     seen: list[list[str]] = []
 
     def fake_run(argv, **kwargs):
         seen.append(list(argv))
+        if argv[:2] == ["git", "symbolic-ref"]:
+            return subprocess.CompletedProcess(argv, 0, stdout="main\n", stderr="")
         if argv[:2] == ["git", "rev-parse"]:
             return subprocess.CompletedProcess(argv, 0, stdout="sha-head\n", stderr="")
-        if argv[:2] == ["git", "rev-list"]:
-            return subprocess.CompletedProcess(argv, 0, stdout="0\n", stderr="")
-        if argv[:3] == ["git", "branch", "-D"]:
-            return subprocess.CompletedProcess(argv, 1, stdout="", stderr=branch_err)
         return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
 
+    # The settled branch is the backbone's answer, read through pm's one start
+    # of a `pkit` call, which this global stub of `subprocess.run` would answer
+    # too; the clean-up's subject is git, so the branch is stood in here.
+    monkeypatch.setattr(mp.pr_merge.default_branch, "name", lambda config: "main")
     monkeypatch.setattr(mp.pr_merge.subprocess, "run", fake_run)
     rc = _run_merge_main(mp, monkeypatch, ["99", "--yes"])
 
-    err = capsys.readouterr().err
+    captured = capsys.readouterr()
     assert rc == 0
     assert calls["merged"] is True
     assert ("hooks", "after_merge_pr") in calls["order"]
     assert ("remote_delete", "sha-head") in calls["order"]
-    assert ["git", "branch", "-D", "fix/42-slug"] in seen
-    assert f"[warn] git branch -D fix/42-slug failed: {branch_err}" in err
-    assert not [ln for ln in err.splitlines() if ln.lower().startswith("error:")]
+    assert ["git", "pull", "--ff-only"] in seen
+    assert not any(argv[:2] in (["git", "checkout"], ["git", "branch"]) for argv in seen)
+    assert (
+        "  brought main up to date in this clone, which is on it, not on fix/42-slug, the "
+        "branch that merged. Local branch fix/42-slug is kept."
+    ) in captured.out
+    assert not [ln for ln in captured.err.splitlines() if ln.lower().startswith("error:")]
 
 
 def test_missing_head_branch_skips_the_local_cleanup_with_a_warning(mp, monkeypatch, capsys):
@@ -626,6 +798,85 @@ def test_dry_run_describes_the_outcome_not_the_flag(mp, monkeypatch, capsys):
     assert "[dry-run] gh pr merge --squash --subject 'fix: a thing'" in out
     assert "--delete-branch" not in out
     assert "remote head branch deleted" in out
+
+
+# ---- the authorisation (#1760) ------------------------------------------
+# The merge is the person's to authorise, for the head it merges (DEC-055
+# point 3): `--yes`, or a yes to a question naming that head. Off a terminal
+# with neither, nobody can be asked, so the run refuses rather than merge.
+
+
+def test_no_yes_and_no_terminal_refuses_and_merges_nothing(mp, monkeypatch, capsys):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_RED)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+
+    def no_prompt(prompt: str = "") -> str:
+        raise AssertionError(f"a run with no terminal asked: {prompt!r}")
+
+    monkeypatch.setattr("builtins.input", no_prompt)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--bypass-ci", "advisory"])
+    assert rc == 2
+    assert (calls["merged"], calls["ci_audit"], calls["order"]) == (False, False, [])
+    assert (
+        "error: no authorisation to merge PR #99 at sha-hea. This run has no --yes, and no "
+        "terminal to ask at. Nothing was posted or merged. Show the person what the PR "
+        "changes, and merge it on their authorisation with `merge-pr 99 --yes`."
+    ) in capsys.readouterr().err
+
+
+def test_a_yes_at_the_terminal_merges_the_head_the_question_names(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    asked: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        asked.append(prompt)
+        return "y"
+
+    monkeypatch.setattr("builtins.input", answer)
+    assert _run_merge_main(mp, monkeypatch, ["99"]) == 0
+    assert asked == ["Squash-merge PR #99 at sha-hea and delete the head branch? [y/N] "]
+    assert calls["merge_head"] == "sha-head"
+
+
+def test_yes_off_a_terminal_merges(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
+    assert calls["merged"] is True
+
+
+@pytest.mark.parametrize("terminal", [False, True], ids=["off-a-terminal", "at-a-terminal"])
+def test_yes_does_not_merge_a_change_that_turns_on_the_syncs_switch(
+    mp, monkeypatch, capsys, terminal
+):
+    """An authorisation given up front does not cover a change that turns on the
+    sync's switch: the merge waits for the person, who is told what turning it on
+    means (DEC-072 point 3)."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    monkeypatch.setattr(mp, "_switch_hold", lambda *a, **kw: mp.sync_switch.Hold(turns_on=True))
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal, raising=False)
+
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 2
+
+    assert calls["merged"] is False
+    err = capsys.readouterr().err
+    assert "This change turns on `sync_board.adds_with_no_terminal`." in err
+    assert "runs `pkit pm merge-pr 99` at a terminal" in err
+
+
+def test_the_persons_yes_at_a_terminal_merges_a_change_that_turns_on_the_switch(
+    mp, monkeypatch, capsys
+):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    monkeypatch.setattr(mp, "_switch_hold", lambda *a, **kw: mp.sync_switch.Hold(turns_on=True))
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "y")
+
+    assert _run_merge_main(mp, monkeypatch, ["99"]) == 0
+
+    assert calls["merged"] is True
+    assert "lets `pkit pm sync-board` add the missing cards" in capsys.readouterr().out
 
 
 def test_fork_pr_merge_passes_cross_repository_to_cleanup(mp, monkeypatch):
@@ -1131,3 +1382,83 @@ def test_an_unreadable_queue_merges_nothing(mp, monkeypatch, capsys):
     assert "cannot tell how the base branch merges: HTTP 502. Nothing was merged." in (
         capsys.readouterr().err
     )
+
+
+# ---- the waits gate (DEC-085 points 8 and 9) ------------------------------------------
+
+
+def test_a_merge_its_waits_gate_refuses_is_not_merged(mp, monkeypatch, capsys):
+    """The waits gate is a hard reject: no bypass clears it, and nothing merges."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return mp.wait_gates.Gate(refusals=("#42 waits on #7, whose work has not landed",))
+
+    monkeypatch.setattr(mp.wait_gates, "change_gate", gate)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--bypass-ci", "advisory", "--yes"])
+    assert rc == 1 and calls["merged"] is False
+    assert asked[0]["phase"] == mp.wait_gates.MERGE and asked[0]["head"] == "sha-head"
+    err = capsys.readouterr().err
+    assert "[refused] waits gate: PR #99 does not merge" in err
+    assert "#42 waits on #7, whose work has not landed" in err
+
+
+def test_a_merge_its_claims_gate_refuses_is_not_merged(mp, monkeypatch, capsys):
+    """The claims gate needs no key and is a hard reject: nothing merges."""
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return mp.wait_gates.Gate(refusals=("`PRJ-104#4`, a deferred build of PRJ-104",))
+
+    monkeypatch.setattr(mp.change_claims, "gate", gate)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--bypass-ci", "advisory", "--yes"])
+    assert rc == 1 and calls["merged"] is False
+    assert asked[0]["pr"] == 99 and asked[0]["head"] == "sha-head"
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: PR #99 does not merge" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
+def test_a_merge_the_waits_gate_passes_goes_on(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    monkeypatch.setattr(
+        mp.wait_gates, "change_gate", lambda *a, **k: mp.wait_gates.Gate(warnings=("unsure",))
+    )
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
+    assert calls["merged"] is True
+
+
+# ---- a clash between changes, before the merge (DEC-090 point 4) --------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 5), ("untested", 6), ("ask", 7), ("base", 1)],
+)
+def test_a_clash_before_the_merge_is_not_merged(mp, monkeypatch, capsys, kind, code):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return mp.clashes.Outcome(kind, ("clash: the lines it says",))
+
+    monkeypatch.setattr(mp.clashes, "check", check)
+    rc = _run_merge_main(mp, monkeypatch, ["99", "--yes", "--bypass-clash", "first, please"])
+    assert rc == code and calls["merged"] is False
+    [question] = asked
+    assert question.phase == "merge" and question.pr["number"] == 99
+    assert question.bypass == "first, please"
+    assert "clash: the lines it says" in capsys.readouterr().err
+
+
+def test_a_merge_clear_of_clashes_goes_on(mp, monkeypatch):
+    calls = _wire_merge_seams(mp, monkeypatch, rollup=_MP_GREEN)
+    outcome = mp.clashes.Outcome("clear", ("clash: none with main",))
+    monkeypatch.setattr(mp.clashes, "check", lambda question, root, config: outcome)
+    assert _run_merge_main(mp, monkeypatch, ["99", "--yes"]) == 0
+    assert calls["merged"] is True

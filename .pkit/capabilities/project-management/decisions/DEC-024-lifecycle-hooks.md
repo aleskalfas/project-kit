@@ -30,7 +30,7 @@ The capability ships a **declarative lifecycle-hook mechanism**: adopters declar
 
 Hooks live in a dedicated `project/hooks.yaml` rather than inside `config.yaml`. Three reasons:
 
-1. **Bounded growth.** Adopters may declare many hooks; a separate file matches the same separation as `project/workstreams.yaml` ([project-management:DEC-018-workstream-taxonomy-and-lifecycle]) and `project/lanes.yaml` (forthcoming).
+1. **Bounded growth.** Adopters may declare many hooks; a separate file matches the same separation as `project/workstreams.yaml` ([project-management:DEC-018-workstream-taxonomy-and-lifecycle]).
 2. **Lifecycle separation.** Hooks change for different reasons than `gh:` / `default_branch:` / milestone categories; a separate file makes the diff easier to review.
 3. **Optional file.** Adopters with no hooks keep working with no `hooks.yaml` at all. Absence equals zero declared hooks.
 
@@ -56,7 +56,7 @@ The top-level `hooks:` map keys are lifecycle event names; each value is an orde
 | Event | Fires |
 |---|---|
 | `after_create_issue` | After the issue exists on GitHub *and* is added to the board (per DEC-019) |
-| `after_close_issue` | After the issue is closed in either `wont-do` or `pr-merge` mode |
+| `after_close_issue` | After the issue is closed in `wont-do`, `pr-merge`, `completed` or `cascade-eligibility-close` mode |
 | `after_open_pr` | After `gh pr create` succeeds |
 | `after_merge_pr` | After the merge completes and cascades land |
 | `after_move_issue` | After a state transition lands (per DEC-006) |
@@ -90,7 +90,7 @@ This contract applies uniformly to all kinds.
 
 ### Idempotency
 
-- Each kind declares `idempotent: true|false` in its schema. Kit-shipped kinds are idempotent (`set-board-field` writes the same value; `post-comment` checks for an existing comment with the same template stamp; `assign-milestone` is a no-op when already set).
+- Each kind declares `idempotent: true|false` in its schema. Kit-shipped kinds are idempotent (`set-board-field` writes the same value; `post-comment` checks for an existing comment with the same template stamp, and for the hook that fires after a move, where labels carry the state, the stamp names the move's occurrence by the moves made on the issue's timeline, journaled or not, so a replay finds the comment it posted and the same move made again posts its own (DEC-078 point 4) (refinement per [project-management:DEC-078-one-actor-per-act]); `assign-milestone` is a no-op when already set).
 - `custom-script` runs with `PKIT_HOOK_REPLAY=true` in its env when re-fired, so the script can detect replay and short-circuit.
 
 ### Ordering — serial in declared order

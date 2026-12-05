@@ -10,38 +10,20 @@ the rest of new).
 from __future__ import annotations
 
 import contextlib
+import importlib
 import math
 import os
 import shlex
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 import click
 
-if TYPE_CHECKING:
-    from ruamel.yaml.comments import CommentedMap
-
-    from project_kit.capabilities import CapabilitySource, MandatoryUpstream
-
-from project_kit import (
-    __version__,
-    cli_render,
-    default_branch,
-    friction_check,
-    friction_report,
-    friction_repository,
-    friction_resolve,
-    friction_write,
-    pull_request_landing,
-    router,
-    scratchpads,
-    session_guard,
-)
-from project_kit import refs as refs_mod
-from project_kit.agents import STORYBOARD_FILE, stamp_new_agent
-from project_kit.decisions import stamp_decision
+# What every start runs in: the root group, how output renders, and where the
+# project is. The modules that run the commands load when a command uses them.
+from project_kit import __version__, cli_render, router
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
     InitTargetReason,
@@ -55,59 +37,228 @@ from project_kit.install import (
     source_checkout_root,
     sync_remedy,
 )
-from project_kit.merge import run_merge
-from project_kit.release import (
-    ReleasePlan,
-    apply_release,
-    check_changesets,
-    check_raised_ranges,
-    check_shareable,
-    compute_release,
-    lint_release_format,
-    merge_release_pr,
-    migration_dir_mismatches,
-    publish_release_notes,
-    release_summary,
-)
-from project_kit.scaffolds import (
-    AreaVariant,
-    MigrationScope,
-    MigrationTier,
-    register_kit_shipped_component,
-    stamp_adapter,
-    stamp_area,
-    stamp_capability,
-    stamp_migration,
-)
-from project_kit.scratchpads import (
-    stamp_new_scratchpad,
-    stamp_reported,
-    transition_to_done,
-    transition_to_dropped,
-)
-from project_kit.status import report_status
-from project_kit.storyboards import ArtifactKind, stamp_new_storyboard
-from project_kit.sync import run_sync
-from project_kit.upgrade import (
-    freeze_at_content,
-    reconcile_pin,
-    run_tool_update,
-    run_upgrade,
-)
-from project_kit.versioning import (
-    PreKind,
-    Segment,
-    bump_pre,
-    bump_version,
-    promote_version,
-    tag_version,
-    unbump_version,
-    untag_version,
-)
+
+
+class _OnFirstUse:
+    """Stands in for a module that runs commands, or for one function of it, and
+    imports that module the first time it is used.
+
+    Importing this module declares every command, and every start imports it, so
+    a module imported here would load on every start, whatever command runs
+    (#2310). A stand-in loads its module only for a command that uses it. Type
+    checkers read the imports the stand-ins take the place of.
+    """
+
+    __slots__ = ("_module", "_name")
+
+    def __init__(self, module: str, name: str = "") -> None:
+        self._module = module
+        self._name = name
+
+    def _target(self) -> Any:
+        module = importlib.import_module(self._module)
+        return getattr(module, self._name) if self._name else module
+
+    def __getattr__(self, attribute: str) -> Any:
+        return getattr(self._target(), attribute)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        return self._target()(*args, **kwargs)
+
 
 if TYPE_CHECKING:
+    from ruamel.yaml.comments import CommentedMap
+
+    from project_kit import (
+        acting_account,
+        agent_runs,
+        default_branch,
+        friction_check,
+        friction_move,
+        friction_prune,
+        friction_report,
+        friction_repository,
+        friction_since,
+        friction_write,
+        pull_request_landing,
+        release_candidate,
+        scratchpads,
+        session_guard,
+        workspace_remove,
+    )
+    from project_kit import refs as refs_mod
+    from project_kit import write_categories as write_categories_mod
+    from project_kit.agents import stamp_new_agent
+    from project_kit.capabilities import CapabilitySource, CollisionFinding, MandatoryUpstream
+    from project_kit.changesets import Changeset
+    from project_kit.decisions import stamp_decision
+    from project_kit.loaded_rules import SetReading
+    from project_kit.manifest import CapabilityPin
+    from project_kit.merge import run_merge
+    from project_kit.migrations import refuse_inside_migration
     from project_kit.process import ProcessEngine
     from project_kit.process_graph import Graph
+    from project_kit.release import (
+        ReleasePlan,
+        apply_release,
+        check_changesets,
+        check_queue,
+        check_raised_ranges,
+        check_shareable,
+        compute_release,
+        lint_release_format,
+        merge_release_pr,
+        migration_dir_mismatches,
+        plan_commit,
+        plan_commit_line,
+        publish_release_notes,
+        refuse_final_release_tag,
+        release_summary,
+    )
+    from project_kit.report import RedactionFinding
+    from project_kit.scaffolds import (
+        AreaVariant,
+        MigrationScope,
+        MigrationTier,
+        register_kit_shipped_component,
+        stamp_adapter,
+        stamp_area,
+        stamp_capability,
+        stamp_migration,
+    )
+    from project_kit.scratchpads import (
+        stamp_new_scratchpad,
+        stamp_reported,
+        transition_to_done,
+        transition_to_dropped,
+    )
+    from project_kit.status import report_status
+    from project_kit.storyboards import ArtifactKind, stamp_new_storyboard
+    from project_kit.stranded_migrations import refuse_stranded_scripts
+    from project_kit.sync import refuse_version_mismatch, run_sync
+    from project_kit.upgrade import (
+        capability_move,
+        freeze_at_content,
+        reconcile_pin,
+        refuse_components_bundled_older,
+        run_tool_update,
+        run_upgrade,
+    )
+    from project_kit.versioning import (
+        PreKind,
+        Segment,
+        bump_pre,
+        bump_version,
+        promote_version,
+        tag_version,
+        unbump_version,
+        untag_version,
+    )
+else:
+    acting_account = _OnFirstUse("project_kit.acting_account")
+    agent_runs = _OnFirstUse("project_kit.agent_runs")
+    default_branch = _OnFirstUse("project_kit.default_branch")
+    friction_check = _OnFirstUse("project_kit.friction_check")
+    friction_move = _OnFirstUse("project_kit.friction_move")
+    friction_prune = _OnFirstUse("project_kit.friction_prune")
+    friction_report = _OnFirstUse("project_kit.friction_report")
+    friction_repository = _OnFirstUse("project_kit.friction_repository")
+    friction_since = _OnFirstUse("project_kit.friction_since")
+    friction_write = _OnFirstUse("project_kit.friction_write")
+    pull_request_landing = _OnFirstUse("project_kit.pull_request_landing")
+    release_candidate = _OnFirstUse("project_kit.release_candidate")
+    scratchpads = _OnFirstUse("project_kit.scratchpads")
+    session_guard = _OnFirstUse("project_kit.session_guard")
+    workspace_remove = _OnFirstUse("project_kit.workspace_remove")
+    refs_mod = _OnFirstUse("project_kit.refs")
+    stamp_new_agent = _OnFirstUse("project_kit.agents", "stamp_new_agent")
+    stamp_decision = _OnFirstUse("project_kit.decisions", "stamp_decision")
+    run_merge = _OnFirstUse("project_kit.merge", "run_merge")
+    refuse_inside_migration = _OnFirstUse("project_kit.migrations", "refuse_inside_migration")
+    apply_release = _OnFirstUse("project_kit.release", "apply_release")
+    check_changesets = _OnFirstUse("project_kit.release", "check_changesets")
+    check_queue = _OnFirstUse("project_kit.release", "check_queue")
+    check_raised_ranges = _OnFirstUse("project_kit.release", "check_raised_ranges")
+    check_shareable = _OnFirstUse("project_kit.release", "check_shareable")
+    compute_release = _OnFirstUse("project_kit.release", "compute_release")
+    lint_release_format = _OnFirstUse("project_kit.release", "lint_release_format")
+    merge_release_pr = _OnFirstUse("project_kit.release", "merge_release_pr")
+    migration_dir_mismatches = _OnFirstUse("project_kit.release", "migration_dir_mismatches")
+    plan_commit = _OnFirstUse("project_kit.release", "plan_commit")
+    plan_commit_line = _OnFirstUse("project_kit.release", "plan_commit_line")
+    publish_release_notes = _OnFirstUse("project_kit.release", "publish_release_notes")
+    refuse_final_release_tag = _OnFirstUse("project_kit.release", "refuse_final_release_tag")
+    release_summary = _OnFirstUse("project_kit.release", "release_summary")
+    register_kit_shipped_component = _OnFirstUse(
+        "project_kit.scaffolds", "register_kit_shipped_component"
+    )
+    stamp_adapter = _OnFirstUse("project_kit.scaffolds", "stamp_adapter")
+    stamp_area = _OnFirstUse("project_kit.scaffolds", "stamp_area")
+    stamp_capability = _OnFirstUse("project_kit.scaffolds", "stamp_capability")
+    stamp_migration = _OnFirstUse("project_kit.scaffolds", "stamp_migration")
+    stamp_new_scratchpad = _OnFirstUse("project_kit.scratchpads", "stamp_new_scratchpad")
+    stamp_reported = _OnFirstUse("project_kit.scratchpads", "stamp_reported")
+    transition_to_done = _OnFirstUse("project_kit.scratchpads", "transition_to_done")
+    transition_to_dropped = _OnFirstUse("project_kit.scratchpads", "transition_to_dropped")
+    report_status = _OnFirstUse("project_kit.status", "report_status")
+    stamp_new_storyboard = _OnFirstUse("project_kit.storyboards", "stamp_new_storyboard")
+    refuse_stranded_scripts = _OnFirstUse(
+        "project_kit.stranded_migrations", "refuse_stranded_scripts"
+    )
+    refuse_version_mismatch = _OnFirstUse("project_kit.sync", "refuse_version_mismatch")
+    run_sync = _OnFirstUse("project_kit.sync", "run_sync")
+    capability_move = _OnFirstUse("project_kit.upgrade", "capability_move")
+    freeze_at_content = _OnFirstUse("project_kit.upgrade", "freeze_at_content")
+    reconcile_pin = _OnFirstUse("project_kit.upgrade", "reconcile_pin")
+    refuse_components_bundled_older = _OnFirstUse(
+        "project_kit.upgrade", "refuse_components_bundled_older"
+    )
+    run_tool_update = _OnFirstUse("project_kit.upgrade", "run_tool_update")
+    run_upgrade = _OnFirstUse("project_kit.upgrade", "run_upgrade")
+    bump_pre = _OnFirstUse("project_kit.versioning", "bump_pre")
+    bump_version = _OnFirstUse("project_kit.versioning", "bump_version")
+    promote_version = _OnFirstUse("project_kit.versioning", "promote_version")
+    tag_version = _OnFirstUse("project_kit.versioning", "tag_version")
+    unbump_version = _OnFirstUse("project_kit.versioning", "unbump_version")
+    untag_version = _OnFirstUse("project_kit.versioning", "untag_version")
+
+
+# The values the declarations below show, or a command maps its end to. Declaring
+# a command evaluates its options, so a value read from the module that runs the
+# command would load that module on every start. Each is written here instead,
+# and `tests/test_cli.py` holds it equal to the value its module runs on.
+
+#: The base and head a diff-scoped command reads from the environment
+#: (`default_branch.CHECK_BASE_ENV` and `CHECK_HEAD_ENV`).
+_CHECK_BASE_ENV = "PKIT_CHECK_BASE"
+_CHECK_HEAD_ENV = "PKIT_CHECK_HEAD"
+
+#: An agent run's longest limit and the effort levels it takes
+#: (`agent_runs.MAX_LIMIT_SECONDS` and `EFFORT_LEVELS`).
+_AGENT_RUN_MAX_LIMIT_SECONDS = 7 * 24 * 60 * 60
+_AGENT_RUN_EFFORT_LEVELS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
+
+#: The outcomes a revalidation and a revisit take
+#: (`friction_write.OUTCOMES` and `REVISIT_OUTCOMES`).
+_REVALIDATION_OUTCOMES: tuple[str, ...] = ("updated", "unchanged")
+_REVISIT_OUTCOMES: tuple[str, ...] = ("unchanged", "deferred")
+
+#: How long a wait for the merge queue lasts when no time is given, and what a
+#: landing does with a PR queued where the queue would not make its commit
+#: (`pull_request_landing.ETA_MARGIN_SECONDS`, `MAX_WAIT_SECONDS`,
+#: `wait_limit(None)`, `SHAPE_REFUSE` and `SHAPE_WARN`).
+_QUEUE_ETA_MARGIN_SECONDS = 120.0
+_QUEUE_MAX_WAIT_SECONDS = 30 * 60.0
+_QUEUE_WAIT_DEFAULT = (
+    f"as long as the queue estimates plus {_QUEUE_ETA_MARGIN_SECONDS / 60:g} min, "
+    f"at most {_QUEUE_MAX_WAIT_SECONDS / 60:g} min"
+)
+_SHAPE_REFUSE = "refuse"
+_SHAPE_WARN = "warn"
+
+#: The flag that confirms a change in another repository than the session's
+#: anchor's (`session_guard.CONFIRM_OPTION`).
+_CONFIRM_OPTION = "--allow-foreign-repo"
 
 
 @click.group(cls=CapabilityDispatchGroup, invoke_without_command=True)
@@ -163,11 +314,26 @@ def agents(ctx: click.Context) -> None:
     whose absence never skips — the agent deploys without it, and such undefined
     categories are surfaced in an `Optional` footer state. Each row also shows the
     agent's effective model and effort: the overlay's `overrides.<agent>` value,
-    else the front matter's, else `inherit`. Deployment itself happens via
-    `pkit sync`; configuration is `.pkit/agents/project/overlay.yaml`.
+    else the front matter's, else `inherit`. An `UNKNOWN OVERRIDES` section warns
+    of each `overrides:` entry the deploy ignores, naming its key: a block for an
+    agent no source ships, or a category the agent's definition does not reference.
+    It names each deployed copy out of date with the overlay, and each overlay path
+    an agent reads that matches no file. Deployment itself happens via `pkit sync`;
+    configuration is `.pkit/agents/project/overlay.yaml`. No subcommand = `status`.
     """
     if ctx.invoked_subcommand is not None:
         return
+    _agents_report()
+
+
+@agents.command("status")
+def agents_status() -> None:
+    """The same report as `pkit agents` with no subcommand."""
+    _agents_report()
+
+
+def _agents_report() -> None:
+    """Print the `pkit agents` read-view for the project."""
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
@@ -194,7 +360,13 @@ def agents_reconcile(write: bool) -> None:
     consent (COR-049 point 5): `--write`, given after the dry run, is that
     consent, and nothing is asked. Each recording says which root its path was
     derived from and where to change it.
+
+    A missing overlay is created from the seed first install writes, under
+    `--write`, and nothing else is written in that run: the next dry run shows
+    each category the seed does not define (ADR-065 point 11).
     """
+    if write:
+        refuse_inside_migration("agents reconcile --write")
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
@@ -247,6 +419,7 @@ def agents_adopt(agent_name: str, yes: bool) -> None:
     Idempotent: re-running on an already-adopted agent reports no changes, asks
     nothing, and re-deploys (the deploy step is itself idempotent).
     """
+    refuse_inside_migration("agents adopt")
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
@@ -313,6 +486,502 @@ def agents_adopt(agent_name: str, yes: bool) -> None:
     click.echo("\n".join(lines))
 
 
+@agents.command("choose")
+@click.argument("agent_name", metavar="AGENT")
+@click.argument("capability", metavar="CAPABILITY")
+def agents_choose(agent_name: str, capability: str) -> None:
+    """Record the project's choice of CAPABILITY's definition as AGENT (COR-017).
+
+    Where two or more installed capabilities ship an agent's name, the one the
+    project chose is the agent, else the first by name. The choice is kept in
+    `.pkit/manifest.yaml` under `agent_choices`, one for each agent's name, and
+    replaces one recorded before; uninstalling the capability drops it.
+
+    Refused, with nothing written, where the choice would decide nothing: a
+    capability that is not installed, one that ships no agent of that name, and
+    one whose definition of it the project skipped. The project's place and
+    core's are not chosen, since COR-013 point 8 orders them already: the
+    project's wins over every capability's, and core's yields to them. The next
+    deploy, at `pkit sync`, deploys the agent the choice names.
+    """
+    refuse_inside_migration("agents choose")
+    from project_kit import agent_definitions
+    from project_kit.manifest import AGENT_CHOICES_KEY, record_agent_choice
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    if capability in ("project", "core"):
+        raise click.ClickException(
+            f"{capability} is no capability, and its place is not chosen: the project's "
+            "definition wins over every capability's, and core's yields to them "
+            "(COR-013 point 8). Name an installed capability that ships the agent."
+        )
+    records = agent_definitions.records(target_root)
+    if records.registry_unreadable is not None:
+        raise click.ClickException(
+            f"cannot record the choice: {records.registry_unreadable}. Nothing was written."
+        )
+    if capability not in records.installed:
+        raise click.ClickException(
+            f"capability {capability!r} is not installed, so a choice of it would decide "
+            "nothing. Nothing was written."
+        )
+    pick = agent_definitions.answer(target_root).picks.get(agent_name)
+    place = f"{agent_definitions.CAPABILITY_PLACE}{capability}"
+    definition = next(
+        (d for d in (pick.definitions if pick is not None else ()) if d.place == place), None
+    )
+    if definition is None:
+        raise click.ClickException(
+            f"capability {capability!r} ships no agent named {agent_name!r}, so a choice of "
+            "it would decide nothing. Nothing was written."
+        )
+    if not definition.counts:
+        raise click.ClickException(
+            f"a choice of capability {capability!r} for agent {agent_name!r} would decide "
+            f"nothing: {definition.why_not}. Nothing was written."
+        )
+    written = record_agent_choice(target_root, agent_name, capability)
+    where = f".pkit/manifest.yaml, `{AGENT_CHOICES_KEY}`"
+    if written:
+        click.echo(f"  recorded     capability {capability}'s {agent_name} is the agent ({where})")
+    else:
+        click.echo(f"  unchanged    capability {capability}'s {agent_name} is already chosen")
+    if pick is not None and any(d.place == "project" for d in pick.definitions):
+        click.echo(
+            f"  note         the project ships its own {agent_name}, which wins while it does "
+            "(COR-013 point 8)"
+        )
+    if written:
+        click.echo("  The next deploy, at `pkit sync`, deploys it.")
+
+
+class _AskedToStop(BaseException):
+    """`SIGTERM` or `SIGHUP` reached `agents run`. Raised so the run stops its
+    runner as an interrupt would, rather than leaving it behind."""
+
+    def __init__(self, signum: int) -> None:
+        super().__init__(signum)
+        self.signum = signum
+
+
+@contextlib.contextmanager
+def _stops_on_signal() -> Generator[None]:
+    """While the block runs, `SIGTERM` and `SIGHUP` raise `_AskedToStop`.
+
+    A caller that ends `agents run` at its own bound, as project-management
+    does, asks it to stop with `SIGTERM`. Python would otherwise exit at once,
+    and the runner, in a session of its own, would run on. Raised here, the
+    signal stops the runner as an interrupt does. The first signal sets both
+    to be ignored, so a second one cannot cut short the stop it began. Off
+    the main thread no handler can be set, and the block runs without one.
+
+    A project pinned to another backbone version runs this command through the
+    router's `uvx`, which a `SIGTERM` to the router does not reach. There the
+    runner still ends the harness at the run's limit."""
+    import signal
+
+    def asked_to_stop(signum: int, _frame: object) -> None:
+        for each in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(each, signal.SIG_IGN)
+        raise _AskedToStop(signum)
+
+    previous: dict[int, Any] = {}
+    try:
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            previous[signum] = signal.signal(signum, asked_to_stop)
+    except ValueError:  # not the main thread
+        pass
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
+@agents.command("run")
+@click.argument("agent_name", metavar="AGENT")
+@click.option(
+    "--folder",
+    type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
+    default=None,
+    help="The folder an unconfined run runs in. The run takes the person's and the project's "
+    "settings there, as a session started in it would. The folder also chooses the runner: "
+    "where it is a project's root, the runner that project registers, run from it; else the "
+    "runner of the project the command runs in.",
+)
+@click.option(
+    "--local-settings",
+    "local_settings",
+    is_flag=True,
+    default=False,
+    help="Unconfined: carry the person's local settings, which their harness keeps for one "
+    "checkout out of git, from the project you run the command in into FOLDER. The runner "
+    "knows which file holds them. It copies the file only where FOLDER holds nothing at that "
+    "path, and refuses the run where a link lies on the way.",
+)
+@click.option(
+    "--commit",
+    default=None,
+    metavar="SHA",
+    help="Confined: the full id of the commit the run's clone is made at.",
+)
+@click.option(
+    "--rules-of",
+    "rules_of",
+    default=None,
+    metavar="CAPABILITY:COMMAND",
+    help="Confined: the command whose run rules hold the run.",
+)
+@click.option(
+    "--files-to",
+    "files_to",
+    type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
+    default=None,
+    help="Confined: the folder the run's files are copied to after the run.",
+)
+@click.option(
+    "--clone-at",
+    "clone_at",
+    default=None,
+    metavar="SHA",
+    help="In a reviewer's clone: the full id of the commit, the default branch's head, the "
+    "clone is made at from the code host. With the other --clone options, for a reviewer "
+    "the review command runs in a seat's clone, the project you run the command in.",
+)
+@click.option(
+    "--clone-remote",
+    "clone_remote",
+    default=None,
+    metavar="NAME",
+    help="In a reviewer's clone: the name of its one remote, the one the default branch "
+    "resolves through.",
+)
+@click.option(
+    "--clone-url",
+    "clone_url",
+    default=None,
+    metavar="URL",
+    help="In a reviewer's clone: the address the code host gives for the pull request's base "
+    "repository, which the clone fetches from and never pushes to.",
+)
+@click.option(
+    "--clone-default",
+    "clone_default",
+    default=None,
+    metavar="BRANCH",
+    help="In a reviewer's clone: the default branch, which the clone fetches.",
+)
+@click.option(
+    "--clone-branch",
+    "clone_branches",
+    multiple=True,
+    metavar="BRANCH",
+    help="In a reviewer's clone: a branch the clone fetches besides, such as the change's "
+    "base. Repeatable.",
+)
+@click.option(
+    "--clone-head-ref",
+    "clone_head_ref",
+    default=None,
+    metavar="REF",
+    help="In a reviewer's clone: the code host's reference for the change's head, such as "
+    "refs/pull/<N>/head.",
+)
+@click.option(
+    "--clone-head",
+    "clone_head",
+    default=None,
+    metavar="SHA",
+    help="In a reviewer's clone: the full id of the commit --clone-head-ref must resolve to, "
+    "the head the review names.",
+)
+@click.option(
+    "--limit",
+    "limit_seconds",
+    type=click.IntRange(1, _AGENT_RUN_MAX_LIMIT_SECONDS),
+    required=True,
+    metavar="SECONDS",
+    help="The run's wall-clock limit. At it the runner ends the harness and the processes "
+    "still descended from it.",
+)
+@click.option(
+    "--effort",
+    type=click.Choice(_AGENT_RUN_EFFORT_LEVELS),
+    default=None,
+    help="The effort level the agent reasons at. Unset: the agent's own, else the harness default.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def agents_run(
+    agent_name: str,
+    folder: Path | None,
+    local_settings: bool,
+    commit: str | None,
+    rules_of: str | None,
+    files_to: Path | None,
+    clone_at: str | None,
+    clone_remote: str | None,
+    clone_url: str | None,
+    clone_default: str | None,
+    clone_branches: tuple[str, ...],
+    clone_head_ref: str | None,
+    clone_head: str | None,
+    limit_seconds: int,
+    effort: str | None,
+    as_json: bool,
+) -> None:
+    """Run AGENT once, which nobody can answer during its run, on the brief read
+    from standard input.
+
+    The one way a command starts an agent (ADR-066 point 1). The backbone
+    starts the runner the project's adapter registers in its `commands:` tree
+    as `run-agent`. With no adapter's runner, or more than one, the run is
+    refused and the refusal names the adapters. Inside an agent run, where
+    `PKIT_AGENT_RUN` is set at all, it is refused before anything is read
+    (ADR-066 point 8). Inside a command the backbone runs, it is refused too.
+    No runner passes a flag that bypasses permissions (ADR-066 point 4).
+
+    \b
+    Two forms:
+    - Unconfined, with --folder: the runner starts the harness in FOLDER, in
+      the mode the settings there, or the harness, choose. With
+      --local-settings, it first carries the person's local settings into
+      FOLDER from the project the command runs in (ADR-066 point 10).
+      In a reviewer's clone, with --clone-at, --clone-remote, --clone-url,
+      --clone-default, --clone-head-ref and --clone-head together, and
+      --clone-branch where a branch is fetched besides: the run works in a
+      clone of its own, made from the code host at the commit and removed
+      after the run. The runner gives it the allow, ask and deny rules of the
+      settings of the project the command runs in, a seat's clone, and
+      carries the person's local settings in from it (ADR-102).
+    - Confined, with --commit, --rules-of and --files-to, together: the run
+      runs in a fresh clone at the commit, held by the run rules of the named
+      command, and its files are copied to the folder after the clone is
+      checked (ADR-066 points 6 and 7). The brief's markers
+      {{pkit:working-copy}}, {{pkit:workspace}}, {{pkit:temp}} and
+      {{pkit:commit}} are replaced with the run's values.
+
+    \b
+    With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,
+    `runner` (the adapter, or null), `ending` (`finished`, `not-started`,
+    `timed-out`, `refused`, `no-answer`), `exit_code` (the harness's, when it
+    finished), `output` (the agent's), `diagnostics`, `reason`,
+    `refused_calls` (the calls the harness refused), `confined`, and for a
+    confined run `commit`, `check` (`verdict`: `clean`, `breach` or
+    `not-run`, and its `changes`), `files` (the folder, once copied) and
+    `excluded` (the commands run outside the sandbox), and `refusal_cause`
+    (`run-folder` where the backbone's folder for the run cannot be made or
+    written, else null). Without it, the agent's output, and on standard
+    error how the run ended, and for a confined run the check and the
+    excluded commands.
+
+    Exit 0 when the harness finished and exited 0; 1 on any other ending; 2 on a
+    usage error. A caller decides on the document's `ending`, never on the exit.
+    Reference: `.pkit/cli/README.md`, "Agent runs".
+    """
+    confined_options = (commit, rules_of, files_to)
+    clone_options = (clone_at, clone_remote, clone_url, clone_default, clone_head_ref, clone_head)
+    in_clone = any(option is not None for option in clone_options) or bool(clone_branches)
+    confined = (
+        folder is None and not in_clone and any(option is not None for option in confined_options)
+    )
+    marked = agent_runs.inside_a_run(agent_name, confined=confined, commit=commit)
+    if marked is not None:
+        sys.exit(_show_agent_run(marked, as_json))
+    review = _reviewer_clone(
+        in_clone, folder, confined_options, local_settings, clone_options, clone_branches
+    )
+    if review is None and folder is not None and confined_options != (None, None, None):
+        raise click.UsageError("--folder and --commit, --rules-of, --files-to exclude each other.")
+    if review is None and folder is None and None in confined_options:
+        raise click.UsageError(
+            "give --folder; or --commit, --rules-of and --files-to, all three together; or "
+            "--clone-at with the other --clone options."
+        )
+    if local_settings and folder is None:
+        raise click.UsageError("--local-settings goes only with --folder.")
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    brief = click.get_binary_stream("stdin").read().decode("utf-8", errors="replace")
+    request = agent_runs.Request(
+        agent=agent_name,
+        brief=brief,
+        folder=None if folder is None else folder.resolve(),
+        limit_seconds=limit_seconds,
+        effort=effort,
+        commit=commit,
+        rules_of=rules_of,
+        files_to=None if files_to is None else files_to.resolve(),
+        local_settings_from=target_root if local_settings else None,
+        review=review,
+    )
+    problem = request.problem(target_root)
+    if problem is not None:
+        raise click.UsageError(problem)
+
+    try:
+        with _stops_on_signal():
+            run = agent_runs.run_agent(target_root, request)
+    except _AskedToStop as stopped:
+        sys.exit(128 + stopped.signum)
+    sys.exit(_show_agent_run(run, as_json))
+
+
+def _reviewer_clone(
+    in_clone: bool,
+    folder: Path | None,
+    confined_options: tuple[str | Path | None, ...],
+    local_settings: bool,
+    clone_options: tuple[str | None, ...],
+    clone_branches: tuple[str, ...],
+) -> agent_runs.ReviewerClone | None:
+    """The reviewer's clone `agents run`'s --clone options name, or None where they
+    name none. Raises a usage error where they come with another form's options, or
+    without one another."""
+    if not in_clone:
+        return None
+    if folder is not None or confined_options != (None, None, None) or local_settings:
+        raise click.UsageError(
+            "the --clone options exclude --folder, --local-settings, and --commit, "
+            "--rules-of, --files-to: a reviewer's clone takes the local settings itself."
+        )
+    clone_at, remote, url, default, head_ref, head = clone_options
+    if (
+        clone_at is None
+        or remote is None
+        or url is None
+        or default is None
+        or head_ref is None
+        or head is None
+    ):
+        raise click.UsageError(
+            "give --clone-at, --clone-remote, --clone-url, --clone-default, --clone-head-ref "
+            "and --clone-head together."
+        )
+    return agent_runs.ReviewerClone(
+        commit=clone_at,
+        remote=remote,
+        url=url,
+        default_branch=default,
+        branches=clone_branches,
+        head_ref=head_ref,
+        head=head,
+    )
+
+
+def _show_agent_run(run: agent_runs.AgentRun, as_json: bool) -> int:
+    """Show how `run` ended (`agents run`), and return the command's exit status."""
+    if as_json:
+        click.echo(agent_runs.render_json(run), nl=False)
+    else:
+        if run.output:
+            click.echo(run.output, nl=not run.output.endswith("\n"))
+        click.echo(f"agent {run.agent}: {run.described}", err=True)
+        if run.check is not None:
+            click.echo(f"check: {run.check.verdict}", err=True)
+            for change in run.check.changes:
+                click.echo(f"  {change}", err=True)
+        for command in run.excluded:
+            click.echo(f"excluded from the sandbox: {shlex.join(command)}", err=True)
+    return 0 if run.succeeded else 1
+
+
+@agents.command("rules")
+@click.argument("rules_of", metavar="CAPABILITY:COMMAND")
+@click.option(
+    "--agent",
+    "agent_name",
+    default="",
+    metavar="AGENT",
+    help="Bring along the session model's denies for AGENT too, as a run of it does.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def agents_rules(rules_of: str, agent_name: str, as_json: bool) -> None:
+    """Show what a confined run of CAPABILITY:COMMAND is allowed and denied (ADR-066 point 5).
+
+    Reads the rules CAPABILITY declares for the runs COMMAND starts, in its
+    `permissions/runs.yaml`, fills in the backbone's reading commands and the
+    queries other components declare, and projects them through the shared
+    decision core, as the run command does for a run, with the session model's
+    denies for every agent (and for AGENT, with --agent) brought along. Each
+    folder of the run is named by the marker a brief names it with,
+    `{{pkit:working-copy}}` or `{{pkit:workspace}}`. Read-only.
+
+    \b
+    With --json: `schema_version` (1), `rules_of`, `refused` (why no run
+    starts under these rules, or null), `allow` and `deny` (each rule as
+    `{"tool"}`, `{"tool", "folder"}` or `{"command": [...]}`), `held` (each
+    deny with how it is held: the allow list, a native deny, or both),
+    `forms` (the forms a brief names) and `excluded_candidates` (the allowed
+    commands whose work starts `uv`, which macOS runs outside the sandbox).
+
+    Exit 0 when the rules project; 1 when a run under them would be refused.
+    Reference: `.pkit/cli/README.md`, "Agent runs".
+    """
+    import json
+
+    from project_kit import run_rules
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    projected = run_rules.view(target_root, rules_of, agent_name)
+    if isinstance(projected, str):
+        if as_json:
+            refusal: dict[str, Any] = {
+                "schema_version": 1,
+                "rules_of": rules_of,
+                "refused": projected,
+                "allow": [],
+                "deny": [],
+                "held": [],
+                "forms": [],
+                "excluded_candidates": [],
+            }
+            click.echo(json.dumps(refusal, indent=2, sort_keys=True))
+        else:
+            click.echo(f"no run starts under the rules of {rules_of}: {projected}", err=True)
+        sys.exit(1)
+    if as_json:
+        document: dict[str, Any] = {
+            "schema_version": 1,
+            "rules_of": rules_of,
+            "refused": None,
+            "allow": list(projected.allow),
+            "deny": list(projected.deny),
+            "held": list(projected.held),
+            "forms": list(projected.forms),
+            "excluded_candidates": [list(c) for c in projected.excluded_candidates],
+        }
+        click.echo(json.dumps(document, indent=2, sort_keys=True))
+    else:
+        click.echo(cli_render.style("title", f"The rules of a run of {rules_of}"))
+        click.echo("\nAllowed, and nothing else:")
+        for form in projected.forms:
+            click.echo(f"  {form}")
+        click.echo("\nDenied as native rules:")
+        for rule in projected.deny:
+            shown = (
+                " ".join(rule["command"])
+                if "command" in rule
+                else f"{rule['tool']}" + (f" in {rule['folder']}" if "folder" in rule else "")
+            )
+            click.echo(f"  {shown}")
+        click.echo("\nHow each deny is held:")
+        for held in projected.held:
+            click.echo(f"  {held['privilege']}: {held['how']}")
+        if projected.excluded_candidates:
+            click.echo("\nRun outside the sandbox on macOS, where uv still needs it:")
+            for words in projected.excluded_candidates:
+                click.echo(f"  {' '.join(words)}")
+
+
 def _target_kit() -> Path:
     """The `.pkit/` of the project the `version` / `release` commands operate on.
 
@@ -365,8 +1034,13 @@ def config_set(key: str, value: str, yes: bool) -> None:
     before anything is written — an invalid value is refused. Writing needs
     consent (COR-048 point 5): an interactive confirmation, or `--yes`; a
     non-interactive run without `--yes` refuses and names the command to run.
+    Setting `docs.internal` also adds the old root's `rule-sets/` to
+    `friction.places` where a rule-set file there would go unfound under the
+    new root, in the same write and under the same consent (COR-051 point 6).
+    It then names each recorded documentation location the old root held and
+    the new one does not; each stays where it is (COR-049 point 6).
     """
-    from project_kit import backbone_schemas, project_config
+    from project_kit import backbone_schemas, docs_roots, project_config
 
     target_root = find_target_root()
     if target_root is None:
@@ -384,11 +1058,18 @@ def config_set(key: str, value: str, yes: bool) -> None:
     def mutate(data: CommentedMap) -> None:
         project_config.set_value(data, resolved, typed)
 
-    if not project_config.preview_config(target_root, mutate).changes:
+    rerun = f"pkit config set {shlex.quote(key)} {shlex.quote(value)} --yes"
+    try:
+        unchanged = not project_config.preview_config(target_root, mutate).changes
+    except project_config.RuleSetPlaceUnwritable as exc:
+        raise exc.naming(rerun) from None
+    if unchanged:
         click.echo(f"{resolved.dotted} is already {typed}; nothing to write.")
         return
-    rerun = f"pkit config set {shlex.quote(key)} {shlex.quote(value)} --yes"
-    project_config.write_config(
+    old_internal = docs_roots.resolve_roots(target_root).internal
+    # A change of the internal root also declares the old rule-set folder as a
+    # place, in the same write and under the same consent (COR-051 point 6).
+    change = project_config.apply_config(
         target_root,
         mutate,
         consent=project_config.Consent(yes=yes, rerun=rerun),
@@ -397,6 +1078,12 @@ def config_set(key: str, value: str, yes: bool) -> None:
     click.echo(
         f"set {resolved.dotted} = {typed}  ({project_config.PROJECT_CONFIG_RELPATH.as_posix()})"
     )
+    if change.kept_rule_sets is not None:
+        click.echo(change.kept_rule_sets.notice())
+    # What the old internal root held stays there, named so no location is left
+    # behind in silence (COR-049 point 6).
+    for left in docs_roots.left_behind(target_root, old_internal):
+        click.echo(left.notice())
     # The `.pkit/.gitignore` render reads the configuration (the process
     # journal's ignore line, COR-033 point 7): follow the new value now rather
     # than at the next sync, naming each component entry the render now leaves out.
@@ -498,7 +1185,7 @@ def repository() -> None:
     "base_ref",
     metavar="REF",
     default=None,
-    help=f"The base to read: REF, instead of ${default_branch.CHECK_BASE_ENV}, else the "
+    help=f"The base to read: REF, instead of ${_CHECK_BASE_ENV}, else the "
     "default branch. A branch name resolves as the default branch does.",
 )
 @click.option(
@@ -541,16 +1228,285 @@ def _warn_settled(settled: default_branch.Settled) -> None:
         click.echo(f"warning: {warning}", err=True)
 
 
-def _settled_base(target_root: Path, base_ref: str | None) -> default_branch.Base:
+def _settled_base(
+    target_root: Path, base_ref: str | None, *, head_rev: str = "HEAD"
+) -> default_branch.Base:
     """The base a diff-scoped command compares with — `base_ref`, else
-    `$PKIT_CHECK_BASE`, else the default branch (COR-054 point 3) — with where HEAD
-    left it; the problem, with its fix, refuses the run (point 4)."""
-    settled = default_branch.settled(target_root, base_ref)
+    `$PKIT_CHECK_BASE`, else the default branch (COR-054 point 3) — with where HEAD,
+    or the commit `head_rev` a reader names, left it; the problem, with its fix,
+    refuses the run (point 4)."""
+    settled = default_branch.settled(target_root, base_ref, head_rev=head_rev)
     found = settled.base
     if found.problem is not None or found.fork is None:
         raise click.ClickException(found.problem or f"the base {found.ref!r} cannot be compared.")
     _warn_settled(settled)
     return found
+
+
+@main.group("workspace")
+def workspace() -> None:
+    """The agent workspace, `.agent-workspace/` at each checkout's root, where
+    agents keep their intermediate files (core rule 16).
+
+    `pkit init` and `pkit sync` create it; `remove` takes files out of it.
+    Reference: `.pkit/cli/README.md`, "Workspace commands".
+    """
+
+
+@workspace.command("remove")
+@click.argument("paths", nargs=-1, required=True, metavar="PATH...")
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    default=False,
+    help="Test every path and say what would be removed; remove nothing.",
+)
+def workspace_remove_command(paths: tuple[str, ...], dry_run: bool) -> None:
+    """Remove each PATH from the agent workspace, a folder with everything in it.
+
+    Each PATH is read as the shell expanded it, against the directory the
+    command runs in. Every path is tested before any is removed, and one
+    refused path refuses the call: nothing is removed, and each refused path
+    is named with why. Refused: a path outside the checkout's own
+    `.agent-workspace/`, the folder itself, a last part of `.` or `..`, a path
+    at or under a child of the folder named after a registered capability,
+    and a path in or holding a nested repository or worktree. A symlink given
+    is removed as a link, and a link inside a removed folder is never
+    followed. A path inside the folder that names nothing is reported and
+    refuses nothing. The root is the checkout the command runs in, and the
+    cross-repository guard runs first; it takes no confirmation with the call.
+    Exit 0 when every path is gone; 1 when the call is refused or a removal
+    stopped partway; 2 on a usage error.
+    """
+    problem = workspace_remove.unsafe_platform()
+    if problem is not None:
+        raise click.ClickException(problem)
+    cwd = Path(os.getcwd())
+    target_root = find_target_root(cwd)
+    if target_root is None:
+        raise click.ClickException("not in a project tree; nothing was removed.")
+    if not cwd.resolve().is_relative_to(target_root):
+        raise click.ClickException(
+            f"the project root git names, {target_root}, does not hold the directory the "
+            "command runs in; nothing was removed."
+        )
+    passage = session_guard.clear(target_root, confirmed=False, dry_run=dry_run)
+    if isinstance(passage, session_guard.Refusal):
+        raise click.ClickException(workspace_remove.guard_refusal(passage))
+    plan = workspace_remove.plan(paths, cwd=cwd, root=target_root)
+    if plan.refused:
+        for line in workspace_remove.refusal_lines(plan):
+            click.echo(line, err=True)
+        raise SystemExit(1)
+    if dry_run:
+        for line in workspace_remove.plan_lines(plan):
+            click.echo(line)
+        return
+    outcome = workspace_remove.remove(plan, passage)
+    said, stopped = workspace_remove.outcome_lines(plan, outcome)
+    for line in said:
+        click.echo(line)
+    for line in stopped:
+        click.echo(line, err=True)
+    if outcome.stopped:
+        raise SystemExit(1)
+
+
+@main.group("harness")
+def harness() -> None:
+    """The harness that hosts the methodology (COR-047): what the methodology requires
+    of it, and how far the project's adapter says its harness meets that.
+
+    Reference: `.pkit/adapters/README.md`, "Harness requirements".
+    """
+
+
+#: `pkit harness report`'s exit when the requirements or a declaration cannot be
+#: read: apart from 1, a report with something unmet, and 2, click's usage error.
+HARNESS_UNREADABLE_EXIT = 3
+
+
+@harness.command("report")
+@click.option(
+    "--adapter",
+    "adapters",
+    metavar="NAME",
+    multiple=True,
+    help="Report for this adapter, instead of each one the manifest registers. Repeatable.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+@click.pass_context
+def harness_report_command(ctx: click.Context, adapters: tuple[str, ...], as_json: bool) -> None:
+    """Report the harness requirements the project's harness leaves unmet (COR-047).
+
+    For each adapter the backbone manifest registers, every requirement the core
+    declares (`.pkit/schemas/harness-requirements.yaml`) resolves to one of
+    `satisfied`, `unsatisfied` or `indeterminate`, with the grade the adapter's
+    support declaration (`.pkit/adapters/<name>/harness-support.yaml`) gives and
+    whether the pass derived it (`computed`). It reads files only: it never starts
+    the harness, needs no network and writes nothing. So it confirms no answer:
+    no answer, an answer for no version or for versions it cannot check, and a
+    `supported` or `at-cost` answer are `indeterminate`, never `satisfied`; a
+    `not-achievable` answer is `unsatisfied`. Exit 0 when nothing is unmet, 1
+    when anything is, 3 when the requirements or a declaration cannot be read or
+    fail their schema.
+    """
+    from project_kit import harness_support
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    for name in adapters:
+        if not harness_support.is_adapter(target_root, name):
+            raise click.BadParameter(
+                f"no adapter {name!r} in .pkit/adapters/.", param_hint="--adapter"
+            )
+    try:
+        known = harness_support.requirements(target_root)
+        reports = harness_support.report(target_root, list(adapters) if adapters else None)
+    except harness_support.SupportError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        ctx.exit(HARNESS_UNREADABLE_EXIT)
+    if as_json:
+        click.echo(harness_support.render_json(reports, known), nl=False)
+    else:
+        click.echo(harness_support.render_human(reports, known), nl=False)
+    ctx.exit(1 if harness_support.unmet_count(reports, known) else 0)
+
+
+@harness.command("session")
+@click.option(
+    "--reply",
+    "replies",
+    metavar="ADDRESS",
+    multiple=True,
+    help="A message's reply address to give in the form of a session's address. Repeatable.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def harness_session_command(replies: tuple[str, ...], as_json: bool) -> None:
+    """The harness session whose shell runs this command, as the adapter declares it.
+
+    Reads the one registered adapter's `session.yaml` as data (ADR-100 point 9),
+    and gives the session's process by the name the backbone gives it, only once a
+    null signal finds it in this command's process space, and its messaging
+    address only where it names that process (ADR-103 point 5). Each `--reply`
+    is brought into the address's form. Read-only; exit 0 whenever it read, the
+    document saying what it found.
+    """
+    import json
+    import os
+
+    from project_kit import harness_session, recorded_processes
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    session = harness_session.read(
+        target_root, os.environ, recorded_processes.this_system(), replies=replies
+    )
+    if as_json:
+        click.echo(json.dumps(session.document(), sort_keys=True))
+        return
+    if not session.found:
+        click.echo(f"No harness session found: {session.why}.")
+    else:
+        click.echo(f"A session of the adapter {session.adapter} runs this command.")
+        click.echo(f"  process: {session.process or f'not named ({session.process_why})'}")
+        click.echo(f"  messaging address: {session.address or f'none ({session.address_why})'}")
+    for reply in session.replies:
+        click.echo(f"  reply {reply.given!r}: {reply.address or f'no address ({reply.why})'}")
+
+
+@main.group("recorded-process")
+def recorded_process() -> None:
+    """Whether a process a part of the methodology recorded still runs, read in one
+    place (ADR-103).
+
+    Each command reads a JSON request on standard input. `read` answers whether
+    each named process is running, ended, or whether pkit cannot tell, and
+    `compare` whether two names name one process. A name is the one `pkit harness
+    session` gives, stored and passed whole. Reference: `.pkit/cli/README.md`,
+    "Recorded-process commands".
+    """
+
+
+def _process_request(run: Callable[[object], dict[str, Any]]) -> dict[str, Any]:
+    """Read a JSON request on standard input and answer it with `run`. A request
+    it refuses prints no document and exits 1, saying why."""
+    import json
+
+    from project_kit import recorded_processes
+
+    text = click.get_text_stream("stdin").read()
+    try:
+        request: object = json.loads(text)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise click.ClickException(f"the request on standard input is no JSON: {exc}") from exc
+    try:
+        return run(request)
+    except recorded_processes.FormError as exc:
+        raise click.ClickException(f"refused: {exc}") from exc
+
+
+@recorded_process.command("read")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_read(as_json: bool) -> None:
+    """Answer whether each process a JSON request names runs.
+
+    Reads `{"names": [<name>, ...]}` on standard input, and answers each
+    `running`, `ended` or `cannot-tell`, with the reading that told and why.
+    `ended` only where this command could have seen the process, or the
+    machine has restarted since (ADR-103 point 3). Exit 1, with no document, on
+    a request it refuses.
+    """
+    import json
+    import os
+
+    from project_kit import harness_session, recorded_processes
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    system = recorded_processes.this_system()
+    reader = harness_session.reader(
+        target_root, harness_session.declaration(target_root), os.environ, system
+    )
+    document = _process_request(lambda r: recorded_processes.read_document(r, reader, system))
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for answer in document["answers"]:
+        click.echo(f"{answer['state']}: {answer['name']} ({answer['why']})")
+
+
+@recorded_process.command("compare")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_compare(as_json: bool) -> None:
+    """Answer whether two names name one process.
+
+    Reads `{"pairs": [[<name>, <name>], ...]}` on standard input, and answers each
+    pair `one`, `two` or `cannot-tell`. Reads no process. Exit 1, with no
+    document, on a request it refuses.
+    """
+    import json
+
+    from project_kit import recorded_processes
+
+    document = _process_request(recorded_processes.compare_document)
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for pair in document["pairs"]:
+        left, right = pair["names"]
+        click.echo(f"{pair['answer']}: {left} and {right} ({pair['why']})")
 
 
 @main.group("pull-request")
@@ -581,7 +1537,7 @@ def _pull_request_json_option(command: Callable[..., None]) -> Callable[..., Non
 
 def _allow_foreign_repo_option(command: Callable[..., None]) -> Callable[..., None]:
     return click.option(
-        session_guard.CONFIRM_OPTION,
+        _CONFIRM_OPTION,
         "allow_foreign_repo",
         is_flag=True,
         default=False,
@@ -860,8 +1816,8 @@ def pull_request_delete_branch(
     type=click.FloatRange(min=0),
     default=None,
     help="How long to wait; 0 reads once. Default: as long as the queue estimates, "
-    f"plus {pull_request_landing.ETA_MARGIN_SECONDS / 60:g} min, at most "
-    f"{pull_request_landing.MAX_WAIT_SECONDS / 60:g} min.",
+    f"plus {_QUEUE_ETA_MARGIN_SECONDS / 60:g} min, at most "
+    f"{_QUEUE_MAX_WAIT_SECONDS / 60:g} min.",
 )
 @_pull_request_json_option
 def pull_request_wait(number: int, head_oid: str, seconds: float | None, as_json: bool) -> None:
@@ -904,16 +1860,18 @@ def pull_request_wait(number: int, head_oid: str, seconds: float | None, as_json
 
 
 #: `pull-request land`'s exit by how the landing ended: for a person at a
-#: terminal only — no caller decides on it; callers read the end document.
+#: terminal only — no caller decides on it; callers read the end document. Its
+#: keys are the landing's ends (`pull_request_landing.END_*`), written out as the
+#: values at the top of this module are.
 _LAND_EXITS: Mapping[str, int] = {
-    pull_request_landing.END_MERGED: 0,
-    pull_request_landing.END_MERGED_ELSEWHERE: 0,
-    pull_request_landing.END_PLANNED: 0,
-    pull_request_landing.END_QUEUED: 4,
-    pull_request_landing.END_UNCONFIRMED: 4,
-    pull_request_landing.END_HEAD_MOVED: 3,
-    pull_request_landing.END_DROPPED: 3,
-    pull_request_landing.END_NOT_MERGED: 3,
+    "merged": 0,
+    "merged-at-another-head": 0,
+    "planned": 0,
+    "queued": 4,
+    "unconfirmed": 4,
+    "head-moved": 3,
+    "dropped": 3,
+    "not-merged": 3,
 }
 
 
@@ -932,8 +1890,7 @@ _LAND_EXITS: Mapping[str, int] = {
     "--seconds",
     type=click.FloatRange(min=0),
     default=None,
-    help="How long to wait for the queue's merge; 0 reads once. Default: "
-    f"{pull_request_landing.wait_limit(None)}.",
+    help=f"How long to wait for the queue's merge; 0 reads once. Default: {_QUEUE_WAIT_DEFAULT}.",
 )
 @click.option(
     "--allow-dropped-head",
@@ -956,8 +1913,8 @@ _LAND_EXITS: Mapping[str, int] = {
 )
 @click.option(
     "--queued-bad-shape",
-    type=click.Choice([pull_request_landing.SHAPE_REFUSE, pull_request_landing.SHAPE_WARN]),
-    default=pull_request_landing.SHAPE_REFUSE,
+    type=click.Choice([_SHAPE_REFUSE, _SHAPE_WARN]),
+    default=_SHAPE_REFUSE,
     show_default=True,
     help="A PR already in a queue that would not make its squash commit: refuse, leaving it "
     "queued, or wait for it with a warning.",
@@ -968,6 +1925,13 @@ _LAND_EXITS: Mapping[str, int] = {
     default=False,
     help="Send no merge and no enqueue: a PR queued at SHA is waited for, one queued at another "
     "head is still taken out, and one a merge or an enqueue would land is refused.",
+)
+@click.option(
+    "--first-in-queue",
+    is_flag=True,
+    default=False,
+    help="Enqueue only first in the queue: an enqueue behind another pull request is refused, "
+    "so none queued before the request lands ahead of this one.",
 )
 @_allow_foreign_repo_option
 @click.option(
@@ -987,6 +1951,7 @@ def pull_request_land(
     direct_only: bool,
     queued_bad_shape: str,
     no_request: bool,
+    first_in_queue: bool,
     allow_foreign_repo: bool,
     dry_run: bool,
     as_json: bool,
@@ -995,7 +1960,8 @@ def pull_request_land(
 
     The cross-repository guard runs once, at the entry. Then one reading;
     the options applied to it; the direct squash merge, with SUBJECT, or the
-    enqueue, each pinned to SHA; the wait for the merge; and, where a reading
+    enqueue, each pinned to SHA, the direct merge carrying the PR's body as
+    the reading just before it read it; the wait for the merge; and, where a reading
     finds another head, the PR taken out of the queue. Never deletes a
     branch. Writes each event while the output takes them — a reading,
     `requesting` before each request is sent, `requested` once it is
@@ -1023,6 +1989,7 @@ def pull_request_land(
         direct_only=direct_only,
         queued_bad_shape=queued_bad_shape,
         no_request=no_request,
+        first_in_queue=first_in_queue,
     )
 
     closed = False
@@ -1207,6 +2174,122 @@ def _echo_graph(
         )
 
 
+# --- the acting account (per ADR-094) ----------------------------------
+
+
+@main.group("account")
+def account() -> None:
+    """The account on the hosting service the credential acts as, and the one
+    spelling accounts are compared in (ADR-094).
+
+    `read` asks GitHub, through `gh`, which account the credential acts as.
+    `spell` and `compare` read a JSON request on standard input and ask GitHub
+    nothing. `--json` writes each document as one line of JSON, which is how a
+    capability's script calls them; without it, each prints lines for people.
+    Reference: `.pkit/cli/README.md`, "Account commands".
+    """
+
+
+def _account_json_option(command: Callable[..., None]) -> Callable[..., None]:
+    return click.option(
+        "--json",
+        "as_json",
+        is_flag=True,
+        default=False,
+        help="Write the document as one line of JSON.",
+    )(command)
+
+
+@account.command("read")
+@_account_json_option
+def account_read(as_json: bool) -> None:
+    """Which account the credential acts as, as GitHub answers it.
+
+    Names an account only from GitHub's answer, a user's by its login and a
+    bot's with its `[bot]` suffix; otherwise says why it names none. Read-only.
+    Exit 0 whenever it read; the document says what it found.
+    """
+    import json
+
+    reading = acting_account.read()
+    if as_json:
+        click.echo(json.dumps(reading.document(), sort_keys=True))
+    elif reading.named:
+        click.echo(f"The credential acts as {acting_account.kind_phrase(reading)}.")
+    elif reading.unnamed:
+        click.echo(
+            "The credential names no user's account, and pkit cannot name the account it "
+            f"acts as: {reading.because()}."
+        )
+    else:
+        click.echo(f"pkit cannot tell which account is acting: {reading.because()}.")
+
+
+def _account_request(run: Callable[[object], dict[str, Any]]) -> dict[str, Any]:
+    """Read a JSON request on standard input and answer it with `run`. A request
+    it refuses prints no document and exits 1, saying why."""
+    import json
+
+    text = click.get_text_stream("stdin").read()
+    try:
+        request: object = json.loads(text)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise click.ClickException(f"the request on standard input is no JSON: {exc}") from exc
+    try:
+        return run(request)
+    except acting_account.FormError as exc:
+        raise click.ClickException(f"refused: {exc}") from exc
+
+
+def _spelled_line(account: Mapping[str, Any]) -> str:
+    """One account of a spell or compare document, for people."""
+    if account["account"] is None:
+        return f"{account['login']!r}: no spelling ({account['reason']})"
+    return f"{account['login']!r}: {account['account']} ({account['kind']})"
+
+
+@account.command("spell")
+@_account_json_option
+def account_spell(as_json: bool) -> None:
+    """Put each account a JSON request names into the one spelling.
+
+    Reads `{"accounts": [<account>, ...]}` on standard input, each account an
+    object with its `form` and `login`. Asks GitHub nothing. Exit 1, with no
+    document, on a request it refuses, a form it does not know among it.
+    """
+    import json
+
+    document = _account_request(acting_account.spell_document)
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for spelled in document["accounts"]:
+        click.echo(_spelled_line(spelled))
+
+
+@account.command("compare")
+@_account_json_option
+def account_compare(as_json: bool) -> None:
+    """Answer whether accounts are one, two, or cannot be told apart.
+
+    Reads `{"pairs": [[<account>, <account>], ...], "folds": [{"account":
+    <account>, "among": [<account>, ...]}, ...]}` on standard input. Asks
+    GitHub nothing. Exit 1, with no document, on a request it refuses.
+    """
+    import json
+
+    document = _account_request(acting_account.compare_document)
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for pair in document["pairs"]:
+        left, right = pair["accounts"]
+        click.echo(f"{pair['answer']}: {left['login']!r} and {right['login']!r}")
+    for question in document["folds"]:
+        among = ", ".join(repr(entry["account"]["login"]) for entry in question["among"])
+        click.echo(f"{question['answer']}: {question['account']['login']!r} among {among}")
+
+
 @main.group("connections")
 def connections_group() -> None:
     """Connection points (COR-053): the one wiring graph, the provider selection, and
@@ -1382,14 +2465,88 @@ def connections_resolve(address: str, as_json: bool) -> None:
         raise SystemExit(1)
 
 
+@connections_group.command("run")
+@click.argument("address", metavar="ADDRESS")
+@click.argument("entry_id", metavar="ENTRY")
+@click.option(
+    "--bound",
+    "passed_bound",
+    type=float,
+    default=None,
+    metavar="SECONDS",
+    help="The bound the project sets through the consumer, in seconds. The longer of it and "
+    "the entry's own applies.",
+)
+def connections_run(address: str, entry_id: str, passed_bound: float | None) -> None:
+    """Run the command entry ENTRY of the data point ADDRESS names, and print how it
+    ended (COR-052 point 8).
+
+    The backbone's means by which a slot's consumer runs the command an entry
+    names: one a capability registers, or a file of the project's own. Asked
+    by the point and the entry, never by a command, it resolves the point,
+    refuses an entry validation reports, and runs the command offline-marked,
+    with `--json` alone, no base override, the consumer's input — one JSON
+    document, read from standard input — on its standard input, and the longer
+    of the entry's bound and `--bound`, its whole process group stopped on
+    overrun. While it runs, a line naming the run, then what the command
+    writes on standard error, appear on standard error. Prints one JSON
+    envelope: how the run ended, and what the command printed, as text, only
+    where it answered; the consumer validates it. Exit 0 when the run
+    answered; 1 otherwise; 2 on a usage error, with no envelope.
+    """
+    import json
+
+    from project_kit import backbone_schemas, slot_commands
+
+    if backbone_schemas.filler_subpath(address) is None:
+        raise click.BadParameter(
+            f"{address!r} is not a point address: `<publisher>::<role>:<point>`, each part "
+            "a lowercase word.",
+            param_hint="ADDRESS",
+        )
+    if passed_bound is not None:
+        problem = slot_commands.bound_problem(passed_bound)
+        if problem is not None:
+            raise click.BadParameter(problem, param_hint="--bound")
+    if sys.stdin.isatty():
+        raise click.UsageError(
+            "the input is read from standard input: pipe one JSON document in, such as "
+            "`echo '{}' | pkit connections run ...`."
+        )
+    data = sys.stdin.buffer.read()
+    problem = slot_commands.input_problem(data)
+    if problem is not None:
+        raise click.UsageError(problem)
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+
+    def say(line: str) -> None:
+        click.echo(line, err=True)
+
+    try:
+        with _stops_on_signal():
+            run = slot_commands.run_entry(
+                target_root, address, entry_id, data, passed_bound=passed_bound, say=say
+            )
+    except _AskedToStop as stopped:
+        sys.exit(128 + stopped.signum)
+    click.echo(
+        json.dumps(slot_commands.envelope(run), indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    sys.exit(run.exit_code_of_means)
+
+
 @main.group("friction")
 def friction() -> None:
     """Anchors and friction (COR-050): the reading commands — the checks, the
     debt listing, one artefact's explanation, the places and artefacts
-    discovery finds — which never write, the writers — revalidate, defer,
-    record-status — which write one block, only with consent, and resolve,
-    which resolves a merge's conflicting revalidations as text and writes no
-    answer.
+    discovery finds, whether what changed since a commit lies inside answer
+    files the change adds, the plan of the move of the
+    answers into answer files — which never write, the writers — revalidate,
+    defer, revisit, record-status — which write one answer or status, only with
+    consent, and prune, which removes, only with consent, the answer files in
+    which no answer is live and writes no answer.
 
     Reference: `.pkit/cli/README.md`, "Friction checks"; the block itself is
     in `.pkit/schemas/README.md`, "The friction block".
@@ -1442,7 +2599,7 @@ def _friction_write(
 @click.argument("artefact", metavar="ARTEFACT")
 @click.option(
     "--outcome",
-    type=click.Choice(friction_write.OUTCOMES),
+    type=click.Choice(_REVALIDATION_OUTCOMES),
     required=True,
     help="`updated`: the content changed with this revalidation; `unchanged`: it did not "
     "need to (then --because is required).",
@@ -1474,10 +2631,12 @@ def friction_revalidate_command(
     """Write ARTEFACT's revalidation (COR-050 point 3): a fresh `at`, the outcome, and
     for `unchanged` a new `unchanged-because`.
 
-    Rewrites the `revalidated` block and nothing else in the file. Re-states
-    the deferrals kept — each named with --keep or confirmed at the prompt —
-    and removes the rest (point 4). ARTEFACT is a location (`path`, or
-    `path#id` for a collection entry) or an id.
+    It writes into an answer file of this change's own, which names every other
+    answer file on ARTEFACT in `read` (COR-062 points 1 and 4). An ARTEFACT whose
+    block still holds answers is refused, naming the move. Re-states the deferrals
+    kept — each named with --keep or confirmed at the prompt — and drops the
+    rest (point 4). ARTEFACT is a location (`path`, or `path#id` for a
+    collection entry) or an id.
     """
     rerun = ["pkit", "friction", "revalidate", artefact, "--outcome", outcome]
     if because is not None:
@@ -1516,13 +2675,74 @@ def friction_defer_command(
     or reword the reason of the entry already there.
 
     Writes the `deferred` list and nothing else — never `at`: a deferral is
-    not a revalidation. The entry covers the anchor's changes up to the
-    commit that introduces it; rewording its reason does not move that.
+    not a revalidation. The list is in an answer file of this change's own, and an
+    ARTEFACT whose block still holds answers is refused (COR-062 point 1). The entry covers the
+    anchor's changes up to the commit that introduces it; rewording its reason
+    does not move that.
     """
     rerun = ["pkit", "friction", "defer", artefact, "--anchor", anchor, "--reason", reason]
 
     def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
         return friction_write.plan_defer(target_root, artefact, anchor=anchor, reason=reason)
+
+    _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
+
+
+@friction.command("revisit")
+@click.argument("artefact", metavar="ARTEFACT")
+@click.option(
+    "--target",
+    metavar="ANCHOR",
+    required=True,
+    help="The target answered for: `kind:value`, or a value only one target has. It must be "
+    "an anchor a link of the artefact takes.",
+)
+@click.option(
+    "--outcome",
+    type=click.Choice(_REVISIT_OUTCOMES),
+    required=True,
+    help="`unchanged`: the target still stands against this change; `deferred`: it is left "
+    "out of date until the follow-up --reason names.",
+)
+@click.option(
+    "--reason",
+    metavar="TEXT",
+    required=True,
+    help="Why the target still stands, or the follow-up that will revisit it.",
+)
+@_friction_consent_options
+def friction_revisit_command(
+    artefact: str, target: str, outcome: str, reason: str, yes: bool, dry_run: bool
+) -> None:
+    """Answer for one target of ARTEFACT's links (COR-050 point 16): add its entry to
+    `revisited`, or rewrite the entry already there.
+
+    A link a place declares takes some of ARTEFACT's anchors as its targets: those
+    one own field lists, or every anchor but those its own fields list. When a
+    change alters its trigger fields, each target changes in the same change or
+    ARTEFACT says why it still stands (`unchanged`) or which follow-up revisits
+    it (`deferred`). Writes the `revisited` list and nothing else — never `at`:
+    an entry is no revalidation of ARTEFACT. The list is in an answer file of this
+    change's own, and an ARTEFACT whose block still holds answers is refused
+    (COR-062 point 1).
+    """
+    rerun = [
+        "pkit",
+        "friction",
+        "revisit",
+        artefact,
+        "--target",
+        target,
+        "--outcome",
+        outcome,
+        "--reason",
+        reason,
+    ]
+
+    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+        return friction_write.plan_revisit(
+            target_root, artefact, target=target, outcome=outcome, reason=reason
+        )
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
 
@@ -1546,72 +2766,100 @@ def friction_record_status_command(artefact: str, yes: bool, dry_run: bool) -> N
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=False)
 
 
-@friction.command("resolve")
-@click.argument("paths", metavar="[PATH]...", nargs=-1)
+@friction.command("move-plan")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_move_plan_command(as_json: bool) -> None:
+    """Plan the move of the project's answers out of the artefacts' blocks (COR-062 point
+    11): each answer file the move would add, with its content, and each artefact file's
+    new text, its blocks' answers taken out. A reading command: it writes nothing.
+
+    The backbone migration that makes the move writes the plan's bytes. An artefact the
+    project receives by sync keeps its answers, and so does one whose answers would not
+    read back in the answer files' shape; each is listed with why. Over a project whose
+    blocks hold no answer it plans nothing.
+    """
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    plan = friction_move.plan_move(target_root)
+    if as_json:
+        click.echo(friction_move.render_json(plan), nl=False)
+    else:
+        click.echo(friction_move.render_human(plan), nl=False)
+
+
+@friction.command("prune")
 @click.option(
     "--dry-run",
     is_flag=True,
     default=False,
-    help="Show the resolution, with each file's diff, and write nothing.",
+    help="List what would be removed, and remove nothing.",
 )
 @click.option(
     "--yes",
     is_flag=True,
     default=False,
-    help="Stage the resolved files without a prompt. Without it a terminal is asked, after "
-    "the diffs; a run that cannot ask leaves them unstaged and prints the `git add` to run.",
+    help="Consent to the removal without a prompt. Without it a terminal is asked, after "
+    "the list; a non-interactive run refuses.",
 )
 @click.option(
-    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+    "--json",
+    "as_json",
+    is_flag=True,
+    default=False,
+    help="Emit the stable JSON document. It asks nothing, so it needs --yes or --dry-run.",
 )
-def friction_resolve_command(
-    paths: tuple[str, ...], dry_run: bool, yes: bool, as_json: bool
-) -> None:
-    """Resolve a merge's conflicting revalidations as text (COR-050 point 3): each file in
-    conflict — every one, or each PATH — whose conflicts all lie inside `revalidated` blocks.
+def friction_prune_command(dry_run: bool, yes: bool, as_json: bool) -> None:
+    """Remove each answer file in which no answer is live at HEAD (COR-062 point 8).
 
-    Only git's own conflict, untouched by hand, is resolved: the file's three
-    versions are read from the index and merged again, and the result must be
-    the working file. Only the blocks git conflicted on are decided: the answer
-    from the side that changed it, the deferrals merged by anchor, and where
-    both sides revalidated, the base side's answer — only when MERGE_HEAD, the
-    branch merged in, is the change check's base. Any other conflict leaves the
-    file as git left it, and says where. The file is written; it is staged only
-    with --yes or at the prompt. It writes no answer: for each artefact both
-    sides revalidated it names the revalidation owed once the merge is
-    committed, `updated` or `unchanged` as its content bears out against the
-    base side's. PATH is relative to the project root. Outside a merge there is
-    nothing to resolve. Exit 1 when it leaves an artefact's file in conflict.
+    Liveness is judged from HEAD and its full history, as the whole-repository
+    check judges it. A file holding one live answer stays whole. A file with no
+    live answer is kept where removing it would change one that is live: where
+    it cannot be read, where its removal brings back an answer it replaced, or
+    where a live deferral keeps its point from it. Each is named with why. It
+    removes files from the working tree and adds none, and stages and commits
+    nothing: the removal lands as a change of its own (COR-062 point 3).
+    Refused while the answer folder holds an uncommitted change, and in a
+    shallow clone.
     """
     if yes and dry_run:
         raise click.UsageError(
-            "--yes and --dry-run exclude each other: one stages, the other writes nothing."
+            "--yes and --dry-run exclude each other: one removes, the other never does."
+        )
+    if as_json and not (yes or dry_run):
+        raise click.UsageError(
+            "--json asks nothing: give --yes to remove the files, or --dry-run to list them."
         )
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    resolution = friction_resolve.plan_resolve(target_root, paths)
-    written = () if dry_run else friction_resolve.write(target_root, resolution)
-    staged: tuple[str, ...] = ()
+    plan = friction_prune.plan_prune(target_root)
     if as_json:
-        if yes and written:
-            staged = friction_resolve.stage(target_root, written)
-        click.echo(
-            friction_resolve.render_json(resolution, dry_run=dry_run, staged=staged), nl=False
-        )
-    else:
-        click.echo(friction_resolve.render_human(resolution, dry_run=dry_run), nl=False)
-        if written:
-            if not yes and friction_write.interactive():
-                click.echo("")
-                click.echo(friction_resolve.render_diffs(resolution), nl=False)
-                yes = click.confirm("Stage the resolved files (`git add`)?", default=True)
-            if yes:
-                staged = friction_resolve.stage(target_root, written)
-            click.echo("")
-            click.echo(friction_resolve.render_staging(written, staged), nl=False)
-    if resolution.exit_code:
-        raise SystemExit(resolution.exit_code)
+        removed = () if dry_run else friction_prune.remove(target_root, plan)
+        click.echo(friction_prune.render_json(plan, dry_run=dry_run, removed=removed), nl=False)
+        return
+    click.echo(friction_prune.render_plan(plan), nl=False)
+    if not plan.remove:
+        return
+    if dry_run:
+        click.echo("")
+        click.echo(cli_render.style("strong", "Dry run: nothing removed."))
+        return
+    if not yes:
+        if not friction_write.interactive():
+            raise friction_write.ConsentRefused(
+                "refusing to remove answer files without consent: stdin is not a terminal and "
+                "--yes was not given (COR-050 point 13). Nothing was removed.\n"
+                "To see the list only, run:\n  pkit friction prune --dry-run\n"
+                "To consent non-interactively, run:\n  pkit friction prune --yes"
+            )
+        click.echo("")
+        click.confirm(f"Remove these {len(plan.remove)} answer files?", default=True, abort=True)
+    removed = friction_prune.remove(target_root, plan)
+    click.echo("")
+    click.echo(friction_prune.render_done(removed), nl=False)
 
 
 @friction.command("check")
@@ -1620,7 +2868,7 @@ def friction_resolve_command(
     "base_ref",
     metavar="REF",
     default=None,
-    help=f"Compare against the merge-base of REF and HEAD. Default: ${friction_check.BASE_ENV}, "
+    help=f"Compare against the merge-base of REF and HEAD. Default: ${_CHECK_BASE_ENV}, "
     "else the default branch (`pkit repository base` shows it). A branch name resolves as "
     "the default branch does.",
 )
@@ -1642,13 +2890,50 @@ def friction_resolve_command(
     default=None,
     help="Check commit REV instead of the working tree: its files read from git objects, "
     "nothing checked out, the merge-base taken against REV. Uncommitted work is not read. "
-    "Not with --all.",
+    f"REV is the change's own head too, unless --own-head names another, and "
+    f"${_CHECK_HEAD_ENV} is not read. Not with --all.",
+)
+@click.option(
+    "--own-head",
+    "own_rev",
+    metavar="REV",
+    default=None,
+    help=f"With --head: the change's own head, as ${_CHECK_HEAD_ENV} names it for a working "
+    "tree: the commit --head names, or a parent of it, such as the change's head where "
+    "--head names its merge with the base. With --json, a refusal to run a resolver away "
+    "from that commit is then a document too.",
+)
+@click.option(
+    "--artefact",
+    "judged_locations",
+    metavar="LOCATION",
+    multiple=True,
+    help="With --all, judge only the artefact at LOCATION (`path`, or `path#id` for a "
+    "collection entry), as the whole check judges it; repeatable. The measures stay the "
+    "whole repository's, and which answer files a prune would remove is not read.",
+)
+@click.option(
+    "--artefacts-from",
+    "judged_from",
+    metavar="FILE",
+    type=click.Path(exists=True, dir_okay=False, allow_dash=True),
+    default=None,
+    help="With --all, judge only the artefacts at the locations FILE lists, one a line, "
+    "beside any --artefact names; `-` reads standard input, never a terminal. The check "
+    "may read the list as late as just before it judges, so a caller may start it and "
+    "write the list when it knows it. An empty list judges none.",
 )
 @click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
 def friction_check_command(
-    base_ref: str | None, whole_repository: bool, head_rev: str | None, as_json: bool
+    base_ref: str | None,
+    whole_repository: bool,
+    head_rev: str | None,
+    own_rev: str | None,
+    judged_locations: tuple[str, ...],
+    judged_from: str | None,
+    as_json: bool,
 ) -> None:
     """The change check (COR-050 point 6): every artefact whose anchor changed in the diff
     carries an answer — updated, unchanged with why, or deferred.
@@ -1657,55 +2942,112 @@ def friction_check_command(
     included) — or, with --head, commit REV — against the merge-base of REF —
     by default $PKIT_CHECK_BASE, else the default branch (COR-054). An `at`
     the change writes back — a value the artefact carried before, read from
-    its file's history behind the base — answers nothing: the artefact is
+    its answers' history behind the base — answers nothing: the artefact is
     judged against that value's revalidation point. Reports
     friction, dead anchors of the change, bumps with nothing behind them and
     an outdated base, and lists last every answer the change wrote, word for
     word: each revalidation, deferral and reason for having no anchors. Exit 1
     in enforcing mode on friction, a dead anchor, an unresolved kind, a
     resolver's missing answer (no-answer) or a bump; an outdated base never
-    fails, nor a dead anchor it cannot lay at the change (dead-unattributed).
+    fails, nor a dead anchor it cannot lay at the change (dead-unattributed),
+    nor an anchor on an id two artefacts share (shared-id).
+
+    Answers are read in answer files (.pkit/project/friction/answers/) alone,
+    a block's only in the base's history; a project whose answers have not
+    moved is refused, naming the move. What each answer file read is judged
+    against the change's own head: the
+    working tree's HEAD, or $PKIT_CHECK_HEAD, a parent of HEAD such as the
+    change's head where a host checks out its merge with the base. Exit 1 in
+    enforcing mode on an answer file the change rewrites, a prune mixed with
+    answers, an answer leaving out a file it had to read, or an answer on
+    what its artefact does not hold; a revalidation on the base's tip the
+    change's answer did not read is reported (answered-apart), never failed.
 
     With --all, the whole-repository check instead: every artefact at HEAD
     against its revalidation point — the commit where it first carried the
     `at` it carries (derived from git, renames followed) — an anchor stale
     where what it stands on differs between the two. Reports stale
     and deferred debt with their origins, dead anchors, over-broad anchors,
-    unanchored artefacts — those accepted with a reason listed apart, never
-    counted — and uncovered surface. Reads each artefact's history back to
+    anchors on an id two artefacts share, unanchored artefacts — those
+    accepted with a reason listed apart, never counted — and uncovered
+    surface. Reads each artefact's history back to
     where it was last added; in a shallow clone it marks what the cut hides,
-    and exits 0 in either mode.
+    and exits 0 in either mode. With --artefact or --artefacts-from, it judges
+    only the artefacts named, each as the whole check judges it, and the
+    measures stay the whole repository's.
     """
     if whole_repository and head_rev is not None:
         raise click.UsageError(
             "--head and --all exclude each other: the whole-repository check reads HEAD and "
             "its history."
         )
+    if (judged_locations or judged_from is not None) and not whole_repository:
+        raise click.UsageError(
+            "--artefact and --artefacts-from name what the whole-repository check judges, so "
+            "they need --all; the change check judges what the change touches."
+        )
+    if own_rev is not None and head_rev is None:
+        raise click.UsageError(
+            f"--own-head names the change's own head beside --head; for a working tree, "
+            f"${_CHECK_HEAD_ENV} names it."
+        )
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     if whole_repository:
-        report = friction_repository.run_repository_check(target_root)
+        report = friction_repository.run_repository_check(
+            target_root, judging=_judging(judged_locations, judged_from)
+        )
         if as_json:
             click.echo(friction_repository.render_json(report), nl=False)
         else:
             click.echo(friction_repository.render_human(report), nl=False)
         return
-    named = None if head_rev is None else friction_check.named_head(target_root, head_rev)
+    named = None if head_rev is None else friction_check.named_head(target_root, head_rev, own_rev)
     # The fork is taken against the commit the name gave, which the diff reads too.
     settled = default_branch.settled(
         target_root, base_ref, head_rev="HEAD" if named is None else named.commit
     )
     _warn_settled(settled)
-    result = friction_check.run_change_check(
-        target_root, base_ref, resolved=settled.base, named=named
-    )
+    try:
+        result = friction_check.run_change_check(
+            target_root, base_ref, resolved=settled.base, named=named
+        )
+    except friction_check.ResolverElsewhere as refused:
+        # The sentence still reaches standard error, and the exit code stays the run's.
+        # Only a caller that names the own head gets the document: a reader older than
+        # the flag knows this refusal by an empty standard output and that sentence.
+        if as_json and own_rev is not None:
+            click.echo(friction_check.render_refusal_json(refused), nl=False)
+        raise
     if as_json:
         click.echo(friction_check.render_json(result), nl=False)
     else:
         click.echo(friction_check.render_human(result), nl=False)
     if result.exit_code:
         raise SystemExit(result.exit_code)
+
+
+def _judging(named: tuple[str, ...], listed_in: str | None) -> friction_repository.Judging | None:
+    """What `friction check --all` judges: every artefact (`None`), the locations named, or
+    those and the ones `listed_in` lists — a file, or `-` for standard input — read when
+    the check asks for them, so a caller may write the list while the check reads."""
+    if listed_in is None:
+        return frozenset(named) if named else None
+    if listed_in == "-" and click.get_text_stream("stdin").isatty():
+        raise click.UsageError(
+            "--artefacts-from - reads the list from standard input, which is a terminal here: "
+            "pipe the list in, name a file, or name each artefact with --artefact."
+        )
+
+    def read() -> frozenset[str]:
+        if listed_in == "-":
+            text = click.get_text_stream("stdin").read()
+        else:
+            text = Path(listed_in).read_text(encoding="utf-8")
+        return frozenset(named) | {line.strip() for line in text.splitlines() if line.strip()}
+
+    return read
 
 
 @friction.command("debt")
@@ -1786,9 +3128,11 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
     capability's, with its location and root — the files it matches and the
     skips validation applies (a synced copy, a place outside the repository, a
     malformed declaration), every file read with its front matter's own
-    fields, every artefact with its anchors or the reason it has none, and
+    fields, every artefact with its anchors or the reason it has none,
     each folder of held documents
-    a component declares, with the files it holds. Read-only. It is how a
+    a component declares, with the files it holds, and the files within each
+    capability's documentation location that no place or held folder of that
+    capability holds. Read-only. It is how a
     capability's own script reads where artefacts are, now or at another
     state, without importing the backbone or walking the places itself. Exit 0
     when answered; 1 when the configuration cannot be read or REV names no
@@ -1799,22 +3143,382 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    tree = None
-    if at is not None:
-        commit = None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
-        if commit is None:
-            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
-        tree = friction_check.CommitTree(target_root, commit)
-    problem = friction_discovery.unreadable_configuration(target_root, tree)
-    if problem is not None:
-        raise click.ClickException(f"{problem}; `pkit validate` reports it.")
-    document = validators.as_one_run(
-        lambda: friction_discovery.artefacts_document(target_root, tree)
-    )
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        document = validators.as_one_run(
+            lambda: friction_discovery.artefacts_document(target_root, tree)
+        )
+        settings = friction_discovery.read_friction_settings(target_root, tree)
+    for warning in friction_discovery.refused_type_warnings(settings):
+        click.echo(warning, err=True)
     if as_json:
         click.echo(friction_discovery.render_artefacts_json(document), nl=False)
     else:
         click.echo(friction_discovery.render_artefacts_human(document), nl=False)
+
+
+@friction.command("marks")
+@click.argument("points", metavar="POINT...", nargs=-1, required=True)
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the state of commit REV — its configuration, its places and its files — "
+    "from git objects instead of the working tree. Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_marks_command(points: tuple[str, ...], at: str | None, as_json: bool) -> None:
+    """Which artefacts mark each POINT, or that it cannot tell (COR-076 point 5, ADR-112
+    point 5).
+
+    POINT is a point of a record, such as `PRJ-002#3` or `<capability>:DEC-001#2`
+    without the record's slug, or a record's id alone for a record tracked whole. For
+    each, in the order given, the verdict: `marked` where a mark counts — keyed by
+    the point, on an artefact a place walks under no excluded path, whose file is no
+    decision record, which the one judgement of a mark does not fail; else
+    `cannot-tell` where some file a place matches could not be read; else
+    `not-marked`. A mark of the point's record whole is listed apart and never makes
+    the point marked, and a mark keyed by the point that does not count is listed
+    apart with why. Reads no friction state, answer file or history, so a stale mark
+    still marks. Read-only. Exit 0 when answered, a point that cannot be told among
+    them; 1 when the configuration cannot be read or REV names no commit, with
+    nothing on standard output; 2 on a usage error, such as a POINT in no such form.
+    """
+    from project_kit import friction_discovery, friction_marks_lookup, validators
+    from project_kit.record_points import is_point_key
+
+    for point in points:
+        if not is_point_key(point):
+            raise click.BadParameter(
+                f"{point!r} names no point: write a record's id, `#` and the point's id, "
+                f"such as `PRJ-002#3`, a capability's record without its slug, such as "
+                f"`living-docs:DEC-001#2`, or a record's id alone.",
+                param_hint="POINT",
+            )
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        found = validators.as_one_run(lambda: friction_marks_lookup.read(target_root, points, tree))
+    if as_json:
+        document = friction_marks_lookup.as_json(found)
+        click.echo(friction_marks_lookup.render_json(document), nl=False)
+    else:
+        click.echo(friction_marks_lookup.render_human(found), nl=False)
+
+
+@friction.command("since")
+@click.argument("since_rev", metavar="REV")
+@click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    default=None,
+    help="The later commit. Default: HEAD. Read from git objects; the working tree is not read.",
+)
+@click.option(
+    "--base",
+    "base_ref",
+    metavar="REF",
+    default=None,
+    help=f"The base whose merges are set apart. Default: ${_CHECK_BASE_ENV}, else the "
+    "default branch (`pkit repository base` shows it).",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_since_command(
+    since_rev: str, head_rev: str | None, base_ref: str | None, as_json: bool
+) -> None:
+    """Whether every change from commit REV to the head, apart from merges of the base, lies
+    inside answer files the change adds (COR-062 point 3, ADR-068 point 5).
+
+    The head must descend from REV along its own line of commits. A merge of
+    the base counts only for what differs from git's clean merge of its two
+    parents, and any other commit for its own diff. A file lies inside only
+    when it is an answer file that the base, where the head left it, does not
+    hold. An answer file removed, or one the base holds, lies outside. Each
+    change outside is named with its commit and why. Reads git only and writes
+    nothing. Exit 0 when answered, either way; 1 when it cannot answer: a
+    shallow clone, a name that is no commit, a base that does not resolve, a git
+    too old for `merge-tree`.
+    """
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    # Read once, and said where it is read from the local branch (COR-054 point 2).
+    settled = default_branch.settled(target_root, base_ref, head_rev=head_rev or "HEAD")
+    _warn_settled(settled)
+    found = friction_since.run_since(
+        target_root, since_rev, head_rev=head_rev, base_ref=base_ref, resolved=settled.base
+    )
+    if as_json:
+        click.echo(friction_since.render_json(found), nl=False)
+    else:
+        click.echo(friction_since.render_human(found), nl=False)
+
+
+@main.group("rule-sets")
+def rule_sets_group() -> None:
+    """Rule sets (COR-051): which accepted rules bind on each artefact, and on what a
+    change altered; and the loaded file of a loaded set (COR-068) and its budget
+    (COR-069).
+
+    The reach walk's answer (COR-051 point 7), for a capability's script or a
+    migration to read rather than walk routes or judge pins itself (ADR-057
+    points 1 and 2): `reach` and `altered` read only and run no query.
+    `generate` writes the file a session loads from a loaded set authored here
+    (ADR-075 point 4), and `loaded` says which loaded files bind, every layer's
+    (ADR-076 point 1). Validation of rule-set files, and of how each loaded file
+    reaches a session, is `pkit validate`'s `rule-sets` member.
+    """
+
+
+def _readable_configuration(target_root: Path, commit: str | None) -> None:
+    """Refuse a configuration that does not read, in the working tree or at `commit`: a
+    script could not tell nothing declared from nothing readable
+    (`friction_discovery.unreadable_configuration`)."""
+    from project_kit import friction_discovery
+
+    if commit is None:
+        problem = friction_discovery.unreadable_configuration(target_root, None)
+    else:
+        with friction_check.CommitTree(target_root, commit) as tree:
+            problem = friction_discovery.unreadable_configuration(target_root, tree)
+    if problem is not None:
+        raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+
+
+@rule_sets_group.command("reach")
+@click.argument("paths", metavar="[PATH]...", nargs=-1)
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the state of commit REV — its configuration, its rule sets and its artefacts — "
+    "from git objects instead of the working tree. Nothing is checked out.",
+)
+@click.option(
+    "--preview",
+    is_flag=True,
+    default=False,
+    help="Answer as if every proposed rule were accepted, marking what holds only under the "
+    "preview. A superseded or withdrawn rule still binds nothing, and pins are read as "
+    "written. Validation and every gate read the answer without it.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def rule_sets_reach_command(
+    paths: tuple[str, ...], at: str | None, preview: bool, as_json: bool
+) -> None:
+    """Which accepted rules bind on each artefact, at one state (COR-051 point 7).
+
+    The working tree by default, or commit REV with --at. Each artefact on
+    which an accepted rule binds, whose routes conflict, or from which a pin
+    behind its set holds a rule back: each rule with its status, the sets
+    whose scope it binds through, the extension points it fills, the parts
+    of it checks enforce with whether each check is there, and its text;
+    each conflict between routes — one set pinned at different majors, or
+    the most specific sets bringing different fills for one extension point;
+    each rule held back, binding nothing, with the pins that hold it. With
+    --preview, where rules would bind if every proposed rule were accepted,
+    each binding, rule held back and conflict that holds only under the
+    preview marked.
+
+    Given PATHs, read from the working directory, only the artefacts at
+    those paths, so a writer reads the rules of its files before it writes
+    them: each path with what the state holds there, and the text of each
+    rule that binds. A path where no rule binds is answered so, never as an
+    error: an artefact no rule binds on, a file that is no artefact, no
+    file, a folder, or a path outside the repository. Exit 0 when answered;
+    1 when the configuration cannot be read or REV names no commit; 2 on a
+    usage error.
+    """
+    from project_kit import rule_set_reading, validators
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit = None
+    if at is not None:
+        commit = None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+        if commit is None:
+            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+    _readable_configuration(target_root, commit)
+    document = validators.as_one_run(
+        lambda: rule_set_reading.reach_document(
+            target_root, commit, preview=preview, paths=paths or None, cwd=Path.cwd()
+        )
+    )
+    if as_json:
+        click.echo(rule_set_reading.render_json(document), nl=False)
+    else:
+        click.echo(rule_set_reading.render_reach_human(document), nl=False)
+
+
+@rule_sets_group.command("altered")
+@click.option(
+    "--base",
+    "base_ref",
+    metavar="REF",
+    default=None,
+    help=f"Compare against the merge-base of REF and the head. Default: "
+    f"${_CHECK_BASE_ENV}, else the default branch (`pkit repository base` shows it).",
+)
+@click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    default=None,
+    help="Read commit REV as the head instead of the working tree: its files read from git "
+    "objects, nothing checked out, the merge-base taken against REV.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def rule_sets_altered_command(base_ref: str | None, head_rev: str | None, as_json: bool) -> None:
+    """Which artefacts a change altered or brought under a rule, with the accepted rules
+    that bind on each at the base and at the head (COR-051 point 7).
+
+    The head is the working tree (uncommitted changes included) or, with
+    --head, commit REV; the base is the merge-base of REF with it, as the
+    change check takes it (COR-054). An artefact is altered when it is added
+    or removed, or its content differs: the change check's pairing decides
+    which base artefact a head artefact is, so a move it follows that keeps
+    the content alters nothing, and so does a change that only writes a
+    revalidation. Each altered artefact is listed with the walk's answer at
+    each state that holds it, as `pkit rule-sets reach` gives it, and with
+    the rules the change brings it under: those that bind on it at the head
+    and did not at the base. An artefact the change brings under a rule
+    without altering it, by a wider scope, an accepted rule, an updated pin
+    or a typed place, is listed apart (COR-057 point 2). Each budget of a
+    rules file the change raises, lowers, adds or removes is listed too, the
+    raises first under a heading of their own: a raise is a person's to
+    authorise (COR-069 point 4). Exit 0
+    when answered; 1 when a configuration cannot be read, the base cannot be
+    compared or REV names no commit; 2 on a usage error.
+    """
+    from project_kit import rule_set_reading, validators
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    named = None if head_rev is None else friction_check.named_head(target_root, head_rev)
+    settled = default_branch.settled(
+        target_root, base_ref, head_rev="HEAD" if named is None else named.commit
+    )
+    _warn_settled(settled)
+    base = friction_check.resolve_base(target_root, base_ref, resolved=settled.base, head=named)
+    _readable_configuration(target_root, None if named is None else named.commit)
+    _readable_configuration(target_root, base.commit)
+    document = validators.as_one_run(
+        lambda: rule_set_reading.altered_document(
+            target_root, base_ref, resolved=settled.base, named=named
+        )
+    )
+    if as_json:
+        click.echo(rule_set_reading.render_json(document), nl=False)
+    else:
+        click.echo(rule_set_reading.render_altered_human(document), nl=False)
+
+
+@rule_sets_group.command("generate")
+def rule_sets_generate_command() -> None:
+    """Write the loaded file of each loaded rule set authored here (COR-068 point 3).
+
+    A loaded rule set (`loaded: true`) keeps operational rules; the file a
+    session loads is generated from it: the backbone's set at
+    `.pkit/rules/core.md`, a project's own at `.pkit/rules/project.md`
+    (ADR-075 points 2 and 4). The file holds each accepted rule under the
+    heading `N. Title (RS-<SET>-NNN)` with its statement, under the set's
+    sections, and none of the set's data. Says for each file whether it
+    changed, and its count of words against the set's `budget` (COR-069),
+    with the room left or the words over; a file past its budget is written
+    all the same. Writes no other file, and validates, syncs or merges nothing.
+    Refuses, writing nothing, where every loaded set here arrives by sync —
+    the next sync brings its file — where a rule-set file cannot be read or a
+    set's rules and sections do not join (`pkit validate` names the fix), and
+    where a loaded file is a link. Exit 0 when written or already in step; 1
+    on a refusal, so 1 where every loaded set arrives by sync, as in a
+    project that receives only the backbone's.
+    """
+    from project_kit import loaded_rule_sets
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    generation = loaded_rule_sets.generate(target_root)
+    click.echo(loaded_rule_sets.render(generation), nl=False)
+
+
+@rule_sets_group.command("loaded")
+@click.option(
+    "--index",
+    "adapter",
+    metavar="ADAPTER",
+    default=None,
+    help="Print the capabilities' rules index the backbone renders for registered adapter "
+    "ADAPTER's `loaded_rules:` form, as the lifecycle writes it, instead of the list.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def rule_sets_loaded_command(adapter: str | None, as_json: bool) -> None:
+    """Which loaded files bind here, every layer's with its owner (ADR-076 point 1).
+
+    In the order a session reads them: the backbone's `.pkit/rules/core.md`;
+    the `rules.md` of each loaded set of a capability the backbone manifest
+    registers, by name, so a capability unregistered with its files kept is
+    left out; and the project's own loaded set's file or its plain
+    `.pkit/rules/project.md`. Each with the set it is generated from, or as a
+    plain file, and whether the checkout holds it. The capabilities' rules
+    index, `.pkit/rules/capabilities.md`, takes its entries from this answer,
+    and validation's `rule-sets` member checks the same answer, so a
+    capability's file is delivered exactly where it is checked. With --index,
+    the index's text for that adapter's form. Reads only. Exit 0 when
+    answered; 1 where ADAPTER is not registered; 2 on a usage error.
+    """
+    import json
+
+    from project_kit import loaded_rules
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    if adapter is not None:
+        click.echo(loaded_rules.render_index_for(target_root, adapter), nl=False)
+        return
+    if as_json:
+        document = loaded_rules.loaded_document(target_root)
+        click.echo(json.dumps(document, indent=2, sort_keys=True))
+        return
+    click.echo(loaded_rules.render_loaded_human(target_root), nl=False)
 
 
 @main.group(invoke_without_command=True)
@@ -1875,7 +3579,14 @@ def version_promote() -> None:
 )
 @_allow_foreign_repo_option
 def version_tag(push: bool, allow_foreign_repo: bool) -> None:
-    """Tag HEAD as `v<version>` from .pkit/VERSION (per PRJ-002 + PRJ-004).
+    """Tag the commit the last final release landed as `v<version>` (PRJ-004).
+
+    The commit is the newest at or before HEAD on the default branch's
+    first-parent history that changed .pkit/VERSION, and the version is the one
+    it records, so every way of tagging a final release tags one commit (ADR-092
+    point 6). It refuses, tagging nothing, where HEAD is off that history, where
+    that commit records no final release version, and where the tag exists
+    locally or, with `--push`, on `origin`.
 
     With `--push` the cross-repository guard runs first, before the tag is
     made: in another repository than the session's anchor's it asks at a
@@ -1903,6 +3614,10 @@ def version_tag(push: bool, allow_foreign_repo: bool) -> None:
 @_allow_foreign_repo_option
 def version_untag(push: bool, allow_foreign_repo: bool) -> None:
     """Remove the `v<version>` tag matching .pkit/VERSION (local; --push for remote).
+
+    Refuses a release candidate's tag, `v<X.Y.Z>rc<N>`, which is never moved or
+    deleted: a candidate is withdrawn by the tag `withdrawn/v<X.Y.Z>rc<N>` on its
+    commit instead (ADR-092 point 4).
 
     With `--push` the cross-repository guard runs first, before either tag is
     deleted, as for `version tag --push`.
@@ -1959,6 +3674,15 @@ def release() -> None:
     """
 
 
+#: The `--pre` option `release plan` and `release apply` take, and what it asks for.
+_PRE_HELP = (
+    "A release candidate, planned from the commit this runs at, the versions it records "
+    "and the changesets pending in its tree, each moved version with the suffix rcN "
+    "(ADR-092 point 2). Refused where the default branch's head on origin is not in that "
+    "commit's history."
+)
+
+
 @release.command("plan")
 @click.option(
     "--json",
@@ -1967,11 +3691,40 @@ def release() -> None:
     default=False,
     help="Emit the computed release as JSON (for the release-PR automation).",
 )
-def release_plan(as_json: bool) -> None:
-    """Preview the release computed from pending changesets (read-only)."""
+@click.option("--pre", is_flag=True, default=False, help=_PRE_HELP)
+def release_plan(as_json: bool, pre: bool) -> None:
+    """Preview the release computed from pending changesets (read-only).
+
+    Refuses, as `apply` does, a release it would refuse: a declaration it cannot
+    write, a range on a capability that would exclude the version the release
+    writes or carries for it (PRJ-002 D4), or a migration script stranded in a
+    folder at or below its tier's fixed version (ADR-092 point 8).
+
+    With `--pre`, the release candidate a cut at HEAD would write, refused as
+    `apply --pre` refuses it: its number, one past the highest any candidate tag
+    on origin carries (ADR-092 point 3), and the base it would record (point 9)."""
     import json
 
     source_kit = _target_kit()
+    if pre:
+        candidate = release_candidate.plan_candidate(source_kit)
+        if as_json:
+            summary = release_summary(
+                source_kit,
+                candidate.written(),
+                warnings=migration_dir_mismatches(source_kit, candidate.plan),
+            )
+            summary["candidate"] = {
+                "version": candidate.version,
+                "number": candidate.number,
+                "tag": candidate.tag,
+            }
+            summary["base"] = json.loads(candidate.base.text())
+            click.echo(json.dumps(summary, indent=2))
+            return
+        _print_candidate(source_kit, candidate)
+        return
+    refuse_stranded_scripts(source_kit.parent)
     plan = compute_release(source_kit)
     if as_json:
         click.echo(json.dumps(release_summary(source_kit, plan), indent=2))
@@ -1985,10 +3738,20 @@ def release_plan(as_json: bool) -> None:
     "--tag",
     is_flag=True,
     default=False,
-    help="Also cut the tag now. Off by default — tag is a separate step "
-    "(`pkit version tag --push`) after the release commit lands on main.",
+    help="With --pre, tag the candidate's commit v<candidate>. Without it, refused before "
+    "anything is written: a final release is tagged once its release PR merges, by `pkit "
+    "version tag --push` on main (ADR-092 point 6).",
 )
-@click.option("--push", is_flag=True, default=False, help="With --tag, push the tag to origin.")
+@click.option(
+    "--push",
+    is_flag=True,
+    default=False,
+    help="Refused with --pre: a candidate's tag is pushed only once the wheel built from "
+    "its commit is checked (ADR-089 point 9). Without --pre it changes nothing, since apply "
+    "then cuts no tag: a final release's tag is pushed by `pkit version tag --push` once its "
+    "release PR merges (ADR-092 point 6).",
+)
+@click.option("--pre", is_flag=True, default=False, help=_PRE_HELP)
 @click.option(
     "--no-broaden",
     is_flag=True,
@@ -1996,18 +3759,20 @@ def release_plan(as_json: bool) -> None:
     help="Skip widening released components' requires_backbone to cover the "
     "current backbone. Default is to broaden (releasing under backbone X "
     "asserts compatibility with X); pass this to keep an upper bound as "
-    "authored. A floor a changeset declares is still raised.",
+    "authored. A floor a changeset declares is still raised, and an upper bound "
+    "on a capability a changeset declares is still widened.",
 )
 @click.option("--yes", is_flag=True, default=False, help="Skip the confirmation prompt (CI).")
 @_allow_foreign_repo_option
 def release_apply(
-    tag: bool, push: bool, no_broaden: bool, yes: bool, allow_foreign_repo: bool
+    tag: bool, push: bool, pre: bool, no_broaden: bool, yes: bool, allow_foreign_repo: bool
 ) -> None:
     """Consume changesets and write versions + changelog (the release write).
 
     The sole main-only writer of version state (PRJ-002 D3). Run from a
     release PR against `main` — not on every merge. Tagging is a separate,
-    anchored step by default; see `pkit version tag`.
+    anchored step, `pkit version tag`, run once the release PR merges: `--tag`
+    is refused before anything is written (ADR-092 point 6).
 
     On a component release, widens that component's `requires_backbone` to
     cover the repo's current backbone (the version being released under) unless
@@ -2019,20 +3784,49 @@ def release_apply(
     raise that would leave a range admitting no backbone refuses the release
     before anything is written, and one whose range would exclude the backbone
     the release ships (an upper bound `--no-broaden` keeps) is warned of before
-    the confirmation. See `.pkit/release/README.md`.
+    the confirmation. A changeset declaring `requires_capabilities` raises its
+    component's floor on each capability it names the same way — to the version
+    this release writes for that capability for `release`, or to the
+    already-shipped `X.Y.Z` it names — and a raise that would leave the entry's
+    range admitting no version refuses the release. A changeset declaring
+    `runs_on_capabilities`, or a `release` floor, widens the entry's upper bound
+    to admit the version this release writes for that capability, up to the next
+    major; `--no-broaden` skips neither. A release that would leave a range on a
+    capability excluding the version it writes or carries for it is refused
+    before anything is written, naming both (PRJ-002 D4). So is a release that
+    would ship a migration script stranded in a folder at or below its tier's
+    fixed version, naming a folder to move it to (ADR-092 point 8). See
+    `.pkit/release/README.md`.
 
-    With `--tag --push` the tag's push changes the hosting service, so the
-    cross-repository guard runs first, before anything is written, as for
-    `version tag --push`.
+    A release that moves a version ends by printing the trailer line naming
+    the commit its plan read, `Release-plan-commit: <commit>`: commit the
+    release with it, and open its PR with it in the body, so `pkit release
+    merge` lands it only onto that commit (ADR-092 point 6).
+
+    With `--pre`, it cuts a release candidate from the commit it runs at
+    (ADR-092 point 2), as `plan --pre` shows it: each version the release moves
+    with the suffix rcN, the broaden and each declared upper bound as the final
+    release writes them, and the changelog section headed by the candidate's
+    version. It raises no floor and consumes no changeset (PRJ-002 D4). It
+    records the cut's base in `src/project_kit/candidate_base.json` (ADR-092
+    point 9), and commits the writes on no branch, leaving HEAD detached there.
+    `--tag` tags that commit `v<candidate>`; the tag is pushed only once the
+    wheel built from it is checked (ADR-089 point 9).
     """
+    if pre:
+        if push:
+            raise click.ClickException(
+                "refusing `--push` with `--pre`: a candidate's tag is pushed only once the "
+                "wheel built from its commit is checked (ADR-089 point 9). Run without it, "
+                "and push the tag alone after the check. Nothing was written."
+            )
+    else:
+        refuse_final_release_tag(tag)
     source_kit = _target_kit()
-    clearance = (
-        _cleared_at_entry(
-            source_kit.parent, allow_foreign_repo, unchanged="Nothing was written or pushed."
-        )
-        if tag and push
-        else None
-    )
+    if pre:
+        _cut_candidate(source_kit, tag=tag, broaden=not no_broaden, yes=yes)
+        return
+    refuse_stranded_scripts(source_kit.parent)
     plan = compute_release(source_kit)
     _print_release_plan(plan)
     _warn_migration_mismatches(source_kit, plan)
@@ -2042,11 +3836,22 @@ def release_apply(
     for warning in check_raised_ranges(plan, broaden=broaden):
         click.echo(f"warning: {warning}", err=True)
     if plan.is_empty:
-        apply_release(source_kit, plan, tag=tag, push=push, clearance=clearance, broaden=broaden)
+        apply_release(source_kit, plan, broaden=broaden)
         return
     if not yes:
-        click.confirm("Write these versions and consume the changesets?", abort=True)
-    apply_release(source_kit, plan, tag=tag, push=push, clearance=clearance, broaden=broaden)
+        from project_kit.project_config import confirm_at_terminal
+
+        flags = [flag for flag, given in (("--push", push), ("--no-broaden", no_broaden)) if given]
+        rerun = shlex.join(["pkit", "release", "apply", *flags, "--yes"])
+        confirm_at_terminal(
+            "Write these versions and consume the changesets?",
+            abort=True,
+            refusal="refusing to release: stdin is not a terminal and --yes was not given, so "
+            "nobody confirmed it (#2003). Nothing was written. To release non-interactively, "
+            f"run:\n  {rerun}",
+        )
+    apply_release(source_kit, plan, broaden=broaden)
+    click.echo(plan_commit_line(plan_commit(source_kit.parent)))
 
 
 @release.command("check")
@@ -2066,8 +3871,14 @@ def release_apply(
 )
 def release_check(base: str | None, skip: bool | None) -> None:
     """CI guard: fail if the diff touches a component's surface and adds or edits
-    no changeset naming it, or the PR declares a `requires_backbone` floor for a
-    component it neither touches nor moves.
+    no changeset naming it, or the PR declares a `requires_backbone` or
+    `requires_capabilities` floor, or a `runs_on_capabilities` upper bound, for a
+    component it neither touches nor moves, or edits the range of an existing
+    `requires_capabilities` entry other than to correct one that excludes the
+    version the tree carries (PRJ-002 D1). In the methodology's source
+    repository, fail too where HEAD's tree records a pre-release version, in
+    `.pkit/VERSION` or a component's `package.yaml`, unless HEAD is a release
+    candidate's own commit, the one its tag names (ADR-089 point 3).
 
     The diff is taken from where HEAD left the base — REF, else
     $PKIT_CHECK_BASE, else the default branch (COR-054); a base that resolves
@@ -2075,8 +3886,9 @@ def release_check(base: str | None, skip: bool | None) -> None:
     `none` changeset for the component, or the `skip-changeset` label
     (PKIT_CHANGESET_SKIP env). Surface is a human judgment (PRJ-002 D2) — this
     path heuristic can mis-fire; the override exists. No escape hatch waives
-    the floor tie. A pending changeset the diff leaves alone — another pull
-    request's — does not count for this one, whatever component it names.
+    the floor tie, the range tie or a pre-release version. A pending changeset
+    the diff leaves alone — another pull request's — does not count for this
+    one, whatever component it names.
     """
     source_kit = _target_kit()
     fork = _settled_base(source_kit.parent, base).fork
@@ -2087,7 +3899,7 @@ def release_check(base: str | None, skip: bool | None) -> None:
     if result.skipped:
         click.echo(
             "changeset guard: surface check skipped (escape hatch active); "
-            "declared floors still checked."
+            "declared floors and range edits still checked."
         )
     elif result.release_exempt:
         click.echo(
@@ -2096,6 +3908,13 @@ def release_check(base: str | None, skip: bool | None) -> None:
         )
     elif result.touched:
         click.echo(f"changeset guard: touched {', '.join(result.touched)}")
+    for edit in result.range_edits:
+        if edit.corrects:
+            click.echo(
+                f"changeset guard: {edit.dependent}'s range on {edit.capability}, "
+                f"{edit.before} -> {edit.after}, corrects a range that excludes the version "
+                "the tree carries (PRJ-002 D1) — ok."
+            )
     if result.ok:
         if result.skipped or result.release_exempt:
             click.echo(
@@ -2125,20 +3944,93 @@ def release_check(base: str | None, skip: bool | None) -> None:
         )
     if result.stray_floors:
         problems.append(
-            "a requires_backbone floor declared for a component this diff neither touches "
-            "nor moves:\n"
+            "a floor or upper bound declared for a component this diff neither touches nor "
+            "moves:\n"
             + "\n".join(
                 f"  {cs.path.name}: {cs.component!r} (kind: {cs.segment}, "
-                f"requires_backbone: {cs.requires_backbone})"
+                + ", ".join(_declared_floors(cs))
+                + ")"
                 for cs in result.stray_floors
             )
-            + "\n  A floor changes what the component requires, so it rides on a change to "
-            "the component or on a release of it: declare it in the changeset of the pull "
-            "request that changes the component, or — for a need found after the component "
-            "shipped — on a changeset that moves its version (patch or above). The "
-            "`skip-changeset` label does not waive this — see PRJ-002 D4."
+            + "\n  A floor or bound changes what the component requires, so it rides on a "
+            "change to the component or on a release of it: declare it in the changeset of "
+            "the pull request that changes the component, or — for a need found after the "
+            "component shipped — on a changeset that moves its version (patch or above). "
+            "The `skip-changeset` label does not waive this — see PRJ-002 D4."
+        )
+    if result.refused_ranges:
+        problems.append(
+            "a range of an existing requires_capabilities entry edited on a branch:\n"
+            + "\n".join(f"  {edit.problem}" for edit in result.refused_ranges)
+            + "\n  To move a floor or an upper bound, declare it on a changeset of the dependent "
+            "that moves its version, and the release writes it. A branch edits a range only to "
+            "correct one that excludes the version the tree carries — see .pkit/release/"
+            'README.md, "Correcting a range that excludes a carried version". The '
+            "`skip-changeset` label does not waive this."
+        )
+    if result.pre_releases:
+        problems.append(
+            "a pre-release version in a tree bound for the default branch, which holds release "
+            "versions alone (ADR-089 point 3):\n"
+            + "\n".join(f"  {each.named}" for each in result.pre_releases)
+            + "\n  A release candidate's versions live only in its tag, on a commit no branch "
+            "holds (ADR-089 point 1): give each file back its release version. The "
+            "`skip-changeset` label does not waive this."
         )
     raise click.ClickException("\n".join(problems))
+
+
+@release.command("check-queue")
+@click.option(
+    "--base",
+    metavar="REF",
+    default=None,
+    help="The merge group's base. Default: $PKIT_CHECK_BASE, else the default branch "
+    "(`pkit repository base` shows it).",
+)
+@click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    default="HEAD",
+    show_default=True,
+    help="The merge group's head: the merge the queue is about to make.",
+)
+def release_check_queue(base: str | None, head_rev: str) -> None:
+    """The queue's check: fail if a release a squashing merge queue's merge
+    holds would not land what its release step wrote onto the commit its
+    plan read (ADR-092 point 6).
+
+    Judges each commit from where REV left the base — REF, else
+    $PKIT_CHECK_BASE, else the default branch (COR-054) — to REV, on REV's
+    first-parent line, whose subject is a `chore(release):` one: the squash
+    commit the queue made of a release PR. Each lands sound where its parent
+    is the commit the trailer line in its own message names
+    (`Release-plan-commit: <commit>`), and its change from that commit holds
+    only what `pkit release apply` writes and the answer files it adds. A
+    commit without the trailer line fails too. Reads git alone: no fetch and
+    no pull request. Binds where a project's required check runs it on the
+    queue's merge.
+    """
+    source_kit = _target_kit()
+    fork = _settled_base(source_kit.parent, base, head_rev=head_rev).fork
+    assert fork is not None  # `_settled_base` refuses a base without one
+    judged = check_queue(source_kit, fork, head_rev)
+    if not judged:
+        click.echo("queue check: no release commit in this merge — ok.")
+        return
+    refused = [each for each in judged if each.problem is not None]
+    for each in judged:
+        verdict = "lands sound" if each.problem is None else f"does not land sound: {each.problem}"
+        click.echo(f"queue check: {each.commit[:12]} {each.subject} — {verdict}")
+    if refused:
+        from project_kit.release import RUN_THE_RELEASE_AGAIN
+
+        raise click.ClickException(
+            f"{len(refused)} release commit(s) in this merge would not land what their release "
+            f"step wrote onto the commit their plan read. {RUN_THE_RELEASE_AGAIN}"
+        )
+    click.echo("queue check: every release commit in this merge lands sound — ok.")
 
 
 @release.command("lint")
@@ -2146,9 +4038,9 @@ def release_check(base: str | None, skip: bool | None) -> None:
     "--skip",
     is_flag=True,
     default=None,
-    help="Escape hatch: pass the format checks unconditionally (a requires_backbone "
-    "floor field is still checked). Also honoured via the PKIT_CHANGELOG_LINT_SKIP "
-    "env var.",
+    help="Escape hatch: pass the format checks unconditionally (a requires_backbone, "
+    "requires_capabilities or runs_on_capabilities field is still checked). Also "
+    "honoured via the PKIT_CHANGELOG_LINT_SKIP env var.",
 )
 def release_lint(skip: bool | None) -> None:
     """Format lint: the OBJECTIVE changeset + CHANGELOG.md format subset.
@@ -2160,15 +4052,21 @@ def release_lint(skip: bool | None) -> None:
     — or names a backbone release the tree records (a `CHANGELOG.md` release
     heading, or the backbone it carries), at or below the backbone it carries,
     on a version-moving changeset of a capability or adapter whose range is
-    `">=X.Y.Z,<A.B.C"` or `">=X.Y.Z"`, and `CHANGELOG.md` headings are
-    well-formed. It does
+    `">=X.Y.Z,<A.B.C"` or `">=X.Y.Z"`, a `requires_capabilities` field names,
+    for each capability the component lists once with such a range, `release` —
+    when a pending changeset moves that capability — or a release of it the
+    tree records at or below the version the tree carries, a
+    `runs_on_capabilities` field names `release` for each such capability, on a
+    version-moving changeset, when a pending changeset moves it, and
+    `CHANGELOG.md` headings are well-formed. It does
     *not* judge plain language / jargon — that is the guide plus review. A
     reminder, not a proof; see `.pkit/release/README.md`.
 
     Reads committed files only (no PR context), so it runs in the shared check
     aggregator. Escape hatch: `--skip` or the PKIT_CHANGELOG_LINT_SKIP env var —
-    except for the floor field, which the release itself refuses: an invalid one
-    fails the lint either way, since it would block every later release on main.
+    except for the floor fields, which the release itself refuses: an invalid
+    one fails the lint either way, since it would block every later release on
+    main.
     """
     source_kit = _target_kit()
     skip_active = bool(skip) or _env_flag("PKIT_CHANGELOG_LINT_SKIP")
@@ -2184,14 +4082,14 @@ def release_lint(skip: bool | None) -> None:
     shown = result.floor_violations + ([] if result.skipped else result.violations)
     detail = "\n".join(f"  {v.source}: {v.message}" for v in shown)
     advice = (
-        "\n  The escape hatch is active, but it does not cover a requires_backbone "
-        "floor field: the release refuses one it cannot raise, which blocks every "
-        "later release on main. Fix the field."
+        "\n  The escape hatch is active, but it does not cover a requires_backbone, "
+        "requires_capabilities or runs_on_capabilities field: the release refuses one it "
+        "cannot write, which blocks every later release on main. Fix the field."
         if result.skipped
         else "\n  Fix the entries above, or apply the escape hatch (--skip / "
         "PKIT_CHANGELOG_LINT_SKIP) if an objective rule mis-fired — it does not "
-        "cover a requires_backbone floor field. See the format guide in "
-        ".pkit/release/README.md."
+        "cover a requires_backbone, requires_capabilities or runs_on_capabilities "
+        "field. See the format guide in .pkit/release/README.md."
     )
     raise click.ClickException(
         "changeset / changelog format problems (the objective subset):\n" + detail + advice
@@ -2219,7 +4117,7 @@ def release_lint(skip: bool | None) -> None:
     default=None,
     metavar="MINUTES",
     help="Where the base merges through a queue: how long to wait for the queue to merge "
-    f"the PR. Default: {pull_request_landing.wait_limit(None)}.",
+    f"the PR. Default: {_QUEUE_WAIT_DEFAULT}.",
 )
 @click.option(
     "--force",
@@ -2239,10 +4137,10 @@ def release_merge(
 ) -> None:
     """Merge a release PR — the sanctioned path for a `chore(release):` PR.
 
-    A release PR closes no issue, so the issue-PR merge gate (`pkit
-    project-management merge-pr`) legitimately refuses it. This verb is the
-    release flow's own merge: it is guarded to `release/*` heads (a non-release
-    PR is refused, pointing at the issue-PR gate), merges only when the PR is
+    A release PR closes no issue, so a merge gate that requires one refuses
+    it. This verb is the release flow's own merge: it is guarded to
+    `release/*` heads (a PR on another head is refused, pointing at
+    `pkit pull-request land`), merges only when the PR is
     open, mergeable, and its required checks are green, and lands it as one
     squash commit whose subject is the PR title — through the base's merge queue
     where it has one — deleting the head branch once GitHub reports the PR
@@ -2255,7 +4153,9 @@ def release_merge(
     saw nothing merged, with the reading and the re-run that tell. Every `gh`
     call is bounded, so no stuck call holds the run. Exit 3 when the queue dropped the PR
     or its head moved; nothing is deleted then. A head the queue already
-    dropped is not enqueued again without `--force`. It does **not** tag —
+    dropped is not enqueued again without `--force`. In the methodology's
+    source repository it refuses, nothing merged, a release PR whose head
+    records a pre-release version (ADR-089 point 3). It does **not** tag —
     `release-tag.yml` cuts the backbone tag on the resulting push to `main`
     (PRJ-004). Human-gated: a human decides to run it; nothing auto-merges.
 
@@ -2310,6 +4210,10 @@ def release_publish_notes(version: str, dry_run: bool, allow_foreign_repo: bool)
     `gh` context (no hardcoded owner/repo). A missing tag is a clear error;
     `--dry-run` prints the notes without calling `gh`.
 
+    A release candidate's notes, for a version `X.Y.ZrcN`, are read at its tag,
+    its Release is marked a pre-release (ADR-089 point 9), and they end with how
+    to try it: `pkit pin <candidate>`, beside the first hop (ADR-092 point 4).
+
     The cross-repository guard runs first, as for `release merge`: in another
     repository than the session's anchor's it asks at a terminal and refuses
     without one, unless `--allow-foreign-repo` confirms it; with no session's
@@ -2363,6 +4267,70 @@ def _warn_migration_mismatches(source_kit: Path, plan: ReleasePlan) -> None:
         click.echo(f"  warning: {warning}")
 
 
+def _declared_floors(cs: Changeset) -> list[str]:
+    """The floor and bound fields a changeset declares, as the guard names them."""
+    floors = [f"requires_backbone: {cs.requires_backbone}"] if cs.requires_backbone else []
+    floors.extend(
+        f"requires_capabilities: {name}: {value}" for name, value in cs.requires_capabilities
+    )
+    floors.extend(
+        f"runs_on_capabilities: {name}: {value}" for name, value in cs.runs_on_capabilities
+    )
+    return floors
+
+
+def _print_candidate(source_kit: Path, candidate: release_candidate.Candidate) -> None:
+    """Print the plan of a cut, as the candidate writes it, with its number and base,
+    and the migration-dir warnings its release versions give."""
+    _print_release_plan(candidate.written())
+    base = candidate.base
+    click.echo(
+        f"Candidate: {candidate.tag}, number {candidate.number}, one past the highest any "
+        "candidate tag on origin carries (ADR-092 point 3)."
+    )
+    click.echo(
+        f"Base: {base.commit[:12]}, backbone {base.backbone}, and the version of each of "
+        f"{len(base.components)} components there (ADR-092 point 9)."
+    )
+    _warn_migration_mismatches(source_kit, candidate.plan)
+
+
+def _cut_candidate(source_kit: Path, *, tag: bool, broaden: bool, yes: bool) -> None:
+    """Plan, confirm and cut a release candidate from HEAD (`release apply --pre`)."""
+    candidate = release_candidate.plan_candidate(source_kit)
+    _print_candidate(source_kit, candidate)
+    for warning in check_raised_ranges(candidate.plan, broaden=broaden):
+        click.echo(f"warning: {warning}", err=True)
+    if not yes:
+        from project_kit.project_config import confirm_at_terminal
+
+        flags = ["--pre", *(["--tag"] if tag else []), *([] if broaden else ["--no-broaden"])]
+        rerun = shlex.join(["pkit", "release", "apply", *flags, "--yes"])
+        confirm_at_terminal(
+            f"Cut {candidate.tag} from HEAD, committing it on no branch?",
+            abort=True,
+            refusal="refusing to cut a candidate: stdin is not a terminal and --yes was not "
+            "given, so nobody confirmed it (#2003). Nothing was written. To cut it "
+            f"non-interactively, run:\n  {rerun}",
+        )
+    branch = release_candidate.current_branch(source_kit.parent)
+    commit = release_candidate.cut_candidate(source_kit, candidate, tag=tag, broaden=broaden)
+    back = f"`git switch {branch}`" if branch else "a switch to the branch you were on"
+    if tag:
+        click.echo(
+            f"Next: build the wheel from {commit[:12]} and check that `pkit --version` names "
+            f"{candidate.version}, then push the tag alone: `git push origin "
+            f"refs/tags/{candidate.tag}` (ADR-089 point 9). HEAD is detached at the "
+            f"candidate; {back} returns."
+        )
+    else:
+        click.echo(
+            f"Next: only a tag would hold {commit[:12]}, which no branch holds: tag it "
+            f"{candidate.tag}, or let it go. HEAD is detached at the candidate; {back} "
+            "returns."
+        )
+
+
 def _print_release_plan(plan: ReleasePlan) -> None:
     if plan.is_empty:
         click.echo("Release plan: no version moves.")
@@ -2374,6 +4342,12 @@ def _print_release_plan(plan: ReleasePlan) -> None:
             )
             if rel.floor_raise is not None:
                 for line in rel.floor_raise.lines:
+                    click.echo(f"    {line}")
+            for floor in rel.capability_floors:
+                for line in floor.lines:
+                    click.echo(f"    {line}")
+            for bound in rel.capability_bounds:
+                for line in bound.lines:
                     click.echo(f"    {line}")
             for note in rel.notes:
                 click.echo(f"    - {note}")
@@ -2493,7 +4467,16 @@ def _announce_init_target(
         "exclusive with --here."
     ),
 )
-def init(dry_run: bool, here: bool, yes: bool, root: Path | None) -> None:
+@click.option(
+    "--refuse-proposals",
+    is_flag=True,
+    default=False,
+    help=(
+        "Write `decisions.refuse-proposals: true` into the new project's configuration, "
+        "turning on the landing check's refusal (COR-066 point 4). The flag is the consent."
+    ),
+)
+def init(dry_run: bool, here: bool, yes: bool, root: Path | None, refuse_proposals: bool) -> None:
     """First install: propagation + seed + merge per COR-001 / COR-002 / COR-004.
 
     Announces the resolved install target and why it was chosen, then confirms
@@ -2502,6 +4485,7 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None) -> None:
     workspace folder as a root, and guides rather than silently installing into a
     repository git cannot verify (issue #787).
     """
+    refuse_inside_migration("init")
     cwd = Path.cwd()
 
     if here and root is not None:
@@ -2575,7 +4559,7 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None) -> None:
                 f"status` to see why."
             )
         click.echo(f"pkit init -> {target}  (explicit target, --root)")
-        install_kit(target, dry_run=dry_run)
+        install_kit(target, dry_run=dry_run, refuse_proposals=refuse_proposals)
         return
 
     target, reason = resolve_init_target(cwd)
@@ -2742,7 +4726,7 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None) -> None:
                 f"install there, or run `pkit init`\n"
                 f"       from {target}.",
             )
-        install_kit(target, dry_run=dry_run)
+        install_kit(target, dry_run=dry_run, refuse_proposals=refuse_proposals)
         return
 
     # Target IS the current directory (GIT_ROOT, --here, or a fresh non-git
@@ -2756,7 +4740,7 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None) -> None:
             f"       Re-run with --yes to install project-kit into {target}.",
         )
 
-    install_kit(target, dry_run=dry_run)
+    install_kit(target, dry_run=dry_run, refuse_proposals=refuse_proposals)
 
 
 @main.command()
@@ -2789,6 +4773,7 @@ def _run_report_list(*, tree: bool = False) -> None:
         list_my_reports,
         list_my_reports_tree,
         local_reported_notes,
+        posting_account,
     )
 
     if not gh_authenticated():
@@ -2797,6 +4782,12 @@ def _run_report_list(*, tree: bool = False) -> None:
             f"    https://github.com/{REPORT_TARGET}/issues?q=is%3Aissue+author%3A%40me"
         )
         return
+    # Whose reports: the acting account, or none named (ADR-094 point 6).
+    reading = posting_account()
+    if reading.account is None:
+        raise click.ClickException(
+            f"pkit cannot tell whose reports to list: {reading.because()}. Nothing was listed."
+        )
 
     # The one-tracking-truth cross-tag (#664): a row whose issue a local
     # reported/ note references is tagged [note: <slug>] — derived live,
@@ -2807,7 +4798,7 @@ def _run_report_list(*, tree: bool = False) -> None:
     notes = local_reported_notes(target_root, REPORT_TARGET) if target_root else {}
 
     if tree:
-        rows = list_my_reports_tree(REPORT_TARGET, target_root)
+        rows = list_my_reports_tree(REPORT_TARGET, target_root, account=reading.account)
         if rows is None:
             raise click.ClickException("could not read your reports (gh error).")
         if not rows:
@@ -2820,7 +4811,7 @@ def _run_report_list(*, tree: bool = False) -> None:
                 click.echo(f"      └ {_tracked_fix_row(n, fix)}")
         return
 
-    reports = list_my_reports(REPORT_TARGET, target_root)
+    reports = list_my_reports(REPORT_TARGET, target_root, account=reading.account)
     if reports is None:
         raise click.ClickException("could not read your reports (gh error).")
     if not reports:
@@ -2984,7 +4975,10 @@ def _run_inbox_resolved(target: str, *, assume_yes: bool) -> None:
     """The `--resolved` close-prompt: list fully-tracked reports, then confirm a
     comment + close **per report, interactively only**. `--yes`/non-interactive
     never closes — listing is the whole autonomous surface (the same
-    produce-don't-act asymmetry as the reporter side's --yes, ADR-047)."""
+    produce-don't-act asymmetry as the reporter side's --yes, ADR-047). Off a
+    terminal without --yes the close is refused after the listing, so an answer
+    piped in closes nothing (#2003)."""
+    from project_kit.project_config import ConsentRefused, stdin_is_tty
     from project_kit.report import close_report_as_resolved, list_resolved
 
     rows = list_resolved(target)
@@ -3003,6 +4997,11 @@ def _run_inbox_resolved(target: str, *, assume_yes: bool) -> None:
             "confirm (never autonomous)."
         )
         return
+    if not stdin_is_tty():
+        raise ConsentRefused(
+            "refusing to close the resolved reports: stdin is not a terminal, so nobody can "
+            "confirm each close (#2003). Nothing was closed. `--yes` lists them without asking."
+        )
     click.echo("")
     for r, tracked in rows:
         if not click.confirm(f"Post a closing comment on #{r.number} and close it?", default=False):
@@ -3116,8 +5115,10 @@ def _run_report(
     """Reporter path (#662 realization of ADR-047). The **API post is
     primary**: with `gh` authenticated, the full payload (body + any overflow
     comment) is shown once, the confirm names the target AND the posting
-    identity ("posts as @<gh login> to <owner/repo>"), and only then does the
-    `gh` post run — the note travels as the issue body, never URL-embedded.
+    identity ("posts as @<account> to <owner/repo>", the account the acting-account
+    reading names, ADR-094 point 6), and only then does the `gh` post run — the
+    note travels as the issue body, never URL-embedded. Where the reading names
+    no account, nothing posts: the payload is kept as a draft, saying why.
 
     The prefilled-URL form survives only where it is honest: no `gh` auth, or
     an explicit `--url`/`--open` — and only within `URL_BUDGET` (over it the
@@ -3155,9 +5156,9 @@ def _run_report(
         attach_note,
         build_new_issue_url,
         compose_report,
-        current_login,
         gh_authenticated,
         lint_redaction,
+        posting_account,
         render_finding,
         stage_report,
     )
@@ -3176,8 +5177,12 @@ def _run_report(
     want_url = use_url or open_browser
     gh_ok = gh_authenticated()
     # Interactive = the path that can actually post (the prompt-once name flow
-    # runs only there; --yes / URL / no-auth paths resolve silently).
-    interactive = not assume_yes and not want_url and gh_ok
+    # runs only there; --yes / URL / no-auth paths resolve silently). Off a
+    # terminal nobody can be asked, so the name is resolved silently too, and
+    # the post itself is refused at its confirmation (#2003).
+    from project_kit.project_config import stdin_is_tty
+
+    interactive = not assume_yes and not want_url and gh_ok and stdin_is_tty()
     project, ws = _resolve_report_context(
         target_root,
         workstream_override=workstream_override,
@@ -3198,11 +5203,22 @@ def _run_report(
         raise click.ClickException(str(exc)) from exc
 
     payload = SendPayload(body)
-    findings: list = []
+    findings: list[RedactionFinding] = []
     note_path: Path | None = None
     if scratchpad_note:
         note_path = scratchpads.resolve_note(target_root, scratchpad_note)
         note_text = note_path.read_text(encoding="utf-8")
+        # Refused before anything is sent where the note could not record the
+        # send (#2923). A browser filing is recorded by `scratchpad reported`,
+        # which writes no report context.
+        stamps_context = assume_yes or (gh_ok and not want_url)
+        scratchpads.refuse_unrecordable_send(
+            target_root,
+            note_path,
+            note_text,
+            project=project if stamps_context else None,
+            workstream=ws if stamps_context else None,
+        )
         findings = lint_redaction(note_text)
         payload = attach_note(body, note_path.name, note_text)
         url = build_new_issue_url(
@@ -3243,11 +5259,30 @@ def _run_report(
         )
         return
 
-    # API-primary gated path: gh authenticated, interactive.
-    if findings and not _confirm_past_redaction_findings([render_finding(f) for f in findings]):
+    # API-primary gated path: gh authenticated; asked at a terminal, refused off one.
+    # It posts only as an account it can name, and otherwise keeps the draft
+    # (ADR-094 point 6).
+    reading = posting_account()
+    if reading.account is None:
+        draft = stage_report(
+            target_root,
+            kind=kind,
+            title=title,
+            payload=payload,
+            findings=findings,
+            note_path=note_path,
+            project=project,
+            workstream=ws,
+        )
+        click.echo(_unnamed_post_message(reading, draft.draft_id))
+        _echo_stage_location(project_root, target_root)
+        return
+    if findings and not _confirm_past_redaction_findings(
+        [render_finding(f) for f in findings], refusal=_POST_REFUSAL
+    ):
         click.echo("Not posted — edit the note and re-run.")
         return
-    if _confirm_send_payload(kind, payload, current_login()):
+    if _confirm_send_payload(kind, payload, reading, refusal=_POST_REFUSAL):
         outcome = _post_confirmed_payload(
             target_root,
             kind=kind,
@@ -3345,21 +5380,47 @@ def _run_report_url_path(
     _echo_reported_followup(note_path)
 
 
-def _confirm_send_payload(kind: str, payload, login: str | None) -> bool:
+#: The refusal of a post nobody can confirm, off a terminal (#2003).
+_POST_REFUSAL = (
+    "refusing to post: stdin is not a terminal, so nobody can confirm the post (#2003). "
+    "Nothing was posted. Run it again at a terminal, or with --yes to stage it for "
+    "`pkit report submit <id>`, which a person runs at a terminal."
+)
+
+
+def _unnamed_post_message(reading: acting_account.Reading, draft_id: str) -> str:
+    """What a send says where the acting account is not named (ADR-094 point
+    6): nothing was posted, why, and the two ways the kept draft still goes."""
+    return (
+        f"Not posted: pkit cannot tell which account it would post as: {reading.because()}.\n"
+        f"Kept as a draft: pkit report submit {draft_id}\n"
+        "Submit it once `pkit account read` names the account, or file it through the "
+        "prefilled form (`--url`), which the browser's signed-in account authors."
+    )
+
+
+def _confirm_send_payload(
+    kind: str, payload, reading: acting_account.Reading, *, refusal: str
+) -> bool:
     """Show the FULL send payload (body + any overflow comment) once and
-    confirm it as a single gesture, naming both the target and the posting
-    identity (#662 — the identity is surfaced so a CLI-vs-browser split can
-    never misattribute an API post)."""
+    confirm it as a single gesture, naming both the target and the account it
+    posts as, the acting account `reading` names, said to be a bot's where it
+    is one (#662 — the account is surfaced so a CLI-vs-browser split can never
+    misattribute an API post; ADR-094 point 6). The caller asks only where
+    `reading` names an account. Off a terminal `refusal` is raised and no
+    answer is read (#2003)."""
+    from project_kit.acting_account import kind_phrase
+    from project_kit.project_config import confirm_at_terminal
     from project_kit.report import REPORT_TARGET
 
-    who = f"@{login}" if login else "your gh CLI identity (login unresolved)"
+    who = kind_phrase(reading)
     click.echo(
         "tip: the paired `report-author` skill guides composing (COR-005) — "
         "hand-running the verbs skips that help.\n"
     )
     click.echo(
-        f"This posts a PUBLIC {kind} issue to {REPORT_TARGET} as {who} — your "
-        "gh CLI identity — with this body:\n"
+        f"This posts a PUBLIC {kind} issue to {REPORT_TARGET} as {who} — the account "
+        "gh's credential acts as — with this body:\n"
     )
     click.echo(payload.body)
     if payload.overflow_comment is not None:
@@ -3369,7 +5430,7 @@ def _confirm_send_payload(kind: str, payload, login: str | None) -> bool:
             "send, per ADR-047):\n"
         )
         click.echo(payload.overflow_comment)
-    return click.confirm(f"\nPost as {who} to {REPORT_TARGET}?", default=False)
+    return confirm_at_terminal(f"\nPost as @{reading.account} to {REPORT_TARGET}?", refusal=refusal)
 
 
 def _post_confirmed_payload(
@@ -3514,13 +5575,16 @@ def _echo_redaction_warnings(warnings: list[str]) -> None:
     click.echo("")
 
 
-def _confirm_past_redaction_findings(warnings: list[str]) -> bool:
+def _confirm_past_redaction_findings(warnings: list[str], *, refusal: str) -> bool:
     """Interactive form of the redaction lint: edit-or-send-anyway. Takes
-    rendered lines, same as `_echo_redaction_warnings`."""
+    rendered lines, same as `_echo_redaction_warnings`. Off a terminal
+    `refusal` is raised and no answer is read (#2003)."""
+    from project_kit.project_config import confirm_at_terminal
+
     click.echo("Possible un-redacted content in the attached note:")
     for line in warnings:
         click.echo(f"  {line}")
-    return click.confirm("\nSend anyway? (decline to edit the note first)", default=False)
+    return confirm_at_terminal("\nSend anyway? (decline to edit the note first)", refusal=refusal)
 
 
 def _echo_overflow_draft_note(payload) -> None:
@@ -3778,11 +5842,11 @@ def report_submit(draft_id: str | None, assume_yes: bool) -> None:
     not lost, it is simply invisible from this one (#693).
     """
     from project_kit.report import (
-        current_login,
         drafts_dir,
         gh_authenticated,
         list_staged,
         load_staged,
+        posting_account,
     )
 
     project_root = find_target_root()
@@ -3818,13 +5882,36 @@ def report_submit(draft_id: str | None, assume_yes: bool) -> None:
         )
     if not gh_authenticated():
         raise click.ClickException("submit posts via gh — authenticate first (`gh auth login`).")
-    if draft.warnings and not _confirm_past_redaction_findings(list(draft.warnings)):
+    reading = posting_account()
+    if reading.account is None:
+        raise click.ClickException(
+            f"not posted — draft kept ({draft.draft_id}): pkit cannot tell which account it "
+            f"would post as: {reading.because()}. Submit it once `pkit account read` names "
+            "the account."
+        )
+    note_path = (target_root / draft.note) if draft.note else None
+    if note_path is not None and note_path.is_file():
+        # The note may have changed since it was staged (#2923); the draft is kept.
+        scratchpads.refuse_unrecordable_send(
+            target_root,
+            note_path,
+            note_path.read_text(encoding="utf-8"),
+            project=draft.project,
+            workstream=draft.workstream,
+        )
+    refusal = (
+        "refusing to post: stdin is not a terminal, so nobody can confirm the post (#2003). "
+        f"Nothing was posted, and the draft is kept. Run `pkit report submit "
+        f"{draft.draft_id}` at a terminal."
+    )
+    if draft.warnings and not _confirm_past_redaction_findings(
+        list(draft.warnings), refusal=refusal
+    ):
         click.echo("Not posted — draft kept; edit the source note and restage.")
         return
-    if not _confirm_send_payload(draft.kind, draft.payload, current_login()):
+    if not _confirm_send_payload(draft.kind, draft.payload, reading, refusal=refusal):
         click.echo(f"\nNot posted — draft kept ({draft.draft_id}).")
         return
-    note_path = (target_root / draft.note) if draft.note else None
     outcome = _post_confirmed_payload(
         target_root,
         kind=draft.kind,
@@ -3863,16 +5950,23 @@ def report_submit(draft_id: str | None, assume_yes: bool) -> None:
     "--force",
     is_flag=True,
     default=False,
-    help="Overwrite an installed capability even when the source version is "
-    "OLDER than the installed one (a downgrade). Without this, sync refuses "
-    "such a downgrade rather than silently clobbering newer state (issue #524).",
+    help="Ignored, and removed in a later release. Sync never copies a capability "
+    "over a newer one: it copies each at the version the project records.",
 )
 def sync(dry_run: bool, force: bool) -> None:
-    """Re-run propagation: refresh kit-owned content from source (per COR-001)."""
+    """Reconcile the project at the version it records: copy that release's
+    content, regenerate the derivable state, and move no version (COR-059)."""
+    refuse_inside_migration("sync")
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    run_sync(target_root, dry_run=dry_run, force=force)
+    if force:
+        # Accepted and ignored for one release (ADR-065 point 10). Its one effect,
+        # copying an older capability over a newer one, moved a version down.
+        from project_kit.sync import SYNC_FORCE_IGNORED
+
+        click.echo(SYNC_FORCE_IGNORED, err=True)
+    run_sync(target_root, dry_run=dry_run)
 
 
 @main.command()
@@ -3889,6 +5983,7 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     Optional TARGETS filter to specific adapter names; all installed adapters
     that ship a merge primitive run by default.
     """
+    refuse_inside_migration("merge")
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
@@ -3908,65 +6003,132 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     is_flag=True,
     default=False,
     help="Keep this project un-pinned (opt out of pin-by-default): it keeps "
-    "following the installed global tool. Per ADR-049.",
+    "following the installed global tool. Per ADR-064.",
 )
 @click.option(
     "--no-self-update",
     "no_self_update",
     is_flag=True,
     default=False,
-    help="Don't update the pkit tool itself when it's stale — just print the "
-    "command (the old detect-and-instruct behaviour). Per ADR-044.",
+    help="Don't update the pkit tool itself when it's stale — just print the command. Per ADR-063.",
 )
-def upgrade(dry_run: bool, no_pin: bool, no_self_update: bool) -> None:
+@click.option(
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Proceed when a capability this upgrade moves would fall outside the range a "
+    "capability that does not move declares for it (COR-030), or leave that "
+    "capability's mandatory connection unmet (COR-053 point 6). It overrides "
+    "those two warnings and nothing else. A pinned project's upgrade passes it to the "
+    "newer release it hands over to. Per ADR-065 points 6 and 9.",
+)
+@click.option(
+    "--pre",
+    is_flag=True,
+    default=False,
+    help="Move the project to the newest release, release candidates included, a "
+    "withdrawn candidate passed by. Where that is a candidate newer than this pkit, its "
+    "own upgrade runs through the router's bypass, and the project is pinned there. "
+    "Where it is a final release, --pre hands over to none. It never installs a "
+    "candidate as the tool. Per ADR-089 point 8 and ADR-092 point 4.",
+)
+def upgrade(dry_run: bool, no_pin: bool, no_self_update: bool, force: bool, pre: bool) -> None:
     """Transition the project to a newer backbone (per COR-010).
 
-    Bumps the project to the source kit's current backbone version. To
+    Moves the project to the source kit's current backbone version, running
+    every migration inside the transition, in COR-010's order (ADR-065 point
+    4). A new naming collision a capability's version brings is asked about
+    at a terminal, and refused without one, before anything is written. To
     upgrade a single capability, use `pkit capabilities upgrade <name>`.
 
-    **Updates the pkit tool itself** when it is behind (ADR-044): it runs
-    `uv tool install --force …@<latest>` and re-runs the upgrade under the new
-    version — degrading to just printing the command when non-interactive or if the
-    install is declined. `--no-self-update` keeps the print-only behaviour. Run
-    outside any project, `pkit upgrade` updates the tool only.
+    **Updates the pkit tool itself** when it is behind (ADR-063): run by the
+    `uv`-installed tool, it runs `uv tool install --force …@<latest>` and re-runs
+    the upgrade under the new version — degrading to just printing the command
+    when non-interactive, under a pkit that is not the installed tool, or if the
+    install is declined. When it detects a failed hand-over to the new version,
+    it stops before it syncs or pins and names the command to re-run.
+    `--no-self-update` only prints the command. Run outside any project,
+    `pkit upgrade` updates the tool only.
 
-    **Pins the project by default** at the version it upgrades to (ADR-049), so it
+    **Pins the project by default** at the version it upgrades to (ADR-064), so it
     stays version-locked with no separate `pkit pin` step. Pass `--no-pin` to keep
-    it un-pinned. A project that is already pinned advances its pin either way;
-    self-host is never pinned.
+    it un-pinned. In a project that is already pinned, `--no-pin` changes nothing:
+    the upgrade keeps the pin, and raises it when it reaches a newer version.
+    Self-host is never pinned.
+
+    **In a pinned project** the upgrade runs under the pin's code (ADR-065 point
+    9): it hands over to a newer latest release, passing `--dry-run` and
+    `--force`, or else finishes the transition to its pin. It never updates the
+    tool. Where the router could not fetch the pin and runs the installed pkit
+    instead, it refuses, before it writes anything.
+
+    **A release candidate only on request** (ADR-089 points 7 and 8). `--pre`
+    moves the project to the newest release, candidates included, a withdrawn
+    candidate passed by (ADR-092 point 4), handing over to a candidate's own
+    upgrade where that is newer than this pkit. An upgrade
+    whose target is a candidate nobody asked for, by `--pre`, by a run with
+    routing bypassed, or by a pin that names it, refuses before it writes. A move
+    to a candidate always pins, and `--no-pin` is refused on it.
     """
+    refuse_inside_migration("upgrade")
     target_root = find_target_root()
     if target_root is None:
         # Outside any project: update the tool only ("just update my tool").
         run_tool_update(dry_run=dry_run, self_update=not no_self_update)
         return
-    run_upgrade(target_root, dry_run=dry_run, pin=not no_pin, self_update=not no_self_update)
+    run_upgrade(
+        target_root,
+        dry_run=dry_run,
+        pin=not no_pin,
+        self_update=not no_self_update,
+        force=force,
+        pre=pre,
+    )
 
 
 @main.command()
 @click.argument("version", required=False)
-def pin(version: str | None) -> None:
+@click.option(
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Pass `--force` to the `pkit upgrade` a newer VERSION runs: it overrides that "
+    "upgrade's two dependency-gate warnings and nothing else. A VERSION whose upgrade "
+    "has no `--force` stops with an error, and the pin does not move. The refusal of an "
+    "older VERSION takes no override. Per ADR-065 point 9.",
+)
+def pin(version: str | None, force: bool) -> None:
     """Pin this project to a pkit version (per ADR-049): write `.pkit/version-pin`.
 
     VERSION, when given, is a version number only — `1.145.0`, or `v1.145.0`
-    (a single leading `v` is stripped). Branch, commit-sha, and pre-release /
-    build-metadata pins are refused: the router can only route a bare `v<semver>`
-    tag, so those are deferred. Both forms require `.pkit/manifest.yaml` (the
-    project's recorded content version); run `pkit sync` first if it is absent.
+    (a single leading `v` is stripped) — or a release candidate in PEP 440's
+    normal form, `2.0.0rc1`, which asks for that candidate (ADR-089 point 6).
+    Branch, commit-sha, other pre-release and build-metadata pins are refused,
+    and so is a candidate spelt another way, such as `2.0.0-rc.1`, naming its
+    normal form: the router routes a pin to the tag `v<pin>` as written. Both
+    forms require `.pkit/manifest.yaml` (the project's recorded content version);
+    if it is absent, `pkit upgrade` writes it.
 
     With no argument, freezes the project at its current CONTENT version
     (`.pkit/manifest.yaml`'s `backbone_version`) — the common case: lock this
     project where its content is, don't move it. With a VERSION token, the
-    behaviour depends on how it orders against that content version:
+    behaviour depends on how it orders against that content version, by PEP 440,
+    where a candidate sorts below its final release:
 
     \b
     - equal   → freeze in place (write the pin, no content sync);
     - newer   → reconcile content forward to the target under that version's own
-                code, then flip the pin last (atomically);
+                code, then flip the pin last (atomically); `--force` passes
+                to the target's upgrade;
     - older   → REFUSED — pkit migrations are forward-only (COR-010), so there is
-                no safe downgrade; `git checkout` the `.pkit/` tree to roll back.
+                no safe downgrade; revert the commit of each upgrade since that
+                version to roll back.
 
-    Once the directive exists, the pkit router re-execs `uvx project-kit@<pin>` so
+    A VERSION that names a withdrawn release candidate, one the tag
+    `withdrawn/v<candidate>` marks, is warned of, and the pin goes on (ADR-092
+    point 4).
+
+    Once the directive exists, the pkit router re-execs `uvx --from …@v<pin> pkit` so
     the pinned version serves every command; a global-tool upgrade no longer moves
     this project. Raise the pin later with `pkit upgrade`; remove it with
     `pkit unpin`.
@@ -3974,13 +6136,14 @@ def pin(version: str | None) -> None:
     Refused in the methodology's source repository, where the router runs the
     checkout's own code before any pin is read (ADR-059).
     """
+    refuse_inside_migration("pin")
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     if version is None:
         freeze_at_content(target_root)
         return
-    reconcile_pin(target_root, version)
+    reconcile_pin(target_root, version, force=force)
 
 
 @main.command()
@@ -3990,10 +6153,19 @@ def unpin() -> None:
     The project reverts to floating on the installed pkit binary — the router
     runs the installed tool as-is (today's un-pinned behaviour). Idempotent: it
     is fine to run when no pin file is present.
+
+    Refused, before anything is written, in a project whose manifest records a
+    release candidate: a project on a candidate stays pinned (ADR-089 point 7).
+    The message names the ways off the candidate (PRJ-016 point 4).
     """
+    from project_kit.candidates import refuse_unpin
+    from project_kit.manifest import read_backbone_manifest
+
+    refuse_inside_migration("unpin")
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
+    refuse_unpin(read_backbone_manifest(target_root))
     pin_path = router.pin_file_path(target_root)
     if pin_path.exists():
         router.write_version_pin(target_root, None)
@@ -4031,6 +6203,22 @@ def _visibility_target() -> Path:
     return target_root
 
 
+def _confirm_untrack(question: str, *, wrote_region: bool = False) -> bool:
+    """Ask before untracking the footprint; refuse off a terminal (#2003).
+
+    `wrote_region`: `visibility private` wrote its `.git/info/exclude` region
+    before asking, so the refusal says so."""
+    from project_kit.project_config import confirm_at_terminal
+
+    written = " `.git/info/exclude` now lists them, but" if wrote_region else ""
+    return confirm_at_terminal(
+        question,
+        refusal="refusing to remove the tracked footprint files from the index: stdin is not "
+        f"a terminal, so nobody can confirm it (#2003).{written} They stay tracked. Run "
+        "`pkit visibility untrack` at a terminal.",
+    )
+
+
 @visibility.command("shared")
 @click.option(
     "--dry-run",
@@ -4043,7 +6231,9 @@ def visibility_shared(dry_run: bool) -> None:
     from project_kit import visibility as vis
 
     click.echo(
-        vis.set_visibility(_visibility_target(), "shared", dry_run=dry_run, confirm=click.confirm),
+        vis.set_visibility(
+            _visibility_target(), "shared", dry_run=dry_run, confirm=_confirm_untrack
+        ),
         nl=False,
     )
 
@@ -4061,7 +6251,12 @@ def visibility_private(dry_run: bool) -> None:
     from project_kit import visibility as vis
 
     click.echo(
-        vis.set_visibility(_visibility_target(), "private", dry_run=dry_run, confirm=click.confirm),
+        vis.set_visibility(
+            _visibility_target(),
+            "private",
+            dry_run=dry_run,
+            confirm=lambda question: _confirm_untrack(question, wrote_region=True),
+        ),
         nl=False,
     )
 
@@ -4083,7 +6278,9 @@ def visibility_untrack(dry_run: bool) -> None:
     """
     from project_kit import visibility as vis
 
-    click.echo(vis.untrack(_visibility_target(), dry_run=dry_run, confirm=click.confirm), nl=False)
+    click.echo(
+        vis.untrack(_visibility_target(), dry_run=dry_run, confirm=_confirm_untrack), nl=False
+    )
 
 
 @capabilities.command("upgrade")
@@ -4101,7 +6298,7 @@ def visibility_untrack(dry_run: bool) -> None:
     default=False,
     help="Proceed even when upgrading this capability would desync an installed "
     "dependent's declared version range (COR-030) or leave another capability's "
-    "mandatory process connection unmet (COR-053 point 6). Mirrors the uninstall "
+    "mandatory connection unmet (COR-053 point 6). Mirrors the uninstall "
     "--force shape; use when cascade-upgrading dependents manually.",
 )
 @click.option(
@@ -4111,15 +6308,24 @@ def visibility_untrack(dry_run: bool) -> None:
     help="Show what would happen without writing any files.",
 )
 def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: bool) -> None:
-    """Refresh a single installed capability from source (per COR-017).
+    """Move a single installed capability to the version the source ships (COR-017).
 
-    Walks the capability's source subtree, detects any *new* naming
-    collisions introduced since install, and either:
-    - Refreshes in place if no new collisions are found, preserving any
-      skip state from the original install.
+    A transition of one capability (ADR-065 point 4, COR-010): first sync's
+    guard, which stops it under a pkit at another version than the project
+    records or over an unfinished upgrade (point 7), then its checks, which may
+    refuse and write nothing, then its manifest's move under `project/` and the
+    skips chosen, its copy, its migrations after the copy, its restamp, and its
+    derivable state. It writes neither of the backbone's two recorded versions.
+    Its checks begin with the refusal of a capability this pkit ships older
+    than the project records, which nothing overrides.
+
+    It detects the *new* naming collisions the source version brings (a name
+    its installed copy holds, or its record skips, is not new), and either:
+    - Moves it if no new collisions are found, keeping the skips its
+      record holds.
     - Refuses (without --interactive) and suggests `--interactive` if
       new collisions exist.
-    - Prompts per collision and then refreshes with the merged skip
+    - Prompts per collision and then moves it with the merged skip
       state (with --interactive).
 
     Also enforces capability dependency constraints (COR-030) with a
@@ -4131,6 +6337,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
       warning and require --force to proceed (not a hard block; a hard
       block would deadlock since cascade-upgrade is out of scope).
     """
+    refuse_inside_migration("capabilities upgrade")
     from project_kit import capabilities as caps
 
     target_root = find_target_root()
@@ -4140,6 +6347,11 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         raise click.ClickException(f"{target_root}/.pkit/ does not exist. Run 'pkit init' first.")
 
     source_kit = find_source_kit()
+    # Sync's guard first (ADR-065 points 4 and 7): it stops wherever `pkit sync`
+    # stops, before anything is read or written, under `--dry-run` too, and lets
+    # the methodology's source pass. So the version this command moves the
+    # capability to is the one the project's recorded release ships.
+    refuse_version_mismatch(target_root, source_kit, command=f"capabilities upgrade {name}")
     # The methodology's source repository run by code that is not its own (the
     # gap, ADR-059): refuse before anything is read or written (#1090).
     refuse_propagation_into_source(
@@ -4164,9 +6376,15 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
     # "no longer ships" and steer the adopter toward the destructive uninstall).
     # "Upgrade" for it means re-applying deploy from the in-repo tree, mirroring
     # the sync skip-branch.
-    if caps.read_capability_origin(target_root, name) == caps.INCUBATED_IN_REPO:
+    origin = caps.read_capability_origin(target_root, name)
+    if origin == caps.INCUBATED_IN_REPO:
         _upgrade_incubated_capability(target_root, source_kit, name, dry_run=dry_run)
         return
+    # An externally-sourced capability moves by its pin, never as shipped
+    # (COR-041), and moving a pin waits on #3229. Refused before the bundle is
+    # read, so a capability the bundle ships by the same name is never taken for it.
+    if origin == caps.EXTERNALLY_SOURCED:
+        _refuse_upgrading_externally_sourced(target_root, name)
     # The methodology's source run by its own code (ADR-059 point 2): the tree a
     # kit-shipped capability is refreshed from is its own subtree, so there is
     # nothing to copy and no migration to run — re-deploy it in place (#1107).
@@ -4181,6 +6399,20 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             "Use `pkit capabilities uninstall` to remove the orphan, or sync "
             "the source kit if you expect it to ship."
         )
+
+    # Step 1 (ADR-065 point 4). First the refusal of a capability this pkit's
+    # bundle ships older than the project records (point 7), with no override:
+    # a transition never moves a recorded version down. The record is read once,
+    # before anything is written, and serves the collision flow below.
+    record = caps.read_capability_record(target_root, name, release=source_kit)
+    move = capability_move(name, record.version, capability_source.package.version)
+    refuse_components_bundled_older(
+        [move] if move is not None else [], command=f"capabilities upgrade {name}"
+    )
+
+    # Compatibility (ADR-065 point 4, step 1; COR-010): the new version's
+    # `requires_backbone` must admit the backbone the project records.
+    _check_backbone_satisfied(target_root, capability_source)
 
     # --- Capability dependency check: direction-split (COR-030) ---
 
@@ -4207,7 +6439,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             f"unsatisfied dependencies:\n" + "\n".join(lines) + "\n"
             "Install or upgrade the required capabilities first, then retry."
         )
-    # The same direction for its mandatory process connections (COR-053 point 6):
+    # The same direction for its mandatory connections (COR-053 point 6):
     # the new version's generated `depends-on` against the wiring it would leave.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -4216,47 +6448,16 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
     # dependents. Warn loudly + require --force (not a hard block — a hard block
     # would deadlock since cascade-upgrade is out of scope per COR-030).
     new_version = capability_source.package.version
-    desynced_dependents = _find_desynced_dependents(
-        target_root, dep_name=name, new_dep_version=new_version
+    _gate_desynced_dependents(
+        target_root,
+        name,
+        new_version,
+        action=f"upgrading {name!r} to v{new_version}",
+        verb="upgrade",
+        moving="the new version",
+        force=force,
     )
-    if desynced_dependents and not force:
-        click.echo(
-            "\n  "
-            + cli_render.style(
-                "strong",
-                f"Warning: upgrading {name!r} to v{new_version} would desync "
-                f"{len(desynced_dependents)} installed dependent(s):",
-            )
-        )
-        for dep_cap, declared_range in desynced_dependents:
-            click.echo(
-                f"    - '{dep_cap}' declares {name!r} {declared_range} "
-                f"(v{new_version} is outside this range)"
-            )
-        raise click.ClickException(
-            "refusing to upgrade: the new version would desync installed dependents.\n"
-            "Upgrade those capabilities to versions compatible with the new range, "
-            "then retry — or pass --force to proceed anyway and fix dependents "
-            "manually (the deadlock-free override per COR-030)."
-        )
-    if desynced_dependents and force:
-        click.echo(
-            "\n  "
-            + cli_render.style(
-                "strong",
-                f"Warning (--force): upgrading {name!r} to v{new_version} "
-                f"desyncs {len(desynced_dependents)} dependent(s):",
-            )
-        )
-        for dep_cap, declared_range in desynced_dependents:
-            click.echo(
-                f"    - '{dep_cap}' declares {name!r} {declared_range} "
-                f"(v{new_version} is outside this range)"
-            )
-        click.echo(
-            "  Proceeding under --force; upgrade dependent capabilities to restore consistency."
-        )
-    # The same direction for mandatory process connections aimed at this
+    # The same direction for mandatory connections aimed at this
     # capability (COR-053 point 6): warn, naming each, and proceed under --force.
     _warn_mandatory_counterparts(
         target_root,
@@ -4269,11 +6470,17 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
 
     # --- Collision detection ---
 
-    # Detect collisions introduced by the upgraded source. Filter
-    # self-collisions against the currently-installed copy — those will
-    # be replaced in place.
-    new_collisions = caps.detect_upgrade_collisions(target_root, capability_source)
-    prior_skipped = list(caps.read_prior_skipped_artifacts(target_root, name))
+    # The new collisions the source version brings (ADR-065 point 6): a name its
+    # installed copy holds, or its record skips, is not new, and an artefact of
+    # the release, core's or another shipped capability's, is the release's.
+    prior_skipped = list(record.skipped)
+    new_collisions = caps.detect_new_collisions(
+        target_root,
+        capability_source,
+        skipped=prior_skipped,
+        released=caps.shipped_capability_names(target_root, source_kit),
+        release=source_kit,
+    )
 
     if new_collisions and not interactive:
         click.echo(
@@ -4295,6 +6502,10 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         )
 
     new_skipped: list[tuple[str, str]] = []
+    # An override replaces the project's artefact (COR-017), and takes the name
+    # out of the skip state, so the capability's artefact is copied in.
+    overrides: list[tuple[str, str]] = []
+    overridden: list[Path] = []
     if new_collisions and interactive:
         click.echo(
             "\n  "
@@ -4303,20 +6514,52 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             )
             + "\n"
         )
+        _refuse_collisions_off_terminal(
+            target_root,
+            new_collisions,
+            f"pkit capabilities upgrade {shlex.quote(name)} --interactive",
+        )
         for finding in new_collisions:
-            choice = _resolve_collision_interactive(target_root, finding, dry_run=dry_run)
+            choice = caps.resolve_collision_interactive(target_root, finding, capability=name)
             if choice == "skip":
                 new_skipped.append((finding.artifact_kind, finding.artifact_name))
+            else:
+                overrides.append((finding.artifact_kind, finding.artifact_name))
+                overridden.extend(
+                    caps.project_artefact_paths(
+                        target_root, finding.artifact_kind, finding.artifact_name
+                    )
+                )
 
     # Merge prior + new skip state. De-dup by (kind, name).
-    merged_skipped = tuple(sorted(set(prior_skipped).union(new_skipped)))
+    merged_skipped = tuple(sorted(set(prior_skipped).union(new_skipped).difference(overrides)))
+    # An override of an agent another capability ships records the project's
+    # choice of this one for the name (COR-017).
+    chosen = caps.overridden_agent_choices(
+        new_collisions, {artefact for kind, artefact in overrides if kind == "agent"}, name
+    )
 
+    # The transition of one capability (ADR-065 point 4): its manifest moves
+    # under project/, the skips chosen above are recorded and each override
+    # removes the project's artefact, then its copy, its migrations and its
+    # restamp.
+    from project_kit import loaded_rules
+
+    # Its loaded set is read before the copy, and what the copy newly binds is said
+    # after it (ADR-076 point 6).
+    rules_before = loaded_rules.read_component(
+        name, loaded_rules.component_folder(target_root, name)
+    )
     refreshed_path = caps.refresh_capability(
         target_root,
         capability_source,
         skipped_artifacts=merged_skipped,
         dry_run=dry_run,
+        record=record,
+        overridden=overridden,
+        chosen=chosen,
     )
+    _echo_capability_bound(target_root, name, rules_before, capability_source.path)
 
     verb = "Would refresh" if dry_run else "Refreshed"
     skip_note = f" ({len(merged_skipped)} artifact(s) skipped)" if merged_skipped else ""
@@ -4330,10 +6573,14 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
     )
 
     if not dry_run:
-        # Re-run installed adapter primitives so the harness side picks
-        # up any newly-added skills/agents from the upgraded capability,
-        # then provision its query commands, as sync would (#1090).
+        # Its derivable state (ADR-065 point 4, step 8, for this capability):
+        # re-run installed adapter primitives so the harness side picks up any
+        # newly-added skills/agents from the upgraded capability, render
+        # `.pkit/.gitignore` again, which reads the capability's runtime-ignore
+        # declarations, then provision its query commands, as sync would (#1090).
         _deploy_capability(target_root, source_kit, name)
+    # Last, the questions its points declare (COR-061).
+    _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
 
 
 @main.command()
@@ -4363,9 +6610,9 @@ def validate(include_refs: bool, only: tuple[str, ...], skip: tuple[str, ...]) -
     grouped by functionality. Exit 1 on errors only.
 
     The backbone's members run first — manifests, schemas, configuration,
-    packages, connections, versions, friction, rule-sets, decisions, refs,
-    process, data — then each installed capability's, registered in its
-    package metadata (`validators:`, each naming a `commands:` leaf that
+    packages, connections, versions, decisions, friction, rule-sets, refs,
+    process, data, scratchpad — then each installed capability's, registered
+    in its package metadata (`validators:`, each naming a `commands:` leaf that
     declares the query contract). One renderer prints every section;
     warnings, information and reports print, only errors fail. The
     diff-scoped checks (`friction check`, `migrations check-diff`, `release
@@ -4397,7 +6644,8 @@ def validate(include_refs: bool, only: tuple[str, ...], skip: tuple[str, ...]) -
 
 @main.group()
 def refs() -> None:
-    """Reference-graph operations across agents, skills, decisions, hooks (per COR-013)."""
+    """Reference-graph operations across agents, skills, decisions, hooks (per COR-013),
+    and the lookups between a citation and its file, both ways."""
 
 
 @refs.command("validate")
@@ -4407,7 +6655,24 @@ def refs_validate() -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    issues = refs_mod.validate_corpus(target_root)
+    found = refs_mod.validate_corpus(target_root)
+    issues = [issue for issue in found if issue.kind not in refs_mod.WARNING_KINDS]
+    overrides = [issue for issue in found if issue.kind == refs_mod.UNKNOWN_OVERRIDE]
+    undeclared = [issue for issue in found if issue.kind == refs_mod.UNDECLARED_CATEGORY]
+    unknown_fields = [issue for issue in found if issue.kind == refs_mod.UNKNOWN_FIELD]
+    choices = [issue for issue in found if issue.kind == refs_mod.AGENT_CHOICE]
+    warnings = [
+        issue
+        for issue in found
+        if issue.kind in refs_mod.WARNING_KINDS
+        and issue.kind
+        not in (
+            refs_mod.UNKNOWN_OVERRIDE,
+            refs_mod.UNDECLARED_CATEGORY,
+            refs_mod.UNKNOWN_FIELD,
+            refs_mod.AGENT_CHOICE,
+        )
+    ]
     lines = [
         cli_render.style(
             "title",
@@ -4417,13 +6682,68 @@ def refs_validate() -> None:
     ]
     if not issues:
         lines.append("  " + cli_render.style("strong", "All checks passed."))
-        click.echo("\n".join(lines) + "\n", nl=False)
-        return
-    lines.append("  " + cli_render.style("strong", f"{len(issues)} issue(s) found:"))
-    for issue in issues:
-        lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    else:
+        lines.append("  " + cli_render.style("strong", f"{len(issues)} issue(s) found:"))
+        for issue in issues:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    if warnings:
+        lines.append(
+            "  "
+            + cli_render.style(
+                "strong",
+                f"{len(warnings)} warning(s) of a citation naming a point its record does not "
+                "hold, which do not fail the check:",
+            )
+        )
+        for issue in warnings:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    if overrides:
+        lines.append(
+            "  "
+            + cli_render.style(
+                "strong",
+                f"{len(overrides)} warning(s) of an override the deploy ignores, which do not "
+                "fail the check:",
+            )
+        )
+        for issue in overrides:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    if undeclared:
+        lines.append(
+            "  "
+            + cli_render.style(
+                "strong",
+                f"{len(undeclared)} warning(s) of a capability's category no installed "
+                "capability declares, which do not fail the check:",
+            )
+        )
+        for issue in undeclared:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    if unknown_fields:
+        lines.append(
+            "  "
+            + cli_render.style(
+                "strong",
+                f"{len(unknown_fields)} warning(s) of a key outside an agent definition's "
+                "fields, which do not fail the check:",
+            )
+        )
+        for issue in unknown_fields:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
+    if choices:
+        lines.append(
+            "  "
+            + cli_render.style(
+                "strong",
+                f"{len(choices)} warning(s) of an agent's name no choice settles, or a choice "
+                "that decides nothing, which do not fail the check:",
+            )
+        )
+        for issue in choices:
+            lines += [f"    {issue.location}", f"      → {issue.diagnosis}"]
     click.echo("\n".join(lines) + "\n", nl=False)
-    raise SystemExit(1)
+    if issues:
+        raise SystemExit(1)
 
 
 @refs.command("show")
@@ -4465,36 +6785,92 @@ def refs_who_references(target: str) -> None:
 
 
 @refs.command("lookup")
-@click.argument("record_id")
-def refs_lookup(record_id: str) -> None:
-    """Resolve a record ID (`COR-005`, `PRJ-002`) to its file, a rule (`RS-CMN-001`,
-    `RS-CMN-001#point`, `[living-docs:RS-LDOC-001]`) to its place in its rule set,
-    or a role or point address (`[pkit::documentation]`, `[pkit::documentation:readers]`)
-    to where an installed capability declares it."""
-    from project_kit import rule_sets as rule_sets_mod
+@click.argument("record_ids", metavar="RECORD_ID...", nargs=-1, required=True)
+@click.option(
+    "--json",
+    "as_json",
+    is_flag=True,
+    help="Print one document answering each id given, in order: where it lies, the file and "
+    "the host's anchor of a cited point's or rule's heading, whether that file arrives as a "
+    "synced copy, a point's record's partial-supersession line, or why it does not resolve. "
+    "Exit 0 either way.",
+)
+def refs_lookup(record_ids: tuple[str, ...], as_json: bool) -> None:
+    """Resolve a record ID (`COR-005`, `PRJ-002`) to its file, a point of a record
+    (`COR-050#14`, `PRJ-002#D1`) to its file and the anchor a repository host gives its
+    heading, a rule (`RS-CMN-001`, `RS-CMN-001#point`, `[living-docs:RS-LDOC-001]`) to
+    its place in its rule set, or a role or point address (`[pkit::documentation]`,
+    `[pkit::documentation:readers]`) to where an installed capability declares it. A
+    point of a record another overturns in part is followed by the record's top line,
+    which reads "Partially superseded by …". With `--json`, several ids at once,
+    answered in one document."""
+    import json
 
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    if refs_mod.is_address_citation(record_id):
-        address = refs_mod.resolve_address(target_root, record_id)
-        if address.malformed:
-            raise click.ClickException(f"{record_id!r} is {address.problem}.")
-        if not address.resolved:
-            raise click.ClickException(f"{record_id!r} does not resolve: {address.problem}.")
-        for location in address.locations:
-            click.echo(location)
+    if as_json:
+        document = refs_mod.lookup_document(target_root, record_ids)
+        click.echo(json.dumps(document, indent=2, ensure_ascii=False))
         return
-    if rule_sets_mod.is_rule_citation(record_id):
-        resolution = refs_mod.resolve_rule_citation(target_root, record_id)
-        if not resolution.resolved:
-            raise click.ClickException(f"{record_id!r} does not resolve: {resolution.problem}.")
-        click.echo(resolution.location)
+    if len(record_ids) != 1:
+        raise click.UsageError("several ids are looked up with --json, in one document.")
+    found = refs_mod.lookup(target_root, record_ids[0])
+    if found.problem is not None:
+        raise click.ClickException(f"{found.problem}.")
+    for path in found.paths:
+        click.echo(path)
+    if found.partial_supersession is not None:
+        click.echo(found.partial_supersession)
+
+
+@refs.command("records-for")
+@click.argument("paths", metavar="PATH...", nargs=-1, required=True)
+@click.option(
+    "--json",
+    "as_json",
+    is_flag=True,
+    help="Print one document answering each path given, in order: the `friction.exclude` "
+    "entry it lies under, each record tied to it directly with its ties, and each artefact "
+    "that anchors it with the records it rests on.",
+)
+def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
+    """The accepted records the anchors lead to from each PATH, the project's own first.
+
+    Tied directly: a record whose own path anchor matches the path, and each record the
+    artefact at the path anchors, whole or by point. Apart, each artefact whose path
+    anchor matches the path, the narrowest first, with the records it rests on. A path
+    under `friction.exclude` is one no path anchor stands on. A path no anchor reaches
+    lists nothing, which is no sign that no record governs it. Read-only. Exit 0 when
+    answered, whatever it found; 1 outside a project, when the configuration cannot be
+    read, or when which folder holds the ADR records cannot be told; 2 on a usage error,
+    such as a folder or a path outside the repository."""
+    import json
+
+    from project_kit import friction_discovery, path_records, validators
+    from project_kit.decisions import AdrFolderUntold
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    try:
+        rels = [path_records.repository_path(target_root, p, Path.cwd()) for p in paths]
+    except ValueError as exc:
+        raise click.UsageError(f"{exc}.") from exc
+    problem = friction_discovery.unreadable_configuration(target_root)
+    if problem is not None:
+        raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+    try:
+        answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    except AdrFolderUntold as untold:
+        raise click.ClickException(
+            f"{untold.message}; so which ADRs each path leads to cannot be told, and no "
+            "answer is given."
+        ) from untold
+    if as_json:
+        click.echo(json.dumps(answer.as_json(), indent=2, ensure_ascii=False))
         return
-    path = refs_mod.resolve_record(target_root, record_id)
-    if path is None:
-        raise click.ClickException(f"no record matches {record_id!r}.")
-    click.echo(path.relative_to(target_root))
+    click.echo(path_records.render_human(answer), nl=False)
 
 
 @refs.command("rename")
@@ -4520,18 +6896,23 @@ def refs_rename(old: str, new: str, dry_run: bool) -> None:
 
 @refs.command("rot")
 def refs_rot() -> None:
-    """List references to superseded records, dropped scratchpads, or missing files."""
+    """List references to superseded records, dropped scratchpads, or missing files.
+    Where which folder holds the ADR records cannot be told, it says so first, naming
+    why, since no citation of an ADR is then checked."""
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     artifacts = refs_mod.load_artifacts(target_root)
-    issues = refs_mod.find_rot(target_root, artifacts)
+    found = refs_mod.find_rot(target_root, artifacts)
+    issues = [issue for issue in found if issue.kind != refs_mod.ADR_FOLDER]
     lines = [
         cli_render.style(
             "title", "Reference rot — superseded records, dropped scratchpads, missing files"
         ),
         "",
     ]
+    for untold in (issue for issue in found if issue.kind == refs_mod.ADR_FOLDER):
+        lines += [f"  {untold.location}", f"    → {untold.diagnosis}", ""]
     if not issues:
         lines.append("  no rotten references found.")
         click.echo("\n".join(lines) + "\n", nl=False)
@@ -4593,8 +6974,16 @@ def hooks_list() -> None:
         + "   (bound provider by precedence)"
     ]
     for hook in declared_hooks:
-        winner = refs_mod.resolve_hook(providers, hook)
-        marker = f" -> {winner.tier}:{winner.source}" if winner else " (no provider)"
+        winners = refs_mod.winning_providers(providers, hook)
+        if not winners:
+            marker = " (no provider)"
+        elif len(winners) > 1:
+            sources = ", ".join(p.source for p in winners)
+            marker = cli_render.style(
+                "danger", f" (same-tier collision at {winners[0].tier}: {sources})"
+            )
+        else:
+            marker = f" -> {winners[0].tier}:{winners[0].source}"
         lines.append(f"  {hook}{marker}")
     click.echo("\n".join(lines) + "\n", nl=False)
 
@@ -4602,14 +6991,17 @@ def hooks_list() -> None:
 @hooks.command("resolve")
 @click.argument("hook")
 def hooks_resolve(hook: str) -> None:
-    """Show the currently-bound provider for a hook (by precedence)."""
+    """Show the provider a hook binds to (by precedence); refuse a same-tier collision."""
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     providers = refs_mod.load_hook_providers(target_root)
-    winner = refs_mod.resolve_hook(providers, hook)
-    if winner is None:
+    winners = refs_mod.winning_providers(providers, hook)
+    if not winners:
         raise click.ClickException(f"no provider declared for hook {hook!r}.")
+    if len(winners) > 1:
+        raise click.ClickException(f"{hook}: {refs_mod.collision_diagnosis(winners)}")
+    winner = winners[0]
     click.echo(f"  {hook} -> {winner.tier}:{winner.source} ({winner.implementation})")
 
 
@@ -4638,12 +7030,10 @@ def hooks_who_provides(hook: str) -> None:
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     providers = refs_mod.load_hook_providers(target_root)
-    matches = [p for p in providers if p.hook == hook]
+    matches = refs_mod.by_precedence([p for p in providers if p.hook == hook])
     if not matches:
         click.echo(f"  no provider declared for hook {hook!r}.")
         return
-    order = {"project": 0, "capability": 1, "adapter": 2, "core": 3}
-    matches.sort(key=lambda p: order.get(p.tier, 99))
     click.echo(cli_render.style("strong", f"{len(matches)} provider(s) for {hook!r}:"))
     for p in matches:
         click.echo(f"  {p.tier:8} {p.source:30} {p.implementation}")
@@ -4684,25 +7074,59 @@ def migrations_check_diff(base_ref: str | None, include_working_tree: bool) -> N
     scope extends to staged + unstaged changes — what's about to be
     committed. The pre-commit form for local use.
 
-    Exits 0 when covered or no triggers exist; exits 1 when triggers
+    It also fails a migration script the change adds, or moves in, whose
+    `X.Y.0` folder is at or below the version its tier records at the
+    base's tip (`.pkit/VERSION`, or the component's `package.yaml`): a
+    project already at that version never runs it. A script the project
+    receives by sync is not judged, nor one the tip already holds, at its
+    path or renamed in its folder with the same content.
+
+    It also fails a migration script the change adds, or moves in, whose
+    number another script in its folder holds, as merging the base would
+    leave the folder: the runner orders a folder's scripts by name, so two of
+    one number run in an order nobody chose. A number another change took on
+    the base since the branch left it counts. A script the project receives
+    by sync is not judged.
+
+    Exits 0 when covered or no triggers exist, no script targets a released
+    version and none takes a number its folder holds; exits 1 when triggers
     exist without matching migrations, listing the affected tiers so the
-    author can land the missing scripts.
+    author can land the missing scripts, when a script targets a released
+    version, naming the version to move it to, or when a script takes a
+    number its folder holds, naming the number to take.
     """
     from project_kit import migrations as migrations_mod
 
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    fork = _settled_base(target_root, base_ref).fork
-    assert fork is not None  # `_settled_base` refuses a base without one
+    found = _settled_base(target_root, base_ref)
+    assert found.fork is not None and found.tip is not None  # `_settled_base` refuses without
     try:
         report = migrations_mod.check_diff_coverage(
-            target_root, fork, include_working_tree=include_working_tree
+            target_root, found.fork, include_working_tree=include_working_tree
         )
     except RuntimeError as exc:
         raise click.ClickException(str(exc)) from exc
+    released = migrations_mod.released_targets(
+        target_root,
+        report.landed,
+        base=found.ref,
+        tip=found.tip,
+        head=None if include_working_tree else "HEAD",
+    )
+    clashes = migrations_mod.number_clashes(
+        target_root,
+        report.landed,
+        base=found.ref,
+        fork=found.fork,
+        tip=found.tip,
+        head=None if include_working_tree else "HEAD",
+    )
     migrations_mod.render_coverage_report(report)
-    if not report.is_covered:
+    migrations_mod.render_released_targets(released)
+    migrations_mod.render_number_clashes(clashes)
+    if not report.is_covered or released or clashes:
         raise SystemExit(1)
 
 
@@ -4948,8 +7372,13 @@ def permissions_setup_autonomy(ctx: click.Context, profile: str, remove_override
     # (deny), not an aborted setup — an EOF/abort on the confirm is caught and
     # treated as "no" so a non-tty run still completes the posture, warning only.
     def _confirm_remove(msg: str) -> bool:
+        from project_kit.project_config import stdin_is_tty
+
         if remove_overrides:
             return True
+        if not stdin_is_tty():
+            # Nobody to ask: an answer piped in is never read (#2003).
+            return False
         try:
             return bool(click.confirm(msg))
         except click.Abort:
@@ -5130,8 +7559,9 @@ def permissions_sandbox(ctx: click.Context) -> None:
     is_flag=True,
     default=False,
     help="Operator-only, per-invocation: write failIfUnavailable: false "
-    "(fail-open). Never a committable default — re-running enable "
-    "without it restores fail-closed.",
+    "(fail-open) to the gitignored settings.local.json, for this machine "
+    "only. Never written to the committed settings.json — re-running "
+    "enable without it restores fail-closed.",
 )
 def permissions_sandbox_enable(strict: bool, dangerously_allow_unconfined: bool) -> None:
     """Turn on the OS sandbox with prompt-free scripting (fail-closed, additive, idempotent)."""
@@ -5365,11 +7795,38 @@ def decisions_validate() -> None:
     claimed twice across the rule sets. Exits non-zero on any duplicate or
     mismatch.
 
+    A record that arrives as a synced copy (a core record or a kit-shipped
+    capability's, in a project that is not the methodology's source, or an
+    externally-sourced capability's, in any project) is not checked, since
+    the project cannot mend it (COR-055 point 1). It is read for its id
+    alone, so a project's record that takes a synced copy's id is reported,
+    on the project's record.
+
     Then warns, without failing, of every line where a record narrates its
     own revision — an amendment heading or marker, a revision stamped with an
     issue number or a date, change-log phrasing — since a record is refined in
     place and git history is its change log. Superseded records and records
     that arrive as synced copies are not read.
+
+    Then checks each record's points, retired points and stubs (COR-058 point
+    7), over the same records. Exits non-zero on a malformed `retired-points`,
+    a stub that disagrees with its entry, a live point on a retired id, a
+    successor the record neither holds nor retires, or a retired id named as its
+    own successor. Warns, without failing, of
+    a duplicate id, a gap in the ids and a misspelt point heading.
+
+    Then checks each record's names in its front matter (COR-067 point 2, COR-076
+    point 6): `nothing-to-carry-out`, `deferred-builds`, `overturns` and
+    `takes-up`. Exits non-zero on a name out of shape or one that cannot be read,
+    and on a record naming its own point among other records' points. Warns,
+    without failing, of a name for a point that is not live, a point named both a
+    deferred build and needing nothing, the whole record named as needing nothing
+    where its points have headings, a point taken up that its record does not
+    name as a deferred build, and a record that is unsettled (ADR-112 point 4).
+
+    Then warns, without failing, of each citation in those records that names a
+    point its record neither holds nor retires, written as `#N`, `point N` or a
+    label, such as `DEC-035 D6` where DEC-035 numbers its points.
     """
     from project_kit import decisions_validate as decisions_mod
 
@@ -5379,8 +7836,223 @@ def decisions_validate() -> None:
     report = decisions_mod.validate_decision_ids(target_root)
     decisions_mod.print_report(report)
     decisions_mod.print_narration(decisions_mod.revision_narration(target_root))
-    if not report.is_clean:
-        raise click.ClickException(f"{len(report.issues)} decision-id issue(s) found.")
+    points = decisions_mod.point_findings(target_root)
+    decisions_mod.print_points(points)
+    decisions_mod.print_point_citations(decisions_mod.point_citation_findings(target_root))
+    point_errors = sum(1 for finding in points if finding.severity.fails)
+    if not report.is_clean or point_errors:
+        failed = [
+            *([f"{len(report.issues)} decision-id issue(s)"] if not report.is_clean else []),
+            *([f"{point_errors} error(s) on records' points and names"] if point_errors else []),
+        ]
+        raise click.ClickException(" and ".join(failed) + " found.")
+
+
+@decisions.command("check-diff")
+@click.option(
+    "--base",
+    "base_ref",
+    metavar="REF",
+    default=None,
+    help="Base ref to compare with. Default: $PKIT_CHECK_BASE, else the default branch "
+    "(`pkit repository base` shows it).",
+)
+@click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    default=None,
+    help="Read commit REV as the head instead of the working tree: its records read from git "
+    "objects, nothing checked out, the branch point taken against REV.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bool) -> None:
+    """Check a change's numbering of points and records against its base (COR-058 point 8).
+
+    Compares each decision record the change touches, in the working tree or,
+    with --head, commit REV, with its state where this branch left the base,
+    and the ids it takes with what the base took since. The base is REF, else
+    $PKIT_CHECK_BASE, else the default branch (COR-054); a base that resolves
+    nowhere refuses the run with its fix. A record the project receives by
+    sync is skipped.
+
+    Exits non-zero on a point dropped without being retired, a new id not past
+    every id the branch point holds or retires, a point's text found only under
+    another id, a duplicate id or a refused heading form the change added, a
+    retired id without its stub or a stub without its entry, a new entry whose
+    successor is no live point, a converted point whose id differs from its
+    numbered item's, and a point id or a record id the base took since this
+    branch left it. Warns, without failing, of a point's title found under
+    another id with its text changed, a converted point whose id differs from
+    its bold number or label, and a point added to a record in list form or a
+    new record in list form. Warns too of a deferred build the change names for
+    a point that a record standing at the head overturns whole or takes up
+    (COR-076 point 6), and of a point the change names in `overturns` or
+    `takes-up` of a record of the naming record's own id-space numbered after it
+    (ADR-112 point 4).
+
+    Lists, and fails nothing on, each record accepted at the branch point that
+    the change alters or removes: each point the head adds, alters or retires,
+    each of its title, status and supersession fields that changed, whether
+    the text its points stand on, or its other text, changed, and apart from
+    those each of its names the change adds, alters or removes. Whether an edit
+    changes what the record decides is for whoever accepts it to judge (the
+    decisions README, "Refining an accepted record"). --json prints the
+    findings and that list as one document, and exits as the human view does.
+    """
+    import json
+
+    from project_kit import decisions_check_diff as check_mod
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit: str | None = None
+    if head_rev is not None:
+        no_name = not head_rev or head_rev.startswith("-")
+        commit = None if no_name else default_branch.commit_of(target_root, head_rev)
+        if commit is None:
+            raise click.ClickException(f"--head {head_rev!r} names no commit of this repository.")
+    head = check_mod.head_records(target_root, commit)
+    if not head:
+        if as_json:
+            click.echo(json.dumps(check_mod.as_json(None, commit), indent=2, ensure_ascii=False))
+        else:
+            click.echo("  No decision record here to check; no base read.")
+        return
+    found = _settled_base(target_root, base_ref, head_rev=commit or "HEAD")
+    assert found.fork is not None and found.tip is not None  # `_settled_base` refuses without
+    report = check_mod.check(
+        target_root,
+        head,
+        base=found.ref,
+        fork=found.fork,
+        tip=found.tip,
+        held=check_mod.held_records(target_root, commit),
+    )
+    if as_json:
+        click.echo(json.dumps(check_mod.as_json(report, commit), indent=2, ensure_ascii=False))
+    else:
+        check_mod.print_report(report)
+    if report.errors:
+        raise click.ClickException(f"{report.errors} error(s) in the change's numbering found.")
+
+
+@decisions.command("deferred-builds")
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the records of commit REV from git objects instead of the working tree. "
+    "Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def decisions_deferred_builds(at: str | None, as_json: bool) -> None:
+    """List the deferred builds of the project's own records, and whether each is owed
+    (COR-076 point 4, ADR-112 point 4).
+
+    Each name in `deferred-builds` of a record the project authors, at the working
+    tree or, with --at, commit REV: its record, point and start, the record's status,
+    and whether the build is owed there. A build is owed where its record is not
+    proposed and no record that stands ends it, by replacing its record, overturning
+    it or its record, or taking it up; where it is not, the records that end it are
+    given. Every record counts for what ends a build, those received by sync too, and
+    a name ends one only while its record stands. The tracking key, marks and any
+    issue tracker are not read. A record file that does not read, gives no id, or
+    has a field standing reads out of shape is named, and the answer is then not
+    whole. Read-only. Exit 0 when answered, whole or not; 1 when which folder holds
+    the ADR records cannot be told or REV names no commit, with nothing on standard
+    output; 2 on a usage error.
+    """
+    from project_kit import deferred_builds
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit: str | None = None
+    if at is not None:
+        commit = default_branch.commit_of(target_root, at)
+        if commit is None:
+            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+    found = deferred_builds.read(target_root, commit)
+    if as_json:
+        click.echo(deferred_builds.render_json(deferred_builds.as_json(found)), nl=False)
+    else:
+        click.echo(deferred_builds.render_human(found), nl=False)
+
+
+@decisions.command("check-landing")
+@click.option(
+    "--base",
+    "base_ref",
+    metavar="REF",
+    default=None,
+    help="The base the change would land on, else $PKIT_CHECK_BASE. There is no default: "
+    "a run that names none gives no answer.",
+)
+@click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    default=None,
+    help="The commit that would land. Default: HEAD. The working tree is never read.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the check's own JSON document."
+)
+def decisions_check_landing(base_ref: str | None, head_rev: str | None, as_json: bool) -> None:
+    """Judge what a change's merge would land on its base (COR-066 points 2 to 4, ADR-081).
+
+    Compares each decision record and rule at the landing state, git's merge of the
+    head into the base's tip, with its state at that tip. Reports each proposed there
+    and not at the tip, and lists each the change makes accepted, with the commits
+    that accepted it, the work before them and the edits since. A record the project
+    receives by sync is skipped.
+
+    The key `decisions.refuse-proposals`, read at the base's tip, decides whether a
+    reported proposal fails the run, and only a landing on the default branch can fail.
+    The default branch's name is read at that tip too. Which files the project receives
+    and where the check looks are read at that tip and at the landing state.
+
+    Exits 0 on a pass and 1 on a refusal. Where the check cannot compute what lands, it
+    gives no answer and exits 3, which is never a pass. Among the causes: the base is
+    unnamed or names no commit, the head names none, the head and the base share no
+    history, the clone is shallow, the merge conflicts, a git command fails, or the
+    synced-copy test cannot run. The CLI reference lists every cause. The check gate and
+    the hooks never run it. --json prints one document either way.
+    """
+    from project_kit import decisions_landing as landing_mod
+    from project_kit.friction_check import printable
+
+    def no_answer(problem: str) -> NoReturn:
+        if as_json:
+            click.echo(landing_mod.render_json(landing_mod.no_answer_document(problem)), nl=False)
+        else:
+            click.echo(f"No answer: {printable(problem)}", err=True)
+        raise SystemExit(landing_mod.NO_ANSWER_EXIT)
+
+    target_root = find_target_root()
+    if target_root is None:
+        no_answer("not in a project tree.")
+    try:
+        found = landing_mod.check(target_root, base_ref, head_rev)
+    except landing_mod.NoAnswer as exc:
+        no_answer(exc.problem)
+    for warning in found.warnings:
+        click.echo(f"  warning: {printable(warning)}", err=True)
+    if as_json:
+        click.echo(landing_mod.render_json(landing_mod.document(found)), nl=False)
+    else:
+        click.echo(landing_mod.render_human(found), nl=False)
+    if found.refuses:
+        raise click.ClickException(
+            f"{len(found.proposals)} proposal(s) would land on the default branch."
+        )
 
 
 @main.group()
@@ -5704,8 +8376,16 @@ def settings_consolidate(dry_run: bool, yes: bool) -> None:
         return
 
     if not yes:
+        from project_kit.project_config import confirm_at_terminal
+
         file_list = ", ".join(str(f.relative_to(target_root)) for f in files)
-        confirmed = click.confirm(f"  Remove these entries from {file_list}?", default=False)
+        confirmed = confirm_at_terminal(
+            f"  Remove these entries from {file_list}?",
+            refusal=f"refusing to write {file_list} without consent: stdin is not a terminal "
+            "and --yes was not given (#2003). Nothing was written. To see the change first, "
+            "run:\n  pkit settings consolidate --dry-run\nTo consent non-interactively, run:\n"
+            "  pkit settings consolidate --yes",
+        )
         if not confirmed:
             click.echo("  cancelled.")
             return
@@ -5724,14 +8404,16 @@ def settings_consolidate(dry_run: bool, yes: bool) -> None:
 @click.argument("name")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the machine form.")
 def show_capability_cmd(name: str, as_json: bool) -> None:
-    """Show a capability's connections, installed or not (COR-053 point 8).
+    """Show a capability's connections and its rules, installed or not (COR-053 point 8).
 
-    Read from its package metadata alone: the roles it provides, the points it
-    accepts and offers, its extensions (contributes, subscribes, depends-on),
-    and what would connect here — the live wiring for an installed capability,
-    the wiring this project would have with it installed otherwise. Found in the
-    local catalogue only: the installed tree, capabilities authored in this
-    repository, the capabilities that ship with this pkit. Writes nothing.
+    Its connections are read from its package metadata alone: the roles it
+    provides, the points it accepts and offers, its extensions (contributes,
+    subscribes, depends-on), and what would connect here — the live wiring for an
+    installed capability, the wiring this project would have with it installed
+    otherwise. Then the loaded rule set it ships, if any, with each accepted
+    rule's id and title: installing it is the consent to them (COR-070 point 3).
+    Found in the local catalogue only: the installed tree, capabilities authored
+    in this repository, the capabilities that ship with this pkit. Writes nothing.
     """
     from project_kit import capability_plans as plans
 
@@ -5750,14 +8432,91 @@ def show_capability_cmd(name: str, as_json: bool) -> None:
     click.echo(plans.to_json(view) if as_json else plans.render_show(view), nl=False)
 
 
+@capabilities.command("project-rule-set")
+@click.argument("name")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def project_rule_set_cmd(name: str, as_json: bool) -> None:
+    """Show the project rule set an installed capability declares (COR-017).
+
+    Read from the project's installed copy of the capability: the set it declares,
+    the project's own sets that inherit its method set, directly or not, and,
+    where none does, whether its install creates the set, the file and the text,
+    or why it creates none. The answer a migration of the capability reads, for a
+    project that installed it before it declared the set (ADR-057 point 1). Writes
+    nothing, and runs under any pkit: no sync guard, as `capabilities show`.
+    Exit 0 when answered, a capability that declares no set included; 1 when the
+    capability is not installed or not in this project tree.
+    """
+    from project_kit import capabilities as caps
+    from project_kit import declared_rule_sets
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    if not caps.is_installed(target_root, name):
+        raise click.ClickException(f"capability {name!r} is not installed.")
+    component_dir = target_root / ".pkit" / "capabilities" / name
+    planned = declared_rule_sets.plan(target_root, name, component_dir)
+    if as_json:
+        click.echo(declared_rule_sets.to_json(name, planned), nl=False)
+    else:
+        click.echo(declared_rule_sets.render_human(name, planned), nl=False)
+
+
 def _plan_flags(plan: bool, as_json: bool) -> None:
     """`--json` is the machine form of a plan; alone it asks for nothing."""
     if as_json and not plan:
         raise click.UsageError("--json prints the plan: pass it with --plan.")
 
 
+def _refuse_collisions_off_terminal(
+    target_root: Path, collisions: list[CollisionFinding], command: str
+) -> None:
+    """Refuse, before anything is written, a collision prompt nobody can answer.
+
+    Override, skip or inspect is the person's choice on each collision (COR-017).
+    Off a terminal the question is never asked, so an answer piped in is never
+    read: each collision is named and the command refused (#2003).
+    """
+    from project_kit.project_config import ConsentRefused, stdin_is_tty
+
+    if stdin_is_tty():
+        return
+    for finding in collisions:
+        click.echo(
+            f"  - {finding.artifact_kind} '{finding.artifact_name}' collides with existing "
+            f"{finding.target_path.relative_to(target_root)}"
+        )
+    raise ConsentRefused(
+        "refusing to resolve the naming collisions: stdin is not a terminal, so nobody can "
+        "answer override, skip or inspect (COR-017, #2003). Nothing was written. Run "
+        f"`{command}` again at a terminal, or rename the project's artefact so the names no "
+        "longer collide."
+    )
+
+
 @capabilities.command("install")
 @click.argument("name")
+@click.option(
+    "--from",
+    "source_url",
+    metavar="GIT_URL",
+    default=None,
+    help="Install the capability another git repository incubates at "
+    ".pkit/capabilities/<name>/, fetched whole with your own git credentials "
+    "(COR-041, ADR-040). Pass it with --ref. Not available in this release: refused, "
+    "writing nothing, until #3349.",
+)
+@click.option(
+    "--ref",
+    metavar="TAG_OR_COMMIT",
+    default=None,
+    help="With --from: the tag, or the commit's full id, to install the capability at. "
+    "`pkit sync` keeps it there. A branch is refused: a branch pin waits on #3229. Not "
+    "available in this release: refused, writing nothing, until #3349.",
+)
 @click.option(
     "--dry-run",
     is_flag=True,
@@ -5775,11 +8534,55 @@ def _plan_flags(plan: bool, as_json: bool) -> None:
 @click.option(
     "--json", "as_json", is_flag=True, default=False, help="With --plan: the machine form."
 )
-def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) -> None:
-    """Install a capability: copy subtree into adopter, register in manifest, re-deploy."""
+@click.option(
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Install even when the capability's version falls outside a range an installed "
+    "capability declares for it in requires_capabilities; the warning naming each such "
+    "dependent is still printed (COR-030).",
+)
+def install_capability_cmd(
+    name: str,
+    source_url: str | None,
+    ref: str | None,
+    dry_run: bool,
+    plan: bool,
+    as_json: bool,
+    force: bool,
+) -> None:
+    """Install a capability: copy subtree into adopter, register in manifest, re-deploy.
+
+    Sync's guard comes first (ADR-065 point 7): the install copies the running
+    pkit's capability, so it stops under a pkit at another version than the
+    project records, or over an unfinished upgrade, naming sync's remedies.
+
+    Installing a capability whose version falls outside a range an installed
+    capability declares for it — required or optional — warns, naming each such
+    dependent and its range, and refuses unless --force (COR-030).
+
+    A capability whose rule set takes a name a project rule set declares is
+    refused, naming the set and both files, and nothing is installed (COR-051
+    point 3).
+
+    With --from and --ref, the capability is the one another git repository
+    incubates at `.pkit/capabilities/<name>/`, fetched whole at that tag or
+    commit with your own git credentials, and registered externally-sourced
+    with its pin (COR-041, ADR-040). It is fetched, then gated, then installed
+    or refused: a refusal writes nothing, and a source that cannot be reached
+    warns and installs nothing. A branch as a ref, and moving the pin of a
+    capability already installed, wait on #3229.
+
+    Not available in this release: until #3349, --from and --ref are refused
+    before anything is read or written, --dry-run and --plan included.
+    """
+    refuse_inside_migration("capabilities install")
     from project_kit import capabilities as caps
 
+    if source_url is not None or ref is not None:
+        _refuse_install_from_another_repository()
     _plan_flags(plan, as_json)
+    pin = _install_pin(source_url, ref)
 
     target_root = find_target_root()
     if target_root is None:
@@ -5788,15 +8591,27 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
         raise click.ClickException(f"{target_root}/.pkit/ does not exist. Run 'pkit init' first.")
 
     source_kit = find_source_kit()
+    command = f"capabilities install {name}{_pin_arguments(pin)}"
+    # Sync's guard first (ADR-065 point 7): it stops wherever `pkit sync` stops,
+    # before anything is read or written, and lets the methodology's source
+    # pass. It stops `--dry-run` and `--plan` too: under another pkit, both would
+    # preview the install of another release's capability, which would refuse.
+    refuse_version_mismatch(target_root, source_kit, command=command)
     # The methodology's source repository run by code that is not its own (the
     # gap, ADR-059): the install would copy the running code's capability
-    # subtree into the tree it is built from. Refuse before anything else —
-    # the plan included, since the install it previews would refuse (#1090).
+    # subtree into the tree it is built from. Refuse before any other pre-flight
+    # (sync's guard lets the source pass), the plan included, since the install
+    # it previews would refuse (#1090).
     refuse_propagation_into_source(
         target_root,
         source_kit,
-        command=f"capabilities install {name}",
-        would="copy the capability's subtree from that tree into the one it is built from",
+        command=command,
+        would=(
+            "copy the capability's subtree from that tree into the one it is built from"
+            if pin is None
+            else "land a fetched capability in the tree it is built from, registered by "
+            "code that is not its own"
+        ),
         own_code_does=None,
     )
 
@@ -5805,6 +8620,19 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
     # an adapter holds, which no capability may share.
     caps.refuse_reserved_capability_name(name)
     caps.refuse_name_held_by_other_kind(target_root, "capability", name)
+
+    if pin is not None:
+        _install_externally_sourced(
+            target_root,
+            source_kit,
+            name,
+            pin,
+            dry_run=dry_run,
+            plan=plan,
+            as_json=as_json,
+            force=force,
+        )
+        return
 
     capability_source = caps.find_capability_in_source(source_kit, name)
     if capability_source is None:
@@ -5820,12 +8648,231 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
             f"Use `pkit capabilities upgrade {name}` to refresh."
         )
 
+    _install_from(
+        target_root,
+        source_kit,
+        capability_source,
+        None,
+        dry_run=dry_run,
+        plan=plan,
+        as_json=as_json,
+        force=force,
+    )
+
+
+def _refuse_install_from_another_repository() -> NoReturn:
+    """Refuse `--from` and `--ref` until #3349 lands (#3359).
+
+    The fetch takes the commit a pin records only while the pin's ref still
+    names it, and #3349 replaces that handling of a moved ref. So no release
+    ships an install from another repository before then. The refusal names
+    no source, which may carry a credential (ADR-040 point 2). Sync of a
+    capability already installed from another repository is not held. #3349
+    removes this refusal.
+    """
+    raise click.ClickException(
+        "installing a capability from another repository (--from, --ref) is not available "
+        "in this release. It waits on a later release, which changes how a fetch takes the "
+        "commit a pin records once the pin's ref has moved (#3349). Nothing was fetched or "
+        "written. A capability already installed from another repository is not held: "
+        "`pkit sync` keeps it at its pin as before."
+    )
+
+
+def _install_pin(source_url: str | None, ref: str | None) -> CapabilityPin | None:
+    """The pin `--from` and `--ref` name, or None for a capability the running pkit ships.
+
+    The two go together. A pin pkit does not take is refused here, before any
+    other check reads the project (`capability_fetch.refuse_pin`): a source that
+    carries a credential is never passed on, recorded or printed (ADR-040 point 2).
+    """
+    from project_kit import capability_fetch
+    from project_kit import manifest as manifest_mod
+
+    if source_url is None and ref is None:
+        return None
+    if source_url is None or ref is None:
+        raise click.UsageError(
+            "--from and --ref go together: the git source, and the tag or commit to install at."
+        )
+    pin = manifest_mod.CapabilityPin(source=source_url, ref=ref)
+    try:
+        capability_fetch.refuse_pin(pin)
+    except capability_fetch.FetchRefused as exc:
+        raise click.ClickException(f"{_sentence(exc)} Nothing was installed.") from exc
+    return pin
+
+
+def _pin_arguments(pin: CapabilityPin | None) -> str:
+    """`--from` and `--ref` as a command that re-runs the install names them."""
+    if pin is None:
+        return ""
+    return f" --from {shlex.quote(pin.source)} --ref {shlex.quote(pin.ref)}"
+
+
+def _install_externally_sourced(
+    target_root: Path,
+    source_kit: Path,
+    name: str,
+    pin: CapabilityPin,
+    *,
+    dry_run: bool,
+    plan: bool,
+    as_json: bool,
+    force: bool,
+) -> None:
+    """Install capability *name* from another git repository, at *pin* (COR-041, ADR-040).
+
+    The name is checked first, before anything is fetched: a capability of the
+    name already registered, whatever its origin, or files at its landing path
+    outside its ``project/`` tier, are reported and refused, never overwritten
+    (point 6). One already installed from this pin is refused naming `pkit
+    sync`, and one installed from another source or ref is refused naming
+    uninstall, since moving a pin waits on #3229.
+
+    Then point 4's order: the subtree is fetched whole at the pin
+    (`capability_fetch.fetched`), its ``package.yaml`` read, and the gates every
+    install runs judge it (`_install_from`), before anything is written. A
+    source that cannot be reached, a ref it does not hold or a credential it
+    refuses warns loudly and installs nothing, and the command ends without
+    failing: a fetch that fails degrades, never refuses (point 7). The staged
+    copy is removed whatever the outcome. Under `--plan --json` the lines about
+    the fetch go to standard error, so the plan alone reaches standard output.
+    The pin is recorded with the commit the fetch took (`CapabilityPin.commit`).
+    """
+    from dataclasses import replace
+
+    from project_kit import capabilities as caps
+    from project_kit import capability_fetch
+
+    _refuse_landing_held(target_root, name, pin)
+    # The methodology's source run by its own code (ADR-059 point 2): every
+    # subtree at `.pkit/capabilities/` is authored there and bundled from there,
+    # and install there copies nothing, so a fetched copy has nowhere to land.
+    if caps.authored_in_source(target_root, source_kit, name):
+        raise click.ClickException(
+            f"refusing to install {name!r} from {caps.pin_text(pin)}: this is the "
+            "methodology's source repository, where every capability at "
+            ".pkit/capabilities/ is authored and bundled from, and install copies nothing "
+            "there (ADR-059). A fetched copy would ship in its releases. Nothing was fetched "
+            "or written. Install it in a project instead."
+        )
+    shipped = caps.find_capability_in_source(source_kit, name)
+    if shipped is not None:
+        click.echo(
+            f"note: the running pkit ships a capability named {name!r} too "
+            f"(v{shipped.package.version}). This install makes {name!r} the one fetched from "
+            f"{caps.pin_text(pin)}, and neither sync nor upgrade reads the shipped one as it.",
+            err=as_json,
+        )
+    click.echo(f"Fetching capability {name!r} from {caps.pin_text(pin)}", err=as_json)
+    try:
+        with capability_fetch.fetched(pin, name) as got:
+            capability_source = caps.fetched_capability(got.path, name)
+            if capability_source is None:
+                raise click.ClickException(
+                    f"{caps.pin_text(pin)} holds .pkit/capabilities/{name}/, but no package.yaml "
+                    f"there names the capability {name!r}. Nothing was installed."
+                )
+            click.echo(
+                f"  fetched v{capability_source.package.version}, commit {got.commit}",
+                err=as_json,
+            )
+            _install_from(
+                target_root,
+                source_kit,
+                capability_source,
+                # The pin records the commit fetched, so sync follows no tag moved since.
+                replace(pin, commit=got.commit),
+                dry_run=dry_run,
+                plan=plan,
+                as_json=as_json,
+                force=force,
+            )
+    except capability_fetch.FetchRefused as exc:
+        raise click.ClickException(f"{_sentence(exc)} Nothing was installed.") from exc
+    except capability_fetch.FetchFailed as exc:
+        click.echo(
+            f"⚠ WARNING: capability {name!r} could not be fetched from {caps.pin_text(pin)}: "
+            f"{_sentence(exc)} Nothing was installed or activated (ADR-040 point 7).",
+            err=True,
+        )
+
+
+def _sentence(exc: Exception) -> str:
+    """An exception's message as one sentence, ending in a full stop."""
+    return str(exc).rstrip(".") + "."
+
+
+def _refuse_landing_held(target_root: Path, name: str, pin: CapabilityPin) -> None:
+    """Refuse an externally-sourced install whose name is held, before anything is
+    fetched (ADR-040 point 6), naming what holds it and the way on."""
+    from project_kit import capabilities as caps
+    from project_kit import capability_fetch
+
+    wanted = caps.pin_text(pin)
+    if caps.installed_capability_origins(target_root).get(name) == caps.EXTERNALLY_SOURCED:
+        recorded = caps.read_capability_pin(target_root, name)
+        # The same source and ref: the commit recorded beside them is what they named.
+        if recorded is not None and (recorded.source, recorded.ref) == (pin.source, pin.ref):
+            raise click.ClickException(
+                f"capability {name!r} is already installed from {wanted}. `pkit sync` brings "
+                "its copy to that pin."
+            )
+        installed_from = (
+            caps.pin_text(recorded)
+            if recorded is not None
+            else "a pin its manifest does not record"
+        )
+        raise click.ClickException(
+            f"capability {name!r} is already installed from {installed_from}. Moving it to "
+            f"another source or ref waits on {capability_fetch.PIN_TRANSITION_ISSUE}: uninstall "
+            f"it first (`pkit capabilities uninstall {name}`), then install it from {wanted}. "
+            "Nothing was fetched or written."
+        )
+    held = caps.landing_held(target_root, name)
+    if held is not None:
+        raise click.ClickException(
+            f"capability {name!r} cannot be installed from {wanted}: the name is held by "
+            f"{held}. A fetched capability never lands over another (ADR-040 point 6). "
+            "Nothing was fetched or written."
+        )
+
+
+def _install_from(
+    target_root: Path,
+    source_kit: Path,
+    capability_source: CapabilitySource,
+    pin: CapabilityPin | None,
+    *,
+    dry_run: bool,
+    plan: bool,
+    as_json: bool,
+    force: bool,
+) -> None:
+    """Gate, then install, *capability_source*: the tail every install runs.
+
+    The source is the running pkit's capability where *pin* is None, and one a
+    fetch staged from another repository otherwise, which is registered
+    externally-sourced with its pin. The plan, or the gates — the backbone, the
+    capability's dependencies, the ranges installed capabilities declare on it,
+    its mandatory upstreams and its rule-set names — then the collisions, the
+    copy and registration, the rule set, the write categories' defaults, the
+    deploy and the points' questions. Nothing is written before every gate has
+    passed.
+    """
+    from project_kit import capabilities as caps
+
+    name = capability_source.name
+    origin = caps.KIT_SHIPPED if pin is None else caps.EXTERNALLY_SOURCED
+
     if plan:
         # The plan runs before the gates: what the gates refuse on — the backbone
-        # and dependency ranges — is among what the plan reports it needs.
+        # and dependency ranges — is among what the plan reports it needs, and a
+        # range an installed capability declares on it among the findings it adds.
         from project_kit import capability_plans as plans
 
-        candidate = plans.candidate_of(capability_source, caps.KIT_SHIPPED, installed=False)
+        candidate = plans.candidate_of(capability_source, origin, installed=False)
         if candidate is None:
             raise click.ClickException(f"capability {name!r}'s package.yaml does not read.")
         install_plan = plans.plan_install(target_root, candidate)
@@ -5843,8 +8890,8 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
     _check_backbone_satisfied(target_root, capability_source)
 
     # Pre-flight: capability dependency check (COR-030).
-    # Refuse if any declared dependency is absent or its installed version
-    # is outside the required range. Never auto-installs.
+    # Refuse if a required dependency is absent, or any installed dependency's
+    # version is outside the declared range. Never auto-installs.
     dep_conflicts = caps.check_capability_dependencies(
         target_root, capability_source.package.requires_capabilities
     )
@@ -5866,20 +8913,41 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
             "Install or upgrade the required capabilities first."
         )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6). Refuse when an
+    # The other direction: the ranges installed capabilities declare for this one
+    # (COR-030's dependency side). Warn, naming each dependent its version would
+    # desync, and refuse unless --force — as upgrading a dependency does.
+    _gate_desynced_dependents(
+        target_root,
+        name,
+        capability_source.package.version,
+        action=f"installing {name!r} v{capability_source.package.version}",
+        verb="install",
+        moving=f"v{capability_source.package.version}",
+        force=force,
+    )
+
+    # Pre-flight: mandatory connections (COR-053 point 6). Refuse when an
     # upstream the capability marks mandatory is missing or incompatible.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
+    # Pre-flight: rule-set names (COR-051 point 3). Refuse a capability whose rule
+    # set takes a name a project set declares, before the collision prompt asks.
+    _refuse_rule_set_names_taken(target_root, capability_source)
+
     # The methodology's source run by its own code (ADR-059 point 2): the tree the
     # capability would be copied from is its destination. Register it in place —
-    # a copy would put the tree onto itself (#1107).
-    if caps.authored_in_source(target_root, source_kit, name):
+    # a copy would put the tree onto itself (#1107). A fetched capability never
+    # gets here in the source: `_install_externally_sourced` refuses it there.
+    if pin is None and caps.authored_in_source(target_root, source_kit, name):
         _install_capability_in_source(target_root, source_kit, capability_source, dry_run=dry_run)
         return
 
     # Pre-flight: collision detection.
-    collisions = caps.detect_collisions(target_root, capability_source)
+    collisions = caps.detect_collisions(target_root, capability_source, release=source_kit)
     skipped: list[tuple[str, str]] = []
+    # The project's artefacts an override replaces (COR-017), removed once the
+    # capability's are in place.
+    overridden: list[Path] = []
 
     if collisions:
         click.echo(
@@ -5887,10 +8955,21 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
             + cli_render.style("strong", f"{len(collisions)} naming collision(s) detected:")
             + "\n"
         )
+        _refuse_collisions_off_terminal(
+            target_root,
+            collisions,
+            f"pkit capabilities install {shlex.quote(name)}{_pin_arguments(pin)}",
+        )
         for finding in collisions:
-            choice = _resolve_collision_interactive(target_root, finding, dry_run=dry_run)
+            choice = caps.resolve_collision_interactive(target_root, finding, capability=name)
             if choice == "skip":
                 skipped.append((finding.artifact_kind, finding.artifact_name))
+            else:
+                overridden.extend(
+                    caps.project_artefact_paths(
+                        target_root, finding.artifact_kind, finding.artifact_name
+                    )
+                )
 
     # Install.
     installed_path = caps.install_capability(
@@ -5898,18 +8977,39 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
         capability_source,
         skipped_artifacts=tuple(skipped),
         dry_run=dry_run,
+        pin=pin,
+    )
+    caps.apply_overrides(target_root, overridden, dry_run=dry_run)
+    # An override of an agent another capability ships records the project's
+    # choice of this one for the name, once it is registered (COR-017). Only an
+    # agent's own answer counts: a skill of the same name may have been overridden
+    # while the agent was skipped.
+    overridden_agents = {
+        finding.artifact_name
+        for finding in collisions
+        if finding.artifact_kind == "agent" and ("agent", finding.artifact_name) not in skipped
+    }
+    caps.record_agent_choices(
+        target_root,
+        caps.overridden_agent_choices(collisions, overridden_agents, name),
+        dry_run=dry_run,
     )
 
     verb = "Would install" if dry_run else "Installed"
     skip_note = f" ({len(skipped)} artifact(s) skipped)" if skipped else ""
+    pinned = f", externally sourced from {caps.pin_text(pin)}" if pin is not None else ""
     click.echo(
         "\n  "
         + cli_render.style(
             "strong",
             f"{verb} capability {name!r} v{capability_source.package.version} "
-            f"at {installed_path.relative_to(target_root)}/{skip_note}",
+            f"at {installed_path.relative_to(target_root)}/{pinned}{skip_note}",
         )
     )
+    _create_declared_rule_set(target_root, capability_source, dry_run=dry_run)
+    _echo_capability_bound(target_root, name, None, capability_source.path)
+    # The defaults its write categories declare, before the deploy (ADR-088 point 5).
+    _write_declared_defaults(target_root, capability_source, dry_run=dry_run, release=source_kit)
 
     if not dry_run:
         # Re-run installed adapter primitives so the harness picks up
@@ -5920,6 +9020,8 @@ def install_capability_cmd(name: str, dry_run: bool, plan: bool, as_json: bool) 
         # capability's query commands, so an offline `pkit validate` answers
         # without a `pkit sync` first (#1090).
         _deploy_capability(target_root, source_kit, name)
+    # Last, the questions its points declare (COR-061).
+    _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
 
 
 def _install_capability_in_source(
@@ -5958,9 +9060,172 @@ def _install_capability_in_source(
             f"repository, the methodology's source, so nothing {copied} copied (ADR-059).",
         )
     )
+    _create_declared_rule_set(target_root, capability_source, dry_run=dry_run)
+    _echo_capability_bound(target_root, name, None, capability_source.path)
+    _write_declared_defaults(target_root, capability_source, dry_run=dry_run, release=source_kit)
 
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
+    _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
+
+
+def _write_declared_defaults(
+    target_root: Path, capability_source: CapabilitySource, *, dry_run: bool, release: Path
+) -> None:
+    """Provision the capability's default queries, then write each default its write
+    categories declare into the agents overlay, before the deploy (ADR-088 point 5).
+
+    Read from the capability in place, once the copy or the registration has run.
+    Each category is written, in the block's order, only where neither the top
+    level nor the owner's override gives it a value. Over a path that is absent or
+    holds nothing, running install is the consent. Over content, a terminal is
+    asked once for the run; on a "no", or off a terminal, those categories are
+    left undefined and the fill commands named. A query with no answer, or an
+    answer refused, leaves its category undefined, saying why. Install never fails
+    on a default. A dry run asks no query and provisions nothing: it lists each
+    category's state. A missing overlay gets no default. The other agents whose
+    grants a default may not overlap are the picker's, loaded from *release*, the
+    `.pkit/` tree the command brings (ADR-087 point 2); a picker it cannot reach
+    leaves every category undefined, saying why."""
+    from project_kit import agent_definitions, provisioning, upgrade
+    from project_kit import agents_overlay as ao
+    from project_kit import write_categories as wcat
+    from project_kit.command_runner import registered_commands, resolve_command
+
+    name = capability_source.name
+    in_place = target_root / ".pkit" / "capabilities" / name
+    categories = wcat.declared_in(name, capability_source.path if dry_run else in_place)
+    if not categories:
+        return
+    overlay = target_root / ao.OVERLAY_PATH
+    fill = "`pkit agents reconcile --write` or `pkit agents adopt <agent>`"
+    if not overlay.is_file():
+        click.echo(
+            f"  {'skipped':<12} the capability's defaults: the agents overlay "
+            f"({ao.OVERLAY_PATH.as_posix()}) is missing. Run `pkit agents reconcile --write` "
+            f"to create it, then {fill}."
+        )
+        return
+    from project_kit import agent_overlay_values
+
+    try:
+        reader = agent_overlay_values.load(target_root, release=release)
+    except agent_overlay_values.Unreachable as exc:
+        click.echo(f"  {'skipped':<12} the capability's defaults: {exc.message}. Then {fill}.")
+        return
+    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"), reader)
+    if dry_run:
+        for line in _default_states(document, categories):
+            click.echo(f"  {'would write' if 'to be written' in line else 'unchanged':<12} {line}")
+        return
+    # Step 4: the scripts the default queries name, and no other.
+    commands = registered_commands(in_place)
+    for category in categories:
+        command = (
+            resolve_command(commands, category.default_query) if category.default_query else None
+        )
+        if command is not None:
+            query = provisioning.QueryScript(name, command.reference, command.script)
+            verb, detail = provisioning.provision(query).line
+            click.echo(f"  {verb:<12} {detail}")
+    # Step 5: the defaults.
+    try:
+        outcomes = ao.plan_defaults(target_root, categories, document, moves=False, release=release)
+    except wcat.OverlayDoesNotRead as exc:
+        click.echo(f"  {'skipped':<12} the capability's defaults: the overlay does not read: {exc}")
+        return
+    except agent_definitions.Unreachable as exc:
+        click.echo(
+            f"  {'skipped':<12} the capability's defaults, left undefined: {exc.message}. "
+            f"Then run {fill}."
+        )
+        return
+    held = [o for o in outcomes if o.kind == ao.WRITE and o.over_content]
+    taken = [o for o in outcomes if o.kind == ao.WRITE and not o.over_content]
+    if held:
+        listing = "".join(
+            f"  {o.category.name} = {', '.join(o.paths)}  (owned by {o.category.owner})\n"
+            for o in held
+        )
+        if upgrade.at_a_terminal() and click.confirm(
+            "These paths already hold content; writing each category grants its agent "
+            f"them (COR-073 point 6):\n{listing}Write them in {ao.OVERLAY_PATH.as_posix()}",
+            default=True,
+        ):
+            taken = [o for o in outcomes if o.kind == ao.WRITE]
+        else:
+            for outcome in held:
+                click.echo(
+                    f"  {'skipped':<12} {outcome.category.name}: its paths hold content, and "
+                    f"nobody at a terminal agreed to grant them. Run {fill}."
+                )
+    ao.apply_defaults(document, taken)
+    overlay.write_text(document.text, encoding="utf-8")
+    for outcome in outcomes:
+        if outcome in taken:
+            note = f" ({outcome.note})" if outcome.note else ""
+            click.echo(
+                f"  {'wrote':<12} {outcome.category.name} = {ao.listed(outcome.paths)} in "
+                f"{ao.OVERLAY_PATH.as_posix()}{note}; edit it and the value is the project's."
+            )
+        elif outcome.kind in (ao.REFUSED, ao.NO_ANSWER):
+            click.echo(
+                f"  {'skipped':<12} {outcome.category.name}, left undefined: {outcome.reason}. "
+                f"The deploy skips {outcome.category.owner} until {fill} writes it."
+            )
+
+
+def _default_states(
+    document: write_categories_mod.OverlayDocument,
+    categories: list[write_categories_mod.WriteCategory],
+) -> list[str]:
+    """What install would do with each write category, for its dry run (ADR-088 point 5)."""
+    from project_kit import write_categories as wcat
+
+    lines: list[str] = []
+    for category in categories:
+        try:
+            written = document.still_as_written(category.name)
+            valued = document.gives_value(category.name, category.owner)
+        except wcat.OverlayDoesNotRead as exc:
+            return [f"the capability's defaults: the overlay does not read: {exc}"]
+        if written is not None:
+            lines.append(f"{category.name}: written earlier, left as it is")
+        elif valued:
+            lines.append(f"{category.name}: set by the project, left as it is")
+        elif category.default_query is None:
+            lines.append(f"{category.name}: to be written as [], having no default")
+        else:
+            lines.append(
+                f"{category.name}: to be written from its query once the capability is in place"
+            )
+    return lines
+
+
+def _create_declared_rule_set(
+    target_root: Path, capability_source: CapabilitySource, *, dry_run: bool
+) -> None:
+    """Create the one project rule set the capability declares, once for this install
+    (COR-017): only where no set of the project's own inherits its method set,
+    directly or not, and never over a file or a name another set declares. Running
+    install is the consent. Says what it did, and why it created none. Read from the
+    copy being installed, which is the installed copy once the copy has run."""
+    from project_kit import declared_rule_sets
+
+    planned = declared_rule_sets.plan(target_root, capability_source.name, capability_source.path)
+    if planned is None:
+        return
+    failed = None
+    if planned.creates and not dry_run:
+        # The capability is installed and registered already, so a write that fails
+        # is said and the install goes on to deploy it.
+        try:
+            declared_rule_sets.create(target_root, planned)
+        except FileExistsError:
+            failed = f"{planned.path} appeared while install ran, and install never writes over it"
+        except OSError as exc:
+            failed = f"{planned.path} could not be written ({exc.strerror or exc})"
+    click.echo(declared_rule_sets.outcome_line(planned, dry_run=dry_run, failed=failed))
 
 
 def _refuse_collisions_in_place(target_root: Path, capability_source: CapabilitySource) -> None:
@@ -5974,7 +9239,9 @@ def _refuse_collisions_in_place(target_root: Path, capability_source: Capability
     """
     from project_kit import capabilities as caps
 
-    collisions = caps.detect_incubated_collisions(target_root, capability_source)
+    collisions = caps.detect_incubated_collisions(
+        target_root, capability_source, release=find_source_kit()
+    )
     if not collisions:
         return
     click.echo(
@@ -6002,7 +9269,15 @@ def _refuse_collisions_in_place(target_root: Path, capability_source: Capability
     default=False,
     help="Show what would be registered without writing files.",
 )
-def register_capability_cmd(name: str, dry_run: bool) -> None:
+@click.option(
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Register even when the capability's version falls outside a range an installed "
+    "capability declares for it in requires_capabilities; the warning naming each such "
+    "dependent is still printed (COR-030).",
+)
+def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
     """Register + activate a capability authored in this repo (per COR-031).
 
     The capstone of capability incubation: a capability the adopter wrote
@@ -6026,6 +9301,7 @@ def register_capability_cmd(name: str, dry_run: bool) -> None:
     existing registry entry (no re-copy, no re-deploy), so `pkit sync` stops
     reconciling it against kit source.
     """
+    refuse_inside_migration("capabilities register")
     from project_kit import capabilities as caps
 
     target_root = find_target_root()
@@ -6089,6 +9365,16 @@ def register_capability_cmd(name: str, dry_run: bool) -> None:
                 )
             )
             return
+        # An externally-sourced copy was pulled from its pinned source, not
+        # authored here (COR-041): adopting it as incubated would cut it off
+        # from its pin. Refused, naming the way to author it here.
+        if current_origin == caps.EXTERNALLY_SOURCED:
+            raise click.ClickException(
+                f"capability {name!r} is externally sourced: its copy is pulled from its "
+                "pinned source, not authored here, so it is never registered as incubated. "
+                f"To author it here, uninstall it (`pkit capabilities uninstall {name}`) "
+                "and create it in this repository."
+            )
         # kit-shipped / unset → adopt in place: run the applicable pre-flights
         # below, then set origin on the existing entry (no re-copy, no re-deploy —
         # the subtree is already installed; this is an origin-state upgrade).
@@ -6159,7 +9445,21 @@ def register_capability_cmd(name: str, dry_run: bool) -> None:
             "Install or upgrade the required capabilities first."
         )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6), as install.
+    # The other direction: the ranges installed capabilities declare for this one
+    # (COR-030), as install. Adopting in place moves no version, so only a new
+    # registration is gated.
+    if not adopt_in_place:
+        _gate_desynced_dependents(
+            target_root,
+            name,
+            capability_source.package.version,
+            action=f"registering {name!r} v{capability_source.package.version}",
+            verb="register",
+            moving=f"v{capability_source.package.version}",
+            force=force,
+        )
+
+    # Pre-flight: mandatory connections (COR-053 point 6), as install.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
     if adopt_in_place:
@@ -6206,6 +9506,8 @@ def register_capability_cmd(name: str, dry_run: bool) -> None:
             f"(in-repo) at {registered_path.relative_to(target_root)}/",
         )
     )
+    _echo_capability_bound(target_root, name, None, capability_source.path)
+    _write_declared_defaults(target_root, capability_source, dry_run=dry_run, release=source_kit)
 
     if not dry_run:
         # Run the SAME deploy primitives a kit-source install runs, so the
@@ -6213,6 +9515,8 @@ def register_capability_cmd(name: str, dry_run: bool) -> None:
         # is identical regardless of origin) — its query-command provisioning
         # included (#1090).
         _deploy_capability(target_root, source_kit, name)
+    # Last, the questions its points declare (COR-061).
+    _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
 
 
 def _upgrade_incubated_capability(
@@ -6224,7 +9528,7 @@ def _upgrade_incubated_capability(
     D1/D4): there is nothing to refresh from kit source, so "upgrade" simply
     re-runs the harness deploy primitives so any newly-authored skills/agents
     in the in-repo tree land in the harness. This mirrors the sync skip-branch
-    (`sync._report_incubated_capability`): source-reconciliation stays
+    (`sync.report_incubated_capability`): source-reconciliation stays
     suppressed; only self-owned deploy re-runs.
 
     The capability subtree must still be readable. If it has gone missing the
@@ -6254,6 +9558,26 @@ def _upgrade_incubated_capability(
 
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
+    _ask_point_questions(target_root, name, dry_run=dry_run)
+
+
+def _refuse_upgrading_externally_sourced(target_root: Path, name: str) -> NoReturn:
+    """Refuse `capabilities upgrade` of an externally-sourced capability (COR-041).
+
+    It moves by its pin, never as shipped, and moving the pin waits on #3229;
+    `pkit sync` keeps its copy at the pin it has. Nothing is read or written.
+    """
+    from project_kit import capabilities as caps
+    from project_kit import capability_fetch
+
+    pin = caps.read_capability_pin(target_root, name)
+    pinned = f" from {caps.pin_text(pin)}" if pin is not None else ""
+    raise click.ClickException(
+        f"capability {name!r} is externally sourced{pinned}: it moves by its pin, never as "
+        f"shipped, and moving the pin waits on {capability_fetch.PIN_TRANSITION_ISSUE}. "
+        "`pkit sync` keeps its copy at its pin. To take another tag or commit, uninstall it "
+        f"(`pkit capabilities uninstall {name}`) and install it again with --from and --ref."
+    )
 
 
 def _upgrade_capability_in_source(
@@ -6296,26 +9620,67 @@ def _upgrade_capability_in_source(
 
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
+    _ask_point_questions(target_root, name, dry_run=dry_run)
 
 
 def _deploy_capability(target_root: Path, source_kit: Path, name: str) -> None:
     """Deploy a capability just brought in or refreshed, and provision its query commands.
 
-    The tail `install`, `register` and `upgrade` share: re-run the installed
+    The tail `install`, `register` and `upgrade` share, after the manifest is
+    written: render the capabilities' rules index, so a session loads the
+    capability's rules from here on (ADR-076 point 2); re-run the installed
     adapter primitives so the harness picks up the capability's skills and
-    agents, then provision its query commands, so an offline `pkit validate`
+    agents; render `.pkit/.gitignore`, as sync does, so the capability's
+    runtime-ignore lines are there before the next sync (ADR-009 rule 7,
+    #2367); then provision its query commands, so an offline `pkit validate`
     answers without a `pkit sync` first (#1090). Deploy is identical whatever
     the capability's origin (COR-031 D1).
     """
     from project_kit import install as install_mod
+    from project_kit import visibility
 
     ctx = install_mod.InstallContext(
         target_root=target_root,
         source_kit=source_kit,
         dry_run=False,
     )
+    install_mod.render_rules_index(ctx)
     install_mod.run_installed_adapter_primitives(ctx)
+    click.echo(visibility.render_runtime_ignore(target_root))
     install_mod.provision_query_commands(ctx, component=name)
+
+
+def _echo_capability_bound(
+    target_root: Path, name: str, before: SetReading | None, source: Path
+) -> None:
+    """What a capability's install, register or upgrade newly binds of its loaded set,
+    read where it is copied from, against its reading `before`, none for an install
+    (ADR-076 point 6). A dry run says it too, as sync's does: running the step is the
+    consent to those rules, so they are read before it runs (COR-070 point 3)."""
+    from project_kit import loaded_rules
+
+    loaded_rules.echo_bound(target_root, loaded_rules.bound_by({name: before}, [(name, source)]))
+
+
+def _ask_point_questions(
+    target_root: Path,
+    name: str,
+    *,
+    dry_run: bool,
+    source: CapabilitySource | None = None,
+) -> None:
+    """The last step of a capability's install, register or upgrade (COR-061):
+    the questions of the points it defines and of the points its contributions
+    reach, asked where a person can answer and named otherwise. Once the
+    operation has run, they are read from the live wiring. A dry run names them
+    from the wiring with `source`, the version it would bring, in place."""
+    from project_kit import point_questions
+
+    sources = [source] if dry_run and source is not None else []
+    wiring = point_questions.wiring_after(target_root, sources)
+    point_questions.ask(
+        target_root, point_questions.questions_for(wiring, capability=name), dry_run=dry_run
+    )
 
 
 def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySource) -> None:
@@ -6325,7 +9690,9 @@ def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySo
     paths (COR-007 pattern-extraction): `install` (kit-source copy) and
     `register` (in-repo incubated) both call this, so a capability cannot be
     activated when this project's backbone falls outside its requires_backbone
-    range. An empty/unparseable range is treated as "no constraint" (the
+    range. `capabilities upgrade`, a transition of one capability, calls it
+    for the version it moves to (ADR-065 point 4, step 1).
+    An empty/unparseable range is treated as "no constraint" (the
     capability declared nothing enforceable), matching how the dependency
     check tolerates malformed ranges rather than blocking. The range is
     compared through the wiring resolver's one relation
@@ -6350,7 +9717,7 @@ def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySo
 def _refuse_unmet_mandatory_upstreams(
     target_root: Path, capability_source: CapabilitySource
 ) -> None:
-    """Refuse the capability carrying a mandatory process connection its upstream
+    """Refuse the capability carrying a mandatory connection its upstream
     would not meet — missing, or at another interface version (COR-053 point 6).
 
     The carrier's side of COR-030's direction split, shared by `install`,
@@ -6365,9 +9732,39 @@ def _refuse_unmet_mandatory_upstreams(
         return
     raise click.ClickException(
         f"capability {capability_source.name!r} v{capability_source.package.version} has "
-        f"{len(unmet)} unmet mandatory process connection(s):\n"
+        f"{len(unmet)} unmet mandatory connection(s):\n"
         + "\n".join(_mandatory_line(u, carrier=False) for u in unmet)
         + "\nInstall or upgrade the upstream first, then retry (COR-053 point 6)."
+    )
+
+
+def _refuse_rule_set_names_taken(target_root: Path, capability_source: CapabilitySource) -> None:
+    """Refuse the capability whose rule set would take a name a project rule set
+    declares, naming the set and both files (COR-051 point 3).
+
+    Run by `install` before anything is written, `--dry-run` included. Only
+    validation would find the clash once installed, and a set's name is in each of
+    its rule ids, so it could not be undone.
+    """
+    from project_kit import rule_sets as rule_sets_mod
+
+    taken = rule_sets_mod.project_set_names_taken(
+        target_root, capability_source.name, capability_source.path
+    )
+    if not taken:
+        return
+    lines = [
+        f"    - {t.name}: the capability's {t.component_file}, and the project's {t.project_file}"
+        for t in taken
+    ]
+    shipped = len({t.component_file for t in taken})
+    raise click.ClickException(
+        f"capability {capability_source.name!r} v{capability_source.package.version} ships "
+        f"{shipped} rule set(s) whose name a project rule set already declares:\n"
+        + "\n".join(lines)
+        + "\nRule-set names are unique among a project's rule sets, and a set's name is in "
+        "each of its rule ids, so the clash could not be undone once the capability is "
+        "installed (COR-051 point 3). Nothing was installed."
     )
 
 
@@ -6381,7 +9778,7 @@ def _warn_mandatory_counterparts(
     replacement: CapabilitySource | None = None,
 ) -> None:
     """Warn, naming each counterpart, when uninstalling `name` — or upgrading it to
-    `replacement` — would leave another capability's mandatory process connection
+    `replacement` — would leave another capability's mandatory connection
     unmet; proceed only under `--force` (COR-053 point 6).
 
     The targeted side of COR-030's direction split: never a hard block, since a
@@ -6396,15 +9793,13 @@ def _warn_mandatory_counterparts(
     header = f"Warning (--force): {action} leaves" if force else f"Warning: {action} would leave"
     click.echo(
         "\n  "
-        + cli_render.style(
-            "strong", f"{header} {len(broken)} mandatory process connection(s) unmet:"
-        )
+        + cli_render.style("strong", f"{header} {len(broken)} mandatory connection(s) unmet:")
     )
     for counterpart in broken:
         click.echo(_mandatory_line(counterpart, carrier=True))
     if not force:
         raise click.ClickException(
-            f"refusing to {verb}: another capability's mandatory process connection "
+            f"refusing to {verb}: another capability's mandatory connection "
             "would be left unmet.\nUninstall or upgrade the dependent capabilities first, "
             "or pass --force to proceed anyway (the deadlock-free override, COR-053 point 6)."
         )
@@ -6412,10 +9807,11 @@ def _warn_mandatory_counterparts(
 
 
 def _mandatory_line(unmet: MandatoryUpstream, *, carrier: bool) -> str:
-    """One unmet mark: the upstream, why it is not met, and the mark's reason —
+    """One unmet mark: its target, why it is not met, and the mark's reason —
     prefixed by the capability carrying it when that is not the one operated on."""
-    who = f"{unmet.capability!r} depends on " if carrier else ""
-    return f"    - {who}{unmet.process!r}: {unmet.problem} (mandatory: {unmet.reason})"
+    link = "contributes to" if unmet.contributes else "depends on"
+    who = f"{unmet.capability!r} {link} " if carrier else ""
+    return f"    - {who}{unmet.target!r}: {unmet.problem} (mandatory: {unmet.reason})"
 
 
 def _find_desynced_dependents(
@@ -6423,9 +9819,10 @@ def _find_desynced_dependents(
 ) -> list[tuple[str, str]]:
     """Find installed capabilities whose declared range for *dep_name* excludes *new_dep_version*.
 
-    Used by the single-capability upgrade direction-2 check (COR-030): when
-    upgrading a dependency capability, detect installed dependents that would
-    become desynced by the new version.
+    Used by the dependency side of COR-030's direction split, for install,
+    register and the single-capability upgrade: installing or upgrading a
+    dependency capability, detect installed dependents that its version would
+    desync. Every declared range counts, required or optional.
 
     Returns a list of (dependent_name, declared_range_string) pairs.
     Uses installed versions of the dependent side — only the dependency's
@@ -6437,76 +9834,78 @@ def _find_desynced_dependents(
     from project_kit import capabilities as caps
     from project_kit.connections import range_admits
 
-    declared_dependents = caps.find_declared_dependents(target_root, dep_name)
     desynced: list[tuple[str, str]] = []
-    for dep_cap in declared_dependents:
-        pkg_yaml_path = target_root / ".pkit" / "capabilities" / dep_cap / "package.yaml"
-        if not pkg_yaml_path.is_file():
-            continue
-        pkg = caps._read_package_yaml(pkg_yaml_path)
-        if pkg is None:
-            continue
-        for req in pkg.requires_capabilities:
-            if req.name != dep_name:
-                continue
-            admitted = range_admits(req.version, new_dep_version)
-            if admitted is None:
-                continue
-            if not admitted:
-                desynced.append((dep_cap, req.version))
-            break
+    for dep_cap in caps.find_declared_dependents(target_root, dep_name):
+        excluding = next(
+            (
+                req
+                for req in caps.declared_dependencies(target_root, dep_cap, dep_name)
+                if range_admits(req.version, new_dep_version) is False
+            ),
+            None,
+        )
+        if excluding is not None:
+            desynced.append((dep_cap, excluding.version))
     return desynced
 
 
-def _resolve_collision_interactive(target_root, finding, *, dry_run: bool) -> str:
-    """Prompt the adopter for override/skip/inspect on a single collision.
+def _declares_optional(target_root: Path, dependent: str, dep_name: str) -> bool:
+    """Whether the installed capability `dependent` declares `dep_name` only as an
+    optional dependency (COR-030) — one that never blocks uninstalling `dep_name`.
+    An entry without the mark beside one with it reads as required, the stricter
+    reading."""
+    from project_kit import capabilities as caps
 
-    Loops on `inspect` (re-prompts after showing diff) until adopter
-    picks override or skip. Returns the final choice as a string.
+    entries = caps.declared_dependencies(target_root, dependent, dep_name)
+    return bool(entries) and all(entry.optional for entry in entries)
+
+
+def _gate_desynced_dependents(
+    target_root: Path,
+    name: str,
+    version: str,
+    *,
+    action: str,
+    verb: str,
+    moving: str,
+    force: bool,
+) -> None:
+    """The dependency side of COR-030's direction split, shared by install, register
+    and the single-capability upgrade: installed capabilities whose declared range
+    for `name` — required or optional — excludes `version`.
+
+    Warns, naming each such dependent and its range, and refuses unless `force`.
+    Under `force` the warning is still printed and the operation proceeds — never a
+    hard block, which would deadlock since cascade-upgrade is out of scope.
+    `action` names the operation in the warning ("upgrading 'x' to v1.2.0"), `verb`
+    in the refusal, and `moving` what would desync the dependents ("the new
+    version").
     """
-
-    while True:
+    desynced = _find_desynced_dependents(target_root, dep_name=name, new_dep_version=version)
+    if not desynced:
+        return
+    heading = (
+        f"Warning (--force): {action} desyncs {len(desynced)} dependent(s):"
+        if force
+        else f"Warning: {action} would desync {len(desynced)} installed dependent(s):"
+    )
+    click.echo("\n  " + cli_render.style("strong", heading))
+    for dependent, declared_range in desynced:
         click.echo(
-            f"  - {finding.artifact_kind} '{finding.artifact_name}' "
-            f"collides with existing {finding.target_path.relative_to(target_root)}"
+            f"    - '{dependent}' declares {name!r} {declared_range} "
+            f"(v{version} is outside this range)"
         )
-        choice = click.prompt(
-            "    [override / skip / inspect]",
-            type=click.Choice(["override", "skip", "inspect"]),
-            default="inspect",
-            show_default=False,
+    if force:
+        click.echo(
+            "  Proceeding under --force; upgrade dependent capabilities to restore consistency."
         )
-        if choice == "inspect":
-            _show_unified_diff(finding.target_path, finding.source_path)
-            continue
-        return choice
-
-
-def _show_unified_diff(existing: Path, incoming: Path) -> None:
-    """Display a unified diff between the existing file and the incoming one."""
-    import subprocess
-
-    try:
-        result = subprocess.run(
-            ["git", "diff", "--no-index", "--color=always", str(existing), str(incoming)],
-            capture_output=True,
-            text=True,
-        )
-        click.echo(result.stdout)
-    except FileNotFoundError:
-        # git not available — fall back to a plain difflib diff.
-        import difflib
-
-        existing_lines = existing.read_text().splitlines(keepends=True)
-        incoming_lines = incoming.read_text().splitlines(keepends=True)
-        diff = difflib.unified_diff(
-            existing_lines,
-            incoming_lines,
-            fromfile=str(existing),
-            tofile=str(incoming),
-        )
-        for line in diff:
-            click.echo(line, nl=False)
+        return
+    raise click.ClickException(
+        f"refusing to {verb}: {moving} would desync installed dependents.\n"
+        f"Upgrade those capabilities to versions whose range admits v{version}, "
+        "then retry — or pass --force to proceed anyway and fix dependents "
+        "manually (the deadlock-free override per COR-030)."
+    )
 
 
 @capabilities.command("uninstall")
@@ -6516,8 +9915,8 @@ def _show_unified_diff(existing: Path, incoming: Path) -> None:
     is_flag=True,
     default=False,
     help="Override the safety checks; remove even if references exist, other "
-    "installed capabilities declare a dependency on this one (COR-030), or a "
-    "mandatory process connection would be left unmet (COR-053 point 6).",
+    "installed capabilities declare a required dependency on this one (COR-030), or a "
+    "mandatory connection would be left unmet (COR-053 point 6).",
 )
 @click.option(
     "--purge",
@@ -6570,6 +9969,7 @@ def uninstall_capability_cmd(
     says what it would have deleted, asks, and unregisters only; --purge is
     refused (ADR-059; #1107).
     """
+    refuse_inside_migration("capabilities uninstall")
     from project_kit import capabilities as caps
 
     _plan_flags(plan, as_json)
@@ -6626,11 +10026,18 @@ def uninstall_capability_cmd(
         )
 
     # Declared-dependent safety check (COR-030): refuse when another installed
-    # capability declares this one in its requires_capabilities. This catches
-    # behavioural dependencies that leave no textual citation (complementing
-    # the find_references check below). Both checks are gated by --force.
+    # capability declares this one a required dependency in its
+    # requires_capabilities. This catches behavioural dependencies that leave no
+    # textual citation (complementing the find_references check below). Both
+    # checks are gated by --force. An optional dependency never blocks uninstalling
+    # its target, so it is filtered out here, not in `find_declared_dependents`,
+    # whose whole list the install and upgrade gates read.
     if not force:
-        declared_dependents = caps.find_declared_dependents(target_root, name)
+        declared_dependents = [
+            dependent
+            for dependent in caps.find_declared_dependents(target_root, name)
+            if not _declares_optional(target_root, dependent, name)
+        ]
         if declared_dependents:
             click.echo(
                 "\n  "
@@ -6638,7 +10045,7 @@ def uninstall_capability_cmd(
                     "strong",
                     f"Refusing to uninstall {name!r}: "
                     f"{len(declared_dependents)} installed capability(ies) "
-                    f"declare a dependency on it:",
+                    f"declare a required dependency on it:",
                 )
                 + "\n"
             )
@@ -6658,7 +10065,7 @@ def uninstall_capability_cmd(
 
     # Reference safety check.
     if not force:
-        references = caps.find_references(target_root, name)
+        references = caps.find_references(target_root, name, release=source_kit)
         if references:
             click.echo(
                 "\n  "
@@ -6679,13 +10086,20 @@ def uninstall_capability_cmd(
     # --purge on an incubated capability deletes the adopter's only copy of
     # authored work — a destructive op. Confirm before proceeding (the
     # pause-before-destructive-ops discipline), unless --yes or --dry-run.
+    from project_kit.project_config import confirm_at_terminal
+
     if purge and incubated and not dry_run and not yes:
         cap_dir = target_root / ".pkit" / "capabilities" / name
-        click.confirm(
+        confirm_at_terminal(
             f"--purge will permanently delete the authored subtree at "
             f"{cap_dir.relative_to(target_root)}/ — the only copy of this "
             f"incubated capability's work. Continue?",
             abort=True,
+            refusal=f"refusing to purge {cap_dir.relative_to(target_root)}/: stdin is not a "
+            "terminal and --yes was not given, so nobody confirmed deleting the only copy of "
+            f"this capability's work (#2003). Nothing was removed. Deleting it is a "
+            "person's decision: run the command at a terminal, or add --yes once they "
+            "have agreed.",
         )
 
     # A kit-shipped registration is one whose uninstall deletes the subtree. In the
@@ -6704,7 +10118,23 @@ def uninstall_capability_cmd(
             "and deletes nothing (ADR-059)."
         )
         if not dry_run and not yes:
-            click.confirm(f"Unregister {name!r} and keep {subtree}?", abort=True)
+            rerun = shlex.join(
+                [
+                    "pkit",
+                    "capabilities",
+                    "uninstall",
+                    name,
+                    *(["--force"] if force else []),
+                    "--yes",
+                ]
+            )
+            confirm_at_terminal(
+                f"Unregister {name!r} and keep {subtree}?",
+                abort=True,
+                refusal=f"refusing to unregister {name!r}: stdin is not a terminal and --yes "
+                "was not given (#2003). Nothing was unregistered. To unregister it "
+                f"non-interactively, run:\n  {rerun}",
+            )
 
     outcome = caps.uninstall_capability(
         target_root, name, source_kit=source_kit, purge=purge, dry_run=dry_run
@@ -6719,6 +10149,18 @@ def uninstall_capability_cmd(
                 f"{verb} capability {name!r} from {outcome.cap_dir.relative_to(target_root)}",
             )
         )
+        # An externally-sourced copy goes, and its `project/` tier, the project's
+        # own, stays (ADR-040 point 3).
+        if origin == caps.EXTERNALLY_SOURCED and dry_run:
+            click.echo(
+                f"  (its copy from its pinned source would go; the project's own files under "
+                f"{subtree}project/ would stay.)"
+            )
+        elif outcome.project_tier_kept is not None:
+            click.echo(
+                f"  (its copy from its pinned source is gone; the project's own files stay at "
+                f"{outcome.project_tier_kept.relative_to(target_root)}/.)"
+            )
     elif outcome.in_source and not incubated:
         verb, deleted = ("Would unregister", "would be") if dry_run else ("Unregistered", "was")
         click.echo(
@@ -6749,9 +10191,12 @@ def uninstall_capability_cmd(
     if not dry_run:
         # Re-run installed adapter primitives so the harness drops stale
         # entries of a deleted subtree (e.g., deploy-skills.sh's "stale
-        # removal" pass). A subtree kept on disk was already undeployed
-        # inside `uninstall_capability`, through each adapter's undeploy
-        # primitive, since a deploy re-run cannot see it as gone.
+        # removal" pass), and the agents deploy removes each copy written from
+        # the capability's definitions, which no longer count once it is
+        # unregistered, kept on disk or not (ADR-087 point 4). The skills of a
+        # subtree kept on disk were already undeployed inside
+        # `uninstall_capability`, through each adapter's undeploy primitive,
+        # since a skills deploy re-run cannot see it as gone.
         from project_kit import install as install_mod
 
         ctx = install_mod.InstallContext(
@@ -6759,13 +10204,22 @@ def uninstall_capability_cmd(
             source_kit=source_kit,
             dry_run=False,
         )
+        # The capability is unregistered, so the index leaves its rules out from here
+        # on, its files kept or not (ADR-076 point 2).
+        install_mod.render_rules_index(ctx)
         install_mod.run_installed_adapter_primitives(ctx)
+        # And `.pkit/.gitignore` leaves its runtime-ignore lines out, as the next
+        # sync's render would (ADR-009 rule 7, #2367).
+        from project_kit import visibility
+
+        click.echo(visibility.render_runtime_ignore(target_root))
 
 
 @capabilities.command("list")
 def list_capabilities_cmd() -> None:
     """List capabilities available in the kit source and which are installed."""
     from project_kit import capabilities as caps
+    from project_kit.capability_fetch import shown as shown_source
 
     target_root = find_target_root()
     if target_root is None:
@@ -6792,21 +10246,28 @@ def list_capabilities_cmd() -> None:
 
     rows: list[dict[str, str]] = []
     for n in names:
-        origin = origins.get(n, "")
         # Only mark origin for installed capabilities; an available-but-not-
-        # installed one has no install-state origin to report.
+        # installed one has no install-state origin to report. The mark is the one
+        # `pkit status` gives, and a kit-shipped one, which status leaves unmarked,
+        # is named here.
         origin_label = (
-            "incubated"
-            if origin == caps.INCUBATED_IN_REPO
-            else "kit-shipped"
+            (caps.origin_mark(origins.get(n, caps.KIT_SHIPPED)) or caps.KIT_SHIPPED)
             if n in installed
             else ""
+        )
+        # An externally-sourced one's pin, beside its origin (ADR-040 point 3).
+        pin = (
+            caps.read_capability_pin(target_root, n)
+            if origins.get(n) == caps.EXTERNALLY_SOURCED
+            else None
         )
         rows.append(
             {
                 "name": n,
                 "status": "installed" if n in installed else "",
                 "origin": origin_label,
+                "source": shown_source(pin.source) if pin is not None else "",
+                "ref": pin.ref if pin is not None else "",
             }
         )
     click.echo(
@@ -6816,9 +10277,15 @@ def list_capabilities_cmd() -> None:
                 f"{len(names)} known",
                 gloss="install with `pkit capabilities install <name>`",
             ),
-            sections=[cli_render.section(rows=rows, columns=["name", "status", "origin"])],
+            sections=[
+                cli_render.section(rows=rows, columns=["name", "status", "origin", "source", "ref"])
+            ],
             commands=[
                 ("pkit capabilities install <name>", "install a kit-shipped one into this project"),
+                (
+                    "pkit capabilities install <name> --from <git URL> --ref <tag or commit>",
+                    "install one another repository keeps",
+                ),
                 ("pkit capabilities register <name>", "register an in-repo (incubated) one"),
             ],
         ),
@@ -6926,6 +10393,13 @@ def new_decision(namespace: str, slug: str, yes: bool) -> None:
 
     Any NAMESPACE that is not core/project/adr is interpreted as a
     capability name; the command refuses if no such capability exists.
+
+    The number is one past the highest the namespace's folder holds in the
+    working tree or on the default branch (COR-054 point 3), so a branch cut
+    before another branch's record merged numbers past that record, once the
+    default branch is fetched. $PKIT_CHECK_BASE never changes it. Where the
+    default branch cannot be read, the command says so on standard error and
+    numbers past the working tree alone (point 4).
 
     For adr with <adr-records> unset, the location is derived from the internal
     documentation root and recorded in the overlay before the record is stamped
@@ -7079,14 +10553,13 @@ def new_schema(
 def new_capability(name: str) -> None:
     """Scaffold a new capability at .pkit/capabilities/<name>/ (per COR-017).
 
-    Stamps `package.yaml`, an adopter-facing `README.md`, and the five
-    standard subdirectories (decisions, skills, agents, scripts, schemas)
-    so the author has a complete skeleton to populate.
+    Stamps `package.yaml`, an adopter-facing `README.md`, and six empty
+    subdirectories (decisions, skills, agents, scripts, schemas,
+    migrations) so the author has a complete skeleton to populate.
 
-    Unlike `pkit new adapter`, capabilities are NOT registered
-    in the backbone manifest by the scaffolding step — they are
-    kit-shipped from the source-of-edit's perspective, and adopters
-    register them per-project via `pkit capabilities install <name>`.
+    Unlike `pkit new adapter`, it registers nothing. Once the capability is
+    built, `pkit capabilities register <name>` records it in the backbone
+    manifest with origin `incubated-in-repo` and deploys it (COR-031).
     """
     target_root = find_target_root()
     if target_root is None:
@@ -7113,7 +10586,9 @@ def new_capability(name: str) -> None:
     "--version",
     type=str,
     default=None,
-    help="Target minor version (X.Y.0). Defaults to the tier's current version.",
+    help="The version (X.Y.0) the migration carries a project to. Defaults to the next "
+    "version past the one the default branch records for the tier; a version already "
+    "released is refused.",
 )
 @click.option(
     "--name",
@@ -7135,7 +10610,12 @@ def new_migration(
     name: str | None,
     scope: str,
 ) -> None:
-    """Scaffold a numbered migration script in the right <X.Y.0>/ directory."""
+    """Scaffold a numbered migration script in the right <X.Y.0>/ directory.
+
+    The version is the one the migration carries a project to, never one already
+    released (COR-010): without --version, the next past the version the default
+    branch records for the tier (COR-054 point 3), said with its reason.
+    """
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
@@ -7148,6 +10628,8 @@ def new_migration(
         scope=_cast_migration_scope(scope),
     )
     rel = result.script.relative_to(target_root)
+    if result.target is not None:
+        click.echo(f"Version: {result.target.version}, {result.target.reason}.")
     click.echo(f"Stamped: {rel}")
 
 
@@ -7202,6 +10684,8 @@ def new_agent(namespace: str, name: str, with_storyboard: bool, dry_run: bool) -
     rel = target.relative_to(target_root)
     verb = "Would stamp" if dry_run else "Stamped"
     if with_storyboard:
+        from project_kit.agents import STORYBOARD_FILE
+
         sibling = target.parent / STORYBOARD_FILE
         rel_sb = sibling.relative_to(target_root)
         click.echo(f"{verb}: {rel}")
@@ -7218,7 +10702,7 @@ def new_agent(namespace: str, name: str, with_storyboard: bool, dry_run: bool) -
     type=str,
     default=None,
     help="Where the agent lives: core, project or a capability name. "
-    "Default: the agent the deploy resolves — project, capabilities by name, then core.",
+    "Default: the definition the picker names as the agent, the one the deploy writes.",
 )
 @click.option(
     "--scenario",
@@ -7507,9 +10991,10 @@ def _load_engine(address: str, subject: str | None) -> ProcessEngine:
 )
 @click.option(
     "--actor",
-    default="operator",
-    show_default=True,
-    help="Evaluate gate prechecks as this actor (cross-authority).",
+    default=None,
+    help="Evaluate gate prechecks as this actor (cross-authority), in its binding's terms. "
+    "None is taken by default: without it, a cross-authority gate whose authorisation names "
+    "its producer is shown `?`, not judged (ADR-098).",
 )
 @click.option(
     "--json",
@@ -7518,7 +11003,7 @@ def _load_engine(address: str, subject: str | None) -> ProcessEngine:
     default=False,
     help="Emit structured JSON instead of the narrative view.",
 )
-def process_status(address: str, subject: str | None, actor: str, as_json: bool) -> None:
+def process_status(address: str, subject: str | None, actor: str | None, as_json: bool) -> None:
     """Where the subject is · why · how it got here · legal moves · next hint."""
     from project_kit import process as process_mod
 
@@ -7543,11 +11028,12 @@ def process_status(address: str, subject: str | None, actor: str, as_json: bool)
 )
 @click.option(
     "--actor",
-    default="operator",
-    show_default=True,
-    help="The actor being gated (cross-authority is computed against this).",
+    default=None,
+    help="The actor being gated, in its binding's terms (cross-authority is computed against "
+    "this). None is taken by default: without it, a cross-authority gate whose authorisation "
+    "names its producer refuses, not judged (ADR-098).",
 )
-def process_can_move(address: str, to_state: str, subject: str | None, actor: str) -> None:
+def process_can_move(address: str, to_state: str, subject: str | None, actor: str | None) -> None:
     """Validate a candidate move; refuse (fail-closed) with a self-explaining reason."""
     from project_kit import process as process_mod
 
@@ -7560,33 +11046,6 @@ def process_can_move(address: str, to_state: str, subject: str | None, actor: st
     click.echo(f"  {marker} {reason}")
     if not allowed:
         raise SystemExit(1)
-
-
-def _resolve_actor_identity() -> str:
-    """Resolve the GitHub login of whoever is driving, for the `--actor` default.
-
-    The cross-authority gate (COR-033 P4) compares `--actor` against an
-    authorisation artifact's `produced_by` login, so the default must be a real
-    GitHub login — not an authorisation token. We resolve it via `gh api user`
-    rather than importing the project-management capability's membership helper:
-    the binary must not depend on a capability tree (dependency boundary).
-
-    Falls back to `"operator"` when `gh` is missing/unauthenticated, preserving
-    the prior default so the command never fails on identity resolution alone.
-    """
-    import subprocess
-
-    try:
-        result = subprocess.run(
-            ["gh", "api", "user", "-q", ".login"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except (OSError, FileNotFoundError):
-        return "operator"
-    login = result.stdout.strip() if result.returncode == 0 else ""
-    return login or "operator"
 
 
 @process.command("move")
@@ -7610,9 +11069,10 @@ def _resolve_actor_identity() -> str:
 @click.option(
     "--actor",
     default=None,
-    help="The actor performing the move (recorded in the journal; gated "
-    "cross-authority). Defaults to the resolved gh login of the "
-    "current user.",
+    help="The actor performing the move, in its binding's terms (recorded in the journal; "
+    "gated cross-authority). None is taken by default: without it, a cross-authority gate "
+    "whose authorisation names its producer refuses the move, and a move through no such "
+    "gate is journaled with no actor (ADR-098).",
 )
 @click.option(
     "--reason",
@@ -7632,8 +11092,6 @@ def process_move(
     """Execute a legal move; append the journal entry. Refuses an illegal move."""
     from project_kit import process as process_mod
 
-    if actor is None:
-        actor = _resolve_actor_identity()
     engine = _load_engine(address, subject)
     try:
         result = engine.move(to_state, actor, from_state=from_state, reason=reason)
@@ -8424,21 +11882,24 @@ def process_handoff(
     "--advisory",
     is_flag=True,
     default=False,
-    help="Preset = relation:informational,triggered-by (no runtime block).",
+    help="Preset = relation:informational,triggered-by (no runtime block), added to any "
+    "--relation.",
 )
 @click.option("--seams", is_flag=True, default=False, help="Preset = cross-capability edges only.")
-@click.option("--connectors", is_flag=True, default=False, help="Preset = mode:push.")
+@click.option(
+    "--connectors", is_flag=True, default=False, help="Preset = mode:push, added to any --mode."
+)
 @click.option(
     "--declared",
     is_flag=True,
     default=False,
-    help="Preset = source:annotated (the inert depends_on layer).",
+    help="Preset = source:annotated (the inert depends_on layer), added to any --source.",
 )
 @click.option(
     "--derived",
     is_flag=True,
     default=False,
-    help="Preset = source:derived (the composition/aggregation layer).",
+    help="Preset = source:derived (the composition/aggregation layer), added to any --source.",
 )
 @click.option(
     "--cycles", is_flag=True, default=False, help="Preset = edges lying on a dependency cycle."
@@ -8492,7 +11953,7 @@ def process_graph(
 
     \b
     Presets are documented EXPANSIONS of the atomic filters (a preset is a named
-    combo, not magic), and AND-combine with any atomic filters you also pass:
+    combo, not magic):
       --enforced      = source:derived ∪ relation:gates-on-readiness
       --advisory      = relation:informational,triggered-by
       --seams         = cross-capability edges only
@@ -8502,6 +11963,13 @@ def process_graph(
       --cycles        = edges on a dependency cycle
       --upstream-of   = transitive closure following dependency direction
       --downstream-of = transitive closure against dependency direction
+
+    \b
+    A preset combines with the atomic filters you also pass, and an edge is
+    kept only where all of them keep it. The exception is --advisory,
+    --connectors, --declared and --derived. Each ADDS the relations, mode or
+    source it names to those --relation, --mode, --source or another of them
+    names, so `--connectors --mode pull` keeps both modes.
 
     \b
     Composition order (defensible, pinned): when --enforced is combined with a

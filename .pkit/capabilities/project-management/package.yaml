@@ -2,14 +2,14 @@ schema_version: 2
 component:
   kind: capability
   name: project-management
-  version: 0.54.0
+  version: 0.57.0
 description: Project-management discipline realized from the pm-workflow methodology — issue hierarchy, state machine, body validation, naming conventions — encoded as schemas a methodology-agnostic engine (skills + agent) consumes at runtime.
 # The floor is the newest backbone this package needs: `pkit report link`
 # (shipped in v1.144.0), which create-issue --from-report invokes per DEC-048's
 # one-linker rule; and the backbone release that took over the process-journal
 # ignore line this package no longer declares — the changeset that dropped the
 # line raises the floor to it at that release (`requires_backbone: release`).
-requires_backbone: ">=1.144.0,<2.0.0"
+requires_backbone: ">=2.2.0,<2.3.0"
 aliases:
   - pm
 # Runtime-local files this capability owns under `.pkit/` (ADR-009 rule 7).
@@ -26,7 +26,7 @@ commands:
     help: Verify methodology prerequisites are present and configured (read-only diagnostic; hard gate on every pm operation).
   bootstrap:
     script: scripts/bootstrap.py
-    help: Create the methodology's required initial GitHub state (labels per classification axes; optionally a starter EPIC).
+    help: "Create the methodology's required initial GitHub state (labels per classification axes; optionally a starter EPIC). The install's run, the one that finds no bootstrap stamp, then asks at a terminal whether to turn the checks of waits on, where project/config.yaml holds no waits_checks key, showing how many open issues the tracker holds; its default is on only over a tracker read in full with none (DEC-085 point 11). The answer is written as the key. With nobody to ask nothing is written, unless --waits-checks (on) or --no-waits-checks (off) answers it, on any run where the key is absent."
   migrate:
     script: scripts/migrate.py
     help: Reconcile adopter state after a capability upgrade (per-change confirmation; refuses to run on pre-check failure).
@@ -47,22 +47,46 @@ commands:
     help: Show the current team-membership roster and resolved invoker identity (read-only).
   set-instance:
     script: scripts/set-instance.py
-    help: "Set (or --show / --clear) this clone's numeric instance id — the opt-in, per-clone activation gate for instance ownership (DEC-035). Writes a git-ignored runtime file; a clone with no id set behaves as a single-clone repo."
+    help: "Set (or --show / --clear) this clone's numeric instance id — the opt-in, per-clone activation gate for instance ownership (DEC-035). Writes a git-ignored runtime file; a clone with no id set behaves as a single-clone repo. Refuses a number where the default branch holds a topology of seats, whose clones are numbered by their seats (DEC-059 point 6), and where the default branch cannot be resolved; --show also names the seat the clone took."
+  create-seats:
+    script: scripts/create-seats.py
+    help: "Run on the change that adds seats to the topology (DEC-059 point 3): creates the state issue of each seat in project/topology.yaml that names none and is not retired, and writes its number into the file in the working tree, each as soon as it exists. Idempotent: a seat that names its state issue is left alone, and a state issue an earlier run created, or left half done, is found by its marker among the open issues and its number written. Who may write on a state issue comes from the members of the default branch; a run that cannot resolve the default branch creates nothing. Refuses a file with other problems check-topology reports. --owner-summaries also creates each seat's label, records settings.owner_summary (seat-label, or description where a label cannot be created) and writes or clears the owner summary of every open issue of work (DEC-086 points 2 and 4). --dry-run prints the plan; asks before creating unless --yes."
+  check-topology:
+    script: scripts/check-topology.py
+    help: "Check project/topology.yaml against the topology of the default branch, or of --base (DEC-059 points 1 to 3), and say which commit it read. Fails on a shape the schema refuses, a seat name used twice, more than one organizer seat, a seat with no state issue or two naming one, a scope naming an undeclared workstream or type, a seat naming a pool the topology does not declare, pools on a seat where none are declared or on a planner's seat (DEC-061 point 10), the label ownership substrate, a seat of the base deleted or moved rather than retired, and a base that cannot be resolved while the working tree holds a topology. A check of a change, read-only and offline."
+  take-seat:
+    script: scripts/take-seat.py
+    help: "Take a seat of the topology the default branch holds for this clone (DEC-059 point 4): the seat named, or the first free one, of --role where given, and only one that names the agent definition this session follows (--agent, or $PKIT_AGENT). A claim on the seat's state issue, whose first claim on a free seat holds; prints the commit read, and the seat's name, number, role and agent definition. A clone holds at most one seat: it takes up the one it holds, and releases a retired one first. Takes no seat where the default branch cannot be resolved, or the seat's state issue is not named or cannot be read, and exits 2 where this code cannot read the topology in full (DEC-061 point 9). Where the topology declares pools of workers, shows each pool's open milestones and warns of stranded work (DEC-061 point 10). --loop --session-name <name> (or $PKIT_SESSION_NAME) records on the seat's state issue the session that runs the seat's loop, with the messaging address and process the backbone gives (DEC-081 point 4, DEC-084 points 1 and 3): without asking where the seat records no session, or its recorded process has ended or is this session's; otherwise only on the person's word, at a terminal or with --yes, and the loop runs unrecorded without it. --dry-run prints the plan."
+  check-message:
+    script: scripts/check-message.py
+    help: "Say whether a message this session received is a directive, information, or cannot be checked, with why (DEC-084 points 2 and 4). Reads {\"reply_address\", \"sender_name\", \"seat\"} as JSON on standard input, and itself the seat this clone holds, the seat the message must come from (a worker's directing seat, or for a directing seat the worker whose record holds the sender's name), both seats' recorded sessions, this session's messaging address and whether the sender's recorded process runs, from the backbone. Reads no listing of sessions. Prints one line, [directive], [information] or [cannot-check]. Read-only but for a marker a read restores."
+  release-seat:
+    script: scripts/release-seat.py
+    help: "Release the seat this clone holds, or <name> --force --reason \"<why>\" a seat whoever holds it, the reason logged on its state issue (DEC-059 point 5). A release by force comes from the organizer seat's clone, or from a person, at a terminal or with --yes. A release frees every claim of the seat's clone, with no write to those issues. No seat is freed for silence: the tolerant mode is the only one built. A release by force exits 2 where this code cannot read the topology in full (DEC-061 point 9). --dry-run prints the plan."
+  seats:
+    script: scripts/seats.py
+    help: "List the seats of the topology the default branch holds, and say which commit it read (DEC-059 point 3): each seat's number, name, role, agent definition, scope, organizer or retired mark, state issue and holder, read from its state issue, with the seat this clone holds marked. Then names each open state issue of a seat that no seat names, for a person to close. Last names each Task in Review a released seat left, under the seat and the clone whose claim stopped counting, with the open pull request from its branch, for a person to land or to hand over (DEC-059 points 5 and 9). Where the topology declares pools of workers, shows each pool's open milestones, warns of stranded work, and counts the Tasks in Backlog in no pool and those each seat owns outside its pools (DEC-061 point 10). Warns where this code cannot read the topology in full."
   decline-use-case-task:
     script: scripts/decline-use-case-task.py
     help: "Keep (or --show [--json] / --clear) the answer that declined the Task to author the use cases over an empty use-case set (DEC-054 point 5). Batch planning in this checkout then leaves the Task out until the next calendar day, in the machine's local time. Writes the time of the answer to a git-ignored runtime file; --show is read-only."
   create-issue:
     script: scripts/create-issue.py
-    help: File a new issue (per DEC-020). Composes title + body from the type's template, applies classification labels, optionally adds to the configured Projects v2 board. Links the issue parent — --parent, or else the EPIC / Feature / Umbrella the body's first line names — as a native sub-issue (per DEC-005 / DEC-039), refusing a --parent that disagrees with the first line. Refuses a non-feature --kind on an epic/feature/umbrella up front (the DEC-011 kind/structural hard-reject). --from-report <N> auto-links the new issue into feedback/CR #N's Tracked by via the backbone's `pkit report link` (per DEC-048; link failure warns + exits 4, never rolls back).
+    help: File a new issue (per DEC-020). Composes title + body from the type's template, applies classification labels, optionally adds to the configured Projects v2 board. Links the issue parent — --parent, or else the EPIC / Feature / Umbrella the body's first line names — as a native sub-issue (per DEC-005 / DEC-039), refusing a --parent that disagrees with the first line. Refuses a non-feature --kind on an epic/feature/umbrella up front (the DEC-011 kind/structural hard-reject). --from-report <N> auto-links the new issue into feedback/CR #N's Tracked by via the backbone's `pkit report link` (per DEC-048; link failure warns + exits 4, never rolls back). A Task filed with --milestone into a Milestone of a pool of workers asks the person, at a terminal or --yes on their word, and its audit comment records the consent (DEC-061 point 6).
   link-parent:
     script: scripts/link-parent.py
     help: "Link existing issues natively under the parent their body's first line names (per DEC-005 / DEC-039): one or more issue numbers, or --all-open. Reports per issue — would link, already linked, milestone parent, no parent line, parent not found or closed — and a summary. Idempotent (an existing link is never re-posted); --dry-run changes nothing; asks before linking unless --yes (a non-interactive run without --yes refuses). Textual containment mode links nothing and refreshes the named parents' children views instead."
+  add-milestone-category:
+    script: scripts/add-milestone-category.py
+    help: "Declare a Milestone category in project/config.yaml's milestone_categories: block (per DEC-016), so create-milestone can file in it: <category> --title-format \"...{n}...{name}...\" --close-trigger date-based|content-based|either [--description D]. Refuses a category already declared, and a title format create-milestone cannot file under. Writes the block as text, every other byte kept, and writes nothing where the file would not read back with only the category added. The person's act: asked at a terminal, or --yes on their word; off a terminal without it, refused. --dry-run prints the plan."
   create-milestone:
     script: scripts/create-milestone.py
-    help: File a new Milestone in a declared category (per DEC-016). Computes the next number from existing milestones; composes title from category's title_format; posts to GitHub with the `Close trigger:` body line.
+    help: "File a new Milestone in a declared category (per DEC-016); a category not declared is refused, with the add-milestone-category line that declares it. Computes the next number from existing milestones; composes title from category's title_format; posts to GitHub with the `Close trigger:` body line. --pool <name> puts it into a pool of workers the topology declares, by a `Pool:` line, with the person's consent at a terminal or --yes on their word, logged in its description (DEC-061)."
+  set-pool:
+    script: scripts/set-pool.py
+    help: "Set (<milestone> <pool>) or clear (<milestone> --clear) the pool of workers an open Milestone is in, by the `Pool:` line of its description, and so the pool of each Task in it (DEC-061 points 2 and 6). The pool is one the topology of the default branch declares. The person's act: asked at a terminal, or --yes on their word; off a terminal without it, refused. Replaces the line, never adds a second, reads the description again right before it writes, and logs the change and the consent in the description. --dry-run prints the plan."
   close-milestone:
     script: scripts/close-milestone.py
-    help: "Close a Milestone through the validated path (per DEC-016). Respects the close-trigger: content-based refuses while any child issue is open (unless --force, which leaves them on it); a date-based close, or an either one from its due date, rolls each open child forward — state kept, through edit-issue --milestone — to the Milestone's Rollforward target: line, else the next-numbered open Milestone of its category, or --target; closed children stay. No single target: nothing is moved or closed until you name one. Appends an audit line naming the target; a re-run finishes a rollforward a failed move cut short (exit 4); --dry-run lists every move."
+    help: "Close a Milestone through the validated path (per DEC-016). Respects the close-trigger: content-based refuses while any child issue is open (unless --force, which leaves them on it); a date-based close, or an either one from its due date, rolls each open child forward — state kept, through edit-issue --milestone — to the Milestone's Rollforward target: line, else the next-numbered open Milestone of its category, or --target; closed children stay. No single target: nothing is moved or closed until you name one. Appends an audit line naming the target; a re-run finishes a rollforward a failed move cut short (exit 4); --dry-run lists every move. Where the topology declares pools of workers, the next-numbered is sought within the closing Milestone's pool, a target in another pool is named in the consent prompt, and a forced close names each Task it leaves in no pool (DEC-061 point 7)."
   validate-issue:
     script: scripts/validate-issue.py
     help: Validate an existing GitHub issue against the methodology's body + classification rules — including the DEC-011 kind/structural cross-check (a non-feature type:* label on an epic/feature/umbrella). Findings tagged by severity per validation-severity.yaml.
@@ -77,16 +101,19 @@ commands:
     help: Reassign a GitHub issue. Supports --me self-assignment, --assignee for single/multi assignment, --unassign for removal (per DEC-019).
   move-issue:
     script: scripts/move-issue.py
-    help: Transition an issue through the lifecycle state machine (per DEC-006). Reads workflow.yaml; cascades parents upward on forward moves.
+    help: Transition an issue through the lifecycle state machine (per DEC-006). Reads workflow.yaml; cascades parents upward on forward moves. Moves an issue nobody is working on back from In Progress, to backlog in a milestone or todo in none, on the person's authorisation and with --reason, posted before the move; it releases the owner's claim, and refuses an owner this clone cannot release, a container with a child In Progress or in Review, and a state the board carries. Where the substrate map binds the state to the board, reads an open issue's position from its card's Status, refuses a move the Status does not place (DEC-051 point 6), and writes the Status as the move, the cascade each parent's; a write that fails leaves the move unmade (exit 3). Where a board is configured and the map carries the state off it, writes the card's Status to the issue's new state, and the cascade each parent's; a write that fails is one line, and the move stands.
+  sync-board:
+    script: scripts/sync-board.py
+    help: "Write the board's Status again from every issue's state, the projection DEC-006 has the agent maintain, where a board is configured and the substrate map carries the state off it. Refuses, saying which, where the map binds the state to the board or a present map leaves it out (DEC-062 point 5). Reads each issue's state as the lifecycle does (closed is Done; else its state label, its milestone or neither), writes the Status only on the cards that differ, adds a card for each open issue that has none, and names each card whose Status disagreed: the issue's state wins. Names each of the five states the board's Status offers no option for. Leaves alone the cards of other repositories, pull requests and drafts. --dry-run prints the plan; asks before writing unless --yes, and a run with no terminal and no --yes refuses."
   close-issue:
     script: scripts/close-issue.py
-    help: Close an issue per DEC-006's closure paths. Default mode is wont-do (reason + checkbox close-gate per DEC-007); pr-merge mode runs the post-close cascade, and with --pr <M> closes an open leaf as completed through merged PR M (verified merged, checkbox-gated, reference commented).
+    help: Close an issue per DEC-006's closure paths. Default mode is wont-do (reason + checkbox close-gate per DEC-007); pr-merge mode runs the post-close cascade on an issue GitHub closed and refuses an open one, and with --pr <M> closes an open leaf as completed through merged PR M (verified merged and related to the leaf by its body's closing reference or the leaf's branch, checkbox-gated, reference commented). completed mode closes a Task whose work was not a pull request as completed, on the person's authorisation, once every checkbox is ticked (not skippable), posting where the result lives (--result, required), then brings each ancestor behind up to In Progress through move-issue before the closure cascade; a Task in Review and anything but a Task are refused. A completed close — completed mode, cascade-eligibility-close of a container, or pr-merge with --pr — of an issue that claims a deferred build no artefact marks is held for the person (DEC-087 point 5); each point is shown, --yes alone is refused (exit 1), and --close-unmarked <point> for each, or a yes at a terminal, is the go-ahead.
   reopen-issue:
     script: scripts/reopen-issue.py
     help: Reopen a closed issue and put it back into the lifecycle — its state label is removed, so it reads as backlog (milestone set) or todo; optionally records an audit reason as a comment. Also repairs an open issue still labelled done.
   edit-issue:
     script: scripts/edit-issue.py
-    help: Methodology-aware body / title / milestone edit. Validates the new state against body-format.yaml + titles.yaml before writing; refuses on hard-reject unless --force. --milestone <number|title> attaches the issue to an OPEN milestone or moves it to another (the first-line milestone ref follows) and --clear-milestone detaches it — with --reason, recorded in an audit comment, and only for an issue type that may carry a milestone; a milestone edit that would move the issue in the lifecycle is refused.
+    help: Methodology-aware body / title / milestone edit. Validates the new state against body-format.yaml + titles.yaml before writing; refuses on hard-reject unless --force. --milestone <number|title> attaches the issue to an OPEN milestone or moves it to another (the first-line milestone ref follows) and --clear-milestone detaches it — with --reason, recorded in an audit comment, and only for an issue type that may carry a milestone; a milestone edit that would move the issue in the lifecycle is refused. Bringing a Task into a pool of workers, or moving it between pools, asks the person, at a terminal or --yes on their word, and records the consent in that audit comment (DEC-061 point 6). With the checks of waits on, a body edit that takes an issue off an integration branch not merged, by removing its marker or moving its first line out from under the branch's owner, is a hard reject (DEC-085 point 8).
   check-criterion:
     script: scripts/check-criterion.py
     help: "Tick one or more acceptance-criterion checkboxes on an issue — or, with --section doc-impact, `## Doc impact` checkboxes — addressed by 1-based index with an optional expected-text guard (per DEC-038). Batch-capable; validates the whole batch up front and refuses before any mutation on a hard inconsistency (out-of-range / text-mismatch / ambiguous guard); idempotent on re-run."
@@ -95,13 +122,13 @@ commands:
     help: "Untick one or more acceptance-criterion checkboxes on an issue (or, with --section doc-impact, `## Doc impact` checkboxes) — the symmetric counterpart to check-criterion (per DEC-038). Same index + optional-text-guard addressing, validate-up-front whole-batch hard-reject, and idempotent recovery."
   set-field:
     script: scripts/set-field.py
-    help: "Declaratively set an issue's kind / priority / workstream / parent classification field(s) in one batch call (per DEC-038). Reuses create-issue's classification resolution (substrate-map-aware); --kind applies to kind-driven (Task) issues — swaps the type:* label and realigns the title prefix — and refuses a non-feature kind on epic/feature/umbrella (DEC-011); validates up front and refuses before any mutation on an unknown value; idempotent on re-run."
+    help: "Declaratively set an issue's kind / priority / workstream / parent classification field(s) in one batch call (per DEC-038). Reuses create-issue's classification resolution (substrate-map-aware); --kind applies to kind-driven (Task) issues — swaps the type:* label and realigns the title prefix — and refuses a non-feature kind on epic/feature/umbrella (DEC-011); validates up front and refuses before any mutation on an unknown value; with the checks of waits on, refuses a --parent that moves an issue naming an integration branch not merged out from under the branch's owner (DEC-085 point 8); idempotent on re-run."
   open-pr:
     script: scripts/open-pr.py
     help: "Open a GitHub PR per the methodology's branch + title conventions. The closing issue is the positional <N> (as review-work / done-work take it) or --closes <N>, else the branch name's <N>; --closes repeats (one PR can close several issues, each with its own Closes #N line). The title is composed as <type>(<scope>): <summary> — <type> from --type or the primary issue's type:* label, <scope> from --scope, <summary> (the description part) from --summary or the issue title."
   merge-pr:
     script: scripts/merge-pr.py
-    help: Merge a PR per git-conventions.yaml's merge convention — one squash commit titled after the PR, head branch deleted on merge (remote ref via the API; local cleanup best-effort). Enforces the DEC-007 checkbox close-gate on every closing issue + the PR body. Where the base merges through a queue it enqueues instead and waits for the merge before the after-merge hooks fire (--wait-minutes; --no-wait returns at once, exit 4); a later run completes a PR the queue merged.
+    help: Merge a PR per git-conventions.yaml's merge convention — one squash commit titled after the PR, head branch deleted on merge (remote ref via the API; local cleanup best-effort). Enforces the DEC-007 checkbox close-gate on every closing issue + the PR body. A merge that closes an issue claiming a deferred build no artefact marks is held for the person (DEC-087 point 5); each point is shown, --yes alone is refused (exit 2), and --close-unmarked <point> for each, or a yes at a terminal, is the go-ahead. Where the base merges through a queue it enqueues instead and waits for the merge before the after-merge hooks fire (--wait-minutes; --no-wait returns at once, exit 4); a later run completes a PR the queue merged.
   close-pr:
     script: scripts/close-pr.py
     help: Close a PR without merging; optionally records an audit reason and deletes the source branch.
@@ -165,10 +192,22 @@ commands:
     query-contract: true
   promote-issue:
     script: scripts/promote-issue.py
-    help: "Workflow wrapper (DEC-026): Todo → Backlog with milestone + audit comment. Composes over move-issue."
+    help: "Workflow wrapper (DEC-026): Todo → Backlog with milestone + audit comment. Composes over move-issue. Scheduling a Task into a Milestone of a pool of workers asks the person, at a terminal or --yes on their word, and the audit comment records the consent (DEC-061 point 6)."
   start-work:
     script: scripts/start-work.py
-    help: "Workflow wrapper (DEC-026): Backlog → In Progress. Creates branch + sets assignee; composes over move-issue."
+    help: "Workflow wrapper (DEC-026): Backlog → In Progress. Creates branch + sets assignee; composes over move-issue. A clone that holds a seat starts no work where this code cannot read the topology in full: it says what it did not understand, writes nothing, and exits 2 (DEC-061 point 9). Where the topology declares pools of workers, it warns of a Task outside the pools of a seat that builds, or one whose Milestone's pool cannot be read, and starts it as directed: a warning, never a gate (DEC-061 point 5)."
+  next-task:
+    script: scripts/next-task.py
+    help: "Take the next ready Task from the shared pool (DEC-059 point 7) and start it, claimed, through start-work. Ready: an open Task in Backlog, with no owner and not assigned to another account, whose ## Dependencies section names no open issue by #N, or, in a project with a topology, a Task In Progress whose claim no longer counts. This clone's own Tasks in Backlog come first, then the shared pool, each the highest in priority first (DEC-012), then the lowest number, within the scope of the seat this clone holds; a clone with no seat, or a planner's seat, takes nothing in a project with a topology. Where another instance claims the Task first, the first claim holds, and this clone takes the next ready Task. --dry-run says which it would start; asks before starting unless --yes. Exit 5 when no Task is ready. Where the topology declares pools of workers, a seat takes only ready Tasks whose native milestone is an open milestone of a pool it serves; milestones that cannot be read take nothing (exit 3), and exit 5 says why in terms of the seat's pools (DEC-061 points 5 and 8). Where the substrate map binds the state to the board, each Task's state is its card's Status, read once from the cards of the open issues listed and no others: a Task it does not place is skipped with a warning, and a board that cannot be read takes nothing (exit 3, DEC-051 point 6). Code that cannot read the topology in full takes nothing (exit 2)."
+  check-waits:
+    script: scripts/check-waits.py
+    help: "Check the whole project's waits (DEC-085 point 4, ADR-109 point 4), for a person or a schedule: over the graph of every issue, open and closed, it reports each loop of waits, counting each issue's own waits, those it inherits from its ancestors and each container as waiting on its children, and each wait the writer would refuse, wherever it was recorded. A graph, or a read the check needed, that is not whole is said, and no loop is then reported absent (exit 3). Writes nothing. --json prints the report as a document. Exit 1 where a loop or a refused wait is found."
+  show-ladder:
+    script: scripts/show-ladder.py
+    help: "Show the ladder of the work (#1548): for each open EPIC, or each EPIC named, its Tasks in groups, one for each Feature or Umbrella, each step in plain words with one state: done; running now; ready now; after the steps it waits on; waiting on a person's decision; or unknown, where what it waits on cannot be told, never shown as ready. Read from the tracker: the groups from the EPICs and their children, the order and the waits through the one reader of waits by the key that turns their checks on, each state from the issue, its lifecycle state, the open pull requests and the status of the records it cites. A ready step that touches no file another open step touches is marked side by side. --numbers adds each issue's number. Read-only."
+  convert-waits:
+    script: scripts/convert-waits.py
+    help: "Convert the existing ## Dependencies sections into waits through a proposal a person reviews (DEC-085 point 10). By default proposes the waits each open issue's section means, sorting each issue it names as a proposed wait, no wait or unclear, flagging each proposed wait the writer would refuse and proposing the declaration that a Task waits for nothing where it records and is proposed none; --out <file> writes the proposal, nothing accepted. --apply <file> writes only what the file accepts (accept: true), through the one writer of waits, paced beneath GitHub's write limits; it asks at a terminal and needs --yes off one. A run stopped at the hour's limit exits 4, and running it again writes the rest."
   create-draft:
     script: scripts/create-draft.py
     help: "Workflow wrapper (DEC-026): opens a draft PR for an in-progress branch. No issue-state transition."
@@ -180,10 +219,10 @@ commands:
     help: "Workflow wrapper (DEC-026): flips a ready PR back to draft; dismisses prior APPROVED reviews. Issue stays in Review."
   done-work:
     script: scripts/done-work.py
-    help: "Workflow wrapper (DEC-026): Review → Done. Squash-merges PR via three-way approval gate (APPROVED review / Approved-prefix comment / --bypass); composes over move-issue. Where the base merges through a queue it enqueues instead, prints the PR's place and waits for the merge (as long as the queue estimates, at most 30 min; --wait-minutes; --no-wait returns at once, exit 4); a later run from any clone finds the PR merged and completes the close and cascade."
+    help: "Workflow wrapper (DEC-026): Review → Done. Squash-merges PR via three-way approval gate (APPROVED review / Approved-prefix comment / --bypass); composes over move-issue. A merge that closes an issue claiming a deferred build no artefact marks is held for the person (DEC-087 point 5); each point is shown, --yes alone is refused (exit 2), and --close-unmarked <point> for each, or a yes at a terminal, is the go-ahead. Where the base merges through a queue it enqueues instead, prints the PR's place and waits for the merge (as long as the queue estimates, at most 30 min; --wait-minutes; --no-wait returns at once, exit 4); a later run from any clone finds the PR merged and completes the close and cascade."
   land-work:
     script: scripts/land-work.py
-    help: "Land an issue's PR in one command (#1203), composing review-pr and done-work: pin the PR's head, wait for its checks (--wait-minutes, default 30; --no-wait reads once — no check reported yet is never green; a PR conflicting with its base stops at once), have the reviewers whose verdicts are not fresh for that head review it, then merge it through done-work. Without --yes, off a terminal, it merges nothing: it runs done-work's gates as a dry run and stops on a `ready:` line giving the command that merges that head (--yes --expect-head <sha>; exit 8). One line per step; one exit code per next action (README, \"Landing a pull request in one command\"); a re-run resumes. No flag skips the checks or the review."
+    help: "Land an issue's PR in one command (#1203), composing review-pr and done-work: pin the PR's head, wait for its checks (--wait-minutes, default 30; --no-wait reads once — no check reported yet is never green; a PR conflicting with its base stops at once), have the reviewers whose verdicts are not fresh for that head review it, then run the checks at the landing, each through `pkit connections run` on the base's tip and that head, whose failing findings, or a check with no answer, are a warning that only slows the merge (DEC-089), then merge it through done-work. Where the project names the checks that start the review (review.agents.start_after_checks), a run without --yes or --no-wait starts the reviewers once those pass, and waits for the rest after them. Without --yes, off a terminal, it merges nothing: it runs done-work's gates as a dry run and stops on a `ready:` line giving the command that merges that head (--yes --expect-head <sha>; exit 8). A warning of the checks at the landing holds a --yes run at `ready:` unless --expect-warning names its digest, which the `ready:` line gives, and so does a deferred build an issue the merge closes claims and no artefact marks, unless --close-unmarked names its point, as the `ready:` line's command does (DEC-087 point 5). That authorisation also covers a later head whose every change since lies inside answer files the change adds, a clean merge of the base counting as none (pkit friction since); it merges there only where nothing needs the person, and any other later head stops the run (exit 3). One line per step; one exit code per next action (README, \"Landing a pull request in one command\"); a re-run resumes. No flag skips the checks or the review."
   handoff-issue:
     script: scripts/handoff-issue.py
     help: "Workflow wrapper (DEC-026): reassign an in-flight issue to a new owner. Audit comment records the handoff; no state transition."
@@ -232,6 +271,45 @@ commands:
   disable-default-agent:
     script: scripts/disable-default-agent.py
     help: "Deactivate the project-manager default-agent overlay; strips the agent key from .claude/settings.json, removes the live overlay file, and re-runs pkit sync (per DEC-030)."
+  list-fixers:
+    script: scripts/list-fixers.py
+    help: "List the fixers the pkit::work-tracking:fixers point declares (DEC-056 point 1) — which agent fixes the artefacts of each type — with the project's answer for each from the grant list (`fixers` in project/config.yaml): granted, refused or not asked. An entry that fails a check says why its agent starts no agent, and a grant no entry names is listed with the command that revokes it. --json prints one document. Read-only. Exit 1 when the point does not resolve or the grant list cannot be read."
+  grant-fixer:
+    script: scripts/grant-fixer.py
+    help: "Grant a fixer (DEC-056 point 2): `grant-fixer <agent> [--type <type>]...` records in the grant list that the drift command may start the agent on the stale artefacts of every type the fixers point gives it, or only the types named. Running it is the person's answer yes. Refuses an agent no entry names and a type the point does not give it; notes a granted type whose entry fails a check. The change shows in the project's diff and counts once it merges into the default branch. --dry-run writes nothing, and refuses where the configuration does not exist, as a real run does."
+  revoke-fixer:
+    script: scripts/revoke-fixer.py
+    help: "Revoke a fixer (DEC-056 point 2): `revoke-fixer <agent> [--type <type>]...` records a refusal for every type the fixers point gives the agent and every type it is granted, or only the types named, so nothing asks about them again. Works on the grant list alone while the point does not resolve. --dry-run writes nothing, and refuses where the configuration does not exist, as a real run does."
+  ask-fixers:
+    script: scripts/ask-fixers.py
+    help: "Ask, for each agent of the fixers point, whether the drift command may start it on the types nobody was asked about (DEC-056 point 2), in words built from the declaration. At a terminal each answer is recorded in the grant list as it is given: yes a grant, no a refusal. With nobody at a terminal nothing is granted or recorded, and each question is printed with the one command line that grants its fixer. Exempt from the bootstrap gate, so install and upgrade can ask it."
+  check-fixers:
+    script: scripts/check-fixers.py
+    help: "The project-management:fixers validator (DEC-056 points 1 and 2): each entry of the fixers point and the grant list. An error for the project's own entry naming an agent that is not deployed, and for a grant list that cannot be read; a warning for the project's own entry naming an agent that claims paths, lists no tools (so the harness grants it every tool) or holds a tool that changes existing files or starts agents, and for a grant no entry names (with the command that revokes it); a report for a capability's entry naming a type not its own, an agent it does not ship or that is not deployed, such an agent, or coming through a command filler, and for a refusal in the grant list of a type no entry gives that agent, which asks nothing and starts nothing. --json prints the document validation reads. A query: read-only, offline."
+    query-contract: true
+  fix-drift:
+    script: scripts/fix-drift.py
+    help: "Start each granted fixer on what the default branch left out of date (DEC-056 points 3 to 6). Pins the default branch's commit and reads, in a detached copy of it, the whole-repository check, each artefact's type, the fixers point and the grant list. Dispatches only stale artefacts whose type's fixer is granted, upstream first, within a cap per fixer (--cap, $PKIT_DRIFT_CAP, 5), and lists every other artefact with its reason: deferred, not judged, no type or a tied one, no fixer or none granted, a name that could forge a line, an open pull request that changes it, a stale upstream, an answer that still stands. Starts fixers only where a person started it at a terminal, standard input and output both, and watches it: each fixer runs through `pkit agents run` in the runner's unconfined form, as review-pr's reviewers do, in a working copy of the commit made for it, under the person's settings and the project's, at most --parallel at once, each within --timeout seconds ($PKIT_DRIFT_AGENT_TIMEOUT, 1800), with one brief: its frame, and each pull request behind the friction quoted as data. With nobody at a terminal, as in an agent's session after a merge, it starts no fixer, writes nothing, and lists what went stale with its fixer and the command a person runs. A start that failed for a cause outside the fixer's work is retried once. Reads each fixer's result lines and answers by the run's contract, sets a run aside where its workspace holds a link or a special file, and gathers the proposals into the main working tree's agent workspace, under project-management/drift/, with an index. One run at a time, held by a lock; refuses inside an agent run. Asks the fixers question at a terminal first. --dry-run says what it would start and starts nothing; --force dispatches what stands."
+  show-proposals:
+    script: scripts/show-proposals.py
+    help: "Bring the fixers' proposals to the person in one batch (DEC-056 point 6): each with its evidence, its diff and its writer's command word for word, and each question a fixer held. Each is checked again at the default branch's commit first: one whose artefact is no longer stale, whose friction differs from what it was judged against, which was judged under another version of the run's contract, or whose files no longer read is set aside, never shown, and dispatched again by the next fix-drift. A question the person answered is listed, waiting for the next run."
+  apply-proposals:
+    script: scripts/apply-proposals.py
+    help: "Apply the fixers' proposals the person accepted to the change's branch (DEC-056 point 6): `apply-proposals <artefact>... [--because <artefact> <words>]... [--sentence <artefact> <sentence>]...`. Refuses, writing nothing, on the default branch or no branch, where an artefact's file differs from the default branch's, or where an `unchanged` answer's justification holds a placeholder and no --because gives the person's words. Checks each again at the default branch, then, upstream first, applies its diff and runs its writer, `pkit friction revalidate`, built from the answer's fields. A proposal that no longer holds, or whose diff no longer applies, is set aside and dispatched again; a writer that fails leaves the file as it was. Prints the sentences for the pull request's description. --dry-run checks and writes nothing. Exit 3 when some were applied and some were not."
+  refuse-proposals:
+    script: scripts/refuse-proposals.py
+    help: "Remember the person's refusal of a fixer's proposal or held question (DEC-056 point 6), against the artefact's friction, so fix-drift dispatches it again only once its friction changes. Removes each run's folder whose proposals were all accepted or refused. --dry-run writes nothing."
+  answer-question:
+    script: scripts/answer-question.py
+    help: "Record the person's answer to a question a fixer held, and who gave it (--by, default git's user.name), for the artefact's next brief (DEC-056 points 3 and 6). --dry-run writes nothing."
+# The `project-management:fixers` member of `pkit validate`: a component joins
+# validation by naming a command it registers (COR-055 point 3); the block's
+# keys are ADR-058's. It checks the fixers point's entries and the grant list
+# (DEC-056 points 1 and 2).
+validators:
+  fixers:
+    command: check-fixers
+
 # Connection points (COR-053): the role this capability provides and the data
 # points it defines under it. See the README, "Connections".
 connections:
@@ -266,15 +344,65 @@ connections:
           slices the work, and body validation warns of a use case an issue
           body cites that they do not hold. A filler holds to four things: the
           value holds every use case that ever settled, withdrawn ones
-          included; an id, once settled, names the same use case for good; the
-          answer is complete or none — a filler that cannot read a use case
-          gives no answer, never a shorter list; and a capability's filler
-          declares that it reads settled state. One keeper answers, and a
-          project filler replaces its answer whole. No default. Its readers
+          included, but not one whose id the project freed; an id, once
+          settled, names the same use case for good, unless the project
+          declares that nothing cites it — that use case may then leave the
+          value, and its id may later name a different use case; the answer
+          is complete or none — a filler that cannot read a use case gives no
+          answer, never a shorter list; and a capability's filler declares
+          that it reads settled state. Anything that keeps an id is citing
+          it. One keeper answers, and a project filler replaces its answer
+          whole. No default. Its readers
           only report, so a filler that cannot answer is warned, and they say
           the use cases could not be read.
         combination: single
         inert: fallback
+      pkit::work-tracking:fixers:
+        schema_version: 1
+        schema: fixers.schema.json
+        description: >-
+          Which agent fixes the artefacts of each type (DEC-056 point 1), one
+          entry per type: its id, the artefact type; the agent that proposes the
+          answers for the type's stale artefacts; and a description of what the
+          agent keeps true, in plain words, from which the question that asks
+          the person to grant the fixer is built. A capability's entry names a
+          type of its own and an agent it ships, as a static value, never
+          through a command filler. A project filler may replace an entry,
+          naming any deployed agent. Two capabilities that claim one type are an
+          error naming both. No default. A fixer starts only where the
+          project granted it, in this capability's grant list, which is
+          empty by default. A filler that cannot answer leaves the point
+          unresolved, so no fixer starts. The version covers the run's
+          contract too, which each entry's agent follows: the brief, the
+          answer (fixer-answer.schema.json), the result lines and the none
+          reasons (DEC-056 points 1, 3 and 6).
+        combination: union
+        inert: fail
+        # Asked after an install or upgrade that reaches this point, where a
+        # person can answer (COR-061): one question for each fixer nobody was
+        # asked about (DEC-056 point 2).
+        question: ask-fixers
+      pkit::work-tracking:landing-checks:
+        schema_version: 1
+        schema: landing-checks.schema.json
+        description: >-
+          The checks the landing command runs on the change it lands (DEC-089),
+          each keyed by its id: a capability's, naming a command it registers, or
+          the project's own, whose id starts with `project.`, naming a file of the
+          project's. Each names the check in words a person reads and declares its
+          command's time bound. land-work runs each through the backbone's means,
+          from the tree it runs in, with the base's tip and the pinned head as the
+          input the companion schema gives, and reads the answer, a list of
+          findings in the floor of checks' form, against it. What a check finds
+          that the change added, and a check that gives no answer, are a warning
+          that only slows the merge: the project's own gate is what holds one.
+          Additive, so a check leaves only through the project's removal override
+          with its reason, such as that its gate already runs it; no default, so
+          with no check installed the step runs nothing; a filler that cannot
+          answer leaves the point unresolved, which slows the merge as no answer
+          does.
+        combination: additive
+        inert: fail
   extensions:
     contributes:
       # The point's always-included default filler: the project's code-to-doc

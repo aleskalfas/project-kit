@@ -17,12 +17,8 @@ guard: because the methodology drives its merge gate off comment *text* (a DEC-0
 verdict line, an `Approved`-prefix), a freeform comment is **refused if its first
 line would impersonate a structured one** — otherwise the verb would be a
 merge-gate bypass and a prompt-injection amplifier. It is a genuine new agent
-capability (the agent's direct `gh …comment` is denied today), made safe by that
+capability (the agent's direct `gh …comment` is denied), made safe by that
 refusal plus a positive `<!-- pkit-freeform -->` marker.
-
-> **Amended by [project-management:DEC-052-comment-house-style].** Pass-through freeform
-> comments carry the house-style **frame** (the per-kind marker + universal provenance footer)
-> around the user's untouched payload; the payload itself is never restyled.
 
 ## Context
 
@@ -42,52 +38,71 @@ reported during dogfooding.
 [project-management:DEC-020-scripts-as-methodology-surface]); the agent has
 authority to post a freeform comment through them.**
 
-1. **Two verbs, one per subject** — `comment-issue <n> --body …` and
-   `comment-pr <n> --body …`, matching the per-subject pairing
-   the rest of the surface uses (`edit-issue`/`edit-pr`, `show-issue`/`show-pr`).
-   A shared implementation backs both.
-2. **Guarded like every mutating verb; body validated only against sentinel
-   collision.** The verb runs the membership gate
-   ([project-management:DEC-021-team-membership]) and the foreign-repo session
-   interlock ([COR-039](../../../decisions/core/COR-039-session-repo-mutation-boundary.md)),
-   prints the context header, and honours `--dry-run` / `--yes`. A freeform
-   comment mutates no *issue* state — no title, no body-schema, no transition, no
-   containment — so it takes **no [project-management:DEC-014-validation-severity-model]
-   severity finding on its authored content**: prose has no required structure to
-   validate. The one thing its content *can* move is a gate the engine drives off
-   comment text, so the body is validated against exactly that — a reserved-sentinel
-   refusal (point 5). Emptiness and sentinel-collision are the only failures.
-3. **Freeform is distinct from structured.** This verb posts an *author-supplied*
-   note. The structured comments other verbs emit (audit, verdict, provenance)
-   remain side-effects of those verbs and keep their templates; the freeform verb
-   does not replace or wrap them.
-4. **A genuine new agent capability, delivered through the validated-script
-   pattern — not a permission-model change.** Be honest about the delta: the
-   capability's permission fragment *denies* the agent direct `gh issue comment` /
-   `gh pr comment`, so today the agent cannot post any freeform comment at all.
-   This verb gives it that ability. No permission-config line changes — the agent
-   still reaches `gh` only through a validated script, the same routing as
-   `open-pr` / `merge-pr` — but unlike those (which enforce methodology gates on
-   their *effect*), this verb's payload is author-supplied, so its validation is
-   the sentinel refusal (point 5) plus a positive freeform marker (point 6). That
-   guard is what earns the expansion.
-5. **The freeform comment may not impersonate a structured one.** The one thing a
-   comment *can* affect is a gate the engine drives off comment text — so the verb
-   refuses a body whose first line would be parsed as a DEC-028 reviewer verdict
-   (`Reviewer agent[ (local, …)]: APPROVED|CHANGES_REQUESTED`, which `done-work`'s
-   agent-mode gate-checker reads), a human-mode `Approved`-prefix approval (which
-   `done-work` counts from a non-author), or an audit-trail template (DEC-014's
-   `Bypassed by …` / the `Approved by bypass:` line). This is what keeps "a
-   comment mutates no state" *true*: a freeform note that could be counted as an
-   approval or a verdict would, in effect, mutate the merge gate. Refusal is a
-   plain usage error (reword the first line), not a DEC-014 severity finding.
-6. **A positive freeform marker.** Every posted freeform comment carries a
-   trailing `<!-- pkit-freeform -->` marker — the write-side counterpart to point
-   5's read-side refusal, reusing the established marker convention
-   (`pkit-provenance` per [project-management:DEC-041-version-provenance-stamp],
-   `pkit-hook` per [project-management:DEC-024-lifecycle-hooks]). It makes a
-   freeform note positively distinguishable from a structured comment for any
-   human or future parser, so the two can never be conflated from either side.
+### 1. Two verbs, one per subject
+
+**Two verbs, one per subject** — `comment-issue <n> --body …` and
+`comment-pr <n> --body …`, matching the per-subject pairing
+the rest of the surface uses (`edit-issue`/`edit-pr`, `show-issue`/`show-pr`).
+A shared implementation backs both.
+
+### 2. Guarded like every mutating verb; body validated only against sentinel collision
+
+The verb runs the membership gate
+([project-management:DEC-021-team-membership]) and the foreign-repo session
+interlock ([COR-039](../../../decisions/core/COR-039-session-repo-mutation-boundary.md)),
+prints the context header, and honours `--dry-run` / `--yes`. A freeform
+comment mutates no *issue* state — no title, no body-schema, no transition, no
+containment — so it takes **no [project-management:DEC-014-validation-severity-model]
+severity finding on its authored content**: prose has no required structure to
+validate. The one thing its content *can* move is a gate the engine drives off
+comment text, so the body is validated against exactly that — a reserved-sentinel
+refusal (point 5). Emptiness and sentinel-collision are the only failures.
+
+### 3. Freeform is distinct from structured
+
+This verb posts an *author-supplied*
+note. The structured comments other verbs emit (audit, verdict, provenance)
+remain side-effects of those verbs and keep their templates; the freeform verb
+does not replace or wrap them.
+
+### 4. A genuine new agent capability, delivered through the validated-script pattern — not a permission-model change
+
+Be honest about the delta: the
+capability's permission fragment *denies* the agent direct `gh issue comment` /
+`gh pr comment`, so without these verbs the agent can post no freeform comment at
+all. This verb gives it that ability. No permission-config line changes — the agent
+still reaches `gh` only through a validated script, the same routing as
+`open-pr` / `merge-pr` — but unlike those (which enforce methodology gates on
+their *effect*), this verb's payload is author-supplied, so its validation is
+the sentinel refusal (point 5) plus a positive freeform marker (point 6). That
+guard is what earns the expansion.
+
+### 5. The freeform comment may not impersonate a structured one
+
+The one thing a
+comment *can* affect is a gate the engine drives off comment text — so the verb
+refuses a body whose first line would be parsed as a DEC-028 reviewer verdict
+(`Reviewer agent[ (local, …)]: APPROVED|CHANGES_REQUESTED`, which `done-work`'s
+agent-mode gate-checker reads), a human-mode `Approved`-prefix approval (which
+`done-work` counts from a non-author), or an audit-trail template (the
+bypass's line of the audit-comment template, as the validation-severity schema
+holds it, or the `Approved by bypass:` line). This is what keeps "a
+comment mutates no state" *true*: a freeform note that could be counted as an
+approval or a verdict would, in effect, mutate the merge gate. Refusal is a
+plain usage error (reword the first line), not a DEC-014 severity finding.
+
+### 6. A positive freeform marker
+
+Every posted freeform comment carries a
+trailing `<!-- pkit-freeform -->` marker — the write-side counterpart to point
+5's read-side refusal, reusing the established marker convention
+(`pkit-provenance` per [project-management:DEC-041-version-provenance-stamp],
+`pkit-hook` per [project-management:DEC-024-lifecycle-hooks]). It makes a
+freeform note positively distinguishable from a structured comment for any
+human or future parser, so the two can never be conflated from either side. The
+marker and the universal provenance footer are the comment's house-style **frame**,
+around the user's untouched words, which are never restyled (refinement per
+[project-management:DEC-052-comment-house-style]).
 
 ## Rationale
 
@@ -132,11 +147,11 @@ freeform comments, under what guards, and why the guard exists.
   sentinel-namespace refusal + freeform marker are what make the verb safe to ship
   and are the load-bearing part of this decision, not an implementation detail.
 - **Belt-and-suspenders: mark *verdict* comments so the gate-checker counts only
-  marked ones.** A stronger closure would have `review-pr` stamp its DEC-028
-  verdicts with a provenance marker and `done-work`'s gate-checker require it, so a
-  sentinel line alone (however posted) never counts. Deferred — it changes the
-  DEC-028 verdict/gate mechanism (out of this verb's scope); the sentinel refusal
-  closes the hole from the write side today. Recorded as a follow-up.
+  marked ones, as this record's own guard.** Not this verb's to decide: it changes
+  the DEC-028 verdict/gate mechanism, and DEC-028 holds it. The gate counts a
+  verdict only when it carries the `<!-- pkit-verdict -->` marker the reviewer path
+  stamps ([project-management:DEC-028-agent-as-approver-paths], "The verdict
+  signal"), so a bare verdict line counts on neither side.
 
 ## Implications
 
@@ -147,8 +162,7 @@ freeform comments, under what guards, and why the guard exists.
 - No `schema_version` change, no file rename/removal, no CLI-signature break on an
   existing script — a pure addition, so no COR-010 migration.
 - Because this adds a new capability verb + a new principle (the agent's
-  freeform-comment authority), it is a surface change; promotion `proposed →
-  accepted` carries maintainer sign-off.
+  freeform-comment authority), it is a surface change.
 - The sentinel refusal + freeform marker live in the shared `_lib/comment.py`, so
   both subjects inherit them uniformly (the merge-gate spoof risk is concentrated
   on `comment-pr`, but the guard is applied to `comment-issue` too — cheaper and
@@ -160,6 +174,7 @@ freeform comments, under what guards, and why the guard exists.
   sentinel refusal (DEC-028 verdict grammar, `Approved`-prefix, audit templates),
   the idempotent freeform marker, and that the post targets `gh issue comment` /
   `gh pr comment` for the right subject.
-- **Follow-up (not this change):** stamp `review-pr`'s DEC-028 verdicts with a
-  provenance marker and have `done-work`'s gate-checker require it, closing the
-  sentinel-spoof from the read side as well.
+- **The read side is DEC-028's:** `review-pr` stamps each verdict with the
+  `<!-- pkit-verdict -->` marker and `done-work`'s gate-checker counts only a marked
+  verdict, so a sentinel line without the marker never satisfies the gate
+  ([project-management:DEC-028-agent-as-approver-paths], "The verdict signal").
