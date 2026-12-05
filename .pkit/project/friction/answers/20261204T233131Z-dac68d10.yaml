@@ -505,8 +505,11 @@ answers:
       - 20261203T155948Z-07148c20.yaml
       - 20261203T233638Z-a223c265.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T174619Z-1c994bf9.yaml
       - 20261204T175719Z-58a0583c.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T211049Z-6b0df881.yaml
     revalidated:
       at: 2026-12-04T23:35:15Z
       outcome: unchanged
-      unchanged-because: "Judged together: #3775 has pkit visual look name a library version at no place, and #3783 has it name each library of a lock by place and name, both in its messages alone; DEC-012's edits to DEC-005 refine how the floor's check judges copies, not its command, options or exit codes. The page still routes pkit visual look to the capability's README and names the floor's check, its validator and where its options and exit codes are described, so it holds."
+      unchanged-because: "Judged together with the answers on main: #3775 has pkit visual look name a library version at no place, and #3783 has it name each library of a lock by place and name, both in its messages alone; software-engineering DEC-010's optional field for a bundle's modules and DEC-012's edits to DEC-005 leave the floor's check's command, options and exit codes as they were; and main's update gives `agents run` its clone options, a section #3783 does not touch. The page still routes pkit visual look to the capability's README and names the floor's check, its validator and where its options and exit codes are described, so it holds."

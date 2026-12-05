@@ -24,10 +24,11 @@ answers:
       - 20261126T210916Z-aec8e0ee.yaml
       - 20261203T232441Z-19f7b087.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:21:54Z
       outcome: unchanged
-      unchanged-because: "#3783 lets a piece name a library by its place as well as its name; a draft's lock still moves at each drawing to the newest versions within its majors, unless a person pinned it."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 lets a piece name a library by its place as well as its name, and #3776's libraries.py keeps, for the layout's check, the libraries each place's versions name, the folder's file list and a version found at both places, now named by place and name; a draft's lock still moves at each drawing to the newest versions within its majors, unless a person pinned it."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-library
     read:
       - 20261103T170439Z-32fb6096.yaml
@@ -46,10 +47,11 @@ answers:
       - 20261126T210916Z-aec8e0ee.yaml
       - 20261203T232441Z-19f7b087.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:22:19Z
       outcome: unchanged
-      unchanged-because: "#3783 lets a piece and a command name a library by its place as well as its name; a library is still a shared set of one of the three kinds that pieces take their look from."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 lets a piece and a command name a library by its place as well as its name, and #3776's libraries.py keeps, for the layout's check, the libraries each place's versions name, the folder's file list and a version found at both places, now named by place and name; a library is still a shared set of one of the three kinds that pieces take their look from."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-library-version
     read:
       - 20261103T140411Z-459661c4.yaml
@@ -67,10 +69,11 @@ answers:
       - 20261126T184026Z-8d5427e0.yaml
       - 20261203T232441Z-19f7b087.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:22:40Z
       outcome: unchanged
-      unchanged-because: "#3783 names a library version in messages by its name and its place; a version is still a numbered state of a library, kept whole and never changed once released."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 names a library version in messages by its name and its place, a version found at both places among them, which #3776's libraries.py finds for the layout's check with the libraries each place's versions name and the folder's file list; a version is still a numbered state of a library, kept whole and never changed once released."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-local-component
     read:
       - 20261103T170439Z-32fb6096.yaml
@@ -151,10 +154,11 @@ answers:
       - 20261126T184026Z-8d5427e0.yaml
       - 20261126T210916Z-aec8e0ee.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:23:19Z
       outcome: unchanged
-      unchanged-because: "#3783 lets a piece name its libraries by their places, and its lock still lists, by each library's name, the version it is drawn with, those they build on included."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 lets a piece name its libraries by their places, and #3776's libraries.py keeps, for the layout's check, the libraries each place's versions name, the folder's file list and a version found at both places, now named by place and name; a piece's lock still lists, by each library's name, the version it is drawn with, those they build on included."
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-notation
     read:
       - 20261103T170439Z-32fb6096.yaml
@@ -250,10 +254,11 @@ answers:
       - 20261126T210916Z-aec8e0ee.yaml
       - 20261203T232441Z-19f7b087.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:24:23Z
       outcome: unchanged
-      unchanged-because: "#3783 changes how a piece names a library, not when its lock moves; a pinned draft's lock still moves only when a person moves it."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 changes how a piece names a library, and #3776's libraries.py what the layout's check reads of the library folder, now named by place and name, and neither changes when a lock moves; a pinned draft's lock still moves only when a person moves it."
   - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/010-make/UC-111-have-piece-designed-and-judged.md
     read:
       - 20261108T215357Z-e935f32b.yaml
@@ -408,10 +413,11 @@ answers:
       - 20261203T115619Z-c47fefd8.yaml
       - 20261203T122021Z-33fae867.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:24:54Z
       outcome: unchanged
-      unchanged-because: "#3783 lets pkit visual release take a library by its place and names it by place and name in its messages; the release of a shipped library still reads this step's changelog entry, the change that wrote it and the package.yaml version."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 lets pkit visual release take a library by its place and names it by place and name in its messages, and #3776 has its check on released bases judge `standard` against the capability it releases; the release of a shipped library still reads this step's changelog entry, the change that wrote it and the package.yaml version."
   - artefact: .pkit/capabilities/visual-communication/README.md
     read:
       - 20261102T235145Z-1a0d93cb.yaml
@@ -735,6 +741,7 @@ answers:
       - 20261202T101238Z-60d29997.yaml
       - 20261203T232441Z-19f7b087.yaml
       - 20261204T171127Z-1438cf85.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:25:20Z
       outcome: updated
@@ -930,6 +937,7 @@ answers:
       - 20261204T154804Z-540b92b2.yaml
       - 20261204T171127Z-1438cf85.yaml
       - 20261204T174842Z-bde0886c.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:25:43Z
       outcome: updated
@@ -1231,6 +1239,7 @@ answers:
       - 20261204T154804Z-540b92b2.yaml
       - 20261204T171127Z-1438cf85.yaml
       - 20261204T174842Z-bde0886c.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:26:00Z
       outcome: updated
@@ -1535,6 +1544,7 @@ answers:
       - 20261204T154804Z-540b92b2.yaml
       - 20261204T171127Z-1438cf85.yaml
       - 20261204T174842Z-bde0886c.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:26:26Z
       outcome: updated
@@ -1823,10 +1833,11 @@ answers:
       - 20261204T154804Z-540b92b2.yaml
       - 20261204T171127Z-1438cf85.yaml
       - 20261204T174842Z-bde0886c.yaml
+      - 20261204T204905Z-39c69b66.yaml
     revalidated:
       at: 2026-12-04T21:26:48Z
       outcome: unchanged
-      unchanged-because: "#3783 lets a piece name its libraries by place, resolved when the piece is read and locked by name, so each scene, export and output this page describes is drawn as for the same piece written by name."
+      unchanged-because: "Judged with the answer on main for #3776: #3783 lets a piece name its libraries by place, resolved when the piece is read and locked by name, so each scene, export and output this page describes is drawn as for the same piece written by name; #3776's check of the library folder against the layout, whose findings name a library by place and name, writes and reads no output."
       deferred:
         - anchor:
             kind: record
