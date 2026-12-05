@@ -613,13 +613,15 @@ def ownership_event(
     seat_number: int | None = None,
     clone: str | None = None,
     act: str | None = None,
+    reason: str | None = None,
 ) -> audit_log.Event:
     """The ownership event, as the audit-log facility records it (DEC-044).
 
     ``name`` is the optional DEC-045 display name, shown for a person. In a
     project with a topology, ``seat``, ``seat_number`` and ``clone`` name the
     claim's seat, its number and the clone's key; a handoff names those of the
-    instance it goes to (ADR-041 point 7). ``act`` is the id the caller made once
+    instance it goes to (ADR-041 point 7), and the reason it was handed, which
+    no other event carries. ``act`` is the id the caller made once
     for this act, so a retry finds the comment it already posted; the facility
     makes one where none is passed. ``ValueError`` on an unknown event.
     """
@@ -629,6 +631,7 @@ def ownership_event(
         event,
         instance=instance,
         to=to if event == "handoff" else None,
+        reason=reason if event == "handoff" else None,
         seat=seat,
         seat_number=seat_number,
         clone=clone,

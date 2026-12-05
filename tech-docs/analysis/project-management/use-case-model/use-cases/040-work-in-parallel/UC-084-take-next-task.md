@@ -14,18 +14,12 @@ after:
   - [UC-092]
   - [UC-083, UC-060, UC-063]
 shortfalls:
-  - at: 1
-    issue: "#521"
-    record: project-management:DEC-035#7
   - at: 9
     issue: "#2136"
     record: project-management:DEC-059#9
   - at: 7
     issue: "#2287"
     record: project-management:DEC-063#1
-  - at: "2a"
-    issue: "#521"
-    record: project-management:DEC-035#4
   - at: "2b"
     issue: "#2136"
     record: project-management:DEC-059#9
@@ -47,11 +41,14 @@ pkit:
         - .pkit/capabilities/project-management/scripts/start-work.py
         - .pkit/capabilities/project-management/scripts/review-work.py
         - .pkit/capabilities/project-management/scripts/handoff-issue.py
+        - .pkit/capabilities/project-management/scripts/list-issues.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
         - .pkit/capabilities/project-management/scripts/_lib/idle_gate.py
         - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
+        - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
+        - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
       record:
         - project-management:DEC-026
         - project-management:DEC-021
@@ -128,10 +125,7 @@ pkit:
 
 **Main path:**
 
-1. The worker lists the open Tasks in Backlog and In Progress, each [Task](../../../glossary.md#term-task--task) signed with the Task's [owner](../../../glossary.md#term-owner--owner) ([DEC-035 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#7-listings-show-every-issue-signed-by-owner)). The owner is the worker's own [instance](../../../glossary.md#term-instance--instance), another instance, or none.
-
-> [!WARNING]
-> **Not built yet:** no command lists issues signed by their owner. DEC-035 point 7 decides the signed listing, and #521 tracks it.
+1. The worker lists the open issues with `pkit pm list-issues`. Among them it reads the Tasks in Backlog and In Progress, each [Task](../../../glossary.md#term-task--task) signed with the Task's [owner](../../../glossary.md#term-owner--owner) ([DEC-035 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#7-listings-show-every-issue-signed-by-owner)). The owner is the worker's own [instance](../../../glossary.md#term-instance--instance), another instance, or none.
 
 2. The worker asks for the next Task to build: `pkit pm next-task`. Of the Tasks in Backlog with no owner, the [system](../../../../core/glossary.md#term-system--system) keeps those whose `## Dependencies` section names no [issue](../../../glossary.md#term-issue--issue) still open. These Tasks are ready, as are the Tasks In Progress of variant 2b. Where the [topology](../../../glossary.md#term-topology--topology) declares no [pools](../../../glossary.md#term-pool--pool), every [seat](../../../glossary.md#term-seat--seat) shares the [ready Tasks](../../../glossary.md#term-ready-task--ready-task) ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-005](../../../../../../.pkit/capabilities/project-management/decisions/DEC-005-linking-and-containment.md)).
 3. Where the worker's seat gives the worker a [scope](../../../glossary.md#term-scope--scope), the system keeps the Tasks that fall in the scope. The system chooses the highest in priority among the Tasks in Backlog that the worker's instance owns and whose dependencies name no open issue. Where there is none, the system chooses the highest in priority among the ready Tasks (DEC-059 point 7 and [DEC-012](../../../../../../.pkit/capabilities/project-management/decisions/DEC-012-classification-axes.md)).
@@ -155,9 +149,6 @@ pkit:
 
 - **1a.** The listing holds no [ready Task](../../../glossary.md#term-ready-task--ready-task). The worker starts nothing, and the use case ends.
 - **2a.** A [Task](../../../glossary.md#term-task--task) in Backlog is owned by the [instance](../../../glossary.md#term-instance--instance) that filed the Task, such as a lead agent's instance no longer working on the Task. The worker takes the Task over: `pkit pm handoff-issue <N> --to-instance self --reason "<R>"`. The worker's instance becomes the [owner](../../../glossary.md#term-owner--owner), and the path goes on at step 3 ([DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)).
-
-> [!WARNING]
-> **Not built yet:** `handoff-issue` hands an [issue](../../../glossary.md#term-issue--issue) from one person to another only. DEC-035 point 4 decides that an instance takes over another instance's issue, and #521 tracks it.
 
 - **2b.** A Task In Progress has an [ownership](../../../glossary.md#term-ownership--ownership) that no longer counts, since the ownership lapsed or the ownership's [seat](../../../glossary.md#term-seat--seat) was released ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). The Task is ready, and the worker takes the Task over and goes on from the Task's branch ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)).
 
