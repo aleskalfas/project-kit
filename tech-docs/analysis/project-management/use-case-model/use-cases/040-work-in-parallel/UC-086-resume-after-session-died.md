@@ -101,6 +101,7 @@ pkit:
 **Minimal guarantees:**
 
 - The [clone key](../../../glossary.md#term-clone-key--clone-key) outlives every session in the [clone](../../../glossary.md#term-clone--clone), so a new session takes up the same [seat](../../../glossary.md#term-seat--seat) ([DEC-059 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#4-a-clone-takes-a-seat-by-its-name-or-the-first-free-seat)).
+- A linked worktree that keeps no identity of its own shares its clone's number, clone key and seat ([DEC-035 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in) and [DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)). So a new session in such a worktree takes up the same seat as one in the clone.
 - The [owner](../../../glossary.md#term-owner--owner) of each [issue](../../../glossary.md#term-issue--issue) is read from the issue itself, so no session's memory is needed to find the owner ([DEC-043 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-043-ownership-substrate-selection.md#4-the-current-owner-is-mirrored-into-the-issue-description-as-a-derived-regenerable-view)).
 
 ## Open for the design
@@ -108,4 +109,3 @@ pkit:
 What the worker needs here that no accepted record decides yet:
 
 - **Where the work was heading,** beyond what the branch shows. No record decides how a session leaves its next step on the [issue](../../../glossary.md#term-issue--issue). The pilot analysis's intent notes proposed a way, under [EPIC](../../../glossary.md#term-epic--epic) #943.
-- **A session in a linked worktree** of the [clone](../../../glossary.md#term-clone--clone). [project-management DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) leaves undecided how a linked worktree reads its clone's identity. Under #1140, a linked worktree that keeps no identity of its own shares its clone's number, key and seat. #1140 also proposes the sentences in DEC-059 point 6 and DEC-035 point 1 that decide it.

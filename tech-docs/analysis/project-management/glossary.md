@@ -1167,7 +1167,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#clone).
 
 - **Instance:** a clone with a number, typed into it or taken from its seat. A clone with no number is no [instance](#term-instance--instance) ([DEC-035 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in)).
 - **Session:** one run of an AI agent in a clone. A session ends or dies, and the clone keeps its number, its key and its seat.
-- **Linked worktree:** a further working tree of a clone. Whether a linked worktree reads its clone's identity is not decided yet ([DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) and #1140).
+- **Linked worktree:** a further working tree of a clone. A linked worktree that keeps no identity of its own shares its clone's number, key and seat. One that keeps its own reads that one alone (DEC-035 point 1 and [DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
 - **Git's clone:** the same working copy, by git's name for it. The term adds what the [system](../core/glossary.md#term-system--system) keeps in the copy: a number, a key and a seat.
 
 ## TERM-clone-key — clone key
@@ -1301,7 +1301,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#instance).
 
 - **Session:** one run of an AI agent in a clone. A session ends or dies, and the instance's number stays, held by a file in the clone ([DEC-035 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in)).
 - **A clone with no number:** a clone that never set a number. Such a clone marks nothing and is guarded by nothing, as before instances existed, with two exceptions. It cannot move back from In Progress an [issue](#term-issue--issue) an instance owns, since it cannot release the [owner](#term-owner--owner) (DEC-035 point 1). Under a credential that names no user's account, the clash guard reads the owner for every clone, this one among them ([DEC-076 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-076-app-credentials.md#4-start-work-keeps-its-refusal-against-the-person-the-agent-works-for)).
-- **A linked worktree:** a further working tree of a clone. Whether a linked worktree reads the clone's identity, or may set a separate identity, is not decided yet ([DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) and #1140).
+- **A linked worktree:** a further working tree of a clone. A linked worktree that keeps no identity of its own reads and writes the clone's. So a session in it works as the clone's instance. One that keeps an identity of its own reads and writes that one alone (DEC-035 point 1 and [DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
 - **Seat:** a place in a [topology](#term-topology--topology), taken by a clone. The clone's name and number are then the [seat](#term-seat--seat)'s, and never typed (DEC-059 point 6).
 
 ## TERM-integration-branch — integration branch

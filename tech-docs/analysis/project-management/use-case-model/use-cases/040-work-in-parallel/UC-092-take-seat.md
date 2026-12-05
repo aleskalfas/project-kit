@@ -145,13 +145,13 @@ pkit:
 - A clone holds at most one seat, and a seat is held by at most one clone ([DEC-059 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#4-a-clone-takes-a-seat-by-its-name-or-the-first-free-seat)).
 - No commit carries the [clone key](../../../glossary.md#term-clone-key--clone-key). The clone keeps the key in a file that is never committed ([DEC-035 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in)). Only issues and [state issues](../../../glossary.md#term-state-issue--state-issue) name the key ([DEC-058 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md#5-a-claim-on-a-state-issue-takes-the-shape-of-a-claim-on-a-task)).
 - Every command that acts as an [instance](../../../glossary.md#term-instance--instance) confirms the clone's seat on the seat's state issue before the command writes (DEC-059 point 6).
+- A linked worktree of the clone that keeps no identity of its own shares the clone's seat and clone key. So a session in the worktree confirms the clone's seat by the clone's key, and acts as that seat's instance (DEC-059 point 6).
 - A session that does not run the seat's [loop](../../../glossary.md#term-loop--loop) records nothing of itself on the seat's state issue ([DEC-081 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
 
 ## Open for the design
 
 What the agent needs here that no accepted record decides yet:
 
-- **A seat's identity in a linked worktree.** A helper agent that a lead agent starts acts as the lead's [instance](../../../glossary.md#term-instance--instance). How a linked worktree of the [clone](../../../glossary.md#term-clone--clone) reads that identity is left undecided by [project-management DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology). Under #1140, a linked worktree that keeps no identity of its own shares its clone's seat and key, and #1140 proposes the point's new sentence.
 - **Stricter modes.** In the first mode, the one decided, a [seat](../../../glossary.md#term-seat--seat) stays taken until the seat is released ([project-management DEC-059 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#5-in-the-first-mode-a-seat-stays-taken-until-it-is-released)). Modes that free a seat after the silence of the seat's clone are named, and no record decides any of these modes yet.
 
 ## Sources

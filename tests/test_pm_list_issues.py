@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,10 +21,12 @@ from typing import Any
 
 import pytest
 
+from tests.adopter_repo import GitRepo
 from tests.pm_ownership_support import EARLIEST_TAKE, FakeGitHub, clone_with, topology_with, use
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts" / "list-issues.py"
+CAPABILITY = Path(".pkit") / "capabilities" / "project-management"
 
 
 @pytest.fixture(scope="module")
@@ -54,12 +57,15 @@ def _claim(li, instance: int, **seat: Any) -> str:
 
 @pytest.fixture
 def run(li, monkeypatch, cap_root):
-    """Returns `run(github, *flags, instance=2) -> rc`: the open issues listed
-    are those `github` holds, each assigned as it holds it, this clone is `me`'s
-    with `instance` as its id (None: no id)."""
+    """Returns `run(github, *flags, instance=2, root=None) -> rc`: the open
+    issues listed are those `github` holds, each assigned as it holds it, this
+    clone is `me`'s with `instance` as its id (None: no id). Given a `root`, the
+    command runs at that capability root and reads the id from its files."""
     membership = importlib.import_module("_lib.membership")
 
-    def go(github: FakeGitHub, *flags: str, instance: int | None = 2) -> int:
+    def go(
+        github: FakeGitHub, *flags: str, instance: int | None = 2, root: Path | None = None
+    ) -> int:
         rows = [
             {
                 "number": n,
@@ -74,11 +80,14 @@ def run(li, monkeypatch, cap_root):
             assert argv[1:3] == ["issue", "list"]
             return subprocess.CompletedProcess(argv, 0, json.dumps(rows), "")
 
-        clone_with(li.instance_claims, monkeypatch, instance)
+        if root is None:
+            clone_with(li.instance_claims, monkeypatch, instance)
+        else:
+            monkeypatch.setattr(li.instance_claims, "_snapshot", lambda *_a: None)
         use(li.instance_claims, monkeypatch, github)
         monkeypatch.setattr(li.issue_list, "gh_run", gh_list)
         monkeypatch.setattr(sys, "argv", ["list-issues", *flags])
-        monkeypatch.setattr(li, "resolve_capability_root", lambda _e: cap_root)
+        monkeypatch.setattr(li, "resolve_capability_root", lambda _e: root or cap_root)
         monkeypatch.setattr(li.bootstrap_gate, "enforce", lambda *a, **k: True)
         monkeypatch.setattr(li.session_guard, "enforce", lambda **k: True)
         monkeypatch.setattr(li, "load_adopter_config", lambda _r: {})
@@ -159,3 +168,22 @@ def test_a_seat_s_instance_is_named_by_its_seat(li, run, monkeypatch, capsys) ->
     topology_with(ic, monkeypatch, ic.Topology(ic.Seat("worker-2", 2, "worker"), holders), "k2")
     assert run(gh, instance=None) == 0
     assert "#5  [other instance: seat api-worker, instance 3]" in capsys.readouterr().out
+
+
+def test_a_worktree_with_no_identity_of_its_own_signs_as_its_clone(
+    li, run, tmp_path: Path, capsys
+) -> None:
+    """A session in a linked worktree of the clone, such as a seat's loop, lists
+    the clone's issues as its own (DEC-035 point 1, DEC-059 point 6)."""
+    clone = GitRepo.init(tmp_path / "clone")
+    clone.git("config", "core.hooksPath", os.devnull)
+    clone.commit("init", {(CAPABILITY / "README.md").as_posix(): "pm\n"})
+    identity = importlib.import_module("_lib.instance_identity")
+    identity.write_instance_id(clone.root / CAPABILITY, 2)
+    worktree = tmp_path / "wt"
+    clone.git("worktree", "add", "-q", "-b", "wt", str(worktree))
+
+    assert run(_three(li), "--mine", root=worktree / CAPABILITY) == 0
+    out = capsys.readouterr().out
+    assert "#1  [mine]" in out
+    assert "#2 " not in out and "#3 " not in out
