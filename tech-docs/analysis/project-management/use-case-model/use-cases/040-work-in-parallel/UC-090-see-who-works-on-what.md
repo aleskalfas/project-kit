@@ -16,6 +16,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/seats.py
         - .pkit/capabilities/project-management/scripts/land-work.py
         - .pkit/capabilities/project-management/scripts/list-issues.py
+        - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
       record:
         - project-management:DEC-006
         - project-management:DEC-035#1
