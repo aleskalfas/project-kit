@@ -26,6 +26,14 @@ It is idempotent:
 Each number is written as soon as its state issue exists, so a run that stops
 keeps what it wrote, and the next run goes on from there.
 
+It then puts the label `state-issue` on each open state issue the seats name
+that lacks it, so a person hides state issues from the host's list with
+`-label:state-issue` (DEC-095). It creates the label where the repository has
+none of that name, and asks the person again before it writes. A label of that
+name without pkit's marker is the project's own, and a label the repository
+cannot create leaves the state issues unlabelled: the run says which, and
+exits 0, since a state issue needs no label (`_lib/state_issue_label`).
+
 With `--owner-summaries`, it also sets up the owner summaries the listings read
 (DEC-086 points 2 and 4). It tries to create each seat's label, a name with the
 prefix `seat:` and a description that carries the seat's marker, and records
@@ -60,8 +68,9 @@ Exit codes:
   1  refused: membership, the file's problems, the default branch, no
      authorisation, or a label of a seat's name that lacks the seat's marker
   2  usage error: the capability is not found, or not bootstrapped
-  3  GitHub failed, the file could not be written, or an open issue's summary
-     could not be written; each number, and the setting, written stays
+  3  GitHub failed, the file could not be written, a state issue could not be
+     labelled, or an open issue's summary could not be written; each number,
+     label and the setting written stays
 """
 
 from __future__ import annotations
@@ -85,6 +94,7 @@ from _lib import (
     instance_claims,
     provenance,
     session_guard,
+    state_issue_label,
     state_issues,
     topology,
 )
@@ -164,7 +174,8 @@ def create_seats(
     owner_summaries: bool = False,
 ) -> int:
     """Create the state issue of each seat that names none, and write its number,
-    then, where ``owner_summaries`` says, set up the owner summaries.
+    then label the seats' state issues (DEC-095), and, where ``owner_summaries``
+    says, set up the owner summaries.
 
     ``gh`` runs each `gh` call, ``run`` the backbone's reading of the default
     branch, and ``git`` the read of the members at its commit. Returns the exit
@@ -173,6 +184,10 @@ def create_seats(
     code = _create_state_issues(
         capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
     )
+    if code == 0:
+        code = state_issue_label.label_seats(
+            capability_root, gh=gh, read_labels=read_labels, verb=VERB, dry_run=dry_run, yes=yes
+        )
     if code != 0 or not owner_summaries:
         return code
     return set_up_summaries(

@@ -29,6 +29,7 @@ for entry in (SCRIPTS, TESTS):
         sys.path.insert(0, str(entry))
 
 from _lib import audit_log, default_branch, provenance  # noqa: E402
+from _lib import state_issue_label as sil  # noqa: E402
 from _lib import state_issues as si  # noqa: E402
 from _lib import topology as tp  # noqa: E402
 
@@ -183,9 +184,9 @@ def test_a_second_run_creates_nothing_and_leaves_the_file_as_it_is(tmp_path: Pat
     repo = FakeRepo()
     _create(root, repo)
     before = tp.path(root).read_text("utf-8")
-    calls = len(repo.calls)
+    writes = len(repo.writes())
     assert _create(root, repo) == 0
-    assert tp.path(root).read_text("utf-8") == before and len(repo.calls) == calls
+    assert tp.path(root).read_text("utf-8") == before and len(repo.writes()) == writes
 
 
 def test_a_state_issue_an_earlier_run_created_is_found_not_created_again(
@@ -250,6 +251,130 @@ def test_the_members_come_from_the_default_branch(
     assert "does not read as the seat's state issue" in capsys.readouterr().err
 
 
+# ---- the label a person filters state issues by (DEC-095) ----------------------------
+
+#: A topology whose seats all name their state issues, #40 and #41.
+IN_PLACE = """\
+schema_version: 1
+seats:
+  - name: planner
+    role: planner
+    state_issue: 40
+  - name: worker-1
+    role: worker
+    state_issue: 41
+"""
+
+
+def _in_place(tmp_path: Path, repo: FakeRepo, *, labelled: tuple[int, ...] = ()) -> Path:
+    """A topology whose seats' state issues exist, those in ``labelled`` with the label."""
+    root = _capability(tmp_path, IN_PLACE)
+    if labelled:
+        repo.repo_labels[sil.NAME] = sil.DESCRIPTION
+    for number, key in ((40, "planner"), (41, "worker-1")):
+        _state_issue(repo, number, key)
+        if number in labelled:
+            repo.issues[number].labels.append(sil.NAME)
+    return root
+
+
+def test_each_state_issue_it_creates_gets_the_label_a_person_filters_by(tmp_path: Path) -> None:
+    root = _capability(tmp_path)
+    repo = FakeRepo()
+    assert _create(root, repo) == 0
+    assert sil.MARKER in repo.repo_labels.get(sil.NAME, "")
+    for number in (101, 102):
+        assert repo.issues[number].labels == [sil.NAME]
+
+
+def test_seats_already_in_place_get_the_label_when_it_runs_again(tmp_path: Path) -> None:
+    repo = FakeRepo()
+    root = _in_place(tmp_path, repo, labelled=(40,))
+    assert _create(root, repo) == 0
+    assert repo.issues[40].labels == [sil.NAME] and repo.issues[41].labels == [sil.NAME]
+    assert repo.writes() == [sil.add_args(41)]
+
+
+def test_with_every_state_issue_labelled_it_writes_nothing_and_asks_nothing(
+    tmp_path: Path,
+) -> None:
+    repo = FakeRepo()
+    root = _in_place(tmp_path, repo, labelled=(40, 41))
+    assert _create(root, repo, yes=False) == 0
+    assert repo.writes() == []
+
+
+def test_labelling_is_the_person_s_to_authorise(tmp_path: Path) -> None:
+    repo = FakeRepo()
+    root = _in_place(tmp_path, repo)
+    assert _create(root, repo, yes=False) == 1
+    assert repo.writes() == [] and sil.NAME not in repo.repo_labels
+
+
+def test_a_label_of_that_name_without_the_marker_is_never_adopted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The label may be the project's own (DEC-036 point 5): the run labels
+    nothing, names it, and does not fail, since a state issue needs no label."""
+    repo = FakeRepo()
+    repo.repo_labels["State-Issue"] = "Our own triage label"
+    root = _in_place(tmp_path, repo)
+    assert _create(root, repo) == 0
+    assert repo.writes() == [] and repo.issues[41].labels == []
+    assert repo.repo_labels == {"State-Issue": "Our own triage label"}
+    assert "State-Issue exists without pkit's marker" in capsys.readouterr().err
+
+
+def test_a_label_the_repository_cannot_create_leaves_the_state_issues_unlabelled(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _capability(tmp_path)
+    repo = FakeRepo()
+    repo.failing.add("label-create")
+    assert _create(root, repo) == 0
+    assert _numbers(root)["worker-1"] == 101 and repo.issues[101].labels == []
+    assert f"the label {sil.NAME} could not be created" in capsys.readouterr().err
+
+
+def test_a_label_that_cannot_be_added_fails_the_run_and_the_next_run_adds_it(
+    tmp_path: Path,
+) -> None:
+    repo = FakeRepo()
+    root = _in_place(tmp_path, repo)
+    repo.failing.add("add-label")
+    assert _create(root, repo) == 3
+    assert repo.issues[40].labels == [] and repo.issues[41].labels == [sil.NAME]
+    assert _create(root, repo) == 0
+    assert repo.issues[40].labels == [sil.NAME]
+
+
+def test_a_dry_run_labels_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = FakeRepo()
+    root = _in_place(tmp_path, repo)
+    calls = len(repo.calls)
+    assert _create(root, repo, dry_run=True) == 0
+    assert len(repo.calls) == calls
+    assert f"-label:{sil.NAME}" in capsys.readouterr().out
+
+
+def test_the_label_never_makes_an_issue_a_state_issue_nor_its_absence_work(
+    tmp_path: Path,
+) -> None:
+    """No command reads the label (DEC-095 point 2): the one read of issues
+    tells a state issue by its marker alone."""
+    from _lib import issue_list
+
+    repo = FakeRepo()
+    _in_place(tmp_path, repo)  # #40 and #41, state issues with no label
+    repo.repo_labels[sil.NAME] = sil.DESCRIPTION
+    repo.add(50, "An issue of work.", labels=(sil.NAME,))
+    listing = issue_list.list_issues(
+        {}, ["--state", "open"], fields="number", gh_call=lambda argv, _c, **_k: repo(argv)
+    )
+    assert [row["number"] for row in listing.rows or ()] == [50]
+    assert sorted(row["number"] for row in listing.state_rows) == [40, 41]
+
+
 # ---- refusals ----------------------------------------------------------------------
 
 
@@ -296,7 +421,7 @@ def test_with_no_topology_or_no_new_seat_there_is_nothing_to_do(tmp_path: Path) 
         encoding="utf-8",
     )
     repo = FakeRepo()
-    assert _create(root, repo) == 0 and repo.calls == []
+    assert _create(root, repo) == 0 and repo.writes() == []
 
 
 def test_a_listing_that_fails_creates_nothing(tmp_path: Path) -> None:
@@ -337,10 +462,13 @@ def test_construction_every_write_it_runs_comes_from_the_seam(tmp_path: Path) ->
             assert not {"--label", "--assignee", "--milestone", "--project"} & set(argv)
         elif verb == "lock":
             assert argv == si.lock_args(int(argv[3]))
+        elif verb == "edit":  # the label a person filters state issues by (DEC-095)
+            assert argv == sil.add_args(int(argv[3]))
         else:
             assert verb == "comment" and argv == si.comment_args(int(argv[3]), argv[5])
             body = argv[5]
             assert si.read_marker(body) is not None or provenance.FILING_MARKER in body
             assert audit_log.parse(body) is None
     listed = [argv for argv in repo.calls if argv[1:3] == ["issue", "list"]]
-    assert len(listed) == 1 and "--search" not in listed[0]
+    # One listing finds the state issues, and one, after their creation, the labels they lack.
+    assert len(listed) == 2 and not any("--search" in argv for argv in listed)

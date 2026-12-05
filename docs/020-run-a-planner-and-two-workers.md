@@ -262,6 +262,8 @@ check-topology: project/topology.yaml, 3 seat(s)
 [ok] no problem found.
 ```
 
+`create-seats` now also puts the label `state-issue` on each state issue, after asking you. The filter `-label:state-issue` then hides them from GitHub's list of issues ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)). The recorded run came before that step, so its lines above do not show it.
+
 Commit the file, and merge the branch through a pull request. Then pull `main` in each worker's clone. `pkit pm seats` there lists the three seats free, as in "A first look" above.
 
 ## 4. Prepare each clone for sessions nobody watches
