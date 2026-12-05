@@ -607,11 +607,11 @@ def main() -> int:
     # the no-knob-stays-hard fail-safe).
     parent_issue_types = type_entry.get("parent_issue_types") or []
     # A watch issue, whose body states a deferred build's start in a `Watches:`
-    # line, sits under no parent (DEC-087 point 2): none is required of it, and the
-    # check of its claims refuses one given.
-    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False)) or _files_a_watch(
-        args.body_file
-    )
+    # line, sits under no parent (DEC-087 point 2): none is required of it, the
+    # check of its claims refuses one given, and no parent of it is read to be held
+    # to the containment graph.
+    files_a_watch = _files_a_watch(args.body_file)
+    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False)) or files_a_watch
     milestone_is_valid_parent = "milestone" in parent_issue_types
     parent_ref_missing = (
         args.parent is None
@@ -769,7 +769,7 @@ def main() -> int:
     # writer set-field shares. (An EPIC's `--parent` was refused above.)
     parent_label = None
     checked_parent: int | None = None
-    if args.parent is not None:
+    if args.parent is not None and not files_a_watch:
         refused, parent_read = _checked_parent(
             args.parent, args.type, config, issue_types, classification, substrate_map
         )
@@ -884,7 +884,7 @@ def main() -> int:
     # and is refused nowhere, though the loose reading above still holds it
     # against `--parent`.
     asserted = containment_graph.asserted_parent(body, args.type, issue_types)
-    if asserted is not None and asserted != checked_parent:
+    if asserted is not None and asserted != checked_parent and not files_a_watch:
         refused, _read = _checked_parent(
             asserted, args.type, config, issue_types, classification, substrate_map
         )

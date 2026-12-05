@@ -55,8 +55,10 @@ A parent of a type the issue's type may not sit under is refused as
 `create-issue` and `set-field --parent` refuse it
 ([project-management:DEC-005-linking-and-containment]): both types are told
 from the titles and labels in the issue list already read, as every check tells
-them (`_lib.containment_graph.issue_type` — under a substrate map only by the
-map's title-prefix binding), so the check costs no read. Where either type
+them (`_lib.containment_graph.issue_type`, as the substrate map binds `type`:
+the kit's prefixes and `type:*` labels where the kit's labels carry it, a
+title-prefix binding's own prefixes, and no type otherwise), so the check costs
+no read. Where either type
 cannot be told the pair is outside the graph and is linked.
 
 A conflict is not linked either: taking the issue from the parent it has would

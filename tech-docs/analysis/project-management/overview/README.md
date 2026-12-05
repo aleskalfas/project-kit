@@ -1,6 +1,6 @@
 # Overview of the analysis of project-management
 
-<!-- pkit:overview reads=5 fingerprint=sha256:404910a3259ec7bffa2d432c2da473ffee3c3215832b08a7679c44652d1e9d6b -->
+<!-- pkit:overview reads=5 fingerprint=sha256:2dedeaa055be5896c7c9e1377f2a3b89d13eb3afd9370aca68094ca0bf46d841 -->
 
 [project-management exists so a team runs its projects' work on GitHub by one rulebook, which agents carry out on a person's authority](../../../../.pkit/capabilities/project-management/decisions/DEC-057-purpose.md).
 
@@ -49,7 +49,7 @@ File each Task under its parent, and move each issue through its lifecycle, each
 
 **Its use cases:**
 
-- [UC-060 — File a Task under its parent, its title and body checked as it is filed](../use-case-model/use-cases/020-file-and-move/UC-060-file-task.md) ([not built yet](#not-built-yet): step 6, step 8, variant 6c, variant 6e)
+- [UC-060 — File a Task under its parent, its title and body checked as it is filed](../use-case-model/use-cases/020-file-and-move/UC-060-file-task.md) ([not built yet](#not-built-yet): step 8, variant 6e)
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md) ([not built yet](#not-built-yet): step 4, step 7, variant 1a, variant 7a, variant 5b, variant 5d, variant 5e)
 
 **Its journeys:**
@@ -218,9 +218,7 @@ flowchart LR
 
 What the use cases describe and the system does not do yet, each with the record that decides it and the issue that tracks it (software-analysis DEC-001 point 1):
 
-- [UC-060 — File a Task under its parent, its title and body checked as it is filed](../use-case-model/use-cases/020-file-and-move/UC-060-file-task.md): step 6, decided by `project-management:DEC-005`, tracked in `#1313`
 - [UC-060 — File a Task under its parent, its title and body checked as it is filed](../use-case-model/use-cases/020-file-and-move/UC-060-file-task.md): step 8, decided by `project-management:DEC-005`, tracked in `#1314`
-- [UC-060 — File a Task under its parent, its title and body checked as it is filed](../use-case-model/use-cases/020-file-and-move/UC-060-file-task.md): variant 6c, decided by `project-management:DEC-005`, tracked in `#1313`
 - [UC-060 — File a Task under its parent, its title and body checked as it is filed](../use-case-model/use-cases/020-file-and-move/UC-060-file-task.md): variant 6e, decided by `project-management:DEC-005`, tracked in `#1314`
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md): step 4, decided by `project-management:DEC-052`, tracked in `#756`
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md): step 7, decided by `project-management:DEC-013`, tracked in `#1761`

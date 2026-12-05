@@ -1185,9 +1185,7 @@ def _run_main(
             said = sf.containment.Said("HTTP 502: Bad Gateway", sf.containment.SPEAKER_GH)
             return sf.containment.UnreadIssue("gh exited 1", said)
         if answer.get("not_issue"):
-            return sf.containment.UnreadIssue(
-                f"#{issue_number} is a pull request", not_issue=True
-            )
+            return sf.containment.UnreadIssue(f"#{issue_number} is a pull request", not_issue=True)
         record = {"title": answer.get("title", ""), "labels": answer.get("labels", [])}
         return sf.containment.IssueRecord(issue=record, parent=None)
 
@@ -2402,6 +2400,27 @@ def test_main_parent_of_a_watch_issue_is_refused(sf, tmp_path, monkeypatch, caps
     assert captured["rc"] == 1
     assert native.posts == [] and captured["bodies"] == []
     assert "#42 is a watch issue" in capsys.readouterr().out
+
+
+def test_a_watch_issue_is_refused_as_one_before_its_parent_is_read(
+    sf, tmp_path, monkeypatch, capsys
+) -> None:
+    """The watch refusal reads no parent, so a parent of a type the issue may not
+    sit under is never read to be held to the containment graph (DEC-005)."""
+    body = "## What\nx\n\n## Deferred builds\n\nWatches: once the reads repeat\n"
+    captured = _run_main(
+        sf,
+        monkeypatch,
+        root=_stage_with_shipped_types(tmp_path),
+        argv=["42", "--parent", "9", "--dry-run"],
+        issue={**_TASK_ISSUE, "title": "[Task] watch the reads", "body": body},
+        others={9: {"title": "[Task] another task"}},
+    )
+
+    out = capsys.readouterr().out
+    assert captured["rc"] == 1
+    assert "#42 is a watch issue" in out
+    assert "may not sit under" not in out
 
 
 # --- a move out from under an integration branch's owner (DEC-085 point 8) -----------

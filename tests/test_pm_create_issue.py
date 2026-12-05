@@ -4910,6 +4910,23 @@ def test_a_watch_issue_given_a_parent_is_refused_before_filing(
     assert "body.deferred-builds.watch-parent" in err and "given #1" in err
 
 
+def test_a_watch_issue_given_a_parent_is_refused_as_a_watch_before_its_parent_is_read(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """A watch issue has no parent (DEC-087 point 2), so the parent given is not
+    read to be held to the containment graph: the refusal is the watch's."""
+    world = _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, "Feature: #1\n\n" + _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert "body.deferred-builds.watch-parent" in capsys.readouterr().err
+    reads_of_the_parent = [
+        argv for argv in world.calls if "repos/{owner}/{repo}/issues/1" in argv
+    ] + [argv for argv in calls if _record_read(argv) == 1]
+    assert reads_of_the_parent == []
+
+
 def test_a_builds_line_that_is_no_claim_refuses_the_filing(
     ci, tmp_path, monkeypatch, capsys
 ) -> None:

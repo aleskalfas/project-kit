@@ -5,11 +5,11 @@ issue's type may not sit under; `validate-issue` reports an issue already under
 one. Each types the issue and its parent through `containment_graph.issue_type`
 with the adopter's substrate map, so for the same (map, child, parent) the three
 writers and the validator give one verdict — refused, allowed, or outside the
-graph (a type that cannot be told: under a map, only the map's title-prefix
-binding tells one). These drive each verb's real `main()` against the shipped
-schemas, `--dry-run` for the writers, with the tracker answered at the
-containment seam; `_lib/containment_graph`'s own parity suite pins the same table
-below the verbs.
+graph (a type that cannot be told: where the map binds `type` to a title
+prefix, only its prefixes tell one, and a `kit-label` binding reads as no map).
+These drive each verb's real `main()` against the shipped schemas, `--dry-run`
+for the writers, with the tracker answered at the containment seam;
+`_lib/containment_graph`'s own parity suite pins the same table below the verbs.
 
 `create-issue` files its issue with the kit's title prefix (`--type`), which a
 map need not read, and `set-field` and `link-parent` read an issue's own form
@@ -59,6 +59,7 @@ EVERY_VERB = (CREATE, SET_FIELD, LINK_PARENT, VALIDATE)
 
 STORY_MAP = "axes:\n  type:\n    title-prefix:\n      remap: {feature: '[Story]', task: '[Task]'}\n"
 TYPE_BY_LABEL_MAP = "axes:\n  type:\n    label:\n      remap: {bug: 'kind/bug'}\n"
+TYPE_BY_KIT_LABEL_MAP = "axes:\n  type:\n    kit-label: true\n"
 
 # The first line each child type names #9 with, in a form it allows.
 _FIRST_LINE = {"task": "Feature: #9", "feature": "EPIC: #9"}
@@ -74,6 +75,33 @@ _ROWS = [
     (TYPE_BY_LABEL_MAP, "task", "[Task] the child", "[Bug] Login crashes", (), OUTSIDE, EVERY_VERB),
     (TYPE_BY_LABEL_MAP, "task", "[Task] the child", "[Task] the parent", (), OUTSIDE, EVERY_VERB),
     (
+        TYPE_BY_KIT_LABEL_MAP,
+        "task",
+        "[Task] the child",
+        "[Task] the parent",
+        (),
+        REFUSED,
+        EVERY_VERB,
+    ),
+    (
+        TYPE_BY_KIT_LABEL_MAP,
+        "task",
+        "[Task] the child",
+        "Login crashes",
+        ("type:bug",),
+        REFUSED,
+        EVERY_VERB,
+    ),
+    (
+        TYPE_BY_KIT_LABEL_MAP,
+        "task",
+        "[Task] the child",
+        "[Feature] the parent",
+        (),
+        ALLOWED,
+        EVERY_VERB,
+    ),
+    (
         STORY_MAP,
         "feature",
         "[Story] the child",
@@ -88,9 +116,12 @@ _ROWS = [
 
 
 def _map_name(map_text: str | None) -> str:
-    return {None: "greenfield", STORY_MAP: "story-map", TYPE_BY_LABEL_MAP: "type-by-label"}[
-        map_text
-    ]
+    return {
+        None: "greenfield",
+        STORY_MAP: "story-map",
+        TYPE_BY_LABEL_MAP: "type-by-label",
+        TYPE_BY_KIT_LABEL_MAP: "type-by-kit-label",
+    }[map_text]
 
 
 _CASES = [

@@ -2729,9 +2729,9 @@ def test_board_with_an_unsupported_axis_demands_nothing(
 # the one the containment seam resolves from the issue's record (the native
 # parent wherever one was read, else the one the first line asserts), its type
 # read with one more record read; both reads go through the real seam, answered
-# here at `containment.read_issue_record`. The severity is the maintainer's to
-# confirm (`containment_graph.existing_violation_severity`): hard-reject at
-# `--phase create`, a warning at `--phase transition`.
+# here at `containment.read_issue_record`. A refused parent is a hard-reject at
+# either phase, since `move-issue` refuses to move such an issue (the
+# maintainer's decision on #1313), and the finding names the re-parent.
 
 
 def _answer_records(vi, monkeypatch, records: dict) -> list[int]:
@@ -2739,23 +2739,24 @@ def _answer_records(vi, monkeypatch, records: dict) -> list[int]:
     parent number or None, labels[, body]), or None for a read that fails;
     return the numbers read. An issue the table lacks reads as an untyped one."""
     asked: list[int] = []
+    seam = vi.containment_graph.containment
 
     def fake(config, *, issue_number):
         number = int(issue_number)
         asked.append(number)
         answer = records.get(number, ("an untyped issue", None, ()))
         if answer is None:
-            return vi.containment.UnreadIssue("gh exited 1")
+            return seam.UnreadIssue("gh exited 1")
         title, native, labels, *body = answer
         issue = {
             "title": title,
             "body": body[0] if body else "",
             "labels": [{"name": n} for n in labels],
         }
-        parent = vi.containment.NativeParent(native) if native is not None else None
-        return vi.containment.IssueRecord(issue=issue, parent=parent)
+        parent = seam.NativeParent(native) if native is not None else None
+        return seam.IssueRecord(issue=issue, parent=parent)
 
-    monkeypatch.setattr(vi.containment, "read_issue_record", fake)
+    monkeypatch.setattr(seam, "read_issue_record", fake)
     return asked
 
 
@@ -2818,11 +2819,9 @@ def test_an_issue_under_a_parent_its_type_may_not_sit_under_is_reported(
     assert "body.parent-ref" not in _labels(findings), "the line's form is fine"
 
 
-@pytest.mark.parametrize(
-    ("phase", "severity"), [("create", "hard-reject"), ("transition", "warning")]
-)
+@pytest.mark.parametrize("phase", ["create", "transition"])
 @pytest.mark.parametrize("hierarchy", ["gated", "advisory"])
-def test_the_violation_is_hard_at_filing_and_a_warning_at_a_transition(
+def test_the_violation_is_hard_at_filing_and_at_a_transition(
     vi,
     monkeypatch,
     issue_types,
@@ -2830,12 +2829,12 @@ def test_the_violation_is_hard_at_filing_and_a_warning_at_a_transition(
     body_format,
     label_fallback_config,
     phase,
-    severity,
     hierarchy,
 ) -> None:
     """The graph carries no knob: `hierarchy: advisory` softens only whether a
-    parent is required (DEC-036 D4). The phase decides the severity of one
-    already made — the maintainer's to confirm."""
+    parent is required (DEC-036 D4). A violation already made is a hard-reject at
+    a transition too, since `move-issue` refuses the move, and the finding names
+    the re-parent that mends it."""
     issue = _make_issue(
         title="[Feature] A capability under a capability",
         body="EPIC: #7\n\n## What\nx\n",
@@ -2854,7 +2853,11 @@ def test_the_violation_is_hard_at_filing_and_a_warning_at_a_transition(
         phase=phase,
         hierarchy=hierarchy,
     )
-    assert [f.severity for f in _containment(findings)] == [severity]
+    found = _containment(findings)
+    assert [f.severity for f in found] == ["hard-reject"]
+    assert found[0].detail.endswith(
+        "Move #42 under an epic first: `pkit pm set-field 42 --parent <number>`."
+    )
 
 
 def test_a_native_parent_of_a_forbidden_type_is_reported_with_no_first_line(
@@ -3081,13 +3084,12 @@ def _stage_main(vi, tmp_path, monkeypatch, *, map_text: str | None = None) -> No
     monkeypatch.setattr(vi, "_wait_hints", lambda *a, **k: lambda _body, _number: [])
 
 
-@pytest.mark.parametrize(("phase", "rc"), [("create", 1), ("transition", 0)])
-def test_main_reports_an_existing_violation_by_phase(
-    vi, tmp_path, monkeypatch, capsys, phase, rc
+@pytest.mark.parametrize("phase", ["create", "transition"])
+def test_main_reports_an_existing_violation_at_either_phase(
+    vi, tmp_path, monkeypatch, capsys, phase
 ) -> None:
-    """Through main(): a hard-reject at `--phase create` makes the exit 1; at
-    `--phase transition` the same finding is a warning and leaves the exit as the
-    other findings have it."""
+    """Through main(): the hard-reject makes the exit 1 at `--phase create` and at
+    `--phase transition` alike."""
     import json
 
     _stage_main(vi, tmp_path, monkeypatch)
@@ -3105,10 +3107,10 @@ def test_main_reports_an_existing_violation_by_phase(
     out = json.loads(capsys.readouterr().out)
     found = [f for f in out["findings"] if f["label"] == "body.parent-ref.containment"]
     assert asked == [42, 7]
-    assert [f["severity"] for f in found] == ["hard-reject" if phase == "create" else "warning"]
+    assert [f["severity"] for f in found] == ["hard-reject"]
     others = [f for f in out["findings"] if f["label"] != "body.parent-ref.containment"]
     assert not [f for f in others if f["severity"] != "warning"], "nothing else blocks"
-    assert code == rc
+    assert code == 1
 
 
 # --- the hints of a wait on a Task (DEC-085 point 7) ---------------------------------

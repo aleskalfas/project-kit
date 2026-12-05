@@ -25,14 +25,15 @@ The body's required sections and universal rules are read by
 The issue's parent is held to issue-types.yaml's containment graph
 ([project-management:DEC-005-linking-and-containment]), under either hierarchy
 mode: an issue already under a parent its type may not sit under is reported —
-never rewritten — at a hard-reject under `--phase create` and a warning under
-`--phase transition` (`containment_graph.existing_violation_severity`). The
+never rewritten — at a hard-reject in either phase, since `move-issue` refuses
+to move it, and the finding names the re-parent that mends it
+(`containment_graph.existing_parent`, `containment_graph.parent_findings`). The
 parent judged is the one the containment seam resolves
 (`containment.resolve_parent`, one read of the issue's record): the native parent
 wherever one was read, else the one the first line asserts under an issue
 type's own label. Its type is read once more, only where there is a parent to
-judge; both types are told through the substrate map's vocabulary where one is
-present (`containment_graph.issue_type`). A parent that cannot be read, or one in
+judge; both types are told as every check tells them
+(`containment_graph.issue_type`). A parent that cannot be read, or one in
 another repository, is reported at warning as not checked, never as a
 violation; an issue or a parent whose type cannot be told draws nothing.
 
@@ -95,7 +96,6 @@ from _lib import (
     bootstrap_gate,
     build_claims,
     classification_rules,
-    containment,
     containment_graph,
     decision_ids,
     missing_card,
@@ -847,38 +847,20 @@ def _validate_issue(
         # (DEC-036 D4), and not rewritten. The parent judged is the one the
         # containment seam resolves — the native parent wherever one was read,
         # else the one the first line asserts — and both types are told as every
-        # check tells them, by `containment_graph.issue_type`: through the
-        # substrate map where one is present. Here it agrees with this verb's own
-        # reading of the issue's type above; asking it keeps the writers and
-        # this report from typing a pair two ways.
+        # check tells them, by `containment_graph.issue_type`, so the writers,
+        # `move-issue` and this report cannot type a pair two ways.
         if issue_number is not None:
-            child_type = containment_graph.issue_type(
-                title,
-                issue_types,
+            existing = containment_graph.existing_parent(
+                config,
+                issue_number,
+                title=title,
+                labels=labels,
+                body=body,
+                issue_types=issue_types,
                 classification=classification,
                 substrate_map=substrate_map,
-                labels=labels,
             )
-            resolution = containment.resolve_parent(
-                config,
-                issue_number=issue_number,
-                structural_type=child_type,
-                issue_types=issue_types,
-                body=body,
-            )
-            for severity, label, detail in containment_graph.parent_findings(
-                resolution,
-                child_type,
-                issue_types,
-                phase=phase,
-                read=lambda number: containment_graph.read_parent(
-                    number,
-                    config,
-                    issue_types,
-                    classification=classification,
-                    substrate_map=substrate_map,
-                ),
-            ):
+            for severity, label, detail in containment_graph.parent_findings(existing, issue_types):
                 findings.append(Finding(severity, label, detail))
 
         # Residual-placeholder detection per DEC-031.

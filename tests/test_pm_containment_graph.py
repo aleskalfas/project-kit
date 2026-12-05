@@ -36,12 +36,14 @@ CLASSIFICATION = YAML(typ="safe").load(
 )
 TYPES: dict[str, dict] = ISSUE_TYPES["types"]
 
-# A map whose `type` is carried by the adopter's own title prefixes, and one
-# whose `type` is not title-carried at all (a label binding).
+# A map whose `type` is carried by the adopter's own title prefixes, one whose
+# `type` is not title-carried at all (a label binding), and one that binds `type`
+# to the kit's own labels, which reads as no map does (DEC-062 point 4).
 STORY_MAP = axis_labels.SubstrateMap(
     axes={"type": {"title-prefix": {"remap": {"feature": "[Story]", "task": "[Task]"}}}}
 )
 LABEL_MAP = axis_labels.SubstrateMap(axes={"type": {"label": {"remap": {"bug": "kind/bug"}}}})
+KIT_LABEL_MAP = axis_labels.SubstrateMap(axes={"type": {"kit-label": True}})
 
 
 def _prefix(structural_type: str) -> str:
@@ -96,6 +98,11 @@ def _records(monkeypatch, table: dict) -> list[int]:
         ("Login crashes", ("type:bug",), STORY_MAP, None),  # labels not consulted
         ("[Bug] Login crashes", (), LABEL_MAP, None),  # type not title-carried
         ("[Task] a task", ("type:bug",), LABEL_MAP, None),
+        # A `kit-label` binding of `type` reads as no map does (DEC-062 point 4).
+        ("[Task] a task", (), KIT_LABEL_MAP, "task"),
+        ("[Bug] Login crashes", (), KIT_LABEL_MAP, "task"),
+        ("Login crashes", ("type:bug",), KIT_LABEL_MAP, "task"),
+        ("[Story] a story", (), KIT_LABEL_MAP, None),
     ],
 )
 def test_an_issue_is_typed_in_the_vocabulary_its_tracker_carries(
@@ -147,16 +154,20 @@ def test_read_parent_reads_the_record_once_and_types_it(monkeypatch) -> None:
     assert asked == [12]
 
 
-def test_read_parent_types_an_untitled_kind_labelled_parent_in_greenfield_only(
+def test_read_parent_types_an_untitled_kind_labelled_parent_where_kit_labels_carry_type(
     monkeypatch,
 ) -> None:
+    """The `type:*` label is read wherever the kit's own labels carry `type`: with
+    no map, and under a map binding `type` with `kit-label: true`."""
     _records(monkeypatch, {12: _record("Login crashes", labels=("type:bug",))})
     kwargs = {"classification": CLASSIFICATION}
 
     greenfield = graph.read_parent(12, {}, ISSUE_TYPES, substrate_map=None, **kwargs)
+    kit_label = graph.read_parent(12, {}, ISSUE_TYPES, substrate_map=KIT_LABEL_MAP, **kwargs)
     mapped = graph.read_parent(12, {}, ISSUE_TYPES, substrate_map=STORY_MAP, **kwargs)
 
     assert greenfield.structural_type == "task"
+    assert kit_label.structural_type == "task"
     assert mapped.structural_type is None
 
 
@@ -281,14 +292,6 @@ def test_a_first_line_asserts_a_parent_only_under_a_types_own_label(child, body,
     assert graph.asserted_parent(body, child, ISSUE_TYPES) == asserted
 
 
-# --- the severity of an existing violation (the maintainer's to confirm) ---------------
-
-
-def test_an_existing_violation_is_hard_at_filing_and_a_warning_at_a_transition() -> None:
-    assert graph.existing_violation_severity("create") == graph.SEVERITY_HARD_REJECT
-    assert graph.existing_violation_severity("transition") == graph.SEVERITY_WARNING
-
-
 # --- an existing issue's parent: the one the seam resolves -------------------------------
 
 
@@ -326,8 +329,9 @@ def _resolution(
     )
 
 
-def _findings(resolution, reads, *, child: str | None = "task", phase: str = "create"):
-    return graph.parent_findings(resolution, child, ISSUE_TYPES, phase=phase, read=reads)
+def _findings(resolution, reads, *, child: str | None = "task"):
+    existing = graph.judge_existing(resolution, child, ISSUE_TYPES, read=reads)
+    return graph.parent_findings(existing, ISSUE_TYPES)
 
 
 def test_a_native_parent_of_a_forbidden_type_is_found_with_no_first_line() -> None:
@@ -429,10 +433,99 @@ def test_an_epic_whose_first_line_names_an_issue_is_reported() -> None:
     assert [f[:2] for f in findings] == [("hard-reject", "body.parent-ref.containment")]
 
 
-def test_an_existing_violation_is_a_warning_at_a_transition() -> None:
+def test_an_existing_violation_names_the_re_parent_that_mends_it() -> None:
     reads = _Reads({7: graph.ParentRead(7, "task")})
-    findings = _findings(_resolution("Feature: #7\n"), reads, phase="transition")
-    assert [f[:2] for f in findings] == [("warning", "body.parent-ref.containment")]
+    findings = _findings(_resolution("Feature: #7\n"), reads)
+    assert findings[0][2].endswith(
+        "Move #42 under a feature, an umbrella or an epic first: "
+        "`pkit pm set-field 42 --parent <number>`."
+    )
+
+
+def test_an_issue_already_under_a_forbidden_parent_is_judged_refused() -> None:
+    reads = _Reads({7: graph.ParentRead(7, "task")})
+    existing = graph.judge_existing(_resolution("Feature: #7\n"), "task", ISSUE_TYPES, read=reads)
+    assert existing is not None and existing.refused
+    assert graph.mend_hint(existing, ISSUE_TYPES) == (
+        "Move #42 under a feature, an umbrella or an epic first: "
+        "`pkit pm set-field 42 --parent <number>`"
+    )
+
+
+def test_the_tracker_read_judges_an_issue_already_filed(monkeypatch) -> None:
+    """`existing_parent` types the issue, resolves its parent through the seam (one
+    read of its record) and reads the parent's type once more."""
+    asked = _records(
+        monkeypatch,
+        {
+            42: _record("[Task] the child", body="## What\n", native=containment.NativeParent(7)),
+            7: _record("[Task] another task"),
+        },
+    )
+    existing = graph.existing_parent(
+        {},
+        42,
+        title="[Task] the child",
+        labels=[],
+        body="## What\n",
+        issue_types=ISSUE_TYPES,
+        classification=CLASSIFICATION,
+        substrate_map=None,
+    )
+    assert asked == [42, 7]
+    assert existing is not None and existing.refused
+    assert existing.said == "#42's native parent is #7"
+
+
+def test_the_tracker_read_reads_nothing_for_an_issue_whose_type_cannot_be_told(
+    monkeypatch,
+) -> None:
+    asked = _records(
+        monkeypatch,
+        {42: _record("no type", native=containment.NativeParent(7)), 7: _record("[Task] x")},
+    )
+    existing = graph.existing_parent(
+        {},
+        42,
+        title="no type",
+        labels=[],
+        body="",
+        issue_types=ISSUE_TYPES,
+        classification=CLASSIFICATION,
+        substrate_map=None,
+    )
+    assert existing is None
+    assert asked == []
+
+
+def test_the_tracker_read_takes_the_records_a_caller_has_read(monkeypatch) -> None:
+    """A caller that reads the same records again (`move-issue`'s cascade) hands
+    its reader in, and the seam reads nothing of its own."""
+    records = {
+        42: _record("[Task] the child", body="## What\n", native=containment.NativeParent(7)),
+        7: _record("[Task] another task"),
+    }
+    seam = _records(monkeypatch, records)
+    handed: list[int] = []
+
+    def read_record(number: int):
+        handed.append(number)
+        return records[number]
+
+    existing = graph.existing_parent(
+        {},
+        42,
+        title="[Task] the child",
+        labels=[],
+        body="## What\n",
+        issue_types=ISSUE_TYPES,
+        classification=CLASSIFICATION,
+        substrate_map=None,
+        read_record=read_record,
+    )
+    assert existing is not None and existing.refused
+    assert handed == [42, 7]
+    assert seam == []
 
 
 @pytest.mark.parametrize(
@@ -484,6 +577,10 @@ _PARITY = [
     (LABEL_MAP, "[Task] the child", ("[Bug] Login crashes", ()), _OUTSIDE),
     (LABEL_MAP, "[Feature] the child", ("[Feature] the parent", ()), _OUTSIDE),
     (LABEL_MAP, "[Task] the child", ("Login crashes", ("type:bug",)), _OUTSIDE),
+    (KIT_LABEL_MAP, "[Task] the child", ("[Task] the parent", ()), _REFUSED),
+    (KIT_LABEL_MAP, "[Task] the child", ("[Feature] the parent", ()), _ALLOWED),
+    (KIT_LABEL_MAP, "[Task] the child", ("Login crashes", ("type:bug",)), _REFUSED),
+    (KIT_LABEL_MAP, "[Task] the child", ("no type at all", ()), _OUTSIDE),
     (STORY_MAP, "[Story] the child", ("[Story] the parent", ()), _REFUSED),
     (STORY_MAP, "[Task] the child", ("[Story] the parent", ()), _ALLOWED),
     (STORY_MAP, "[Task] the child", ("[Task] the parent", ()), _REFUSED),
@@ -496,6 +593,8 @@ _PARITY = [
 def _map_id(substrate_map) -> str:
     if substrate_map is None:
         return "greenfield"
+    if substrate_map is KIT_LABEL_MAP:
+        return "type-by-kit-label"
     return "story-prefix" if substrate_map is STORY_MAP else "type-by-label"
 
 
@@ -523,7 +622,8 @@ def test_a_writer_and_the_validator_give_the_same_verdict(
     }[check.verdict]
 
     resolution = _resolution("Feature: #9\n", containment.NativeParent(9), child=child_type)
-    findings = graph.parent_findings(resolution, child_type, ISSUE_TYPES, phase="create", read=read)
+    existing = graph.judge_existing(resolution, child_type, ISSUE_TYPES, read=read)
+    findings = graph.parent_findings(existing, ISSUE_TYPES)
     validator = _REFUSED if [f for f in findings if f[1] == graph.LABEL_VIOLATION] else None
 
     assert writer == verdict

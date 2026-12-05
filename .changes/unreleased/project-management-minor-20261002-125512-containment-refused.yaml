@@ -17,13 +17,14 @@ body: >
   or change the issue's type.
 
   The parent is read through the containment seam, and every check tells the
-  issue's type and the parent's one way: in greenfield by the title's prefix
-  (the kind-driven Task prefixes, `[Bug]`, `[Docs]`, …, included) and, for a
-  title carrying none, by the `type:*` label; under a substrate map only by the
-  map's `type` title-prefix binding. An issue or a parent whose type cannot be
-  told is outside the graph, and the pair is accepted with one warning that
-  nothing was checked — so under a map that does not carry `type` in titles,
-  nothing is checked. Without `--parent`, `create-issue` holds the parent its
+  issue's type and the parent's one way, as the substrate map binds `type`.
+  Where the kit's own labels carry it — no map, or a map binding `type` with
+  `kit-label: true` — the title's prefix tells it (the kind-driven Task
+  prefixes, `[Bug]`, `[Docs]`, …, included) and, for a title carrying none, the
+  `type:*` label. Where the map binds `type` to a title prefix, only the map's
+  prefixes tell it, and a map binding `type` any other way tells none. An issue
+  or a parent whose type cannot be told is outside the graph, and the pair is
+  accepted with one warning that nothing was checked. Without `--parent`, `create-issue` holds the parent its
   body's first line asserts — under an issue type's own label (`EPIC:`,
   `Feature:`, `Umbrella:`, `Task:`), in an allowed form or not; a line under
   another word, such as an EPIC's `Supersedes: #120`, asserts no parent.
@@ -39,12 +40,20 @@ body: >
   are separate. `--milestone N` places an EPIC, and now writes its first line,
   `Milestone: [#N](../milestone/N)`, beside filing it into the milestone.
 
-  Issues already under such a parent are not rewritten. `validate-issue`
-  reports one as `body.parent-ref.containment` — a hard-reject at
-  `--phase create`, so its exit code is 1, and a warning at `--phase transition`,
-  which leaves the exit code as the other findings set it. It judges the parent
-  the containment seam resolves: the native parent wherever one was read (alone,
-  where the first line names another), else the parent the first line asserts.
-  A parent it cannot read, a number that is no issue, or a native parent in
-  another repository is reported as `body.parent-ref.containment-unchecked` at
-  warning. `edit-issue` does not check containment yet.
+  Issues already under such a parent are not rewritten, but they no longer
+  move until they are re-parented. `move-issue` refuses the move, exit 1,
+  before anything is written, `--dry-run` included, and names the fix:
+  `pkit pm set-field <N> --parent <M>`, under a parent of a type the issue may
+  sit under. `start-work`, `review-work`, `promote-issue` and `done-work`'s move
+  into Review, which move through it, are refused with it. The move to Done
+  that `done-work` makes after the merge (`--merged-pr`) is only warned of,
+  since the merge has already been made. `validate-issue` reports such an
+  issue as `body.parent-ref.containment`, a hard-reject at either phase, so its
+  exit code is 1, with the same fix. Both judge the parent the containment seam
+  resolves: the native parent wherever one was read (alone, where the first
+  line names another), else the parent the first line asserts. A parent that
+  cannot be read, a number that is no issue, or a native parent in another
+  repository holds no move back, and `validate-issue` reports it as
+  `body.parent-ref.containment-unchecked` at warning. A watch issue given a
+  parent is refused as a watch issue before its parent is read. `edit-issue`
+  does not check containment yet.
