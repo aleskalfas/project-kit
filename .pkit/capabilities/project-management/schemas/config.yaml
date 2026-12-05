@@ -73,7 +73,7 @@ has_projects_v2_board: false
 # pre_close_triage_lead_days: 3       # per DEC-016
 # waits_checks: true                  # per DEC-085 point 11 — read as the default branch holds it
 # clash_checks: false                 # per DEC-090 point 11 — turns off the checks of clashes between changes; read as the default branch holds it
-# idle_change_days: 7                # per DEC-092 point 1 — days of no work after which a change that holds another goes back to draft; 0 turns it off; read as the default branch holds it
+# idle_change_days: 7                # per DEC-092 point 1 and DEC-094 point 3 — days of no work after which a change that holds another goes back to draft, and an author's own pull request holds back their new work; 0 turns both off; read as the default branch holds it
 # example_paths: [/tests/]           # per DEC-085 point 9 — lines there cite no record; read as the default branch holds it
 #
 # gh:                                 # per DEC-023 — both fields optional
