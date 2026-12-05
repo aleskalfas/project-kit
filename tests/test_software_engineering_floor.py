@@ -44,7 +44,7 @@ from project_kit import slot_commands as sc
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.document_contracts import ANY, Contract, Form, check
 from tests.in_process import load, route_pkit, run_main
-from tests.software_engineering_floor_support import run_check
+from tests.software_engineering_floor_support import python_environment, run_check
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SE = REPO_ROOT / ".pkit" / "capabilities" / "software-engineering"
@@ -133,7 +133,7 @@ def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     bundle = _python_bundle()
     assert bundle["command"] == "check"
     assert bundle["bound"] == 300
-    ruff, counter = bundle["tools"]
+    ruff, counter, _finder = bundle["tools"]
     assert (ruff["name"], ruff["reads"], ruff["format-rule"]) == ("ruff", "file", "format")
     assert ruff["line"]["settings"] == RUFF_SETTINGS
     assert (REPO_ROOT / RUFF_SETTINGS).is_file()
@@ -339,15 +339,7 @@ def test_a_base_that_cannot_be_read_fails_the_check(make_adopter_repo: MakeAdopt
 
 @pytest.fixture
 def ruff_environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """An environment whose `bin/ruff` is the ruff beside this interpreter, and whose
-    `bin/python`, which runs the counter, is this interpreter."""
-    ruff = Path(sys.executable).parent / "ruff"
-    assert ruff.is_file(), "ruff is a development package of project-kit"
-    environment = tmp_path_factory.mktemp("environment")
-    (environment / "bin").mkdir()
-    (environment / "bin" / "ruff").symlink_to(ruff)
-    (environment / "bin" / "python").symlink_to(sys.executable)
-    return environment
+    return python_environment(tmp_path_factory.mktemp("environment"))
 
 
 @pytest.fixture
@@ -410,10 +402,11 @@ def test_a_missing_tool_fails_and_says_how_to_install_it(
     python_project.write({"src/ok.py": "x = 1\n"})
     code, document, _ = run_check(python_project, environment=empty)
     assert code == 1
-    ruff, counter = document["findings"]
-    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter)] == [
+    ruff, counter, finder = document["findings"]
+    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter, finder)] == [
         ("ruff", "missing-tool", "new"),
         ("counter", "missing-tool", "new"),
+        ("finder", "missing-tool", "new"),
     ]
     assert "uv add --dev ruff" in ruff["message"]
     assert "project's own interpreter" in counter["message"]
