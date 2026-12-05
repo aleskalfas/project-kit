@@ -108,7 +108,11 @@ def _held_by_another(folder: Path) -> bool:
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> lb.World:
     root = lb.project(tmp_path)
     (root / ".pkit/manifest.yaml").write_text(INSTALLED, encoding="utf-8")
-    shutil.copytree(CAPABILITIES / "evidence/schemas", root / ".pkit/capabilities/evidence/schemas")
+    shutil.copytree(
+        CAPABILITIES / "evidence/schemas",
+        root / ".pkit/capabilities/evidence/schemas",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     pkit = route_pkit(monkeypatch, lb.backbone, EvidencePkit())
     monkeypatch.chdir(root)
     return lb.World(root, lb.InProcessEngine(root, DAY), pkit)

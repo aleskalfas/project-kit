@@ -1550,7 +1550,11 @@ def test_a_part_that_more_than_one_id_ends_with_is_refused_naming_each(world: lb
         "pays-monthly",
     )
     assert run.code == 0, run.err
-    shutil.copytree(world.root / lb.IDEA / "cycles", world.root / "lean-business/other/cycles")
+    shutil.copytree(
+        world.root / lb.IDEA / "cycles",
+        world.root / "lean-business/other/cycles",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     kept = lb.snapshot(world.root)
     two = "`meal-plan--direct--pays-monthly`, `meal-plan--two-sided--pays-monthly`"
     run = world.run("new_experiment", DRAFT, "--kind", "generative", "--assumption", "pays-monthly")

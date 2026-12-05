@@ -24,7 +24,7 @@ LANDING = f"{IDEA}/experiments/landing-page.yaml"
 
 def idea_model(tmp_path: Path) -> Any:
     root = tmp_path / "repo"
-    shutil.copytree(FIXTURE, root)
+    shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns("__pycache__"))
     contents = layout.read(root, "lean-business")
     return model.IdeaModel(contents.ideas["meal-plan"], model.Pools.of(contents))
 

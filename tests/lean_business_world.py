@@ -137,10 +137,12 @@ experiment_positions = LIB["experiment_positions"]
 def project(tmp_path: Path) -> Path:
     """A copy of the fixture where the capability is installed, its schemas beside it."""
     root = tmp_path / "repo"
-    shutil.copytree(FIXTURE, root)
+    shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns("__pycache__"))
     installed = root / ".pkit/capabilities/lean-business"
     installed.mkdir(parents=True)
-    shutil.copytree(CAPABILITY / "schemas", installed / "schemas")
+    shutil.copytree(
+        CAPABILITY / "schemas", installed / "schemas", ignore=shutil.ignore_patterns("__pycache__")
+    )
     (root / ".pkit/decisions").mkdir()
     return root
 

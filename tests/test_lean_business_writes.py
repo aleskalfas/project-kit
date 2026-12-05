@@ -801,7 +801,11 @@ def test_judge_moves_the_variant_through_the_engine_itself(
     for script in (repo.root / ".pkit/capabilities/lean-business/scripts").glob("*.py"):
         body = script.read_text(encoding="utf-8").split("\n", 1)[1]
         script.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
-    shutil.copytree(lb.FIXTURE / "lean-business", repo.root / "lean-business")
+    shutil.copytree(
+        lb.FIXTURE / "lean-business",
+        repo.root / "lean-business",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     repo.git("config", "user.name", lb.PERSON)
     route_pkit(monkeypatch, lb.backbone)
     judged = run_main(

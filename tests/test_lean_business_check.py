@@ -50,7 +50,7 @@ Change = Callable[[Any], None]
 
 def project(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
-    shutil.copytree(FIXTURE, root)
+    shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns("__pycache__"))
     return root
 
 
@@ -330,7 +330,9 @@ def test_a_file_that_does_not_parse_is_an_error(tmp_path: Path) -> None:
 
 def test_a_folder_or_a_file_named_by_no_id(tmp_path: Path) -> None:
     root = project(tmp_path)
-    shutil.copytree(root / IDEA, root / "lean-business/Meal_Plan")
+    shutil.copytree(
+        root / IDEA, root / "lean-business/Meal_Plan", ignore=shutil.ignore_patterns("__pycache__")
+    )
     (root / LANDING).rename(root / IDEA / "experiments/Landing.yaml")
     assert found(root) == [
         ("error", "layout", "lean-business/Meal_Plan"),
@@ -1450,7 +1452,11 @@ def test_it_is_the_check_member_of_pkit_validate(
     script = repo.root / ".pkit/capabilities/lean-business/scripts/check.py"
     body = script.read_text(encoding="utf-8").split("\n", 1)[1]
     script.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
-    shutil.copytree(FIXTURE / "lean-business", repo.root / "lean-business")
+    shutil.copytree(
+        FIXTURE / "lean-business",
+        repo.root / "lean-business",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     only = ["--color", "never", "validate", "--only", "lean-business:check"]
     result = CliRunner().invoke(main, only)
     assert result.exit_code == 0, result.output

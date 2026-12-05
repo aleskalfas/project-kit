@@ -22,7 +22,7 @@ IDEA = f"{LOCATION}/meal-plan"
 
 def project(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
-    shutil.copytree(FIXTURE, root)
+    shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns("__pycache__"))
     return root
 
 
@@ -75,7 +75,9 @@ def test_no_place_for_an_id_of_another_form_or_a_kind_it_does_not_hold(
 
 def test_one_ideas_folder_is_read_alone(tmp_path: Path) -> None:
     root = project(tmp_path)
-    shutil.copytree(root / IDEA, root / LOCATION / "other")
+    shutil.copytree(
+        root / IDEA, root / LOCATION / "other", ignore=shutil.ignore_patterns("__pycache__")
+    )
     whole = layout.read(root, LOCATION)
     assert sorted(whole.ideas) == ["meal-plan", "other"]
     alone = layout.read(root, LOCATION, idea="meal-plan")

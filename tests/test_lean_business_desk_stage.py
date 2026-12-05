@@ -45,7 +45,7 @@ def project(tmp_path: Path) -> Path:
     """A copy of the fixture where the capability is installed, so a predicate run from it
     takes it as the project's root."""
     root = tmp_path / "repo"
-    shutil.copytree(FIXTURE, root)
+    shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns("__pycache__"))
     (root / ".pkit/capabilities/lean-business").mkdir(parents=True)
     return root
 
