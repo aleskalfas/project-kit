@@ -763,7 +763,7 @@ def test_where_summaries_are_kept_the_pool_reads_them_and_no_log_of_what_it_pass
         seat_issues={"worker-1": 51},
     )
     topology_with(claims, monkeypatch, reading, key="k2")
-    monkeypatch.setattr(nt, "_among", lambda pairs: [True for _ in pairs])
+    monkeypatch.setattr(nt.accounts, "among_assignees", lambda pairs: [True for _ in pairs])
     rc, starts = run(pool)
     assert (rc, starts) == (0, [(11, False)])
     assert "  skipped #10: " in capsys.readouterr().out

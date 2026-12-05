@@ -687,10 +687,14 @@ HELD = "held"
 
 @dataclass(frozen=True)
 class Offer:
-    """What the pool makes of one ready Task from its summary, and why."""
+    """What the pool makes of one issue from its summary, and why. ``holds``
+    is False where the summary cannot hold, and ``seat`` is the seat a summary
+    that holds names, or None where it names none."""
 
     verdict: str
     why: str = ""
+    holds: bool = True
+    seat: str | None = None
 
 
 #: The question the pool asks of accounts, in one call: for each pair of a
@@ -699,9 +703,15 @@ class Offer:
 Among = Callable[[Sequence[tuple[str, tuple[str, ...]]]], Sequence[bool]]
 
 
+def _not_among(seat: str) -> str:
+    """Why a summary that names ``seat`` cannot hold, where the seat's region
+    shows it held under an account not among the issue's assignees."""
+    return f"its summary names the seat {seat}, held under an account not among its assignees"
+
+
 def summary_offers(
     rows: Iterable[Any],
-    ready: Sequence[Candidate],
+    numbers: Iterable[int],
     *,
     place: str,
     seats: Iterable[str],
@@ -709,9 +719,11 @@ def summary_offers(
     regions: Mapping[str, state_issues.RegionHolder],
     among: Among,
 ) -> dict[int, Offer]:
-    """What the pool makes of each ready Task, from its summary and the region
-    of the seat it names, as the listing gave both, with no read of its log
-    (DEC-086 point 7, ADR-108 point 9).
+    """What the pool makes of each Task ``numbers`` names among ``rows``, from
+    its summary and the region of the seat it names, as the listing gave both,
+    with no read of its log (DEC-086 point 7, ADR-108 point 9). The signed
+    listing reads each issue's summary through it too, so the two never judge
+    a summary apart.
 
     The pool offers a Task whose summary names no owner, and one whose summary
     cannot hold: it reads doubled or unreadable, or names a seat whose region
@@ -729,8 +741,8 @@ def summary_offers(
     names = tuple(seats)
     out: dict[int, Offer] = {}
     asked: list[tuple[int, str, str, tuple[str, ...]]] = []
-    for candidate in ready:
-        row = by_number.get(candidate.number, {})
+    for number in numbers:
+        row = by_number.get(number, {})
         summary = ownership.read_summary(
             labels=row.get("labels") or (),
             body=str(row.get("body") or ""),
@@ -738,44 +750,42 @@ def summary_offers(
             seats=names,
         )
         if summary.reading == ownership.NO_OWNER:
-            out[candidate.number] = Offer(OFFERED, "its summary names no owner")
+            out[number] = Offer(OFFERED, "its summary names no owner")
             continue
         if not summary.holds():
-            out[candidate.number] = Offer(OFFERED, f"its summary reads {summary.reading}")
+            out[number] = Offer(OFFERED, f"its summary reads {summary.reading}", holds=False)
             continue
         seat = summary.seat
         assert seat is not None
         if seat == own_seat:
-            out[candidate.number] = Offer(OWN, "its summary names this clone's seat")
+            out[number] = Offer(OWN, "its summary names this clone's seat", seat=seat)
             continue
         region = regions.get(seat)
         if region is None or region.state == state_issues.REGION_UNKNOWN:
-            out[candidate.number] = Offer(
+            out[number] = Offer(
                 OFFERED,
                 f"its summary names the seat {seat}, whose state issue does not say who holds it",
+                holds=False,
             )
         elif region.state == state_issues.REGION_FREE:
-            out[candidate.number] = Offer(
-                OFFERED, f"its summary names the seat {seat}, whose state issue shows it free"
+            out[number] = Offer(
+                OFFERED,
+                f"its summary names the seat {seat}, whose state issue shows it free",
+                holds=False,
             )
         else:
             assignees = tuple(_assignees(row))
             if not assignees or region.account is None:
-                out[candidate.number] = Offer(
-                    OFFERED,
-                    f"its summary names the seat {seat}, held under an account not among its "
-                    "assignees",
-                )
+                out[number] = Offer(OFFERED, _not_among(seat), holds=False)
             else:
-                asked.append((candidate.number, seat, region.account, assignees))
+                asked.append((number, seat, region.account, assignees))
     answers = list(among([(account, assignees) for _n, _s, account, assignees in asked]))
     answers += [False] * (len(asked) - len(answers))
     for (number, seat, _account, _among), found in zip(asked, answers[: len(asked)], strict=True):
         if found:
-            out[number] = Offer(HELD, f"its summary names the seat {seat}, which holds it")
-        else:
             out[number] = Offer(
-                OFFERED,
-                f"its summary names the seat {seat}, held under an account not among its assignees",
+                HELD, f"its summary names the seat {seat}, which holds it", seat=seat
             )
+        else:
+            out[number] = Offer(OFFERED, _not_among(seat), holds=False)
     return out

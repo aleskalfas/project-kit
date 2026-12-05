@@ -401,14 +401,14 @@ def main() -> int:
         assert clone is not None and clone.summary is not None
         offers = task_pool.summary_offers(
             listing.rows or (),
-            ready,
+            [candidate.number for candidate in ready],
             place=clone.summary,
             seats=tuple(clone.holders or ()),
             own_seat=clone.seat.name if clone.seat is not None else None,
             regions=state_issues.region_holders(
                 listing.state_rows, topology.SEAT_KIND, taker.seat_issues or {}
             ),
-            among=_among,
+            among=accounts.among_assignees,
         )
         for candidate in ready:
             offer = offers[candidate.number]
@@ -575,25 +575,6 @@ def _pool_line(count: int, taker: task_pool.Taker) -> str:
         else "its own first, then the highest in priority"
     )
     return f"{count} {noun} ready for {who}, {within}, {order}."
-
-
-def _among(pairs: Sequence[tuple[str, tuple[str, ...]]]) -> list[bool]:
-    """For each pair of a seat's holder, by the account its region names, and a
-    Task's assignees, whether the holder is among them, as the backbone's one
-    function that compares accounts answers, in one call (ADR-094 point 3).
-    *Cannot tell* reads as not among them (ADR-108 point 9)."""
-    asked = list(pairs)
-    if not asked:
-        return []
-    compared = accounts.ask(
-        folds=[
-            (accounts.entry(account), [accounts.users_field(a) for a in assignees])
-            for account, assignees in asked
-        ]
-    )
-    if compared.cause is not None or len(compared.folds) != len(asked):
-        return [False] * len(asked)
-    return [fold.answer == accounts.ONE for fold in compared.folds]
 
 
 def _not_offered(number: int, why: str) -> int:
