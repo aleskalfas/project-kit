@@ -29,8 +29,12 @@ A running step whose change is held behind a change ahead of it in line, which i
 clashes with, is marked held, and by which change, from the test the commands that
 start the reviewers or merge make, made as the view renders
 ([project-management:DEC-090-clashes-caught-before-review] point 6, ``_lib/clashes``).
-It fetches the base and each change's head it lacks for that, and reads nothing of
-it where `clash_checks: false` turns the checks off.
+A running step whose change is idle and holds another is marked idle, since the next
+test of the change it holds returns it to draft, and a change held only by idle
+changes is not marked held ([project-management:DEC-092-idle-changes-leave-line]
+point 2); the view returns nothing to draft. It fetches the base and each change's
+head it lacks for that, and reads nothing of it where `clash_checks: false` turns the
+checks off.
 
 After the steps, and before the legend, it lists the project's deferred builds
 (``_lib/build_listing``, [project-management:DEC-087-deferred-builds-claimed] point
@@ -232,6 +236,7 @@ def main() -> int:
             prs=prs,
             records=_records_for(root),
             held=_held_steps(held, prs),
+            idle=_idle_steps(held, prs),
         ),
     )
     builds = _deferred_builds(rows, root, reader)
@@ -254,7 +259,7 @@ def _held(
     open."""
     if not prs or clashes.read_key(capability_root).state == waits_key.OFF:
         return clashes.Holds()
-    return clashes.holds(config)
+    return clashes.holds(config, capability_root)
 
 
 def _held_steps(held: clashes.Holds, prs: Sequence[Mapping[str, Any]] | str) -> dict[int, str]:
@@ -271,6 +276,27 @@ def _held_steps(held: clashes.Holds, prs: Sequence[Mapping[str, Any]] | str) -> 
         words = (
             f"its change waits behind {named}, ahead of it in line, which it clashes "
             f"with in {files}"
+        )
+        for ref in pr.get("closingIssuesReferences") or ():
+            if isinstance(ref, dict) and isinstance(ref.get("number"), int):
+                steps[ref["number"]] = words
+    return steps
+
+
+def _idle_steps(held: clashes.Holds, prs: Sequence[Mapping[str, Any]] | str) -> dict[int, str]:
+    """For each issue an idle pull request that holds another closes, what the next
+    test of the change it holds does with it, in words (DEC-092 point 2)."""
+    steps: dict[int, str] = {}
+    for pr in prs if not isinstance(prs, str) else ():
+        number = pr.get("number")
+        idle = held.idle.get(number) if isinstance(number, int) else None
+        if idle is None:
+            continue
+        holding = ", ".join(f"PR #{n}" for n in idle.holds)
+        words = (
+            f"its change has had no commit, review or mark as ready for review since "
+            f"{idle.since} and holds {holding}, so the next test before the review or merge "
+            "of a change it holds returns it to draft"
         )
         for ref in pr.get("closingIssuesReferences") or ():
             if isinstance(ref, dict) and isinstance(ref.get("number"), int):

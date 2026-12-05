@@ -406,6 +406,23 @@ TERM-hint-of-a-wait:
           - COR-009#5
           - COR-050#3
           - COR-050#6
+TERM-idle-change:
+  name: idle change
+  noun-forms: [idle changes]
+  status: active
+  definition: "pull request ready for review, untouched for the days the project sets, waiting on no person and clashing ahead only with its own kind"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
+        record:
+          - project-management:DEC-092#1
+          - project-management:DEC-090#1
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-instance:
   name: instance
   noun-forms: [instances]
@@ -1262,6 +1279,17 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation
 - **Wait:** the recorded relation itself. A hint of a wait is never counted as one, and holds no [Task](#term-task--task) back (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and 7).
 - **A record the Task's own change carries:** a record whose file the Task's own branch changes. It is no hint of a wait, while a superseded record is a hint of a wait (DEC-085 point 7).
 - **A decision id no record holds:** an id the body cites that no [decision record](../core/glossary.md#term-decision-record--decision-record) holds at all, which the check of the ids a body cites reports ([DEC-010](../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)). A hint of a wait cites a record that exists, though not as accepted on the branch the Task's [change](../core/glossary.md#term-change--change) merges into.
+
+## TERM-idle-change — idle change
+
+**Example:** #1698 was marked ready for review on 2026-11-02, when its [reviewer](../core/glossary.md#term-reviewer--reviewer) asked for changes, and has had no commit, review or [verdict](#term-verdict--verdict) since. No review of it is asked of a person, and no [pull request](../core/glossary.md#term-pull-request--pull-request) ahead of it clashes with it. So on 2026-11-10, with the default of seven days, #1698 is an idle change. `land-work 1712`, for a pull request behind it that clashes with it, turns #1698 back into a draft (DEC-092 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-092-idle-changes-leave-line.md#1-an-idle-change) and [2](../../../.pkit/capabilities/project-management/decisions/DEC-092-idle-changes-leave-line.md#2-a-change-held-by-an-idle-change-sends-it-back-to-draft)).
+
+**Distinctions:**
+
+- **A held pull request:** one that a pull request ahead of it clashes with, where that one is no idle change itself. It waits because the line tells it to, and is no idle change however long it waits ([DEC-090 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#1-each-open-change-has-a-place-in-line) and DEC-092 point 1).
+- **A pull request that waits on a person:** one whose review is asked of a person, or whose verdict at its [head](../core/glossary.md#term-head--head) carries a [finding](../core/glossary.md#term-finding--finding) for a person. So is one whose verdicts the [merge gate](#term-merge-gate--merge-gate) requires all approve its head, which waits on the person who authorises the merge. None is an idle change, however long since its last commit (DEC-092 point 1).
+- **A comment:** a commit, a review, a verdict or a mark as ready touches a pull request. Any other comment, such as an author's "still on it" or a bot's notice, does not. So a comment neither keeps a pull request from becoming an idle change nor hides one (DEC-092 point 1).
+- **A draft:** a draft pull request is outside the line, so it is never an idle change. An idle change turned back into a draft keeps its commits, reviews and verdicts. Marked ready again, it takes a new place at the end of the line ([DEC-092 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-092-idle-changes-leave-line.md#3-how-it-returns-and-what-it-keeps)).
 
 ## TERM-instance — instance
 

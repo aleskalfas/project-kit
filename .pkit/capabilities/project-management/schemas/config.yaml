@@ -74,6 +74,7 @@ has_projects_v2_board: false
 # waits_checks: true                  # per DEC-085 point 11 — read as the default branch holds it
 # clash_checks: false                 # per DEC-090 point 11 — turns off the checks of clashes between changes; read as the default branch holds it
 # pull_request_checks: false         # per DEC-093 point 2 — declares that pull requests run no checks; read as the default branch holds it
+# idle_change_days: 7                # per DEC-092 point 1 — days of no work after which a change that holds another goes back to draft; 0 turns it off; read as the default branch holds it
 # example_paths: [/tests/]           # per DEC-085 point 9 — lines there cite no record; read as the default branch holds it
 #
 # gh:                                 # per DEC-023 — both fields optional

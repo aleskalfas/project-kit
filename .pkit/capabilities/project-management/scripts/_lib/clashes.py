@@ -28,6 +28,11 @@ commit objects on no branch, never signed. A test git cannot make is no clash: i
 test: the key :data:`KEY` (point 11), the line, the heads fetched, the third clash
 (point 8), a person's bypass (points 7 and 8), and the lines to print. Nothing records
 a hold: each run reads the line and the heads again (point 6).
+
+A change ahead that clashes and is idle goes back to draft, and the test is made
+again without it ([project-management:DEC-092-idle-changes-leave-line] point 2,
+``_lib/idle_changes``): only in those two tests, never in the view of the work, which
+marks it instead.
 """
 
 from __future__ import annotations
@@ -41,7 +46,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from _lib import comment, default_branch, pr_head, waits_key
+from _lib import comment, default_branch, idle_changes, pr_head, waits_key
 from _lib.audit import audit_key, render_audit_comment
 from _lib.gh import gh_run
 
@@ -121,13 +126,15 @@ def _git(*argv: str, env: Mapping[str, str] | None = None) -> subprocess.Complet
 
 @dataclass(frozen=True)
 class Change:
-    """One change in line: its pull request's number, head and title, and its
-    place, the moment it was last marked ready for review."""
+    """One change in line: its pull request's number, head and title, its place,
+    the moment it was last marked ready for review, and what the host's read says
+    of whether it is idle, None where it says nothing."""
 
     number: int
     head: str
     place: datetime
     title: str = ""
+    signs: idle_changes.Signs | None = None
 
 
 @dataclass(frozen=True)
@@ -149,6 +156,11 @@ class Line:
         if number not in numbers:
             return ()
         return self.changes[: numbers.index(number)]
+
+    def without(self, number: int) -> Line:
+        """The line once change ``number`` leaves it, as a change turned back into a
+        draft does (point 1)."""
+        return replace(self, changes=tuple(c for c in self.changes if c.number != number))
 
     def moved(self, number: int, before: int) -> Line:
         """The line with change ``number`` just before change ``before``, where it
@@ -186,7 +198,8 @@ def line_of(nodes: Sequence[Mapping[str, Any]], base: str) -> Line:
         head = str(node.get("headRefOid") or "")
         if place is None or not head:
             continue
-        changes.append(Change(number, head, place, str(node.get("title") or "")))
+        title = str(node.get("title") or "")
+        changes.append(Change(number, head, place, title, idle_changes.signs_of(node, place)))
         for said in _bypasses(node):
             posted, body = said
             for line in body.splitlines():
@@ -249,13 +262,15 @@ query($owner: String!, $repo: String!, $base: String, $after: String) {
           nodes { ... on ReadyForReviewEvent { createdAt } }
         }
         comments(last: COMMENTS) {
-          nodes { body createdAt authorAssociation viewerDidAuthor }
+          nodes { body createdAt authorAssociation viewerDidAuthor author { login } }
         }
+        IDLE
       }
     }
   }
 }
 """.replace("PAGE", str(_PAGE)).replace("COMMENTS", str(_COMMENTS))
+_QUERY = _QUERY.replace("IDLE", idle_changes.QUERY_FIELDS.strip())
 
 
 def unreadable(nodes: Sequence[Mapping[str, Any]]) -> str | None:
@@ -510,7 +525,8 @@ def _brought(first: str, second: str, files: Sequence[str], git: Git) -> tuple[s
 @dataclass(frozen=True)
 class Outcome:
     """How one check ended (:data:`OFF` to :data:`ASK`), with what it found, the
-    lines to print, and whether a person's bypass was posted."""
+    lines to print, whether a person's bypass was posted, and each idle change ahead
+    it returned to draft (DEC-092 point 2)."""
 
     kind: str
     lines: tuple[str, ...] = ()
@@ -518,6 +534,7 @@ class Outcome:
     untested: Untested | None = None
     resolved: tuple[Resolved, ...] = ()
     bypassed: str = ""
+    returned: tuple[int, ...] = ()
 
     @property
     def stops(self) -> bool:
@@ -582,13 +599,15 @@ def now() -> datetime:
 class Asked:
     """What a command asks of a check: the pull request, as the host gives it, with
     its ``number``, ``headRefOid``, ``baseRefName`` and ``isDraft``; where the check
-    runs, :data:`REVIEW` or :data:`MERGE`; the command to run again; and a person's
-    bypass reason, where given."""
+    runs, :data:`REVIEW` or :data:`MERGE`; the command to run again; a person's
+    bypass reason, where given; and whether the run is a dry run, which returns no
+    idle change to draft and says which it would."""
 
     pr: Mapping[str, Any]
     phase: str
     again: str
     bypass: str | None = None
+    dry_run: bool = False
 
 
 def check(asked: Asked, capability_root: Path, config: dict[str, Any]) -> Outcome:
@@ -624,7 +643,119 @@ def check(asked: Asked, capability_root: Path, config: dict[str, Any]) -> Outcom
     tip, problem = base_tip(base)
     if problem:
         return _untested(asked, Untested(problem))
-    return _tested(asked, line, me, head, tip, base, config, capability_root)
+    leaving = _Leaving(asked, me, lambda: _judge(line, tip, base, config, capability_root), config)
+    outcome = _tested(asked, line, me, head, tip, base, config, capability_root, leaving)
+    return replace(
+        outcome, lines=(*leaving.lines, *outcome.lines), returned=tuple(leaving.returned)
+    )
+
+
+def read_days(capability_root: Path) -> idle_changes.Days:
+    """The days of no work after which a change in line is idle, as the default
+    branch holds them (DEC-092 point 1)."""
+    return idle_changes.read_days(capability_root)
+
+
+def _judge(
+    line: Line, tip: str, base: str, config: dict[str, Any], capability_root: Path
+) -> idle_changes.Judge | None:
+    """Which changes of ``line`` are idle (DEC-092 point 1), each change tested
+    against the live changes ahead of it as the commands test; None where idle
+    changes do not return, the key at ``0`` or unread."""
+    days = read_days(capability_root)
+    if days.days is None:
+        print(f"  [warn] clash: {days.said}; no idle change goes back to draft")
+    if not days.on:
+        return None
+
+    def held_by(number: int, live: Sequence[int]) -> bool | None:
+        change = line.find(number)
+        ahead = [found for n in live if (found := line.find(n)) is not None]
+        if change is None:
+            return None
+        if any(fetch_head(c, base) is not None for c in (change, *ahead)):
+            return None
+        found = run_test(change.head, tip, ahead)
+        if isinstance(found, Untested):
+            return None
+        return found is not None and found.ahead is not None
+
+    return idle_changes.Judge(
+        order=[change.number for change in line.changes],
+        signs={c.number: c.signs for c in line.changes if c.signs is not None},
+        days=days.days or 0,
+        now=now(),
+        held_by=held_by,
+        approved=idle_changes.approved_by_gate(config, capability_root),
+    )
+
+
+@dataclass
+class _Leaving:
+    """The idle changes ahead that one check returns to draft, and what it says of
+    each (DEC-092 points 2 and 3)."""
+
+    asked: Asked
+    me: Change
+    make_judge: Callable[[], idle_changes.Judge | None]
+    config: dict[str, Any]
+    lines: list[str] = field(default_factory=list)
+    returned: list[int] = field(default_factory=list)
+    kept: set[int] = field(default_factory=set)
+    _judge: idle_changes.Judge | None = None
+    _made: bool = False
+
+    @property
+    def judge(self) -> idle_changes.Judge | None:
+        """The judge of the line, made the first time a change ahead clashes, so a
+        check that finds none reads nothing more."""
+        if not self._made:
+            self._judge, self._made = self.make_judge(), True
+        return self._judge
+
+    def leaves(self, found: Clash) -> bool:
+        """Whether the change ahead ``found`` names is idle and has left the line:
+        returned to draft, or, in a dry run, would be. A return that fails is said,
+        and the change stays in line, holding as before."""
+        ahead = found.ahead
+        if ahead is None or ahead.signs is None or ahead.number in self.kept:
+            return False
+        judge = self.judge
+        if judge is None or not judge.idle(ahead.number):
+            return False
+        notice = idle_changes.Notice(
+            ahead.number, ahead.head, ahead.signs, self.me.number, found.files
+        )
+        idle = (
+            f"PR #{ahead.number} is idle, with no commit, review or mark as ready for review "
+            f"since {notice.since}"
+        )
+        if self.asked.dry_run:
+            self.lines.append(
+                f"clash: {idle}, and holds PR #{self.me.number} in {_files(found.files)}; "
+                "a run that is not a dry run returns it to draft"
+            )
+            return True
+        done = return_to_draft(notice, self.config)
+        if not done.drafted:
+            self.kept.add(ahead.number)
+            self.lines.append(
+                f"clash: {idle}, but could not go back to draft ({done.why}), so it stays in line"
+            )
+            return False
+        told = "its author is told on it" if done.commented else done.why
+        self.lines.append(
+            f"clash: PR #{ahead.number} went back to draft — idle, with no commit, review or "
+            f"mark as ready for review since {notice.since}, it held PR #{self.me.number} in "
+            f"{_files(found.files)}; {told}"
+        )
+        self.returned.append(ahead.number)
+        return True
+
+
+def return_to_draft(notice: idle_changes.Notice, config: dict[str, Any]) -> idle_changes.Returned:
+    """Return an idle change to draft, and post its comment once (DEC-092 point 3)."""
+    return idle_changes.return_to_draft(notice, config)
 
 
 def _tested(
@@ -636,6 +767,7 @@ def _tested(
     base: str,
     config: dict[str, Any],
     capability_root: Path,
+    leaving: _Leaving,
 ) -> Outcome:
     bypassed = ""
     missing = fetch_head(replace(me, head=head), base)
@@ -650,6 +782,9 @@ def _tested(
         found = run_test(head, tip, ahead)
         if isinstance(found, Untested):
             return _untested(asked, found, bypassed)
+        if found is not None and found.ahead is not None and leaving.leaves(found):
+            line = line.without(found.ahead.number)
+            continue
         if found is None:
             said = f"clash: none with {base} at {tip[:SHORT]} or the {_count(len(ahead))} ahead"
             unused = () if bypassed or not asked.bypass else (_UNUSED,)
@@ -698,22 +833,37 @@ def _count(changes: int) -> str:
 
 
 @dataclass(frozen=True)
+class Idle:
+    """An idle change that holds another, which the next test of that change returns
+    to draft (DEC-092 point 2): the date of its last activity, and each change it
+    holds, by number."""
+
+    since: str
+    holds: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class Holds:
     """What the view of the work reads of the line (point 6): each held change, by
-    its pull request's number, with the clash that holds it, and each read or test
-    that could not be made, a line each."""
+    its pull request's number, with the clash that holds it; each idle change that
+    holds one, by its number; and each read or test that could not be made, a line
+    each. A change held only by idle changes is not held."""
 
     held: Mapping[int, Clash] = field(default_factory=dict)
     reasons: tuple[str, ...] = ()
+    idle: Mapping[int, Idle] = field(default_factory=dict)
 
 
-def holds(config: dict[str, Any]) -> Holds:
+def holds(config: dict[str, Any], capability_root: Path | None = None) -> Holds:
     """The test made, as the commands make it, of every change in line that has a
-    change ahead of it: which are held, and by which change."""
+    change ahead of it: which are held, and by which change. With
+    ``capability_root``, a change ahead that is idle is marked and left out, as the
+    commands would return it to draft; nothing is returned."""
     lines = read_lines(config)
     if isinstance(lines, str):
         return Holds(reasons=(f"the open pull requests could not be read for clashes ({lines})",))
     held: dict[int, Clash] = {}
+    idle: dict[int, Idle] = {}
     reasons: list[str] = []
     for base, line in lines.items():
         behind = [change for change in line.changes if line.ahead_of(change.number)]
@@ -723,17 +873,36 @@ def holds(config: dict[str, Any]) -> Holds:
         if problem:
             reasons.append(f"the changes into {base} could not be tested for clashes ({problem})")
             continue
+        judge = (
+            None if capability_root is None else _judge(line, tip, base, config, capability_root)
+        )
         for change in behind:
             ahead = line.ahead_of(change.number)
             missing = next(
                 (why for c in (change, *ahead) if (why := fetch_head(c, base)) is not None), None
             )
             found = Untested(missing) if missing is not None else run_test(change.head, tip, ahead)
+            while _idle_ahead(found, judge):
+                assert isinstance(found, Clash) and found.ahead is not None
+                holder = found.ahead
+                assert holder.signs is not None
+                was = idle.get(holder.number)
+                since = holder.signs.last_activity.astimezone(timezone.utc).date().isoformat()
+                idle[holder.number] = Idle(since, (*(was.holds if was else ()), change.number))
+                ahead = tuple(c for c in ahead if c.number != holder.number)
+                found = run_test(change.head, tip, ahead)
             if isinstance(found, Untested):
                 reasons.append(f"PR #{change.number} could not be tested for clashes ({found.why})")
             elif found is not None and found.ahead is not None:
                 held[change.number] = found
-    return Holds(held, tuple(reasons))
+    return Holds(held, tuple(reasons), idle)
+
+
+def _idle_ahead(found: Clash | Untested | None, judge: idle_changes.Judge | None) -> bool:
+    """Whether ``found`` is a clash with a change ahead that is idle."""
+    if judge is None or not isinstance(found, Clash) or found.ahead is None:
+        return False
+    return found.ahead.signs is not None and judge.idle(found.ahead.number)
 
 
 def _untested(asked: Asked, untested: Untested, bypassed: str = "") -> Outcome:

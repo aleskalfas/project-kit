@@ -309,7 +309,9 @@ the changes ahead of it in line (`_lib.clashes`), unless `clash_checks: false` t
 the checks off. A clash with the base refuses the merge (exit 1), naming the merge of
 the base to make. `--bypass-clash "<reason>"` is a person's word: a held change goes
 ahead of the one that holds it, and a change past a third clash goes on, each posted
-on the PR as an audit comment. A dry run posts none.
+on the PR as an audit comment. A dry run posts none. A change ahead that clashes and is
+idle goes back to draft, with a comment, and the test runs again without it (DEC-092);
+a dry run says which it would return.
 
 A step after the merge never exits 1, 2 or 3, which end a run that runs no
 step after a merge (#3207). The verbs it runs report a board that did not
@@ -1629,6 +1631,7 @@ def _clash(
         clashes.MERGE,
         again or f"pkit pm done-work {args.issue_number}",
         None if args.dry_run else args.bypass_clash,
+        dry_run=bool(args.dry_run),
     )
     if args.dry_run and args.bypass_clash:
         print(f"  (dry-run: {clashes.FLAG} would be posted where a clash needs it)")
