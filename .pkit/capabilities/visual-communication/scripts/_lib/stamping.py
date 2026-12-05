@@ -35,7 +35,12 @@ from typing import Any
 from _lib import libraries, places, records
 from _lib import pipeline as pl
 from _lib.config_text import scalar
-from _lib.files import FORMAT, SCHEMA_FIELD, VERSION_FIELD, Change, schema_of, shape_problems
+from _lib.files import (
+    SCHEMA_FIELD,
+    Change,
+    binding,
+    shape_problems,
+)
 from _lib.fingerprint import BRIEF
 from _lib.layout import PAGES
 
@@ -111,7 +116,7 @@ def plan(root: Path, location: str, name: str, chosen: Chosen) -> Planned:
     content_text = records.text(content, (), apart=False).encode("utf-8")
     files = {pl.PIECE_FILE: _piece_text(piece).encode("utf-8")}
     files.update({pl.content_file(language): content_text for language in chosen.languages})
-    files[BRIEF] = records.text(_binding("brief"), (), apart=False).encode("utf-8")
+    files[BRIEF] = records.text(binding("brief"), (), apart=False).encode("utf-8")
     return Planned(root, location, name, top, files, held.place(top.name))
 
 
@@ -134,15 +139,10 @@ def report(planned: Planned) -> list[str]:
     ]
 
 
-def _binding(kind: str) -> dict[str, Any]:
-    """The fields that bind a file of `kind`, which open it."""
-    return {SCHEMA_FIELD: schema_of(kind), VERSION_FIELD: FORMAT}
-
-
 def _piece(chosen: Chosen) -> dict[str, Any]:
     """The value of the new piece's `piece.yaml`, its fields in the order `piece.md` shows
     them, those a person leaves out left out."""
-    piece: dict[str, Any] = {**_binding("piece"), "top": chosen.top, "brand": chosen.brand}
+    piece: dict[str, Any] = {**binding("piece"), "top": chosen.top, "brand": chosen.brand}
     if chosen.notations:
         piece["notations"] = list(chosen.notations)
     piece.update(
@@ -259,7 +259,7 @@ def _top(
 def _content(top: Mapping[str, Any]) -> dict[str, Any]:
     """A content file holding each field of `top`, empty, its pages one page in the top's
     first layout."""
-    content = _binding("content")
+    content = binding("content")
     fields = (top.get("fields") or {}).get("properties") or {}
     for name, schema in fields.items():
         if schema.get(PAGES) is True:
