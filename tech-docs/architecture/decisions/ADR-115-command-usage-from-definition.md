@@ -33,7 +33,7 @@ The note also lists the build's shape: the heading form, splitting `cli.py`, and
 Only project-kit's own source authors the backbone's commands, and no adopter acts on this rule. So it is an architecture record, not a core one (COR-014).
 
 Four accepted records and settings bear on it:
-- **COR-004** says the list of commands and their flags belongs to the specification, not to a record, and places that specification in `.pkit/cli/README.md`. COR-012 and PRJ-008 point 5 place a command's flags or spec there too.
+- **COR-004** says the list of commands and their flags belongs to the specification, not to a record, and places that specification in `.pkit/cli/README.md`. COR-012 and PRJ-008's "Surface — the split" place a command's flags or spec there too.
 - **ADR-069 point 5** says a generated file kept fresh by a test is no page, and sits in a folder of its own.
 - **The rework rule set** has the contents generator write a page's contents list between markers, and names the generator as the check of that part of the rule (RS-REWORK-005).
 - **The friction surface** in `.pkit/project/config.yaml` holds `.pkit/cli/**`. That is code a page should describe. `tests/test_self_host_documentation.py` holds every file under that tree either to the surface or to a reason in its `NOT_SURFACE` list.
@@ -152,7 +152,7 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
   - **Three records place a command's flags in the command reference:**
     - COR-004: "their flags … live in `.pkit/cli/README.md`";
     - COR-012: "flag set … specified in … 'Authoring commands'";
-    - PRJ-008 point 5: "spec'd once in `.pkit/cli/README.md`".
+    - PRJ-008, "Surface — the split": "spec'd once in `.pkit/cli/README.md`".
   - Once the options live in `.pkit/cli/usage/`, that place is wrong. So each is refined to place a command's flags in "the CLI area's reference, led by its README".
   - The refinements cite no ADR: a core record shipped to an adopter cannot follow a citation of project-kit's own records.
   - They are core and project records, shown to the maintainer word for word in a change of their own. This record does not make them, and the usage file (point 2) lands no earlier than that change.
