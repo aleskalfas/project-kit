@@ -761,7 +761,7 @@ class Held:
             )
         return found
 
-    def _held_too(self, label: tuple[str, str] | None) -> tuple[str, str, str] | None:
+    def _held_too(self, label: tuple[str, str] | None) -> tuple[str, str, places.Place] | None:
         """For a version folder at no place that the library and version `label` names, where
         the location holds that version at the library's place too: the library, the version
         and its place; else None."""
@@ -774,7 +774,7 @@ class Held:
             return None
         if version not in self.folders.get(name, {}):
             return None
-        return name, text, str(self.places[name])
+        return name, text, self.places[name]
 
     def _places_listed(self, listed: Mapping[str, Any]) -> list[Finding]:
         """Each library the list gives a place, which only the record of releases of a
@@ -796,15 +796,15 @@ class Held:
         ]
 
 
-def both_places(folder: str, name: str, version: str, place: str) -> Finding:
+def both_places(folder: str, name: str, version: str, place: places.Place) -> Finding:
     """A version found both at no place, at `folder`, and at its library's place, as a run of
     the migration leaves one it would move onto a version already there (DEC-084 point 7):
     it asks the project for attention, since only a person tells which to keep."""
     return Finding(
         "library-both",
         ATTENTION,
-        f"{name}@{version} lies both at `{folder}`, which no command reads, and at its "
-        f"library's place `{place}` (`{name}`), which the commands read",
+        f"{places.said(f'{name}@{version}', place)} lies both at its library's place, which the "
+        f"commands read, and at `{folder}`, which no command reads",
         file=folder,
         fix=f"keep the version at `{place}` once it holds what you mean, and take `{folder}` out",
         who=PROJECT,

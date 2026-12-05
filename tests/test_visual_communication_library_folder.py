@@ -177,7 +177,7 @@ def test_foundations_outside_standard_fail(tmp_path: Path) -> None:
     listed(root)
     assert ("library-foundations", "error", f"{TOP}/acme/foundations") in found(root)
     [said] = messages(root, "library-foundations")
-    assert "`acme/foundations` (`acme-foundations`)" in said
+    assert "`acme-foundations` (at `acme/foundations`)" in said
 
 
 @pytest.mark.parametrize(
@@ -195,6 +195,9 @@ def test_anything_but_a_shipped_library_under_standard_fails(
     library(root, at, name, kind=kind)
     listed(root)
     assert ("library-standard", "error", f"{TOP}/{where}") in found(root)
+    if where == at:
+        [said] = messages(root, "library-standard")
+        assert f"`{name}` (at `{where}`)" in said
 
 
 def test_a_library_whose_file_declares_another_kind_than_its_word_fails(tmp_path: Path) -> None:
@@ -219,6 +222,9 @@ def test_a_file_outside_a_versions_folder_fails(tmp_path: Path, loose: str) -> N
     write(root / TOP / loose, "{}\n")
     shown = loose if not loose.endswith("tokens.json") else "acme/brand/drafts"
     assert ("library-loose", "error", f"{TOP}/{shown}") in found(root)
+    if shown.startswith("acme/brand/"):
+        [said] = messages(root, "library-loose")
+        assert "of `acme-brand` (at `acme/brand`)" in said
 
 
 def test_a_version_the_list_does_not_name_fails(tmp_path: Path) -> None:
@@ -281,6 +287,9 @@ def test_a_released_brand_is_held_to_the_base_it_was_released_with(tmp_path: Pat
     listed(root, released=("chess-brand@1.0.0",))
     newer = f"{TOP}/boardgame/chess/brand/2.0.0/library.yaml#builds-on"
     assert found(root) == [("base-place", "error", newer)]
+    [said] = messages(root, "base-place")
+    assert "`chess-brand@2.0.0` (at `boardgame/chess/brand`)" in said
+    assert "the folders give it `boardgame-brand` (at `boardgame/brand`)" in said
 
 
 # --- a fault inside a released version ----------------------------------------------------------
@@ -299,8 +308,9 @@ def test_a_fault_inside_a_released_version_asks_for_attention_and_never_fails(
         ("library-kind", "warning", f"{at}/library.yaml#kind"),
     ]
     [said] = messages(root, "library-kind")
-    assert "`puzzles/parts` (`puzzle-parts`)" in said
-    assert "the owner of `puzzle-parts`, who corrects it in a new release" in said
+    assert "`puzzle-parts@1.0.0` (at `puzzles/parts`)" in said
+    owner = "the owner of `puzzle-parts` (at `puzzles/parts`), who corrects it in a new release"
+    assert owner in said
 
 
 # --- what a run of the migration leaves ---------------------------------------------------------
@@ -338,7 +348,7 @@ def test_a_version_at_both_places_asks_for_attention(tmp_path: Path) -> None:
     assert (root / TOP / "acme-brand/1.0.0/library.yaml").is_file()
     assert found(root) == [("library-both", "warning", f"{TOP}/acme-brand/1.0.0")]
     [said] = messages(root, "library-both")
-    assert "`acme/brand` (`acme-brand`)" in said
+    assert "`acme-brand@1.0.0` (at `acme/brand`)" in said
 
 
 def test_a_top_folder_the_migration_emptied_asks_for_attention(tmp_path: Path) -> None:
