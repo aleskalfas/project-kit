@@ -27,6 +27,7 @@ pkit:
         - "project-management:DEC-059"
         - "project-management:DEC-090"
         - "project-management:DEC-093"
+        - "project-management:DEC-095"
       artefact:
         - .pkit/capabilities/project-management/README.md#adopter-setup
         - .pkit/capabilities/project-management/README.md#2-author-the-project-side-config
