@@ -51,11 +51,12 @@ events:
       the seat, the seat's number and the clone's key.
   handoff:
     family: ownership
-    fields: [instance, to, seat, seat_number, clone, name, id]
+    fields: [instance, to, seat, seat_number, clone, name, reason, id]
     required: [instance, to]
     summary: >-
-      An instance hands an issue to another. In a project with a topology it
-      names the target seat, its number and the key of its holder.
+      An instance hands an issue to another, with the reason it was handed. In
+      a project with a topology it names the target seat, its number and the
+      key of its holder.
   abandon:
     family: ownership
     fields: [instance, seat, seat_number, clone, name, id]

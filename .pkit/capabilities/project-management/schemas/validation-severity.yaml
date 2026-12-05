@@ -72,6 +72,7 @@ severities:
       - "Force-pushing a feature branch after a human review landed"
       - "Opening a PR targeting `main` while the closing issue carries an `Integration:` marker"
       - "Promoting Todo → Backlog on verbal authorisation without the user touching the Milestone field directly"
+      - "Starting a Task while its author has an idle pull request of their own the gate does not pass over (project-management DEC-094)"
 
   warning:
     summary: |

@@ -46,7 +46,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from _lib import files, layout, libraries, notations, pictures, reading, tokens
+from _lib import files, layout, libraries, notations, pictures, places, reading, tokens
 from _lib import pipeline as pl
 from _lib.findings import FAILS, Finding
 
@@ -70,6 +70,8 @@ class FullRead:
     - `brand`: a brand, read over its base; None for another kind, or where it could not
       be read.
     - `findings`: what the read found in the version, its files' first.
+    - `placed`: the place of each library the location holds, by its name
+      (`libraries.Held.places`), by which a message names a library (`said`).
     """
 
     name: str
@@ -82,16 +84,27 @@ class FullRead:
     unread: tuple[str, ...] = ()
     brand: tokens.Brand | None = None
     findings: tuple[Finding, ...] = ()
+    placed: Mapping[str, places.Place] = field(default_factory=dict)
 
     @property
     def label(self) -> str:
         return f"{self.name}@{self.version}"
 
+    @property
+    def said(self) -> str:
+        """The version read as a message names it: by its name and its place
+        (`places.said`, DEC-084 point 4)."""
+        return places.said(self.label, self.placed.get(self.name))
+
+    def said_library(self, name: str) -> str:
+        """The library `name`, of those the location holds, as a message names it."""
+        return places.said(name, self.placed.get(name))
+
 
 def read(held: libraries.Held, name: str, version: libraries.Version) -> FullRead:
     """The version `name@version` the location `held` holds, read in full: each of its files
     against its schema, then read by the engine with the versions it is checked with."""
-    folder = held.root / held.location / libraries.FOLDER / name / str(version)
+    folder = held.root / held.where(name, version)
     found = file_findings(folder, held.files(name, version), f"{name}@{version}", held.root)
     engine = _engine(held, name, version)
     return replace(engine, findings=(*found, *engine.findings))
@@ -135,11 +148,12 @@ def shape_findings(path: Path, kind: str, label: str, root: Path) -> list[Findin
 def _engine(held: libraries.Held, name: str, version: libraries.Version) -> FullRead:
     """What the engine reads of the version, and finds in it."""
     label = f"{name}@{version}"
-    file = f"{held.location}/{libraries.FOLDER}/{name}/{version}/library.yaml"
-    unreadable = FullRead(name, version)
+    said = held.said(name, version)
+    file = f"{held.where(name, version)}/library.yaml"
+    unreadable = FullRead(name, version, placed=dict(held.places))
     why = held.unreadable(name, version)
     if why is not None:
-        message = f"the engine cannot read {label}: {why}"
+        message = f"the engine cannot read {said}: {why}"
         finding = Finding("library-unreadable", FAILS, message, file=file, library=label)
         return replace(unreadable, findings=(finding,))
     library = held.library(name, version)
@@ -147,12 +161,12 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         chosen = libraries.newest_of_majors(held, library)
     except libraries.LockRefused as exc:
         code = "alone-majors" if isinstance(exc, libraries.MajorsConflict) else "alone-missing"
-        message = f"{label} cannot be read with its bases: {exc}"
+        message = f"{said} cannot be read with its bases: {exc}"
         finding = Finding(code, FAILS, message, file=file, library=label)
         return replace(unreadable, findings=(finding,))
     folders = {other.name: other.folder for other in chosen.values()}
     try:
-        scope = tokens.read_scope(folders, root=held.root)
+        scope = tokens.read_scope(folders, root=held.root, placed=held.places)
     except tokens.TokenError as exc:
         own = tuple(finding for finding in exc.findings if finding.library == label)
         return replace(unreadable, findings=own)
@@ -162,7 +176,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
     unread: list[str] = []
     brand = None
     shown = f"{library.folder.relative_to(held.root).as_posix()}/"
-    reader = pictures.Folder(library.folder, shown, label, label)
+    reader = pictures.Folder(library.folder, shown, said, label)
     env = pl.LibraryEnv(chosen, scope)
     # A switch or a `when` by a size reads the foundations' size axes; nothing is placed, so
     # no mode is read (DEC-021 point 7).
@@ -172,7 +186,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         fonts = held.root / held.location / pl.FONTS
         try:
             brand = tokens.read_brand(
-                library.folder, scope, fonts=fonts, root=held.root, locked=folders
+                library.folder, scope, fonts=fonts, root=held.root, locked=folders, name=name
             )
         except tokens.TokenError as exc:
             refused = exc.findings
@@ -191,7 +205,9 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
             data[path.stem] = env.component(use)
             file = path.relative_to(held.root).as_posix()
             found.extend(
-                layout.unread_token_findings(component, file=file, library=label, kept=kept)
+                layout.unread_token_findings(
+                    component, file=file, library=label, kept=kept, said=held.said(name)
+                )
             )
             # Only a brand's component draws a layout, and none a top a brand holds (DEC-034
             # points 1 and 4).
@@ -211,7 +227,12 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
     found.extend(ctx.findings)
     if library.kind == "notation":
         notation = notations.read_notation(
-            library.folder, scope.families, shapes=scope.shapes, root=held.root
+            library.folder,
+            scope.families,
+            shapes=scope.shapes,
+            root=held.root,
+            name=name,
+            place=held.place_of(name, version),
         )
         found.extend(notation.findings)
     found.extend(_picture_findings(held, library, reader))
@@ -226,6 +247,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         unread=tuple(unread),
         brand=brand,
         findings=tuple(_once(finding for finding in found if finding.library == label)),
+        placed=dict(held.places),
     )
 
 

@@ -78,7 +78,7 @@ MISSING = f"{PIECE_FOLDER}/produced/square/record.yaml#produced.square"
 # A word with no place to break, wider than the figure: its text overflows its box.
 LONG_WORD = "Unbreakable" * 40
 
-BRAND_FONT = "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf"
+BRAND_FONT = "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf"
 
 
 @pytest.fixture(autouse=True)
@@ -198,7 +198,7 @@ def test_past_the_validations_bound_a_piece_without_a_record_fails_as_not_checke
     write_picture(root, framing)
     found = document(root, PKIT_COMMAND_DEADLINE=str(time.time()))
     assert [(f["severity"], f["location"], f["label"]) for f in found["findings"]] == [
-        ("info", "visual/libraries/test-brand/1.0.0/#picture.logo", "picture-role-unvalued"),
+        ("info", "visual/libraries/test-brand/brand/1.0.0/#picture.logo", "picture-role-unvalued"),
         ("error", f"{PIECE_FOLDER}/findings.yaml", "not-checked"),
     ]
     # A record that verifies is read whatever the bound.
@@ -209,7 +209,7 @@ def test_past_the_validations_bound_a_piece_without_a_record_fails_as_not_checke
 
 def test_a_final_piece_with_only_a_fact_at_its_lock_exits_0(tmp_path: Path) -> None:
     root = marked(tmp_path)
-    path = root / "visual/libraries/tests/1.0.0/library.yaml"
+    path = root / "visual/libraries/tests/parts/1.0.0/library.yaml"
     path.write_text(
         path.read_text(encoding="utf-8").replace("version: 1.0.0", "version: 1.0.1"),
         encoding="utf-8",
@@ -284,7 +284,8 @@ EXPORT_AGAIN = "run `pkit visual export flow`, which makes the copy again"
 
 #: What a fix adds where the piece's lock differs from the one its copy was made under.
 WAYS_PAST_THE_GATE = (
-    "write back the lock of version 1, foundations@1.0.0, test-brand@1.0.0, tests@1.0.0, which "
+    "write back the lock of version 1, `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`), which "
     f"is no move of it, and {EXPORT_AGAIN}; or run `pkit visual upgrade flow` to propose a move "
     "of the lock"
 )
@@ -419,8 +420,11 @@ def test_a_copy_stale_by_its_lock_names_the_lock_and_both_ways_past_the_export_s
     [finding] = owed(root)
     assert finding["label"] == "current-copy-stale"
     assert "`piece.yaml` changed" in finding["message"]
-    assert "`library.yaml` of tests@1.0.0 is no longer read" in finding["message"]
-    assert "`library.yaml` of tests@1.1.0 is read now" in finding["message"]
+    assert (
+        "`library.yaml` of `tests@1.0.0` (at `tests/parts`) is no longer read"
+        in (finding["message"])
+    )
+    assert "`library.yaml` of `tests@1.1.0` (at `tests/parts`) is read now" in finding["message"]
     assert finding["message"].endswith(f" — {WAYS_PAST_THE_GATE}")
     assert run_main(export, PIECE, cwd=root).returncode == 1
     move_lock(root, "1.0.0")
@@ -729,7 +733,7 @@ OWN_STAMP = f"{PIECE_FOLDER}/components/stamp.yaml"
         pytest.param(
             "tests/stamp",
             "warning",
-            " — for the owner of `tests`, who corrects it in a new release",
+            " — for the owner of `tests` (at `tests/parts`), who corrects it in a new release",
             id="released",
         ),
     ],
@@ -971,7 +975,7 @@ def test_a_published_piece_exported_as_html_owes_nothing_of_its_copy(tmp_path: P
 # --- a piece exported as switching files (DEC-018 points 1, 2, 4 and 5) --------------------------
 
 MODES = "svg-modes"
-BRAND_TOKENS = "visual/libraries/test-brand/1.0.0/tokens/base.tokens.json"
+BRAND_TOKENS = "visual/libraries/test-brand/brand/1.0.0/tokens/base.tokens.json"
 BOTH_SCHEMES_AND_CONTRAST = {"colour-scheme": ["light", "dark"], "contrast": ["standard", "high"]}
 
 
@@ -1124,7 +1128,8 @@ AT_THE_FIELD = f"{RECORD}#handed-out"
 RESTORE_THE_FILE = "restore it from the repository's history, as it was handed out"
 RESTORE_THE_RECORD = f"restore what {RECORD} kept of version 1 from the repository's history"
 WRITE_BACK = (
-    "write back the lock of version 1, foundations@1.0.0, test-brand@1.0.0, tests@1.0.0, which "
+    "write back the lock of version 1, `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`), which "
     "is no move of it"
 )
 CONFLICT = "pkit_schema: visual-communication:exports\n<<<<<<< HEAD\nversions: []\n"
@@ -1368,7 +1373,7 @@ def test_a_version_that_names_no_file_fails_at_the_record(tmp_path: Path) -> Non
     ("spoil", "label"),
     [
         pytest.param(
-            lambda root: shutil.rmtree(root / "visual/libraries/tests/1.0.0"),
+            lambda root: shutil.rmtree(root / "visual/libraries/tests/parts/1.0.0"),
             "lock-not-held",
             id="not-held",
         ),

@@ -35,7 +35,10 @@ asked about, from the tracker alone, with no list kept by hand:
   held behind a change ahead of it in line, which it clashes with, says so, and by
   which change ([project-management:DEC-090-clashes-caught-before-review] point 6).
   The caller makes the test as the commands make it, and hands the holds in
-  :attr:`Facts.held`.
+  :attr:`Facts.held`. A running step whose change is idle and holds another says
+  so, since the next test of the change it holds returns it to draft
+  ([project-management:DEC-092-idle-changes-leave-line] point 2), from
+  :attr:`Facts.idle`.
 - **Side by side.** A step ready now that touches no file another open step
   touches can run beside the others. A step touches each file its
   ``## Implementation notes`` section names, and, where an open pull request closes
@@ -95,6 +98,10 @@ IN_TURN = (
 HELD = (
     "a running step whose change clashes with a change ahead of it in line, so its review "
     "and merge wait until that change lands"
+)
+IDLE = (
+    "a running step whose change has had no work for days and holds a change behind it, "
+    "so the next test of that change returns it to draft"
 )
 
 #: The lifecycle states of an open Task that run now, and those the ladder reads.
@@ -165,7 +172,9 @@ class Facts:
     files, or why they could not be read. ``records`` gives, for a step's issue,
     the reader of the status of the records the step cites, as filing reads them for
     that issue, None where nothing reads them. ``held`` gives, for a step whose
-    change is held behind a change ahead of it in line, what holds it, in words."""
+    change is held behind a change ahead of it in line, what holds it, in words.
+    ``idle`` gives, for a step whose change is idle and holds another, what follows
+    for it, in words."""
 
     source: Source
     key: str
@@ -174,6 +183,7 @@ class Facts:
     prs: Sequence[Mapping[str, Any]] | str = ()
     records: RecordsFor | None = None
     held: Mapping[int, str] = field(default_factory=dict)
+    idle: Mapping[int, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -204,6 +214,8 @@ class Step:
     ordered_after: tuple[int, ...] = ()
     #: What holds a running step's change behind a change ahead of it, in words.
     held: str = ""
+    #: What follows for a running step's change that is idle and holds another.
+    idle: str = ""
 
     @property
     def side_by_side(self) -> bool:
@@ -421,7 +433,10 @@ def _step(number: int, facts: Facts, prs: _Prs) -> Step | None:
         # A running step's waits only order it: its state is its issue's.
         ordered = tuple(dict.fromkeys(a.number for a in after if a.number is not None))
         held = facts.held.get(number, "")
-        return Step(number, words, RUNNING, files=files, ordered_after=ordered, held=held)
+        idle = facts.idle.get(number, "")
+        return Step(
+            number, words, RUNNING, files=files, ordered_after=ordered, held=held, idle=idle
+        )
     if lifecycle == TODO:
         decide.append("it is not scheduled yet")
     elif lifecycle != BACKLOG:
@@ -700,6 +715,7 @@ def render(view: View, *, numbers: bool = False, before_legend: Sequence[str] = 
         ("side by side", SIDE_BY_SIDE),
         ("in turn", IN_TURN),
         ("held", HELD),
+        ("idle", IDLE),
     ]
     column = max(len(label) for label, _meaning in legend)
     out.append("")
@@ -722,6 +738,8 @@ def _detail(
     parts: list[str] = []
     if step.state == RUNNING and step.held:
         parts.append(f"held: {step.held}")
+    if step.state == RUNNING and step.idle:
+        parts.append(f"idle: {step.idle}")
     if step.state == READY:
         if step.shares:
             parts.append(

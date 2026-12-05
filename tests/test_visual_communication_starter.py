@@ -172,7 +172,7 @@ def test_add_copies_the_starter_whole_and_lists_it_shipped(tmp_path: Path) -> No
     root = project(tmp_path)
     added = run_main(add, "starter", cwd=root)
     assert added.returncode == 0, added.stderr
-    copy = root / "visual" / "libraries" / "starter" / ships.version
+    copy = root / "visual" / "libraries" / "standard/parts" / ships.version
     assert files_of(copy) == files_of(ships.folder)
     listed = read(root / "visual" / "libraries" / "libraries.yaml")
     versions = {ships.version: ships.entry}
@@ -594,7 +594,12 @@ def test_every_reference_piece_passes_the_check_under_the_test_brand(location: P
         if finding.code not in APART
     ]
     assert found == [
-        ("fact", "picture-role-unvalued", "visual/libraries/test-brand/1.1.0/", "picture.logo")
+        (
+            "fact",
+            "picture-role-unvalued",
+            "visual/libraries/test-brand/brand/1.1.0/",
+            "picture.logo",
+        )
     ]
     assert on_signs(report.judged) == UNSIGNED
     assert unmeasured(report.judged) == no_medium(COMPONENTS)
@@ -1345,15 +1350,23 @@ def space_2(drawn: Any) -> float:
     return float(drawn.env.role("space.2")["value"])
 
 
-def rows_of_cards(
-    scene: Mapping[str, Any],
-) -> Iterator[list[tuple[str, dict[str, tuple[float, float, float, float]]]]]:
-    """Each row of cards a scene draws: for each card, its bar's word and the frame on its
-    page of each of its parts, by the part's name."""
+def bar_thickness(drawn: Any) -> float:
+    """How thick the starter's role `starter.bar` makes a bar, in px, under what `drawn`
+    draws with."""
+    return float(drawn.env.role("starter.bar")["value"])
+
+
+#: A frame on its page: its left, its top, its right and its bottom.
+Frame = tuple[float, float, float, float]
+
+
+def rows_of_cards(scene: Mapping[str, Any]) -> Iterator[list[tuple[str, Frame, dict[str, Frame]]]]:
+    """Each row of cards a scene draws: for each card, its bar's word, its frame on its page,
+    and the frame on its page of each of its parts, by the part's name."""
     for page in [each for each in elements(scene) if each.get("page")]:
         placed = list(frames(page))
-        rows: dict[str, list[tuple[str, dict[str, tuple[float, float, float, float]]]]] = {}
-        for card, _ in placed:
+        rows: dict[str, list[tuple[str, Frame, dict[str, Frame]]]] = {}
+        for card, card_frame in placed:
             if card.get("component") != "starter/card":
                 continue
             prefix = f"{card['id']}/"
@@ -1363,7 +1376,7 @@ def rows_of_cards(
                 if str(element["id"]).startswith(prefix)
             }
             row = rows.setdefault(ancestors(str(card["id"]))[-1], [])
-            row.append((card["options"]["bar"], parts))
+            row.append((card["options"]["bar"], card_frame, parts))
         yield from rows.values()
 
 
@@ -1372,19 +1385,21 @@ def assert_heads_stand_at_one_height(scene: Mapping[str, Any]) -> None:
     draws every word of the card's bar."""
     words = []
     for row in rows_of_cards(scene):
-        heads = [(bar, parts["head"][1]) for bar, parts in row if "head" in parts]
+        heads = [(bar, parts["head"][1]) for bar, _, parts in row if "head" in parts]
         assert len({top for _, top in heads}) <= 1, heads
         words.append({bar for bar, _ in heads})
     assert set(COMPONENTS["card"]["options"]["bar"]) in words
 
 
-def gaps_below_top_bars(scene: Mapping[str, Any]) -> Iterator[float]:
-    """For each card of `scene` with a top bar, how far below the bar what it holds starts."""
+def gaps_below_top_bars(scene: Mapping[str, Any], thickness: float) -> Iterator[float]:
+    """For each card of `scene` with a top bar `thickness` thick, how far below the bar what
+    it holds starts. It reads the bar's thickness, not its part's frame, which a bar drawn on
+    the card's edge need not keep to the bar."""
     for row in rows_of_cards(scene):
-        for bar, parts in row:
+        for bar, card, parts in row:
             if bar == "top":
                 held = [frame[1] for name, frame in parts.items() if name in HELD_BY_A_CARD]
-                yield min(held) - parts["bar-top"][3]
+                yield min(held) - (card[1] + thickness)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -1405,7 +1420,7 @@ def test_what_a_card_holds_clears_its_top_bar(
         gap
         for (_, lang), scene in scenes.items()
         if lang == language
-        for gap in gaps_below_top_bars(scene)
+        for gap in gaps_below_top_bars(scene, bar_thickness(projects["card"]))
     ]
     assert gaps and min(gaps) >= space_2(projects["card"]) - EPSILON
 
@@ -1416,8 +1431,56 @@ def test_a_bar_thicker_than_the_inset_stays_clear_of_every_head_at_one_height(
     """A brand may give the bar any value, and the heads still line up below it."""
     for scene in thick_bars:
         assert_heads_stand_at_one_height(scene)
-        gaps = list(gaps_below_top_bars(scene))
+        gaps = list(gaps_below_top_bars(scene, THICK_BAR))
         assert gaps and min(gaps) >= space_2(projects["card"]) - EPSILON
+
+
+#: For each component that draws a bar along its left side, the part that draws it and the
+#: word of its option `bar` that draws it, None where it always draws one.
+LEFT_BARS = {"starter/card": ("bar-left", "left"), "starter/aside": ("bar", None)}
+
+
+def left_bars(
+    scene: Mapping[str, Any],
+) -> Iterator[tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]]:
+    """Each element of `scene` that draws a bar along its left side, with its bar and its box."""
+    for element in elements(scene):
+        drawn = LEFT_BARS.get(str(element.get("component")))
+        if drawn is None:
+            continue
+        part, word = drawn
+        if word is not None and element["options"]["bar"] != word:
+            continue
+        prefix = f"{element['id']}/"
+        children = {str(child["id"]).removeprefix(prefix): child for child in element["children"]}
+        yield element, children[part], children["box"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("piece", ["card", "aside"])
+def test_a_left_bar_lies_on_the_edge_and_follows_both_rounded_corners(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]],
+    projects: Mapping[str, Any],
+    piece: str,
+    language: str,
+) -> None:
+    """A left bar is a box down the left edge, as tall as the frame and with the box's
+    corners, under the box, which stands the bar's thickness in from the left: the bar is
+    what shows between them, so it follows both rounded corners at any size, where a box as
+    wide as the bar would be rounded to half its width. It reaches under the box past the
+    box's rounded corners."""
+    thickness = bar_thickness(projects[piece])
+    found = list(left_bars(scenes[(piece, language)]))
+    assert found
+    for element, bar, box in found:
+        order = [child["id"] for child in element["children"]]
+        assert order.index(bar["id"]) < order.index(box["id"]), element["id"]
+        side = (0.0, 0.0, element["height"])
+        assert (bar["x"], bar["y"], bar["height"]) == pytest.approx(side), bar["id"]
+        assert bar["rx"] == pytest.approx(box["rx"]), bar["id"]
+        assert bar["width"] >= thickness + box["rx"] - EPSILON, bar["id"]
+        assert box["x"] == pytest.approx(thickness), box["id"]
+        assert box["x"] + box["width"] == pytest.approx(element["width"]), box["id"]
 
 
 # --- signs and the legend ----------------------------------------------------------------------

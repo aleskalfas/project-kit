@@ -134,6 +134,8 @@ Clashes between changes ([project-management:DEC-090-clashes-caught-before-revie
   the review go on, and says so. `--bypass-clash "<reason>"` is a person's word: on a
   held change it lets the change go ahead of the one that holds it, and past a third
   clash it lets the change go on, each posted on the PR as an audit comment.
+  A change ahead that clashes and is idle goes back to draft, with a comment, and the
+  test runs again without it (DEC-092); a dry run says which it would return.
 """
 
 from __future__ import annotations
@@ -866,6 +868,7 @@ def _clash(
         clashes.REVIEW,
         again or f"pkit pm review-pr {args.issue_number}",
         None if args.dry_run else args.bypass_clash,
+        dry_run=bool(args.dry_run),
     )
     outcome = clashes.check(asked, capability_root, config)
     loud = outcome.stops or outcome.kind == clashes.UNTESTED
@@ -1128,7 +1131,8 @@ def _review_brief(
 
     The brief names DEC-028's three finding tags and what each does to the
     merge (`FINDING_TAGS`), and that they widen no remit, so every local
-    reviewer tags its findings alike (#1405).
+    reviewer tags its findings alike (#1405). It tells the reviewer where the
+    rulings on the PR are (`RULINGS`, DEC-091 point 4).
 
     For a head from elsewhere nobody named, `confined`, the brief ends by saying
     what such a head may do (`START_NOTHING`, DEC-067 point 5). The contract lives
@@ -1158,18 +1162,29 @@ def _review_brief(
         f"  Reviewer agent (local, {name}): CHANGES_REQUESTED\n\n"
         "Then add any commentary, findings, or rationale below.\n\n"
         + FINDING_TAGS
+        + "\n\n"
+        + RULINGS.format(pr=pr_number)
         + (f"\n\n{START_NOTHING}" if confined else "")
     )
 
 
 #: What the brief says of DEC-028's finding tags (#1405): the three tags, what
-#: each does to the merge, and that they widen no reviewer's remit.
+#: each does to the merge, and that they widen no reviewer's remit; and of
+#: DEC-091's judged block, its form and where a grade goes after it.
 FINDING_TAGS = (
     "Write each finding as a top-level item of a bulleted list that begins with one of "
     "three tags, which say what the finding does to the merge:\n\n"
-    "- `[block]` — an objective failure the change owns, one your remit settles with no "
-    "reading left to choose. It withholds your approval: request changes exactly when you "
-    "have one.\n"
+    "- `[block]` — a failure the change owns. It withholds your approval: request changes "
+    "exactly when you have one. It is an objective failure, one your remit settles with no "
+    "reading left to choose, or a judged block. A judged block judges the change against a "
+    "line that a document your instructions point you to judge by marks as blocking, such "
+    "as a page of good practice, where seeing the line's break takes a reading. Write it "
+    "`[block] (judged: <the line, as its document words it>)`, name on the diff what you "
+    "see break the line, such as the second job a function takes on, and judge the change "
+    "against the document as it stands at the change's base. Never judge a line of your "
+    "own definition this way, nor a rule of a rule set, which you cite as below. A finding "
+    "on such a line that names nothing on the diff is `[advisory]`. The builder may "
+    "contest a judged block, and the person who authorises the merge rules on it.\n"
     "- `[person]` — a finding for the person who authorises the merge. It cites by id an "
     "accepted rule that binds on an artefact the change alters or brings under a rule, and "
     "judges a passage the change owns where that rule needs a reading it does not settle, "
@@ -1178,9 +1193,29 @@ FINDING_TAGS = (
     "`[advisory] (pre-existing: <reason>)`, a point your remit settles as not blocking, or "
     "a point of taste. It withholds and holds nothing. A finding with no tag counts as "
     "one.\n\n"
-    "Write any grade of your own after the tag, as `[block] (hard-reject)`. The tags widen "
-    "no remit: judge only what your own instructions have you judge, and cite a rule in a "
-    "`[block]` or a `[person]` finding only when they have you judge that rule."
+    "Write any grade of your own after the tag, as `[block] (hard-reject)`, and after a "
+    "judged block's line, as `[block] (judged: <the line>) (hard-reject)`. The tags widen "
+    "no remit: judge only what your own instructions have you judge, cite a rule in a "
+    "`[block]` or a `[person]` finding only when they have you judge that rule, and judge "
+    "a document's line in a judged block only when they have you judge that line."
+)
+
+
+#: What the brief says of the rulings on a pull request (DEC-091 point 4): a
+#: reviewer of a later head is given them, and raises no finding one decided.
+#: The brief names where they are, not their text, since the command that
+#: posts them in their form is project-kit#3769's.
+RULINGS = (
+    "A builder may have contested a judged block at an earlier head, and the person who "
+    "authorises the merge may have ruled on it. Each contest and each ruling is a comment "
+    "on the pull request carrying `<!-- pkit-audit -->`, naming the reviewer, the head of "
+    "the verdict, the line the finding judged and the finding's first line; a ruling says "
+    "whether it upheld the finding or ruled for the builder, with the person's reason. "
+    "Read them with `gh pr view {pr} --comments` before you write your findings. Raise no "
+    "finding a ruling decided for the builder. A finding a ruling upheld that the head "
+    "still breaks stays a block: raise it again and name the ruling, since no builder "
+    "contests it twice. Any other judged block you raise is a new finding, contested as "
+    "any other."
 )
 
 

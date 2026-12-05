@@ -533,7 +533,10 @@ CASES: dict[str, tuple[Change, list[str], str | None]] = {
     ),
     "a library it builds on at a new major": (
         lambda s: put(s, "builds_on", {"foundations": 2}),
-        ["`parts`, builds on `foundations`: major 2, where it built on major 1 (DEC-003 point 6)"],
+        [
+            "`parts` (at `ours/parts`), builds on `foundations` (at `standard/foundations`): "
+            "major 2, where it built on major 1 (DEC-003 point 6)"
+        ],
         None,
     ),
     # DEC-003 point 7: what each status promises.
@@ -997,12 +1000,13 @@ def test_a_stable_field_removed_in_a_minor_is_refused_and_in_a_major_allowed(
 
     assert (minor.segment, minor.allowed) == ("major", False)
     assert minor.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps "
+        "major 1",
         "  break: `parts/card`, field `count`: is removed (DEC-003 point 6)",
     ]
     assert said(major.breaks) == said(minor.breaks)
     assert (major.segment, major.allowed) == ("major", True)
-    assert major.lines()[0] == "parts 1.0.0 to 2.0.0: the number needs a major"
+    assert major.lines()[0] == "`parts` (at `ours/parts`) 1.0.0 to 2.0.0: the number needs a major"
 
 
 def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
@@ -1010,7 +1014,7 @@ def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
 
     assert (found.segment, found.allowed) == ("minor", True)
     assert found.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs at least a minor",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs at least a minor",
         "  addition: `parts/badge`: is new (DEC-003 point 1)",
     ]
 
@@ -1030,7 +1034,9 @@ def test_two_libraries_and_a_version_not_read_with_its_bases_are_not_compared(
             full_read.read(held, "parts", version("1.0.0")),
             full_read.read(held, "foundations", version("1.0.0")),
         )
-    with pytest.raises(comparison.ComparisonError, match=r"parts@1\.1\.0 cannot be compared"):
+    with pytest.raises(
+        comparison.ComparisonError, match=r"`parts@1\.1\.0` \(at `ours/parts`\) cannot be compared"
+    ):
         compared(root, "parts", "1.0.0", "1.1.0")
 
 
@@ -1349,7 +1355,13 @@ def test_a_brands_mode_removed_breaks_it(tmp_path: Path) -> None:
     foundations no longer hold, nor its Resolver document."""
     was = brand_location(tmp_path / "earlier", "1.0.0", dim, None)
     resolver = (
-        was.root / LOCATION / "libraries" / "test-brand" / "1.0.0" / "test-brand.resolver.json"
+        was.root
+        / LOCATION
+        / "libraries"
+        / "test-brand"
+        / "brand"
+        / "1.0.0"
+        / "test-brand.resolver.json"
     )
     document = json.loads(resolver.read_text(encoding="utf-8"))
     document["modifiers"]["colour-scheme"]["contexts"]["dim"] = []
@@ -1432,7 +1444,7 @@ def logo_location(tmp: Path, version: str, given: bool) -> Any:
     gives `picture.logo` a file its version holds where `given` (DEC-025 point 4)."""
     held = brand_location(tmp, version, None, None)
     if given:
-        folder = held.root / LOCATION / "libraries" / "test-brand" / version
+        folder = held.root / LOCATION / "libraries" / "test-brand" / "brand" / version
         path = folder / "tokens" / "base.tokens.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         data["picture"] = {
@@ -1494,6 +1506,7 @@ def test_a_brands_changed_value_is_no_break(tmp_path: Path) -> None:
         / LOCATION
         / "libraries"
         / "test-brand"
+        / "brand"
         / "1.1.0"
         / "tokens"
         / "palette.tokens.json"
@@ -1525,7 +1538,13 @@ def vary(held: Any, version: str, axis: str, contexts: Mapping[str, Any] | None)
     """The test brand at `version` made to vary `axis` by `contexts`, each a list of
     sources, or to leave it out where `contexts` is None."""
     resolver = (
-        held.root / LOCATION / "libraries" / "test-brand" / version / "test-brand.resolver.json"
+        held.root
+        / LOCATION
+        / "libraries"
+        / "test-brand"
+        / "brand"
+        / version
+        / "test-brand.resolver.json"
     )
     document = json.loads(resolver.read_text(encoding="utf-8"))
     order = document["resolutionOrder"]
@@ -1600,7 +1619,7 @@ def compared_own(tmp: Path, earlier: Change | None, later: Change | None) -> Any
     now = brand_location(tmp / "later", "1.1.0", None, None)
     for held, version, change in ((was, "1.0.0", earlier), (now, "1.1.0", later)):
         if change is not None:
-            change(held.root / LOCATION / "libraries" / "test-brand" / version)
+            change(held.root / LOCATION / "libraries" / "test-brand" / "brand" / version)
     version = libraries.Version.parse
     return comparison.compare(
         full_read.read(was, "test-brand", version("1.0.0")),
@@ -1687,7 +1706,7 @@ def holding(tmp: Path, version: str, components: Mapping[str, Any]) -> Any:
     """A location that holds the foundations, the test library and the test brand at
     `version`, built on both, which holds `components`, each by its name."""
     held = parts_brand_location(tmp, version, gives_fill=False)
-    folder = held.root / LOCATION / "libraries" / "test-brand" / version / "components"
+    folder = held.root / LOCATION / "libraries" / "test-brand" / "brand" / version / "components"
     for name, data in components.items():
         write(folder / f"{name}.yaml", yaml_text(data))
     return libraries.Held(held.root, LOCATION)

@@ -80,7 +80,12 @@ came before the other's claim keeps its claim, and the fold shows both.
 ``bypassable-with-audit`` (DEC-014): a bypass carries a reason, posted on the
 issue as an audit comment before the command writes. In a project with a
 topology, a claim that does not count is no claim, and one the fold cannot
-judge refuses as one that counts (ADR-041 point 5).
+judge refuses as one that counts (ADR-041 point 5). The landing command's whole
+run, and ``done-work``'s merge and the moves after it, are outside the guard,
+since the person's authorisation decides a merge
+([project-management:DEC-093-landing-anywhere-without-ci] point 1). A merge of an
+issue another instance owns posts the merge comment instead, which names the seat
+the landing clone holds, or that it holds none (:func:`post_merge_comment`).
 
 **The owner is the assignee paired with an instance** (DEC-035 point 2). A clone
 claims only an issue assigned to its own account, so a marker the fold trusts
@@ -252,6 +257,9 @@ class Topology:
     #: Each seat's state issue, by the seat's name, as the topology names it:
     #: where the pool finds each seat's region in a listing (ADR-108 point 7).
     seat_issues: Mapping[str, int] = field(default_factory=dict[str, int])
+    #: The topology's seats, in its order, each with its number: where a
+    #: handoff finds the seat it hands to by its number (DEC-059 point 6).
+    seats: tuple[topology.Seat, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -309,6 +317,8 @@ class Clone:
     #: Where owner summaries live, as the topology records it, or None where it
     #: records none and pkit writes no summary (DEC-086 point 2).
     summary: str | None = None
+    #: The topology's seats, in its order, where the clone holds one of them.
+    seats: tuple[topology.Seat, ...] = ()
 
     @property
     def files_unowned(self) -> bool:
@@ -537,6 +547,7 @@ def seat_clone(reading: Topology, capability_root: Path, login: str | None) -> C
         pools=reading.pools,
         refusal=reading.refusal,
         summary=reading.summary,
+        seats=reading.seats,
     )
 
 
@@ -615,6 +626,7 @@ def read_topology(
         seat_issues={
             s.name: s.state_issue for s in snap.topology.seats if s.state_issue is not None
         },
+        seats=snap.topology.seats,
     )
 
 
@@ -1055,14 +1067,10 @@ def guard(
     if issue is None:
         why = f"{unread}, so whose it is cannot be told"
     else:
-        assignees = _assignees(issue)
-        account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
-        resolution = _resolve(issue, account, clone)
-        if not resolution.claimants:
+        found = _other_owner(issue, clone)
+        if found is None:
             return Guard(PASSED)
-        first = min(resolution.claimants)
-        if account == clone.login and first == clone.instance and first in resolution.owners:
-            return Guard(PASSED)
+        resolution, first, account = found
         # Another seat's claim holds the issue: a summary that does not name it
         # is mended, from this fold (DEC-086 point 5). A dry run writes nothing.
         mended = () if dry_run else tuple(_mend(gh, n, issue, clone, resolution))
@@ -1104,6 +1112,107 @@ def guard(
         f"[warn] ownership: {why}, and {flag} let this clone, {me}, act on it. "
         "The reason is on the issue.",
         notes,
+    )
+
+
+def _other_owner(
+    issue: dict, clone: Clone
+) -> tuple[ownership.OwnershipResolution, int, str | None] | None:
+    """The claim that holds ``issue`` where it is not this clone's, as the clash
+    guard folds it: the fold, the instance whose claim wins and the account whose
+    markers were folded. None where no claim holds the issue, or this clone's does."""
+    assignees = _assignees(issue)
+    account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
+    resolution = _resolve(issue, account, clone)
+    if not resolution.claimants:
+        return None
+    first = min(resolution.claimants)
+    if account == clone.login and first == clone.instance and first in resolution.owners:
+        return None
+    return resolution, first, account
+
+
+# ---- the merge of an issue another instance owns (DEC-093 point 1) --------------
+
+#: The writer named in the key of the merge comment.
+MERGE_COMMENT_WRITER = "landed-from-another-clone"
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """Whose an issue a merge lands is, where it is not this clone's: ``owner`` names
+    the other instance, as a line names it, or is empty where no other instance owns
+    the issue; ``unread`` says why whose it is could not be told, or is empty."""
+
+    owner: str = ""
+    unread: str = ""
+
+
+def owned_elsewhere(
+    issue_number: int, clone: Clone, config: dict, *, run: Run | None = None
+) -> Elsewhere:
+    """Whether another instance owns ``issue_number``, folded as the clash guard
+    folds it, read before a merge that lands it. The clash guard does not refuse the
+    merge (DEC-093 point 1), so the merge comment says who landed it instead
+    (:func:`merge_comment`). Writes nothing."""
+    gh = run or _runner(config)
+    issue, unread = _read(gh, issue_number)
+    if issue is None:
+        return Elsewhere(unread=unread)
+    found = _other_owner(issue, clone)
+    if found is None:
+        return Elsewhere()
+    resolution, first, account = found
+    whose = f" of @{account}" if account and account != clone.login else ""
+    return Elsewhere(owner=f"{_owner(resolution, first)}{whose}")
+
+
+def landed_from(clone: Clone) -> str:
+    """How the merge comment names the clone that landed the merge: the seat it
+    holds, or that it holds none, and never a path on its machine (DEC-093 point 1)."""
+    if clone.seat is not None:
+        return f"a clone that holds seat {clone.seat.name}"
+    return "a clone that holds no seat"
+
+
+def merge_comment(issue_number: int, pr_number: int, owner: str, clone: Clone) -> tuple[str, str]:
+    """The comment a merge of ``pr_number`` posts on ``issue_number``, which
+    ``owner`` owns, and its key: it names the clone that landed it, since the clash
+    guard did not refuse the merge (DEC-093 point 1). The key makes a run that
+    completes the merge post it once."""
+    key = audit.audit_key(MERGE_COMMENT_WRITER, str(issue_number), str(pr_number))
+    body = (
+        f"[merge] PR #{pr_number} merged for #{issue_number}, which {owner} owns, from "
+        f"{landed_from(clone)}. The person's authorisation decides a merge, so the "
+        "clash guard does not refuse it on another instance's issue "
+        "([project-management:DEC-093-landing-anywhere-without-ci] point 1).\n\n"
+        f"{key}"
+    )
+    return key, body
+
+
+def post_merge_comment(
+    issue_number: int,
+    pr_number: int,
+    owner: str,
+    clone: Clone,
+    config: dict,
+    *,
+    run: Run | None = None,
+) -> bool:
+    """Post :func:`merge_comment` on the issue, once however many runs complete the
+    merge. False where it could not be posted."""
+    gh = run or _runner(config)
+    key, body = merge_comment(issue_number, pr_number, owner, clone)
+    return post_audit_once(
+        "issue",
+        issue_number,
+        key,
+        body,
+        config,
+        run=lambda args, _c, **_k: gh(args),
+        present_note=f"[ok] ownership: the merge comment is on #{issue_number} already.",
+        posted_note=f"[ok] ownership: the merge comment on #{issue_number} names who landed it.",
     )
 
 

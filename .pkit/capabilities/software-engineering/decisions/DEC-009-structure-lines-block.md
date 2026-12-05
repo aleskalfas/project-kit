@@ -6,6 +6,8 @@ date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+*Partially superseded by [software-engineering:DEC-010-design-before-code] and [software-engineering:DEC-011-comments-that-restate-block].* DEC-010 overturns point 2's "A line enters as blocking only on evidence" and its "A finding on a structural `[block]` line that names no job or copy is advisory", for the line of its point 7, whose block names the building block and the modules that call it, or the dependency. DEC-011 overturns point 2's "The page's other lines keep their marks", for the comment line of its point 1, which becomes `[block]` under point 2's own test.
+
 **In plain terms:** badly organised code builds up one change at a time. So the floor's tools refuse duplicated code, a reviewer blocks on a structural line only where it names what it sees, and new work never goes into code that already does several jobs. Say a module loads orders and prints reports, and a change adds a CSV export to it. The reviewer names the export as new work in a module doing two jobs, and the export moves into a module of its own. A fix to the loading code there passes. Where the builder holds that the module does one job, it says why, and the person decides.
 
 ## Context
@@ -18,7 +20,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 ### 1. The floor refuses duplicated code
 
-A duplicate-code check joins the floor ([software-engineering:DEC-005-floor-of-checks] point 1). Each language's capability decides its tool and the smallest block it counts. The check reports its finding on the lines of the copy the change added, so the comparison with the base sets it on the change that wrote the copy (DEC-005 point 7).
+A duplicate-code check joins the floor ([software-engineering:DEC-005-floor-of-checks] point 1). Each language's capability decides its tool and the smallest *stretch* it counts, a piece of code alike other code. The check reports every block of code alike other code at the head and at the base, and the floor's comparison gives each block its standing from where its lines came, so a change fails on each copy it wrote or wrote into and never on the code it copied (refinement per [software-engineering:DEC-012-copy-findings-by-origin]).
 
 ### 2. A review blocks only on what it names
 
@@ -46,7 +48,7 @@ No change adds work to a function, module or file that already does several jobs
 
 **Why new work never goes into code doing several jobs.** Each job added to such a place is how project-kit#2658's large files grew, one reviewed diff at a time. A rule that let work in under a job the place already does would leave the reviewer to judge where one job ends, the reading this layer keeps out. Fixes and edits pass, so the rule never makes a change repair what it found.
 
-**Why the copy's lines carry the finding.** A finding counts under its line's file (DEC-005 point 7). On the copy's lines it fails the change that wrote the copy and names the code that change can mend.
+**Why the copy's lines carry the finding.** The floor's comparison gives each block of code alike other code its standing from where its lines came (refinement per [software-engineering:DEC-012-copy-findings-by-origin]). So the change that wrote the copy, or wrote into it, fails on the copy's lines and never on the code it copied, and the finding names the code that change can mend.
 
 **Why mark the Security lines.** Unmarked, the section reads as advice to the builder, who cannot tell which lines a reviewer blocks on. The mark is for the builder: the security-reviewer's definition still sets which breaks block, so one defect still draws one block. A judged block on a Security line would let a reviewer block on a reading the definition does not settle, so the mark carries none.
 

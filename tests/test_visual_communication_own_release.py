@@ -47,9 +47,12 @@ checks, findings, rendering, release_script = load(
     "visual-communication", "checks", "findings", "rendering", "release.py"
 )
 
-#: The version the tests release, and the folder of its components.
-VERSION = "tests@1.0.0"
-COMPONENTS = "visual/libraries/tests/1.0.0/components"
+#: The version the tests release, as a message names it, and the folder of its components.
+VERSION = "`tests@1.0.0` (at `tests/parts`)"
+COMPONENTS = "visual/libraries/tests/parts/1.0.0/components"
+
+#: Who a finding in the version asks where another repository owns it.
+OWNER = "the owner of `tests` (at `tests/parts`), who corrects it in a new release"
 
 #: Where a failure the scene shows lies once the version is released.
 LOCK = f"{PIECE_FOLDER}/piece.yaml#lock"
@@ -196,7 +199,8 @@ def test_the_release_passes_the_version_and_the_failure_still_fails_at_the_piece
             findings.FAILS,
             at_the_lock(fault, before),
             "",
-            f"in a new version of `tests`, {fault.mend}, and run `pkit visual render {PIECE}`, "
+            f"in a new version of `tests` (at `tests/parts`), {fault.mend}, and run "
+            f"`pkit visual render {PIECE}`, "
             f"which moves a draft's lock to it; or change the content",
         )
     ]
@@ -280,7 +284,7 @@ def test_what_a_released_version_declares_asks_its_owner_and_what_the_scene_show
         yaml_text(bound("content", body={"use": "tests/odd", "title": "Odd."})),
     )
     release(root, "tests")
-    owner = "the owner of `tests`, who corrects it in a new release"
+    owner = OWNER
     file = f"{COMPONENTS}/odd.yaml"
     assert [each[:2] + each[3:4] for each in found(root, "two-owners")] == [
         (f"{file}#parts.title.height", findings.ATTENTION, owner)
@@ -300,9 +304,10 @@ def test_what_a_released_version_declares_asks_its_owner_and_what_the_scene_show
     [
         (
             {"kind": "shipped"},
-            "whoever maintains the capability, who corrects `tests` where it is authored",
+            "whoever maintains the capability, who corrects `tests` (at `tests/parts`) where it "
+            "is authored",
         ),
-        (ELSEWHERE, "the owner of `tests`, who corrects it in a new release"),
+        (ELSEWHERE, OWNER),
     ],
     ids=["a-shipped-copy", "another-repositorys-version"],
 )

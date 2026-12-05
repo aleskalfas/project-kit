@@ -44,6 +44,7 @@ from project_kit import slot_commands as sc
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.document_contracts import ANY, Contract, Form, check
 from tests.in_process import load, route_pkit, run_main
+from tests.software_engineering_floor_support import python_environment, run_check
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SE = REPO_ROOT / ".pkit" / "capabilities" / "software-engineering"
@@ -94,7 +95,7 @@ def _python_bundle() -> dict[str, Any]:
 def test_software_engineering_provides_the_role_and_defines_the_floors_slot() -> None:
     package = _package(SE)
     connections = package["connections"]
-    assert connections["roles"] == ["pkit::code-checks"]
+    assert connections["roles"] == ["pkit::code-checks", "pkit::good-practice"]
     point = connections["extension-points"]["accepts"][POINT]
     assert {k: point[k] for k in ("schema_version", "schema", "combination", "inert")} == {
         "schema_version": 1,
@@ -132,7 +133,7 @@ def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     bundle = _python_bundle()
     assert bundle["command"] == "check"
     assert bundle["bound"] == 300
-    ruff, counter = bundle["tools"]
+    ruff, counter, _finder = bundle["tools"]
     assert (ruff["name"], ruff["reads"], ruff["format-rule"]) == ("ruff", "file", "format")
     assert ruff["line"]["settings"] == RUFF_SETTINGS
     assert (REPO_ROOT / RUFF_SETTINGS).is_file()
@@ -276,8 +277,8 @@ FINDING = {"tool": "ruff", "rule": "F401", "file": "a.py", "line": 1, "message":
 def test_a_bundles_answer_is_read_against_its_form(
     output: Any, project: bool, why: str | None
 ) -> None:
-    (bundles,) = load("software-engineering", "bundles")
-    answer = bundles.read_answer(_envelope(output), project=project)
+    (contract,) = load("software-engineering", "contract")
+    answer = contract.read_answer(_envelope(output), project=project)
     if why is None:
         assert not isinstance(answer, str), answer
         assert answer.findings == [FINDING]
@@ -286,9 +287,9 @@ def test_a_bundles_answer_is_read_against_its_form(
 
 
 def test_a_run_that_did_not_answer_is_no_answer() -> None:
-    (bundles,) = load("software-engineering", "bundles")
+    (contract,) = load("software-engineering", "contract")
     envelope = {"ending": "overran", "why": "it ran past 300 s", "stderr_tail": "x\nlast"}
-    assert bundles.read_answer(envelope, project=False) == "it ran past 300 s (it said: last)"
+    assert contract.read_answer(envelope, project=False) == "it ran past 300 s (it said: last)"
 
 
 # --- the check in this process, with no bundle installed ------------------------------------
@@ -338,15 +339,7 @@ def test_a_base_that_cannot_be_read_fails_the_check(make_adopter_repo: MakeAdopt
 
 @pytest.fixture
 def ruff_environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """An environment whose `bin/ruff` is the ruff beside this interpreter, and whose
-    `bin/python`, which runs the counter, is this interpreter."""
-    ruff = Path(sys.executable).parent / "ruff"
-    assert ruff.is_file(), "ruff is a development package of project-kit"
-    environment = tmp_path_factory.mktemp("environment")
-    (environment / "bin").mkdir()
-    (environment / "bin" / "ruff").symlink_to(ruff)
-    (environment / "bin" / "python").symlink_to(sys.executable)
-    return environment
+    return python_environment(tmp_path_factory.mktemp("environment"))
 
 
 @pytest.fixture
@@ -354,30 +347,6 @@ def python_project(make_adopter_repo: MakeAdopterRepo) -> AdopterRepo:
     repo = make_adopter_repo(capabilities=CAPABILITIES)
     _committed(repo, {"pyproject.toml": EXTENDS, "src/__init__.py": ""})
     return repo
-
-
-def _check(
-    repo: AdopterRepo, environment: Path | None, *args: str
-) -> tuple[int, dict[str, Any], str]:
-    """Run the check as a process with `--json`, `environment` named as active."""
-    env = {**os.environ}
-    env.pop("PKIT_OFFLINE", None)
-    env.pop("VIRTUAL_ENV", None)
-    if environment is not None:
-        env["VIRTUAL_ENV"] = str(environment)
-    proc = subprocess.run(
-        [sys.executable, str(repo.root / SE_REL / "scripts" / "check.py"), *args, "--json"],
-        cwd=repo.root,
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-    try:
-        document = json.loads(proc.stdout)
-    except ValueError:
-        pytest.fail(f"no document: {proc.stdout}\n{proc.stderr}")
-    return proc.returncode, document, proc.stderr
 
 
 def _findings(document: dict[str, Any]) -> list[tuple[Any, ...]]:
@@ -391,7 +360,7 @@ def _findings(document: dict[str, Any]) -> list[tuple[Any, ...]]:
 @pytest.mark.usefixtures("pkit_on_path")
 def test_a_change_that_passes(python_project: AdopterRepo, ruff_environment: Path) -> None:
     python_project.write({"src/ok.py": "def add(a, b):\n    return a + b\n", "notes.md": "x\n"})
-    code, document, stderr = _check(python_project, ruff_environment)
+    code, document, stderr = run_check(python_project, environment=ruff_environment)
     assert code == 0, (document, stderr)
     assert document["passed"] is True
     (run,) = document["bundles"]
@@ -412,7 +381,7 @@ def test_a_change_that_fails_on_a_finding(
             "src/loose.py": "x=[1,\n2]\n",
         }
     )
-    code, document, _ = _check(python_project, ruff_environment)
+    code, document, _ = run_check(python_project, environment=ruff_environment)
     assert code == 1
     assert document["passed"] is False
     assert _findings(document) == [
@@ -431,12 +400,13 @@ def test_a_missing_tool_fails_and_says_how_to_install_it(
     empty = tmp_path / "empty-environment"
     (empty / "bin").mkdir(parents=True)
     python_project.write({"src/ok.py": "x = 1\n"})
-    code, document, _ = _check(python_project, empty)
+    code, document, _ = run_check(python_project, environment=empty)
     assert code == 1
-    ruff, counter = document["findings"]
-    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter)] == [
+    ruff, counter, finder = document["findings"]
+    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter, finder)] == [
         ("ruff", "missing-tool", "new"),
         ("counter", "missing-tool", "new"),
+        ("finder", "missing-tool", "new"),
     ]
     assert "uv add --dev ruff" in ruff["message"]
     assert "project's own interpreter" in counter["message"]
@@ -450,7 +420,7 @@ def test_settings_that_do_not_extend_the_bundles_fail_and_print_the_line(
     repo = make_adopter_repo(capabilities=CAPABILITIES)
     _committed(repo, {"pyproject.toml": "[tool.ruff.lint]\nselect = ['F']\n"})
     repo.write({"src/ok.py": "x = 1\n"})
-    code, document, _ = _check(repo, ruff_environment)
+    code, document, _ = run_check(repo, environment=ruff_environment)
     assert code == 1
     (finding,) = document["findings"]
     assert (finding["rule"], finding["file"], finding["standing"]) == (
@@ -464,7 +434,7 @@ def test_settings_that_do_not_extend_the_bundles_fail_and_print_the_line(
     assert "[tool.ruff]" in line["place"]
     # Adding the line mends it, and a change to the configuration touches every file.
     repo.write({"pyproject.toml": EXTENDS})
-    code, document, _ = _check(repo, ruff_environment)
+    code, document, _ = run_check(repo, environment=ruff_environment)
     assert code == 0, document
     assert document["bundles"][0]["files"] == ["src/ok.py"]
 
@@ -476,7 +446,7 @@ def test_a_head_that_is_a_commit_is_copied_and_checked(
 ) -> None:
     head = python_project.commit("head", {"src/bad.py": "import os\n"})
     python_project.git("reset", "--hard", "HEAD~1")
-    code, document, _ = _check(python_project, ruff_environment, "--head", head)
+    code, document, _ = run_check(python_project, "--head", head, environment=ruff_environment)
     assert code == 1
     assert document["head"]["commit"] == head
     assert _findings(document) == [("python", "ruff", "F401", "src/bad.py", 1, "new")]
@@ -510,7 +480,7 @@ def test_a_projects_own_bundle_runs_beside_the_languages(
     finding = {"tool": "own", "rule": "unused", "file": "src/ok.py", "line": 2, "message": "m"}
     _project_bundle(python_project, f"print(json.dumps({{'findings': [{finding!r}]}}))\n")
     python_project.write({"src/ok.py": "x = 1\ny = 2\n"})
-    code, document, _ = _check(python_project, ruff_environment)
+    code, document, _ = run_check(python_project, environment=ruff_environment)
     assert code == 1
     assert sorted(b["id"] for b in document["bundles"]) == ["project.own", "python"]
     assert ("project.own", "own", "unused", "src/ok.py", 2, "new") in _findings(document)
@@ -523,7 +493,7 @@ def test_a_bundle_that_gives_no_answer_fails(
 ) -> None:
     _project_bundle(python_project, "sys.exit(3)\n")
     python_project.write({"src/ok.py": "x = 1\n"})
-    code, document, _ = _check(python_project, ruff_environment)
+    code, document, _ = run_check(python_project, environment=ruff_environment)
     assert code == 1
     (finding,) = [f for f in document["findings"] if f["bundle"] == "project.own"]
     assert (finding["rule"], finding["standing"]) == ("no-answer", "new")
@@ -621,12 +591,12 @@ def test_the_checks_document_holds_its_contract(
     repo = make_adopter_repo(capabilities=CAPABILITIES)
     _committed(repo, {"pyproject.toml": "[tool.ruff.lint]\nselect = ['F']\n"})
     repo.write({"src/bad.py": "import os\n", "notes.md": "x\n"})
-    _, ran, _ = _check(repo, ruff_environment)
-    _, unread, _ = _check(repo, ruff_environment, "--base", "refs/heads/nowhere")
+    _, ran, _ = run_check(repo, environment=ruff_environment)
+    _, unread, _ = run_check(repo, "--base", "refs/heads/nowhere", environment=ruff_environment)
     limited = EXTENDS + "\n[tool.software-engineering-python]\nfile-lines = 1\n"
     repo.commit("limited", {"pyproject.toml": limited, "src/bad.py": "x = 1\n"})
     repo.write({"src/bad.py": "x = 1\ny = 2\n"})
-    _, sized, _ = _check(repo, ruff_environment)
+    _, sized, _ = run_check(repo, environment=ruff_environment)
     assert any(f.get("measure") == "file-lines" for f in sized["findings"]), sized
     (report,) = load("software-engineering", "report")
     check(

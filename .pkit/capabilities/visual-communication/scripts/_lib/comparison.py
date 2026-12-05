@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _lib import formula as fm
-from _lib import layout, names, tokens
+from _lib import layout, names, places, tokens
 from _lib.full_read import FullRead
 from _lib.libraries import FOUNDATIONS, Library, Version
 
@@ -98,13 +98,15 @@ class Change:
 @dataclass(frozen=True)
 class Comparison:
     """What the comparison of `earlier` with `later`, two versions of the library `name`,
-    found: each break and each addition, in the order of what they lie in."""
+    found: each break and each addition, in the order of what they lie in. `place` is the
+    library's place, by which its words name it beside its name (DEC-084 point 4)."""
 
     name: str
     earlier: Version
     later: Version
     breaks: tuple[Change, ...] = ()
     additions: tuple[Change, ...] = ()
+    place: places.Place | None = None
 
     @property
     def segment(self) -> str:
@@ -123,7 +125,8 @@ class Comparison:
         later number keeps the major its breaks need raised, then each break and each
         addition, a line each."""
         needs = "a major" if self.breaks else f"at least a {self.segment}"
-        head = f"{self.name} {self.earlier} to {self.later}: the number needs {needs}"
+        named = places.said(self.name, self.place)
+        head = f"{named} {self.earlier} to {self.later}: the number needs {needs}"
         if not self.allowed:
             head += f", and {self.later} keeps major {self.earlier.major}"
         return [
@@ -152,12 +155,14 @@ def compare(earlier: FullRead, later: FullRead) -> Comparison:
     where a brand could not be read, or where the later version cannot read a component the
     earlier one promises."""
     if earlier.name != later.name:
-        raise ComparisonError(f"{earlier.label} and {later.label} are versions of two libraries")
+        raise ComparisonError(f"{earlier.said} and {later.said} are versions of two libraries")
     kind, now = _library(earlier).kind, _library(later).kind
     found = _Found()
     if kind != now:
         found.broken(
-            f"`{earlier.name}`", f"is of kind `{now}`, where it was `{kind}`", "DEC-003 point 6"
+            earlier.said_library(earlier.name),
+            f"is of kind `{now}`, where it was `{kind}`",
+            "DEC-003 point 6",
         )
     else:
         _builds_on(earlier, later, found)
@@ -172,7 +177,12 @@ def compare(earlier: FullRead, later: FullRead) -> Comparison:
             _components(earlier, later, found)
             _brand(earlier, later, found)
     return Comparison(
-        earlier.name, earlier.version, later.version, tuple(found.breaks), tuple(found.additions)
+        earlier.name,
+        earlier.version,
+        later.version,
+        tuple(found.breaks),
+        tuple(found.additions),
+        later.placed.get(later.name),
     )
 
 
@@ -181,7 +191,7 @@ def _library(read: FullRead) -> Library:
     not be read with its bases."""
     if read.library is None or read.scope is None:
         why = "; ".join(finding.message for finding in read.findings) or "it could not be read"
-        raise ComparisonError(f"{read.label} cannot be compared: {why}")
+        raise ComparisonError(f"{read.said} cannot be compared: {why}")
     return read.library
 
 
@@ -193,7 +203,8 @@ def _builds_on(earlier: FullRead, later: FullRead, found: _Found) -> None:
         major = majors.get(need.name)
         if major is not None and major != need.major:
             found.broken(
-                f"`{earlier.name}`, builds on `{need.name}`",
+                f"{earlier.said_library(earlier.name)}, builds on "
+                f"{earlier.said_library(need.name)}",
                 f"major {major}, where it built on major {need.major}",
                 "DEC-003 point 6",
             )
@@ -224,7 +235,7 @@ def _components(earlier: FullRead, later: FullRead, found: _Found) -> None:
         use = f"{earlier.name}/{name}"
         if name in later.unread:
             raise ComparisonError(
-                f"`{use}` cannot be read in {later.label}, so it cannot be compared"
+                f"`{use}` cannot be read in {later.said}, so it cannot be compared"
             )
         if name not in later.components:
             record = "DEC-003 points 6 and 7" if status == "stable" else "DEC-003 point 7"
@@ -1035,7 +1046,7 @@ def _brand(earlier: FullRead, later: FullRead, found: _Found) -> None:
     for read, brand in ((earlier, brand_e), (later, brand_l)):
         if brand is None:
             why = "; ".join(finding.message for finding in read.findings) or "it could not be read"
-            raise ComparisonError(f"{read.label} cannot be compared as a brand: {why}")
+            raise ComparisonError(f"{read.said} cannot be compared as a brand: {why}")
     assert brand_e is not None and brand_l is not None
     for path in brand_e.roles:
         at = f"exported token `{path}`"

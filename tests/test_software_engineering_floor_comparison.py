@@ -39,6 +39,7 @@ from ruamel.yaml import YAML
 from project_kit import default_branch as db
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.in_process import load
+from tests.software_engineering_floor_support import python_environment, run_check
 
 SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
 RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
@@ -401,21 +402,21 @@ def test_a_noqa_is_read_as_ruff_reads_it_and_its_reason_only_after_a_second_hash
 def test_the_command_reads_the_projects_numbers_and_pytests_settings(tmp_path: Path) -> None:
     """DEC-001 point 9: the project's own numbers over the bundle's, a key that names no
     measure a finding; and pytest's settings from the first file that holds its table."""
-    (check,) = load("software-engineering-python", "check.py")
+    limits, counter_run = load("software-engineering-python", "limits", "counter_run")
     (tmp_path / "pyproject.toml").write_text(
         "[tool.ruff]\nline-length = 100\n\n[tool.software-engineering-python]\n"
         '"file-lines" = 1200  # generated parsers\ncomplexity = 8\nfile-line = 3\n\n'
         "[tool.pytest.ini_options]\npython_files = ['check_*.py']\n",
         encoding="utf-8",
     )
-    numbers, findings = check.read_numbers(tmp_path)
+    numbers, findings = limits.read_numbers(tmp_path)
     assert numbers["file-lines"] == (1200, 1000, "pyproject.toml")
     assert numbers["complexity"] == (8, 10, "pyproject.toml")
     assert numbers["parameters"] == (5, 5, None)
     assert [(f["rule"], f["line"]) for f in findings] == [("unknown-number", 7)]
-    assert check.read_tests(tmp_path) == {"files": ["check_*.py"], "functions": []}
+    assert counter_run.read_tests(tmp_path) == {"files": ["check_*.py"], "functions": []}
     (tmp_path / "pytest.ini").write_text("[pytest]\npython_functions = should_\n", "utf-8")
-    assert check.read_tests(tmp_path) == {"files": [], "functions": ["should_"]}
+    assert counter_run.read_tests(tmp_path) == {"files": [], "functions": ["should_"]}
 
 
 # --- the comparison -----------------------------------------------------------------------------
@@ -625,12 +626,7 @@ def test_the_check_reads_the_floors_project_file_through_read_floor() -> None:
 
 @pytest.fixture
 def environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """An environment whose `bin/ruff` and `bin/python` are this interpreter's."""
-    folder = tmp_path_factory.mktemp("environment")
-    (folder / "bin").mkdir()
-    (folder / "bin" / "ruff").symlink_to(Path(sys.executable).parent / "ruff")
-    (folder / "bin" / "python").symlink_to(sys.executable)
-    return folder
+    return python_environment(tmp_path_factory.mktemp("environment"))
 
 
 def _pyproject(**numbers: int) -> str:
@@ -648,23 +644,6 @@ def _project(
     repo.write({"pyproject.toml": _pyproject(**numbers), **files})
     repo.commit("base", files=None)
     return repo
-
-
-def _check(repo: AdopterRepo, environment: Path) -> tuple[int, dict[str, Any]]:
-    env = {**os.environ, "VIRTUAL_ENV": str(environment)}
-    env.pop("PKIT_OFFLINE", None)
-    proc = subprocess.run(
-        [sys.executable, str(repo.root / SE_REL / "scripts" / "check.py"), "--json"],
-        cwd=repo.root,
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-    try:
-        return proc.returncode, json.loads(proc.stdout)
-    except ValueError:
-        pytest.fail(f"no document: {proc.stdout}\n{proc.stderr}")
 
 
 def _judged(document: dict[str, Any], *rules: str) -> list[tuple[Any, ...]]:
@@ -688,12 +667,12 @@ def test_a_finding_the_base_had_is_held_and_one_the_change_adds_is_new(
 ) -> None:
     repo = _project(make_adopter_repo, {"src/a.py": "import os\n\nx = 1\n"})
     repo.write({"src/a.py": "import os\n\nx = 1\ny = 2\n"})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert _judged(document, "F401") == [("F401", "src/a.py", "held")]
     assert document["bundles"][0]["base_files"] == ["src/a.py"]
     repo.write({"src/a.py": "import os\nimport sys\n\nx = 1\n"})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert sorted(_judged(document, "F401")) == [
         ("F401", "src/a.py", "held"),
@@ -708,7 +687,7 @@ def test_a_file_over_its_limit_fails_where_it_is_new_or_grows_and_passes_where_i
 ) -> None:
     repo = _project(make_adopter_repo, {"src/big.py": _lines("a", 6)}, file_lines=4)
     repo.write({"src/new.py": _lines("b", 5)})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "file-lines") == [("file-lines", "src/new.py", "new")]
     (finding,) = [f for f in document["findings"] if f["rule"] == "file-lines"]
@@ -720,11 +699,11 @@ def test_a_file_over_its_limit_fails_where_it_is_new_or_grows_and_passes_where_i
     )
     (repo.root / "src" / "new.py").unlink()
     repo.write({"src/big.py": _lines("a", 7)})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "file-lines") == [("file-lines", "src/big.py", "new")]
     repo.write({"src/big.py": _lines("a", 5)})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert _judged(document, "file-lines") == [("file-lines", "src/big.py", "held")]
 
@@ -737,7 +716,7 @@ def test_a_moved_or_split_file_passes_and_code_copied_does_not(
     old = "import os\n\n" + _lines("a", 8)
     repo = _project(make_adopter_repo, {"src/big.py": old}, file_lines=4)
     repo.git("mv", "src/big.py", "src/moved.py")
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert sorted(_judged(document, "F401", "file-lines")) == [
         ("F401", "src/moved.py", "held"),
@@ -747,7 +726,7 @@ def test_a_moved_or_split_file_passes_and_code_copied_does_not(
     repo.git("mv", "src/moved.py", "src/big.py")
     rest = "".join(_lines("a", 8).splitlines(keepends=True)[3:])
     repo.write({"src/big.py": "import os\n\n" + _lines("a", 3), "src/part.py": rest})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert sorted(_judged(document, "file-lines")) == [
         ("file-lines", "src/big.py", "held"),
@@ -757,7 +736,7 @@ def test_a_moved_or_split_file_passes_and_code_copied_does_not(
     repo.git("checkout", "--", "src/big.py")
     (repo.root / "src" / "part.py").unlink()
     repo.write({"src/copy.py": old})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert sorted(_judged(document, "F401", "file-lines")) == [
         ("F401", "src/copy.py", "new"),
@@ -779,7 +758,7 @@ def test_an_exclusion_and_an_exception_are_reported_with_their_reasons(
             "src/a.py": "import os  # noqa: F401  # the plugin loader imports it\n\nx = 1\n",
         }
     )
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert sorted(_judged(document)) == [
         ("exception", "src/a.py", "reported"),
@@ -793,7 +772,7 @@ def test_an_exclusion_and_an_exception_are_reported_with_their_reasons(
             "src/a.py": "import os  # noqa: F401\n\nx = 1\n",
         }
     )
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert ("no-reason", None, "new") in _judged(document)
     assert ("reason-missing", "src/a.py", "new") in _judged(document)
@@ -806,18 +785,18 @@ def test_a_loosened_number_needs_its_reason_and_is_reported_with_it(
 ) -> None:
     repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"})
     repo.write({"pyproject.toml": _pyproject(file_lines=1200)})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "no-reason", "loosening") == [("no-reason", None, "new")]
     reason = {"bundle": "python", "tool": "counter", "setting": "file-lines", "reason": "parsers"}
     repo.write({FLOOR: _yaml({"schema_version": 1, "loosenings": [reason]})})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     (reported,) = [f for f in document["findings"] if f["rule"] == "loosening"]
     assert reported["message"].endswith(": parsers")
     # A tightening asks for nothing.
     repo.write({"pyproject.toml": _pyproject(file_lines=800), FLOOR: "schema_version: 1\n"})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
 
 
@@ -840,7 +819,7 @@ def test_a_ban_the_projects_own_table_leaves_out_is_a_loosening_that_needs_its_r
     kept = [ban for ban in _bundles_bans() if not ban.startswith('"runpy.run_path"')]
     table = "\n[tool.ruff.lint.flake8-tidy-imports.banned-api]\n" + "\n".join([own, *kept]) + "\n"
     repo.write({"pyproject.toml": _pyproject() + table})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     (finding,) = [f for f in document["findings"] if f["standing"] == "new"]
     assert finding["rule"] == "no-reason"
@@ -852,7 +831,7 @@ def test_a_ban_the_projects_own_table_leaves_out_is_a_loosening_that_needs_its_r
         "reason": "the task runner runs its recipes by path",
     }
     repo.write({FLOOR: _yaml({"schema_version": 1, "loosenings": [reason]})})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     (reported,) = [f for f in document["findings"] if f["rule"] == "loosening"]
     assert reported["message"].endswith(": the task runner runs its recipes by path")
@@ -861,7 +840,7 @@ def test_a_ban_the_projects_own_table_leaves_out_is_a_loosening_that_needs_its_r
         [own, *_bundles_bans()]
     )
     repo.write({"pyproject.toml": _pyproject() + table + "\n", FLOOR: "schema_version: 1\n"})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert not [f for f in document["findings"] if f["rule"] == "loosening"]
 
@@ -879,13 +858,13 @@ def test_a_per_file_loosening_the_base_had_is_held_when_the_environment_changes(
     repo.write({"pyproject.toml": _pyproject() + ignores, **files})
     repo.commit("base", files=None)
     repo.write({"uv.lock": "version = 1\n"})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     (loosening,) = [f for f in document["findings"] if f["rule"] == "loosening"]
     assert "F401" in loosening["message"] and "as at the base" in loosening["message"]
     # Turned off for a folder the base did not turn it off for, it fails.
     repo.write({"pyproject.toml": _pyproject() + ignores.replace("tests/*", "src/*")})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "no-reason", "loosening") == [("no-reason", None, "new")]
 
@@ -899,7 +878,7 @@ def test_a_number_the_change_misspells_or_gives_not_whole_fails(
     the base as it was (DEC-001 point 9)."""
     repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"})
     repo.write({"pyproject.toml": _pyproject(file_line=3)})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "new")]
     repo.write(
@@ -908,7 +887,7 @@ def test_a_number_the_change_misspells_or_gives_not_whole_fails(
             + '\n[tool.software-engineering-python]\nfile-lines = "3"\n'
         }
     )
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "new")]
 
@@ -921,11 +900,11 @@ def test_a_number_the_base_already_misspelt_is_held(
     """Held whether the change touches the `pyproject.toml` or not."""
     repo = _project(make_adopter_repo, {"src/a.py": "x = 1\n"}, file_line=3)
     repo.write({"src/a.py": "x = 2\n"})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "held")]
     repo.write({"pyproject.toml": _pyproject(file_line=3, parameters=4)})
-    code, document = _check(repo, environment)
+    code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert _judged(document, "unknown-number") == [("unknown-number", "pyproject.toml", "held")]
 

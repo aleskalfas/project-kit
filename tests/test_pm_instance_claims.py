@@ -1023,6 +1023,39 @@ def test_the_guard_refuses_another_seats_task_and_passes_a_void_claim(ic, root) 
     assert _guard(ic, gh, _seat_clone(ic, root, holders=freed)).outcome == ic.PASSED
 
 
+def test_the_merge_comment_names_the_seat_that_landed_another_seats_task(ic, root) -> None:
+    """DEC-093 point 1: a merge of another seat's Task is not refused, and its comment
+    names the owner and the seat the landing clone holds, and no path on its machine.
+    The planner's clone posts it once, however many runs complete the merge."""
+    gh = FakeGitHub()
+    gh.add(7)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"))
+    held = {"worker-1": _held(ic, key="k1"), "worker-2": _held(ic)}
+    planner = _seat_clone(ic, root, role=ic.PLANNER, holders=held)
+    found = ic.owned_elsewhere(7, planner, {}, run=gh)
+    assert found == ic.Elsewhere(owner="seat worker-1, instance 1")
+    assert ic.post_merge_comment(7, 496, found.owner, planner, {}, run=gh)
+    assert ic.post_merge_comment(7, 496, found.owner, planner, {}, run=gh)
+    comments = [c["body"] for c in gh.issues[7].comments if c["body"].startswith("[merge]")]
+    assert len(comments) == 1
+    assert comments[0].startswith(
+        "[merge] PR #496 merged for #7, which seat worker-1, instance 1 owns, from a clone "
+        "that holds seat worker-2."
+    )
+    assert str(root) not in comments[0]
+    # Its own Task, or one no claim holds, is no other instance's.
+    gh.add(8)
+    gh.post(8, _seat_stamp(ic, "worker-2", 2, "k2"))
+    assert ic.owned_elsewhere(8, planner, {}, run=gh) == ic.Elsewhere()
+    gh.add(9)
+    assert ic.owned_elsewhere(9, planner, {}, run=gh) == ic.Elsewhere()
+
+
+def test_the_merge_comment_says_a_clone_with_no_seat_holds_none(ic, root) -> None:
+    _key, body = ic.merge_comment(7, 496, "instance 3", _clone(ic, root))
+    assert "from a clone that holds no seat." in body
+
+
 def test_the_guard_refuses_a_claim_it_cannot_judge(ic, root) -> None:
     gh = FakeGitHub()
     gh.add(7)

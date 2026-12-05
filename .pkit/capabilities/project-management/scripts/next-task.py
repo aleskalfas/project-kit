@@ -13,6 +13,7 @@ A worker takes its next task from one pool that every seat shares, or, where
 the topology declares pools of workers, from the pools its seat serves:
 
     next-task [--dry-run] [--yes] [--limit N] [--task N]
+              [--bypass-idle "<reason>" [--bypass-idle-for <days>]]
 
 It picks the next ready Task, the highest in priority first (DEC-012), within
 the scope of the seat this clone holds, and starts it, claimed, through
@@ -42,6 +43,14 @@ Steps:
     A clone that holds no seat, holds a planner's seat or whose seat cannot be
     confirmed takes nothing. Outside a topology a clone takes with no scope.
     Code that cannot read the topology in full takes nothing (DEC-061 point 9).
+  - The gate on new work (DEC-094 point 1), once the clone's seat is
+    confirmed and before the pool is read: while the account has an idle pull
+    request of its own, where the project runs seats one that closes a Task
+    this clone's seat owns, it takes no Task, a Task it would take over from a
+    lapsed claim included, and lists each with how long it has been idle and
+    the ways to deal with it (`_lib/idle_gate`). `--bypass-idle "<reason>"`,
+    with `--bypass-idle-for <days>`, is handed to the `start-work` it runs,
+    which posts its audit on the Task it starts.
   - The pools (DEC-061 point 5, ADR-072 point 2): where the topology declares
     pools, the open milestones are read once and mapped to their pools by
     their `Pool:` lines (`_lib/pools`), and the reckoning keeps only a Task
@@ -102,6 +111,8 @@ Exit codes:
      declared, the line says why in terms of the seat's pools
   6  the Task `--task` names is not among those this clone may take, or another
      instance claimed it first, so nothing was started; the line says why
+  7  the account has an idle pull request of its own no bypass passes over, so
+     nothing was started; the lines name each (DEC-094)
   *  a failed `start-work` passes its exit code through
 """
 
@@ -123,6 +134,7 @@ from _lib import (
     axis_labels,
     board_status,
     bootstrap_gate,
+    idle_gate,
     instance_claims,
     instance_ownership,
     issue_list,
@@ -149,6 +161,10 @@ EXIT_NONE_READY = 5
 #: The Task ``--task`` names is not among those this clone may take, or another
 #: instance claimed it first: nothing was started (DEC-081 point 6).
 EXIT_NOT_OFFERED = 6
+
+#: The account has an idle pull request of its own that no bypass passes over:
+#: nothing was started (DEC-094 point 1).
+EXIT_IDLE = 7
 
 #: How many open issues one listing reads, unless `--limit` says otherwise.
 DEFAULT_LIMIT = 1000
@@ -195,8 +211,12 @@ def main() -> int:
             "start nothing, and exit 6 with why (DEC-081 point 6)."
         ),
     )
+    idle_gate.add_arguments(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
+    wrong = idle_gate.argument_error(args)
+    if wrong is not None:
+        parser.error(wrong)
     if args.limit < 1:
         print("error: --limit must be a positive number.", file=sys.stderr)
         return 2
@@ -246,6 +266,19 @@ def main() -> int:
     if taker.refusal is not None:
         print(f"[refused] next-task: {taker.refusal}", file=sys.stderr)
         return 2
+
+    # The gate on new work (DEC-094 point 1): while the account has an idle pull
+    # request of its own, no Task is taken, unless a bypass is handed to start-work.
+    idle = idle_gate.check(capability_root, config, clone=taker.clone, person=person)
+    for note in idle.notes:
+        print(f"[warn] next-task: idle: {note}; the gate passes", file=sys.stderr)
+    for line in idle.passed_lines():
+        print(line)
+    if idle.refuses and args.bypass_idle is None:
+        print(
+            idle_gate.refusal("next-task", None, idle, again="pkit pm next-task"), file=sys.stderr
+        )
+        return EXIT_IDLE
 
     # Where the topology declares pools, the open milestones are read once, and
     # the seat takes only from its pools' (DEC-061 point 5, ADR-072 point 2).
@@ -426,6 +459,7 @@ def main() -> int:
             dry_run=args.dry_run,
             capability_root_arg=args.capability_root,
             allow_foreign_repo=session_guard.confirmed(passage),
+            bypass_idle=idle_gate.handed_on(args),
         )
         if rc == 0:
             if not args.dry_run:
@@ -579,11 +613,17 @@ def _held(resolution: instance_ownership.OwnershipResolution) -> str:
 
 
 def _start_work(
-    number: int, *, dry_run: bool, capability_root_arg: Path | None, allow_foreign_repo: bool
+    number: int,
+    *,
+    dry_run: bool,
+    capability_root_arg: Path | None,
+    allow_foreign_repo: bool,
+    bypass_idle: Sequence[str] = (),
 ) -> int:
     """Run `start-work <N> --yes` and return its exit code. A confirmed
-    foreign-repo override is handed on, so that gate is confirmed once."""
-    cmd = [sys.executable, str(_HERE / "start-work.py"), str(number), "--yes"]
+    foreign-repo override is handed on, so that gate is confirmed once, and so is
+    a bypass of the gate on new work, ``bypass_idle``, as its arguments."""
+    cmd = [sys.executable, str(_HERE / "start-work.py"), str(number), "--yes", *bypass_idle]
     if dry_run:
         cmd.append("--dry-run")
     if allow_foreign_repo:

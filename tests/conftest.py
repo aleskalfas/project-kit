@@ -142,6 +142,27 @@ def outside_any_clash_checks(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "read_key", lambda *_a, _off=off, **_k: _off)
 
 
+#: What a test's gate on new work reads of its days, unless the test says otherwise.
+IDLE_OFF = "`idle_change_days` is 0 in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_idle_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that turned the gate on new work off, whatever this
+    checkout's default branch holds. The commands that start a Task read the days at
+    the default branch, then the open pull requests
+    ([project-management:DEC-094-idle-changes-gate-new-work]), which no test may reach.
+    Each copy of `_lib/idle_gate` loaded answers the days `0`; a test that needs the
+    gate stands in for the days in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "idle_gate.py")):
+            continue
+        off = module.idle_changes.Days(0, IDLE_OFF)
+        monkeypatch.setattr(module, "read_days", lambda *_a, _off=off, **_k: _off)
+
+
 @pytest.fixture(autouse=True)
 def no_claims_to_check(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test runs as a project whose changes make no deferred build owed. The

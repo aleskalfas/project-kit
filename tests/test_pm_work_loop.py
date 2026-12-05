@@ -33,7 +33,8 @@ yet (DEC-060). Held here:
   shows such a plan
 - **the storyboard walks one round of each role** the loop serves
 - **the worker mends its own pull requests first** (#2184): one that conflicts
-  with the default branch, by merging that branch in, then a fix round, before
+  with the default branch, by merging that branch in and running its command
+  again (#3796), then a fix round, before
   the next Task. A released seat's pull request in Review is the person's to
   hand over, and the storyboard and the README show each situation
 - **the README's exit table of `next-task`** names a declined prompt
@@ -259,6 +260,14 @@ def test_the_worker_mends_its_own_pull_requests_before_the_next_task() -> None:
     # A conflict is mended by merging the default branch in, never by rewriting.
     assert "merge the default branch in" in flat
     assert "Never rebase and never force-push" in flat
+    # Once pushed, the worker runs again the command the conflict stopped, so its
+    # review goes on without the person, and the merge stays theirs (#3796).
+    mended = _flat(worker[conflict:fix])
+    assert (
+        "push, and run again the command you last ran for the pull request: `review-work`, "
+        "or the landing command the person had you run, without its `--yes`" in mended
+    )
+    assert "[project-management:DEC-090-clashes-caught-before-review] points 5 and 6" in mended
     # The fix round is transition-state's, and carries only the blocking findings.
     assert "[transition-state](transition-state.md)'s review step" in flat
     assert "fix only the blocking ones" in flat
@@ -524,6 +533,7 @@ def test_the_storyboard_shows_each_situation_of_a_later_round_once() -> None:
         assert walk.count(situation) == 1, situation
     assert "pkit pm show-pr feat/320-export-csv" in later
     assert "git merge origin/main" in later and "Never a rebase or a force-push" in later
+    assert "then `pkit pm review-work 320` again" in later
     assert "`pkit pm next-task --yes`" in later and "never offers #325" in later
 
 
@@ -546,7 +556,7 @@ def test_the_readme_says_a_skeleton_s_change_waits_in_review_on_its_entries() ->
     writes = "the skeleton's change also writes the conventions it settles into that corpus"
     assert writes in section
     assert f"its pull request waits in Review until then ({FOUNDATION} point 2)" in section
-    assert f"the Task stays the worker's while it waits ({SEATS} point 9)" in section
+    assert f"so its claim does not lapse while it waits ({SEATS} point 9)" in section
 
 
 def test_the_readme_lists_show_pr_s_mergeable_field_and_its_branch_form() -> None:

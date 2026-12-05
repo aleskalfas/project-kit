@@ -48,6 +48,7 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#the-producer-software-engineer
         - .pkit/capabilities/software-engineering/README.md#the-development-process
         - .pkit/capabilities/software-engineering/README.md#the-conventions-corpus
+        - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
         - .pkit/capabilities/software-engineering/README.md#the-answers-it-writes
         - .pkit/capabilities/software-engineering/README.md#a-foundation-fills-the-corpus
         - .pkit/capabilities/software-engineering/README.md#the-code-review-panel
@@ -267,7 +268,7 @@ $ pkit capabilities install software-engineering | grep -e Installed -e binds -e
 
 Ask the `software-engineer` agent to make the change, such as the code an issue asks for. It works in this order ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)):
 
-1. It reads your conventions corpus, before it writes any code. Where the corpus says nothing on a choice, it says so, such as "no project conventions found for X; proceeding as a careful generalist".
+1. It reads the pages of good practice ([The pages of good practice](#the-pages-of-good-practice)), then your conventions corpus, before it writes any code. Where the corpus is silent on a choice, it says so: "no project conventions found for X; proceeding by the pages of good practice".
 2. It reads the code the change touches and the code around it, and looks for code it can reuse.
 3. It builds the code and its tests by the development process ([Build a piece of work](#build-a-piece-of-work)). It first frames the change's structure in a short design, and weighs what the change can break. It applies the corpus to each choice the change settles, such as naming, layout and error handling.
 4. Where a design fork arises that nothing settles, it names the fork and its trade-off, and you decide. It also names any restructuring the change did, or leaves for later.
@@ -276,6 +277,35 @@ Ask the `software-engineer` agent to make the change, such as the code an issue 
 7. Where you installed a language's checks, it runs the floor's check on the change and mends what fails it ([The floor of checks](#the-floor-of-checks)).
 8. It commits only the files its change touched, each by name. A file it finds changed that its change did not touch stays out of the commit, as it was, and its hand-off names it.
 9. It hands the change back for review, and its hand-off says whether it wrote answers. The reviewers of the change judge its design. It opens no pull request, invokes no reviewer, and merges nothing.
+
+### The pages of good practice
+
+A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships one, and a capability for a language may add one for its language. The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
+
+- **Installing software-engineering puts its page on the list, with no step of yours.** Each agent asks the project for its list of pages each time it runs, and reads each page the list holds. The first `pkit connections resolve` in the fence below shows the list right after the install.
+- **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
+- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next run on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
+
+```console
+$ pkit capabilities install project-management >/dev/null 2>&1
+$ pkit capabilities install software-engineering >/dev/null 2>&1
+$ pkit connections resolve pkit::good-practice:pages
+    pkit::good-practice:pages
+                         additive · inert fail · default always — resolved
+                         entry    software-engineering — the default
+                         filler   default of software-engineering (always): taken
+$ mkdir -p docs/pkit/fillers/pkit/good-practice
+$ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
+$ pkit connections resolve pkit::good-practice:pages
+    pkit::good-practice:pages
+                         additive · inert fail · default always — resolved
+                         value    no entries
+                         removed  software-engineering — Our conventions hold the standard we build to. (from the default)
+                         filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
+                         filler   default of software-engineering (always): taken
+```
+
+The list first holds software-engineering's page. Once the page is dropped, the list holds none, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 
@@ -287,11 +317,12 @@ A walking skeleton is the one thin slice a foundation builds end to end, before 
 
 ### The floor of checks
 
-The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter and limits on the size and complexity of files and functions, and later a type checker. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`, which runs ruff and a counter of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
+The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter, limits on the size and complexity of code, and a finder of copies, and later a type checker. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`, which runs ruff, and a counter and a finder of copies of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
 
 - **The software-engineer runs it on each change it builds,** as `pkit software-engineering check`. It runs each language's tools on the files the change touches, at the change and at your default branch. It fails only on what the change added. Say you add `src/report.py` with an import it never uses: the check names the file, the line and ruff's rule `F401`, and fails.
 - **What it lists and never fails on.** An unused import the file already had before your change is listed as held. A file no installed language covers, such as a `README.md`, is listed too.
 - **Sizes may not grow past their limit.** Say `src/app.py` already has 1,400 lines, over Python's limit of 1,000. A change that adds a line to it fails. A change that splits it in two passes, while the two parts together are over the limit by no more than the file was. Code moved or renamed keeps its findings and sizes, and code copied does not.
+- **A copy fails, never the code it copied.** Say your change copies twelve statements from `orders.py` into `report.py`. The check fails on the copy in `report.py`, and names the lines in `orders.py` the copy matches, which carry no finding. Two pieces of code copied before your change are listed as held, also where your change reformats one of them.
 - **Every exception needs its reason,** written beside it, such as `# noqa: F401  # the plugin loader imports it`. Each path you leave out and each number you raise has its reason in the floor's project file ([the reference, "The floor's project file"](../../../.pkit/capabilities/software-engineering/README.md#the-floors-project-file)). The check lists each with its reason on every run, and fails on one without a reason that your change added.
 - **A missing tool fails it,** and the check says how to install it, such as `uv add --dev ruff`. The tools come from your project's own environment, and the capability installs nothing.
 - **One line in each tool's configuration.** Each language's capability ships its tools' settings. Until your configuration extends them, the check fails and prints the line to add, such as `extend = "…"` in `pyproject.toml`'s `[tool.ruff]` table. The software-engineer adds it in the change it builds, where you review it, and `pkit validate` warns while it is missing.

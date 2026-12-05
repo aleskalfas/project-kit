@@ -1283,13 +1283,15 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
     # its actors to the readers point (#1001) and its settled use cases to the
     # use-case point (#889); software-engineering provides `pkit::code-checks` and
     # defines the floor's slot, which software-engineering-python fills with its
-    # bundle, a static value (#3631). project-management defines the point for checks at
-    # the landing, which software-engineering fills with the floor's entry, a static value
-    # whose entry names a command (#3635).
+    # bundle, a static value (#3631), and provides `pkit::good-practice` and defines
+    # the point of pages, its own page the default (#3737). project-management defines
+    # the point for checks at the landing, which software-engineering fills with the
+    # floor's entry, a static value whose entry names a command (#3635).
     assert [(r.role, r.active) for r in wiring.roles] == [
         ("pkit::analysis", "software-analysis"),
         ("pkit::code-checks", "software-engineering"),
         ("pkit::documentation", "living-docs"),
+        ("pkit::good-practice", "software-engineering"),
         ("pkit::work-tracking", "project-management"),
     ]
     assert [p.point.address for p in wiring.points] == [
@@ -1297,6 +1299,7 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
         "pkit::code-checks:bundles",
         "pkit::documentation:readers",
         "pkit::documentation:reading-evidence",
+        "pkit::good-practice:pages",
         "pkit::work-tracking:doc-check",
         "pkit::work-tracking:fixers",
         "pkit::work-tracking:landing-checks",

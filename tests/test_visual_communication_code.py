@@ -214,7 +214,7 @@ def test_the_lock_is_never_moved(root: Path) -> None:
         (".pkit/brand.css", "does not hold the schema"),
         (".hidden/brand.css", "does not hold the schema"),
         ("../brand.css", "does not hold the schema"),
-        ("visual/libraries/test-brand/brand.css", "library folder"),
+        ("visual/libraries/test-brand/brand/brand.css", "library folder"),
         ("visual/libraries", "library folder"),
         ("web", "is a folder"),
         ("visual/code/brand.css", "folder of declarations"),
@@ -270,7 +270,7 @@ def test_a_lock_that_does_not_hold_is_refused(root: Path, lock: dict[str, str], 
 
 def test_a_lock_whose_majors_do_not_fit_is_refused(root: Path) -> None:
     copy_library(root, RELEASED_FOUNDATIONS, "foundations", "2.0.0")
-    library = root / "visual/libraries/foundations/2.0.0/library.yaml"
+    library = root / "visual/libraries/standard/foundations/2.0.0/library.yaml"
     library.write_text(library.read_text().replace("version: 1.0.0", "version: 2.0.0"))
     declare(root, lock={**LOCK, "foundations": "2.0.0"})
     with pytest.raises(code.CodeRefused, match="does not fit"):
@@ -286,7 +286,7 @@ def test_a_brand_that_is_no_brand_is_refused(root: Path) -> None:
 def add_size_axis(root: Path) -> None:
     """The size axis `device` on the foundations the location holds (DEC-021 point 1), which
     the test brand does not give unless `give_sizes` makes it."""
-    roles = root / "visual/libraries/foundations/1.0.0/roles.yaml"
+    roles = root / "visual/libraries/standard/foundations/1.0.0/roles.yaml"
     text = roles.read_text(encoding="utf-8")
     device = "  device: {kind: size, modes: [desktop, tablet, phone], default: desktop}\n"
     roles.write_text(text.replace("axes:\n", f"axes:\n{device}"), encoding="utf-8")
@@ -295,7 +295,7 @@ def add_size_axis(root: Path) -> None:
 def give_sizes(root: Path) -> None:
     """The test brand the location holds made to give `device` at `desktop`, as it is, and
     on a `phone`, with a narrower `space.3` (DEC-021 point 2)."""
-    folder = root / "visual/libraries/test-brand/1.0.0"
+    folder = root / "visual/libraries/test-brand/brand/1.0.0"
     narrow = {"space": {"$type": "dimension", "3": {"$value": {"value": 8, "unit": "px"}}}}
     write(folder / "tokens/phone.tokens.json", json.dumps(narrow))
     resolver = folder / "test-brand.resolver.json"
@@ -405,7 +405,7 @@ def test_a_record_that_cannot_be_read_fails(root: Path) -> None:
 
 def test_code_stale_by_a_value_fails_naming_the_value(root: Path) -> None:
     run(root)
-    base = root / "visual/libraries/test-brand/1.0.0/tokens/base.tokens.json"
+    base = root / "visual/libraries/test-brand/brand/1.0.0/tokens/base.tokens.json"
     tokens = json.loads(base.read_text(encoding="utf-8"))
     tokens["accent"]["$value"] = "{scheme.ink}"
     base.write_text(json.dumps(tokens), encoding="utf-8")
@@ -585,7 +585,7 @@ def test_code_of_a_brand_built_on_a_base_reads_the_base_its_lock_names(root: Pat
 
 def test_a_library_the_lock_names_that_the_project_does_not_hold_is_refused(root: Path) -> None:
     declare(root, lock={**LOCK, "test-parts": "1.0.0"})
-    with pytest.raises(code.CodeRefused, match=r"test-parts@1\.0\.0, which the project does not"):
+    with pytest.raises(code.CodeRefused, match=r"`test-parts@1\.0\.0`, which the project does not"):
         run(root)
 
 
@@ -770,7 +770,7 @@ def test_a_record_naming_json_code_that_is_missing_fails(root: Path) -> None:
 def test_json_code_stale_by_a_typography_value_fails_naming_the_value(root: Path) -> None:
     declare_json(root)
     run(root)
-    base = root / "visual/libraries/test-brand/1.0.0/tokens/base.tokens.json"
+    base = root / "visual/libraries/test-brand/brand/1.0.0/tokens/base.tokens.json"
     text = base.read_text(encoding="utf-8")
     base.write_text(text.replace('"lineHeight": 1.4', '"lineHeight": 1.6', 1), encoding="utf-8")
     (finding,) = code.findings(root, "visual")
@@ -818,7 +818,8 @@ def shipped_parts(tmp_path: Path) -> Any:
         path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()
     )
     number = copies.Version.parse("1.0.0")
-    return copies.Source("test-parts", number, folder, files, {"released": False}, None)
+    place = copies.places.Place(("test-parts",), "parts")
+    return copies.Source("test-parts", number, folder, files, {"released": False}, None, place)
 
 
 def test_a_side_is_the_code_the_writer_writes_under_the_lock(root: Path) -> None:
@@ -861,4 +862,4 @@ def test_the_difference_in_json_code_is_the_lines_of_the_values_that_changed(
 def test_a_side_that_cannot_be_written_says_why(root: Path) -> None:
     side = before_after.writing(root, "visual", NAME, PARTS_LOCK)
     assert side.files == {}
-    assert "test-parts@1.0.0, which the project does not hold" in side.why
+    assert "`test-parts@1.0.0`, which the project does not hold" in side.why

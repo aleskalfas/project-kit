@@ -162,8 +162,11 @@ def _export(
             f"the piece `{name}` is final ({piece.why_final}), and a final piece takes no export: "
             f"run {copies.take_up_command(name)} to take it up again as a new draft"
         )
-    _refuse_a_lock_that_differs(piece)
-    project = rendering.exportable(piece, libraries.Held(root, where.path))
+    held = libraries.Held(root, where.path)
+    _refuse_a_lock_that_differs(piece, held)
+    for line in libraries.unplaced_said(held):
+        print(line)
+    project = rendering.exportable(piece, held)
     planned = exports.plan(
         project,
         use_stale=use_stale,
@@ -180,11 +183,12 @@ def _export(
     return 0
 
 
-def _refuse_a_lock_that_differs(piece: pl.Piece) -> None:
+def _refuse_a_lock_that_differs(piece: pl.Piece, held: libraries.Held) -> None:
     """Raise Refused where the piece is published and its lock differs from the lock of the
-    version that wrote its current copy, or that lock cannot be read (DEC-017 point 5). It
-    reads the record, not the files, and compares nothing where the record holds no current
-    copy of the piece's own."""
+    version that wrote its current copy, or that lock cannot be read (DEC-017 point 5),
+    naming each version of that lock by its place too, where `held` holds it. It reads the
+    record, not the files, and compares nothing where the record holds no current copy of
+    the piece's own."""
     if not current_copy.keeps(piece):
         return
     record = exports.recorded(piece)
@@ -201,7 +205,7 @@ def _refuse_a_lock_that_differs(piece: pl.Piece) -> None:
             f"next export"
         ) from exc
     if lock != piece.lock:
-        said = ", ".join(f"{library}@{version}" for library, version in sorted(lock.items()))
+        said = held.lock_said(lock)
         raise pl.Refused(
             f"the lock of {piece.file(pl.PIECE_FILE)} differs from the lock of {wrote}: {said}. "
             f"Run `pkit visual upgrade {piece.name}` to propose a move of the lock, or write "

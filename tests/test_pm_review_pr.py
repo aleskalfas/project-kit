@@ -428,7 +428,7 @@ def test_review_brief_names_the_finding_tags_and_widens_no_remit(rpr) -> None:
     """DEC-028's finding tags (#1405): every local reviewer is told the three
     tags, what each does to the merge, and that they widen no remit."""
     brief = rpr._review_brief("reviewer", 99, base="main", head="HEAD")
-    assert brief.endswith(rpr.FINDING_TAGS)
+    assert rpr.FINDING_TAGS in brief
     for tag in ("`[block]`", "`[person]`", "`[advisory]`"):
         assert f"- {tag} — " in brief
     assert "request changes exactly when you have one" in brief
@@ -436,6 +436,25 @@ def test_review_brief_names_the_finding_tags_and_widens_no_remit(rpr) -> None:
     assert "A finding with no tag counts as one" in brief
     assert "`[block] (hard-reject)`" in brief
     assert "The tags widen no remit" in brief
+
+
+def test_review_brief_names_the_judged_block_its_form_and_its_grade(rpr) -> None:
+    """DEC-091 point 1: a reviewer is told a `[block]` may rest on a judgement,
+    the form such a block is written in, and where a grade goes after it."""
+    brief = rpr._review_brief("reviewer", 99, base="main", head="HEAD")
+    assert "`[block] (judged: <the line, as its document words it>)`" in brief
+    assert "`[block] (judged: <the line>) (hard-reject)`" in brief
+
+
+def test_a_reviewer_is_given_the_rulings_on_the_pull_request(rpr, monkeypatch) -> None:
+    """DEC-091 point 4: the brief a reviewer is started with tells it where the
+    person's rulings on the pull request are, and to raise no finding a ruling
+    decided for the builder."""
+    captured = _capture_invocation(rpr, monkeypatch)
+    rpr._invoke_agent("reviewer", 99, {}, 720, folder=REPO_ROOT, base="main", head="feat/147-x")
+    brief = captured["brief"]
+    assert "`gh pr view 99 --comments`" in brief
+    assert "Raise no finding a ruling decided for the builder" in brief
 
 
 def test_review_brief_leaves_an_unknown_base_as_a_placeholder(rpr) -> None:
@@ -2513,6 +2532,44 @@ def test_a_change_held_behind_a_change_ahead_runs_no_reviewer(
     err = capsys.readouterr().err
     assert "clash: held — PR #99 clashes with PR #12 (feat: the first)" in err
     assert "in `b.txt`" in err
+
+
+def test_an_idle_change_ahead_goes_back_to_draft_and_the_review_runs(
+    rpr, monkeypatch, tmp_path, capsys
+) -> None:
+    """On real git: PR #12, ahead in line, edits the line PR #99 edits but has had no
+    work for ten days and its reviewers have not approved it, so the review returns
+    it to draft and runs (project-management DEC-092 point 2)."""
+    from datetime import timedelta
+
+    from tests.clash_repo import T0
+
+    resolution = rpr.Resolution(required_local=("reviewer",))
+    invoked: list[str] = []
+    head = _clash_world(rpr, monkeypatch, tmp_path, 5, 5)
+    clashes = rpr.clashes
+    idle = clashes.idle_changes
+    [ahead, mine] = clashes.read_line("main", {}).changes
+    signs = idle.Signs(last_activity=T0 - timedelta(days=10))
+    line = (clashes.Change(ahead.number, ahead.head, ahead.place, ahead.title, signs), mine)
+    monkeypatch.setattr(clashes, "read_line", lambda base, config: clashes.Line(base, line))
+    monkeypatch.setattr(clashes, "read_days", lambda root: idle.Days(7, "absent, so 7"))
+    monkeypatch.setattr(idle, "_all_approve", lambda number, config, root: False)
+    drafted: list[str] = []
+
+    def gh(argv, config, check=False):
+        drafted.append(" ".join(argv))
+        return subprocess.CompletedProcess(argv, 0, "[]", "")
+
+    monkeypatch.setattr(idle, "gh_run", gh)
+    monkeypatch.setattr(idle.comment, "post_audit_once", lambda *args, **kwargs: True)
+    _wire_main(rpr, monkeypatch, tmp_path, resolution=resolution, invoked=invoked, heads=[head] * 9)
+    assert rpr.main() == 0
+    assert invoked == ["reviewer"]
+    assert drafted == ["gh pr ready 12 --undo"]
+    out = capsys.readouterr().out
+    assert "clash: PR #12 went back to draft" in out
+    assert "it held PR #99 in `b.txt`" in out
 
 
 def test_a_change_clear_of_the_line_is_reviewed(rpr, monkeypatch, tmp_path, capsys) -> None:

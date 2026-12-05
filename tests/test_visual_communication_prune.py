@@ -54,7 +54,7 @@ script, export_script, render_script, check_script, svg, pruning, reading = load
 LIST = "visual/libraries/libraries.yaml"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
 PIECE_FILE = f"{PIECE_FOLDER}/piece.yaml"
-TESTS = "visual/libraries/tests"
+TESTS = "visual/libraries/tests/parts"
 #: A source of another repository, which the list names with its place.
 ELSEWHERE = {"kind": "repository", "url": "https://example.org/parts.git", "ref": "main"}
 SHA = "0" * 64
@@ -145,9 +145,11 @@ def test_a_lock_that_moves_spares_each_version_above_it_in_its_major(
     removed, spared = judged(root)
     assert removed == []
     assert spared == {
-        "a@2.0.0": "it is the last version of `a`: nothing newer stands",
-        "a@1.2.0": f"{called} locks a@1.0.0, below it in its major, and may still move to it",
-        "a@1.1.0": f"{called} locks a@1.0.0, below it in its major, and may still move to it",
+        "a@2.0.0": "it is the last version of `a` (at `a/parts`): nothing newer stands",
+        "a@1.2.0": f"{called} locks `a@1.0.0` (at `a/parts`), below it in its major, and may "
+        "still move to it",
+        "a@1.1.0": f"{called} locks `a@1.0.0` (at `a/parts`), below it in its major, and may "
+        "still move to it",
         "a@1.0.0": f"{called} locks it",
     }
 
@@ -159,7 +161,7 @@ def test_a_final_pieces_lock_keeps_what_it_names_and_no_more(tmp_path: Path) -> 
     removed, spared = judged(root)
     assert removed == ["a@1.1.0"]
     assert spared == {
-        "a@1.2.0": "it is the last version of `a`: nothing newer stands",
+        "a@1.2.0": "it is the last version of `a` (at `a/parts`): nothing newer stands",
         "a@1.0.0": "the final piece `p` locks it",
     }
 
@@ -175,7 +177,8 @@ def test_a_declarations_lock_of_written_code_keeps_what_it_names_and_moves(
     assert removed == []
     assert spared["a@1.0.0"] == "the declaration `web` of written code locks it"
     assert spared["a@1.1.0"] == (
-        "the declaration `web` of written code locks a@1.0.0, below it in its major, and may "
+        "the declaration `web` of written code locks `a@1.0.0` (at `a/parts`), below it in its "
+        "major, and may "
         "still move to it"
     )
 
@@ -187,9 +190,10 @@ def test_a_piece_with_no_lock_yet_is_served_by_the_newest_of_each_major(tmp_path
     removed, spared = judged(root)
     assert removed == ["a@2.0.0", "a@1.0.0"]
     assert spared == {
-        "a@2.1.0": "it is the last version of `a`: nothing newer stands",
+        "a@2.1.0": "it is the last version of `a` (at `a/parts`): nothing newer stands",
         "a@1.1.0": (
-            "it is the newest version of `a` 1 that the installed capability reads, which a "
+            "it is the newest version of `a` (at `a/parts`) 1 that the installed capability "
+            "reads, which a "
             "first lock takes"
         ),
     }
@@ -234,7 +238,8 @@ def test_the_newest_release_of_each_major_stays_for_a_release_to_be_compared_wit
     removed, spared = judged(root)
     assert removed == ["a@1.0.0"]
     assert spared["a@1.1.0"] == (
-        "it is the newest release of `a` 1, which the library's next release is compared with"
+        "it is the newest release of `a` (at `a/parts`) 1, which the library's next release is "
+        "compared with"
     )
 
 
@@ -246,7 +251,8 @@ def test_a_newer_version_the_installed_capability_cannot_read_serves_in_no_place
     removed, spared = judged(root)
     assert removed == []
     assert spared["a@1.0.0"] == (
-        "it is the newest version of `a` 1 that the installed capability reads, which a first "
+        "it is the newest version of `a` (at `a/parts`) 1 that the installed capability reads, "
+        "which a first "
         "lock takes"
     )
 
@@ -262,10 +268,11 @@ def test_what_a_librarys_builds_on_needs_stays_and_says_who_names_it(tmp_path: P
     removed, spared = judged(root)
     assert removed == ["a@1.0.0"]
     assert spared["a@1.1.0"] == (
-        "it is the newest version of `a` 1 that the installed capability reads, which a first "
-        "lock takes, and `builds-on` names that major in b@1.0.0"
+        "it is the newest version of `a` (at `a/parts`) 1 that the installed capability reads, "
+        "which a first "
+        "lock takes, and `builds-on` names that major in `b@1.0.0` (at `b/parts`)"
     )
-    assert spared["b@1.0.0"] == "it is the last version of `b`: nothing newer stands"
+    assert spared["b@1.0.0"] == "it is the last version of `b` (at `b/parts`): nothing newer stands"
 
 
 def test_a_version_the_list_does_not_name_is_spared(tmp_path: Path) -> None:
@@ -318,12 +325,14 @@ def edit(root: Path, file: str, old: str, new: str) -> None:
 #: The list `behind` leads to.
 BEHIND_LIST = [
     "lies behind, to remove with its entry in the list:",
-    f"  tests@1.1.0: {TESTS}/1.1.0; tests@1.2.0 serves in its place",
-    f"  tests@1.0.0: {TESTS}/1.0.0; tests@1.2.0 serves in its place",
+    f"  `tests@1.1.0` (at `tests/parts`): {TESTS}/1.1.0; `tests@1.2.0` (at `tests/parts`) "
+    "serves in its place",
+    f"  `tests@1.0.0` (at `tests/parts`): {TESTS}/1.0.0; `tests@1.2.0` (at `tests/parts`) "
+    "serves in its place",
     "spared:",
-    "  foundations@1.0.0: the draft `flow` locks it",
-    "  test-brand@1.0.0: the draft `flow` locks it",
-    "  tests@1.2.0: the draft `flow` locks it",
+    "  `foundations@1.0.0` (at `standard/foundations`): the draft `flow` locks it",
+    "  `test-brand@1.0.0` (at `test-brand/brand`): the draft `flow` locks it",
+    "  `tests@1.2.0` (at `tests/parts`): the draft `flow` locks it",
 ]
 
 
@@ -339,8 +348,8 @@ def test_a_run_consented_up_front_removes_each_version_with_its_entry_from_the_w
     assert done.stdout.splitlines() == [
         *BEHIND_LIST,
         RECORDED_DEFAULT,
-        f"removed tests@1.1.0: {TESTS}/1.1.0, and its entry in {LIST}",
-        f"removed tests@1.0.0: {TESTS}/1.0.0, and its entry in {LIST}",
+        f"removed `tests@1.1.0` (at `tests/parts`): {TESTS}/1.1.0, and its entry in {LIST}",
+        f"removed `tests@1.0.0` (at `tests/parts`): {TESTS}/1.0.0, and its entry in {LIST}",
         script.LEFT,
         script.WAY_BACK,
     ]
@@ -374,7 +383,7 @@ def test_in_a_repository_it_removes_from_the_working_tree_and_stages_nothing(
     shown = git(root, "status", "--porcelain", "--untracked-files=no").splitlines()
     assert {line[:3] for line in shown} == {" D ", " M "}
     assert {line[3:] for line in shown if line.startswith(" M ")} == {LIST}
-    removed = {line[3:].split("/")[3] for line in shown if line.startswith(" D ")}
+    removed = {line[3:].split("/")[4] for line in shown if line.startswith(" D ")}
     assert removed == {"1.0.0", "1.1.0"}
 
 
@@ -385,9 +394,9 @@ def test_where_nothing_lies_behind_it_says_so_and_exits_0(tmp_path: Path) -> Non
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines() == [
         "spared:",
-        "  foundations@1.0.0: the draft `flow` locks it",
-        "  test-brand@1.0.0: the draft `flow` locks it",
-        "  tests@1.0.0: the draft `flow` locks it",
+        "  `foundations@1.0.0` (at `standard/foundations`): the draft `flow` locks it",
+        "  `test-brand@1.0.0` (at `test-brand/brand`): the draft `flow` locks it",
+        "  `tests@1.0.0` (at `tests/parts`): the draft `flow` locks it",
         script.NOTHING,
     ]
     assert every_file(root) == before
@@ -449,9 +458,13 @@ def test_a_check_passes_after_a_run_on_a_library_that_builds_on_another_included
     assert rendered.returncode == 0, rendered.stderr
     done = run(root, "--yes")
     assert done.returncode == 0, done.stderr
-    assert f"removed tests@1.0.0: {TESTS}/1.0.0, and its entry in {LIST}" in done.stdout
-    assert "  parts@1.0.0: it is the last version of `parts`: nothing newer stands" in (
-        done.stdout.splitlines()
+    assert (
+        f"removed `tests@1.0.0` (at `tests/parts`): {TESTS}/1.0.0, and its entry in {LIST}"
+        in done.stdout
+    )
+    assert (
+        "  `parts@1.0.0` (at `ours/parts`): it is the last version of `parts` (at `ours/parts`): "
+        "nothing newer stands" in (done.stdout.splitlines())
     )
     checked = check(root)
     assert checked.returncode == 0, checked.stdout
@@ -492,14 +505,15 @@ def test_a_version_only_a_kept_export_names_goes_and_the_run_names_the_export(
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines() == [
         "lies behind, to remove with its entry in the list:",
-        f"  tests@1.0.0: {TESTS}/1.0.0; tests@1.1.0 serves in its place",
+        f"  `tests@1.0.0` (at `tests/parts`): {TESTS}/1.0.0; `tests@1.1.0` (at `tests/parts`) "
+        "serves in its place",
         "spared:",
-        "  foundations@1.0.0: the draft `flow` locks it",
-        "  test-brand@1.0.0: the draft `flow` locks it",
-        "  tests@1.1.0: the draft `flow` locks it",
+        "  `foundations@1.0.0` (at `standard/foundations`): the draft `flow` locks it",
+        "  `test-brand@1.0.0` (at `test-brand/brand`): the draft `flow` locks it",
+        "  `tests@1.1.0` (at `tests/parts`): the draft `flow` locks it",
         "kept exports made under a version to remove, which marking one final leaves a finding "
         "on until that version is back:",
-        "  version 1 of `flow`, made under tests@1.0.0",
+        "  version 1 of `flow`, made under `tests@1.0.0` (at `tests/parts`)",
         script.DRY_RUN,
     ]
 
@@ -612,7 +626,7 @@ def test_a_list_whose_text_cannot_lose_an_entry_stops_the_run(tmp_path: Path) ->
     text += ", ".join(f"{v}: {{released: true}}" for v in tests["versions"]) + "}\n"
     write(root / LIST, text)
     assert stopped(root) == (
-        f"error: {LIST} cannot lose the entry of tests@1.1.0 as text: write "
+        f"error: {LIST} cannot lose the entry of `tests@1.1.0` (at `tests/parts`) as text: write "
         f"`libraries.tests.versions` as a block mapping, one version an entry. The run removes "
         f"nothing\n"
     )

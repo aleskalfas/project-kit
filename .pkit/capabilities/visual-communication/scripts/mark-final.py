@@ -75,13 +75,16 @@ def main() -> int:
 def _mark(root: Path, name: str, number: int, given: str | None) -> int:
     where = location.for_writing(root, given)
     piece = pl.read_piece_file(root, where.path, name)
-    planned = marking.plan(piece, libraries.Held(root, where.path), number)
+    held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
+    planned = marking.plan(piece, held, number)
     change = files.Change(root)
     said = location.record(change, where)
     marking.write(planned, change)
     if said is not None:
         print(said)
-    for line in marking.report(planned):
+    for line in marking.report(planned, held):
         print(line)
     return 0
 
