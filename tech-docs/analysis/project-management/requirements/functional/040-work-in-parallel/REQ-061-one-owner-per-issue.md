@@ -2,10 +2,10 @@
 id: REQ-061
 title: No two instances keep working on one issue
 status: active
-statement: "No instance starts, moves or edits an issue that another of the same person's instances owns, landing its pull request left to the person's authorisation, and a same-instant clash ends with one owner."
-measure: "An ordinary command on another instance's issue refuses, unless a person makes a bypass, with its reason; the landing, the merge and the moves after it do not refuse. After a clash at the same instant, the higher-numbered instance gives the issue up and says so."
-applies-to: "The ordinary commands that act on an issue as its owner, `start-work`, `edit-issue`, `move-issue` and `done-work`'s writes other than the merge and the moves after it, wherever the issue's assignee has instances."
-obligation: v1:sha256:3412cd2453ad8580edd30fb0b093ae2c64166fe04b14333fbfd8fa23ecde9f13
+statement: "No instance starts, moves or edits an issue another of the same person's instances owns, and a same-instant clash ends with one owner."
+measure: "An ordinary command on another instance's issue refuses, unless a person bypasses it with a reason. The landing and its merge do not refuse. After a clash at the same instant, the higher-numbered instance gives the issue up and says so."
+applies-to: "The commands that act on an issue as its owner: `start-work`, `edit-issue`, `move-issue`, and `done-work` save its merge and the moves after it."
+obligation: v1:sha256:8cc06764127e9f27e9ac121f554bc74af4a62f3d16f07bd7e6dd2088ff377c8d
 actors:
   - ACT-worker-agent
   - ACT-lead-agent
