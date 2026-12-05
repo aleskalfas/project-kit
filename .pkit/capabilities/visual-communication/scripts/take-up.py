@@ -45,7 +45,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import files, location, taking_up
+from _lib import files, libraries, location, taking_up
 from _lib import pipeline as pl
 from _lib.root import project_root
 
@@ -81,7 +81,7 @@ def _take_up(root: Path, name: str, new: str, given: str | None) -> int:
     taking_up.write(planned, change)
     if said is not None:
         print(said)
-    for line in taking_up.report(planned):
+    for line in taking_up.report(planned, libraries.Held(root, where.path)):
         print(line)
     return 0
 

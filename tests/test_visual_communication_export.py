@@ -243,7 +243,7 @@ def test_an_export_refuses_a_lock_it_could_not_name_whole(tmp_path: Path, librar
     shutil.rmtree(root / "visual" / "libraries" / place(library) / "1.0.0")
     shown = run(root, PIECE)
     assert shown.returncode == 1
-    assert f"{library}@1.0.0, which the project does not hold" in shown.stderr
+    assert f"`{library}@1.0.0`, which the project does not hold" in shown.stderr
     assert not (root / RECORD).exists()
 
 
@@ -378,7 +378,10 @@ def test_a_published_piece_on_a_version_not_yet_released_is_refused_and_writes_n
     root = drawing_project(tmp_path, state="published", released=False, picture=False)
     shown = run(root, PIECE)
     assert shown.returncode == 1
-    assert "the published piece `flow` locks tests@1.0.0, which is not yet released" in shown.stderr
+    assert (
+        "the published piece `flow` locks `tests@1.0.0` (at `tests/parts`), which is not yet "
+        "released" in shown.stderr
+    )
     assert "release it: `pkit visual release tests`" in shown.stderr
     assert not (root / FOLDER).exists()
     assert not (root / RECORD).exists()
@@ -401,7 +404,8 @@ def test_a_published_pieces_lock_refused_is_told_of_its_state_and_of_no_pin(
     assert shown.returncode == 1
     assert shown.stderr == (
         "error: the lock of visual/pieces/flow/piece.yaml cannot be exported: the lock names "
-        "tests@1.2.0, which the project does not hold — the piece is published, so no render "
+        "`tests@1.2.0`, which the project does not hold — the piece is "
+        "published, so no render "
         "moves its lock: set it back to a draft and run `pkit visual render flow`\n"
     )
     assert not (root / FOLDER).exists()
@@ -2306,7 +2310,8 @@ def test_a_page_file_whose_first_key_changes_goes_or_is_left_behind_as_any_file_
 #: What the export says of a lock that differs from that of the version that wrote its copy.
 DIFFERS = (
     "error: the lock of visual/pieces/flow/piece.yaml differs from the lock of version 1, which "
-    "wrote the piece's current copy: foundations@1.0.0, test-brand@1.0.0, tests@1.0.0. Run "
+    "wrote the piece's current copy: `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`). Run "
     "`pkit visual upgrade flow` to propose a move of the lock, or write that lock back, which "
     "is no move of it\n"
 )

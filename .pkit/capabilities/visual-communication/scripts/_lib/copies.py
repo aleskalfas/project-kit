@@ -141,6 +141,12 @@ class Source:
         return f"{self.name}@{self.version}"
 
     @property
+    def named(self) -> str:
+        """The version as a message names it: by its name and the place a copy of it lies at
+        (`places.said`, DEC-084 point 4)."""
+        return places.said(self.label, self.place)
+
+    @property
     def said(self) -> str:
         """Which version it is, in words."""
         return "the released version" if self.released is not None else "the version being built"
@@ -210,13 +216,15 @@ class Left:
 @dataclass(frozen=True)
 class Plan:
     """A run, checked and not yet written: each copy of the library, newest first, written
-    or left; each line the list takes, in words; and the list's path with its text once it
-    takes them, None where it takes none."""
+    or left; each line the list takes, in words; the list's path with its text once it
+    takes them, None where it takes none; and the library's place, by which each line names
+    it beside its name (DEC-084 point 4)."""
 
     copies: tuple[Written | Left, ...]
     listed: tuple[str, ...]
     list_file: Path
     list_text: str | None
+    place: places.Place | None = None
 
 
 def plan(
@@ -228,7 +236,8 @@ def plan(
     being_built: bool = False,
     named: Collection[tuple[str, str]] = (),
 ) -> Plan:
-    """The run of the command for the library `name` in `location`: the version it takes,
+    """The run of the command for the library `name`, by its name or its place (DEC-084
+    point 4), in `location`: the version it takes,
     the released `version` where one is named, or the version being built where
     `being_built` asks for it; and each copy of the library brought up to date, `named`
     giving each lock the person names, by its `Lock.key`. Raises CopyRefused, before anything
@@ -240,6 +249,7 @@ def plan(
     be copied, a lock named that locks no copy the run would replace, a path reached through
     a link, and a list that cannot take what changes as text."""
     library = _library(name)
+    name = library.name
     taken = _taken(library, version, being_built)
     held = Held(root, location)
     listed = _listed(held, name)
@@ -280,7 +290,7 @@ def plan(
             copies.append(copied)
             if isinstance(copied, Written) and dict(copied.source.entry) != dict(entry):
                 entries.append((number, copied.source.entry, False))
-    _check_named(named, found, name, copies)
+    _check_named(named, found, held, name, copies)
     written = [each for each in copies if isinstance(each, Written)]
     sources = {(each.version, each.folder): each for each in (taken, *(w.source for w in written))}
     for source in sources.values():
@@ -298,9 +308,10 @@ def plan(
     list_file = root / shown
     return Plan(
         tuple(copies),
-        tuple(_listed_line(name, each, entry, new, shown) for each, entry, new in entries),
+        tuple(_listed_line(name, each, entry, new, shown, place) for each, entry, new in entries),
         list_file,
-        _list_text(root, list_file, name, entries),
+        _list_text(root, list_file, name, entries, place),
+        place,
     )
 
 
@@ -329,7 +340,8 @@ def report(planned: Plan, root: Path, shown: Mapping[tuple[str, str], Sequence[s
     said = []
     for each in planned.copies:
         if isinstance(each, Left):
-            said.append(f"left {each.label} as it is: {each.why}")
+            left = places.said(each.label, planned.place)
+            said.append(f"left {left} as it is: {each.why}")
             for lock in each.locks:
                 said.append(f"  {lock.described}")
                 said.extend(f"    {line}" for line in shown.get(lock.key, ()))
@@ -337,8 +349,9 @@ def report(planned: Plan, root: Path, shown: Mapping[tuple[str, str], Sequence[s
             continue
         count = len(each.source.files)
         where = "to" if each.how == "copied" else "in"
+        files = f"{count} file{'s' if count != 1 else ''}"
         said.append(
-            f"{each.how} {each.source.label}, {count} file{'s' if count != 1 else ''}, {where} "
+            f"{each.how} {places.said(each.source.label, planned.place)}, {files}, {where} "
             f"{_rel(root, each.folder)}/{each.said}"
         )
         said.extend(f"  locked by {lock.described}" for lock in each.locks)
@@ -358,11 +371,15 @@ def _way_to_replace(left: Left) -> list[str]:
 
 
 def _library(name: str) -> shipped.Shipped:
-    """The library `name` the capability ships. Raises CopyRefused."""
+    """The library the capability ships that `name` names, by its name or by its place in a
+    project's library folder (DEC-084 point 4). Raises CopyRefused."""
     ships = shipped.read(SHIPPED)
-    found = next((each for each in ships if each.name == name), None)
+    try:
+        found = shipped.named(ships, name)
+    except places.Unresolved as exc:
+        raise CopyRefused(f"{exc}: {exc.fix}") from exc
     if found is None:
-        named = ", ".join(f"`{each.name}`" for each in ships) or "none"
+        named = ", ".join(shipped.said(each) for each in ships) or "none"
         raise CopyRefused(f"the capability ships no library `{name}`; it ships {named}")
     return found
 
@@ -387,7 +404,7 @@ def _released(library: shipped.Shipped) -> tuple[shipped.Released, ...]:
         return library.released
     except shipped.ShippedError as exc:
         raise CopyRefused(
-            f"the record of the shipped `{library.name}` cannot be read: {exc}"
+            f"the record of the shipped {shipped.said(library)} cannot be read: {exc}"
         ) from exc
 
 
@@ -399,12 +416,12 @@ def _being_built(library: shipped.Shipped) -> Version:
         unbound = _unbound(library.built, ["library.yaml"])
         if unbound:
             raise CopyRefused(
-                f"the shipped `{library.name}` cannot be copied: {'; '.join(unbound)}"
+                f"the shipped {shipped.said(library)} cannot be copied: {'; '.join(unbound)}"
             ) from exc
-        raise CopyRefused(f"the shipped `{library.name}` cannot be read: {exc}") from exc
+        raise CopyRefused(f"the shipped {shipped.said(library)} cannot be read: {exc}") from exc
     if built.name != library.name:
         raise CopyRefused(
-            f"the shipped `{library.name}` names itself `{built.name}` in its library.yaml"
+            f"the shipped {shipped.said(library)} names itself `{built.name}` in its library.yaml"
         )
     return built.version
 
@@ -436,10 +453,12 @@ def _taken(library: shipped.Shipped, version: Version | None, being_built: bool)
     if version is not None:
         if not any(each.version == version for each in released):
             ships = ", ".join(str(each.version) for each in released) or "none"
+            # A version the capability does not release lies at no place, so it is named by
+            # its name alone, and the version being built by its place too.
             raise CopyRefused(
                 f"the capability releases no {library.name}@{version}; it releases {ships}. "
                 f"`--being-built` takes the version being built, "
-                f"{library.name}@{_being_built(library)}"
+                f"{shipped.said(library, _being_built(library))}"
             )
         number = version
     elif being_built or not released:
@@ -459,14 +478,14 @@ def _check(source: Source) -> None:
         changes = source.released.hash_changes()
         if changes:
             raise CopyRefused(
-                f"the capability's {source.label} no longer matches the hash its record keeps: "
+                f"the capability's {source.named} no longer matches the hash its record keeps: "
                 f"{'; '.join(changes)}"
             )
     if "library.yaml" not in source.files:
-        raise CopyRefused(f"the shipped {source.label} holds no library.yaml")
+        raise CopyRefused(f"the shipped {source.named} holds no library.yaml")
     unbound = _unbound(source.folder, source.files)
     if unbound:
-        raise CopyRefused(f"the shipped `{source.name}` cannot be copied: {'; '.join(unbound)}")
+        raise CopyRefused(f"the shipped {source.named} cannot be copied: {'; '.join(unbound)}")
 
 
 def _unbound(folder: Path, files: Sequence[str]) -> list[str]:
@@ -502,9 +521,9 @@ def _listed(held: Held, name: str) -> dict[Version, Mapping[str, Any]]:
     source = library.get("source") if isinstance(library, Mapping) else None
     if not isinstance(source, Mapping) or source.get("kind") != "shipped":
         raise CopyRefused(
-            f"{held.list_path} names `{name}` from another source than the capability's, and a "
-            f"name ties one library to its source: rename that library, or take it off the "
-            f"list"
+            f"{held.list_path} names {held.said(name)} from another source than the capability's, "
+            f"and a name ties one library to its source: rename that library, or take it off "
+            f"the list"
         )
     versions = library.get("versions")
     found = {}
@@ -532,11 +551,15 @@ def _released_copy(
     changes = held.hash_changes(library.name, version)
     source = under(library, version)
     if source is None or source.released is None:
-        why = f"the list marks it released, and the installed capability releases no {label}"
+        why = (
+            "the list marks it released, and the installed capability releases no version of "
+            "its number"
+        )
         return Left(label, f"{why}; its files no longer match its hash" if changes else why)
     if entry.get("hash") != source.entry.get("hash"):
+        said = held.said(library.name, version)
         raise CopyRefused(
-            f"{shown} keeps the hash {_value(entry)} for {label}, released, and the capability "
+            f"{shown} keeps the hash {_value(entry)} for {said}, released, and the capability "
             f"records {_value(source.entry)}: two contents carry one released number"
         )
     if not changes:
@@ -560,7 +583,7 @@ def _copy_not_released(
     label = f"{library.name}@{version}"
     source = under(library, version)
     if source is None:
-        return Left(label, f"the installed capability ships no {label}")
+        return Left(label, "the installed capability ships no version of its number")
     if dict(source.entry) == dict(entry) and holds(held, source):
         return Left(label, f"it holds {source.said} of its number already")
     to_name = holding(found, library.name, version)
@@ -585,6 +608,7 @@ def holding(found: Sequence[Lock], library: str, version: Version) -> tuple[Lock
 def _check_named(
     named: Collection[tuple[str, str]],
     found: Sequence[Lock],
+    held: Held,
     library: str,
     copies: Sequence[Written | Left],
 ) -> None:
@@ -603,10 +627,12 @@ def _check_named(
         if lock.versions is None:
             raise CopyRefused(f"{lock.described}: mend it, then name it")
         if not any(lock.names(library, number) for number in replaced):
-            locked = ", ".join(f"{each}@{lock.versions[each]}" for each in sorted(lock.versions))
+            locked = ", ".join(
+                held.said(each, lock.versions[each]) for each in sorted(lock.versions)
+            )
             raise CopyRefused(
-                f"{lock.described} locks no copy of `{library}` this run would replace: it "
-                f"locks {locked or 'nothing'}"
+                f"{lock.described} locks no copy of {held.said(library)} this run would "
+                f"replace: it locks {locked or 'nothing'}"
             )
 
 
@@ -706,6 +732,7 @@ def _compared(
     for version in sorted(versions, reverse=True):
         entry = versions[version]
         label = f"{name}@{version}"
+        named = held.said(name, version)
         source = under(library, version)
         if entry.get("released") is True:
             if source is None or source.released is None:
@@ -717,12 +744,12 @@ def _compared(
                 Finding(
                     "copy-hash-differs",
                     ATTENTION,
-                    f"{held.list_path} keeps the hash {_value(entry)} for {label}, released, "
+                    f"{held.list_path} keeps the hash {_value(entry)} for {named}, released, "
                     f"and the installed capability records {_value(source.entry)}: two "
                     f"contents carry one released number",
                     file=held.list_path,
                     where=f"libraries.{name}.versions.{version}.hash",
-                    fix=f"choose which content {label} holds: `pkit visual add {name}` refuses "
+                    fix=f"choose which content {named} holds: `pkit visual add {name}` refuses "
                     f"while the two hashes differ",
                     who=PROJECT,
                 )
@@ -735,20 +762,23 @@ def _compared(
             f"ships under its number"
         )
         if source is None:
-            said = f"{label} is listed not released, and the installed capability ships no {label}"
+            said = (
+                f"{named} is listed not released, and the installed capability ships no version "
+                f"of its number"
+            )
             fix = (
                 "move each draft that locks it, on purpose, to a version the capability ships, "
                 "by pinning it to that version or by taking a new major; once no lock names "
                 "the copy, take it out of the library folder and off the list"
             )
         elif source.released is not None:
-            said = f"{label} is listed not released, and the installed capability released it"
+            said = f"{named} is listed not released, and the installed capability released it"
         else:
             changes = differences(held, source)
             if not changes:
                 continue
             said = (
-                f"{label}, listed not released, holds other files than the installed "
+                f"{named}, listed not released, holds other files than the installed "
                 f"capability ships under its number, {source.said}: " + "; ".join(changes)
             )
         found.append(
@@ -911,10 +941,12 @@ def _list_text(
     list_file: Path,
     name: str,
     entries: Sequence[tuple[Version, Mapping[str, Any], bool]],
+    place: places.Place | None,
 ) -> str | None:
     """The list's text once it takes each entry, a new version added and a version listed
     otherwise written again, every other byte kept; a list written whole where the location
-    holds none; None where it takes none. Raises CopyRefused."""
+    holds none; None where it takes none. Raises CopyRefused, naming the version by its
+    `place` too."""
     if not entries:
         return None
     shipped_source = {"kind": "shipped"}
@@ -930,7 +962,7 @@ def _list_text(
     except (OSError, UnicodeDecodeError, records.RecordError) as exc:
         raise CopyRefused(f"the list of libraries cannot be read: {exc}") from exc
     for version, entry, new in entries:
-        label = f"{name}@{version}"
+        label = places.said(f"{name}@{version}", place)
         try:
             if not named:
                 library = {"source": shipped_source, "versions": {str(version): dict(entry)}}
@@ -948,14 +980,20 @@ def _list_text(
 
 
 def _listed_line(
-    name: str, version: Version, entry: Mapping[str, Any], new: bool, shown: str
+    name: str,
+    version: Version,
+    entry: Mapping[str, Any],
+    new: bool,
+    shown: str,
+    place: places.Place | None,
 ) -> str:
-    """What the list takes for a version, in words."""
+    """What the list takes for a version, in words, the library named by its place too."""
     released = entry.get("released") is True
     state = "released, with the hash the capability records" if released else "not released"
+    said = places.said(f"{name}@{version}", place)
     if new:
-        return f"listed {name}@{version} in {shown}, from the source `shipped`, {state}"
-    return f"listed {name}@{version} in {shown} as {state}"
+        return f"listed {said} in {shown}, from the source `shipped`, {state}"
+    return f"listed {said} in {shown} as {state}"
 
 
 def _rel(root: Path, path: Path) -> str:

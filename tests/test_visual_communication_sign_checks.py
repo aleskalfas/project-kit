@@ -484,8 +484,8 @@ def test_two_concepts_whose_signs_are_one_outline_ask_the_author_once_in_each_la
         ("sign-shared", "attention", "content/de.yaml", "items[crate].concept", findings.AUTHOR),
     ]
     assert found[0].message == (
-        "the concepts `sys/store`, of the notation sys and `sys/crate`, of the notation sys "
-        "have one sign, so their signs do not tell them apart"
+        "the concepts `sys/store`, of the notation `sys` and `sys/crate`, of the notation "
+        "`sys` have one sign, so their signs do not tell them apart"
     )
 
 

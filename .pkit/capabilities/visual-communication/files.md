@@ -229,6 +229,7 @@ pkit:
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#2
         - visual-communication:DEC-084#3
+        - visual-communication:DEC-084#4
         - visual-communication:DEC-084#5
         - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
@@ -409,7 +410,7 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 | token path | segments `^[a-z0-9]+(-[a-z0-9]+)*$` joined by `.` | a role or a token; a segment may start with a digit, as in `space.3` |
 | id | `^[A-Za-z][A-Za-z0-9_-]*$`, and none of `y n yes no on off true false null` in any case | an item, or another component content places, that something names |
 | language | `^[a-z]{2,3}(-[a-z0-9]{2,8})*$` | a language of a piece, such as `en` or `pt-br`; always lower-case |
-| use | `<library>/<component>`, or `piece/<component>` | a component, read with its library; never a version |
+| use | `<library>/<component>`, or `piece/<component>`; in a piece also `<place>/<component>`, three segments or more | a component, read with its library, by the library's name or its place (DEC-084 point 4); never a version |
 | concept | `<notation>/<concept>` | a concept of a notation, read with the notation; never a version |
 | version | `X.Y.Z`, X at least 1 | a library version |
 | release | `X.Y.Z` | a release of the capability |
@@ -473,9 +474,9 @@ lock:
 
 | Field | Required | What it holds |
 |---|---|---|
-| `top` | yes | The piece's top component, as a use. |
-| `brand` | yes | The brand the piece is drawn in, by its library's name. |
-| `notations` | no | The notations its content names concepts from, each by its library's name, once ([Notations](#notations)). |
+| `top` | yes | The piece's top component, as a use, its library by its name or its place (DEC-084 point 4). |
+| `brand` | yes | The brand the piece is drawn in, by its library's name or its place, such as `standard/brand`. |
+| `notations` | no | The notations its content names concepts from, each by its library's name or its place, once ([Notations](#notations)). |
 | `languages` | yes | The languages of its content, each once. The first is its source language. Each has its `content.<language>.yaml`. |
 | `audience` | yes | Who the piece is for, in words. |
 | `shown` | yes | Where the piece is shown, in words. |

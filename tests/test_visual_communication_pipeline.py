@@ -297,7 +297,7 @@ def test_a_piece_is_read_with_its_content_in_each_language(tmp_path: Path) -> No
             f"{PIECE_FOLDER}/content.de.yaml does not exist: the piece lists the language `de`",
             id="no-content",
         ),
-        pytest.param({"top": "figure"}, "`top` is not a use", id="top"),
+        pytest.param({"top": "figure"}, "`top`: `figure` is no component", id="top"),
         pytest.param({"lock": {"foundations": 1}}, "`lock` is not a mapping", id="lock"),
         pytest.param(
             {"notations": "test-notation"},
@@ -343,8 +343,8 @@ def test_a_pieces_own_file_names_the_libraries_it_names_itself_and_none_of_its_c
 @pytest.mark.parametrize(
     ("fields", "said"),
     [
-        pytest.param({"top": "figure"}, "`top` is not a use", id="top"),
-        pytest.param({"brand": "No"}, "`brand` is not a library's name", id="brand"),
+        pytest.param({"top": "figure"}, "`top`: `figure` is no component", id="top"),
+        pytest.param({"brand": "No"}, "`brand`: `No` is no library's name", id="brand"),
         pytest.param({"lock": {"foundations": 1}}, "`lock` is not a mapping", id="lock"),
         pytest.param({"languages": []}, "`languages` is not a list", id="languages"),
         pytest.param({"modes": {"a": "b"}}, "`modes` is not a mapping", id="modes"),
@@ -526,7 +526,7 @@ def test_a_project_has_a_scene_per_language_and_a_key_per_combination(tmp_path: 
 
 def test_a_lock_naming_a_version_not_held_is_refused(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, lock={**LOCK, "test-brand": "2.0.0"})
-    with pytest.raises(pl.Refused, match=r"names test-brand@2\.0\.0, which the project does not"):
+    with pytest.raises(pl.Refused, match=r"names `test-brand@2\.0\.0`, which the project"):
         project_of(root)
 
 

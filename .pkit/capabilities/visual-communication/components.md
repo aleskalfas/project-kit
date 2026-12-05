@@ -9,6 +9,7 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/component.yaml
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/scripts/_lib/names.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/places.py
         - .pkit/capabilities/visual-communication/scripts/_lib/colour_steps.py
         - .pkit/capabilities/visual-communication/scripts/_lib/formula.py
         - .pkit/capabilities/visual-communication/scripts/_lib/layout.py
@@ -160,8 +161,10 @@ pkit:
         - visual-communication:DEC-082#2
         - visual-communication:DEC-082#3
         - visual-communication:DEC-082#5
+        - visual-communication:DEC-084#4
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
+        - .pkit/capabilities/visual-communication/files.md#the-library-folder
         - .pkit/capabilities/visual-communication/files.md#shapes
         - .pkit/capabilities/visual-communication/files.md#the-binding
         - .pkit/capabilities/visual-communication/files.md#pieceyaml
@@ -202,7 +205,18 @@ One model binds every component. A pattern, an item component and a block are ro
 - **An item component** draws one item of a list. The pattern names its default in `draw`. Content may name another for the whole list, in a field the pattern declares for the list ([Lists](#lists)). An item may name its own in `use`, a pattern included. Which of them draws an item is in [Repeating over a list](#repeating-over-a-list-row-and-column).
 - **A block** is a small component, such as a card, that a pattern draws its items with, or that content places alone (DEC-007 point 1). `tests/card` and `tests/picture` are blocks.
 - **A top component** declares `layouts`. A piece names one as its top ([`piece.yaml`](files.md#pieceyaml)). The foundations' `figure` is one, with one layout. Their `deck` is one whose layouts are the forms its pages take, a cover and a slide. Their `site` is one too, whose pages are web pages ([The foundations](files.md#the-foundations), [Layouts](#layouts)).
-- **A local component** belongs to one piece. Its `use` is `piece/<component>`, and a library component's is `<library>/<component>` ([Shapes](files.md#shapes)). The lock alone says which version of a library is read ([The lock](files.md#the-lock)).
+- **A local component** belongs to one piece. Its `use` is `piece/<component>`, and a library component's is `<library>/<component>` ([Shapes](files.md#shapes)), or in a piece its place's, below ([A part by its place](#a-part-by-its-place)). The lock alone says which version of a library is read ([The lock](files.md#the-lock)).
+
+### A part by its place
+
+A piece names each library it uses by its place, its owners then its kind word, as the library folder holds it ([The library folder](files.md#the-library-folder)), or by its name (DEC-084 point 4). A reference is told by its segments:
+
+- **Two segments, `<library>/<component>`,** read by the library's name, as before, such as `starter/card`; `piece/<component>` still names a component of the piece itself.
+- **Three segments or more, `<place>/<component>`,** read by the library's place, whose owners end at its first kind word: `standard/parts/card` is the starter's `card`, and `boardgame/chess/parts/piece` the `piece` of the parts of the owner `chess` in `boardgame`.
+- **A brand or a notation named alone** is a name where it is one segment, such as `neutral`, and a place where it holds a `/`, such as `standard/brand`. A brand's place ends in `brand`, and a notation's in `notation`.
+- **No component takes a kind word as its name,** so a reference that ends in one, such as `starter/parts`, is refused, and so is a place that holds no library.
+
+This holds for a piece's `top`, `brand` and `notations` and for each `use` its content gives. Everything a command writes or a release fixes names the library by its name: the lock, a library's own files, a declaration of written code and the list. A piece written by place locks and draws as the same piece written by name. Every message names a library by both, as in `` `starter@1.2.0` (at `standard/parts`) ``.
 
 ## A component's file
 

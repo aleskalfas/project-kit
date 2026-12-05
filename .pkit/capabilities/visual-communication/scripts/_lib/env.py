@@ -15,6 +15,7 @@ from typing import Protocol
 
 from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
+from _lib.places import Place
 
 
 class MissingFont(Exception):
@@ -181,4 +182,10 @@ class Env(Protocol):
 
     def library_version(self, library: str) -> str:
         """The version of a library the piece's lock names, for traces and findings."""
+        ...
+
+    def library_place(self, library: str) -> Place | None:
+        """The place the version of a library the piece's lock names lies at, by which a
+        message names it beside its name (DEC-084 point 4); None where it lies at none, or
+        no message names one."""
         ...

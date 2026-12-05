@@ -224,7 +224,7 @@ class _Judge:
                 if self.held.file_fault(name, version) is not None:
                     continue  # `library-unreadable`
                 library = self.held.library(name, version)
-                said = f"`{place}` (`{name}`) {version}"
+                said = self.held.said(name, version)
                 label = library.label
                 where = self.held.where(name, version)
                 if library.kind != place.kind:
@@ -236,7 +236,7 @@ class _Judge:
                             f"`{place.word}` holds a library of the kind `{place.kind}`",
                             file=f"{where}/{LIBRARY_FILE}",
                             where="kind",
-                            fix=f"move `{name}` under the kind word of its kind, "
+                            fix=f"move {self.held.said(name)} under the kind word of its kind, "
                             f"`{places.word_of(library.kind, name)}`, or mend its `kind`",
                             library=label,
                         )
@@ -283,17 +283,14 @@ class _Judge:
             given.append(name)
         if named in given:
             return
-        shown = f"`{named}`" if named is not None else "no base"
+        shown = self.held.said(named) if named is not None else "no base"
+        base = places.said(str(given[0]), bases[0])
         if bases[0] is not None and bases[0] != STANDARD_BRAND:
-            above = bases[0]
-            reason = f"the folders give it `{above}` (`{given[0]}`), the nearest brand above it"
-            fix = f"name `{given[0]}` as its base in `builds-on`, with `base: true`"
+            reason = f"the folders give it {base}, the nearest brand above it"
+            fix = f"name {base} as its base in `builds-on`, with `base: true`"
         else:
-            reason = (
-                f"the folders give it `{STANDARD_BRAND}` (`{given[0]}`) or none, since no brand "
-                f"lies above it"
-            )
-            fix = f"name `{given[0]}` as its base in `builds-on`, with `base: true`, or none"
+            reason = f"the folders give it {base} or none, since no brand lies above it"
+            fix = f"name {base} as its base in `builds-on`, with `base: true`, or none"
         self.found.append(
             Finding(
                 "base-place",
@@ -366,13 +363,13 @@ class _Judge:
         )
 
     def _foundations(self, place: Place, name: str | None) -> None:
-        shown = f" (`{name}`)" if name is not None else ""
+        shown = places.said(name, place) if name is not None else f"`{place}`"
         parts = Place(place.owners, places.PARTS)
         self.found.append(
             Finding(
                 "library-foundations",
                 FAILS,
-                f"`{place}`{shown} lies under the kind word `{FOUNDATIONS}`, which only "
+                f"{shown} lies under the kind word `{FOUNDATIONS}`, which only "
                 f"`{STANDARD}` holds: the foundations are the capability's own",
                 file=places.library_path(self.held.location, place),
                 fix=f"move a component library of the project's to `{parts}`",
@@ -380,15 +377,15 @@ class _Judge:
         )
 
     def _not_shipped(self, place: Place, name: str) -> None:
+        said = places.said(name, place)
         self.found.append(
             Finding(
                 "library-standard",
                 FAILS,
-                f"`{place}` holds `{name}`, which the capability does not ship there: "
-                f"`{STANDARD}` holds the capability's own libraries alone, each at the place its "
-                f"record names",
+                f"{said} is no library the capability ships at that place: `{STANDARD}` holds "
+                f"the capability's own libraries alone, each at the place its record names",
                 file=places.library_path(self.held.location, place),
-                fix=f"move `{name}` under an owner of the project's",
+                fix=f"move {said} under an owner of the project's",
             )
         )
 
@@ -409,7 +406,8 @@ class _Judge:
         self, parts: tuple[str, ...], why: str, place: Place | None = None, name: str | None = None
     ) -> None:
         path = self._path(parts)
-        library = f" of `{place}` (`{name}`)" if place is not None and name is not None else ""
+        held = place is not None and name is not None
+        library = f" of {places.said(name, place)}" if held else ""
         self.found.append(
             Finding(
                 "library-loose",

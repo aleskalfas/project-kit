@@ -533,7 +533,10 @@ CASES: dict[str, tuple[Change, list[str], str | None]] = {
     ),
     "a library it builds on at a new major": (
         lambda s: put(s, "builds_on", {"foundations": 2}),
-        ["`parts`, builds on `foundations`: major 2, where it built on major 1 (DEC-003 point 6)"],
+        [
+            "`parts` (at `ours/parts`), builds on `foundations` (at `standard/foundations`): "
+            "major 2, where it built on major 1 (DEC-003 point 6)"
+        ],
         None,
     ),
     # DEC-003 point 7: what each status promises.
@@ -997,12 +1000,13 @@ def test_a_stable_field_removed_in_a_minor_is_refused_and_in_a_major_allowed(
 
     assert (minor.segment, minor.allowed) == ("major", False)
     assert minor.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps "
+        "major 1",
         "  break: `parts/card`, field `count`: is removed (DEC-003 point 6)",
     ]
     assert said(major.breaks) == said(minor.breaks)
     assert (major.segment, major.allowed) == ("major", True)
-    assert major.lines()[0] == "parts 1.0.0 to 2.0.0: the number needs a major"
+    assert major.lines()[0] == "`parts` (at `ours/parts`) 1.0.0 to 2.0.0: the number needs a major"
 
 
 def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
@@ -1010,7 +1014,7 @@ def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
 
     assert (found.segment, found.allowed) == ("minor", True)
     assert found.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs at least a minor",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs at least a minor",
         "  addition: `parts/badge`: is new (DEC-003 point 1)",
     ]
 
@@ -1030,7 +1034,9 @@ def test_two_libraries_and_a_version_not_read_with_its_bases_are_not_compared(
             full_read.read(held, "parts", version("1.0.0")),
             full_read.read(held, "foundations", version("1.0.0")),
         )
-    with pytest.raises(comparison.ComparisonError, match=r"parts@1\.1\.0 cannot be compared"):
+    with pytest.raises(
+        comparison.ComparisonError, match=r"`parts@1\.1\.0` \(at `ours/parts`\) cannot be compared"
+    ):
         compared(root, "parts", "1.0.0", "1.1.0")
 
 

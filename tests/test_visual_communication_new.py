@@ -273,7 +273,7 @@ def test_it_refuses_a_top_its_library_lacks(tmp_path: Path) -> None:
     root = _with_libraries(tmp_path)
     said = _refused(root, PIECE, "--top", "foundations/poster", *CHOSEN)
     added = taken("foundations").version
-    assert f"foundations@{added} holds no component `poster`" in said
+    assert f"`foundations@{added}` (at `standard/foundations`) holds no component `poster`" in said
 
 
 def test_it_refuses_a_choice_the_piece_s_schema_refuses(tmp_path: Path) -> None:
