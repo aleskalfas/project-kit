@@ -73,13 +73,12 @@ from _lib.positions import (
     Position,
     Unreadable,
     answered,
-    as_list,
     contents_of,
     location,
     said,
     why_absent,
 )
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 from _lib.timeline import Span, Suspension
 
 # --- an experiment ----------------------------------------------------------------------------

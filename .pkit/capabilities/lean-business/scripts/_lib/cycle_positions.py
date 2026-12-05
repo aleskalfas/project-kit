@@ -58,14 +58,13 @@ from _lib.positions import (
     Position,
     Unreadable,
     answered,
-    as_list,
     contents_of,
     location,
     said,
     unread_file,
     why_absent,
 )
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 from _lib.timeline import Span, Suspension
 
 #: The decisions that need the winning variant neither shelved nor split (DEC-003 point 4).

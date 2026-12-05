@@ -51,7 +51,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from _lib import gates, ids, layout, listing, readings
 from _lib import location as locations
@@ -167,11 +166,6 @@ class Answer:
 
     result: bool
     reason: str
-
-
-def as_list(value: object) -> list[Any]:
-    """`value` where it is a list, else an empty one."""
-    return value if isinstance(value, list) else []
 
 
 def joined(words: Sequence[str]) -> str:

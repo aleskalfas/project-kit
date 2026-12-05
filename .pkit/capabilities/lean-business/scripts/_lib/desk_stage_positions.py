@@ -43,14 +43,13 @@ from _lib.positions import (
     Position,
     Unreadable,
     answered,
-    as_list,
     contents_of,
     joined,
     location,
     unread_file,
     why_absent,
 )
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 
 #: What a yes on each step needs of the canvas, in words, as `gates.yes_content` holds it.
 JUDGED = {
