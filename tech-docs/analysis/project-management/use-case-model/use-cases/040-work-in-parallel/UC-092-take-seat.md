@@ -151,7 +151,7 @@ pkit:
 
 What the agent needs here that no accepted record decides yet:
 
-- **A seat's identity in a linked worktree.** A helper agent that a lead agent starts acts as the lead's [instance](../../../glossary.md#term-instance--instance). How a linked worktree of the [clone](../../../glossary.md#term-clone--clone) reads that identity is left undecided by [project-management DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology). #1140 proposes that a linked worktree reads its clone's number.
+- **A seat's identity in a linked worktree.** A helper agent that a lead agent starts acts as the lead's [instance](../../../glossary.md#term-instance--instance). How a linked worktree of the [clone](../../../glossary.md#term-clone--clone) reads that identity is left undecided by [project-management DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology). Under #1140, a linked worktree that keeps no identity of its own shares its clone's seat and key, and #1140 proposes the point's new sentence.
 - **Stricter modes.** In the first mode, the one decided, a [seat](../../../glossary.md#term-seat--seat) stays taken until the seat is released ([project-management DEC-059 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#5-in-the-first-mode-a-seat-stays-taken-until-it-is-released)). Modes that free a seat after the silence of the seat's clone are named, and no record decides any of these modes yet.
 
 ## Sources
