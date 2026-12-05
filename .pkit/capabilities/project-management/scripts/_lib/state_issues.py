@@ -70,7 +70,9 @@ provenance seam ([pkit:ADR-037]). A write to a closed state issue reopens it
 first. Where the topology records that owner summaries live on a seat's
 label, a take writes the seat's label on its state issue (:func:`write_label`),
 built by the ownership seam's constructor, which the caller passes (ADR-108
-points 7 and 8). :func:`create` makes a new one: a title, the description, a lock of its
+points 7 and 8). Where the setup asks, :func:`add_label` puts on a state issue
+the label a person filters state issues by, reading none of its labels first
+(DEC-095 point 3). :func:`create` makes a new one: a title, the description, a lock of its
 conversation to collaborators, then the marker's comment and the filing comment.
 :func:`finish` completes a creation left half done, where an author who may write
 opened the issue, and adopts no issue that one who may not write opened. The lock
@@ -1223,6 +1225,21 @@ def write_label(remove: list[str], add: list[str], run: StateRun) -> Write:
     return added
 
 
+def label_args(number: int, name: str) -> list[str]:
+    """The ``gh`` call that puts the label ``name`` on the state issue ``number``."""
+    return ["gh", "issue", "edit", str(number), "--add-label", name]
+
+
+def add_label(number: int, name: str, gh: Gh) -> Write:
+    """Put the label ``name``, which a person filters state issues by, on the
+    state issue ``number`` ([project-management:DEC-095-state-issue-label]
+    point 3). One write, which changes nothing where the label is there
+    already, so the seam reads no state issue's labels first. It reopens no
+    closed state issue, since the label is no state. It judges no author, so it
+    takes the ``gh`` runner rather than a run. WROTE, or FAILED and why."""
+    return _gh_write(label_args(number, name), gh)
+
+
 def _not_there(cause: str | None) -> bool:
     """Whether a failed removal of a label says the label is not on the issue."""
     said = (cause or "").lower()
@@ -1257,8 +1274,12 @@ def _with_file(body: str, call: Callable[[str], Any]) -> tuple[Any, str | None]:
 
 
 def _run_write(argv: list[str], run: StateRun) -> Write:
+    return _gh_write(argv, run.gh)
+
+
+def _gh_write(argv: list[str], gh: Gh) -> Write:
     try:
-        proc = run.gh(argv)
+        proc = gh(argv)
     except FileNotFoundError:
         return Write(FAILED, "`gh` is not on PATH")
     return _outcome(proc)

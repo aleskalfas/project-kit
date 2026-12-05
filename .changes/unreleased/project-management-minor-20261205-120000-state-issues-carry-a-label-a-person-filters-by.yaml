@@ -4,14 +4,15 @@ custom:
   category: Added
 body: >
   A seat's state issue can be hidden from GitHub's list of issues with one
-  filter, `-label:state-issue` (DEC-095). After it creates the state issues,
-  `create-seats` puts the label `state-issue` on each open state issue the
-  seats name that lacks it, those of seats already in place among them, and
-  asks the person again before it writes. It creates the label where the
-  repository has none of that name, with `(pkit:label=state-issue)` in its
-  description. A label of that name without that marker is the project's own
-  and is never used, and a label the repository cannot create leaves the state
-  issues unlabelled: the run says which and exits 0. A label that cannot be put
-  on an issue exits 3. No command reads the label: pkit still tells a state
-  issue by its hidden marker. A run with nothing new to create now lists the
-  open issues once, to find the state issues that lack the label.
+  filter, `-label:state-issue` (DEC-095). As its last step, after the state
+  issues and any owner summaries' setup, `create-seats` puts the label
+  `state-issue` on the state issue of each seat in use, those of seats already
+  in place among them, and asks the person again before it writes. It reads no
+  issue's labels, so it asks at each run and adds the label where it is there
+  already, which changes nothing. It creates the label where the repository
+  has none of that name, with `(pkit:label=state-issue)` in its description. A
+  label of that name without that marker is the project's own and is never
+  used, and a label the repository cannot create leaves the state issues
+  unlabelled: the run says which and exits 0. A label that cannot be put on an
+  issue exits 3, and stops no other step. pkit judges no issue by the label:
+  it still tells a state issue by its hidden marker.

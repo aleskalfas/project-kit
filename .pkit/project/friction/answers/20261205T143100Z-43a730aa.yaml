@@ -1,0 +1,80 @@
+answers:
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-state-issue
+    read:
+      - 20261102T131450Z-cd4d7951.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T233417Z-17aede6c.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261129T030251Z-a3215f8e.yaml
+    revalidated:
+      at: 2026-12-05T14:31:00Z
+      outcome: unchanged
+      unchanged-because: the state-issue seam gains one write, adding the label a person filters state issues by (DEC-095); a state issue is still an item outside the hierarchy whose comments log each new value and whose description shows the current one, and the label is no value of its state, so the definition and its example still hold
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-092-take-seat.md
+    read:
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261107T125436Z-9442a4b6.yaml
+      - 20261108T213649Z-c363a042.yaml
+      - 20261108T215423Z-1b5d70b9.yaml
+      - 20261108T225221Z-5bcef4af.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T175333Z-b0d8bc0a.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T162554Z-507129b2.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261122T230042Z-201d3fa4.yaml
+      - 20261123T192706Z-a190aa12.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261126T220933Z-3e415435.yaml
+      - 20261126T221238Z-1f395312.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261127T183743Z-856333ab.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T030251Z-a3215f8e.yaml
+      - 20261130T103537Z-bb3a417c.yaml
+      - 20261130T111002Z-4d03df23.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261203T115619Z-c47fefd8.yaml
+      - 20261203T115655Z-69867631.yaml
+      - 20261203T133640Z-14055a6d.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T182852Z-600538f8.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T201751Z-8edd7af0.yaml
+      - 20261204T213355Z-0c9b87d8.yaml
+      - 20261204T221102Z-670c0666.yaml
+      - 20261204T221405Z-b0db2ce8.yaml
+      - 20261204T231350Z-a0cf3907.yaml
+      - 20261204T234310Z-be40ffb3.yaml
+      - 20261205T010100Z-622b3e80.yaml
+      - 20261205T012357Z-857fe331.yaml
+      - 20261205T031542Z-eb754fc3.yaml
+    revalidated:
+      at: 2026-12-05T14:31:20Z
+      outcome: unchanged
+      unchanged-because: the state-issue seam's only new write adds the label a person filters state issues by, which create-seats asks for at setup (DEC-095); taking a seat posts, reads and records on the state issue as before, no take adds or reads that label, and the label is no state, so no step, variant or guarantee of taking a seat changes

@@ -26,14 +26,6 @@ It is idempotent:
 Each number is written as soon as its state issue exists, so a run that stops
 keeps what it wrote, and the next run goes on from there.
 
-It then puts the label `state-issue` on each open state issue the seats name
-that lacks it, so a person hides state issues from the host's list with
-`-label:state-issue` (DEC-095). It creates the label where the repository has
-none of that name, and asks the person again before it writes. A label of that
-name without pkit's marker is the project's own, and a label the repository
-cannot create leaves the state issues unlabelled: the run says which, and
-exits 0, since a state issue needs no label (`_lib/state_issue_label`).
-
 With `--owner-summaries`, it also sets up the owner summaries the listings read
 (DEC-086 points 2 and 4). It tries to create each seat's label, a name with the
 prefix `seat:` and a description that carries the seat's marker, and records
@@ -47,6 +39,17 @@ work, from one fold of the issue's whole log against the seats' holders, and
 names each issue it left. The change that records the setting lands once every
 clone that may take a seat runs code that knows it: a clone that does not
 takes no work from it (DEC-061 point 9).
+
+Last, it puts the label `state-issue` on the state issue of each seat in use,
+through the state-issue seam, so a person hides state issues from the host's
+list with `-label:state-issue` (DEC-095). It reads no issue's labels: an add of
+the label already there changes nothing. It creates the label where the
+repository has none of that name, and asks the person again before it writes.
+A label of that name without pkit's marker is the project's own, and a label
+the repository cannot create leaves the state issues unlabelled: the run says
+which, and exits 0, since a state issue needs no label
+(`_lib/state_issue_label`). Being the last step, a label step that fails
+stops no other.
 
 Who may write on a state issue comes from the members the default branch holds,
 at the commit the backbone resolves it to (ADR-071 point 3). A run that cannot
@@ -174,24 +177,26 @@ def create_seats(
     owner_summaries: bool = False,
 ) -> int:
     """Create the state issue of each seat that names none, and write its number,
-    then label the seats' state issues (DEC-095), and, where ``owner_summaries``
-    says, set up the owner summaries.
+    then, where ``owner_summaries`` says, set up the owner summaries, and last
+    label the seats' state issues (DEC-095).
 
-    ``gh`` runs each `gh` call, ``run`` the backbone's reading of the default
-    branch, and ``git`` the read of the members at its commit. Returns the exit
-    code.
+    Each step runs once the one before it succeeded. The label's step is the
+    last, so one that fails or is not authorised stops no other (DEC-095 point
+    3). ``gh`` runs each `gh` call, ``run`` the backbone's reading of the
+    default branch, and ``git`` the read of the members at its commit. Returns
+    the exit code.
     """
     code = _create_state_issues(
         capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
     )
-    if code == 0:
-        code = state_issue_label.label_seats(
-            capability_root, gh=gh, read_labels=read_labels, verb=VERB, dry_run=dry_run, yes=yes
+    if code == 0 and owner_summaries:
+        code = set_up_summaries(
+            capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
         )
-    if code != 0 or not owner_summaries:
+    if code != 0:
         return code
-    return set_up_summaries(
-        capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
+    return state_issue_label.label_seats(
+        capability_root, gh=gh, read_labels=read_labels, verb=VERB, dry_run=dry_run, yes=yes
     )
 
 
