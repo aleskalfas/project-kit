@@ -124,7 +124,7 @@ def plan(root: Path, location: str, asked: Asked) -> Planned:
     try:
         base, topmost = _base(held, place, brands, asked.no_base)
         foundations = _foundations(held, base)
-        switched = tuple(_named(held, each) for each in asked.switched)
+        switched = tuple(rebasing.switched_brand(held, each) for each in asked.switched)
         rebased = (
             rebasing.rebase(
                 held,
@@ -280,14 +280,6 @@ def _foundations(held: Held, base: rebasing.Base | None) -> Library:
     return versions[0]
 
 
-def _named(held: Held, text: str) -> str:
-    """The library a brand switched on purpose names, by its name. Raises RebaseRefused."""
-    try:
-        return held.name_of(places.library_reference(text, (BRAND,)))
-    except places.Unresolved as exc:
-        raise rebasing.RebaseRefused(f"{rebasing.SWITCH} {exc}: {exc.fix}") from exc
-
-
 def _files(
     name: str,
     place: Place,
@@ -344,10 +336,10 @@ def _list_text(held: Held, name: str, started: Collection[tuple[str, Version, Pl
         except (OSError, UnicodeDecodeError) as exc:
             raise StartRefused(f"{held.list_path} cannot be read: {exc}") from exc
         text = _entered(text, held.list_path, ["libraries"], name, entry, "library")
-    for library, version, _ in started:
-        path_of = ["libraries", library, "versions"]
-        text = _entered(text, held.list_path, path_of, str(version), {"released": False}, "version")
-    return text
+    try:
+        return rebasing.with_listed(text, held.list_path, tuple(started))
+    except rebasing.RebaseRefused as exc:
+        raise StartRefused(str(exc)) from exc
 
 
 def _entered(
