@@ -95,7 +95,13 @@ Expectation 1 is met by the project skill and lean-business's coach together dur
 
 ### B. The knowledge foundation
 
-**Its working name.** "Design" is visual-communication's word: its designer, its design loop, and project-kit's project rule 5. So B's working name here is **experience foundations**, and the word "design" in B's records would be settled the way lean-business DEC-001 point 7 settles "actor" and "journey" with software-analysis.
+**Its name: `product-development`,** the person's choice on 2026-12-06. B is no first phase: it runs the loop for the product's whole life. An idea comes in from lean-business, B sets what the product rests on, hands the work on to be built, tests the result with people and feeds what it learns back. The name says B is that hub, so its description must say plainly that it decides what is built and why, keeps that true for the product's life, and hands the building to the capabilities that build. Names weighed and set aside:
+- `product-experience`, which names one thing B looks at, not the step it covers;
+- `product-design`, which reads as a first phase;
+- `product-foundations`, which reads as a guard of the principles alone;
+- `product-management`, which would claim the market and pricing lean-business holds, and sit beside project-management, whose commands already start `pkit pm`.
+
+"Design" stays visual-communication's word (its designer, its design loop, project-kit's project rule 5), and B's records settle it the way lean-business DEC-001 point 7 settles "actor" and "journey" with software-analysis.
 
 What B must hold, walking the habit app through it:
 - **the intended experience:** "people feel progress even on a day they slip", and why that matters to them;
@@ -243,7 +249,6 @@ The person's product tries B from a release candidate (E1). Each candidate is ch
 - **The carry-over.** An artefact of its own, or a principle anchored on a second setting's intended experience?
 - **Design checks:** is "plainly, without time boxes" enough, or do they need a declared expectation before they run, as lean-business's experiments do?
 - **A researcher of B's own:** does B ship one general researcher held to its save, or only the save and the guidance, every researcher authored by the project?
-- **Names.** Working name "experience foundations" for B.
 
 ## Critic findings and how each was handled
 
@@ -280,7 +285,7 @@ The person's product tries B from a release candidate (E1). Each candidate is ch
 | The intended experience | Settled as B's, above analysis. |
 | The seam with lean-business at the intended experience | #3806's record names what B reads; a principle may cite a decided experiment, as a plain reference. |
 | A3's gates call `pkit lean status --json` | Noted as fine for a project's own process, never moved unchanged into a shipped A. |
-| The word "design" | Working name changed to "experience foundations"; the word's owner settled in B's record. |
+| The word "design" | B named `product-development` by the person; the word's owner settled in B's record. |
 | B's skill writing grants | Written only on the person's word in its own conversation, stated in B's record. |
 | E1, E2, E3 | Put to the person as decisions, E1 first, with both risk-lowering ways. |
 | Records it would need | Listed under "Records it would need". |
