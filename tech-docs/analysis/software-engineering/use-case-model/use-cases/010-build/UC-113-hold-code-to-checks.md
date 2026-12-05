@@ -6,10 +6,6 @@ actor: core:ACT-developer
 other-actors:
   - core:ACT-ai-agent
 requirements: []
-shortfalls:
-  - at: "3i"
-    issue: "#3790"
-    record: "software-engineering:DEC-012"
 pkit:
   friction:
     anchors:
@@ -96,10 +92,7 @@ pkit:
 
 - **3g.** On the path of 3b, a language's checks give no answer: their command crashes, or runs past its time bound. A missing tool is not this case but 3c's. The code checks fail, and name the language's checks that gave no answer ([DEC-005 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)). The use case ends.
 - **3h.** On the path of 3b, the project added a check of its own: a script in its repository. The project names it among its own entries for the code checks, not in the file of its exclusions. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
-- **3i.** On the path of 3b, the change copies code, such as twelve statements from one file into another. The code checks fail on the copy the change wrote, and its finding names the code it copied, which carries no finding. Code already copied at the base stays held, also where the change reformats it ([software-engineering DEC-012](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-012-copy-findings-by-origin.md)). The agent shares the code, or excepts the copy with its reason, and the path goes on at 3b.
-
-> [!WARNING]
-> **Not built yet:** no language's checks report code alike other code, so the code checks fail on no copy. DEC-012 decides that they fail on the copy the change wrote, and #3790 tracks Python's checks.
+- **3i.** On the path of 3b, the change copies code, such as twelve statements from one file into another. The code checks fail on the copy the change wrote, and its finding names the code it copied, which carries no finding. A copy already in the base is still reported, and does not fail the code checks, also where the change reformats it ([software-engineering DEC-012](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-012-copy-findings-by-origin.md)). The agent shares the code, or excepts the copy with its reason, and the path goes on at 3b.
 
 
 - **4a.** The project does not run its full suite on each change before the change lands. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.

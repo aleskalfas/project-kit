@@ -255,6 +255,8 @@ src = ["src", "tests"]
 ".pkit/capabilities/software-engineering/scripts/check-settings.py" = "py39"
 ".pkit/capabilities/software-engineering/scripts/_lib/*.py" = "py39"
 ".pkit/capabilities/software-engineering-python/scripts/*.py" = "py39"
+# The project's own interpreter runs the counter and the finder, from 3.9 on.
+".pkit/capabilities/software-engineering-python/scripts/_lib/*.py" = "py39"
 
 [tool.ruff.lint]
 select = [
