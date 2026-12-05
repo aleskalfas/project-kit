@@ -152,7 +152,7 @@ pkit:
 
 What the agent needs here that no accepted record decides yet:
 
-- **Stricter modes.** In the first mode, the one decided, a [seat](../../../glossary.md#term-seat--seat) stays taken until the seat is released ([project-management DEC-059 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#5-in-the-first-mode-a-seat-stays-taken-until-it-is-released)). Modes that free a seat after the silence of the seat's clone are named, and no record decides any of these modes yet.
+- **Stricter modes.** In the first mode, the one decided, a [seat](../../../glossary.md#term-seat--seat) stays taken until the seat is released ([project-management DEC-059 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#5-in-the-first-mode-a-seat-stays-taken-until-it-is-released)). Modes that free a seat after the silence of the seat's [clone](../../../glossary.md#term-clone--clone) are named, and no record decides any of these modes yet.
 
 ## Sources
 
