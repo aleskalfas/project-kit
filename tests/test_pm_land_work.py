@@ -6035,3 +6035,236 @@ def test_with_the_checks_off_the_landing_runs_as_before(world, capsys, monkeypat
     rc, out, err = run.authorised(capsys=capsys)
     assert rc == 0, out + err
     assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+# ---- judged blocks: the contest and the person's ruling (DEC-091) -------------------
+
+#: A judged block, as a reviewer writes it, and its first line.
+_JUDGED_FIRST = (
+    "[block] (judged: a function does one job (single responsibility)) `orders.py:12` "
+    "`report` now also exports CSV, a third job."
+)
+_JUDGED = f"The change grows a function.\n\n- {_JUDGED_FIRST}\n  Move the export out.\n"
+#: A verdict holding that judged block and a block on no judgement.
+_JUDGED_AND_PLAIN = f"{_JUDGED}- [block] `land.py:10` merges a head nobody reviewed.\n"
+
+
+@pytest.fixture(scope="module")
+def judged_verbs(land) -> dict[str, ModuleType]:
+    """The `contest-block` and `rule-contest` scripts, by name."""
+    loaded: dict[str, ModuleType] = {}
+    for name in ("contest-block", "rule-contest"):
+        module_name = f"pm_{name.replace('-', '_')}_under_test"
+        spec = importlib.util.spec_from_file_location(module_name, SCRIPT.parent / f"{name}.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+        loaded[name] = module
+    return loaded
+
+
+@dataclass
+class _Judged:
+    """A world whose code-reviewer requests changes on a judged block, and the two
+    verbs that post a contest and a ruling on its PR."""
+
+    run: _Run
+    verbs: dict[str, ModuleType]
+
+    def post(self, verb: str, *argv: str) -> int:
+        """Run `verb` on the PR, as `pkit pm <verb> <PR> --reviewer code-reviewer …`; its
+        exit code. What it prints joins the output the next run of land-work reads."""
+        return self.verbs[verb].main([str(PR), "--reviewer", "code-reviewer", *argv])
+
+    def contest(self, reason: str = "The export is part of printing reports.") -> None:
+        assert self.post("contest-block", "--reason", reason) == 0
+
+    def rule(self, ruling: str, reason: str = "Printing and exporting are one job here.") -> None:
+        assert self.post("rule-contest", ruling, "--reason", reason) == 0
+
+
+@pytest.fixture
+def judged(world, judged_verbs, monkeypatch, capsys) -> Callable[..., _Judged]:
+    def build(body: str = _JUDGED) -> _Judged:
+        run = world()
+        for verb in judged_verbs.values():
+            monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
+        run.answers["code-reviewer"] = ("CHANGES_REQUESTED", body)
+        # The first run posts the verdict, and hands the PR back: nobody contested it.
+        rc, out, err = run.run(capsys=capsys)
+        assert rc == run.land.EXIT_NEEDS_CHANGE, out + err
+        return _Judged(run, judged_verbs)
+
+    return build
+
+
+def _overrides(run: _Run) -> list[str]:
+    """The bodies of done-work's audits of a reviewer it overrode (DEC-050 point 4)."""
+    return [c["body"] for c in run.github.comments if "Overridden reviewer" in c["body"]]
+
+
+def test_a_contest_and_a_ruling_are_posted_in_their_form(judged) -> None:
+    """Each names the reviewer, the verdict's head, the line judged and the finding's
+    first line, read from the verdict, and carries the audit marker (DEC-091 point 4);
+    land-work reads them back."""
+    world = judged()
+    run = world.run
+    world.contest()
+    world.rule("--for-builder")
+    contest, ruling = run.github.comments[-2:]
+    for comment in (contest, ruling):
+        lines = comment["body"].splitlines()
+        assert lines[0] == "<!-- pkit-audit -->"
+        assert f"Reviewer: `code-reviewer`, verdict at {_short(run.github.head)}" in lines
+        assert "Line judged: a function does one job (single responsibility)" in lines
+        assert f"Finding: {_JUDGED_FIRST}" in lines
+    assert "The builder's reason: The export is part of printing reports." in contest["body"]
+    assert "Ruling on a contest of a judged block: for the builder" in ruling["body"]
+    said = run.land.judged_blocks.read(run.github.comments)
+    assert [(one.kind, one.ruling) for one in said] == [("contest", ""), ("ruling", "builder")]
+    assert {one.block.head for one in said} == {run.github.head}
+
+
+def test_a_contest_with_no_ruling_stops_waiting_on_the_person(judged, capsys) -> None:
+    world = judged()
+    run = world.run
+    world.contest()
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_RULING == 13, out + err
+    lines = out.splitlines()
+    assert (
+        f"  [code-reviewer] {_JUDGED_FIRST} — contested, waiting on the person's ruling: "
+        '"The export is part of printing reports."'
+    ) in lines
+    assert lines[-1].startswith(
+        "review: waiting on the person's ruling — code-reviewer has a judged block the "
+        "builder contested (above), with no ruling posted; merge not started."
+    )
+    assert run.github.merges == []
+
+
+def test_a_ruling_for_the_builder_overrides_the_reviewer_through_done_work(judged, capsys) -> None:
+    """The ruling was there when the authorised run started: done-work overrides the
+    reviewer with its own flag, and its audit names the ruling (DEC-091 point 5)."""
+    world = judged()
+    run = world.run
+    world.contest()
+    world.rule("--for-builder")
+    ruling_url = run.github.comments[-1]["url"]
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert out.splitlines()[-1].startswith(
+        f"ready: {_short(run.github.head)} — CI passed, all required verdicts approved but "
+        "code-reviewer's, which a ruling for the builder lets pass"
+    )
+    assert _overrides(run) == []
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert "which a ruling for the builder lets pass (above)" in out
+    assert [merge[-1] for merge in run.github.merges] == [run.github.head]
+    (audit,) = _overrides(run)
+    assert "Overridden reviewer `code-reviewer`" in audit
+    assert ruling_url in audit
+    assert "Printing and exporting are one job here." in audit
+
+
+def test_an_upheld_ruling_hands_the_pr_back(judged, capsys) -> None:
+    world = judged()
+    run = world.run
+    world.contest()
+    world.rule("--upheld", "Exporting is a job of its own.")
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert (
+        f"  [code-reviewer] {_JUDGED_FIRST} — upheld by the person's ruling: "
+        '"Exporting is a job of its own."'
+    ) in out.splitlines()
+    assert out.splitlines()[-1].startswith("review: changes requested by code-reviewer")
+    assert run.github.merges == []
+
+
+def test_a_block_no_ruling_names_still_hands_the_pr_back(judged, capsys) -> None:
+    """Only a reviewer every `[block]` of whose verdict a ruling for the builder names
+    is overridden: another block stops the run as before."""
+    world = judged(_JUDGED_AND_PLAIN)
+    run = world.run
+    world.contest()
+    world.rule("--for-builder")
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert "  [code-reviewer] [block] `land.py:10` merges a head nobody reviewed." in out
+    assert run.github.merges == []
+    assert _overrides(run) == []
+
+
+def test_a_ruling_posted_after_an_authorised_run_started_holds_it_ready(judged, capsys) -> None:
+    """The person authorised before the ruling: the run stops ready, and its identical
+    re-run, which finds the ruling at its start, merges (DEC-055 point 3)."""
+    world = judged()
+    run = world.run
+    world.contest()
+
+    def comments_read(argv: list[str]) -> bool:
+        return argv[:2] == ["pr", "view"] and _option(argv, "--json") == "comments"
+
+    # The run reads the comments at its start, then again to read the rulings.
+    run.github.before(_nth(comments_read, 2), lambda: world.rule("--for-builder"))
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert (
+        "; held for the merge past code-reviewer by a ruling for the builder (above): a "
+        "ruling came after this run's --yes was given, so the --yes does not cover it"
+    ) in out.splitlines()[-1]
+    assert run.github.merges == []
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert len(_overrides(run)) == 1
+
+
+def test_a_covered_later_head_never_merges_past_a_ruling(judged, capsys) -> None:
+    """An authorisation for an earlier head covers no merge past a ruling at a later
+    head (DEC-091 point 5)."""
+    world = judged()
+    run = world.run
+    authorised = run.github.head
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    # The verdicts at the later head, the judged block contested and ruled on there.
+    blocked = run.land.review_pr._format_verdict_comment(
+        "code-reviewer", "CHANGES_REQUESTED", _JUDGED, sha=head, base=run.github.base
+    )
+    run.github.comments.append(_comment(run, blocked))
+    run.github.comments.append(_verdict(run, "reviewer", "Looks right.", sha=head))
+    world.contest()
+    world.rule("--for-builder")
+    run.cover = True
+    rc, out, err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert (
+        f"it holds a merge past code-reviewer by a ruling for the builder; {_merge_line(run)}"
+    ) in out.splitlines()[-1]
+    assert run.github.merges == []
+
+
+def test_a_ruling_with_no_contest_is_refused(judged) -> None:
+    world = judged()
+    assert world.post("rule-contest", "--for-builder", "--reason", "Fine.") == 1
+    assert not any("pkit-judged-block" in c["body"] for c in world.run.github.comments)
+
+
+def test_a_block_a_ruling_decided_cannot_be_contested_again(judged) -> None:
+    world = judged()
+    world.contest()
+    world.rule("--upheld", "Exporting is a job of its own.")
+    assert world.post("contest-block", "--reason", "Still one job.") == 1
+    assert len(world.run.land.judged_blocks.read(world.run.github.comments)) == 2
+
+
+def test_a_verdict_of_two_judged_blocks_needs_the_finding_named(judged) -> None:
+    second = "- [block] (judged: a name says what its thing does) `report` names no export.\n"
+    world = judged(_JUDGED + second)
+    assert world.post("contest-block", "--reason", "One job.") == 1
+    assert world.post("contest-block", "--finding", "names no export", "--reason", "Fine.") == 0
+    (said,) = world.run.land.judged_blocks.read(world.run.github.comments)
+    assert said.block.line == "a name says what its thing does"
