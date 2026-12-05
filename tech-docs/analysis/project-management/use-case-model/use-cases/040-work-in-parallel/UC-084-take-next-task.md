@@ -47,6 +47,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
         - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
         - .pkit/capabilities/project-management/scripts/renew-claim.py
+        - .pkit/capabilities/project-management/skills/pm/work-loop.md
         - .pkit/capabilities/project-management/scripts/_lib/claim_renewal.py
         - .pkit/capabilities/project-management/scripts/_lib/claim_lapse.py
       record:
