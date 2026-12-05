@@ -51,6 +51,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
         - .pkit/capabilities/project-management/scripts/_lib/idle_gate.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
       record:
         - project-management:DEC-026
         - project-management:DEC-021

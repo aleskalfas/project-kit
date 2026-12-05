@@ -62,6 +62,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/change_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/claim_closes.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_gate.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
       record:
         - project-management:DEC-013
         - project-management:DEC-006
