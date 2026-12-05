@@ -464,8 +464,12 @@ def verbs(
         return run(ei, ["edit-issue", "7", *root, "--body-file", str(body_file), "--dry-run"])
 
     def create(body: str) -> tuple[int, str]:
+        # The parent is read, and held to the containment graph, before anything is
+        # filed; a parent that cannot be read refuses the filing (DEC-005).
+        parent = {"number": 10, "title": "[Feature] A capability", "labels": []}
+
         def gh(cmd: list[str], *_a: Any, **_kw: Any) -> Any:
-            stdout = json.dumps({"title": "[Feature] A capability"}) if "view" in cmd else ""
+            stdout = json.dumps(parent) if "repos/{owner}/{repo}/issues/10" in cmd else ""
             return subprocess.CompletedProcess(cmd, 0, stdout, "")
 
         monkeypatch.setattr(ci.subprocess, "run", gh)

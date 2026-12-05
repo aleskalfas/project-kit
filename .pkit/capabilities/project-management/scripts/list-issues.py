@@ -32,8 +32,21 @@ nothing `mine` (DEC-076 point 4).
 The open issues come from the capability's one read of its issues, which leaves
 the state issues out (`_lib/issue_list`, DEC-058 point 3), newest first, up to
 `--limit`. A listing that reaches its limit says so: the issues past it were not
-read. Owner summaries are not read yet: each issue's log is folded, whatever the
-topology records (DEC-086 point 7 leaves that to #3606).
+read.
+
+Where the topology records where owner summaries live (DEC-086), each issue is
+signed from its summary, and the region of the seat it names, both read in that
+one listing, and no log is read (ADR-108 point 9). The summary is read as the
+pool reads it (`_lib/task_pool.summary_offers`): `mine` where it names this
+clone's seat, `other instance` where it names a seat that holds the issue,
+naming the account the seat's region shows where it is not this clone's, and
+`unclaimed` where it names no owner. A summary that cannot hold, since it names
+two seats, cannot be read, or names a seat whose region shows it free, does not
+say who holds it, or shows it held under an account not among the issue's
+assignees, is signed `unread`, saying why. Whether an account is among the
+assignees is the backbone's one comparison of accounts, asked once for the
+listing (ADR-094 point 3). A summary is a hint: every write folds the issue's
+log (DEC-086 point 1).
 
 A read of a seat's state issue restores a marker a hand removed from its
 description, the one write a read makes (ADR-071 point 5), so the foreign-repo
@@ -53,10 +66,21 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, instance_claims, issue_list, session_guard, signed_listing
+from _lib import (
+    accounts,
+    bootstrap_gate,
+    instance_claims,
+    issue_list,
+    session_guard,
+    signed_listing,
+    state_issues,
+    task_pool,
+    topology,
+)
 from _lib.gh import load_adopter_config
 from _lib.members_file import read_members
 from _lib.membership import (
@@ -68,8 +92,10 @@ from _lib.membership import (
 
 VERB = "list-issues"
 
-#: The fields the listing reads of each open issue.
+#: The fields the listing reads of each open issue, and those it reads where
+#: owner summaries are kept: the labels and the description that hold them.
 LIST_FIELDS = "number,title,assignees"
+SUMMARY_FIELDS = "number,title,assignees,labels,body"
 
 #: How many open issues the listing reads by default.
 DEFAULT_LIMIT = 100
@@ -141,8 +167,11 @@ def main() -> int:
         )
         return 2
 
+    summaries = signs and clone is not None and clone.summary is not None
     listing = issue_list.list_issues(
-        config, ["--state", "open", "--limit", str(args.limit)], fields=LIST_FIELDS
+        config,
+        ["--state", "open", "--limit", str(args.limit)],
+        fields=SUMMARY_FIELDS if summaries else LIST_FIELDS,
     )
     if listing.rows is None:
         print(f"[error] {VERB}: the open issues could not be read: {listing.why}.", file=sys.stderr)
@@ -159,12 +188,15 @@ def main() -> int:
             print(signed_listing.unsigned(row))
     else:
         assert clone is not None
-        lines = [
-            signed_listing.signed(row, instance_claims.read_owner(n, clone, config), clone)
-            for row in rows
-            for n in [row.get("number")]
-            if isinstance(n, int)
-        ]
+        if summaries:
+            lines = _signed_by_summaries(rows, listing.state_rows, clone)
+        else:
+            lines = [
+                signed_listing.signed(row, instance_claims.read_owner(n, clone, config), clone)
+                for row in rows
+                for n in [row.get("number")]
+                if isinstance(n, int)
+            ]
         if any(line.sign == signed_listing.UNREAD for line in lines):
             code = 3
         shown = signed_listing.narrowed(lines) if args.mine else lines
@@ -179,6 +211,36 @@ def main() -> int:
             file=sys.stderr,
         )
     return code
+
+
+def _signed_by_summaries(
+    rows: list[dict[str, Any]], state_rows: tuple[Any, ...], clone: instance_claims.Clone
+) -> list[signed_listing.Signed]:
+    """Each row signed by its owner summary, and the region of the seat it
+    names, as the listing gave both, with no read of a log (ADR-108 point 9)."""
+    assert clone.summary is not None
+    numbers = [n for row in rows for n in [row.get("number")] if isinstance(n, int)]
+    seat_issues = {s.name: s.state_issue for s in clone.seats if s.state_issue is not None}
+    regions = state_issues.region_holders(state_rows, topology.SEAT_KIND, seat_issues)
+    offers = task_pool.summary_offers(
+        rows,
+        numbers,
+        place=clone.summary,
+        seats=tuple(clone.holders or ()),
+        own_seat=clone.seat.name if clone.seat is not None else None,
+        regions=regions,
+        among=accounts.among_assignees,
+    )
+    out: list[signed_listing.Signed] = []
+    for row in rows:
+        number = row.get("number")
+        if not isinstance(number, int):
+            continue
+        offer = offers[number]
+        region = regions.get(offer.seat) if offer.seat is not None else None
+        holder = region.account if region is not None else None
+        out.append(signed_listing.signed_by_summary(row, offer, clone, holder))
+    return out
 
 
 if __name__ == "__main__":
