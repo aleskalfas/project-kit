@@ -1640,6 +1640,40 @@ def put_summary(
     return None if newer is None else _write_body(gh, n, newer)
 
 
+def clear_summary(
+    gh: Run,
+    n: int,
+    issue: Mapping[str, Any],
+    *,
+    place: str,
+    versions: provenance.Versions,
+) -> tuple[bool, str | None]:
+    """Leave no summary of ``issue`` under ``place``, the place the setup did
+    not choose, so one place holds the summaries (DEC-095 point 2): whether
+    there was one to clear, and the failure, or None. Writes nothing where
+    ``place`` holds none.
+
+    Under a seat's label, each seat's label is removed. In the description,
+    each region and block leave, so the region holds nothing, as under a
+    seat's label it does (ADR-108 point 4)."""
+    if place == ownership.SUMMARY_SEAT_LABEL:
+        writes = ownership.summary_label_writes(
+            issue_number=n, labels=_labels(dict(issue)), seat=None
+        )
+        for argv in writes:
+            proc = gh(argv)
+            if not _ok(proc):
+                return True, _said(proc)
+        return bool(writes), None
+    if place != ownership.SUMMARY_DESCRIPTION:
+        return False, None
+    head = provenance.strip_footer(str(issue.get("body") or ""))
+    cleared = ownership.summary_body_cleared(head)
+    if cleared == head:
+        return False, None
+    return True, _write_body(gh, n, provenance.stamp(cleared, versions))
+
+
 def _with_block(body: str, seat: str | None, versions: provenance.Versions) -> str | None:
     """``body`` with its block naming ``seat``, or None where it already does."""
     head = provenance.strip_footer(body)
@@ -1955,11 +1989,18 @@ def clear_at(
 class Swept:
     """What the setup's sweep of the open issues did: the issues whose summary
     it wrote, how many already said what their comments give, and those it
-    left, each with why."""
+    left, each with why; and the issues whose summary it cleared from the
+    place not chosen, and those whose clear failed, each with why."""
 
     written: tuple[int, ...] = ()
     unchanged: int = 0
     left: tuple[tuple[int, str], ...] = ()
+    cleared: tuple[int, ...] = ()
+    uncleared: tuple[tuple[int, str], ...] = ()
+
+
+#: What :func:`_sweep_write` says of a summary that already said so.
+_UNCHANGED = "unchanged"
 
 
 def sweep(
@@ -1973,41 +2014,67 @@ def sweep(
     """Write or clear the summary of every open issue of work among ``rows``,
     each with its number, assignees, labels and description, from one fold of
     its whole log against ``holders``, the seats' holders (DEC-086
-    Implications, ADR-108 point 4). An issue whose log cannot be read whole, or
-    holds a claim the fold cannot judge, is left, and so is one whose write
-    fails, each named."""
-    seats = tuple(holders)
+    Implications, ADR-108 point 4), and clear the place not chosen on each, so
+    one place holds the summaries (DEC-095 point 2). An issue whose log cannot
+    be read whole, or holds a claim the fold cannot judge, is left, and so is
+    one whose write fails, each named. A clear that fails is named, and leaves
+    no issue."""
+    other = next(p for p in ownership.SUMMARY_PLACES if p != place)
     written: list[int] = []
     left: list[tuple[int, str]] = []
+    cleared: list[int] = []
+    uncleared: list[tuple[int, str]] = []
     unchanged = 0
     for row in rows:
         number = row.get("number")
         if not isinstance(number, int):
             continue
-        log = ownership.read_log(number, gh)
-        if not log.complete:
-            left.append((number, f"its log could not be read whole ({log.cause})"))
-            continue
-        resolution = _fold_assigned(log.comments, _assignees(dict(row)), holders)
-        if resolution.unjudged:
-            left.append((number, "its log holds a claim pkit cannot judge"))
-            continue
-        seat = winner_seat(resolution)
-        before = ownership.read_summary(
-            labels=_labels(dict(row)), body=str(row.get("body") or ""), place=place, seats=seats
-        )
-        failure = put_summary(
-            gh, number, row, place=place, seats=seats, seat=seat, versions=versions
-        )
-        if failure is not None:
-            left.append((number, f"its write failed ({failure})"))
-        elif (seat is None and before.reading == ownership.NO_OWNER) or (
-            seat is not None and before.reading == ownership.NAMED and before.seat == seat
-        ):
+        said = _sweep_write(number, row, gh=gh, place=place, holders=holders, versions=versions)
+        if said is None:
+            written.append(number)
+        elif said == _UNCHANGED:
             unchanged += 1
         else:
-            written.append(number)
-    return Swept(tuple(written), unchanged, tuple(left))
+            left.append((number, said))
+        held, failure = clear_summary(gh, number, row, place=other, versions=versions)
+        if failure is not None:
+            uncleared.append((number, failure))
+        elif held:
+            cleared.append(number)
+    return Swept(tuple(written), unchanged, tuple(left), tuple(cleared), tuple(uncleared))
+
+
+def _sweep_write(
+    number: int,
+    row: Mapping[str, Any],
+    *,
+    gh: Run,
+    place: str,
+    holders: Mapping[str, ownership.Holder],
+    versions: provenance.Versions,
+) -> str | None:
+    """Leave the summary the issue's whole log gives under ``place``: None
+    once written, :data:`_UNCHANGED` where it said so already, else why the
+    issue is left."""
+    seats = tuple(holders)
+    log = ownership.read_log(number, gh)
+    if not log.complete:
+        return f"its log could not be read whole ({log.cause})"
+    resolution = _fold_assigned(log.comments, _assignees(dict(row)), holders)
+    if resolution.unjudged:
+        return "its log holds a claim pkit cannot judge"
+    seat = winner_seat(resolution)
+    before = ownership.read_summary(
+        labels=_labels(dict(row)), body=str(row.get("body") or ""), place=place, seats=seats
+    )
+    failure = put_summary(gh, number, row, place=place, seats=seats, seat=seat, versions=versions)
+    if failure is not None:
+        return f"its write failed ({failure})"
+    if (seat is None and before.reading == ownership.NO_OWNER) or (
+        seat is not None and before.reading == ownership.NAMED and before.seat == seat
+    ):
+        return _UNCHANGED
+    return None
 
 
 def _fold_assigned(

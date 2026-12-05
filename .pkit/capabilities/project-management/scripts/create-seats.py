@@ -54,10 +54,14 @@ chooses the place ahead; bare, it is asked at a terminal, and under `--yes`
 the place the topology records stands, a topology that records none being
 refused. It records the place chosen in `settings.owner_summary`, a place
 recorded before among them, so a later run moves the summaries from one place
-to the other, leaving those written in the first as they are, unread. Where
-the topology records `seat-label`, a seat added since gets its label. It then
-writes or clears the summary of every open issue of work, from one fold of the
-issue's whole log against the seats' holders, and names each issue it left.
+to the other. Where the topology records `seat-label`, a seat added since gets
+its label. It then writes or clears the summary of every open issue of work,
+from one fold of the issue's whole log against the seats' holders, and names
+each issue it left. On each, it also clears the place not chosen, so one place
+holds the summaries: it removes each seat's label, or the description's block
+and region. A clear that fails is named and fails nothing. Until the change
+lands, clones that read the default branch keep writing and clearing in the
+place it records, so running the setup again once it lands sweeps again.
 The change that records the setting lands once every clone that may take a
 seat runs code that knows it: a clone that does not takes no work from it
 (DEC-061 point 9).
@@ -452,8 +456,8 @@ def set_up_summaries(
     """Record ``place``, the one the person chose, as where owner summaries
     live in the working tree's topology, and write or clear the summary of
     every open issue of work (DEC-086 points 2 and 4, ADR-108 point 4), once
-    the setup's question was answered and the seats' labels created (DEC-095
-    point 2). Returns the exit code."""
+    the setup's question was answered and the seats' labels created, clearing
+    the place not chosen on each (DEC-095 point 2). Returns the exit code."""
     problem = write_setting(capability_root, place)
     if problem is not None:
         print(f"[error] the setting could not be written: {problem}.", file=sys.stderr)
@@ -472,7 +476,9 @@ def _sweep(
     versions: provenance.Versions | None,
 ) -> int:
     """Write or clear the summary of every open issue of work, from one fold
-    of its whole log against the seats' holders the default branch names."""
+    of its whole log against the seats' holders the default branch names, and
+    clear the place not chosen on each. A clear that fails is named, and
+    leaves the exit code as the writes make it."""
     try:
         snap = topology.snapshot(
             capability_root,
@@ -504,14 +510,21 @@ def _sweep(
     )
     print(
         f"  summaries: {len(swept.written)} written, {swept.unchanged} already true, "
-        f"{len(swept.left)} left"
+        f"{len(swept.left)} left; {len(swept.cleared)} cleared from the place not chosen"
     )
     for number, why in swept.left:
         print(f"warn: #{number}'s summary was not written: {why}.", file=sys.stderr)
+    for number, why in swept.uncleared:
+        print(
+            f"warn: #{number}'s summary in the place not chosen was not cleared: {why}. pkit "
+            "no longer reads it; run this again to clear it.",
+            file=sys.stderr,
+        )
     print(
         f"\n[ok] owner summaries live on {place}: commit {topology.TOPOLOGY_RELATIVE}, and land "
         "it once every clone that may take a seat runs code that knows the setting (DEC-061 "
-        "point 9)."
+        "point 9). Until it lands, clones keep writing summaries where the default branch "
+        "records, so run this again once it lands to sweep again (DEC-095 point 2)."
     )
     return 3 if swept.left else 0
 

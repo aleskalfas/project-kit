@@ -12,7 +12,9 @@ body: >
   where they live, on the seats' labels or in each Task's description, told
   what each gives; `--owner-summaries=seat-label` or
   `--owner-summaries=description` chooses ahead, and a later setup may choose
-  the other place. Under `--yes`, the bare `--owner-summaries` keeps the place
+  the other place. The setup clears the place not chosen on each open issue,
+  removing each seat's label or the description's block, so one place holds
+  the summaries; a clear that fails is named and fails nothing. Under `--yes`, the bare `--owner-summaries` keeps the place
   the topology records, and is refused where it records none. Where the
   seats' labels may be used, the question names each, with the exact name and
   description to create it by, word for word. It reads first whether your

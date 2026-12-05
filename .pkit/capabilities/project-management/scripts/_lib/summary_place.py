@@ -22,8 +22,7 @@ from _lib import instance_ownership as ownership
 #: The places, as the topology records them and ``--owner-summaries`` names them.
 PLACES = (ownership.SUMMARY_SEAT_LABEL, ownership.SUMMARY_DESCRIPTION)
 
-#: What each place gives the person, and what it costs (DEC-086, "Why a label
-#: where it can be created, and the description otherwise").
+#: What each place gives the person, and what it costs (DEC-095 point 2).
 _GIVES = {
     ownership.SUMMARY_SEAT_LABEL: (
         "on the seats' labels: GitHub's list of issues shows each Task's owner and filters",
@@ -51,16 +50,12 @@ def describe(recorded: str | None, given: str | None) -> list[str]:
         first, *rest = _GIVES[place]
         lines.append(f"    {place}, {first}")
         lines += [f"      {line}" for line in rest]
-    if recorded is not None:
-        lines.append(
-            f"    choosing the other place leaves the summaries written under {recorded} as they "
-            "are, and pkit no longer reads them"
-        )
     if given is not None:
         lines.append(f"    chosen: {given}")
     lines += [
-        "    then: record the place, and write or clear the summary of every open issue of",
-        "    work, from its comments",
+        "    then: record the place, write or clear the summary of every open issue of work,",
+        "    from its comments, and clear the place not chosen on each, so one place holds",
+        "    the summaries; a clear that fails is named and fails nothing",
     ]
     return lines
 
