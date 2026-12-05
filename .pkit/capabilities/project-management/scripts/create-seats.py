@@ -26,19 +26,45 @@ It is idempotent:
 Each number is written as soon as its state issue exists, so a run that stops
 keeps what it wrote, and the next run goes on from there.
 
+The state-issue seam locks each state issue's conversation as it creates it,
+so once the run creates any, it prints the filter that hides the seats' state
+issues from GitHub's list of issues, `is:issue is:open is:unlocked` (DEC-095
+point 1). The filter also hides an issue of work whose conversation is locked,
+by a person, a moderator or a bot, and shows a state issue whose lock failed
+until someone locks it.
+
+The seats' setup is a run that creates a state issue or sets up owner
+summaries. Before it creates anything, it asks the person once (DEC-095 point
+2). Where the run sets up owner summaries, the question lets the person choose
+where they live, on the seats' labels or in each Task's description, saying
+what each gives (`_lib/summary_place`). Where the seats' labels (`seat:<name>`,
+DEC-086 point 4) may be used, the same question names each: whether it exists
+or is to be created, and the exact name and description of each one to create,
+which whoever creates it by hand uses word for word (`_lib/setup_labels`).
+Before asking, it reads whether the account is likely to create labels, and
+says so where it likely may not; the read only advises, and never chooses. A
+label that fails to be created stops the run, whatever GitHub said, before
+anything else is created. A label of a seat's name that lacks the seat's marker
+may be the adopter's own: the run stops and names it before it uses the
+labels. A run that sets nothing up asks nothing and creates no label.
+
 With `--owner-summaries`, it also sets up the owner summaries the listings read
-(DEC-086 points 2 and 4). It tries to create each seat's label, a name with the
-prefix `seat:` and a description that carries the seat's marker, and records
-`settings.owner_summary` in the topology file: `seat-label` where every seat's
-label exists or was created, and `description` otherwise, saying which and
-why. It never adopts a label of a seat's name that lacks the marker, which may
-be the adopter's own: it stops and names it. Where the topology already records
-`seat-label`, a seat added since gets its label, and the run stops where it
-cannot create it. It then writes or clears the summary of every open issue of
-work, from one fold of the issue's whole log against the seats' holders, and
-names each issue it left. The change that records the setting lands once every
-clone that may take a seat runs code that knows it: a clone that does not
-takes no work from it (DEC-061 point 9).
+(DEC-086 points 2 and 4). `--owner-summaries=seat-label` or `=description`
+chooses the place ahead; bare, it is asked at a terminal, and under `--yes`
+the place the topology records stands, a topology that records none being
+refused. It records the place chosen in `settings.owner_summary`, a place
+recorded before among them, so a later run moves the summaries from one place
+to the other. Where the topology records `seat-label`, a seat added since gets
+its label. It then writes or clears the summary of every open issue of work,
+from one fold of the issue's whole log against the seats' holders, and names
+each issue it left. On each, it also clears the place not chosen, so one place
+holds the summaries: it removes each seat's label, or the description's block
+and region. A clear that fails is named and fails nothing. Until the change
+lands, clones that read the default branch keep writing and clearing in the
+place it records, so running the setup again once it lands sweeps again.
+The change that records the setting lands once every clone that may take a
+seat runs code that knows it: a clone that does not takes no work from it
+(DEC-061 point 9).
 
 Who may write on a state issue comes from the members the default branch holds,
 at the commit the backbone resolves it to (ADR-071 point 3). A run that cannot
@@ -49,25 +75,27 @@ the schema refuses, a seat name used twice, more than one organizer seat, or
 two seats naming one state issue. `check-topology` reports each of them.
 
 The membership gate (DEC-021), the bootstrap gate and the foreign-repo guard run
-first. Creating the state issues is the person's step: the command asks at a
-terminal, `--yes` authorises it, and off a terminal without `--yes` it refuses.
+first. The seats' setup is the person's step: the command asks at a terminal,
+`--yes` authorises it, and off a terminal without `--yes` it refuses.
 
 Usage:
-  pkit pm create-seats [--owner-summaries] [--dry-run] [--yes]
+  pkit pm create-seats [--owner-summaries[=seat-label|description]] [--dry-run] [--yes]
 
 Exit codes:
-  0  every seat names its state issue, or a dry run printed its plan
+  0  every seat names its state issue, a dry run printed its plan, or the
+     person declined at the question
   1  refused: membership, the file's problems, the default branch, no
-     authorisation, or a label of a seat's name that lacks the seat's marker
+     authorisation, no place chosen for owner summaries, or a label of a
+     seat's name that lacks the seat's marker
   2  usage error: the capability is not found, or not bootstrapped
-  3  GitHub failed, the file could not be written, or an open issue's summary
-     could not be written; each number, and the setting, written stays
+  3  GitHub failed, a seat's label could not be created, the file could not be
+     written, or an open issue's summary could not be written; each number,
+     label and the setting written stays
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
@@ -85,7 +113,9 @@ from _lib import (
     instance_claims,
     provenance,
     session_guard,
+    setup_labels,
     state_issues,
+    summary_place,
     topology,
 )
 from _lib import instance_ownership as ownership
@@ -99,8 +129,14 @@ from _lib.membership import (
 
 VERB = "create-seats"
 
+#: The filter of GitHub's list of issues that hides the seats' state issues,
+#: whose conversations are locked as they are created (DEC-095 point 1).
+LOCK_FILTER = "is:issue is:open is:unlocked"
 
-def main() -> int:
+
+def arguments() -> argparse.ArgumentParser:
+    """The command's arguments. ``--owner-summaries`` reads None where it is
+    absent, True where it is bare, and the place it names otherwise."""
     parser = argparse.ArgumentParser(
         description=(
             "Create the state issue of each seat the topology adds, and write its number "
@@ -108,13 +144,24 @@ def main() -> int:
         ),
     )
     parser.add_argument("--dry-run", action="store_true", help="Print the plan; create nothing.")
-    parser.add_argument("--yes", action="store_true", help="Authorise creating the state issues.")
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Authorise the seats' setup: labels, state issues, summaries.",
+    )
     parser.add_argument(
         "--owner-summaries",
-        action="store_true",
+        nargs="?",
+        const=True,
+        default=None,
+        choices=summary_place.PLACES,
+        metavar="PLACE",
         help=(
-            "Set up the owner summaries: try each seat's label, record where summaries live, "
-            "and write the summary of every open issue (DEC-086)."
+            "Set up the owner summaries: record where they live, on the seats' labels "
+            "(seat-label) or in each Task's description (description), creating the labels "
+            "where they are chosen, and write the summary of every open issue (DEC-086, "
+            "DEC-095). Bare, the place is asked at a terminal, or under --yes the place "
+            "the topology records stands."
         ),
     )
     parser.add_argument(
@@ -124,7 +171,11 @@ def main() -> int:
         help=f"Default: <repo-root>/.pkit/capabilities/{CAPABILITY_NAME}/.",
     )
     session_guard.add_override_argument(parser)
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> int:
+    args = arguments().parse_args()
 
     capability_root = resolve_capability_root(args.capability_root)
     if capability_root is None:
@@ -148,7 +199,8 @@ def main() -> int:
         gh=state_issues.runner(config),
         dry_run=args.dry_run,
         yes=args.yes,
-        owner_summaries=args.owner_summaries,
+        owner_summaries=args.owner_summaries is not None,
+        place=args.owner_summaries if isinstance(args.owner_summaries, str) else None,
     )
 
 
@@ -162,36 +214,18 @@ def create_seats(
     git: topology.Git | None = None,
     versions: provenance.Versions | None = None,
     owner_summaries: bool = False,
+    place: str | None = None,
 ) -> int:
-    """Create the state issue of each seat that names none, and write its number,
-    then, where ``owner_summaries`` says, set up the owner summaries.
+    """Set up the seats where a seat names no state issue, or ``owner_summaries``
+    says, with ``place`` where the summaries are to live, if it was chosen ahead.
 
-    ``gh`` runs each `gh` call, ``run`` the backbone's reading of the default
-    branch, and ``git`` the read of the members at its commit. Returns the exit
-    code.
+    The setup asks the person once, before it creates anything, then creates
+    the seats' labels it uses, each seat's state issue, and the owner summaries
+    (DEC-095 point 2). A run with nothing to set up asks nothing and creates
+    nothing. ``gh`` runs each `gh` call, ``run`` the backbone's reading of the
+    default branch, and ``git`` the read of the members at its commit. Returns
+    the exit code.
     """
-    code = _create_state_issues(
-        capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
-    )
-    if code != 0 or not owner_summaries:
-        return code
-    return set_up_summaries(
-        capability_root, gh=gh, dry_run=dry_run, yes=yes, run=run, git=git, versions=versions
-    )
-
-
-def _create_state_issues(
-    capability_root: Path,
-    *,
-    gh: state_issues.Gh,
-    dry_run: bool,
-    yes: bool,
-    run: Callable[..., Any],
-    git: topology.Git | None,
-    versions: provenance.Versions | None,
-) -> int:
-    """Create the state issue of each seat that names none, and write its
-    number. Returns the exit code."""
     tree = topology.read_working_tree(capability_root)
     if tree is None:
         print(f"{VERB}: no topology at {topology.TOPOLOGY_RELATIVE}, so no seat to create.")
@@ -203,43 +237,176 @@ def _create_state_issues(
         print("  → nothing was created: mend the file, then run this again.", file=sys.stderr)
         return 1
     pending = [seat for seat in tree.active if seat.state_issue is None]
-    if not pending:
+    if not pending and not owner_summaries:
         print(f"{VERB}: every seat of {topology.TOPOLOGY_RELATIVE} names its state issue.")
         return 0
+    return _set_up(
+        capability_root,
+        tree,
+        pending,
+        gh=gh,
+        dry_run=dry_run,
+        yes=yes,
+        run=run,
+        git=git,
+        versions=versions,
+        owner_summaries=owner_summaries,
+        place=place,
+    )
 
-    try:
-        at = topology.settled(capability_root, run=run)
-        writers = topology.writers_at(capability_root, at, git=git)
-    except topology.Unresolved as exc:
+
+def _set_up(
+    capability_root: Path,
+    tree: topology.Topology,
+    pending: list[topology.Seat],
+    *,
+    gh: state_issues.Gh,
+    dry_run: bool,
+    yes: bool,
+    run: Callable[..., Any],
+    git: topology.Git | None,
+    versions: provenance.Versions | None,
+    owner_summaries: bool,
+    place: str | None,
+) -> int:
+    """The seats' setup: one question, then the seats' labels, the state
+    issues, and the owner summaries where asked, each step once the one before
+    it succeeded (DEC-095 point 2)."""
+    recorded = tree.owner_summary
+    choosing = owner_summaries and place is None and not yes
+    # Where summaries live, as far as is known before the question: the place
+    # chosen ahead, else the one recorded, unless the person is to choose.
+    settled = place if place is not None else (None if choosing else recorded)
+    writers = None
+    if pending:
+        try:
+            at = topology.settled(capability_root, run=run)
+            writers = topology.writers_at(capability_root, at, git=git)
+        except topology.Unresolved as exc:
+            print(
+                f"[refused] who may write on a state issue is read from the default branch, and "
+                f"it could not be read: {exc}. Nothing was created.",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"{VERB}: {len(pending)} seat(s) of {topology.TOPOLOGY_RELATIVE} name no state issue")
+        for seat in pending:
+            print(
+                f"  seat {seat.number} ({seat.name}, {seat.role}): find or create its state issue"
+            )
+        print(f"  who may write: {_writers_line(writers, at)}")
+
+    plan = setup_labels.Plan()
+    if choosing or settled == ownership.SUMMARY_SEAT_LABEL:
+        read = _seat_labels(tree, gh, choosing=choosing, required=not owner_summaries)
+        if isinstance(read, int):
+            return read
+        plan, lines = read
+        for line in lines:
+            print(line)
+    if owner_summaries:
+        for line in summary_place.describe(recorded, place):
+            print(line)
+    if dry_run:
         print(
-            f"[refused] who may write on a state issue is read from the default branch, and "
-            f"it could not be read: {exc}. Nothing was created.",
+            "\n[dry-run] no label or state issue created, no summary written, and the file is "
+            "unchanged."
+        )
+        return 0
+    if owner_summaries:
+        chosen = summary_place.choose(place, recorded, yes=yes, verb=VERB)
+        if isinstance(chosen, int):
+            return chosen
+    else:
+        stop = consent.authorise("Proceed? [y/N] ", yes=yes, step="Setting up the seats", verb=VERB)
+        if stop is not None:
+            return stop
+        chosen = recorded
+
+    if chosen == ownership.SUMMARY_SEAT_LABEL:
+        if plan.foreign:
+            return _refuse_foreign(plan.foreign)
+        code = _create_labels(plan.missing, gh)
+        if code != 0:
+            return code
+    if writers is not None:
+        code = _create_state_issues(capability_root, pending, writers, gh=gh, versions=versions)
+        if code != 0:
+            return code
+    if owner_summaries and chosen is not None:
+        return set_up_summaries(capability_root, chosen, gh=gh, run=run, git=git, versions=versions)
+    return 0
+
+
+def _seat_labels(
+    tree: topology.Topology, gh: state_issues.Gh, *, choosing: bool, required: bool
+) -> tuple[setup_labels.Plan, list[str]] | int:
+    """The seats' labels, sorted against the repository's, with the lines the
+    question shows of them; or the exit code where the run stops before it
+    asks. ``choosing`` says the person is yet to choose whether the labels are
+    used, so a label held without the seat's marker is named in the question
+    rather than refused, and ``required`` that the topology keeps owner
+    summaries on them and the run chooses no place. Where one is to be
+    created, the read of rights advises, and its failure only says that it
+    cannot tell."""
+    labels, cause = setup_labels.read_labels(gh)
+    if labels is None:
+        print(
+            f"[error] the repository's labels could not be read: {cause}. Nothing was created.",
             file=sys.stderr,
         )
-        return 1
+        return 3
+    plan = setup_labels.plan(labels, [seat.name for seat in tree.active])
+    if plan.foreign and not choosing:
+        return _refuse_foreign(plan.foreign)
+    rights, cause = setup_labels.read_rights(gh) if plan.missing else (None, None)
+    return plan, setup_labels.describe(plan, rights, cause, required=required)
 
-    print(f"{VERB}: {len(pending)} seat(s) of {topology.TOPOLOGY_RELATIVE} name no state issue")
-    for seat in pending:
-        print(f"  seat {seat.number} ({seat.name}, {seat.role}): find or create its state issue")
-    print(f"  who may write: {_writers_line(writers, at)}")
-    if dry_run:
-        print("\n[dry-run] nothing created, and the file is unchanged.")
-        return 0
-    stop = consent.authorise(
-        "Proceed? [y/N] ",
-        yes=yes,
-        step="Creating the state issues of the seats",
-        verb=VERB,
+
+def _refuse_foreign(names: Iterable[str]) -> int:
+    print(
+        f"[refused] {VERB}: the label(s) {', '.join(names)} exist without a seat's marker, and "
+        "may be the project's own, so none is adopted as a seat's label (DEC-086 point 4). "
+        f"Rename or remove each, then run this again, or {setup_labels.TO_GO_WITHOUT}. Nothing "
+        "was written.",
+        file=sys.stderr,
     )
-    if stop is not None:
-        return stop
+    return 1
 
+
+def _create_labels(missing: tuple[setup_labels.Label, ...], gh: state_issues.Gh) -> int:
+    """Create the seats' labels that are missing, before anything else; on a
+    failure, whatever GitHub said, stop, naming the ways on. Returns the exit
+    code."""
+    failed = setup_labels.create(missing, gh)
+    if failed is None:
+        return 0
+    print(
+        f"[error] {failed}. Nothing else was created or recorded: run this again, have whoever "
+        f"manages the repository create the labels, or {setup_labels.TO_GO_WITHOUT}.",
+        file=sys.stderr,
+    )
+    for line in setup_labels.for_the_manager(missing):
+        print(line, file=sys.stderr)
+    return 3
+
+
+def _create_state_issues(
+    capability_root: Path,
+    pending: list[topology.Seat],
+    writers: state_issues.Writers,
+    *,
+    gh: state_issues.Gh,
+    versions: provenance.Versions | None,
+) -> int:
+    """Create the state issue of each seat in ``pending``, and write its
+    number. Returns the exit code."""
     state_run = state_issues.StateRun(
         gh, writers, versions or provenance.read_versions(capability_root)
     )
     listed = state_issues.list_open(state_run)
     if listed.rows is None:
-        print(f"[error] {listed.cause}. Nothing was created.", file=sys.stderr)
+        print(f"[error] {listed.cause}. No state issue was created.", file=sys.stderr)
         return 3
     if listed.cut:
         print(
@@ -265,113 +432,38 @@ def _create_state_issues(
     print(
         f"\n[ok] every seat of {topology.TOPOLOGY_RELATIVE} names its state issue: commit the file."
     )
+    print(
+        f"  To hide the seats' state issues from GitHub's list of issues, filter it with "
+        f"{LOCK_FILTER}: each state issue's conversation is locked. The filter also hides an "
+        "issue of work locked by hand, and shows a state issue whose lock failed until you lock "
+        "it (DEC-095 point 1)."
+    )
     return 0
 
 
 # ---- the owner summaries (DEC-086 points 2 and 4) ---------------------------------
 
-#: How many of the repository's labels one listing reads.
-LABEL_LIMIT = 1000
-
 
 def set_up_summaries(
     capability_root: Path,
+    place: str,
     *,
     gh: state_issues.Gh,
-    dry_run: bool = False,
-    yes: bool = False,
     run: Callable[..., Any] = subprocess.run,
     git: topology.Git | None = None,
     versions: provenance.Versions | None = None,
 ) -> int:
-    """Set up the owner summaries: try each seat's label, record where
-    summaries live in the working tree's topology, and write or clear the
-    summary of every open issue of work (DEC-086 points 2 and 4, ADR-108 point
-    4). Returns the exit code."""
-    tree = topology.read_working_tree(capability_root)
-    if tree is None:
-        print(
-            f"{VERB}: no topology at {topology.TOPOLOGY_RELATIVE}, so no owner summary to set up."
-        )
-        return 0
-    labels, cause = read_labels(gh)
-    if labels is None:
-        print(f"[error] the repository's labels could not be read: {cause}.", file=sys.stderr)
-        return 3
-    seats = tree.active
-    unmarked = [
-        ownership.seat_label_name(seat.name)
-        for seat in seats
-        if ownership.seat_label_name(seat.name) in labels
-        and ownership.seat_of_label(
-            {
-                "name": ownership.seat_label_name(seat.name),
-                "description": labels[ownership.seat_label_name(seat.name)],
-            }
-        )
-        != seat.name
-    ]
-    if unmarked:
-        print(
-            f"[refused] {VERB}: the label(s) {', '.join(unmarked)} exist without a seat's marker, "
-            "and may be the project's own, so none is adopted as a seat's label (DEC-086 point "
-            "4). Rename or remove each, then run this again. Nothing was written.",
-            file=sys.stderr,
-        )
-        return 1
-    missing = [s for s in seats if ownership.seat_label_name(s.name) not in labels]
-    recorded = tree.owner_summary
-    print(f"\n{VERB}: owner summaries (DEC-086)")
-    print(f"  recorded now:   {recorded or 'nowhere'}")
-    if recorded == ownership.SUMMARY_DESCRIPTION:
-        print("  the topology records the description, so no seat's label is tried")
-    else:
-        for seat in missing:
-            print(f"  seat {seat.name}: create its label {ownership.seat_label_name(seat.name)}")
-    print("  then: write or clear the summary of every open issue of work, from its comments")
-    if dry_run:
-        print("\n[dry-run] no label created, no summary written, and the file is unchanged.")
-        return 0
-    stop = consent.authorise(
-        "Proceed? [y/N] ", yes=yes, step="Setting up the owner summaries", verb=VERB
-    )
-    if stop is not None:
-        return stop
-    place, why = _choose_place(recorded, missing, gh)
-    if place is None:
-        print(f"[error] {why} Nothing more was written.", file=sys.stderr)
-        return 3
+    """Record ``place``, the one the person chose, as where owner summaries
+    live in the working tree's topology, and write or clear the summary of
+    every open issue of work (DEC-086 points 2 and 4, ADR-108 point 4), once
+    the setup's question was answered and the seats' labels created, clearing
+    the place not chosen on each (DEC-095 point 2). Returns the exit code."""
     problem = write_setting(capability_root, place)
     if problem is not None:
         print(f"[error] the setting could not be written: {problem}.", file=sys.stderr)
         return 3
-    print(f"  owner summaries live on: {place}, since {why}")
+    print(f"  owner summaries live on: {place}, as chosen")
     return _sweep(capability_root, place, gh=gh, run=run, git=git, versions=versions)
-
-
-def _choose_place(
-    recorded: str | None, missing: list[topology.Seat], gh: state_issues.Gh
-) -> tuple[str | None, str]:
-    """Where summaries live, and why; None, and why, where the topology records
-    the labels and a seat's label cannot be created (DEC-086 point 4)."""
-    if recorded == ownership.SUMMARY_DESCRIPTION:
-        return recorded, "the topology records it already"
-    for seat in missing:
-        proc = gh(ownership.seat_label_create_args(seat=seat.name))
-        if getattr(proc, "returncode", 1) == 0:
-            print(f"  created the label {ownership.seat_label_name(seat.name)}")
-            continue
-        said = _said(proc)
-        if recorded == ownership.SUMMARY_SEAT_LABEL:
-            return None, (
-                f"the topology records the seats' labels, and the label of the seat "
-                f"{seat.name} could not be created ({said})."
-            )
-        return ownership.SUMMARY_DESCRIPTION, (
-            f"the label of the seat {seat.name} could not be created ({said}), so summaries "
-            "live in each issue's description"
-        )
-    return ownership.SUMMARY_SEAT_LABEL, "every seat's label exists, with its marker"
 
 
 def _sweep(
@@ -384,7 +476,9 @@ def _sweep(
     versions: provenance.Versions | None,
 ) -> int:
     """Write or clear the summary of every open issue of work, from one fold
-    of its whole log against the seats' holders the default branch names."""
+    of its whole log against the seats' holders the default branch names, and
+    clear the place not chosen on each. A clear that fails is named, and
+    leaves the exit code as the writes make it."""
     try:
         snap = topology.snapshot(
             capability_root,
@@ -416,38 +510,23 @@ def _sweep(
     )
     print(
         f"  summaries: {len(swept.written)} written, {swept.unchanged} already true, "
-        f"{len(swept.left)} left"
+        f"{len(swept.left)} left; {len(swept.cleared)} cleared from the place not chosen"
     )
     for number, why in swept.left:
         print(f"warn: #{number}'s summary was not written: {why}.", file=sys.stderr)
+    for number, why in swept.uncleared:
+        print(
+            f"warn: #{number}'s summary in the place not chosen was not cleared: {why}. pkit "
+            "no longer reads it; run this again to clear it.",
+            file=sys.stderr,
+        )
     print(
         f"\n[ok] owner summaries live on {place}: commit {topology.TOPOLOGY_RELATIVE}, and land "
         "it once every clone that may take a seat runs code that knows the setting (DEC-061 "
-        "point 9)."
+        "point 9). Until it lands, clones keep writing summaries where the default branch "
+        "records, so run this again once it lands to sweep again (DEC-095 point 2)."
     )
     return 3 if swept.left else 0
-
-
-def read_labels(gh: state_issues.Gh) -> tuple[dict[str, str] | None, str | None]:
-    """The repository's labels, each name with its description, or None, and why."""
-    argv = ["gh", "label", "list", "--limit", str(LABEL_LIMIT), "--json", "name,description"]
-    try:
-        proc = gh(argv)
-    except FileNotFoundError:
-        return None, "`gh` is not on PATH"
-    if getattr(proc, "returncode", 1) != 0:
-        return None, _said(proc)
-    try:
-        rows = json.loads(getattr(proc, "stdout", "") or "")
-    except (TypeError, ValueError):
-        return None, "gh's answer is not JSON"
-    if not isinstance(rows, list):
-        return None, "gh's answer is no list"
-    return {
-        str(row["name"]): str(row.get("description") or "")
-        for row in rows
-        if isinstance(row, dict) and row.get("name")
-    }, None
 
 
 def write_setting(capability_root: Path, place: str) -> str | None:
@@ -478,11 +557,6 @@ def write_setting(capability_root: Path, place: str) -> str | None:
     except OSError as exc:
         return f"the file could not be written: {exc}"
     return None
-
-
-def _said(proc: Any) -> str:
-    said = str(getattr(proc, "stderr", "") or "").strip().splitlines()
-    return said[-1] if said else f"gh exited {getattr(proc, 'returncode', '?')}"
 
 
 def state_issue_for(

@@ -964,6 +964,26 @@ def summary_body(body: str, seat: str | None) -> str:
     return f"{rest}{sep}{block}\n"
 
 
+#: A region with the blank lines around it, which its clear closes up.
+_REGION_AROUND = re.compile(r"\n*" + _MIRROR_RE.pattern + r"\n*", re.DOTALL)
+
+
+def summary_body_cleared(body: str) -> str:
+    """``body`` with no region and no block: the clear of the description
+    where owner summaries live on the seats' labels, under which the region
+    holds nothing (ADR-108 point 4, DEC-095 point 2). Each region, a mirror's
+    among them, and each stray stamp leave, and the blank lines around a
+    region close up. The caller writes the result only where it differs."""
+    body = body or ""
+    rest = _REGION_AROUND.sub("\n\n", body)
+    lines = rest.split("\n")
+    kept = [line for line in lines if _SUMMARY_LINE.fullmatch(line.strip()) is None]
+    if rest == body and len(kept) == len(lines):
+        return body
+    cleared = "\n".join(kept).strip("\n")
+    return f"{cleared}\n" if cleared else ""
+
+
 # ---- selector resolution ------------------------------------------------
 
 
