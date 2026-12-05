@@ -175,6 +175,8 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
 - **(a) B as a provisional 0.x capability in project-kit,** its data shapes declared provisional. It ships to any adopter from its first version, and every change of shape while the first product shapes it costs a migration.
 - **(b) B built first as a capability in the person's own ideas repository,** registered in place there (COR-031). It has the checks B3 lacks: places, a save command and a privilege. It is shaped by the real product in private, and the foundation then lives where that product's design work lives, which the one-repository limit (E3) asks for anyway. Moving it into project-kit later is a graduation COR-031 leaves deferred, so it would need a record, or a move by hand.
 
+**The person chose (a) on 2026-12-05, the way lean-business was built:** B is developed in project-kit, registered in place, and tried on the person's real product from a release candidate before it ships. Until its first release, a change of shape costs no adopter a migration, as lean-business's many changes before its release cost none. The person's product uses it from the release candidate in its own repository, so the one-repository limit (E3) holds there.
+
 **E2. No move of lean-business's researcher onto a shared frame.** Dropped from the leaning above. If it is ever wanted, it supersedes lean-business DEC-006 points 3 and 4, and is the person's to authorise then.
 
 **E3. Checks hold within one repository.** Accept it as a design constraint, not a gap to be closed later; lifting it means superseding COR-050's no-network rule for resolvers or its rule that a synced tree is never a place.
