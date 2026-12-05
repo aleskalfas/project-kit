@@ -194,7 +194,7 @@ def line_of(nodes: Sequence[Mapping[str, Any]], base: str) -> Line:
             continue
         if str(node.get("baseRefName") or base) != base:
             continue
-        place = _last_ready(node) or _instant(node.get("createdAt"))
+        place = place_of(node)
         head = str(node.get("headRefOid") or "")
         if place is None or not head:
             continue
@@ -214,6 +214,13 @@ def line_of(nodes: Sequence[Mapping[str, Any]], base: str) -> Line:
     for _posted, number, of in sorted(aheads):
         line = line.moved(number, before=of)
     return line
+
+
+def place_of(node: Mapping[str, Any]) -> datetime | None:
+    """The place of the open pull request ``node``, as the host's read gives it: the
+    moment it was last marked ready for review, else the moment it was opened; None
+    where it gives neither. No I/O."""
+    return _last_ready(node) or _instant(node.get("createdAt"))
 
 
 def _last_ready(node: Mapping[str, Any]) -> datetime | None:
@@ -257,7 +264,7 @@ query($owner: String!, $repo: String!, $base: String, $after: String) {
     pullRequests(states: OPEN, baseRefName: $base, first: PAGE, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number title isDraft createdAt headRefOid baseRefName
+        number title isDraft createdAt headRefOid baseRefName viewerDidAuthor
         timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) {
           nodes { ... on ReadyForReviewEvent { createdAt } }
         }
@@ -287,7 +294,7 @@ def unreadable(nodes: Sequence[Mapping[str, Any]]) -> str | None:
             continue
         if not node.get("baseRefName") or not node.get("headRefOid"):
             return f"{named} gave no base or no head"
-        if (_last_ready(node) or _instant(node.get("createdAt"))) is None:
+        if place_of(node) is None:
             return f"{named} gave no moment it was opened or marked ready"
     return None
 
@@ -305,14 +312,22 @@ def read_line(base: str, config: dict[str, Any]) -> Line | str:
 def read_lines(config: dict[str, Any]) -> dict[str, Line] | str:
     """The line into each base an open pull request merges into, read from the host
     as :func:`read_line` reads one; or why they could not be read whole."""
+    nodes = read_open(config)
+    if isinstance(nodes, str):
+        return nodes
+    bases = dict.fromkeys(str(node.get("baseRefName") or "") for node in nodes)
+    return {base: line_of(nodes, base) for base in bases if base}
+
+
+def read_open(config: dict[str, Any]) -> list[Mapping[str, Any]] | str:
+    """Every open pull request, drafts among them, as the host's read gives it, each
+    with whether the account that reads them authored it (``viewerDidAuthor``); or
+    why they could not be read whole, or a line told from them."""
     nodes = _read_nodes(config, None)
     if isinstance(nodes, str):
         return nodes
     problem = unreadable(nodes)
-    if problem is not None:
-        return problem
-    bases = dict.fromkeys(str(node.get("baseRefName") or "") for node in nodes)
-    return {base: line_of(nodes, base) for base in bases if base}
+    return problem if problem is not None else nodes
 
 
 def _read_nodes(config: dict[str, Any], base: str | None) -> list[Mapping[str, Any]] | str:
@@ -667,15 +682,32 @@ def _judge(
         print(f"  [warn] clash: {days.said}; no idle change goes back to draft")
     if not days.on:
         return None
+    return line_judge(line, base, days.days or 0, config, capability_root, tip=lambda: tip)
+
+
+def line_judge(
+    line: Line,
+    base: str,
+    days: int,
+    config: dict[str, Any],
+    capability_root: Path,
+    *,
+    tip: Callable[[], str],
+) -> idle_changes.Judge:
+    """Which changes of ``line``, into ``base``, are idle after ``days`` of no work
+    (DEC-092 point 1), each change tested against the live changes ahead of it as the
+    commands test. ``tip`` gives the base's tip, or nothing where it cannot be read,
+    asked only once a test is to be made."""
 
     def held_by(number: int, live: Sequence[int]) -> bool | None:
         change = line.find(number)
         ahead = [found for n in live if (found := line.find(n)) is not None]
         if change is None:
             return None
-        if any(fetch_head(c, base) is not None for c in (change, *ahead)):
+        at = tip()
+        if not at or any(fetch_head(c, base) is not None for c in (change, *ahead)):
             return None
-        found = run_test(change.head, tip, ahead)
+        found = run_test(change.head, at, ahead)
         if isinstance(found, Untested):
             return None
         return found is not None and found.ahead is not None
@@ -683,7 +715,7 @@ def _judge(
     return idle_changes.Judge(
         order=[change.number for change in line.changes],
         signs={c.number: c.signs for c in line.changes if c.signs is not None},
-        days=days.days or 0,
+        days=days,
         now=now(),
         held_by=held_by,
         approved=idle_changes.approved_by_gate(config, capability_root),

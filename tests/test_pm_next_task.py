@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from tests import pm_assignee_lookup
+from tests.pm_idle_gate_support import Host, pull, stand_in
 from tests.pm_ownership_support import (
     EARLIEST_TAKE,
     FakeGitHub,
@@ -82,6 +83,8 @@ class Pool:
         self.milestones: dict[int, int] = {}
         self.listed: list[list[str]] = []
         self.returncode = 0
+        #: What each start was handed beside its number and its dry run.
+        self.handed: list[dict[str, Any]] = []
 
     def add(
         self,
@@ -168,8 +171,9 @@ def run(nt, monkeypatch: pytest.MonkeyPatch):
         said = f"`waits_checks` is {key}"
         monkeypatch.setattr(nt.waits_key, "read", lambda *_a, **_k: nt.waits_key.Key(key, said))
 
-        def recorded(number: int, *, dry_run: bool, **_kw: Any) -> int:
+        def recorded(number: int, *, dry_run: bool, **handed: Any) -> int:
             starts.append((number, dry_run))
+            pool.handed.append(handed)
             return 0 if start is None else start(number, dry_run=dry_run)
 
         clone_with(nt.instance_claims, monkeypatch, instance)
@@ -1257,3 +1261,48 @@ def test_where_the_map_carries_the_state_off_the_board_no_status_is_read(
 
     assert (rc, starts) == (0, [(10, False)])
     assert reads == []
+
+
+# ---- the gate on new work (DEC-094) ----------------------------------------------
+
+#: Reviews are a person's, so no change waits on the merge gate's verdicts.
+_HUMAN = {"review": {"mode": "human"}}
+
+
+def test_while_the_account_has_an_idle_pull_request_no_task_is_taken(
+    run, nt, monkeypatch, capsys
+) -> None:
+    """The pool is not even read: the worker deals with its idle pull requests first,
+    and asks the person for a bypass (DEC-094 point 1)."""
+    stand_in(nt.idle_gate, monkeypatch, Host([pull(12, 21, title="fix the login page")]))
+    pool = Pool()
+    pool.add(10)
+    rc, starts = run(pool, config=_HUMAN)
+    assert rc == nt.EXIT_IDLE == 7
+    assert starts == [] and pool.listed == []
+    err = capsys.readouterr().err
+    assert "[refused] next-task: this account has pull requests of its own" in err
+    assert "  - PR #12 (fix the login page), idle 21 days" in err
+    assert 'pkit pm next-task --bypass-idle "<reason>"' in err
+
+
+def test_a_bypass_is_handed_to_the_start_it_makes(run, nt, monkeypatch) -> None:
+    stand_in(nt.idle_gate, monkeypatch, Host([pull(12, 21)]))
+    pool = Pool()
+    pool.add(10)
+    bypass = ("--bypass-idle", "the release cannot wait", "--bypass-idle-for", "2")
+    rc, starts = run(pool, extra=bypass, config=_HUMAN)
+    assert (rc, starts) == (0, [(10, False)])
+    assert pool.handed[0].get("bypass_idle") == list(bypass)
+
+
+def test_start_work_is_handed_the_bypass_of_the_gate_on_new_work(nt, monkeypatch) -> None:
+    ran: list[list[str]] = []
+    fake = SimpleNamespace(run=lambda cmd, check: ran.append(cmd) or SimpleNamespace(returncode=0))
+    monkeypatch.setattr(nt, "subprocess", fake)
+    bypass = ["--bypass-idle", "urgent", "--bypass-idle-for", "3"]
+    nt._start_work(
+        7, dry_run=False, capability_root_arg=None, allow_foreign_repo=False, bypass_idle=bypass
+    )
+    (cmd,) = ran
+    assert cmd[2:] == ["7", "--yes", *bypass]

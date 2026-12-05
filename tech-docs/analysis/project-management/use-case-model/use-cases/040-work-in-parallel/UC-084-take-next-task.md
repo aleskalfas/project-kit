@@ -50,6 +50,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_gate.py
+        - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
       record:
         - project-management:DEC-026
         - project-management:DEC-021
@@ -94,6 +96,8 @@ pkit:
         - ADR-074#6
         - project-management:DEC-085#8
         - project-management:DEC-085#11
+        - project-management:DEC-094#1
+        - project-management:DEC-094#2
       artefact:
         - ACT-worker-agent
         - REQ-061
@@ -167,6 +171,7 @@ pkit:
 - **2g.** Where the [project](../../../../core/glossary.md#term-project--project)'s [substrate map](../../../glossary.md#term-substrate-map--substrate-map) binds the state to the board, the system reads where each Task stands from its card's Status ([DEC-062 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-062-axes-chosen-in-the-map.md#5-where-the-map-puts-state-on-the-board-the-boards-status-is-the-source-of-an-open-issues-position)). It reads the listed issues' cards, where an archived card still places its Task ([ADR-074 point 6](../../../../../architecture/decisions/ADR-074-board-carried-state-read.md#6-a-command-reads-the-cards-of-the-issues-it-acts-on-and-others-only-to-find-a-sign-that-the-board-answered-or-where-it-acts-on-the-whole-board-to-learn-from-its-walk-where-its-own-repositorys-open-issues-stand-refinement-per-adr-096-and-project-managementdec-072)). It reads a fixed page of each repository's recent issues only as a sign `gh` reads the board (ADR-074 point 6). The system skips a Task its card does not place, such as one with no Status, and warns of the Task ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **2h.** The board cannot be read, where the map binds the state to it. The system starts nothing, as where the Milestones cannot be read, and the use case ends ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **2i.** The project turns the [checks of waits](../../../glossary.md#term-checks-of-waits--checks-of-waits) on with `waits_checks: true` on its [default branch](../../../../core/glossary.md#term-default-branch--default-branch). The system then reads no `## Dependencies` section, and keeps a Task only where no [wait](../../../glossary.md#term-wait--wait) of its own or of an ancestor's is open. The Task must also declare its waits, or that it waits for nothing (DEC-085 points [8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)). Where the key cannot be read, the system keeps only the Tasks both readings keep, and warns of the key.
+- **2j.** The worker's account has a [pull request](../../../../core/glossary.md#term-pull-request--pull-request) of its own with no work for the days the project sets, waiting on no person. Only one that closes a Task the worker's seat owns counts. The system takes no Task, lists each such pull request with how long it has been idle, and the use case ends ([DEC-094 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-094-idle-changes-gate-new-work.md#1-starting-a-task-checks-the-authors-idle-pull-requests)). The worker deals with each first, or asks the person for a [bypass](../../../glossary.md#term-bypass--bypass), posted on the Task it then starts ([DEC-094 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-094-idle-changes-gate-new-work.md#2-a-bypass-with-a-reason-opens-the-gate-for-a-while)).
 
 - **3a.** The worker chooses a Task that only another seat may take. The system warns that the other seat is expected to take the Task, and goes on ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-045 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-045-named-per-user-instances.md#5-ownership-derivation-feeds-the-pm-layer-guard-only-and-degrades-gracefully)). Where the topology declares pools, `start-work` warns of a Task outside the pools of the worker's seat ([DEC-061 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
@@ -176,7 +181,7 @@ pkit:
 - **4a.** The Task is assigned to another person's account. `start-work` refuses, points to `handoff-issue`, and changes nothing (`start-work.py`).
 - **4b.** The map binds the state to the board, and the Task's card no longer places the Task, or the board cannot be read. `start-work` refuses, as `UC-061` variant 4c describes, and changes nothing ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **5a.** Another instance owns the Task already, or takes the Task at the same instant. The path goes on as `UC-085` describes.
-- **9a.** The check before a push finds that the ownership lapsed, or passed to another [clone](../../../glossary.md#term-clone--clone). The worker parks the work on a separate branch, and writes nothing to the Task's branch or [pull request](../../../../core/glossary.md#term-pull-request--pull-request). The worker says on the Task where the parked work lies ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)).
+- **9a.** The check before a push finds that the ownership lapsed, or passed to another [clone](../../../glossary.md#term-clone--clone). The worker parks the work on a separate branch, and writes nothing to the Task's branch or pull request. The worker says on the Task where the parked work lies ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)).
 
 > [!WARNING]
 > **Not built yet:** no session parks its work. DEC-059 point 9 decides how a session parks the work, and #2136 tracks it.

@@ -110,7 +110,7 @@
     "idle_change_days": {
       "type": "integer",
       "minimum": 0,
-      "description": "The days of no work after which a change in the line of the checks of clashes counts as idle (per project-management:DEC-092 point 1): no commit on its head, no review or verdict given on it and no mark as ready for review. An idle change that holds the change a test before review or before merge tests goes back to draft, with a comment saying how to come back. `0` turns this off; absent, 7. It counts as the default branch holds it, as `clash_checks` counts, and does nothing where `clash_checks` is `false`."
+      "description": "The days of no work after which a change in the line of the checks of clashes counts as idle (per project-management:DEC-092 point 1): no commit on its head, no review or verdict given on it and no mark as ready for review. An idle change that holds the change a test before review or before merge tests goes back to draft, with a comment saying how to come back. The same days make a pull request idle for the gate on new work (per project-management:DEC-094 point 3): `start-work` and `next-task` refuse while the account that runs them has an idle pull request of its own, unless a bypass passes it over. `0` turns both off; absent, 7. It counts as the default branch holds it, as `clash_checks` counts. Where `clash_checks` is `false`, no change goes back to draft, and the gate still counts, with no line to hold a pull request."
     },
     "example_paths": {
       "type": "array",

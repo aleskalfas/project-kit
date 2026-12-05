@@ -121,14 +121,17 @@ class Signs:
 
 
 #: The fields of the host's read of a pull request that :func:`signs_of` reads, for
-#: the query of the line (``_lib/clashes``).
+#: the query of the line (``_lib/clashes``), and the number of each issue it closes,
+#: which the gate on new work reads (``_lib/idle_gate``).
 QUERY_FIELDS = """
         commits(last: 1) { nodes { commit { committedDate } } }
         reviews(last: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
           nodes { submittedAt }
         }
         reviewRequests(first: 20) { nodes { requestedReviewer { __typename } } }
-        closingIssuesReferences(first: 10) { nodes { labels(first: 50) { nodes { name } } } }
+        closingIssuesReferences(first: 10) {
+          nodes { number labels(first: 50) { nodes { name } } }
+        }
 """
 
 
@@ -136,31 +139,31 @@ def signs_of(node: Mapping[str, Any], place: datetime) -> Signs | None:
     """The signs of the pull request ``node``, as the line's query reads it, whose
     place in line is ``place``; None where its head's commit gives no moment, so its
     last activity cannot be told. No I/O."""
-    committed = _instant(_last(_dig(node, "commits", "nodes"), "commit", "committedDate"))
+    committed = instant(_last(dig(node, "commits", "nodes"), "commit", "committedDate"))
     if committed is None:
         return None
     moments = [place, committed]
-    reviewed = _instant(_last(_dig(node, "reviews", "nodes"), "submittedAt"))
+    reviewed = instant(_last(dig(node, "reviews", "nodes"), "submittedAt"))
     if reviewed is not None:
         moments.append(reviewed)
-    comments = _list(_dig(node, "comments", "nodes"))
+    comments = nodes_of(dig(node, "comments", "nodes"))
     for said in comments:
         body = str(said.get("body") or "")
         token, _path, _name = parse_verdict_line(body.split("\n", 1)[0].strip())
-        posted = _instant(said.get("createdAt"))
+        posted = instant(said.get("createdAt"))
         if token is not None and read_marker(body)[0] and posted is not None:
             moments.append(posted)
     head = str(node.get("headRefOid") or "")
-    requests = _list(_dig(node, "reviewRequests", "nodes"))
+    requests = nodes_of(dig(node, "reviewRequests", "nodes"))
     labels = [
         str(label.get("name") or "")
-        for issue in _list(_dig(node, "closingIssuesReferences", "nodes"))
-        for label in _list(_dig(issue, "labels", "nodes"))
+        for issue in nodes_of(dig(node, "closingIssuesReferences", "nodes"))
+        for label in nodes_of(dig(issue, "labels", "nodes"))
     ]
     return Signs(
         last_activity=max(moments),
         asked_of_person=any(
-            _dig(request, "requestedReviewer", "__typename") in _PERSONS for request in requests
+            dig(request, "requestedReviewer", "__typename") in _PERSONS for request in requests
         ),
         finding_for_person=any(
             verdict.sha in ("", head) and tagged(verdict.body, TAG_PERSON)
@@ -367,7 +370,9 @@ def return_to_draft(
 # ---- helpers -----------------------------------------------------------------------
 
 
-def _instant(value: object) -> datetime | None:
+def instant(value: object) -> datetime | None:
+    """The moment the host's read gives as ``value``, in UTC where it names no zone;
+    None where it gives none."""
     if not isinstance(value, str) or not value:
         return None
     try:
@@ -377,7 +382,9 @@ def _instant(value: object) -> datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
 
 
-def _dig(value: object, *keys: str) -> object:
+def dig(value: object, *keys: str) -> object:
+    """What the host's read ``value`` holds under ``keys``, one in another; None
+    where it holds nothing there."""
     for key in keys:
         if not isinstance(value, dict):
             return None
@@ -385,10 +392,11 @@ def _dig(value: object, *keys: str) -> object:
     return value
 
 
-def _list(value: object) -> list[dict[str, Any]]:
+def nodes_of(value: object) -> list[dict[str, Any]]:
+    """The objects of the host's list ``value``; none where it is no list."""
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
 def _last(nodes: object, *keys: str) -> object:
-    items = _list(nodes)
-    return _dig(items[-1], *keys) if items else None
+    items = nodes_of(nodes)
+    return dig(items[-1], *keys) if items else None
