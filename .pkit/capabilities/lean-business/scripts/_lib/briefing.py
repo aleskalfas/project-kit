@@ -71,7 +71,7 @@ from _lib import suspensions as rules
 from _lib.engine import Engine, EngineFailed
 from _lib.fingerprint import STEPS
 from _lib.model import Cycle, IdeaModel
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 from _lib.timeline import Span, span_text
 
 #: The version of the structured form.
@@ -134,10 +134,6 @@ PLAN = (
 
 def _iso(when: date | None) -> str | None:
     return when.isoformat() if when is not None else None
-
-
-def _list(value: object) -> list[Any]:
-    return value if isinstance(value, list) else []
 
 
 def _text(value: object) -> str | None:
@@ -349,7 +345,7 @@ class CycleStatus:
         listed = as_mapping(data.get("objective")).get("key-results")
         if not isinstance(listed, list):
             return None
-        reached = _list(as_mapping(data.get("review")).get("reached"))
+        reached = as_list(as_mapping(data.get("review")).get("reached"))
         found: list[dict[str, Any]] = []
         for index, result in enumerate(listed):
             held = as_mapping(result)
@@ -929,7 +925,7 @@ def offer(idea: IdeaModel, statuses: Sequence[CycleStatus], on: date) -> Offer |
             continue
         first = quiet + timedelta(days=1)
         candidate = _suspended(cycle.data, first, on)
-        index = len(_list(candidate.get("suspensions"))) - 1
+        index = len(as_list(candidate.get("suspensions"))) - 1
         if any(found.index == index for found in rules.of_cycle(candidate, bearing)):
             continue
         after = timeline.cycle_window(candidate)
@@ -961,7 +957,7 @@ def _suspended(cycle: Mapping[str, Any], first: date, on: date) -> dict[str, Any
         "when": on.isoformat(),
         "resumed": {"day": on.isoformat(), "when": on.isoformat()},
     }
-    return {**cycle, "suspensions": [*_list(cycle.get("suspensions")), entry]}
+    return {**cycle, "suspensions": [*as_list(cycle.get("suspensions")), entry]}
 
 
 # --- what waits on the person ---------------------------------------------------------------

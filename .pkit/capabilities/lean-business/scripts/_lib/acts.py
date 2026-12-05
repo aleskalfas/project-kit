@@ -30,7 +30,7 @@ from _lib import fingerprint, gates, ids, model, timeline
 from _lib.findings import at
 from _lib.gates import Refusal
 from _lib.model import Cycle, Experiment, IdeaModel, found
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 
 #: A cycle's data as a reader gives it to a gate: as it stands, or as its suspensions
 #: stood on a day.
@@ -171,7 +171,7 @@ def of_cycle(idea: IdeaModel, cycle: Cycle) -> list[Act]:
     decided = day(review.get("when"))
     if decided is not None:
         winning = found(idea.resolve(review.get("winning"), ids.CANVAS))
-        cited = [found(idea.resolve(v, ids.EXPERIMENT)) for v in _list(review.get("evidence"))]
+        cited = [found(idea.resolve(v, ids.EXPERIMENT)) for v in as_list(review.get("evidence"))]
         evidence = [experiment for experiment in cited if experiment is not None]
 
         def decide(view: View) -> list[Refusal]:
@@ -250,7 +250,3 @@ def _after(
         return gate(experiment, on, view(cycle) if cycle is not None else None)
 
     return ask
-
-
-def _list(value: object) -> list[Any]:
-    return value if isinstance(value, list) else []

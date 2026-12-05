@@ -27,7 +27,7 @@ from datetime import date
 from typing import Any
 
 from _lib import fingerprint, ids, layout
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 
 #: The goal the gates are given where the goal's file lies in its place but does not read,
 #: which is an error of its own: a goal set, whose content cannot be read, so no gate reads
@@ -68,7 +68,7 @@ class Pools:
                 listed = variant.assumptions
                 if listed is not None and listed.data is not None:
                     pools.held.add(ids.ASSUMPTIONS)
-                    for entry in _list(listed.data.get("assumptions")):
+                    for entry in as_list(listed.data.get("assumptions")):
                         if isinstance(entry, Mapping):
                             pools.add(
                                 ids.ASSUMPTIONS,
@@ -269,10 +269,6 @@ def first_planned(cycle: Mapping[str, Any]) -> date | None:
 def _names(value: object, namespace: str, qualified: str) -> bool:
     reference = ids.parse_ref(value, namespace)
     return reference is not None and reference.id == qualified
-
-
-def _list(value: object) -> list[Any]:
-    return value if isinstance(value, list) else []
 
 
 # --- every fingerprint taken again ---------------------------------------------------------------

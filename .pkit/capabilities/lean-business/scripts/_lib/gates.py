@@ -42,7 +42,7 @@ from typing import Any
 from _lib import fingerprint, ids, readings, timeline
 from _lib.fingerprint import STEP_BOXES, STEPS, Shortlisting
 from _lib.model import first_planned
-from _lib.reading import as_mapping, day
+from _lib.reading import as_list, as_mapping, day
 from _lib.timeline import span_text
 
 #: The most days a time box holds, counting its first and its last (DEC-002 point 9).
@@ -67,10 +67,6 @@ class Refusal:
 
     pointer: str
     message: str
-
-
-def _list(value: object) -> list[Any]:
-    return value if isinstance(value, list) else []
 
 
 # --- the desk stage ------------------------------------------------------------------------------
@@ -141,7 +137,7 @@ def yes_content(step: str, canvas: Mapping[str, Any]) -> list[Refusal]:
 def inputs_given(canvas: Mapping[str, Any]) -> bool:
     """Whether the canvas gives the estimate's inputs: a set of them that names more than
     its side."""
-    sets = [s for s in _list(canvas.get("viability")) if isinstance(s, Mapping)]
+    sets = [s for s in as_list(canvas.get("viability")) if isinstance(s, Mapping)]
     return any(key != "side" for inputs in sets for key in inputs)
 
 
@@ -237,7 +233,7 @@ def estimates_of(experiment: Mapping[str, Any], who: str) -> list[int]:
     deliberate skip alike (DEC-005 point 1)."""
     return [
         index
-        for index, entry in enumerate(_list(experiment.get("estimates")))
+        for index, entry in enumerate(as_list(experiment.get("estimates")))
         if isinstance(entry, Mapping) and entry.get("by") == who
     ]
 
@@ -249,7 +245,7 @@ def estimating(experiment: Mapping[str, Any]) -> list[Refusal]:
     one (`estimates_of`), and the check reports each one here."""
     found: list[Refusal] = []
     seen: set[object] = set()
-    for index, entry in enumerate(_list(experiment.get("estimates"))):
+    for index, entry in enumerate(as_list(experiment.get("estimates"))):
         if not isinstance(entry, Mapping) or not isinstance(entry.get("by"), str):
             continue
         who = entry["by"]
@@ -302,7 +298,7 @@ def declaring(
         found.append(
             f"it was declared without {', '.join(missing)}, which a {kind} declaration needs"
         )
-    if not [e for e in _list(experiment.get("estimates")) if isinstance(e, Mapping)]:
+    if not [e for e in as_list(experiment.get("estimates")) if isinstance(e, Mapping)]:
         found.append(
             "it was declared without an estimate, a guess or a deliberate skip, made alone "
             "before the declaration"
@@ -410,7 +406,7 @@ def unexplored(experiment: Mapping[str, Any], cycle: Mapping[str, Any]) -> list[
 
 def explored(cycle: Mapping[str, Any]) -> list[str]:
     """The ids of the variants a cycle's plan explores."""
-    found = (ids.parse_ref(v, ids.CANVAS) for v in _list(cycle.get("variants")))
+    found = (ids.parse_ref(v, ids.CANVAS) for v in as_list(cycle.get("variants")))
     return [reference.id for reference in found if reference is not None]
 
 
@@ -624,8 +620,8 @@ def deciding_cycle(
                 "/review/winning", f"the winning variant, `{winner}`, is not one the cycle explored"
             )
         )
-    results = _list(as_mapping(cycle.get("objective")).get("key-results"))
-    reached = _list(review.get("reached"))
+    results = as_list(as_mapping(cycle.get("objective")).get("key-results"))
+    reached = as_list(review.get("reached"))
     if len(reached) != len(results):
         found.append(
             Refusal(

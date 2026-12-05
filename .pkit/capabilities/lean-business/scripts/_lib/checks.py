@@ -41,7 +41,7 @@ from _lib import location as locations
 from _lib import suspensions as rules
 from _lib.findings import ERROR, WARNING, Finding, at, ordered
 from _lib.model import Found, IdeaModel, Lookup, Subject
-from _lib.reading import as_mapping
+from _lib.reading import as_list, as_mapping
 from _lib.root import CONFIG
 from _lib.timeline import Span, cycle_window, experiment_time_box, span_text
 
@@ -73,10 +73,6 @@ class Report:
 
     summary: list[str]
     findings: list[Finding] = field(default_factory=list)
-
-
-def _list(value: object) -> list[Any]:
-    return value if isinstance(value, list) else []
 
 
 def _plural(count: int, word: str) -> str:
@@ -279,7 +275,7 @@ class IdeaCheck:
         qualifier = self.model.qualified(name)
         canvas = variant.canvas.data if variant.canvas is not None else None
         held = _entry_ids(canvas) if canvas is not None else set()
-        for index, entry in enumerate(_list(variant.assumptions.data.get("assumptions"))):
+        for index, entry in enumerate(as_list(variant.assumptions.data.get("assumptions"))):
             if not isinstance(entry, Mapping):
                 continue
             pointer = f"/assumptions/{index}"
@@ -392,7 +388,7 @@ class CanvasCheck:
     def _entries(self) -> None:
         seen: dict[str, str] = {}
         for box in fingerprint.BOXES:
-            for index, entry in enumerate(_list(as_mapping(self.data.get("boxes")).get(box))):
+            for index, entry in enumerate(as_list(as_mapping(self.data.get("boxes")).get(box))):
                 if not isinstance(entry, Mapping):
                     continue
                 qualified = entry.get("id")
@@ -415,7 +411,7 @@ class CanvasCheck:
                     seen[qualified] = f"/boxes/{box}/{index}"
 
     def _sides(self) -> None:
-        named = [s for s in _list(self.data.get("sides")) if isinstance(s, str)]
+        named = [s for s in as_list(self.data.get("sides")) if isinstance(s, str)]
         archetype = self.data.get("archetype")
         if archetype == "direct" and named:
             self.idea.error(
@@ -450,7 +446,7 @@ class CanvasCheck:
                     "sides-incomplete",
                 )
         seen: set[object] = set()
-        sets = [s for s in _list(self.data.get("viability")) if isinstance(s, Mapping)]
+        sets = [s for s in as_list(self.data.get("viability")) if isinstance(s, Mapping)]
         for index, inputs in enumerate(sets):
             side = inputs.get("side")
             pointer = at(self.rel, f"/viability/{index}")
@@ -498,7 +494,7 @@ class CanvasCheck:
                 self._refused(gates.stale_verdicts(self.data, self.goal))
         if kind == "split":
             named: list[tuple[int, Mapping[str, Any]]] = []
-            for index, value in enumerate(_list(outcome.get("into"))):
+            for index, value in enumerate(as_list(outcome.get("into"))):
                 subject = self.idea.reference(
                     self.idea.model.resolve(value, ids.CANVAS), self.rel, f"/outcome/into/{index}"
                 )
@@ -536,9 +532,9 @@ class CanvasCheck:
                 )
 
     def _guidelines(self) -> None:
-        sides: list[object] = [s for s in _list(self.data.get("sides")) if isinstance(s, str)] or [
-            None
-        ]
+        sides: list[object] = [
+            s for s in as_list(self.data.get("sides")) if isinstance(s, str)
+        ] or [None]
         problems = readings.entries(self.data, "problem")
         for side in sides:
             counted = [p for p in problems if side is None or p.get("side") == side]
@@ -577,7 +573,7 @@ class CanvasCheck:
         held = {box: _ids_of(readings.entries(self.data, box)) for box in fingerprint.BOXES}
         for index, entry in enumerate(readings.entries(self.data, "problem")):
             pointer = f"/boxes/problem/{index}"
-            alternatives = [a for a in _list(entry.get("alternatives")) if isinstance(a, str)]
+            alternatives = [a for a in as_list(entry.get("alternatives")) if isinstance(a, str)]
             if not alternatives:
                 self._link(
                     pointer, "the problem names no existing alternative it is framed against"
@@ -602,7 +598,7 @@ class CanvasCheck:
                         f"it names `{answered}`, which the problems do not hold",
                     )
         for index, entry in enumerate(readings.entries(self.data, "early-adopters")):
-            if not [t for t in _list(entry.get("triggers")) if isinstance(t, str)]:
+            if not [t for t in as_list(entry.get("triggers")) if isinstance(t, str)]:
                 self._link(
                     f"/boxes/early-adopters/{index}",
                     "the early adopter names no trigger, the event that made such customers switch",
@@ -634,7 +630,7 @@ class CanvasCheck:
                 "comes-from",
             )
         elif kind == "split":
-            into = [ids.parse_ref(v, ids.CANVAS) for v in _list(outcome.get("into"))]
+            into = [ids.parse_ref(v, ids.CANVAS) for v in as_list(outcome.get("into"))]
             if self.id not in {reference.id for reference in into if reference is not None}:
                 self.idea.error(
                     at(self.rel, "/comes-from"),
@@ -751,14 +747,14 @@ class CycleCheck:
         self._review()
 
     def _variants(self) -> list[str]:
-        for index, value in enumerate(_list(self.data.get("variants"))):
+        for index, value in enumerate(as_list(self.data.get("variants"))):
             lookup = self.idea.model.resolve(value, ids.CANVAS)
             self.idea.reference(lookup, self.rel, f"/variants/{index}")
         return gates.explored(self.data)
 
     def _key_results(self, explored: list[str]) -> None:
         named: set[str] = set()
-        results = _list(as_mapping(self.data.get("objective")).get("key-results"))
+        results = as_list(as_mapping(self.data.get("objective")).get("key-results"))
         for index, result in enumerate(results):
             if not isinstance(result, Mapping):
                 continue
@@ -801,7 +797,7 @@ class CycleCheck:
             return
         lookup = self.idea.model.resolve(review.get("winning"), ids.CANVAS)
         self.idea.reference(lookup, self.rel, "/review/winning")
-        for index, value in enumerate(_list(review.get("evidence"))):
+        for index, value in enumerate(as_list(review.get("evidence"))):
             lookup = self.idea.model.resolve(value, ids.EXPERIMENT)
             self.idea.reference(lookup, self.rel, f"/review/evidence/{index}")
         found = ids.parse_ref(review.get("winning"), ids.CANVAS)
