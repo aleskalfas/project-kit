@@ -115,6 +115,7 @@ from _lib import (
     session_guard,
     setup_labels,
     state_issues,
+    summary_clear,
     summary_place,
     topology,
 )
@@ -501,20 +502,16 @@ def _sweep(
     if rows is None:
         print(f"[error] {cause}. The setting is written; run this again.", file=sys.stderr)
         return 3
-    swept = instance_claims.sweep(
-        rows,
-        gh=gh,
-        place=place,
-        holders=holders,
-        versions=versions or provenance.read_versions(capability_root),
-    )
+    in_force = versions or provenance.read_versions(capability_root)
+    swept = instance_claims.sweep(rows, gh=gh, place=place, holders=holders, versions=in_force)
+    cleared = summary_clear.clear_place_not_chosen(rows, gh=gh, place=place, versions=in_force)
     print(
         f"  summaries: {len(swept.written)} written, {swept.unchanged} already true, "
-        f"{len(swept.left)} left; {len(swept.cleared)} cleared from the place not chosen"
+        f"{len(swept.left)} left; {len(cleared.cleared)} cleared from the place not chosen"
     )
     for number, why in swept.left:
         print(f"warn: #{number}'s summary was not written: {why}.", file=sys.stderr)
-    for number, why in swept.uncleared:
+    for number, why in cleared.failed:
         print(
             f"warn: #{number}'s summary in the place not chosen was not cleared: {why}. pkit "
             "no longer reads it; run this again to clear it.",
