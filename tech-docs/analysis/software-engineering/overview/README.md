@@ -1,6 +1,6 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:d54b46b2a110b22010781c5e5ca83e816c972664cac9cb1930a2deb1a5daa91b -->
+<!-- pkit:overview reads=5 fingerprint=sha256:bf225a85728fd7a8142245173078c3687486cc621675fe58ffbc8b9fdfe1d158 -->
 
 [software-engineering exists so code that agents write follows a project's own conventions, grows in pieces each landed working and tested, and is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 
@@ -18,7 +18,7 @@ Build each change with an AI agent that writes its code to the project's own con
 
 - [UC-001 — Build my change under my project's conventions](../use-case-model/use-cases/010-build/UC-001-build-under-conventions.md)
 - [UC-081 — Decide each answer my change was not asked for](../use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md)
-- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md) ([not built yet](#not-built-yet): variant 3i)
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md)
 - [UC-114 — Build a piece of work, from its short design to its landing](../use-case-model/use-cases/010-build/UC-114-build-piece-of-work.md)
 
 **Its journeys:** none.
@@ -59,7 +59,6 @@ The [glossary](../glossary.md) defines each term.
 What the use cases describe and the system does not do yet, each with the record that decides it and the issue that tracks it (software-analysis DEC-001 point 1):
 
 - [UC-080 — Have a change's answers checked by a reviewer other than their writer](../use-case-model/use-cases/020-review/UC-080-check-answers.md): variant 1b, decided by `COR-050#3`, tracked in `#1966`
-- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md): variant 3i, decided by `software-engineering:DEC-012`, tracked in `#3790`
 
 ### Diagrams
 
