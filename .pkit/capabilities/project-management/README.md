@@ -1003,7 +1003,7 @@ All three accept `--dry-run` (validate + show the plan, write nothing) and `--ye
 | Command | What it does |
 |---|---|
 | `set-instance <N>` | Set this clone's instance id to `N` (a positive integer). |
-| `set-instance --show` | Print the current id, or `unset`, and the seat the clone took, where it took one. |
+| `set-instance --show` | Print the current id, or `unset`, and the seat the clone took, where it took one. In a linked worktree that reads its clone's identity, it names the file it read; a file it cannot read, it names too. |
 | `set-instance --clear` | Unset — revert to the non-participating no-op default. |
 
 Setting the id touches no issue. The lifecycle commands read it and write each issue's ownership *marker*, as the next section says.
@@ -1011,6 +1011,8 @@ Setting the id touches no issue. The lifecycle commands read it and write each i
 **In a project with a topology of seats,** a clone's number is its seat's place in the topology, and nobody types it ([project-management:DEC-059-topology-of-seats] point 6). So `set-instance <N>` refuses a number where the default branch holds a topology. The command refuses one too where the default branch cannot be resolved, since whether it holds one cannot then be told. A clone there takes a seat with `take-seat` (below).
 
 The same runtime file keeps the clone's **key**. The clone generates it the first time it claims on a state issue (below), and keeps it whatever its number. Setting or clearing the id keeps the key, and so does taking or releasing a seat. Whoever copies a clone clears its runtime file, since two clones that share a key cannot be told apart.
+
+**A linked worktree shares its clone's identity** (DEC-059 point 6, DEC-035 point 1). A git worktree of the clone that has no identity file of its own reads and writes the clone's, in the main working tree, found through git's common directory: the number, the key and the seat the clone took. So a session in the worktree, such as a seat's loop or a subagent's, acts as the clone, and its first claim on a state issue writes the clone's key into the clone's file. Run there, `set-instance` sets and clears the clone's number, and `--show` names the file in the main working tree it read. A worktree that has a file of its own reads and writes that one alone. A worktree reads its own file alone, too, where git names no main working tree, as for a bare repository or a clone made with `git clone --separate-git-dir`, where the main working tree does not hold the capability, and where git's own record of worktrees, in the clone's git folder, does not name the worktree. A builder's clone is a clone of its own, never a worktree, so it shares nothing.
 
 **How an ownership event reads.** The audit-log facility ([project-management:DEC-044-audit-log-facility], `scripts/_lib/audit_log.py`) builds each ownership event's comment. Its hidden stamp, `<!-- pkit:audit v=1 event=claim ... -->`, names the instance and carries an id made once for the act. In a project with a topology it also names the seat, the seat's number and the clone's key. The stamps written before the facility, `<!-- pkit:instance-owner v=1 ... -->`, still read as the same events, so an issue claimed under them keeps its owner. `schemas/audit-log.yaml` declares the stamp and every event type.
 

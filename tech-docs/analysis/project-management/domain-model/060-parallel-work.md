@@ -347,6 +347,7 @@ A clone is a working copy of a [project](../../core/glossary.md#term-project--pr
 
 - A clone with a number is an instance (DEC-035 point 1).
 - A clone holds at most one seat (DEC-059 point 4).
+- A linked worktree of a clone that keeps no identity of its own shares the clone's number, clone key and seat. So a session in the worktree acts as the clone (DEC-035 point 1 and DEC-059 point 6).
 
 **States:** None.
 
