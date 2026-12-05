@@ -64,12 +64,14 @@ def on(world: lb.World, day: date) -> None:
     world.engine.on = day
 
 
+@lb.built_once
 def planned(world: lb.World) -> None:
     """The second cycle planned on `DAY`."""
     run = world.run("plan_cycle", SECOND, *PLAN, "--person-decided")
     assert run.code == 0, run.err
 
 
+@lb.built_once
 def declared(world: lb.World) -> None:
     """The second cycle planned, and a generative experiment in it declared on `DAY`."""
     planned(world)

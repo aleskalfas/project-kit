@@ -84,12 +84,14 @@ def ranks(world: lb.World) -> dict[str, int]:
     return {a["id"]: a["rank"] for a in listed(world)}
 
 
+@lb.built_once
 def planned(world: lb.World) -> None:
     """The second cycle planned, its window from 2027-03-10."""
     run = world.run("plan_cycle", SECOND, *PLAN, "--person-decided")
     assert run.code == 0, run.err
 
 
+@lb.built_once
 def unestimated(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-25") -> None:
     """A generative draft in the second cycle, on the untested assumption, its time box from
     `start` through `end`, with no estimate yet."""
@@ -109,6 +111,7 @@ def unestimated(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-
     assert run.code == 0, run.err
 
 
+@lb.built_once
 def drafted(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-25") -> None:
     """The draft `unestimated` makes, with the person's estimate."""
     unestimated(world, start=start, end=end)
@@ -116,6 +119,7 @@ def drafted(world: lb.World, *, start: str = "2027-03-12", end: str = "2027-03-2
     assert run.code == 0, run.err
 
 
+@lb.built_once
 def declared(world: lb.World) -> None:
     drafted(world)
     run = world.run("declare", DRAFT, "--person-decided")
@@ -126,6 +130,7 @@ def on(world: lb.World, day: date) -> None:
     world.engine.on = day
 
 
+@lb.built_once
 def due_with_a_result(world: lb.World) -> None:
     """The draft declared, its stopping rule reached on 2027-03-15, and its result recorded
     on 2027-03-16, the day it then stands on, waiting for its decision."""
@@ -141,6 +146,7 @@ def due_with_a_result(world: lb.World) -> None:
 WEEKLY, DAILY = "meal-plan--weekly", "meal-plan--daily"
 
 
+@lb.built_once
 def two_shortlisted(world: lb.World) -> None:
     """Two shortlisted variants: `direct` taken back to the desk and split in two, each copy
     judged and shortlisted afresh, with the assumptions of `direct` copied to each."""
@@ -156,6 +162,7 @@ def two_shortlisted(world: lb.World) -> None:
         assert run.code == 0, (argv, run.err)
 
 
+@lb.built_once
 def planned_over(world: lb.World, *variants: str) -> None:
     """The second cycle planned to explore `variants`, each with a key result."""
     plan = [*PLAN[2:8]]
@@ -1396,12 +1403,14 @@ def test_record_result_refuses_while_the_cycle_is_suspended(world: lb.World) -> 
 # --- asked off a terminal, and answered no ----------------------------------------------------
 
 
+@lb.built_once
 def running(world: lb.World) -> None:
     """The draft declared, on a day its time box runs."""
     declared(world)
     on(world, date(2027, 3, 15))
 
 
+@lb.built_once
 def ended(world: lb.World) -> None:
     """The draft declared, on the day after its time box ended."""
     declared(world)
@@ -1450,6 +1459,7 @@ OTHER_DRAFT = "meal-plan--daily-calls"
 OTHER_DRAFT_FILE = f"{lb.IDEA}/experiments/daily-calls.yaml"
 
 
+@lb.built_once
 def added(world: lb.World) -> None:
     run = world.run(
         "add_assumption",

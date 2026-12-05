@@ -731,6 +731,7 @@ ONLINE = "board-game--online"
 ONLINE_FOLDER = "lean-business/board-game/variants/online"
 
 
+@lb.built_once
 def platform(world: lb.World) -> None:
     """A sketched marketplace variant of a second idea, judged no on desirability: a problem
     framed against an existing alternative, a value proposition that answers it, one side's

@@ -16,10 +16,15 @@ that answers in this process.
 - **A run** (`World.run`): a command run through its parser, in a context on the world's
   day, with a person at a terminal or not and their answers, and git's user. It returns
   the exit code, what the command printed, and each question it asked.
+- **A setup built once** (`built_once`): the commands a test runs to reach where it starts,
+  run once in a process for each world they start from, and what they left laid over the
+  world of each later test that starts from the same one.
 """
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import io
 import shutil
 from collections.abc import Callable, Sequence
@@ -27,7 +32,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Concatenate, ParamSpec
 
 import pytest
 from ruamel.yaml import YAML
@@ -187,7 +192,9 @@ DETECT: dict[str, Callable[[Path, str, date], Any]] = {
 }
 
 
+@functools.cache
 def _definition(process: str) -> dict[str, Any]:
+    """The process's definition, read once: the engine only reads it."""
     return YAML(typ="safe").load((CAPABILITY / f"schemas/{process}.yaml").read_text())["process"]
 
 
@@ -357,3 +364,144 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, on: date) -> World:
     root = project(tmp_path)
     pkit = route_pkit(monkeypatch, backbone)
     return World(root, InProcessEngine(root, on), pkit)
+
+
+# --- a setup built once -----------------------------------------------------------------------
+
+_P = ParamSpec("_P")
+
+
+@dataclass(frozen=True)
+class _Tree:
+    """The files under a world's root, by their paths, with their bytes, and its folders."""
+
+    files: dict[str, bytes]
+    folders: frozenset[str]
+
+    @staticmethod
+    def of(root: Path) -> _Tree | None:
+        """The tree under `root`, or None where it holds a link, which a copy would follow."""
+        files: dict[str, bytes] = {}
+        folders: set[str] = set()
+        for path in root.rglob("*"):
+            if path.is_symlink():
+                return None
+            rel = path.relative_to(root).as_posix()
+            if path.is_dir():
+                folders.add(rel)
+            else:
+                files[rel] = path.read_bytes()
+        return _Tree(files, frozenset(folders))
+
+    def digest(self) -> str:
+        hashed = hashlib.sha256()
+        for rel in sorted(self.files):
+            hashed.update(f"{len(rel)}:{rel}:{len(self.files[rel])}:".encode())
+            hashed.update(self.files[rel])
+        for rel in sorted(self.folders):
+            hashed.update(f"{len(rel)}:{rel}/".encode())
+        return hashed.hexdigest()
+
+
+@dataclass(frozen=True)
+class _Built:
+    """What a setup left, against the world it started from: each file it wrote and folder
+    it made, each it removed, and the engine's day, refusal, moves and operations, and the
+    `pkit` calls, it added."""
+
+    written: dict[str, bytes]
+    removed: tuple[str, ...]
+    made: tuple[str, ...]
+    unmade: tuple[str, ...]
+    on: date
+    refuse_move: str | None
+    moves: tuple[tuple[str, str, str, str, str], ...]
+    asked: tuple[tuple[str, str, str], ...]
+    calls: tuple[list[str], ...]
+
+    def lay_over(self, world: World) -> None:
+        """Leave `world`, which stands where the setup started, where the setup left it."""
+        for rel in self.removed:
+            (world.root / rel).unlink()
+        for rel in self.unmade:
+            (world.root / rel).rmdir()
+        for rel in self.made:
+            (world.root / rel).mkdir()
+        for rel, content in self.written.items():
+            (world.root / rel).write_bytes(content)
+        world.engine.on = self.on
+        world.engine.refuse_move = self.refuse_move
+        world.engine.moves.extend(self.moves)
+        world.engine.asked.extend(self.asked)
+        _calls(world).extend(list(call) for call in self.calls)
+
+
+def _calls(world: World) -> list[list[str]]:
+    """The `pkit` calls the world's in-process `pkit` keeps, or a list nobody reads."""
+    return getattr(world.pkit, "calls", [])
+
+
+#: Each setup built in this process, by the setup, its arguments and the world it started
+#: from.
+_BUILT: dict[tuple[Any, ...], _Built] = {}
+
+
+def built_once(
+    setup: Callable[Concatenate[World, _P], None],
+) -> Callable[Concatenate[World, _P], None]:
+    """`setup`, run once in this process for each world it starts from, as the adopter
+    templates are built once (tests/README.md, "Built once, copied for each test").
+
+    The first run is the setup's own, its commands run and its assertions held. What it
+    left is kept: each file and folder it changed, and what it added to the engine's day,
+    refusal, moves and operations, and to the `pkit` calls. A later run that starts from
+    the same world (the same files, day, refusal, moves and operations) and is given the
+    same arguments has it laid over its world, rather than running the commands again.
+    A setup that leaves a link, or a file that names the world's own folder, is run
+    every time. A setup that reads more than the world, such as something a test patched,
+    is not one to build once."""
+
+    @functools.wraps(setup)
+    def build(world: World, *args: _P.args, **kwargs: _P.kwargs) -> None:
+        start = _Tree.of(world.root)
+        if start is None:
+            setup(world, *args, **kwargs)
+            return
+        the_engine = world.engine
+        key = (
+            setup.__module__,
+            setup.__qualname__,
+            args,
+            tuple(sorted(kwargs.items())),
+            start.digest(),
+            the_engine.on,
+            the_engine.refuse_move,
+            tuple(the_engine.moves),
+            tuple(the_engine.asked),
+        )
+        built = _BUILT.get(key)
+        if built is not None:
+            built.lay_over(world)
+            return
+        moves, asked, calls = len(the_engine.moves), len(the_engine.asked), len(_calls(world))
+        setup(world, *args, **kwargs)
+        end = _Tree.of(world.root)
+        if end is None or any(str(world.root).encode() in b for b in end.files.values()):
+            return
+        _BUILT[key] = _Built(
+            written={
+                rel: content
+                for rel, content in end.files.items()
+                if start.files.get(rel) != content
+            },
+            removed=tuple(rel for rel in start.files if rel not in end.files),
+            made=tuple(sorted(end.folders - start.folders)),
+            unmade=tuple(sorted(start.folders - end.folders, reverse=True)),
+            on=the_engine.on,
+            refuse_move=the_engine.refuse_move,
+            moves=tuple(the_engine.moves[moves:]),
+            asked=tuple(the_engine.asked[asked:]),
+            calls=tuple(list(call) for call in _calls(world)[calls:]),
+        )
+
+    return build
