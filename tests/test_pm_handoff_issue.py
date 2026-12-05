@@ -378,3 +378,43 @@ def test_to_instance_refuses_a_seat_held_under_another_account(
     assert run_instances(42, "--to-instance", "3", instance=None, github=gh) == 2
     assert gh.calls == []
     assert "held under @you" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("place", ["seat-label", "description"])
+def test_to_instance_writes_the_summary_for_its_new_owner(
+    hi, run_instances, monkeypatch, place
+) -> None:
+    """Where the topology records where owner summaries live, the handoff folds
+    the issue's whole log and writes the summary that names the seat it went to,
+    in place of the one that named its owner (DEC-086 point 3)."""
+    ic = hi.instance_claims
+    tp = ic.topology
+    ownership = ic.ownership
+    held = ownership.Holder
+    holders = {
+        "worker-2": held(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+        "worker-3": held(ownership.SEAT_HELD, "me", "k3", EARLIEST_TAKE),
+    }
+    seats = (tp.Seat("worker-2", 2, "worker"), tp.Seat("worker-3", 3, "worker"))
+    reading = ic.Topology(ic.Seat("worker-2", 2, "worker"), holders, summary=place, seats=seats)
+    gh = FakeGitHub()
+    for seat in ("worker-2", "worker-3"):
+        name = ownership.seat_label_name(seat)
+        gh.repo_labels.add(name)
+        gh.label_descriptions[name] = ownership.seat_label_description(seat)
+    if place == "seat-label":
+        gh.add(42, labels=("seat:worker-2",))
+    else:
+        gh.add(42, body=ownership.summary_body("## What\n\nx\n", "worker-2"))
+    gh.post(42, _claim(hi, 2, seat="worker-2", seat_number=2, clone="k2"))
+    topology_with(ic, monkeypatch, reading, key="k2")
+    assert run_instances(42, "--to-instance", "3", instance=None, github=gh) == 0
+    issue = gh.issues[42]
+    now = ownership.read_summary(
+        labels=[{"name": n, "description": gh.label_descriptions.get(n, "")} for n in issue.labels],
+        body=issue.body,
+        place=place,
+        seats=("worker-2", "worker-3"),
+    )
+    assert now == ownership.Summary(ownership.NAMED, ("worker-3",))
+    assert any(argv[1] == "api" and "/issues/42/comments" in argv[2] for argv in gh.calls)
