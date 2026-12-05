@@ -263,8 +263,14 @@ def _all_approve(number: int, config: dict[str, Any], capability_root: Path) -> 
         return None
     remote = set(remote_baseline(config))
     local = set(review.resolution.required_local)
+    author = pr_author(data)
+    # With the author unread, no remote verdict counts (#1485), so a reviewer only a
+    # remote verdict can satisfy cannot be told approved: `done-work`'s gate refuses
+    # here, and the answer is that it cannot be told.
+    if not author and remote - local:
+        return None
     remote_ok, local_ok = gate_membership(
-        remote_baseline=remote, required_local=local, author_login=pr_author(data)
+        remote_baseline=remote, required_local=local, author_login=author
     )
     verdicts = gate_verdicts(
         data.get("comments") or [],

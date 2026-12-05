@@ -703,3 +703,24 @@ def test_the_gate_asks_each_required_verdict_approve_the_head_in_agent_mode_alon
     host(approve)
     assert gate(7, _signs()) is True
     assert gate(7, _signs(labels=("review:human",))) is False
+
+
+@pytest.mark.parametrize(("author", "answer"), [("app/", None), ("a", True)])
+def test_a_remote_verdict_with_the_author_unread_cannot_be_told_approved(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, author: str, answer: bool | None
+) -> None:
+    """With the author unread, no remote verdict counts (#1485), so a reviewer only a
+    remote verdict satisfies cannot be told approved, and the change is not idle."""
+    idle = clashes.idle_changes
+    head = "a" * 40
+    config = {"review": {"agents": {"remote_registered": [{"github_login": "remote-bot"}]}}}
+    review = pr_review.PrReview(required_reviewers.Resolution(), idle.author_delta, idle.base_kept)
+    monkeypatch.setattr(idle, "resolve_pr_review", lambda *args, **kwargs: review)
+    approve = f"Reviewer agent: APPROVED\n\n<!-- pkit-verdict sha={head} -->"
+    comments = [
+        {"body": approve, "createdAt": "2026-11-05T10:00:00Z", "author": {"login": "remote-bot"}}
+    ]
+    data = {"author": {"login": author}, "headRefOid": head, "comments": comments}
+    reply = subprocess.CompletedProcess([], 0, json.dumps(data), "")
+    monkeypatch.setattr(idle, "gh_run", lambda argv, config, check=False: reply)
+    assert idle._all_approve(7, config, tmp_path) is answer
