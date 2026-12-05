@@ -1,7 +1,7 @@
 ---
 id: DEC-095
 title: A person hides state issues by their lock, and the seats' setup asks once, letting the person choose where owner summaries live
-status: proposed
+status: accepted
 date: 2026-12-05
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
