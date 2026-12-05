@@ -26,6 +26,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
         - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
+        - .pkit/capabilities/project-management/scripts/_lib/claim_lapse.py
       record:
         - project-management:DEC-035
         - project-management:DEC-035#3

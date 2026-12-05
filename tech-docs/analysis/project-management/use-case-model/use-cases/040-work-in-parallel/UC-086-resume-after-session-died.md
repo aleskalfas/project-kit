@@ -27,6 +27,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/instance_claims.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
         - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
+        - .pkit/capabilities/project-management/scripts/_lib/claim_lapse.py
+        - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
       record:
         - project-management:DEC-035#1
         - project-management:DEC-035#4
