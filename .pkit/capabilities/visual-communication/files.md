@@ -39,6 +39,9 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/start.py
         - .pkit/capabilities/visual-communication/scripts/_lib/starting.py
         - .pkit/capabilities/visual-communication/scripts/_lib/rebasing.py
+        - .pkit/capabilities/visual-communication/scripts/move.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/moving.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/repointing.py
         - .pkit/capabilities/visual-communication/migrations/0.5.0/002-libraries-by-owner-and-kind.sh
         - .pkit/capabilities/visual-communication/scripts/_lib/copies.py
         - .pkit/capabilities/visual-communication/scripts/_lib/before_after.py
@@ -306,28 +309,29 @@ browser: ~/browsers/chromium/chrome
 
 ## What the location holds
 
-The location holds four folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration. Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Five commands change the library folder, and no other does:
+The location holds four folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Six commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
 - **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
 - **`pkit visual release`** writes into a version of the project's own library the release it needs ([`library.yaml`](#libraryyaml)).
 - **`pkit visual prune`** removes a version that lies behind, whole ([A version that lies behind](#a-version-that-lies-behind)).
 - **`pkit visual place-libraries`** moves each library folder of the earlier layout to its place, whole ([The library folder](#the-library-folder)).
+- **`pkit visual move`** moves a library, or an owner with all it holds, to another place, whole (DEC-084 point 6). A library keeps its name, so no library's name, lock or written code changes. It rewrites the places the pieces give the moved libraries. Where the folders give a brand another base, it rewrites the base the brand's versions not released name, or, for a brand that stays and is switched on purpose, writes its next major version on the new base, as `pkit visual start` does ([The library folder](#the-library-folder)).
 
 The table names the schema each file binds to (see [The binding](#the-binding)), and who writes it.
 
 | File, in the location | Schema | Written by |
 |---|---|---|
-| `libraries/libraries.yaml` | `libraries` | a person; `pkit visual add` lists each version it copies, and lists as released each copy it replaces with a released version; `pkit visual start` lists each version it writes, not released; `pkit visual release` lists as released each version it releases; `pkit visual prune` takes out the entry of each version it removes |
-| `libraries/<place>/<version>/`, a version's folder | each file's own | the library's releaser; `pkit visual add` copies a version the capability ships, whole; `pkit visual start` writes a library's first version, and a switched brand's next major; `pkit visual prune` removes a version that lies behind, whole |
-| `libraries/<place>/<version>/library.yaml` | `library` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes a version it starts, and rewrites the base a version not released names; `pkit visual release` writes the release a version needs |
-| `libraries/<place>/<version>/roles.yaml` | `roles` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` copies it into a switched brand's next major |
+| `libraries/libraries.yaml` | `libraries` | a person; `pkit visual add` lists each version it copies, and lists as released each copy it replaces with a released version; `pkit visual start` lists each version it writes, not released; `pkit visual move` lists, not released, a switched brand's next major it writes; `pkit visual release` lists as released each version it releases; `pkit visual prune` takes out the entry of each version it removes |
+| `libraries/<place>/<version>/`, a version's folder | each file's own | the library's releaser; `pkit visual add` copies a version the capability ships, whole; `pkit visual start` writes a library's first version, and a switched brand's next major; `pkit visual move` moves a library's versions to another place, whole, and writes a switched brand's next major; `pkit visual prune` removes a version that lies behind, whole |
+| `libraries/<place>/<version>/library.yaml` | `library` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes a version it starts, and rewrites the base a version not released names; `pkit visual move` writes a switched brand's next major, and rewrites the base a version not released names; `pkit visual release` writes the release a version needs |
+| `libraries/<place>/<version>/roles.yaml` | `roles` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
 | `libraries/<place>/<version>/notation.yaml` | `notation` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty one for a notation it starts |
-| `libraries/<place>/<version>/components/<component>.yaml` | `component` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` copies each into a switched brand's next major |
-| a brand's token files, Resolver document and fonts | none: DTCG, or a font's own format | the brand's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty Resolver document for a brand it starts, and copies them into a switched brand's next major |
-| `libraries/<place>/<version>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` copies each into a switched brand's next major |
-| `pieces/<piece>/piece.yaml` | `piece` | a person; `pkit visual new` stamps it; `pkit visual render` and `pkit visual upgrade` rewrite its `lock` alone; `pkit visual mark-final` rewrites its `state` and `lock` alone |
-| `pieces/<piece>/content.<language>.yaml` | `content` | a person; `pkit visual new` stamps it with each field of the top it can leave empty, empty |
+| `libraries/<place>/<version>/components/<component>.yaml` | `component` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
+| a brand's token files, Resolver document and fonts | none: DTCG, or a font's own format | the brand's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty Resolver document for a brand it starts, and, as `pkit visual move` does, copies them into a switched brand's next major |
+| `libraries/<place>/<version>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
+| `pieces/<piece>/piece.yaml` | `piece` | a person; `pkit visual new` stamps it; `pkit visual render` and `pkit visual upgrade` rewrite its `lock` alone; `pkit visual mark-final` rewrites its `state` and `lock` alone; `pkit visual move` rewrites the places its `top`, `brand` and `notations` give the libraries it moves |
+| `pieces/<piece>/content.<language>.yaml` | `content` | a person; `pkit visual new` stamps it with each field of the top it can leave empty, empty; `pkit visual move` rewrites the places its `use`s give the libraries it moves |
 | `pieces/<piece>/brief.yaml` | `brief` | a person ([The brief](#the-brief)); `pkit visual new` stamps it holding its binding alone |
 | `pieces/<piece>/components/<component>.yaml` | `component` | a person, or a script of the project's own (DEC-001 point 8) |
 | `pieces/<piece>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | a person |
@@ -769,6 +773,8 @@ Each version is a folder at its library's place, `libraries/<place>/<version>/`,
 
 The check names what a run leaves for a person's attention, as DEC-084 point 7 decides ([Libraries and locks](checks.md#libraries-and-locks)).
 
+**A library or an owner moves** with `pkit visual move` (DEC-084 point 6). Its folder moves whole, and its name stays, so its locks and written code stay as they are. Each place a piece's `top`, `brand`, `notations` or a content file's `use` gives a library it moves is rewritten to the new place, and a reference by name stays. A brand it moves keeps the base its released versions name, so the move is refused where the folders would give it another, and its versions not released are rewritten to the base the folders give it at its new place. A brand that stays, whose base the folders give the move changes, is rewritten, refused or switched on purpose as under `pkit visual start`. Where a library or an owner may go, and what else the move does and refuses, is under [`pkit visual move`](README.md#pkit-visual-move-source-target).
+
 ### The list, `libraries.yaml`
 
 The list names each library's source, the versions present, which of them are released, and a fingerprint of each released one. The list from the capability's tests:
@@ -789,10 +795,11 @@ libraries:
 - **`versions`** maps each version to `released: true` or `false`. A released version carries `hash`, its fingerprint over every file of its folder (*The fingerprint* in *What the check reports*). A version not released carries none.
 - **One library to a name:** a second library of one name is refused (DEC-003 point 4).
 
-Four commands write the list:
+Five commands write the list:
 
 - **`pkit visual add`** lists each shipped version it copies. A released version takes `released: true` and the hash the library's record keeps, copied as it is. The version being built takes `released: false`, with no hash. A copy not yet released that the command replaces with a released version is listed released, with its hash. Where the location holds no list, the command writes one whole, under a comment that says what the file is.
 - **`pkit visual start`** lists the library it starts, from the source `project`, and each version a `--switch` starts, each not released, with no hash. Where the location holds no list, the command writes one whole, under the same comment.
+- **`pkit visual move`** lists each version a `--switch` starts, not released, with no hash. It changes no other entry, since a library it moves keeps its name.
 - **`pkit visual release`** lists a version of the project's own library released: `released: true`, with the version's `hash`.
 - **`pkit visual prune`** takes out the entry of each version it removes ([A version that lies behind](#a-version-that-lies-behind)).
 

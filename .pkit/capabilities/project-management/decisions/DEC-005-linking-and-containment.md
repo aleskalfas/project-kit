@@ -48,7 +48,7 @@ The containment rules are encoded in [`schemas/issue-types.yaml`](../schemas/iss
   - Feature does not contain Umbrella (same atomicity invariant).
   - Task contains only markdown sub-tasks, not other issues (sub-task promotion changes the parent of the new Task to the *original Task's parent*).
 
-The validator refuses filings that violate either layer. Severity is `[validation-severity:hard-reject]` — containment violations corrupt downstream logic.
+The validator refuses filings that violate either layer. Severity is `[validation-severity:hard-reject]` — containment violations corrupt downstream logic. Where the type of the child or of the parent cannot be told, the pair is outside the graph: it is accepted, with a warning that nothing was checked. An issue already under a parent its type may not sit under is never rewritten. It is reported at hard-reject, and moves no further through the lifecycle until it is re-parented. The one exception is the move to Done that follows its merged pull request, which only warns.
 
 ## Rationale
 

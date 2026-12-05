@@ -257,6 +257,9 @@ class Topology:
     #: Each seat's state issue, by the seat's name, as the topology names it:
     #: where the pool finds each seat's region in a listing (ADR-108 point 7).
     seat_issues: Mapping[str, int] = field(default_factory=dict[str, int])
+    #: The topology's seats, in its order, each with its number: where a
+    #: handoff finds the seat it hands to by its number (DEC-059 point 6).
+    seats: tuple[topology.Seat, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -314,6 +317,8 @@ class Clone:
     #: Where owner summaries live, as the topology records it, or None where it
     #: records none and pkit writes no summary (DEC-086 point 2).
     summary: str | None = None
+    #: The topology's seats, in its order, where the clone holds one of them.
+    seats: tuple[topology.Seat, ...] = ()
 
     @property
     def files_unowned(self) -> bool:
@@ -542,6 +547,7 @@ def seat_clone(reading: Topology, capability_root: Path, login: str | None) -> C
         pools=reading.pools,
         refusal=reading.refusal,
         summary=reading.summary,
+        seats=reading.seats,
     )
 
 
@@ -620,6 +626,7 @@ def read_topology(
         seat_issues={
             s.name: s.state_issue for s in snap.topology.seats if s.state_issue is not None
         },
+        seats=snap.topology.seats,
     )
 
 
