@@ -3,7 +3,7 @@ kind: minor
 custom:
   category: Added
 body: >
-  The pages of good practice by kind of software are decided (DEC-010):
+  The pages of good practice by kind of software are decided (DEC-013):
   software-engineering names the kinds, such as a command-line tool or a web
   service, and ships a page for each, and a language's capability may ship a
   page for a kind in its language. A project declares once which kinds its

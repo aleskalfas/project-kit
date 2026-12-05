@@ -113,4 +113,4 @@ answers:
     revalidated:
       at: 2026-12-04T14:52:55Z
       outcome: unchanged
-      unchanged-because: The change adds only DEC-010 as proposed, which binds nothing until a person accepts it, so the README's account of the pages of good practice and how they reach the agents holds as written.
+      unchanged-because: The change adds only DEC-013 as proposed, which binds nothing until a person accepts it, so the README's account of the pages of good practice and how they reach the agents holds as written.

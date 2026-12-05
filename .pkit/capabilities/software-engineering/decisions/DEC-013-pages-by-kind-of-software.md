@@ -1,5 +1,5 @@
 ---
-id: DEC-010
+id: DEC-013
 title: A project declares the kinds of its software once, and only those kinds' pages of good practice reach its agents
 status: proposed
 date: 2026-12-04
