@@ -87,7 +87,8 @@ _OWNER_FIELDS = ("instance", "seat", "seat_number", "clone", "name", "id")
 
 #: Every event type the facility builds, by name. The ownership types keep
 #: the names DEC-043 point 3 gives them. A handoff's seat, number and key are
-#: those of the instance it goes to (ADR-041 point 7).
+#: those of the instance it goes to (ADR-041 point 7), and its reason is the one
+#: `handoff-issue --to-instance` is given, so the event is the handoff's record.
 EVENT_TYPES: dict[str, EventType] = {
     t.name: t
     for t in (
@@ -95,7 +96,7 @@ EVENT_TYPES: dict[str, EventType] = {
         EventType(
             "handoff",
             OWNERSHIP,
-            ("instance", "to", "seat", "seat_number", "clone", "name", "id"),
+            ("instance", "to", "seat", "seat_number", "clone", "name", "reason", "id"),
             ("instance", "to"),
             "🤝",
         ),

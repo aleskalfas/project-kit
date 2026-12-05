@@ -11,13 +11,6 @@ requirements:
 after:
   - [UC-084]
   - [UC-083]
-shortfalls:
-  - at: "1a"
-    issue: "#521"
-    record: project-management:DEC-035#4
-  - at: "4a"
-    issue: "#521"
-    record: project-management:DEC-035#4
 pkit:
   friction:
     anchors:
@@ -73,13 +66,7 @@ pkit:
 
 - **1a.** The worker hands this piece's [Task](../../../glossary.md#term-task--task) to another [instance](../../../glossary.md#term-instance--instance) unfinished, such as when the [topology](../../../glossary.md#term-topology--topology) moves the Task's [workstream](../../../glossary.md#term-workstream--workstream) to another [scope](../../../glossary.md#term-scope--scope): `pkit pm handoff-issue <N> --to-instance <M> --reason "<R>"`. That instance becomes the [owner](../../../glossary.md#term-owner--owner), and the Task's state does not [change](../../../../core/glossary.md#term-change--change) ([DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim) and [DEC-026](../../../../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)).
 
-> [!WARNING]
-> **Not built yet:** `handoff-issue` hands an [issue](../../../glossary.md#term-issue--issue) from one person to another only. DEC-035 point 4 decides the hand-over between instances, and #521 tracks it.
-
 - **4a.** The next piece's agent finds a defect in this piece. That agent files a Task in this piece's scope, as `UC-060` describes, and that agent's instance owns the Task ([DEC-035 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#3-a-clone-claims-at-creation-for-the-whole-tree)). This scope's agent takes the Task over, as `UC-084` variant 2a describes.
-
-> [!WARNING]
-> **Not built yet:** `handoff-issue` hands an issue from one person to another only. [DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim) decides that an instance takes over another instance's issue, and #521 tracks it.
 
 - **4b.** The next piece is a Task whose [kind of work](../../../glossary.md#term-kind-of-work--kind-of-work) is `test`, and a testing [seat](../../../glossary.md#term-seat--seat)'s scope names that kind of work. That seat's agent may take the Task with `pkit pm next-task`, and so may the agent of every seat that builds with no scope. The command hands the Task to no seat whose scope leaves the Task out ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-012](../../../../../../.pkit/capabilities/project-management/decisions/DEC-012-classification-axes.md)). Where the topology declares [pools](../../../glossary.md#term-pool--pool), only the seats that serve the pool of the Task's [Milestone](../../../glossary.md#term-milestone--milestone) may take the Task ([DEC-061 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 

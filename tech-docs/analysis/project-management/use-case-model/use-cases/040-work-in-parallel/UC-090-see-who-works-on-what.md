@@ -8,13 +8,6 @@ requirements:
   - REQ-062
 after:
   - [UC-092]
-shortfalls:
-  - at: 1
-    issue: "#521"
-    record: project-management:DEC-035#7
-  - at: "1a"
-    issue: "#521"
-    record: project-management:DEC-035#7
 pkit:
   friction:
     anchors:
@@ -22,6 +15,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
         - .pkit/capabilities/project-management/scripts/seats.py
         - .pkit/capabilities/project-management/scripts/land-work.py
+        - .pkit/capabilities/project-management/scripts/list-issues.py
       record:
         - project-management:DEC-006
         - project-management:DEC-035#1
@@ -63,10 +57,7 @@ pkit:
 
 **Main path:**
 
-1. In any [instance](../../../glossary.md#term-instance--instance), the planner lists the open issues, each [issue](../../../glossary.md#term-issue--issue) signed with the issue's [owner](../../../glossary.md#term-owner--owner): this instance, another instance, or none ([DEC-035 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#7-listings-show-every-issue-signed-by-owner)). Each owner is named by the name of the owner's [seat](../../../glossary.md#term-seat--seat), such as `api-worker` ([DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
-
-> [!WARNING]
-> **Not built yet:** no command lists issues signed by their owner. DEC-035 point 7 decides the signed listing, and #521 tracks it.
+1. In any [instance](../../../glossary.md#term-instance--instance), the planner lists the open issues, each [issue](../../../glossary.md#term-issue--issue) signed with the issue's [owner](../../../glossary.md#term-owner--owner): this instance, another instance, or none ([DEC-035 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#7-listings-show-every-issue-signed-by-owner)). The command is `pkit pm list-issues`. Each owner is named by the name of the owner's [seat](../../../glossary.md#term-seat--seat), such as `api-worker` ([DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
 
 2. For each owned [Task](../../../glossary.md#term-task--task), the planner reads the Task's state in the [issue lifecycle](../../../glossary.md#term-issue-lifecycle--issue-lifecycle), In Progress or Review. Where the [substrate map](../../../glossary.md#term-substrate-map--substrate-map) binds the state to the board, the Task's card's Status carries that state ([DEC-062 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-062-axes-chosen-in-the-map.md#5-where-the-map-puts-state-on-the-board-the-boards-status-is-the-source-of-an-open-issues-position)). Elsewhere the Task itself carries it ([DEC-006](../../../../../../.pkit/capabilities/project-management/decisions/DEC-006-state-machine-and-cascade.md)).
 3. The planner lists the seats of the [topology](../../../glossary.md#term-topology--topology): `pkit pm seats`. The listing shows each seat and the [clone](../../../glossary.md#term-clone--clone) that holds the seat. The listing also shows whether the seat's agent plans, builds or does both ([DEC-059 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#3-each-seat-has-a-state-issue-which-the-topology-names)). Each holder is read from the seat's [state issue](../../../glossary.md#term-state-issue--state-issue) ([DEC-058 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md#4-the-comments-are-the-record-and-the-description-shows-the-current-state)).
@@ -74,9 +65,6 @@ pkit:
 **Variants:**
 
 - **1a.** The planner lists from a [clone](../../../glossary.md#term-clone--clone) that holds no [seat](../../../glossary.md#term-seat--seat). The listing signs nothing, since only an [instance](../../../glossary.md#term-instance--instance) signs its listings ([DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) and [DEC-035 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in)). The planner lists from an instance instead.
-
-> [!WARNING]
-> **Not built yet:** no command signs a listing, from a clone with a seat or without one. [DEC-035 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#7-listings-show-every-issue-signed-by-owner) decides the signed listing, and #521 tracks it.
 
 - **3a.** A [change](../../../../core/glossary.md#term-change--change) that added seats was closed unmerged. The listing of the seats names each [state issue](../../../glossary.md#term-state-issue--state-issue) that no seat names, for a person to close ([DEC-059 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#3-each-seat-has-a-state-issue-which-the-topology-names)).
 - **3b.** The [topology](../../../glossary.md#term-topology--topology) declares [pools](../../../glossary.md#term-pool--pool). The listing shows the pools each seat serves, and each pool's open [Milestones](../../../glossary.md#term-milestone--milestone) by number and title. It warns of the work left stranded ([DEC-061 point 10](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#10-the-check-refuses-an-undeclared-pool-and-the-listings-warn-of-stranded-work)):
