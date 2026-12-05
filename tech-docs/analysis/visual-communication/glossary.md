@@ -112,7 +112,7 @@ TERM-draft:
 TERM-experimental:
   name: experimental
   status: active
-  definition: "in its library and not yet marked ready by its library owner, so that any later library version may rename, reshape or remove it"
+  definition: "in its library and not yet marked ready by its releaser, so that any later library version may rename, reshape or remove it"
   pkit:
     friction:
       anchors:
@@ -177,6 +177,7 @@ TERM-library:
           - .pkit/capabilities/visual-communication/schemas/library.schema.json
         record:
           - visual-communication:DEC-001#5
+          - visual-communication:DEC-084#1
 TERM-library-component:
   name: library component
   status: active
@@ -190,15 +191,18 @@ TERM-library-component:
         record:
           - visual-communication:DEC-001#4
 TERM-library-owner:
-  name: library owner
+  name: releaser
   status: active
-  definition: "project that keeps a brand, a notation or another shared set pieces take their look from, numbers its states and marks its parts ready"
+  definition: "project that releases a brand, a notation or another shared set pieces take their look from, numbering its states and marking its parts ready"
+  replaces:
+    - library owner
   pkit:
     friction:
       anchors:
         record:
           - visual-communication:DEC-001#5
           - visual-communication:DEC-003#7
+          - visual-communication:DEC-084#1
 TERM-library-version:
   name: library version
   status: active
@@ -344,7 +348,7 @@ TERM-site:
 TERM-stable:
   name: stable
   status: active
-  definition: "marked ready by its library owner, so that only a library version with a new major number may break it"
+  definition: "marked ready by its releaser, so that only a library version with a new major number may break it"
   pkit:
     friction:
       anchors:
@@ -514,7 +518,8 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 **Distinctions:**
 
-- **Capability:** a library is data that visual-communication reads, never a capability of its own. Its library owner needs no package of the system to give it a library version.
+- **Capability:** a library is data that visual-communication reads, never a capability of its own. Its releaser needs no package of the system to give it a library version.
+- **Owner:** in a project's library folder, a library lies under an owner, a folder that says whose it is. Inside the owner, it lies under the word of its kind: `foundations`, `brand`, `notation` or `parts`. Its place is its owners and that word, such as `acme/brand`, and its name stays as its files give it.
 
 ## TERM-library-component — library component
 
@@ -525,13 +530,14 @@ The words of the domain and what each means. A term's id is stable, and its name
 - **Component:** the core's word for a part of the system with a version of its own, such as a capability. A library component is no such part.
 - **Local component:** a part made inside one piece, for that piece only. It becomes a library component once it moves into a library.
 
-## TERM-library-owner — library owner
+## TERM-library-owner — releaser
 
-**Example:** project-kit is the library owner of the starter library. A project that makes a brand of its own is that brand's library owner.
+**Example:** project-kit is the releaser of the starter library. A project that makes a brand of its own is that brand's releaser.
 
 **Distinctions:**
 
-- **A file's owner:** the core gives each file one owner, the methodology or the project. A library's copy taken in is among the project's files, while its library owner is still the project that shares it.
+- **Owner:** the folder of a project's library folder that a library lies under, which says whose the library is in the project's eyes. The releaser is often the one the owner names, and need not be. A game's team may release the brand that lies under its platform's owner.
+- **A file's owner:** the core gives each file one owner, the methodology or the project. A library's copy taken in is among the project's files, while its releaser is still the project that shares it.
 
 ## TERM-library-version — library version
 
@@ -645,7 +651,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 **Distinctions:**
 
-- **Used widely:** how many pieces use a library component never makes it stable. Only its library owner marks it.
+- **Used widely:** how many pieces use a library component never makes it stable. Only its releaser marks it.
 - **A new look:** a stable library component may look different in a library version that keeps its major number. Breaking it means removing or renaming a field, an option or a part, or changing what one means.
 
 ## TERM-starter-library — starter library

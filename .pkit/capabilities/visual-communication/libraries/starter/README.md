@@ -61,6 +61,9 @@ pkit:
         - visual-communication:DEC-069#6
         - visual-communication:DEC-072#1
         - visual-communication:DEC-072#3
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#2
+        - visual-communication:DEC-084#4
       artefact:
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#content-files
@@ -83,6 +86,8 @@ Bring it into the location beside the foundations:
 ```
 pkit visual add starter
 ```
+
+It lies at the place `standard/parts`, under its name `starter`, so a piece names its `card` as `standard/parts/card`, or by its name as `starter/card` (visual-communication DEC-084 point 4).
 
 A released version of it never changes: a change is a new version (visual-communication DEC-003 point 6). Every component is experimental, so a later version may change it, and a piece that draws one is told so.
 
@@ -374,7 +379,7 @@ A connector's line takes its family's text, not its line. Nothing beside the lin
 `layers` gives each of its levels a step of an order by default, and is the starter's only pattern whose point is an order (visual-communication DEC-032 point 3). A brand gives the order two ends in each of its modes, the first at least as far from the page as the last, and the engine spreads them evenly over the levels drawn, in Oklab, as Cynthia Brewer's sequential schemes show an order. A brand that gives no ends draws every step as the neutral family's fill, so every level alike. A step paints as a family: a part painted from its family's fill or line takes the step's colour, and a part painted from its family's text takes the order's text, which the brand keeps legible on both ends (the capability's `files.md`, under *The foundations*).
 
 - **What does not show a step.** A part painted from its family's line over its own fill takes the fill's colour there, so a tinted card's and a level's edge do not show it. A card's side bar on a tinted card, and an aside's bar, lie beside the box but take the step's colour as the box does, so they join it into one shape and do not show it either. A card with `fill: plain` lies on the surface, so only its bars show it. A component that declares its own family keeps it inside a level, as on any family's fill: a card's or a group's tag, a group's items, and an aside's code block.
-- **What may fail on one.** A step may lie far in lightness from every family's fill, so a part that keeps its contrast on every family may fall below it on a step, measured as drawn (the capability's `components.md`, under *Values, states and colour*). The starter's owner audited each component that paints from its family on the steps, for the two kinds of part that may fail:
+- **What may fail on one.** A step may lie far in lightness from every family's fill, so a part that keeps its contrast on every family may fall below it on a step, measured as drawn (the capability's `components.md`, under *Values, states and colour*). The starter's releaser audited each component that paints from its family on the steps, for the two kinds of part that may fail:
   - **A part painted with a shared role over the step.** A code block's prompts and comments, in `text-secondary`, and its commands, in `accent`, and a tinted header's links, in `accent`. Under the neutral brand (the capability's `files.md`, under *The neutral brand*) each falls below its contrast, so a code block or a tinted header drawn as a level fails there.
   - **A part painted with the order's text over a fill outside its family,** such as a card's text on the surface. None of the starter's components draws one on a step: a plain card's texts take shared roles, and the parts that paint their family's text off its fill, a sign and a field's edge, are drawn on a step only within the step's own fill, or, for a sign, only for a concept, which a step never names.
 - **The default passes.** The `level`, which draws the levels, and a `card` with `fill: tint`, a `tag`, a `group`, an `aside`, a `button`, a `field`, and a `title` and a `section` with `fill: tint` paint each text and sign that lies on the step itself in the order's text, which the neutral brand (the capability's `files.md`, under *The neutral brand*) keeps legible on every step. The check finds what falls below its contrast where it is drawn, as for any family (the capability's `checks.md`, `contrast-drawn`).
