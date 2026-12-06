@@ -196,7 +196,7 @@ The person's choice on 2026-12-06: **each use of a principle in a product is an 
 
 **E2. No move of lean-business's researcher onto a shared frame.** Dropped from the leaning above. If it is ever wanted, it supersedes lean-business DEC-006 points 3 and 4, and is the person's to authorise then.
 
-**E3. Checks hold within one repository.** Accept it as a design constraint, not a gap to be closed later; lifting it means superseding COR-050's no-network rule for resolvers or its rule that a synced tree is never a place.
+**E3. Checks hold within one repository.** The person accepted it on 2026-12-06 as a design constraint, not a gap to be closed later: each product keeps the principles it uses in its own repository, and a principle reused in another product is copied there with a use of its own, the copies not flagging each other. Lifting it would mean superseding COR-050's no-network rule for resolvers or its rule that a synced tree is never a place, a decision for when several products want flags across repositories.
 
 ## B's method and its sources
 
