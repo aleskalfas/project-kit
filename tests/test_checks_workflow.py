@@ -30,7 +30,7 @@ The parts (#2308, #2715, ADR-078):
   verdict (`scripts/ci_parts.py verdict`) runs here for each outcome of each part,
   each missing output and each output that attests another step, on each event;
 - **only a new head cancels**, and a run on `main` or in the merge queue takes a
-  group of its own; each job but `checks` stops after 30 minutes, `checks` after 5;
+  group of its own; each job but `checks` stops after 45 minutes, `checks` after 5;
 - **the reviewers start** on a job this workflow names: the check project-kit's
   configuration names to start the review is the quick checks' (#2638, #2715);
 - **the drawings** (#2837, visual-communication DEC-024 point 5): on a pull request
@@ -168,9 +168,9 @@ def test_the_required_workflow_holds_no_friction_report(workflow) -> None:
     assert "env" not in workflow
 
 
-def test_each_job_but_checks_stops_after_30_minutes_and_checks_after_5(workflow) -> None:
+def test_each_job_but_checks_stops_after_45_minutes_and_checks_after_5(workflow) -> None:
     for name in [*JOBS[:-1], DRAWINGS, MISSES]:
-        assert _job(workflow, name)["timeout-minutes"] == 30, name
+        assert _job(workflow, name)["timeout-minutes"] == 45, name
     assert _job(workflow, "checks")["timeout-minutes"] == 5
 
 
