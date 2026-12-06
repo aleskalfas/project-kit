@@ -123,7 +123,7 @@ Where software-engineering is installed, its agents read the conventions corpus 
 ## Implications
 
 - **What accepting this record authorises:** its six points; DEC-060 overturned in part, and the edits to accepted records, as named below; and the Task below.
-- **Accepted together.** This record cites [software-engineering:DEC-013-pages-by-kind-of-software] points 4 and 10 for software-engineering's case, and that record and [pkit:ADR-114] rest on point 1 here. So a person accepts the three in one change, their words shown together, and nothing rests on any of them until all three are accepted.
+- **Accepted together.** This record cites [software-engineering:DEC-013-pages-by-kind-of-software] points 4 and 10 for software-engineering's case, and that record and [pkit:ADR-116] rest on point 1 here. So a person accepts the three in one change, their words shown together, and nothing rests on any of them until all three are accepted.
 - **Overturned in part.** [project-management:DEC-060-foundation-before-slices] opens a *Partially superseded by DEC-097* line naming three passages, each with its case:
   - where software-engineering is installed, point 2's "are also written into that corpus, in the change that builds it" and point 5's "that Task also changes the entry, and a person accepts the changed entry with that Task's change", for an entry that departs from a line marked blocking at the change's base, which lands first in a Task of its own (point 5);
   - its Implications' "A Task In Progress waits for a change to the foundation", for a Task whose change must meet, at its base, what the change to the foundation writes, which steps back (point 2).
