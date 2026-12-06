@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A series lists pieces in reading order (DEC-085, #3856). It is one file,
+  `series/<name>.yaml` in the location, bound to the new schema
+  `visual-communication:series`, whose `pieces` names each piece, or a final
+  piece with its `pin`. The capability derives each piece's position from the
+  list, counted from 1 around any pins, and its text, zero-padded to two
+  digits or to as many as the series' last position needs. `pkit visual
+  check` fails a series that names a piece the location lacks, names one
+  piece twice, or names a piece another series names, an order that leaves a
+  piece no free number before a later pin, and a series file whose name breaks
+  a piece's name's shape; it asks for attention on a series with no piece and
+  on a number a removed final piece left reserved. A piece's folder whose name
+  breaks a piece's name's shape, such as `01-pkit`, now fails as `piece-name`,
+  naming the rule that a piece's name begins with a letter, even where a file
+  under it is unbound.

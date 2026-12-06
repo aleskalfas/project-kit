@@ -40,6 +40,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/scene.py
         - .pkit/capabilities/visual-communication/scripts/_lib/framing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/code.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/names.py
         - .pkit/capabilities/visual-communication/scripts/_lib/exports.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/seam.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/svg_declaration.py
@@ -52,6 +54,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/letters.py
         - .pkit/capabilities/visual-communication/scripts/_lib/paragraph_ends.py
       record:
+        - visual-communication:DEC-002#4
         - visual-communication:DEC-002#6
         - visual-communication:DEC-002#7
         - visual-communication:DEC-003#4
@@ -195,6 +198,9 @@ pkit:
         - visual-communication:DEC-084#5
         - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
+        - visual-communication:DEC-085#3
+        - visual-communication:DEC-085#4
+        - visual-communication:DEC-085#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
         - .pkit/capabilities/visual-communication/components.md#a-components-file
@@ -237,6 +243,8 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#picture-files
         - .pkit/capabilities/visual-communication/files.md#picture-roles
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
+        - .pkit/capabilities/visual-communication/files.md#a-series
+        - .pkit/capabilities/visual-communication/files.md#shapes
         - .pkit/capabilities/visual-communication/outputs.md#accepting-a-loss
         - .pkit/capabilities/visual-communication/outputs.md#produced-pictures
         - .pkit/capabilities/visual-communication/outputs.md#the-current-copy
@@ -317,7 +325,7 @@ A few findings that lie in a library folder name no version, so their level stan
 
 ## What each run judges
 
-Without a piece named, each run judges, in order: the configuration, the designer's grant, the location, the binding of each file of the capability's format in the location, the library folder and its list, the library folder against the layout by owner and kind, then each library version checked alone, then each piece, then each declaration of written code. For each piece it judges, in order, the ids of its content, what its brief names, its lock, what its state owes of its current copy, whether a published lock is behind, the libraries its lock names read under it (its brand and the own roles of each library of components), the names of those libraries, its notations, its content against the components it fills, its produced pictures and its scenes.
+Without a piece named, each run judges, in order: the configuration, the designer's grant, the location, the binding of each file of the capability's format in the location, the library folder and its list, the library folder against the layout by owner and kind, then each library version checked alone, then each piece, then each declaration of written code, then each series. For each piece it judges, in order, its folder's name, the ids of its content, what its brief names, its lock, what its state owes of its current copy, whether a published lock is behind, the libraries its lock names read under it (its brand and the own roles of each library of components), the names of those libraries, its notations, its content against the components it fills, its produced pictures and its scenes.
 
 **A version checked alone.** The newest version the project holds of each major of each library is checked alone, once (DEC-005 point 7, DEC-008 point 1). It is resolved with the newest version the project holds of each major it names, and of each major those name. A brand is read over its base, and the foundations' declarations are read. A component library's own roles are judged against the libraries it builds on. So is each of its patterns against the default component of each list it declares fields for, a drawing of a top's layout included. Its findings are `arrangement-clash`, `end-clash` and `tie-default` (DEC-010 point 9, DEC-011 point 8). Its components are read as a piece's are, from the versions it is resolved with, with no piece and no brand behind them, so each role stands for the type it declares. A brand's components are read so too, each of its drawings against the top it draws ([a brand's drawing](components.md#a-brands-drawing)). Their findings are `drawing-shape`, `drawing-size`, `drawing-field-part`, `drawing-held-top`, `as-switch` and `component-token-undeclared` (DEC-034 points 1, 2, 4, 5, 7, 8 and 10), and `component-shape` for a field, an option or a word a drawing takes that its top does not declare. A brand's drawing is judged against its lists' default components as a pattern is, each clash at the part's `draw`. Read over its base, a brand's version shows the forms it draws (DEC-009 point 9): `drawing-unnamed`, `drawing-twice`, `drawing-base-serves`, `drawing-lacks` and `brand-serves`. A drawing that fails as one that draws nothing takes none of the others. A component of a library that is no brand that declares `draws` is `drawing-shape`, and a top's own drawing of a layout that shows a field by no part named after it is `drawing-field-part` ([Scenes](#scenes)). What a version shows alone lies in that version. A version that names majors no versions fit, or one of which the project holds no version, cannot be checked alone: that is its finding (`alone-majors`, `alone-missing`). An older version of a major is checked only under the locks that name it.
 
@@ -327,7 +335,7 @@ Without a piece named, each run judges, in order: the configuration, the designe
 
 **A final piece.** The check reads its files, its lock and the version handed out, and no more (DEC-002 point 7, DEC-017 point 4). A piece is final by its state or by its record of exports, and one whose record cannot be read reads as final ([the lock](files.md#the-lock)). The check reads the binding of each of its files, and what its lock names. It holds the piece's state and lock to the version handed out, and each file of that version to its hash. No finding at the lock stops this (*The version handed out*, under [Exports](#exports)). It computes no scene and reads no findings record. It leaves out the piece's ids, what its brief names, its content against its components, the libraries read under its lock, its brand, its notations, its produced pictures and its current copy. So a content file may be missing, or hold what its components refuse, and no finding follows. A library its content came to use is no finding either. A content file that cannot be read, or whose binding is broken, takes its finding as any file does, and the lock is still read. A version its lock names that no longer matches what was released fails as `library-changed`, once, in a run on the piece alone too. A finding at its lock fails only where something other than a move mends it (*At a final piece's lock*, under [Libraries and locks](#libraries-and-locks)). The summary counts the piece apart, as left out as final.
 
-`pkit visual check <piece>` judges that piece alone: the binding of its own files, and all of the above for it. It judges neither the designer's grant, nor the library folder, nor its list, nor written code. It runs no pass of versions checked alone: it checks alone only the versions its lock names, to tell where each finding under the lock lies, and reports only what the lock shows.
+`pkit visual check <piece>` judges that piece alone: the binding of its own files, and all of the above for it. It judges neither the designer's grant, nor the library folder, nor its list, nor written code, nor the series. It runs no pass of versions checked alone: it checks alone only the versions its lock names, to tell where each finding under the lock lies, and reports only what the lock shows.
 
 Some findings stop a piece. A piece that cannot be read is judged no further. A lock with a finding stops it after its current copy and before its brand, so a stale copy stands beside that finding, and so does the fact that the lock is behind. On a final piece it stops nothing. A brand that cannot be read, or a mode the brand lacks, stops it before its notations, its content, its produced pictures and its scenes. A notation's findings stop nothing. An error the check does not expect stops the piece where it arises (`unexpected-error`), and the check goes on to the next piece. The summary counts such a piece as not checked.
 
@@ -347,6 +355,7 @@ In the tables, `<piece>/` is the piece's folder, `<location>/pieces/<piece>/`, a
 | `file-unreadable` | The configuration, or a file of the capability's format, cannot be read ([how files are read](files.md#how-the-files-are-read)). | fails | the file | Mend the file. |
 | `binding` | The file names no schema, or another schema than its name and place call for. A file at another format number is the core's data validation's to report. | fails | the file | Write the binding the message names ([the binding](files.md#the-binding)). |
 | `schema-refused` | A file of a library version breaks its schema at the key path the message names. Only a release, which reads the version in full, reports it ([What each run judges](#what-each-run-judges)). In the location, `pkit validate`'s data validation reports the same fault. | fails | the file | Mend the file. |
+| `piece-name` | A piece's folder is named otherwise than a piece's name, which takes the name shape ([Shapes](files.md#shapes)): it begins with a letter, is lower-case words of letters and digits joined by single hyphens, and is not itself a word YAML reads as another value than text, such as `no` (DEC-002 point 4, DEC-085 point 3). A folder such as `01-pkit` fails, so a position in front of a piece's name never reads as part of it. The message names the part of the rule the name breaks. It stands whatever a file under the folder shows, a `binding` finding included, and the piece is checked no further. | fails | `<location>/pieces/<folder>` | Rename the folder to a name of that shape. To number pieces in reading order, list them in a series ([files](files.md#a-series)). |
 | `piece-missing` | `pkit visual check <piece>` names a piece the location does not hold. | fails | `<location>/pieces` | Name a piece of the location. |
 | `piece-unreadable` | `piece.yaml` or a content file cannot be read as a piece: a field of the wrong shape, a language with no content file, or a mode the brand lacks. So is a `media` that names no medium, a word the capability does not name as a medium, a word its list names twice, or in its mapping a medium that names no size, a size named twice under one medium, or a size the piece is not drawn at (DEC-055 point 7). A medium a mapping names twice is a key written twice, `file-unreadable`. Not reported where a `binding` finding names one of the piece's files. | fails | `<piece>/piece.yaml` | The message names the file and the field. |
 | `reference-unresolved` | A reference in `piece.yaml` or a content file names no library or no component: a place that holds no library, a place of another kind word than a brand's or a notation's, a component named with a kind word, or a place whose owners do not end at its first kind word (visual-communication DEC-084 point 4). The piece is checked no further. | fails | `<piece>/piece.yaml` or `<piece>/content.<language>.yaml`, at the field | Name a place that holds a library, which the message lists, or the library by its name; name the component after the place ([A part by its place](components.md#a-part-by-its-place)). |
@@ -685,6 +694,20 @@ Written code, its declaration and its record are described in [What is made from
 | `code-edited` | The code is not what its record says was written: it was edited, or written by something else. A checkout's CRLF line endings are read as LF. Change the brand or the declaration, and write it again. | fails | the code's file |
 | `code-stale` | The code is stale by a value or by its declaration ([what makes an output stale](#what-makes-an-output-stale)). | fails | the record |
 | `code-stale-writer` | The code is stale only by its writer's version. Its values still hold. | asks for attention | the record |
+
+### Series
+
+A series and the positions it gives are described in [The files of the visual work](files.md#a-series). The findings on what a series lists follow DEC-085 point 5, and `series-name` follows the name shape a piece takes (DEC-002 point 4). Each points at the series' file, `<location>/series/<name>.yaml`, at `pieces#<n>`, the entry at the place `<n>` in its list, where it names one. Who is asked for attention is the project, which keeps the series. A check of one piece judges no series. A series file that cannot be read, is not bound or is of another shape takes none of these but `series-name`, which a file's name takes whatever the file holds. One that cannot be read or is not bound takes `file-unreadable` or `binding` ([Files and binding](#files-and-binding)), and one of another shape is the core's data validation's to report.
+
+| Label | What it means | Level | Where it points |
+|---|---|---|---|
+| `series-name` | The series file's name is not a piece's name's shape ([Shapes](files.md#shapes), DEC-002 point 4), such as `01-x.yaml`, or `no.yaml`, a word YAML reads as another value. The message names the part of the rule the name breaks. Rename the file. | fails | the series |
+| `series-piece-missing` | The series names a piece the location does not hold, in an entry with no pin. Take the piece out of `pieces`, or, where it was renamed, write its new name there. | fails | the series, `#pieces#<n>` |
+| `series-piece-twice` | The series names one piece twice, and a piece stands at one position. Take one entry out. | fails | the series, `#pieces#<n>`, the second entry |
+| `series-piece-in-two` | Two series name one piece, and a piece lies in one series at most. Each series past the first, in name order, that names it takes the finding, which names the first. Take the piece out of every series but one. | fails | the series, `#pieces#<n>` |
+| `series-no-free-number` | The order leaves a piece no free number before a later pin: the pieces listed before the pin take more numbers than lie below it, as in `a`, `b`, `{piece: c, pin: 2}`, where `b` has no number left below 2. The message names each such piece. Put them after the pinned piece. | fails | the series, `#pieces#<n>`, the pinned entry |
+| `series-empty` | The series lists no piece. List its pieces, or remove the file. | asks for attention | the series, `#pieces` |
+| `series-reserved` | A pin names a piece the location no longer holds: a number a removed final piece left reserved, which no other piece takes. Restore the piece's folder, or leave the number reserved. | asks for attention | the series, `#pieces#<n>` |
 
 ### Exports
 

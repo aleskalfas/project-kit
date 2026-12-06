@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "series.schema.json",
+  "title": "A series of pieces — visual-communication capability",
+  "description": "Formal shape of a series `series/<name>.yaml` in the location (DEC-085 point 1): the pieces it groups, by their names, in reading order, a final piece's with its pin. Document-shaped schema. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "pieces"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023; DEC-002 point 3): `visual-communication:series`.",
+      "const": "visual-communication:series"
+    },
+    "schema_version": {
+      "description": "The format number, shared by every schema of the capability (DEC-003 point 1).",
+      "type": "integer",
+      "const": 1
+    },
+    "pieces": {
+      "description": "The pieces, in the order they are read. A piece's position is where it stands here, from 1, each taking the next number after the one before it that no pin holds (DEC-085 point 2). A series with no piece asks for attention.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "description": "A piece, by its name.",
+            "$ref": "defs.schema.json#/$defs/name"
+          },
+          {
+            "description": "A final piece, by its name, and its pin: the position its version handed out carries, which it keeps (DEC-085 point 4).",
+            "type": "object",
+            "required": [
+              "piece",
+              "pin"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "piece": {
+                "$ref": "defs.schema.json#/$defs/name"
+              },
+              "pin": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

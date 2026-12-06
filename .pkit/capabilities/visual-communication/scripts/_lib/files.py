@@ -50,6 +50,7 @@ KINDS = (
     "exports",
     "code",
     "review",
+    "series",
 )
 
 SCHEMA_FIELD = "pkit_schema"

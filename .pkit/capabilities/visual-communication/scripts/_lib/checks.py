@@ -2,7 +2,7 @@
 (visual-communication DEC-002 points 3, 4, 6 and 7, DEC-003 point 9, DEC-004 points 8, 9
 and 11, DEC-005 points 7, 9, 13 and 14, DEC-006 point 8, DEC-008 points 1 and 9, DEC-010
 points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-018 points 1, 2, 4
-and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
+and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5).
 
 **File-level findings, every run:**
 
@@ -10,6 +10,14 @@ and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
   name, and of the configuration: a file that names no schema, or another one, fails (a
   file at another format number the core's data validation reports, so this check does
   not repeat it);
+- each piece's folder against a piece's name's shape: one whose name breaks it, such as
+  `01-pkit`, fails naming the rule, whatever a file under it shows, and is checked no
+  further (`_piece_name`, DEC-002 point 4, DEC-085 point 3);
+- without a piece named, the location's series: a piece one names that the location lacks,
+  named twice, or named by two, an order that leaves a piece no free number before a later
+  pin, and a series file whose name breaks a piece name's shape each fail; a series with no
+  piece, and a number a removed final piece left reserved, ask for attention
+  (`series.findings`, DEC-085 point 5);
 - without a piece named, the designer's grant, read from the agents overlay as the deploy
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
@@ -194,6 +202,7 @@ from _lib import (
     paragraph_ends,
     places,
     records,
+    series,
     signs,
     text_size,
     tokens,
@@ -658,6 +667,7 @@ class _Run:
                 self.add(self._unexpected(name, exc))
         if only is None:
             self.found.extend(_code_findings(self.root, self.location))
+            self.found.extend(series.findings(self.root, self.location, self.pieces))
 
     def _unexpected(self, name: str, error: Exception) -> Finding:
         """The finding of a piece whose check stopped on an error it does not expect, such as
@@ -707,6 +717,11 @@ class _Run:
 
     def _piece(self, name: str) -> None:
         rel = f"{self.location}/{pl.PIECES}/{name}"
+        problem = pl.piece_name_problem(name)
+        if problem is not None:
+            self.add(_piece_name(rel, name, problem))
+            self.counts["unchecked"] += 1
+            return
         try:
             piece = pl.read_piece_file(self.root, self.location, name, held=self.held)
             if piece.final:
@@ -1351,6 +1366,8 @@ def kind_of(inside: str) -> str | None:
         return None
     if parts[0] == "code" and len(parts) == 2:
         return "code"
+    if parts[0] == series.FOLDER and len(parts) == 2:
+        return series.KIND
     return None
 
 
@@ -1385,6 +1402,19 @@ def _said(finding: Finding, unmade: set[str], unbound: set[str]) -> bool:
         return finding.file in unbound
     return finding.code == "missing-picture" and any(
         f"`{output}`" in finding.message for output in unmade
+    )
+
+
+def _piece_name(rel: str, name: str, problem: str) -> Finding:
+    """The finding on a piece's folder whose name breaks a piece's name's shape, which no
+    finding on a file under it hides (DEC-002 point 4, DEC-085 point 3)."""
+    return Finding(
+        "piece-name",
+        FAILS,
+        f"the folder `{name}` names no piece: {problem}",
+        file=rel,
+        fix="rename the folder to a name of that shape; to number pieces in reading order, "
+        "list them in a series",
     )
 
 

@@ -66,6 +66,21 @@ def is_name(s: object) -> bool:
     return isinstance(s, str) and _NAME.match(s) is not None and s not in YAML_WORDS
 
 
+def name_problem(name: str, of: str) -> str | None:
+    """Why `name` cannot be `of`'s name, such as a piece's, naming the part of the one name
+    shape it breaks (DEC-002 point 4), or None where it takes the shape."""
+    if is_name(name):
+        return None
+    if not name[:1].isalpha():
+        return f"{of} name begins with a letter, and `{name}` does not"
+    if name in YAML_WORDS:
+        return f"{of} name is no word YAML reads as another value than text, and `{name}` is one"
+    return (
+        f"{of} name is lower-case words of letters and digits joined by single hyphens, and "
+        f"`{name}` is not"
+    )
+
+
 def is_segment(s: object) -> bool:
     """Whether `s` takes the shape of one segment of a token path."""
     return isinstance(s, str) and _SEGMENT.match(s) is not None
