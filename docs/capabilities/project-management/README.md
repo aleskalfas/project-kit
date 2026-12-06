@@ -19,6 +19,7 @@ pkit:
         - JRN-013
         - docs/capabilities/project-management/010-run-a-planner-and-two-workers.md#
         - docs/capabilities/project-management/010-run-a-planner-and-two-workers.md#what-a-run-measures
+        - docs/capabilities/project-management/010-run-a-planner-and-two-workers.md#a-first-look
         - .pkit/capabilities/project-management/README.md#adopter-setup
 ---
 
