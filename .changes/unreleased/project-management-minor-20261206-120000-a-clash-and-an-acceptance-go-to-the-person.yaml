@@ -1,0 +1,16 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+body: >
+  A builder that can follow one blocking line only by breaking another names
+  the clash as a decision question to the person, and contests neither block
+  on that ground (DEC-095). The pm skill's review step and worker's loop bring
+  such a clash to the person, and leave to the person a block that names an
+  edit waiting for a person's acceptance where a person's word stands behind
+  the edit, such as an answer to a clash, an edit the Task asks for, or a
+  walking skeleton's entry; no fix round drops it. They post a person's
+  acceptance of an edit to a file the project writes, and a person's answer
+  to a clash, only at the person's word and in the fixed form DEC-095 gives,
+  and run the review again once one is posted. DEC-091 and DEC-028 are
+  overturned in part, and DEC-063 and DEC-091 refined.
