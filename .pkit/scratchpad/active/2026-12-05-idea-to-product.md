@@ -162,6 +162,10 @@ The person's choice on 2026-12-06: **B derives a principle's support from what i
 - a support the person writes by hand, in words or as a number: it drifts from the evidence, and a number claims more precision than a judgement has;
 - a certainty grade of research quality (GRADE): it rates studies alone and does not tell research elsewhere from a test with the product's own people. It may later refine *researched*.
 
+### A principle used in a product
+
+The person's choice on 2026-12-06: **each use of a principle in a product is an artefact of its own,** "this principle, in this product". It holds the argument that the principle works in this setting, in context–mechanism–outcome form (what in this setting lets the mechanism work, and the outcome expected), and the design checks run in this product. Its support is derived as a principle's is, from its own checks, so a check that fails in one product contradicts the principle *there* and leaves another product's use borne out. It anchors on its principle and on the product's intended experience, so new research that weakens the principle flags every product using it. A product's features name the use, not the bare principle. Set aside: the argument as a note on the principle itself, which would give one support for every setting at once.
+
 ### Carrying a principle into another setting, across repositories
 
 - **Both products in one repository** (an ideas repository holding the foundation and both products' designs): the carry-over anchors on the principle, and the principle on its evidence; a change flags both.
@@ -251,7 +255,6 @@ The person's product tries B from a release candidate (E1). Each candidate is ch
 
 ## Open questions
 
-- **The carry-over.** An artefact of its own, or a principle anchored on a second setting's intended experience?
 - **Design checks:** is "plainly, without time boxes" enough, or do they need a declared expectation before they run, as lean-business's experiments do?
 - **A researcher of B's own:** does B ship one general researcher held to its save, or only the save and the guidance, every researcher authored by the project?
 
