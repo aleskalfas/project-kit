@@ -17,9 +17,6 @@ shortfalls:
   - at: 7
     issue: "#2287"
     record: project-management:DEC-063#1
-  - at: "2b"
-    issue: "#3831"
-    record: project-management:DEC-086#7
   - at: "3a"
     issue: "#2136"
     record: project-management:DEC-045#5
@@ -50,6 +47,7 @@ pkit:
         - .pkit/capabilities/project-management/skills/pm/work-loop.md
         - .pkit/capabilities/project-management/scripts/_lib/claim_renewal.py
         - .pkit/capabilities/project-management/scripts/_lib/claim_lapse.py
+        - .pkit/capabilities/project-management/scripts/_lib/claim_check.py
       record:
         - project-management:DEC-026
         - project-management:DEC-021
@@ -149,11 +147,7 @@ pkit:
 - **1a.** The listing holds no [ready Task](../../../glossary.md#term-ready-task--ready-task). The worker starts nothing, and the use case ends.
 - **2a.** A [Task](../../../glossary.md#term-task--task) in Backlog is owned by the [instance](../../../glossary.md#term-instance--instance) that filed the Task, such as a lead agent's instance no longer working on the Task. The worker takes the Task over: `pkit pm handoff-issue <N> --to-instance self --reason "<R>"`. The worker's instance becomes the [owner](../../../glossary.md#term-owner--owner), and the path goes on at step 3 ([DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)).
 
-- **2b.** A Task In Progress has an [ownership](../../../glossary.md#term-ownership--ownership) that no longer counts, since the ownership lapsed or the ownership's [seat](../../../glossary.md#term-seat--seat) was released ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). The Task is ready, and the worker takes the Task over and goes on from the Task's branch ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)).
-
-> [!WARNING]
-> **Not built yet:** a [project](../../../../core/glossary.md#term-project--project) may also mark each Task's owner on the Task, by a label or in the Task's description. There, the [system](../../../../core/glossary.md#term-system--system) passes by a Task marked so for a seat still held, even where the Task's ownership lapsed. [DEC-086 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-086-owner-summary.md#7-what-the-pool-offers-and-how-a-stale-summary-ends) decides that the system offers a Task In Progress unchanged for longer than the limit, and #3831 tracks it.
-
+- **2b.** A Task In Progress has an [ownership](../../../glossary.md#term-ownership--ownership) that no longer counts, since the ownership lapsed or the ownership's [seat](../../../glossary.md#term-seat--seat) was released ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). The Task is ready, and the worker takes the Task over and goes on from the Task's branch ([DEC-059 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and [DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)). A [project](../../../../core/glossary.md#term-project--project) may also mark each Task's owner on the Task, by a label or in the Task's description. There, the [system](../../../../core/glossary.md#term-system--system) also offers a Task marked for a held seat, once the Task has gone unchanged past the limit ([DEC-086 point 7](../../../../../../.pkit/capabilities/project-management/decisions/DEC-086-owner-summary.md#7-what-the-pool-offers-and-how-a-stale-summary-ends)).
 - **2c.** Where the [topology](../../../glossary.md#term-topology--topology) declares [pools](../../../glossary.md#term-pool--pool), the system reads the open [Milestones](../../../glossary.md#term-milestone--milestone) once. It keeps only the ready Tasks whose Milestone is an open Milestone of a pool the worker's seat serves. The worker's own Tasks are kept only where its pools hold them ([DEC-061 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)). The seat's [scope](../../../glossary.md#term-scope--scope) then narrows what its pools hold, as step 3 describes.
 - **2d.** The Milestones cannot be read, where the topology declares pools. The system starts nothing, never falls back to the whole Backlog, and the use case ends ([DEC-061 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#8-without-pools-the-shared-pool-stands-and-with-them-a-failure-takes-nothing)).
 - **2e.** The worker's seat names no pool, or no ready Task is in its pools. The system starts nothing, and says why in terms of the seat's pools, such as a pool with no open Milestone ([DEC-061 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#8-without-pools-the-shared-pool-stands-and-with-them-a-failure-takes-nothing)). The use case ends.
@@ -171,7 +165,7 @@ pkit:
 - **4a.** The Task is assigned to another person's account. `start-work` refuses, points to `handoff-issue`, and changes nothing (`start-work.py`).
 - **4b.** The map binds the state to the board, and the Task's card no longer places the Task, or the board cannot be read. `start-work` refuses, as `UC-061` variant 4c describes, and changes nothing ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **5a.** Another instance owns the Task already, or takes the Task at the same instant. The path goes on as `UC-085` describes.
-- **9a.** The check before a push finds that the ownership lapsed, or passed to another [clone](../../../glossary.md#term-clone--clone). The worker parks the work on a separate branch, and writes nothing to the Task's branch or pull request. The worker says on the Task where the parked work lies ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)).
+- **9a.** The check before a push finds that the ownership lapsed, or passed to another [clone](../../../glossary.md#term-clone--clone). Where another seat's ownership of a lower number counts beside the worker's, the system first ends the worker's ownership ([DEC-086 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-086-owner-summary.md#5-a-take-keeps-its-claim-only-where-it-wins)). The worker parks the work on a separate branch, and writes nothing to the Task's branch or pull request. The worker says on the Task where the parked work lies ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)).
 
 > [!WARNING]
 > **Not built yet:** no session parks its work. DEC-059 point 9 decides how a session parks the work, and #2136 tracks it.
