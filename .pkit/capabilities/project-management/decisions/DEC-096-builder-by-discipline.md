@@ -1,5 +1,5 @@
 ---
-id: DEC-095
+id: DEC-096
 title: A Task's discipline chooses its producer, and a Task with a discipline is built where the person is at hand
 status: accepted
 date: 2026-12-05
@@ -90,10 +90,10 @@ A session where the person is at hand keeps the variants in its own workspace, w
 ## Implications
 
 **Edits to accepted records, made once this record is accepted:**
-- **DEC-063, refined in place.** Point 2: a Task that carries a discipline is not built by the build command; it is built where the person is at hand, by the producer DEC-095 point 2 names. Point 1: the build command refuses a Task that carries a discipline, and the worker's loop goes on with its other work. Alternatives, "a builder named by each seat": settled by DEC-095.
-- **DEC-059, refined in place.** Point 7: the pool withholds a Task that carries a discipline from a worker; the sentence on a discipline the type axis does not carry points to DEC-095.
+- **DEC-063, refined in place.** Point 2: a Task that carries a discipline is not built by the build command; it is built where the person is at hand, by the producer DEC-096 point 2 names. Point 1: the build command refuses a Task that carries a discipline, and the worker's loop goes on with its other work. Alternatives, "a builder named by each seat": settled by DEC-096.
+- **DEC-059, refined in place.** Point 7: the pool withholds a Task that carries a discipline from a worker; the sentence on a discipline the type axis does not carry points to DEC-096.
 - **The one reckoning of ready work** withholds such Tasks from a worker's take, as [project-management:DEC-061-pools-of-workers] point 5, [project-management:DEC-082-pace-of-subagents] point 5 and [project-management:DEC-025-parallelization-primitive] reckon it; each is refined where it names what a worker takes.
-- **DEC-012, refined in place:** the classification gains the optional `discipline` axis, carried as a label of the methodology's own as the review axis is, its values read from DEC-095's point.
+- **DEC-012, refined in place:** the classification gains the optional `discipline` axis, carried as a label of the methodology's own as the review axis is, its values read from DEC-096's point.
 
 **Edits to architecture records, in the same change:**
 - **ADR-073:** the build command's refusals gain a Task that carries a discipline.
