@@ -27,6 +27,7 @@ pkit:
         - "project-management:DEC-059"
         - "project-management:DEC-090"
         - "project-management:DEC-093"
+        - "project-management:DEC-095"
       artefact:
         - .pkit/capabilities/project-management/README.md#adopter-setup
         - .pkit/capabilities/project-management/README.md#2-author-the-project-side-config
@@ -261,6 +262,8 @@ check-topology: project/topology.yaml, 3 seat(s)
   base: origin/main at dcb054b...
 [ok] no problem found.
 ```
+
+`create-seats` now also prints a filter for GitHub's list of issues, `is:issue is:open is:unlocked`. Each state issue is locked as it is created, so the filter hides them. The filter also hides any issue of work whose conversation someone locked, by hand, as a moderator or by a bot ([the reference, "State issues"](../.pkit/capabilities/project-management/README.md#state-issues--shared-state-that-changes-while-agents-work-per-project-managementdec-058-state-issues)). The recorded run came before that line, so its lines above do not show it.
 
 Commit the file, and merge the branch through a pull request. Then pull `main` in each worker's clone. `pkit pm seats` there lists the three seats free, as in "A first look" above.
 
