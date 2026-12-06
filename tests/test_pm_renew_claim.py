@@ -14,6 +14,7 @@ import importlib.util
 import subprocess
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
@@ -125,13 +126,118 @@ def test_a_lapsed_claim_is_not_renewed(rc, capsys) -> None:
     assert "Push nothing to #7's branch" in err
 
 
-def test_a_task_another_claim_holds_is_not_renewed(rc, capsys) -> None:
+# ---- the check before writing (DEC-059 point 9, DEC-086 points 1 and 5) ------------
+
+
+def _summaries(rc: ModuleType, gh: FakeGitHub, clone, *seats: str):
+    """``clone`` where owner summaries live on the seats' labels, the Task
+    carrying the label of each of ``seats``."""
+    ownership = rc.ownership
+    for seat in ("worker-1", "worker-2"):
+        gh.label_descriptions[ownership.seat_label_name(seat)] = ownership.seat_label_description(
+            seat
+        )
+    gh.issues[7].labels.extend(ownership.seat_label_name(seat) for seat in seats)
+    return replace(clone, summary=ownership.SUMMARY_SEAT_LABEL)
+
+
+def _seat_labels(gh: FakeGitHub) -> list[str]:
+    return [label for label in gh.issues[7].labels if label.startswith("seat:")]
+
+
+def test_a_check_that_loses_by_the_higher_number_abandons_its_claim(rc, capsys) -> None:
+    """DEC-086 point 5: a claim of a lower number, made after this clone's take
+    and past what a read of the Task gives, counts beside this clone's. The check
+    folds the whole log, posts an abandon naming this clone's seat, its number and
+    its key, mends the summary to name the winner, and pushes nothing."""
+    gh = FakeGitHub(view_comments=1)
+    _task(gh)
+    gh.post(7, _stamp(rc, "worker-2", 2, "k2"))
+    for _ in range(120):
+        gh.post(7, "a comment")
+    gh.post(7, _stamp(rc, "worker-1", 1, "k1"))
+    clone = _summaries(rc, gh, _clone(rc, gh), "worker-2")
+    assert rc.renew(7, clone, {}, gh=gh) == rc.EXIT_NOT_HELD
+    assert _events(gh) == ["claim", "claim", "abandon"]
+    abandon = gh.issues[7].comments[-1]["body"]
+    assert "event=abandon instance=2 seat=worker-2 seat_number=2 clone=k2 " in abandon
+    assert _seat_labels(gh) == ["seat:worker-1"]
+    err = capsys.readouterr().err
+    assert "the claim of seat worker-1, instance 1, a lower number, counts on #7" in err
+    assert "Push nothing to #7's branch" in err
+
+
+def test_a_dry_run_of_a_check_that_loses_posts_nothing(rc, capsys) -> None:
     gh = FakeGitHub()
     _task(gh)
     gh.post(7, _stamp(rc, "worker-1", 1, "k1"))
     gh.post(7, _stamp(rc, "worker-2", 2, "k2"))
-    assert rc.renew(7, _clone(rc, gh), {}, gh=gh) == rc.EXIT_NOT_HELD
+    assert rc.renew(7, _clone(rc, gh), {}, gh=gh, dry_run=True) == rc.EXIT_NOT_HELD
+    assert gh.writes() == []
+    assert "would post an abandon of the claim of seat worker-2" in capsys.readouterr().out
+
+
+def test_an_abandon_that_cannot_be_posted_fails(rc, capsys) -> None:
+    gh = FakeGitHub()
+    _task(gh)
+    gh.post(7, _stamp(rc, "worker-1", 1, "k1"))
+    gh.post(7, _stamp(rc, "worker-2", 2, "k2"))
+    gh.failing.add("comment")
+    assert rc.renew(7, _clone(rc, gh), {}, gh=gh) == rc.EXIT_GITHUB
     assert _events(gh) == ["claim", "claim"]
+    assert "push nothing meanwhile" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("number", "seat"),
+    [
+        pytest.param(1, "worker-9", id="a-lower-number"),
+        pytest.param(3, "worker-9", id="a-higher-number"),
+    ],
+)
+def test_a_check_writes_nothing_beside_a_claim_it_cannot_judge(rc, capsys, number, seat) -> None:
+    """ADR-108 point 2: a claim whose seat is not among the seats read cannot be
+    judged, and the check writes nothing beside it, whichever claim wins."""
+    gh = FakeGitHub()
+    _task(gh)
+    gh.post(7, _stamp(rc, "worker-2", 2, "k2"))
+    gh.post(7, _stamp(rc, seat, number, "k9"))
+    assert rc.renew(7, _clone(rc, gh), {}, gh=gh) == rc.EXIT_GITHUB
+    assert gh.writes() == []
+    err = capsys.readouterr().err
+    assert f"the claim of seat {seat}, instance {number} cannot be judged" in err
+    assert "writes nothing beside it" in err
+
+
+def test_a_check_never_decides_from_the_summary(rc) -> None:
+    """DEC-086 point 1: a summary that names another seat lets no other clone's
+    claim beat this clone's, and one that names this clone's seat lets no void
+    claim of this clone's hold."""
+    gh = FakeGitHub()
+    _task(gh)
+    gh.post(7, _stamp(rc, "worker-2", 2, "k2"))
+    clone = _summaries(rc, gh, _clone(rc, gh), "worker-1")
+    assert rc.renew(7, clone, {}, gh=gh) == 0
+    assert _events(gh) == ["claim", "renew"]
+
+    gh = FakeGitHub()
+    _task(gh)
+    gh.post(7, _stamp(rc, "worker-2", 2, "k2"), created=TWO_DAYS_BEFORE)
+    clone = _summaries(rc, gh, _clone(rc, gh), "worker-2")
+    assert rc.renew(7, clone, {}, gh=gh) == rc.EXIT_NOT_HELD
+    assert _events(gh) == ["claim"]
+
+
+@pytest.mark.parametrize("state", ["state:review", "state:backlog"])
+def test_a_check_out_of_progress_finds_a_claim_its_seat_no_longer_holds(rc, capsys, state) -> None:
+    """DEC-059 point 9: a claim passed to another clone holds no Task, whatever
+    its state, though only a claim on a Task In Progress lapses."""
+    gh = FakeGitHub()
+    _task(gh, state)
+    gh.post(7, _stamp(rc, "worker-2", 2, "k-old"))
+    assert rc.renew(7, _clone(rc, gh), {}, gh=gh) == rc.EXIT_NOT_HELD
+    assert gh.writes() == []
+    assert "its clone no longer holds its seat" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("state", ["state:review", "state:backlog"])

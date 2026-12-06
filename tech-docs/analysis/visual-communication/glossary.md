@@ -41,6 +41,7 @@ builds-on:
           - Take in a library that another project shares, by its link, and take in its newer library versions when I choose.
           - Add a library component to a library my project owns, and mark it stable once I judge that pieces can rely on it.
           - Have a piece designed and judged by the principles of visual communication, so it says the right thing and looks right without my project writing those principles again.
+          - Hand out several pieces as one series, so their files sort in the order they are read when I put them in one folder.
       - id: ACT-adopter
         name: Adopter
         needs:
@@ -313,6 +314,25 @@ TERM-pinned:
           - .pkit/capabilities/visual-communication/scripts/_lib/libraries.py
         record:
           - visual-communication:DEC-003#8
+TERM-pinned-position:
+  name: pinned position
+  status: active
+  definition: "number a final piece keeps in its series, which the numbers of the other pieces go around and none takes"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - visual-communication:DEC-085#4
+TERM-position:
+  name: position
+  status: active
+  definition: "place where a piece stands in the list of its series, counted from 1 and derived by the system, never written by a person"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - visual-communication:DEC-085#2
+          - visual-communication:DEC-085#3
 TERM-published:
   name: published
   status: active
@@ -333,6 +353,15 @@ TERM-renderer:
           - .pkit/capabilities/visual-communication/scripts/_lib/plugins/seam.py
         record:
           - visual-communication:DEC-001#2
+TERM-series:
+  name: series
+  status: active
+  definition: "file that lists pieces in the order they are read, such as two decks that together tell one longer story"
+  pkit:
+    friction:
+      anchors:
+        record:
+          - visual-communication:DEC-085#1
 TERM-site:
   name: site
   status: active
@@ -422,6 +451,7 @@ The words of the domain and what each means. A term's id is stable, and its name
     - Take in a library that another project shares, by its link, and take in its newer library versions when I choose.
     - Add a library component to a library my project owns, and mark it stable once I judge that pieces can rely on it.
     - Have a piece designed and judged by the principles of visual communication, so it says the right thing and looks right without my project writing those principles again.
+    - Hand out several pieces as one series, so their files sort in the order they are read when I put them in one folder.
   - **Actor:** [Adopter](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-adopter.md)
     - Have another capability's diagrams drawn in my libraries' look, the rest drawn that capability's own way, and see how much my libraries cover.
   - **Actor:** [AI agent](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-ai-agent.md)
@@ -619,6 +649,26 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 - **Final:** said of a piece that was handed out. Its lock never moves, while a pinned lock moves when a person moves it.
 - **Version pin:** the core's directive that names the release a project's commands run at. A pinned lock names library versions, and is no version pin.
+- **Pinned position:** the number a final piece keeps in its series, which no person moves. It holds no lock.
+
+## TERM-pinned-position — pinned position
+
+**Example:** The `capabilities` deck stands at 2 in the `pkit` series when it is marked final, so 2 becomes its pinned position. Once the `pkit` deck before it moves after it, the `capabilities` deck keeps 2, the `pkit` deck takes 3, and 1 stays free.
+
+**Distinctions:**
+
+- **Pinned:** said of a draft's lock, which then moves only when a person moves it. A pinned position belongs to a final piece and never moves, and it holds no lock.
+- **Position:** where a piece not final stands, which moves as the order of its series changes.
+
+## TERM-position — position
+
+**Example:** In the `pkit` series, the `capabilities` deck's position is 2, so the names of its numbered exports open with `02-`, such as `02-capabilities.v1.en.default.pdf`.
+
+**Distinctions:**
+
+- **Export's number:** the number of an export run, which counts a piece's own exports. A position counts the pieces along a series, and a change of order changes it without a new export.
+- **A place on a page:** where an element or a box lies, such as an element of a view of a system. That place is no position, which only a piece in a series has.
+- **The piece's name:** it never carries the position. The position comes before the name only in the names of the piece's files.
 
 ## TERM-published — published
 
@@ -635,6 +685,15 @@ The words of the domain and what each means. A term's id is stable, and its name
 **Distinctions:**
 
 - **Adapter:** the core's word for what fits the system to a harness. A renderer fits a piece to a medium.
+
+## TERM-series — series
+
+**Example:** The `pkit` series lists the `pkit` deck, then the `capabilities` deck, since a reader meets the project before its capabilities.
+
+**Distinctions:**
+
+- **A piece of several pages:** a deck holds its slides in order. A series orders whole pieces, each with its own content, look and exports.
+- **The folder of pieces:** it holds every piece of the project, in no order. A series lists some of them, and a piece lies in one series at most.
 
 ## TERM-site — site
 

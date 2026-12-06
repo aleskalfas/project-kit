@@ -17,16 +17,25 @@ module does the rest.
 - **What a slice reports.** A digest of the cut's inputs: the ids of the tests
   collected, in the order the cut follows, with the table and N. Beside it, the
   number of tests collected, the number the share held, how many entries the
-  table holds, and how many tests collected it lacks.
+  table holds, how many tests collected it lacks, and how many the selection
+  left out.
+- **The selection first** (ADR-114). Where a pull request's run selected, the
+  tests its selection leaves out are left out before the cut, so the cut covers
+  the tests kept, and a share may hold none of them. A selection that is off is
+  applied to nothing: it only names a failing test it would have left out.
 
 The options:
 
 - `--shard i/N` runs the i-th share. Where the share is empty, pytest exits 5,
-  and the aggregator fails the slice.
+  and the aggregator fails the slice, unless the selection left out every test
+  of its share.
 - `--test-report DIR` writes what the run did into DIR. The process that runs
-  the session writes `ran.json`, each test's time and the tests that failed. With
-  `--shard`, each process that collects writes `cut.json`, the cut's report.
+  the session writes `ran.json`, each test's time, the tests that failed, and those
+  of them a selection that is off would have left out. With `--shard`, each
+  process that collects writes `cut.json`, the cut's report.
 - `--shard-table PATH` reads another table than the committed one.
+- `--test-selection FILE` reads the selection the deciding job kept
+  (`scripts/suite_selection/document.py`).
 
 **The table** is written by a command, from the times each slice of a full run in
 CI keeps as an artifact of the run (`.github/workflows/checks.yml`). By default
@@ -57,6 +66,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from scripts.suite_selection import document
+from scripts.suite_selection.document import Selection
 
 from tests.runner_speeds import runners_apart
 
@@ -202,44 +213,61 @@ def addoption(parser: pytest.Parser) -> None:
         metavar="DIR",
         help="write each test's time and the tests that failed, and the cut, into DIR",
     )
+    group.addoption(
+        "--test-selection",
+        metavar="FILE",
+        help="leave out the tests the selection FILE leaves out, where it selected (ADR-114)",
+    )
 
 
 def configure(config: pytest.Config) -> None:
     """Register the slices' hooks where an option asks for them."""
     shard = cast("str | None", config.getoption("shard"))
     report = cast("str | None", config.getoption("test_report"))
-    if shard is None and report is None:
+    chosen = cast("str | None", config.getoption("test_selection"))
+    if shard is None and report is None and chosen is None:
         return
     try:
         parsed = Shard.parse(shard) if shard is not None else None
     except ValueError as exc:
         raise pytest.UsageError(f"--shard: {exc}") from exc
+    try:
+        selection = document.read(Path(chosen)) if chosen is not None else None
+    except document.Unreadable as exc:
+        raise pytest.UsageError(f"--test-selection: {exc}") from exc
     table = Path(cast("str", config.getoption("shard_table")))
-    plugin = Slices(config, parsed, table, Path(report).resolve() if report else None)
+    plugin = Slices(config, parsed, table, Path(report).resolve() if report else None, selection)
     config.pluginmanager.register(plugin, "pkit-slices")
 
 
 class Slices:
-    """Cuts the collected tests where `--shard` asks, and reports what ran where
-    `--test-report` asks."""
+    """Leaves out what a selection leaves out, cuts the collected tests where `--shard`
+    asks, and reports what ran where `--test-report` asks."""
 
     def __init__(
-        self, config: pytest.Config, shard: Shard | None, table: Path, report: Path | None
+        self,
+        config: pytest.Config,
+        shard: Shard | None,
+        table: Path,
+        report: Path | None,
+        selection: Selection | None = None,
     ) -> None:
         self.config = config
         self.shard = shard
         self.table = table
         self.report = report
+        self.selection = selection
         #: An xdist worker collects and runs; the session's own process reports what ran.
         self.worker = hasattr(config, "workerinput")
         self.times: dict[str, float] = {}
         self.failed: list[str] = []
 
-    # After every other plugin's, so the cut follows the mark's filter.
+    # After every other plugin's, so the selection and the cut follow the mark's filter.
     @pytest.hookimpl(trylast=True)
     def pytest_collection_modifyitems(
         self, config: pytest.Config, items: list[pytest.Item]
     ) -> None:
+        left_out = self._select(config, items)
         if self.shard is None:
             return
         table = read_table(self.table)
@@ -261,8 +289,21 @@ class Slices:
                     "held": len(kept),
                     "listed": len(table),
                     "unlisted": sum(test not in table for test in ids),
+                    "left_out": left_out,
                 },
             )
+
+    def _select(self, config: pytest.Config, items: list[pytest.Item]) -> int:
+        """Leave out of `items` the tests a selection that selected leaves out, and
+        return how many it left out."""
+        if self.selection is None or not self.selection.selected:
+            return 0
+        leave = set(self.selection.left_out)
+        dropped = [item for item in items if item.nodeid in leave]
+        if dropped:
+            config.hook.pytest_deselected(items=dropped)
+            items[:] = [item for item in items if item.nodeid not in leave]
+        return len(dropped)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         if self.report is None or self.worker:
@@ -271,11 +312,31 @@ class Slices:
         if report.failed and report.nodeid not in self.failed:
             self.failed.append(report.nodeid)
 
-    def pytest_sessionfinish(self) -> None:
+    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         if self.report is None or self.worker:
             return
         times = {test: round(seconds, 3) for test, seconds in self.times.items()}
-        _write(self.report / RAN_REPORT, {"tests": times, "failed": self.failed})
+        missed: list[str] = []
+        if self.selection is not None and self.selection.would_be:
+            would_be = set(self.selection.left_out)
+            missed = [test for test in self.failed if test in would_be]
+        _write(
+            self.report / RAN_REPORT,
+            {"tests": times, "failed": self.failed, "would_be_missed": missed},
+        )
+        if exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED and self._emptied_by_selection():
+            session.exitstatus = pytest.ExitCode.OK
+
+    def _emptied_by_selection(self) -> bool:
+        """Whether this slice's share is empty only because the selection left out each
+        of its tests, as the cut's report says."""
+        if self.shard is None or self.report is None:
+            return False
+        try:
+            said = json.loads((self.report / CUT_REPORT).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return said.get("held") == 0 and int(said.get("left_out") or 0) > 0
 
     def pytest_terminal_summary(self, terminalreporter: Any) -> None:
         if self.shard is None or self.report is None:
@@ -284,9 +345,11 @@ class Slices:
             said = json.loads((self.report / CUT_REPORT).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
+        left_out = said.get("left_out") or 0
         terminalreporter.write_line(
             f"slice {said['shard']}: {said['held']} of the {said['collected']} tests "
             f"collected, digest {said['digest']}; the table lacks {said['unlisted']} of them"
+            + (f"; the selection left out {left_out} more" if left_out else "")
         )
 
 
