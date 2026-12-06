@@ -96,7 +96,7 @@ pkit:
 
 
 - **4a.** The project runs its full suite neither on each change before it lands, nor as 4b says. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
-- **4b.** The project runs its full suite on the default branch after each landing. Before each landing it runs the tests the change reaches, or the full suite instead on doubt or while the latest run after a landing has failed. The agent does not run the full suite ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
+- **4b.** The project runs its full suite on the default branch after each landing. Before each landing it runs only the tests the change reaches, unless in doubt or while the latest run after a landing has failed. The agent does not run the full suite ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
 
 **Postconditions:** The tests of what the change changes, and the project's fast checks, ran on the change while it was built. Where the project installed a capability for a language it writes, the code checks passed on the change. One of these holds of the full suite:
 

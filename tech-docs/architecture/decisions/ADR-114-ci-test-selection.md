@@ -158,7 +158,7 @@ Software-engineering's rule spares a builder the full suite only where a gate ru
 - **Use case UC-113,** which restates the rule, is revalidated as `updated`.
   - **Its third assumption's** second sentence becomes "It also says where it runs its full suite: on each change before it lands, after each landing as 4b says, or nowhere."
   - **Variant 4a's** first sentence becomes "The project runs its full suite neither on each change before it lands, nor as 4b says."
-  - **A variant 4b** follows 4a: "**4b.** The project runs its full suite on the default branch after each landing. Before each landing it runs the tests the change reaches. It runs the full suite instead on doubt, or while the latest run after a landing has failed. The agent does not run the full suite (RS-SWE-001). The path goes on at step 5."
+  - **A variant 4b** follows 4a: "**4b.** The project runs its full suite on the default branch after each landing. Before each landing it runs only the tests the change reaches, unless in doubt or while the latest run after a landing has failed. The agent does not run the full suite (RS-SWE-001). The path goes on at step 5."
   - **Its postconditions** gain, after their first case, "The project runs its full suite after the change lands, as 4b says."
 
 - **Project rule 2** (`.pkit/rules/project.md`) changes in two places.
