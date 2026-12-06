@@ -167,7 +167,8 @@ jobs:
       # traced run on `main` kept, the change from the map's commit to the merge
       # this run tests, the switch and `main`'s newest run, and writes the
       # selection for every part, `selection=selected` or `selection=whole`, and
-      # `main=green` or `main=red`. A base with no selector runs the whole suite. A
+      # `main=green` or `main=red`. A base with no selector names no selection, so
+      # the parts run the whole suite and download nothing. A
       # failure here fails nothing: with no answer the parts run every test, and
       # `main`'s state is unknown, which denies the short check. It holds the token,
       # as the decider does, and runs the base's code, never the pull request's.
@@ -183,7 +184,7 @@ jobs:
           git worktree add --detach --quiet "$selector" "refs/remotes/origin/$PKIT_SELECTOR_BASE"
           if [ ! -d "$selector/scripts/suite_selection" ]; then
             printf '### The test selection: the whole suite\n\nThe base holds no selector (ADR-114).\n' >> "$GITHUB_STEP_SUMMARY"
-            printf 'main=unknown\nselection=whole\n' >> "$GITHUB_OUTPUT"
+            printf 'main=unknown\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           checkout="$PWD"

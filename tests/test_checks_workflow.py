@@ -1479,7 +1479,7 @@ def test_a_base_with_no_selector_runs_the_whole_suite_and_says_so(workflow, tmp_
     assert done.returncode == 0, done.stderr
     assert selector.ran() == []
     assert "no selector" in selector.summary.read_text()
-    assert selector.output.read_text() == "main=unknown\nselection=whole\n"
+    assert selector.output.read_text() == "main=unknown\n"
 
 
 def test_the_selection_is_kept_for_every_part_and_for_the_finder_of_misses(workflow) -> None:
