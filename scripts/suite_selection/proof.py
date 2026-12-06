@@ -132,7 +132,7 @@ def prove(
     workers: str,
 ) -> Planted:
     base = _git(ROOT, "rev-parse", f"{fault.change}^1").strip()
-    found = github.newest_map(api, repository, lambda c: _ancestor(c, base))
+    found = github.newest_map(api, repository, lambda c: change.holds(ROOT, c, base))
     folder = scratch / f"map-{found.id}"
     if not (folder / reach_map.MAP_FILE).is_file():
         download(found.id, github.MAP_ARTIFACT, folder)
@@ -250,16 +250,6 @@ def _worktree(commit: str, scratch: Path) -> Iterator[Path]:
         yield tree
     finally:
         _git(ROOT, "worktree", "remove", "--force", str(tree))
-
-
-def _ancestor(older: str, newer: str) -> bool:
-    done = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", older, newer],
-        cwd=ROOT,
-        capture_output=True,
-        check=False,
-    )
-    return done.returncode == 0
 
 
 def _git(root: Path, *args: str) -> str:

@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,7 +72,7 @@ def decide(
                 main,
             )
         off = _off(api, repository, checkout, root)
-        found = github.newest_map(api, repository, lambda c: _ancestor(checkout, c, "HEAD"))
+        found = github.newest_map(api, repository, lambda c: change.holds(checkout, c, "HEAD"))
         download(found.id, github.MAP_ARTIFACT, scratch / "map")
         reach = reach_map.read(scratch / "map" / reach_map.MAP_FILE)
         if reach.commit != found.commit:
@@ -95,18 +94,7 @@ def _off(api: github.Api, repository: str, checkout: Path, root: Path) -> str | 
     if not state.on:
         return state.why
     switched = switch.set_at(root)
-    return github.miss_standing(api, repository, lambda c: _ancestor(checkout, switched, c))
-
-
-def _ancestor(repository: Path, older: str, newer: str) -> bool:
-    """Whether `older` is `newer` or one of its ancestors, in `repository`."""
-    done = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", older, newer],
-        cwd=repository,
-        capture_output=True,
-        check=False,
-    )
-    return done.returncode == 0
+    return github.miss_standing(api, repository, lambda c: change.holds(checkout, switched, c))
 
 
 # --- the report -----------------------------------------------------------------------

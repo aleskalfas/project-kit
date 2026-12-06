@@ -59,6 +59,17 @@ def between(repository: Path, since: str, until: str) -> list[Changed]:
     return parse_raw(done.stdout.decode("utf-8", "surrogateescape"))
 
 
+def holds(repository: Path, older: str, newer: str) -> bool:
+    """Whether `newer` holds `older`, being it or one of its descendants, in `repository`."""
+    done = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", older, newer],
+        cwd=repository,
+        capture_output=True,
+        check=False,
+    )
+    return done.returncode == 0
+
+
 def parse_raw(output: str) -> list[Changed]:
     """The files `git diff --raw --no-renames -z` lists."""
     fields = output.split("\0")
