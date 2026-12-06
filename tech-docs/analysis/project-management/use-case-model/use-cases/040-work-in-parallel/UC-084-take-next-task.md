@@ -48,6 +48,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/claim_renewal.py
         - .pkit/capabilities/project-management/scripts/_lib/claim_lapse.py
         - .pkit/capabilities/project-management/scripts/_lib/claim_check.py
+        - .pkit/capabilities/project-management/scripts/_lib/issue_list.py
       record:
         - project-management:DEC-026
         - project-management:DEC-021
@@ -71,6 +72,8 @@ pkit:
         - project-management:DEC-061#9
         - project-management:DEC-062#5
         - project-management:DEC-051#6
+        - project-management:DEC-086#2
+        - project-management:DEC-086#4
         - project-management:DEC-086#5
         - project-management:DEC-086#7
         - COR-013
