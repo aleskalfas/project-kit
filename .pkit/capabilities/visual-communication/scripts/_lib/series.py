@@ -15,8 +15,9 @@
   piece two series name; an order that leaves a piece no free number before a later pin.
   Ask for attention: a series with no piece, and a pin whose piece the location lacks, a
   number a removed final piece left reserved. A file that cannot be read, or is not bound
-  to `series`, gets none here: the check's binding rule reports it. One of another shape
-  gets none either: the core's data validation reports it.
+  to `series`, is the check's binding rule's to report, and gets none here but the one on
+  its name, which a file's name takes whatever the file holds. One of another shape gets
+  none but that one either: the core's data validation reports it.
 
 Reads the location's files alone.
 """

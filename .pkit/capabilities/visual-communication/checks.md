@@ -54,6 +54,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/letters.py
         - .pkit/capabilities/visual-communication/scripts/_lib/paragraph_ends.py
       record:
+        - visual-communication:DEC-002#4
         - visual-communication:DEC-002#6
         - visual-communication:DEC-002#7
         - visual-communication:DEC-003#4
@@ -243,6 +244,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#picture-roles
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#a-series
+        - .pkit/capabilities/visual-communication/files.md#shapes
         - .pkit/capabilities/visual-communication/outputs.md#accepting-a-loss
         - .pkit/capabilities/visual-communication/outputs.md#produced-pictures
         - .pkit/capabilities/visual-communication/outputs.md#the-current-copy
@@ -353,7 +355,7 @@ In the tables, `<piece>/` is the piece's folder, `<location>/pieces/<piece>/`, a
 | `file-unreadable` | The configuration, or a file of the capability's format, cannot be read ([how files are read](files.md#how-the-files-are-read)). | fails | the file | Mend the file. |
 | `binding` | The file names no schema, or another schema than its name and place call for. A file at another format number is the core's data validation's to report. | fails | the file | Write the binding the message names ([the binding](files.md#the-binding)). |
 | `schema-refused` | A file of a library version breaks its schema at the key path the message names. Only a release, which reads the version in full, reports it ([What each run judges](#what-each-run-judges)). In the location, `pkit validate`'s data validation reports the same fault. | fails | the file | Mend the file. |
-| `piece-name` | A piece's folder is named otherwise than a piece's name: a piece's name begins with a letter, and is lower-case words of letters and digits joined by single hyphens, none a word YAML reads as another value than text (DEC-085 point 3). A folder such as `01-pkit` fails, so a position in front of a piece's name never reads as part of it. The message names the part of the rule the name breaks. It stands whatever a file under the folder shows, a `binding` finding included, and the piece is checked no further. | fails | `<location>/pieces/<folder>` | Rename the folder to a name of that shape. To number pieces in reading order, list them in a series ([files](files.md#a-series)). |
+| `piece-name` | A piece's folder is named otherwise than a piece's name, which takes the name shape ([Shapes](files.md#shapes)): it begins with a letter, is lower-case words of letters and digits joined by single hyphens, and is not itself a word YAML reads as another value than text, such as `no` (DEC-002 point 4, DEC-085 point 3). A folder such as `01-pkit` fails, so a position in front of a piece's name never reads as part of it. The message names the part of the rule the name breaks. It stands whatever a file under the folder shows, a `binding` finding included, and the piece is checked no further. | fails | `<location>/pieces/<folder>` | Rename the folder to a name of that shape. To number pieces in reading order, list them in a series ([files](files.md#a-series)). |
 | `piece-missing` | `pkit visual check <piece>` names a piece the location does not hold. | fails | `<location>/pieces` | Name a piece of the location. |
 | `piece-unreadable` | `piece.yaml` or a content file cannot be read as a piece: a field of the wrong shape, a language with no content file, or a mode the brand lacks. So is a `media` that names no medium, a word the capability does not name as a medium, a word its list names twice, or in its mapping a medium that names no size, a size named twice under one medium, or a size the piece is not drawn at (DEC-055 point 7). A medium a mapping names twice is a key written twice, `file-unreadable`. Not reported where a `binding` finding names one of the piece's files. | fails | `<piece>/piece.yaml` | The message names the file and the field. |
 | `reference-unresolved` | A reference in `piece.yaml` or a content file names no library or no component: a place that holds no library, a place of another kind word than a brand's or a notation's, a component named with a kind word, or a place whose owners do not end at its first kind word (visual-communication DEC-084 point 4). The piece is checked no further. | fails | `<piece>/piece.yaml` or `<piece>/content.<language>.yaml`, at the field | Name a place that holds a library, which the message lists, or the library by its name; name the component after the place ([A part by its place](components.md#a-part-by-its-place)). |
@@ -695,11 +697,11 @@ Written code, its declaration and its record are described in [What is made from
 
 ### Series
 
-A series and the positions it gives are described in [The files of the visual work](files.md#a-series). These follow DEC-085 point 5. Each points at the series' file, `<location>/series/<name>.yaml`, at `pieces#<n>`, the entry at the place `<n>` in its list, where it names one. Who is asked for attention is the project, which keeps the series. A check of one piece judges no series. A series file that cannot be read, or is not bound, takes `file-unreadable` or `binding` ([Files and binding](#files-and-binding)) and none of these, and one of another shape is the core's data validation's to report.
+A series and the positions it gives are described in [The files of the visual work](files.md#a-series). These follow DEC-085 point 5. Each points at the series' file, `<location>/series/<name>.yaml`, at `pieces#<n>`, the entry at the place `<n>` in its list, where it names one. Who is asked for attention is the project, which keeps the series. A check of one piece judges no series. A series file that cannot be read, is not bound or is of another shape takes none of these but `series-name`, which a file's name takes whatever the file holds. One that cannot be read or is not bound takes `file-unreadable` or `binding` ([Files and binding](#files-and-binding)), and one of another shape is the core's data validation's to report.
 
 | Label | What it means | Level | Where it points |
 |---|---|---|---|
-| `series-name` | The series file's name is not a piece's name's shape, such as `01-x.yaml`, or `no.yaml`, a word YAML reads as another value. The message names the part of the rule the name breaks. Rename the file. | fails | the series |
+| `series-name` | The series file's name is not a piece's name's shape ([Shapes](files.md#shapes), DEC-002 point 4), such as `01-x.yaml`, or `no.yaml`, a word YAML reads as another value. The message names the part of the rule the name breaks. Rename the file. | fails | the series |
 | `series-piece-missing` | The series names a piece the location does not hold, in an entry with no pin. Take the piece out of `pieces`, or, where it was renamed, write its new name there. | fails | the series, `#pieces#<n>` |
 | `series-piece-twice` | The series names one piece twice, and a piece stands at one position. Take one entry out. | fails | the series, `#pieces#<n>`, the second entry |
 | `series-piece-in-two` | Two series name one piece, and a piece lies in one series at most. Each series past the first, in name order, that names it takes the finding, which names the first. Take the piece out of every series but one. | fails | the series, `#pieces#<n>` |
