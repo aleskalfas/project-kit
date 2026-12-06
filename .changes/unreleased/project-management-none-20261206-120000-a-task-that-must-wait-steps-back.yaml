@@ -13,11 +13,13 @@ body: >
   entry that departs from a line marked blocking lands first, in a Task of
   its own. DEC-099 decides that the person may instead keep the Task
   waiting on that change, out of the line, and that it takes in its base
-  and goes on by itself once the change lands; that a session wider than
-  the builder looks at a step-back question and recommends a route before
-  the person is told; and that a reader lists every Task with an open
-  question, by priority then age, with a label that mirrors it. Together
-  they refine DEC-006, DEC-026, DEC-028, DEC-035, DEC-059, DEC-063,
-  DEC-064, DEC-081, DEC-082, DEC-086, DEC-091 and DEC-094 in place, and
-  DEC-097 overturns DEC-060 in part. Nothing is built until their Tasks,
-  each of which declares its own changeset, so no surface moves here.
+  and goes on with no person asked once the change lands; that a session
+  reads beyond the Task and recommends an answer before the person is told
+  of a decision question, a step-back question among them; and that a
+  reader lists every Task with an open question, by priority then age,
+  with a label of the capability's own that mirrors it. Together they
+  refine DEC-006, DEC-026, DEC-028, DEC-035, DEC-042, DEC-059, DEC-063,
+  DEC-064, DEC-081, DEC-082, DEC-086, DEC-091, DEC-092 and DEC-094 in
+  place, and DEC-097 overturns DEC-060 in part. Nothing is built until
+  their Tasks, each of which declares its own changeset, so no surface
+  moves here.
