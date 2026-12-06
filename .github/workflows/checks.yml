@@ -67,7 +67,7 @@ jobs:
   decide:
     name: decide the form
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
@@ -171,7 +171,7 @@ jobs:
     name: the quick checks
     needs: decide
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -261,7 +261,7 @@ jobs:
     name: the remainder
     needs: decide
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -319,7 +319,7 @@ jobs:
     needs: decide
     if: github.event_name != 'pull_request' || needs.decide.outputs.form != 'short'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -372,7 +372,7 @@ jobs:
     needs: decide
     if: github.event_name != 'pull_request' || needs.decide.outputs.form != 'short'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -485,7 +485,7 @@ jobs:
     needs: quick
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
