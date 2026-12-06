@@ -42,7 +42,7 @@ Work that agents file and build goes wrong in these ways, and more so when sever
 In a run recorded on 4 December 2026, a planner and two workers built four Tasks. Each ran as a Claude Code session in a clone of its own ([Run a planner and two workers](010-run-a-planner-and-two-workers.md#what-a-run-measures)):
 
 - The person gave the planner one intent, and the planner showed a plan of four Tasks. The planner filed them only once the person approved the plan.
-- Two workers took the two Tasks that could start at once. Neither built the other's Task.
+- Two workers took the two Tasks that could start at once. Neither built a Task the other held.
 - One worker's session was killed while it built. One command freed its seat, and the other worker took its Task.
 - Each of the four pull requests merged on its first review, once the person authorised the merge.
 
