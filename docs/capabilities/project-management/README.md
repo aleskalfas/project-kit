@@ -38,10 +38,10 @@ Work that agents file and build goes wrong in these ways, and more so when sever
 
 ### One run, from an intent to four merges
 
-In a run recorded on 4 December 2026, a planner and two workers built four Tasks of a small Python library. Each ran as a Claude Code session in a clone of its own ([Run a planner and two workers](010-run-a-planner-and-two-workers.md#what-a-run-measures)):
+In a run recorded on 4 December 2026, a planner and two workers built four Tasks. Each ran as a Claude Code session in a clone of its own ([Run a planner and two workers](010-run-a-planner-and-two-workers.md#what-a-run-measures)):
 
 - The person gave the planner one intent, and the planner showed a plan of four Tasks. The planner filed them only once the person approved the plan.
-- Two workers took the two Tasks that could start at once, 20 seconds apart. Neither built the other's Task.
+- Two workers took the two Tasks that could start at once. Neither built the other's Task.
 - One worker's session was killed while it built. One command freed its seat, and the other worker took its Task.
 - Each of the four pull requests merged on its first review, once the person authorised the merge.
 
@@ -55,7 +55,7 @@ Without project-management, you keep the issues by hand, and the agents follow w
 | Trust an issue's state | ❌ Any label or close is taken as it stands | ✅ Each move of an issue is checked against its lifecycle |
 | Merge only what its reviewers approved | ❌ Whatever the merge button allows | ✅ The merge waits for each reviewer the change requires, and for you |
 | Keep two agents off one Task | ❌ Nothing tells the second agent | ✅ A claim on the Task keeps every other agent off it |
-| Free a Task a dead session held | ❌ You find it and hand it over yourself | ✅ With seats, its claim lapses after a day by default, or you free its seat at once |
+| Free a Task a dead session held | ❌ You find it and hand it over yourself | ✅ With seats, its claim lapses once its work stops, or you free its seat at once |
 | Setup | ✅ None | ❌ A configuration, its labels on GitHub, and seats for parallel work |
 | Cost of each change | ✅ Nothing more | ❌ Each body follows its template, and each review takes agents' time |
 | Trackers other than GitHub | ✅ Any tracker | ❌ GitHub only |
