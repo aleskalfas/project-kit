@@ -154,6 +154,26 @@ def test_the_block_takes_the_mirrors_place_and_leaves_one_where_two_were() -> No
     assert ownership.summary_body("## What\n\nx\n", None) == "## What\n\nx\n"
 
 
+def test_the_descriptions_clear_leaves_no_region_and_no_block() -> None:
+    """Where owner summaries live on the seats' labels, the region holds
+    nothing (ADR-108 point 4): the clear takes each region, a mirror's among
+    them, and each stray stamp, and leaves a description without one as it is
+    (DEC-095 point 2)."""
+    plain = "## What\n\nx\n"
+    assert ownership.summary_body_cleared(plain) == plain
+    assert ownership.summary_body_cleared(ownership.summary_body(plain, "worker-1")) == plain
+    inside = "## What\n\n" + ownership.summary_block("worker-1") + "\n\n## Then\n\ny\n"
+    assert ownership.summary_body_cleared(inside) == "## What\n\n## Then\n\ny\n"
+    mirror = ownership.render_mirror_body(
+        plain,
+        "<!-- pkit:instance-owner-mirror:begin -->\nold\n<!-- pkit:instance-owner-mirror:end -->",
+    )
+    assert ownership.summary_body_cleared(mirror) == plain
+    stray = plain + "<!-- pkit:owner-summary v=1 seat=worker-2 -->\n"
+    assert ownership.summary_body_cleared(stray) == plain
+    assert ownership.summary_body_cleared(ownership.summary_body("", "worker-1")) == ""
+
+
 def test_no_script_builds_a_summary_inline() -> None:
     """ADR-041's guard reaches each of the summary's constructors (ADR-108 point
     4): the block's stamp and the label's marker live in the seam alone."""
@@ -721,10 +741,21 @@ def _recorded(root: Path) -> str | None:
     return tree.owner_summary
 
 
-def _setup(root: Path, repo: FakeRepo, place: str | None = None) -> int:
+def _setup(
+    root: Path, repo: FakeRepo, place: str | None = None, *, chosen: str | None = LABEL
+) -> int:
+    """The setup under --yes, over a topology that records ``place``, with
+    ``chosen`` the place --owner-summaries names, or None for the bare flag."""
     _write_topology(root, place)
-    return CREATE.set_up_summaries(
-        root, gh=repo, yes=True, run=_backbone(), git=_git(place), versions=VERSIONS
+    return CREATE.create_seats(
+        root,
+        gh=repo,
+        yes=True,
+        owner_summaries=True,
+        place=chosen,
+        run=_backbone(),
+        git=_git(place),
+        versions=VERSIONS,
     )
 
 
@@ -754,14 +785,29 @@ def test_the_setups_sweep_writes_the_seat_whose_claim_counts(root: Path) -> None
     assert repo.issues[30].labels == ["seat:worker-2"]
 
 
-def test_the_setup_falls_back_to_the_description_where_a_label_cannot_be_created(
+def test_the_setup_records_the_description_where_the_person_chooses_it(
     root: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """An account that may create labels may still keep owner summaries in
+    each Task's description: the setup creates no label (DEC-095 point 2)."""
     repo = _seat_repo(labels=False)
-    repo.failing.add("label-create")
-    assert _setup(root, repo) == 0
+    assert _setup(root, repo, chosen=BLOCK) == 0
     assert _recorded(root) == BLOCK
-    assert "could not be created" in capsys.readouterr().out
+    assert repo.repo_labels == {}
+    assert not any(argv[1:3] == ["label", "create"] for argv in repo.calls)
+    assert "owner summaries live on: description, as chosen" in capsys.readouterr().out
+
+
+def test_the_setup_records_nothing_where_a_seats_label_fails_to_be_created(
+    root: Path,
+) -> None:
+    """GitHub answers some of its own failures as it answers a refusal for
+    want of rights, so a label that fails to be created, whatever GitHub said,
+    never chooses the summaries' place (DEC-095 point 2)."""
+    repo = _seat_repo(labels=False)
+    repo.failing.add("label-create")  # an HTTP 403, from an account the read says may
+    assert _setup(root, repo) == 3
+    assert _recorded(root) is None
 
 
 def test_the_setup_adopts_no_label_of_a_seats_name_that_lacks_the_marker(root: Path) -> None:
@@ -777,7 +823,69 @@ def test_where_the_labels_are_recorded_a_seat_whose_label_cannot_be_created_stop
 ) -> None:
     repo = _seat_repo(labels=False)
     repo.failing.add("label-create")
-    assert _setup(root, repo, LABEL) == 3
+    assert _setup(root, repo, LABEL, chosen=None) == 3
+
+
+def test_where_the_labels_are_recorded_the_read_of_rights_stops_nothing(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Below write access, the account likely may not create a seat's label,
+    and the question says so; the read only advises, so the run tries the
+    labels, which a role such as GitHub's Moderate one may create."""
+    repo = _seat_repo(labels=False)
+    repo.permissions = {"admin": False, "maintain": False, "push": False}
+    assert _setup(root, repo, LABEL, chosen=None) == 0
+    assert set(repo.repo_labels) == {f"seat:{s['name']}" for s in SEATS}
+    out = capsys.readouterr().out
+    assert "may not create labels" in out
+    assert f"description: {ownership.seat_label_description('worker-1')}" in out
+
+
+def test_a_setup_that_chooses_the_labels_clears_each_block_from_the_descriptions(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One place holds the summaries: moving them to the seats' labels takes
+    each block out of the descriptions, which pkit would no longer read and
+    no clone would keep true (DEC-095 point 2)."""
+    repo = _seat_repo()
+    repo.add(30, ownership.summary_body("## What\n\nx\n", "worker-1"), assignees=("me",))
+    repo.add(31, "## What\n\ny\n", assignees=("me",))
+    assert _setup(root, repo, BLOCK, chosen=LABEL) == 0
+    assert _recorded(root) == LABEL
+    assert ownership.MIRROR_BEGIN not in repo.issues[30].body
+    assert _summary(body=repo.issues[30].body, place=BLOCK).reading == ownership.NO_OWNER
+    assert repo.issues[31].body == "## What\n\ny\n"
+    assert "1 cleared from the place not chosen" in capsys.readouterr().out
+
+
+def test_a_setup_that_chooses_the_description_removes_each_seats_label(root: Path) -> None:
+    repo = _seat_repo()
+    repo.add(30, "## What\n\nx\n", assignees=("me",), labels=("seat:worker-1", "type:task"))
+    assert _setup(root, repo, LABEL, chosen=BLOCK) == 0
+    assert _recorded(root) == BLOCK
+    assert repo.issues[30].labels == ["type:task"]
+
+
+def test_a_setup_run_again_sweeps_the_place_not_chosen_again(root: Path) -> None:
+    """Until the change lands, clones that read the default branch keep
+    writing in the place it records; the setup run again once it lands, with
+    the place already recorded, clears what they wrote (DEC-095 point 2)."""
+    repo = _seat_repo()
+    repo.add(30, ownership.summary_body("## What\n\nx\n", "worker-1"), assignees=("me",))
+    assert _setup(root, repo, LABEL, chosen=None) == 0
+    assert ownership.MIRROR_BEGIN not in repo.issues[30].body
+
+
+def test_a_clear_that_fails_is_named_and_fails_nothing(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _seat_repo()
+    repo.add(30, "## What\n\nx\n", assignees=("me",), labels=("seat:worker-1",))
+    repo.failing.add("remove-label")
+    assert _setup(root, repo, LABEL, chosen=BLOCK) == 0
+    assert _recorded(root) == BLOCK
+    assert repo.issues[30].labels == ["seat:worker-1"]
+    assert "#30's summary in the place not chosen was not cleared" in capsys.readouterr().err
 
 
 # ---- the pool (DEC-086 point 7) -------------------------------------------------------

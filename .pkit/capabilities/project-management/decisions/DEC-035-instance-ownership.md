@@ -61,7 +61,11 @@ signing — with one exception: it cannot move back from In Progress an issue an
 instance owns, since it cannot release that owner (point 4). The presence of the
 id is the sole activation gate. The same runtime file
 keeps a key the clone generates the first time it claims on a state issue (refinement
-per [project-management:DEC-058-state-issues]).
+per [project-management:DEC-058-state-issues]). A linked worktree of the clone that keeps
+no such file of its own reads and writes the clone's, its instance id and its key included.
+So a session in the worktree acts as the clone. A worktree that keeps a file of its own
+reads and writes that one alone, as [project-management:DEC-059-topology-of-seats] point 6
+has it for a clone that holds a seat.
 
 A clone's identity may also carry a
 human-readable **name**, such as `data` or `map`, on top of its number. An issue's

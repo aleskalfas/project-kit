@@ -1585,7 +1585,7 @@ def _mirror(gh: Run, n: int, clone: Clone, issue: dict, account: str | None) -> 
     body = provenance.stamp(head, _versions(clone))
     if body == current:
         return []
-    failure = _write_body(gh, n, body)
+    failure = write_body(gh, n, body)
     if failure is None:
         return []
     return [
@@ -1693,14 +1693,14 @@ def put_summary(
     new = _with_block(body, seat, versions)
     if new is None:
         return None
-    failure = _write_body(gh, n, new)
+    failure = write_body(gh, n, new)
     if failure is not None:
         return failure
     again = _read_body(gh, n)
     if again is None:
         return None
     newer = _with_block(again, seat, versions)
-    return None if newer is None else _write_body(gh, n, newer)
+    return None if newer is None else write_body(gh, n, newer)
 
 
 def _with_block(body: str, seat: str | None, versions: provenance.Versions) -> str | None:
@@ -2116,7 +2116,7 @@ def _versions(clone: Clone) -> provenance.Versions:
     return provenance.read_versions(clone.capability_root)
 
 
-def _write_body(gh: Run, n: int, body: str) -> str | None:
+def write_body(gh: Run, n: int, body: str) -> str | None:
     """Write ``body`` back through a temporary file, as every body write does
     (``--body-file``); the failure, or None."""
     with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as f:
