@@ -28,6 +28,16 @@ name: checks
 # checks run beside it, so a review starts as soon in that form, and their lines
 # run twice. Every other run, and every doubt, is full.
 #
+# On a pull request, the deciding job also selects the tests the change can reach,
+# by the map a traced run on `main` keeps (.github/workflows/test-reach.yml,
+# ADR-114). The base's selector decides, and every doubt runs the whole suite. Once
+# selection is on, the slices and the remainder run only the tests kept; until then,
+# or while a miss stands, they run them all and name each failing test the selection
+# would have left out. A run on `main` and a merge queue's run never select, and
+# while `main`'s newest run failed, a pull request takes neither the selection nor the
+# short check. After a full run on `main` that failed, one more job looks for a miss:
+# a test a landing's selection left out that fails twice.
+#
 # On a pull request, in both forms, one more job draws each piece's HTML pages on
 # the runner's browser, and keeps them for an agent whose session cannot run one
 # (visual-communication DEC-024 point 5). `checks` does not wait on it.
@@ -77,6 +87,8 @@ jobs:
       mode: ${{ steps.form.outputs.mode }}
       outcome: ${{ steps.form.outcome }}
       base: ${{ steps.base.outputs.sha }}
+      selection: ${{ steps.select.outputs.selection }}
+      main: ${{ steps.select.outputs.main }}
     steps:
       # The token stays out of the clone's configuration, so no later step that
       # runs the project's code holds it, but the deciding step.
@@ -127,7 +139,8 @@ jobs:
       # event this tree's decider only says why the run is full. The decider
       # writes `mode=short` last, and only then. A failure here fails nothing:
       # with no answer, the run is full, and `checks` says so in its summary. Of
-      # the steps that run the project's code, only this one holds the token.
+      # the steps that run the project's code, only this one and the selection's
+      # hold the token, and both run the base's code on a pull request.
       - name: Decide the full run or the short check
         id: form
         continue-on-error: true
@@ -147,16 +160,63 @@ jobs:
           fi
           exec uv run --project "$decider" --frozen python "$decider/scripts/short_check.py"
 
+      # The tests the change can reach, on a pull request alone (ADR-114). The
+      # base's selector decides, checked out beside this tree and run in it, as the
+      # decider is, so a pull request that changes the selector, its run-all cases or
+      # its switch is decided by the copy on its base. It reads the newest map a
+      # traced run on `main` kept, the change from the map's commit to the merge
+      # this run tests, the switch and `main`'s newest run, and writes the
+      # selection for every part, `selection=selected` or `selection=whole`, and
+      # `main=green` or `main=red`. A base with no selector names no selection, so
+      # the parts run the whole suite and download nothing. A
+      # failure here fails nothing: with no answer the parts run every test, and
+      # `main`'s state is unknown, which denies the short check. It holds the token,
+      # as the decider does, and runs the base's code, never the pull request's.
+      - name: Select the tests the change can reach
+        id: select
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PKIT_SELECTOR_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          selector="$RUNNER_TEMP/selector"
+          git worktree add --detach --quiet "$selector" "refs/remotes/origin/$PKIT_SELECTOR_BASE"
+          if [ ! -d "$selector/scripts/suite_selection" ]; then
+            printf '### The test selection: the whole suite\n\nThe base holds no selector (ADR-114).\n' >> "$GITHUB_STEP_SUMMARY"
+            printf 'main=unknown\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          checkout="$PWD"
+          cd "$selector"
+          exec uv run --project "$selector" --frozen python -m scripts.suite_selection select --checkout "$checkout" --out "$RUNNER_TEMP/test-selection"
+
+      # The selection, for every part and for the finder of misses on `main` once
+      # the change lands, so it is kept as long as an artifact may be.
+      - name: Keep the selection for the parts
+        if: github.event_name == 'pull_request' && steps.select.outputs.selection != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/test-selection/selection.json
+          if-no-files-found: ignore
+          retention-days: 90
+
       # The form the parts run: short only where a pull request's decider said
-      # so, full on every other event and with no answer (ADR-067 point 6).
+      # so and `main`'s newest run passed, full on every other event and with no
+      # answer (ADR-067 point 6, ADR-114 point 4).
       - name: Name the form
         id: named
         env:
           PKIT_FORM_MODE: ${{ steps.form.outputs.mode }}
+          PKIT_MAIN: ${{ steps.select.outputs.main }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$PKIT_FORM_MODE" = short ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$PKIT_FORM_MODE" = short ] && [ "$PKIT_MAIN" = green ]; then
             echo form=short >> "$GITHUB_OUTPUT"
           else
+            if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$PKIT_FORM_MODE" = short ]; then
+              printf '### `checks`: the full run after all\n\n`main` is not known to be green, so the short check is denied (ADR-114 point 4).\n' >> "$GITHUB_STEP_SUMMARY"
+            fi
             echo form=full >> "$GITHUB_OUTPUT"
           fi
 
@@ -256,7 +316,8 @@ jobs:
   # `serial` (`check.sh --rest`), beside the slices; in the short form, the short
   # check (`check.sh --short`). Each step that runs the aggregator times it,
   # names its failures in the job's summary and says that it passed, last
-  # (`scripts/ci_parts.py`).
+  # (`scripts/ci_parts.py`). In the full form on a pull request, its tests read
+  # the selection the deciding job kept (ADR-114).
   rest:
     name: the remainder
     needs: decide
@@ -290,13 +351,32 @@ jobs:
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
 
+      # The selection the deciding job made, on a pull request where it made one.
+      - name: Fetch the test selection
+        if: github.event_name == 'pull_request' && needs.decide.outputs.form != 'short' && needs.decide.outputs.selection != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/test-selection
+
       - name: Run the remainder of the aggregator
         id: rest
         if: github.event_name != 'pull_request' || needs.decide.outputs.form != 'short'
         env:
           PKIT_CHECK_BASE: ${{ needs.decide.outputs.base }}
           PKIT_CHECK_HEAD: ${{ github.event.pull_request.head.sha }}
+          PKIT_TEST_SELECTION: ${{ github.event_name == 'pull_request' && needs.decide.outputs.selection != '' && format('{0}/test-selection/selection.json', runner.temp) || '' }}
         run: python scripts/ci_parts.py run --rest
+
+      # What the tests marked serial ran, for the finder of misses on `main`.
+      - name: Keep the remainder's test reports
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-rest
+          path: ${{ runner.temp }}/test-reports/
+          if-no-files-found: ignore
+          retention-days: 30
 
       # Every line of the aggregator but the test suite, of which it runs only
       # the tests marked `answers` (ADR-067).
@@ -310,10 +390,12 @@ jobs:
 
   # The slices: each runs its share of the suite's parallel pass, and nothing
   # else, only in the full form (ADR-078 points 1 and 5). Each reports its cut —
-  # the digest of the tests collected, how many they are and how many its share
-  # ran — and keeps each test's time as an artifact, from which the maintainer
-  # writes the table of test times (tests/README.md, "Running the suite"). The
-  # two jobs differ only in which slice they run.
+  # the digest of the tests collected, how many they are, how many its share ran
+  # and how many the selection left out — and keeps each test's time as an
+  # artifact, from which the maintainer writes the table of test times
+  # (tests/README.md, "Running the suite"), and the finder of misses reads the
+  # tests that failed. On a pull request, each reads the selection the deciding
+  # job kept (ADR-114). The two jobs differ only in which slice they run.
   slice-1:
     name: slice 1 of 2
     needs: decide
@@ -329,6 +411,7 @@ jobs:
       share: ${{ steps.part.outputs.share }}
       listed: ${{ steps.part.outputs.listed }}
       unlisted: ${{ steps.part.outputs.unlisted }}
+      left_out: ${{ steps.part.outputs.left_out }}
       seconds: ${{ steps.part.outputs.seconds }}
     steps:
       - name: Checkout (full history, as the whole run has it)
@@ -351,11 +434,19 @@ jobs:
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
 
+      - name: Fetch the test selection
+        if: github.event_name == 'pull_request' && needs.decide.outputs.selection != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/test-selection
+
       - name: Run slice 1 of 2 of the suite
         id: part
         env:
           PKIT_CHECK_BASE: ${{ needs.decide.outputs.base }}
           PKIT_CHECK_HEAD: ${{ github.event.pull_request.head.sha }}
+          PKIT_TEST_SELECTION: ${{ github.event_name == 'pull_request' && needs.decide.outputs.selection != '' && format('{0}/test-selection/selection.json', runner.temp) || '' }}
         run: python scripts/ci_parts.py run --shard 1/2
 
       - name: Keep the slice's test times
@@ -382,6 +473,7 @@ jobs:
       share: ${{ steps.part.outputs.share }}
       listed: ${{ steps.part.outputs.listed }}
       unlisted: ${{ steps.part.outputs.unlisted }}
+      left_out: ${{ steps.part.outputs.left_out }}
       seconds: ${{ steps.part.outputs.seconds }}
     steps:
       - name: Checkout (full history, as the whole run has it)
@@ -404,11 +496,19 @@ jobs:
       - name: Sync (provisions the query commands)
         run: uv run pkit sync
 
+      - name: Fetch the test selection
+        if: github.event_name == 'pull_request' && needs.decide.outputs.selection != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/test-selection
+
       - name: Run slice 2 of 2 of the suite
         id: part
         env:
           PKIT_CHECK_BASE: ${{ needs.decide.outputs.base }}
           PKIT_CHECK_HEAD: ${{ github.event.pull_request.head.sha }}
+          PKIT_TEST_SELECTION: ${{ github.event_name == 'pull_request' && needs.decide.outputs.selection != '' && format('{0}/test-selection/selection.json', runner.temp) || '' }}
         run: python scripts/ci_parts.py run --shard 2/2
 
       - name: Keep the slice's test times
@@ -526,3 +626,73 @@ jobs:
           path: ${{ runner.temp }}/visual-drawings/
           if-no-files-found: ignore
           retention-days: 30
+
+  # A miss of the selection (ADR-114 point 9), looked for on a push to `main` whose
+  # full run did not pass its tests. The first step runs the tests that failed once
+  # more, holding no token; the second reads, from GitHub, the pull request whose
+  # merge made the commit and the selection its last full run kept. A test that
+  # failed twice and that selection left out is a miss, kept as the artifact
+  # `selection-miss`, which turns selection off for every pull request until a
+  # change sets it on anew. It fails nothing, and `checks` does not wait on it.
+  misses:
+    name: look for a miss of the selection
+    needs: [decide, rest, slice-1, slice-2]
+    if: ${{ always() && github.event_name == 'push' && (needs.slice-1.result != 'success' || needs.slice-2.result != 'success' || needs.rest.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Checkout (full history, as the whole run has it)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install project (clean resolve)
+        run: uv sync
+
+      - name: Sync (provisions the query commands)
+        run: uv run pkit sync
+
+      - name: Fetch the parts' test reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: test-*
+          path: ${{ runner.temp }}/reports
+
+      - name: Run the tests that failed once more
+        env:
+          PKIT_NEEDS: ${{ toJSON(needs) }}
+        # Each report is given with its part, so a part that failed and whose own report
+        # names no failing test cannot be judged, whatever another part's report names.
+        run: >-
+          uv run python -m scripts.suite_selection misses rerun
+          --report slice-1="$RUNNER_TEMP/reports/test-times-1-of-2"
+          --report slice-2="$RUNNER_TEMP/reports/test-times-2-of-2"
+          --report rest="$RUNNER_TEMP/reports/test-reports-rest"
+          --out "$RUNNER_TEMP/misses"
+
+      - name: Judge the tests that failed twice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python -m scripts.suite_selection misses judge --out "$RUNNER_TEMP/misses"
+
+      - name: Keep the miss
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: selection-miss
+          path: ${{ runner.temp }}/misses/miss.json
+          if-no-files-found: ignore
+          retention-days: 90

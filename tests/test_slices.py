@@ -15,6 +15,9 @@
   command that reads the run through `gh`, and that says how far apart the run's
   runners were, by the tests it shares with other runs that kept their times, or
   that it cannot tell. Here `gh` is a fake.
+- **The selection** (ADR-114) leaves its tests out before the cut, where it selected:
+  a share it emptied passes. One that is off leaves nothing out, and the report names
+  each failing test it would have left out. One that cannot be read is a usage error.
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from scripts.suite_selection import document
+from scripts.suite_selection.document import Selection
 
 from tests import slices
 
@@ -290,6 +295,100 @@ def test_a_shard_that_is_no_shard_is_a_usage_error(tmp_path: Path) -> None:
 
     assert done.returncode == 4
     assert "i/N" in done.stderr
+
+
+# --- the selection (ADR-114) ---------------------------------------------------------
+
+
+def _selection(path: Path, *, selected: bool, left_out: Sequence[str]) -> Path:
+    document.write(path, Selection(selected, "why", tuple(left_out), "c" * 40, "run"))
+    return path
+
+
+@pytest.mark.parametrize("workers", [[], ["-n", "2"]], ids=["one-process", "xdist"])
+def test_a_selection_that_selected_leaves_its_tests_out_before_the_cut(
+    tmp_path: Path, workers: list[str]
+) -> None:
+    suite = Suite(tmp_path)
+    left_out = [f"test_a.py::test_{n}" for n in range(1, 6)]
+    chosen = _selection(tmp_path / "selection.json", selected=True, left_out=left_out)
+    ran: list[str] = []
+
+    for index in (1, 2):
+        report = tmp_path / f"report-{index}"
+        done = suite.run(
+            *workers,
+            "-m",
+            "not serial",
+            f"--shard={index}/2",
+            f"--test-selection={chosen}",
+            report=report,
+        )
+
+        assert done.returncode == 0, done.stdout + done.stderr
+        cut = _read(report / slices.CUT_REPORT)
+        assert (cut["collected"], cut["left_out"]) == (5, 5)
+        ran += list(_read(report / slices.RAN_REPORT)["tests"])
+        assert "the selection left out 5 more" in done.stdout
+
+    assert sorted(ran) == [f"test_b.py::test_{n}" for n in range(1, 6)]
+
+
+@pytest.mark.parametrize("workers", [[], ["-n", "2"]], ids=["one-process", "xdist"])
+def test_a_share_the_selection_emptied_passes_and_one_empty_without_it_still_exits_5(
+    tmp_path: Path, workers: list[str]
+) -> None:
+    suite = Suite(tmp_path)
+    kept = "test_b.py::test_3"
+    every = [f"test_{m}.py::test_{n}" for m in "ab" for n in range(1, 6)]
+    chosen = _selection(
+        tmp_path / "selection.json", selected=True, left_out=[t for t in every if t != kept]
+    )
+    report = tmp_path / "report"
+
+    # One test kept, of two shares: the cut puts it in the second.
+    done = suite.run(
+        *workers, "-m", "not serial", "--shard=1/2", f"--test-selection={chosen}", report=report
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _read(report / slices.CUT_REPORT)["held"] == 0
+    empty = suite.run(
+        *workers, "-m", "not serial", "-k", "test_a and test_3", "--shard=1/2", report=report
+    )
+    assert empty.returncode == 5
+
+
+def test_a_selection_that_is_off_runs_every_test_and_names_a_would_be_miss(
+    tmp_path: Path,
+) -> None:
+    suite = Suite(tmp_path)
+    (suite.root / "test_c.py").write_text(
+        "def test_fails():\n    assert False\n\ndef test_also_fails():\n    assert False\n"
+    )
+    chosen = _selection(
+        tmp_path / "selection.json",
+        selected=False,
+        left_out=["test_c.py::test_fails", "test_a.py::test_1"],
+    )
+    report = tmp_path / "report"
+
+    done = suite.run("-m", "not serial", f"--test-selection={chosen}", report=report)
+
+    assert done.returncode == 1
+    ran = _read(report / slices.RAN_REPORT)
+    assert len(ran["tests"]) == 12
+    assert ran["would_be_missed"] == ["test_c.py::test_fails"]
+
+
+def test_a_selection_that_cannot_be_read_is_a_usage_error(tmp_path: Path) -> None:
+    (tmp_path / "selection.json").write_text("{}")
+
+    done = Suite(tmp_path).run(f"--test-selection={tmp_path / 'selection.json'}")
+
+    assert done.returncode == 4
+    assert "--test-selection: " in done.stderr
+    assert "is not a selection" in done.stderr
 
 
 # --- the command that writes the table ----------------------------------------------
