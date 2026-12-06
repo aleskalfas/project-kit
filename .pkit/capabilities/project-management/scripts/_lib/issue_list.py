@@ -136,6 +136,7 @@ NODE_FIELDS = {
     "assignees": "assignees(first:100){nodes{login}}",
     "milestone": "milestone{number title}",
     "id": "id",
+    "updatedAt": "updatedAt",
 }
 #: The issues a page of :func:`list_issue_nodes` asks for: GraphQL's most.
 PAGE = 100
