@@ -290,8 +290,8 @@ def _new_as_written(root: Path, *, figure: bool = False) -> Path:
         if found["block"].startswith("pkit visual new ")
     )
     if figure:
-        assert "stamped with `--top foundations/figure` and `--export svg`" in text
-        line = line.replace("--top foundations/deck", "--top foundations/figure")
+        assert "stamped with `--top standard/foundations/figure` and `--export svg`" in text
+        line = line.replace("--top standard/foundations/deck", "--top standard/foundations/figure")
         line = line.replace("--export pdf", "--export svg")
     stamped = run_main(new, *shlex.split(line)[3:], cwd=root)
     assert stamped.returncode == 0, stamped.stderr

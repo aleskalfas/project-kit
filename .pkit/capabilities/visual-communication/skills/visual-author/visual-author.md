@@ -1,9 +1,12 @@
 ---
 name: visual-author
-description: Draw a piece of visual work with the visual-communication capability. Start a figure, a presentation or a web page by bringing its libraries with `pkit visual add` and stamping its `piece.yaml`, its content and its brief with `pkit visual new`, choosing the top, the brand, the notation, the languages, the modes and the exports, then filling in what each page shows, what it must show and why it is designed so. Then work the build loop until the piece reads, through `pkit visual render`, `pkit visual check`, `pkit visual look` and `pkit visual pages`, mending the content first, then a local component, then a library. Composite skill per COR-020, with one sub-procedure for starting a piece and one for the build loop. Use when starting a piece, or when building, mending or reading one the project holds.
+description: Draw a piece of visual work with the visual-communication capability. Start a figure, a presentation or a web page by bringing its libraries with `pkit visual add`, or starting the project's own under an owner with `pkit visual start`, and stamping its `piece.yaml`, its content and its brief with `pkit visual new`, choosing the top, the brand, the notation, the languages, the modes and the exports, each library by its place, such as `standard/parts/card`, then filling in what each page shows, what it must show and why it is designed so. Then work the build loop until the piece reads, through `pkit visual render`, `pkit visual check`, `pkit visual look` and `pkit visual pages`, mending the content first, then a local component, then a library. Composite skill per COR-020, with one sub-procedure for starting a piece and one for the build loop. Use when starting a piece, or when building, mending or reading one the project holds.
 metadata:
   wraps_commands:
     - pkit visual add
+    - pkit visual start
+    - pkit visual owners
+    - pkit visual move
     - pkit visual new
     - pkit visual status
     - pkit visual render
@@ -76,6 +79,8 @@ Open the matching sub-procedure in this folder and follow it. The framing below 
 
 - **Where the work lies.** `pkit visual status` shows the location and each piece, with its state and its lock. It writes nothing. Run it first in a project you do not know.
 - **Where to run a command.** Every command runs from anywhere in the project.
+- **Where the libraries lie.** The library folder keeps them by owner and kind: each owner's folder holds its libraries under the words `foundations`, `brand`, `notation` and `parts`, and may hold owners. The capability's own lie under `standard`. A library's *place* is its owners, then its kind word, such as `standard/parts` for the starter. `pkit visual owners` lists the owners as a tree, each library with its place and its name. `pkit visual start <place>` starts a library of the project's own, and `pkit visual move <source> <target>` moves a library or an owner, keeping its name ([The library folder](../../files.md#the-library-folder)).
+- **A part by its place.** A piece names a part by its place, such as `standard/parts/card`, and its top, brand and notations so too. A two-segment reference, such as `starter/card`, still reads by the library's name. The lock keeps the library's name, and every message names both ([A part by its place](../../components.md#a-part-by-its-place)).
 - **A refused command** prints `error: …` and exits 1, and it has written nothing. Mend what it names, and run it again.
 - **What stays local.** The previews and the images lie in the clone's local folder, and no commit holds them ([The clone's local folder](../../files.md#the-clones-local-folder)).
 - **Who designs.** This skill walks the commands, for anyone. `graphic-designer` follows it as a person does, and adds a designer's method: it names the content's structure before it chooses a form, and writes the reason for each choice into the brief. Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](../../README.md#variants)). `build-loop.md` says when to hand a page to it ([The designer](../../README.md#the-designer)).
