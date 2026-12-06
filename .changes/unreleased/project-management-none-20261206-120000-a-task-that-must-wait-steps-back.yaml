@@ -4,13 +4,14 @@ body: >
   Internal. DEC-097 decides that a change's base is the merge base of its
   head and its base branch, which the build's and each reviewer's brief
   name. A Task whose change can meet its review only once its base holds
-  another change, which its author may not take in, steps back: the step
-  back is put to the person as a question, every act is confirmed before
-  any is made, and the Task is rebuilt from a fresh branch once the other
-  change lands. A Task in Review may move back once no pull request of it
-  is open. Where software-engineering is installed, a conventions entry
-  that departs from a line marked blocking lands first, in a Task of its
-  own. It refines DEC-006, DEC-026, DEC-028, DEC-035, DEC-059, DEC-063 and
-  DEC-091 in place, and overturns DEC-060 in part. Nothing is built until
-  its Tasks, each of which declares its own changeset, so no surface moves
-  here.
+  another change, which its author may not take in, may step back: the
+  person is asked whether it steps back, stays where it stands or takes
+  another route, every act of a step back is confirmed before any is
+  made, and a Task that steps back is rebuilt from a fresh branch once the
+  other change lands. A Task in Review may move back once its pull
+  request is closed unmerged. Where software-engineering is installed, a
+  conventions entry that departs from a line marked blocking lands first,
+  in a Task of its own. It refines DEC-006, DEC-026, DEC-028, DEC-035,
+  DEC-059, DEC-063, DEC-082, DEC-086 and DEC-091 in place, and overturns
+  DEC-060 in part. Nothing is built until its Task, which declares its own
+  changeset, so no surface moves here.
