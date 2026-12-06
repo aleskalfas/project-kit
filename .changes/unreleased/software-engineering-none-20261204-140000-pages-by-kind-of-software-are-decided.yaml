@@ -1,0 +1,14 @@
+component: software-engineering
+kind: none
+body: >
+  Internal. DEC-013 decides the pages of good practice by kind of software:
+  software-engineering names the kinds, such as a command-line tool or a
+  web service, and ships a page for each, and a language's capability may
+  ship a page for a kind in its language. A project declares once which
+  kinds its code is, and the files each covers, and only those kinds'
+  pages reach the builder and the reviewers, each binding on its kind's
+  files. A project that declares nothing reads the pages it read before.
+  Where two pages speak to one choice, a fixed order decides, the
+  project's conventions first, and a clash of two blocking lines nothing
+  ranks goes to the person. Nothing is built until its Tasks, each of
+  which declares its own changeset, so no surface moves here.
