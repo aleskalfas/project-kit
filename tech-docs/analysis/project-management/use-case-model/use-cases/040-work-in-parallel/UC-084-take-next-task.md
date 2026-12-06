@@ -71,6 +71,7 @@ pkit:
         - project-management:DEC-061#9
         - project-management:DEC-062#5
         - project-management:DEC-051#6
+        - project-management:DEC-086#5
         - project-management:DEC-086#7
         - COR-013
         - COR-017
