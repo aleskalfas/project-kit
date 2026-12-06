@@ -422,7 +422,7 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 
 | Shape | Pattern | Who takes it |
 |---|---|---|
-| name | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, and none of `y n yes no on off true false null` | a library, a component, a field, an option and its words, a state, a concept, a layout, a slot, an exposed part or point, an axis, a mode, a piece, a series, a produced output, a declaration of code |
+| name | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, and the whole name none of `y n yes no on off true false null`, though a word inside a longer name may be one, as in `turn-on` | a library, a component, a field, an option and its words, a state, a concept, a layout, a slot, an exposed part or point, an axis, a mode, a piece, a series, a produced output, a declaration of code |
 | token path | segments `^[a-z0-9]+(-[a-z0-9]+)*$` joined by `.` | a role or a token; a segment may start with a digit, as in `space.3` |
 | id | `^[A-Za-z][A-Za-z0-9_-]*$`, and none of `y n yes no on off true false null` in any case | an item, or another component content places, that something names |
 | language | `^[a-z]{2,3}(-[a-z0-9]{2,8})*$` | a language of a piece, such as `en` or `pt-br`; always lower-case |
@@ -724,7 +724,7 @@ cover:
 
 ## A series
 
-A *series* lists pieces in the order they are read, such as several decks that tell one longer story (DEC-085 point 1). It is one file, `series/<name>.yaml` in the location, named by the series. Its name takes a piece's name's shape ([Shapes](#shapes)). A piece lies in one series at most, or in none. A series of two decks:
+A *series* lists pieces in the order they are read, such as several decks that tell one longer story (DEC-085 point 1). It is one file, `series/<name>.yaml` in the location, named by the series. Its name takes a piece's name's shape ([Shapes](#shapes)). A piece the series lists may share its name, as a series `pkit` may hold a deck `pkit`, and no piece outside it may, whether it lies in another series or in none, since a series' pieces export into one folder named by the series (DEC-085 point 1). A piece lies in one series at most, or in none. A series of two decks:
 
 ```yaml
 pkit_schema: visual-communication:series
@@ -736,9 +736,9 @@ pieces:
 
 - **`pieces`** names the pieces by their names, in reading order. A series may hold pieces of any top, a deck, a figure or a web page.
 - **A position** is where a piece stands in the list, counted from 1. The capability derives it, and nobody writes it, so adding, moving or taking out a piece changes the positions after it (DEC-085 point 2). Here `pkit` stands at 1 and `capabilities` at 2. A piece in no series has no position.
-- **A pin.** A final piece's entry is a mapping of its name and its `pin`, the position its version handed out carries, such as `{piece: history, pin: 3}`. The other pieces' positions go around it: each takes the next number after the one before it that no pin holds, so a pin may leave a gap. In the list `pkit`, `{piece: history, pin: 3}`, `capabilities`, the positions are 1, 3 and 4, and 2 stays free. A pin whose piece the location no longer holds keeps its number reserved, so no other piece takes it (DEC-085 point 4).
+- **A pin.** A final piece's entry is a mapping of its name and its `pin`, the position its version handed out carries, such as `{piece: history, pin: 3}`. The other pieces' positions go around it: each takes the next number after the one before it that no pin holds, so a pin may leave a gap. In the list `pkit`, `{piece: history, pin: 3}`, `capabilities`, the positions are 1, 3 and 4, and 2 stays free. Where a person removes a final piece's folder, its entry stays, its pin a number reserved, which no other piece takes (DEC-085 point 4).
 - **The position's text** is zero-padded to two digits, `01`, `02`, …, `10`, or to as many as the series' last position needs, so `001` to `100` in a series of a hundred.
-- **Who writes it.** A person, today. Commands that make a series, add a piece at a position, move a piece within it, take one out and follow a piece's rename write it once they are built, and so does marking a piece final, which writes its pin (DEC-085 points 1 and 4; [project-kit#3857](https://github.com/aleskalfas/project-kit/issues/3857), [project-kit#3861](https://github.com/aleskalfas/project-kit/issues/3861)). No render, export or release rewrites it, and it is no content file: its own folder tells it apart (DEC-002 point 5).
+- **Who writes it.** A person, today. Commands that make a series, add a piece at a position, move a piece within it, take one out, follow a piece's rename and write the pins back from the records of exports write it once they are built, and so does marking a piece final, which writes its pin (DEC-085 points 1 and 4; [project-kit#3857](https://github.com/aleskalfas/project-kit/issues/3857), [project-kit#3861](https://github.com/aleskalfas/project-kit/issues/3861)). No render, export or release rewrites it, and it is no content file: its own folder tells it apart (DEC-002 point 5).
 
 What the check finds about a series is in *What the check reports*.
 

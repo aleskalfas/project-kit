@@ -30,7 +30,7 @@
             "$ref": "defs.schema.json#/$defs/name"
           },
           {
-            "description": "A final piece, by its name, and its pin: the position its version handed out carries, which it keeps (DEC-085 point 4).",
+            "description": "A final piece, by its name, and its pin: the position its version handed out carries, which it keeps; or, where the location no longer holds the piece, the number a removed final piece left reserved (DEC-085 point 4).",
             "type": "object",
             "required": [
               "piece",

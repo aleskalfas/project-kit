@@ -13,11 +13,11 @@ and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5
 - each piece's folder against a piece's name's shape: one whose name breaks it, such as
   `01-pkit`, fails naming the rule, whatever a file under it shows, and is checked no
   further (`_piece_name`, DEC-002 point 4, DEC-085 point 3);
-- without a piece named, the location's series: a piece one names that the location lacks,
-  named twice, or named by two, an order that leaves a piece no free number before a later
-  pin, and a series file whose name breaks a piece name's shape each fail; a series with no
-  piece, and a number a removed final piece left reserved, ask for attention
-  (`series.findings`, DEC-085 point 5);
+- without a piece named, the location's series: a piece one names in an entry with no pin
+  that the location lacks, named twice, or named by two, an order that leaves a piece no
+  free number before a later pin, a series file whose name breaks a piece name's shape, and
+  a series whose name a piece outside it takes each fail; a series with no piece asks for
+  attention (`series.findings`, DEC-085 point 5);
 - without a piece named, the designer's grant, read from the agents overlay as the deploy
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location

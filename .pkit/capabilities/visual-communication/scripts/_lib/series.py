@@ -2,19 +2,21 @@
 (visual-communication DEC-085 points 1, 2 and 5, DEC-002 points 1, 3, 4 and 5).
 
 - **The file** is `series/<name>.yaml` in the location (format `series`), beside `pieces/`.
-  Its name is the file's name, and takes a piece's name's shape. It lists its pieces in
-  `pieces`, in the order they are read: each a piece's name, or a final piece's name with
-  its `pin`, the position its version handed out carries (DEC-085 point 4).
+  Its name is the file's name, and takes a piece's name's shape. A piece it lists may share
+  its name, and no piece outside it may (DEC-085 point 1). It lists its pieces in `pieces`,
+  in the order they are read: each a piece's name, or a pinned entry, `{piece, pin}`: a
+  final piece's, its pin the position its version handed out carries, or one a removed
+  final piece left reserved, whose piece the location lacks (DEC-085 point 4).
 - **A position** is counted from 1 along the list, each piece taking the next number after
   the one before it that no pin holds, and a pinned piece its pin (`numbers`). Its text is
   zero-padded to two digits, or to as many as the series' last position needs (DEC-085
   point 2). A piece that the series name more than once, in one or in two, has no position
   (`positions`): the check fails it, and no number is chosen for it.
 - **The findings** (DEC-085 point 5). Fail: a series file whose name breaks a piece name's
-  shape; a piece the location lacks, other than at a pin; a piece one series names twice; a
-  piece two series name; an order that leaves a piece no free number before a later pin.
-  Ask for attention: a series with no piece, and a pin whose piece the location lacks, a
-  number a removed final piece left reserved. A file that cannot be read, or is not bound
+  shape; a series whose name a piece outside it takes; a piece the location lacks, other
+  than in a reserved entry; a piece one series names twice; a piece two series name; an
+  order that leaves a piece no free number before a later pin. Ask for attention: a series
+  with no piece. A reserved entry is no finding. A file that cannot be read, or is not bound
   to `series`, is the check's binding rule's to report, and gets none here but the one on
   its name, which a file's name takes whatever the file holds. One of another shape gets
   none but that one either: the core's data validation reports it.
@@ -174,9 +176,28 @@ def findings(root: Path, location: str, pieces: Collection[str]) -> list[Finding
         series = _read(root, rel, name)
         if series is not None:
             read.append(series)
+            found.extend(_name_taken(series, pieces))
             found.extend(_findings_of(series, pieces))
     found.extend(_in_two(read))
     return found
+
+
+def _name_taken(series: Series, pieces: Collection[str]) -> list[Finding]:
+    """The finding on a series whose name a piece outside it takes, since a series' pieces
+    export into one folder named by the series, and it would hold two stories (DEC-085
+    point 1). A piece it lists may share its name."""
+    if series.name not in pieces or any(entry.piece == series.name for entry in series.entries):
+        return []
+    return [
+        Finding(
+            "series-name-taken",
+            FAILS,
+            f"the piece `{series.name}` takes the name of the series `{series.name}`, which "
+            f"does not list it, and a series shares its name only with a piece it lists",
+            file=series.file,
+            fix="give the piece another name, or the series another name",
+        )
+    ]
 
 
 def _findings_of(series: Series, pieces: Collection[str]) -> list[Finding]:
@@ -199,7 +220,7 @@ def _findings_of(series: Series, pieces: Collection[str]) -> list[Finding]:
             found.append(_twice(series, entry.piece, first[entry.piece], place))
             continue
         first[entry.piece] = place
-        if entry.piece not in pieces:
+        if entry.piece not in pieces and entry.pin is None:
             found.append(_absent(series, entry, place))
     found.extend(_crowded(series))
     return found
@@ -218,26 +239,15 @@ def _twice(series: Series, piece: str, first: int, place: int) -> Finding:
 
 
 def _absent(series: Series, entry: Entry, place: int) -> Finding:
-    """The finding on an entry whose piece the location does not hold: a number reserved,
-    where the entry is pinned, since only a final piece holds a pin (DEC-085 point 4)."""
-    where = f"pieces#{place}"
-    if entry.pin is not None:
-        return Finding(
-            "series-reserved",
-            ATTENTION,
-            f"the series `{series.name}` keeps the number {entry.pin} for `{entry.piece}`, a "
-            f"final piece the location no longer holds, so no other piece takes it",
-            file=series.file,
-            where=where,
-            fix="restore the piece's folder, or leave the number reserved",
-            who=WHO,
-        )
+    """The finding on an entry with no pin whose piece the location does not hold. A pinned
+    one is the number a removed final piece left reserved, and no finding (DEC-085 points 4
+    and 5)."""
     return Finding(
         "series-piece-missing",
         FAILS,
         f"the series `{series.name}` lists `{entry.piece}`, a piece the location does not hold",
         file=series.file,
-        where=where,
+        where=f"pieces#{place}",
         fix=f"take `{entry.piece}` out of `pieces`, or, where the piece was renamed, write its "
         f"new name there",
     )

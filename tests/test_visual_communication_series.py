@@ -16,17 +16,11 @@ from tests.visual_communication_project import bound, project, write, write_piec
 
 checks, pl, series = load("visual-communication", "checks", "pipeline", "series")
 
-#: The labels of the findings on series and on a piece's name.
-LABELS = (
-    "series-name",
-    "series-piece-missing",
-    "series-piece-twice",
-    "series-piece-in-two",
-    "series-no-free-number",
-    "series-empty",
-    "series-reserved",
-    "piece-name",
-)
+
+def ours(code: str) -> bool:
+    """Whether `code` labels a finding on a series, any such label the check may give, or
+    on a piece's name."""
+    return code.startswith("series-") or code == "piece-name"
 
 
 def declare(root: Path, name: str, *pieces: Any) -> Path:
@@ -49,9 +43,7 @@ def found(root: Path) -> list[tuple[str, str, str, str]]:
     """The check's findings on series and on a piece's name, as (label, level, file,
     where)."""
     return [
-        (f.code, level, f.file, f.where)
-        for f, level in checks.check(root).judged
-        if f.code in LABELS
+        (f.code, level, f.file, f.where) for f, level in checks.check(root).judged if ours(f.code)
     ]
 
 
@@ -121,16 +113,39 @@ def test_a_series_whose_pieces_the_location_holds_raises_no_finding(tmp_path: Pa
     assert found(root) == []
 
 
-def test_a_piece_the_location_lacks_fails_and_a_reserved_pin_asks_for_attention(
+def test_a_word_inside_a_longer_name_is_no_yaml_value(tmp_path: Path) -> None:
+    root = holding(tmp_path, "turn-on", "no-more")
+    declare(root, "on-off", "turn-on", "no-more")
+    assert found(root) == []
+
+
+def test_a_piece_the_location_lacks_fails_and_a_reserved_entry_raises_no_finding(
     tmp_path: Path,
 ) -> None:
     root = holding(tmp_path, "pkit")
     declare(root, "pkit", "pkit", "gone", {"piece": "history", "pin": 3})
-    file = "visual/series/pkit.yaml"
-    assert found(root) == [
-        ("series-piece-missing", "fails", file, "pieces#2"),
-        ("series-reserved", "attention", file, "pieces#3"),
+    assert found(root) == [("series-piece-missing", "fails", "visual/series/pkit.yaml", "pieces#2")]
+
+
+def test_a_reserved_entry_keeps_its_number_from_the_pieces_after_it(tmp_path: Path) -> None:
+    root = holding(tmp_path, "a", "b")
+    declare(root, "story", "a", {"piece": "history", "pin": 2}, "b")
+    assert positions(root).get("b") == ("story", 3, "03")
+
+
+@pytest.mark.parametrize("elsewhere", [False, True], ids=["in-no-series", "in-another-series"])
+def test_a_series_whose_name_a_piece_outside_it_takes_fails(
+    tmp_path: Path, elsewhere: bool
+) -> None:
+    root = holding(tmp_path, "story", "a")
+    declare(root, "story", "a")
+    if elsewhere:
+        declare(root, "other", "story")
+    report = [(f, level) for f, level in checks.check(root).judged if ours(f.code)]
+    assert [(f.code, level, f.file) for f, level in report] == [
+        ("series-name-taken", "fails", "visual/series/story.yaml")
     ]
+    assert "give the piece another name, or the series another name" in report[0][0].fix
 
 
 def test_a_piece_one_series_names_twice_fails(tmp_path: Path) -> None:
@@ -154,7 +169,7 @@ def test_an_order_that_leaves_a_piece_no_free_number_before_a_later_pin_fails(
     report = [
         (f.code, level, f.where, f.message)
         for f, level in checks.check(root).judged
-        if f.code in LABELS
+        if ours(f.code)
     ]
     assert report == [
         (
@@ -181,7 +196,7 @@ def test_a_series_file_with_no_binding_fails(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("name", "rule"),
-    [("01-x", "begins with a letter"), ("no", "no word YAML reads")],
+    [("01-x", "begins with a letter"), ("no", "taken whole, is not one YAML reads")],
     ids=["digit", "yaml-word"],
 )
 def test_a_series_file_whose_name_breaks_a_piece_names_shape_fails_naming_the_rule(
@@ -189,7 +204,7 @@ def test_a_series_file_whose_name_breaks_a_piece_names_shape_fails_naming_the_ru
 ) -> None:
     root = holding(tmp_path, "a")
     declare(root, name, "a")
-    report = [(f, level) for f, level in checks.check(root).judged if f.code in LABELS]
+    report = [(f, level) for f, level in checks.check(root).judged if ours(f.code)]
     assert [(f.code, level, f.file) for f, level in report] == [
         ("series-name", "fails", f"visual/series/{name}.yaml")
     ]
@@ -203,7 +218,7 @@ def test_a_piece_folder_named_with_a_leading_number_fails_naming_the_rule(
     root = holding(tmp_path, "01-pkit")
     if unbound:
         write(root / "visual" / "pieces" / "01-pkit" / "content.en.yaml", "title: x\n")
-    report = [(f, level) for f, level in checks.check(root).judged if f.code in LABELS]
+    report = [(f, level) for f, level in checks.check(root).judged if ours(f.code)]
     assert [(f.code, level, f.file) for f, level in report] == [
         ("piece-name", "fails", "visual/pieces/01-pkit")
     ]
