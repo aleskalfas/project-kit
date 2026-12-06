@@ -1,20 +1,23 @@
 component: project-management
 kind: none
 body: >
-  Internal. DEC-097 decides that a change's base is the merge base of its
-  head and its base branch, which the build's and each reviewer's brief
-  name. A Task whose change can meet its review only once its base holds
-  another change, which its author may not take in, may step back: the
-  person is asked, with the coordinating session's recommendation,
-  whether it steps back, stays where it stands waiting on that change or
-  takes another route, every act of a step back is confirmed before any
-  is made, and a Task that steps back is rebuilt from a fresh branch once
-  the other change lands. A Task kept waiting takes in its base and goes
-  on by itself once that change lands. A Task in Review may
-  move back once its pull request is closed unmerged. Where
-  software-engineering is installed, a conventions entry that departs from
-  a line marked blocking lands first, in a Task of its own. It refines
-  DEC-006, DEC-026, DEC-028, DEC-035, DEC-059, DEC-063, DEC-064, DEC-081,
-  DEC-082, DEC-086, DEC-091 and DEC-092 in place, and overturns
-  DEC-060 in part. Nothing is built until its Task, which declares its own
-  changeset, so no surface moves here.
+  Internal. Three records, accepted together. DEC-098 decides that a
+  change's base is the merge base of its head and its base branch, which
+  the build's and each reviewer's brief name. DEC-097 decides that a Task
+  whose change can meet its review only once its base holds another
+  change, which its author may not take in, may step back: the person is
+  asked, every act of a step back is confirmed before any is made, and a
+  Task that steps back is rebuilt from a fresh branch once the other
+  change lands. A Task in Review may move back once its pull request is
+  closed unmerged. Where software-engineering is installed, a conventions
+  entry that departs from a line marked blocking lands first, in a Task of
+  its own. DEC-099 decides that the person may instead keep the Task
+  waiting on that change, out of the line, and that it takes in its base
+  and goes on by itself once the change lands; that a session wider than
+  the builder looks at a step-back question and recommends a route before
+  the person is told; and that a reader lists every Task with an open
+  question, by priority then age, with a label that mirrors it. Together
+  they refine DEC-006, DEC-026, DEC-028, DEC-035, DEC-059, DEC-063,
+  DEC-064, DEC-081, DEC-082, DEC-086, DEC-091 and DEC-094 in place, and
+  DEC-097 overturns DEC-060 in part. Nothing is built until their Tasks,
+  each of which declares its own changeset, so no surface moves here.
