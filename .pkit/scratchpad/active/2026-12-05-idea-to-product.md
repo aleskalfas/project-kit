@@ -130,7 +130,7 @@ What B must hold, walking the habit app through it:
 - **an anchored brief.** A brief becomes an artefact with anchors, accepting that any principle change flags the whole brief. Only this way buys the flag.
 
 **B1. A capability of its own, thin.** It owns:
-- the intended experience and the principle, in places its package metadata declares, so friction tracks them; a principle names its field, cites evidence in evidence's form from its own folder's scope, and states its strength in words;
+- the intended experience and the principle, in places its package metadata declares, so friction tracks them; a principle names its field, cites evidence in evidence's form from its own folder's scope, and shows its support, which B derives and nobody writes (see "A principle's support", below);
 - design checks: what was tried, against which principle and intended experience, and what happened, plainly, without lean-business's time boxes and cycles. Where a check needs that rigour, it is a business-model test in disguise and goes to lean-business;
 - its own research save, modelled on lean-business DEC-006: a save command bound to an object of B's own, a principle or its field, never to a folder, and a privilege beyond that save in its permission fragment;
 - a point that accepts researchers (below);
@@ -155,6 +155,12 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
 - **How one is made.** B's skill authors it with the agent-authoring means: web tools, notes in B's note shape, its shell held to B's save. B ships the privilege beyond the save, and the project denies it to its own researcher with `pkit permissions grant` in the project's grants, since a shipped fragment cannot name an agent the project has not authored yet. That grant changes the project's permissions, so the skill writes it only on the person's word in its own conversation, and B's record says so.
 - **How it is found.** B defines a point that accepts researchers, its entries combined as a union (COR-052, COR-053). The project fills it with a file listing its own researchers and the fields each covers, and a capability may contribute too: lean-business could contribute its business researcher for its field, without B ever naming lean-business. Finding "a researcher for this field" stays swappable.
 - **How B notices one is needed.** Each principle names its field. When the person states an intended experience or a principle in a field no listed researcher covers, or a principle cites no research, the skill says so and offers to author a researcher for that field.
+
+### A principle's support
+
+The person's choice on 2026-12-06: **B derives a principle's support from what is attached to it, and nobody writes it.** No research and no test: *assumed*. Research cited: *researched*. A decided design check with this product's own people: *borne out here* or *contradicted here*, the latest decided check winning over research. The person's judgement stays in deciding a check's outcome and whether a study applies. A feature resting on an *assumed* or *contradicted here* principle is shown as at risk. Set aside:
+- a support the person writes by hand, in words or as a number: it drifts from the evidence, and a number claims more precision than a judgement has;
+- a certainty grade of research quality (GRADE): it rates studies alone and does not tell research elsewhere from a test with the product's own people. It may later refine *researched*.
 
 ### Carrying a principle into another setting, across repositories
 
@@ -245,7 +251,6 @@ The person's product tries B from a release candidate (E1). Each candidate is ch
 
 ## Open questions
 
-- **A principle's strength.** Words or a fixed scale? A scale is checkable but invites false precision.
 - **The carry-over.** An artefact of its own, or a principle anchored on a second setting's intended experience?
 - **Design checks:** is "plainly, without time boxes" enough, or do they need a declared expectation before they run, as lean-business's experiments do?
 - **A researcher of B's own:** does B ship one general researcher held to its save, or only the save and the guidance, every researcher authored by the project?
