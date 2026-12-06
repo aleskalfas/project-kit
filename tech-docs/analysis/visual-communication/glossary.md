@@ -653,7 +653,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 ## TERM-pinned-position — pinned position
 
-**Example:** The `capabilities` deck stands at 2 in the `pkit` series when it is marked final, so 2 becomes its pinned position. Once the `pkit` deck before it leaves the series, the `capabilities` deck keeps 2, and 1 stays free.
+**Example:** The `capabilities` deck stands at 2 in the `pkit` series when it is marked final, so 2 becomes its pinned position. Once the `pkit` deck before it moves after it, the `capabilities` deck keeps 2, the `pkit` deck takes 3, and 1 stays free.
 
 **Distinctions:**
 
