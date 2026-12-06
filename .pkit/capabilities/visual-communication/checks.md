@@ -697,7 +697,7 @@ Written code, its declaration and its record are described in [What is made from
 
 ### Series
 
-A series and the positions it gives are described in [The files of the visual work](files.md#a-series). These follow DEC-085 point 5. Each points at the series' file, `<location>/series/<name>.yaml`, at `pieces#<n>`, the entry at the place `<n>` in its list, where it names one. Who is asked for attention is the project, which keeps the series. A check of one piece judges no series. A series file that cannot be read, is not bound or is of another shape takes none of these but `series-name`, which a file's name takes whatever the file holds. One that cannot be read or is not bound takes `file-unreadable` or `binding` ([Files and binding](#files-and-binding)), and one of another shape is the core's data validation's to report.
+A series and the positions it gives are described in [The files of the visual work](files.md#a-series). The findings on what a series lists follow DEC-085 point 5, and `series-name` follows the name shape a piece takes (DEC-002 point 4). Each points at the series' file, `<location>/series/<name>.yaml`, at `pieces#<n>`, the entry at the place `<n>` in its list, where it names one. Who is asked for attention is the project, which keeps the series. A check of one piece judges no series. A series file that cannot be read, is not bound or is of another shape takes none of these but `series-name`, which a file's name takes whatever the file holds. One that cannot be read or is not bound takes `file-unreadable` or `binding` ([Files and binding](#files-and-binding)), and one of another shape is the core's data validation's to report.
 
 | Label | What it means | Level | Where it points |
 |---|---|---|---|
