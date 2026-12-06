@@ -1,0 +1,15 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A change's base and the step back are decided (DEC-097): a change's base
+  is the merge base of its head and its base branch, which the build's and
+  each reviewer's brief name. A Task whose change must wait on another change
+  its branch cannot take in steps back: once the person confirms every act,
+  its pull request is closed, its branch deleted, and it moves back to
+  Backlog or Todo, waits on the other change and is rebuilt from a fresh
+  branch. A Task in Review may move back once no pull request of it is open.
+  Where software-engineering is installed, a conventions entry that code
+  would depart from lands first, in a Task of its own. The commands and the
+  skill follow in their own change.
