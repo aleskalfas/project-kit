@@ -69,7 +69,7 @@ These keep a later refinement free to read a content file, or the components it 
 - **What a program writes lies apart too.** A picture or a local component that a program writes while a piece is prepared, with the record beside it, lies apart from the pictures and the files people put in the piece. The record of work outside the engine and outputs places it ([visual-communication:DEC-006-work-outside-the-engine-and-outputs] point 4).
 - **A piece's brief lies apart from both** (refinement per [visual-communication:DEC-029-piece-brief]). It holds no content, and no command changes what it says. Its name tells it apart from the content files.
 - **Their names tell them apart,** so a path can select a project's content files alone.
-- **A series lies apart from both,** in a folder of its own: it holds a person's order and the pins marking final writes, and no render, export or release rewrites it (refinement per [visual-communication:DEC-085-series-of-pieces] point 1).
+- **A series lies apart from both,** in a folder of its own: it holds a person's order and the pins that marking final and writing the pins back write, and no render, export or release rewrites it (refinement per [visual-communication:DEC-085-series-of-pieces] point 1).
 
 ### 6. The check is one validator of the project's validation
 
