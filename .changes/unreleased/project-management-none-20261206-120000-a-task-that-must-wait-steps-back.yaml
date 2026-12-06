@@ -9,12 +9,12 @@ body: >
   whether it steps back, stays where it stands waiting on that change or
   takes another route, every act of a step back is confirmed before any
   is made, and a Task that steps back is rebuilt from a fresh branch once
-  the other change lands. A Task kept waiting takes in its base and is
-  reviewed again by itself once that change lands. A Task in Review may
+  the other change lands. A Task kept waiting takes in its base and goes
+  on by itself once that change lands. A Task in Review may
   move back once its pull request is closed unmerged. Where
   software-engineering is installed, a conventions entry that departs from
   a line marked blocking lands first, in a Task of its own. It refines
-  DEC-006, DEC-026, DEC-028, DEC-035, DEC-059, DEC-063, DEC-064, DEC-082,
-  DEC-086 and DEC-091 in place, and overturns
+  DEC-006, DEC-026, DEC-028, DEC-035, DEC-059, DEC-063, DEC-064, DEC-081,
+  DEC-082, DEC-086, DEC-091 and DEC-092 in place, and overturns
   DEC-060 in part. Nothing is built until its Task, which declares its own
   changeset, so no surface moves here.
