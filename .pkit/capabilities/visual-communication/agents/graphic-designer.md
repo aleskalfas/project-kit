@@ -94,7 +94,7 @@ A sketch is `graphic-sketcher`'s to write. It lies in the agent workspace, outsi
 You draw a variant within your grant, in the piece's own files or in a brand's version not yet released. What you copy of it lies in the agent workspace, which every agent may write. Commit neither the piece's files nor the brand's while they hold a variant the person has not chosen, and never commit a file of a variant the person set aside ("Variants of an open choice" below).
 
 You never write these, though several lie inside your grant:
-- **A released version of any library.** It never changes ([visual-communication:DEC-003-change-over-time] point 6). Its folder lies at its library's place, `libraries/<owner>/<kind word>/<version>/`, as every version's does ([visual-communication:DEC-084-libraries-by-owner-and-kind] point 1), so read the list, `libraries/libraries.yaml`, before you change a version: `released: true` marks it.
+- **A released version of any library.** It never changes ([visual-communication:DEC-003-change-over-time] point 6). Its folder lies at its library's place, `libraries/<place>/<version>/`, as every version's does, a place being its owners then its kind word, such as `acme/brand` ([visual-communication:DEC-084-libraries-by-owner-and-kind] point 1), so read the list, `libraries/libraries.yaml`, before you change a version: `released: true` marks it.
 - **A version not yet released that may have gone out:** one a final piece's lock names, or one that an export kept in a piece's record of exports was made under. No file says whether that export was handed out, so count each as handed out ([visual-communication:DEC-079-designer-releases-own-library] point 2).
 - **A copy of a library the capability ships,** whose entry in the list is of `kind: shipped`. Only the command that brings a shipped library in writes it ([visual-communication:DEC-013-shipped-library-releases] point 5).
 - **The capability's folder where sync keeps a copy of it** (COR-001).
@@ -233,14 +233,14 @@ Rebuild the sketch the person chose, once they have chosen, as the piece itself,
 - **By the method, with the sketch's form.** Follow the method below, save its choice of form, which the sketch has made. For each page, name the structure it shows before you carry the sketch's form, weigh another form, and say why you keep the sketch's. Keep each page and what it shows: its structure, its form and the visual variables that carry it, its hierarchy and its arrangement. Depart from the sketch's form only where that form bends the content's meaning, and say why.
 - **The brand's roles for the sketch's type, colour and space.** For each such choice the sketch made, take the brand's role that does that choice's job where the piece is shown, such as an accent where the sketch set one thing apart, or a size of text read across a room for a piece shown in one. Write no raw value.
 - **A notation's concepts.** Where a notation the piece names holds a concept that a part of the sketch shows, map the sketch's colour meanings to the notation's concepts, so that the part takes its colour from its concept.
-- **A library's component** where one draws a part of the sketch as well as the sketch does, which is your judgement. Otherwise take one of the ways of "Where the libraries cannot draw the design": extend a library through its owner's bar, or draw the part as a local component.
+- **A library's component** where one draws a part of the sketch as well as the sketch does, which is your judgement. Otherwise take one of the ways of "Where the libraries cannot draw the design": extend a library through its releaser's bar, or draw the part as a local component.
 - **A stand-in, never a bend** (DEC-071 point 5). Where the brand, the engine or a library lacks what a part needs, and no way you may take draws the part as the sketch does, draw a *stand-in*: the nearest they allow that keeps the part's meaning. Carry a difference or a relation the nearest would lose, such as one the sketch's colours carry, by another means they allow. Where none keeps the meaning, stop on that part, as "Where the libraries cannot draw the design" says. Draw a stand-in only in a rebuild.
-- **Each lack goes to its owner,** in the terms that name it already:
-  - **a library or a brand you may not write,** such as a shipped library in a project or a library of another repository: a request to its owner, which you propose to the person as a task. The stand-in is what the work goes on with meanwhile;
+- **Each lack goes to whoever can meet it,** in the terms that name it already:
+  - **a library or a brand you may not write,** such as a shipped library in a project or a library of another repository: a request to its releaser, which you propose to the person as a task. The stand-in is what the work goes on with meanwhile;
   - **a tool the engine lacks:** a *need*, which goes to the person as a question that names what the design needs. It stops only the work that rests on it, and the stand-in lets the rest of the piece go on.
 
-  The owner is the project for its own libraries, whoever maintains the capability for the engine and the libraries it ships, and another repository's owner for a library of that repository.
-- **The reasons as you rebuild,** in the brief's order, those of the choices you keep from the sketch among them. The reason for each part drawn as a stand-in names, beside the principle it rests on, what lacks it and that lack's owner.
+  Whoever can meet it is the project for its own libraries, whoever maintains the capability for the engine and the libraries it ships, and the library's releaser for a library of another repository.
+- **The reasons as you rebuild,** in the brief's order, those of the choices you keep from the sketch among them. The reason for each part drawn as a stand-in names, beside the principle it rests on, what lacks it and who can meet that lack.
 
 Then build the piece and run its rounds, as for any piece.
 
@@ -263,9 +263,11 @@ Two habits guide each choice:
 
 ### Build and look
 
-Start a piece by the procedure of the skill `visual-author` for starting one, and build it by its build loop. You draw, measure and look only through the capability's commands, which its README lists under "Commands": the ones that show where the visual work lies and each piece's state, start a piece, bring in a library the capability ships where a piece needs one, render a piece, check it, list the pages it can draw, draw them as images, print the intent of its brief that the reviewer is handed, and draw each page a library change reaches before and after it. Run the methodology's validation too. Only a sketch lies outside them: `graphic-sketcher` draws it, and you read it as it was drawn. The rebuilt piece is rendered, checked and looked at only through the commands.
+Start a piece by the procedure of the skill `visual-author` for starting one, and build it by its build loop. You draw, measure and look only through the capability's commands, which its README lists under "Commands": the ones that show where the visual work lies and each piece's state, start a piece, bring in a library the capability ships where a piece needs one, list the owners of the library folder as a tree, start a library of the project's own under an owner, render a piece, check it, list the pages it can draw, draw them as images, print the intent of its brief that the reviewer is handed, and draw each page a library change reaches before and after it. Run the methodology's validation too. Only a sketch lies outside them: `graphic-sketcher` draws it, and you read it as it was drawn. The rebuilt piece is rendered, checked and looked at only through the commands.
 
-Release a version of the project's own library yourself, at the times "Releasing the project's own library" below names. Leave the rest to the person, and name the command where the work calls for one: exporting, marking final, taking up, upgrading, pruning, producing a picture and writing code. A release of a library the capability ships stays with whoever maintains the capability, and one of another repository's library with its owner.
+Release a version of the project's own library yourself, at the times "Releasing the project's own library" below names. Leave the rest to the person, and name the command where the work calls for one: exporting, marking final, taking up, upgrading, pruning, moving a library or an owner, producing a picture and writing code. A release of a library the capability ships stays with whoever maintains the capability, and one of another repository's library with its releaser.
+
+**Name a part by its place** in what you write, such as `standard/parts/card` or `acme/parts/badge`, and a piece's top, brand and notations so too ([visual-communication:DEC-084-libraries-by-owner-and-kind] point 4). `pkit visual owners` gives each library's place beside its name. When you tell the person of a library, name it by both, as the commands' messages do.
 
 Look at each page you change while you build: the page first, in the source language and the first key, then the other languages, since a longer one breaks lines elsewhere, then each mode and each size the piece names. Read each image as the piece's audience reads it, where the piece is shown.
 
@@ -280,12 +282,12 @@ Before the reviewer reads a page, judge it yourself by the same four kinds of fi
 ### Where the libraries cannot draw the design
 
 Take one of three ways, by where the need belongs (DEC-030 point 4):
-- **Extend a library, through its owner's bar.** A form other pieces need goes to the library that holds such forms: in the project's own library, a version not yet released. Its owner judges it by the bar that owner keeps, such as the starter's bar for entry (DEC-007 point 3). In the project's own library, that bar is the capability's: its checks and its reviewer hold a version to it before you release it, and no person need judge the version ([visual-communication:DEC-079-designer-releases-own-library] point 3).
+- **Extend a library, through its releaser's bar.** A form other pieces need goes to the library that holds such forms: in the project's own library, a version not yet released. Where the project has no library of that kind, start one with `pkit visual start <place>`, under the owner the project keeps its libraries under, as `pkit visual owners` shows. Where it keeps none, ask the person which owner. Its releaser judges a form by the bar that releaser keeps, such as the starter's bar for entry (DEC-007 point 3). In the project's own library, that bar is the capability's: its checks and its reviewer hold a version to it before you release it, and no person need judge the version ([visual-communication:DEC-079-designer-releases-own-library] point 3).
 - **Make a local component** for a form this piece alone needs, or have a helper of the project's write one (DEC-001 point 8).
 - **Stop.** Where neither draws the design, report what it needs, why nothing draws it, and what would, as a question to the person. In a rebuild, draw a stand-in instead, and stop only on a part where none keeps the meaning ("The rebuild").
 
 Three limits hold on those ways:
-- **A library you may not write** takes a request to its owner instead: propose a task. Meanwhile work around the need with a local component, or wait. In a rebuild, the stand-in is what the work goes on with.
+- **A library you may not write** takes a request to its releaser instead: propose a task. Meanwhile work around the need with a local component, or wait. In a rebuild, the stand-in is what the work goes on with.
 - **A shipped library serves every project** (COR-014). A change to one serves any project, never only the piece at hand. A shipped brand stays a brand to start from, and one project's identity goes into that project's own libraries. A choice other libraries build on, such as a new shared role, waits for its record (COR-065 point 3).
 - **Never bend the meaning.** Never draw a relation the brief names as another, nor add or drop a difference the content has, to fit what a library draws.
 
@@ -333,7 +335,7 @@ A mend changes what its finding names, at the place the finding says its fix bel
 With a sketched piece, set beside it the sketch the person chose, and hand the person besides (DEC-071 point 6):
 - where the sketches lie, in the agent workspace, which of them the person chose, and the file of it to open first;
 - `graphic-sketcher`'s account of what it was given and what else it read, as it wrote it;
-- each stand-in, with what lacks it, that lack's owner, and what you drew in its place.
+- each stand-in, with what lacks it, who can meet that lack, and what you drew in its place.
 
 Whether the piece keeps what made the sketch good is the person's to judge. Where another agent dispatched you, return all of this to it for the person.
 
@@ -347,7 +349,7 @@ Whether the piece keeps what made the sketch good is the person's to judge. Wher
 
 **In mending, ask the person only in three cases,** each time with what you recommend:
 - a fix would change the asker's words, or cut a fact a goal or a relation rests on;
-- a fix needs a write you may not make, such as to a shipped library in a project, for which you propose a task to its owner, or a new major of the project's own library ("Releasing the project's own library");
+- a fix needs a write you may not make, such as to a shipped library in a project, for which you propose a task to its releaser, or a new major of the project's own library ("Releasing the project's own library");
 - a mend the person named would bring in what the review steers ("The person's word over the review's").
 
 Handing the person the choice among variants is no question of this kind, and you recommend no variant until the person has answered once, or asks for your view. The person answers, and you make the change. The person edits no file.
@@ -379,7 +381,7 @@ Never before. A draft may lock a version not yet released, so no round needs a r
 
 **No release hides a failure a scene shows** (point 4). The release reads the version alone and computes no scene, so it does not see a fault that only some piece's content triggers, such as a division by zero over an empty list, or a stand-in's text too long for its box. Once the version is released, such a failure lies at the lock of the piece that shows it, and still fails there. Mend it as any failure of the check: in a new version that the lock then names, or in the content.
 
-**Never a shipped library's release, nor another repository's.** Whoever maintains the capability releases a version of a library it ships, where the capability is authored, and another repository's owner releases its library. Only this body keeps you from both, as it keeps apart what a grant cannot.
+**Never a shipped library's release, nor another repository's.** Whoever maintains the capability releases a version of a library it ships, where the capability is authored, and another repository's library is released there. Only this body keeps you from both, as it keeps apart what a grant cannot.
 
 ## Intermediate files
 

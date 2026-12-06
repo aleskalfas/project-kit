@@ -10,7 +10,10 @@ kinds:
   ([project-management:DEC-005-linking-and-containment]); with them on, no wait
   of its own or its ancestors' is open ("Readiness in sequence", below)
 - in a project with a topology, a Task In Progress whose claim no longer counts,
-  since its seat was released (point 9). Lapse is not built yet.
+  since it lapsed, its work having not renewed it within the topology's limit, or
+  its seat was released (point 9). The ownership seam's fold judges both
+  (``_lib/instance_claims.read_owner``), and the take, ``start-work``, then claims
+  the Task, its fold judging the lapsed claim alike.
 
 A Task in Review is neither, even where its seat was released: it waits on its
 reviewers and a person, who lands it or hands it over (point 9,
@@ -113,7 +116,10 @@ summary names no owner or cannot hold, puts one that names this clone's seat
 first, and passes by one another seat holds. The take's check, a fold of the
 offered Task's whole log (``instance_claims.read_owner``), then decides each
 offer as :func:`in_pool` and :func:`owned_by` judge it, and mends a summary
-that does not name the seat whose claim holds the Task. While this clone's
+that does not name the seat whose claim holds the Task. A Task whose summary
+names another seat that holds it is passed by, even where its claim lapsed: the
+pool's offer of a Task unchanged for longer than the limit is not built yet
+(#3831). While this clone's
 take of its seat has a clear of the seat's summaries left, :func:`taker`
 refuses (DEC-086 point 6).
 
@@ -726,7 +732,7 @@ def summary_offers(
     read as not among them. A Task whose summary names this clone's seat is its
     own. Any other is held, and passed by. The take's check then decides each
     offer from the Task's comments. A Task In Progress that has not changed
-    within a limit is not offered for it, since no lapse is built yet."""
+    within the limit is not offered for that yet (#3831)."""
     by_number = {
         row["number"]: row
         for row in rows

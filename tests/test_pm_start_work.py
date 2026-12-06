@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1227,6 +1228,48 @@ def test_a_claim_whose_seat_was_released_is_no_claim(run_main, sw, seats, capsys
     assert rc == 0
     assert ("move", "in-progress") in mutations
     assert "#42 claimed for seat worker-2, instance 2" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("renewed", "taken"),
+    [
+        pytest.param(None, True, id="lapsed"),
+        pytest.param("2026-10-26T20:00:00Z", False, id="renewed-within-the-limit"),
+    ],
+)
+def test_the_take_claims_a_task_whose_claim_lapsed(
+    run_main, sw, monkeypatch, capsys, renewed, taken
+) -> None:
+    """DEC-059 points 7 and 9: worker-1's clone still holds its seat, but its work
+    has not renewed its claim on the Task In Progress within the limit, so the
+    claim lapsed: the guard passes, and this clone's claim holds the Task. One the
+    work renewed within the limit is refused."""
+    claims = sw.instance_claims
+    ownership = claims.ownership
+    holders = {
+        "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+        "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+    }
+    github = FakeGitHub()
+    github.add(42, assignees=("me",), labels=("type:bug", "state:in-progress"))
+    github.post(42, _seat_claim(sw, "worker-1", 1, "k1"), created="2026-10-25T00:00:00Z")
+    if renewed is not None:
+        renewal = ownership.format_event_comment(
+            event="renew", instance=1, seat="worker-1", seat_number=1, clone="k1"
+        )
+        github.post(42, renewal, created=renewed)
+    reading = claims.claim_lapse.Reading(CAP_ROOT, {}, timedelta(hours=24), github)
+    topology = claims.Topology(claims.Seat("worker-2", 2, "worker"), holders, lapse=reading)
+    topology_with(claims, monkeypatch, topology, key="k2")
+    rc, mutations = run_main(_task(["type:bug", "state:in-progress"]), github=github)
+    if taken:
+        assert rc == 0
+        assert "#42 claimed for seat worker-2, instance 2" in capsys.readouterr().out
+        assert "event=claim instance=2 seat=worker-2" in github.issues[42].comments[-1]["body"]
+    else:
+        assert rc == 2
+        assert "#42 is owned by seat worker-1, instance 1" in capsys.readouterr().err
+        assert not [m for m in mutations if m[0] == "ownership"]
 
 
 def test_another_seats_task_is_refused(run_main, sw, seats, capsys) -> None:

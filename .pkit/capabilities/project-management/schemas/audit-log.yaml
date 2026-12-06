@@ -67,6 +67,15 @@ events:
     fields: [instance, seat, seat_number, clone, name, id]
     required: [instance]
     summary: An instance releases an issue once it is done.
+  renew:
+    family: ownership
+    fields: [instance, seat, seat_number, clone, name, id]
+    required: [instance]
+    summary: >-
+      In a project with a topology, the owner's work renews its claim on a Task,
+      naming the claim's seat, its number and the clone's key, so the claim does
+      not lapse (project-management DEC-059 point 9). It changes no owner, and
+      reads as one line.
   state-claim:
     family: state-issue
     fields: [key, clone, place, id]

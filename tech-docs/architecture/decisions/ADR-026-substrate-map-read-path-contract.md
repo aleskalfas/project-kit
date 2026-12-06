@@ -296,6 +296,13 @@ declarations), and the prose of this record. They decide nothing. The map alone
 decides where an axis lives, through the seam (refinement per
 [ADR-074](ADR-074-board-carried-state-read.md)).
 
+**An axis kept outside the map.** The `discipline` axis lies outside the map, as
+the `review` axis does, and is the one axis whose values no schema fixes: the
+wiring resolver supplies them when a command runs. The classification check and
+the label read path read it as a label of the methodology's own,
+`discipline:<value>`, and the seam binds it nowhere (refinement per
+[project-management:DEC-095-builder-by-discipline] point 1).
+
 **The composition ordering, and the requirement it places on the code.** The seam
 resolves the adopter-binding question first, and nothing beneath it decides
 carriage (refinement per [ADR-074](ADR-074-board-carried-state-read.md)). The

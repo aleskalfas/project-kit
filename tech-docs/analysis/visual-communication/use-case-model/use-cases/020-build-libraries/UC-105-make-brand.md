@@ -17,6 +17,8 @@ pkit:
         - visual-communication:DEC-004#9
         - visual-communication:DEC-007#4
         - visual-communication:DEC-025#4
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#6
         - COR-017
         - COR-013
         - COR-001
@@ -41,7 +43,7 @@ pkit:
 
 **Main path:**
 
-1. The developer starts a brand, as a library the project owns.
+1. The developer starts a brand, as a library the project owns, under an owner of the project's, such as its company's name.
 2. The developer gives the brand its values: colours, fonts, sizes and spacing. Where the brand has a logo, the developer gives it as a picture file of the brand.
 3. The developer names the brand's axes, such as a colour scheme and a contrast. For each axis, the developer names its modes, such as light and dark, and its default mode.
 4. For each mode, the developer gives the values that differ in it, such as a dark mode's own logo or a phone's smaller one.
@@ -66,7 +68,7 @@ pkit:
 - **The goal:** written for whoever makes a brand, from modes on several axes, one of the capability's shared choices (#2424). On 1 November the maintainer named a colour scheme, a device, an audience and a contrast as axes, for an online game platform. The goal rests on a brand's modes, which lie on axes that vary apart ([DEC-004 point 2](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#2-modes-lie-on-axes-and-each-axis-changes-values-or-sizes)).
 - **Its approval:** modes on several axes were decided under the maintainer's delegation, and he approved them with the plan of #2423 the same day.
 - **The steps:**
-  - **Steps 1, 2 and 4:** a brand keeps its values as design tokens, and its modes in one document, in the format design tools share ([DEC-004 point 1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#1-a-brands-values-are-design-tokens-in-the-dtcg-format)).
+  - **Steps 1, 2 and 4:** a brand keeps its values as design tokens, and its modes in one document, in the format design tools share. A command starts a brand under an owner, in the owner's folder `brand` (DEC-084 points [1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-084-libraries-by-owner-and-kind.md#1-an-owners-folder-holds-its-libraries-by-kind) and [6](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-084-libraries-by-owner-and-kind.md#6-the-capabilitys-commands-alone-make-and-move-the-folder), [DEC-004 point 1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#1-a-brands-values-are-design-tokens-in-the-dtcg-format)).
   - **Steps 2 and 4, and variants 2b and 4a:** a brand gives its logo as a file of its own, perhaps another in a mode or at a size. No brand owes one. Within one size, it gives the logo in every mode that alters only colours and pictures, or in none, at one proportion ([DEC-025 point 4](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-025-picture-files.md#4-a-brand-gives-a-picture-role-a-file-and-no-brand-owes-one)).
   - **Steps 3 and 5:** modes lie on axes, each with its default mode. An axis alters only values that move nothing, such as colours and pictures, or any value (DEC-004 points 1 and [2](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#2-modes-lie-on-axes-and-each-axis-changes-values-or-sizes)).
   - **Steps 6 and 7:** a brand holds how it draws the layouts of the kinds of piece it serves, and what it lacks is reported ([DEC-001 point 5](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md#5-libraries-hold-values-structure-or-meaning)).
