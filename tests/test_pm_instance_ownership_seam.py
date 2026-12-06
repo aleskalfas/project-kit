@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -562,6 +562,172 @@ def test_a_handoff_made_before_its_targets_take_does_not_count(io) -> None:
     assert res.owners == frozenset()
     judged = res.judgement(2)
     assert judged is not None and judged.verdict == io.VOID
+
+
+# ---- renewal and lapse (ADR-041 point 7, DEC-059 point 9) -----------------
+
+#: The topology's limit in these tests, and the times around it.
+_LIMIT = timedelta(hours=24)
+_CLAIMED = "2026-10-26T08:00:00Z"
+_CLAIMED_AT = datetime(2026, 10, 26, 8, 0, tzinfo=UTC)
+
+
+def _lapse(io, *, hours_after: float | None, in_progress: bool | None = True, waiting=frozenset()):
+    """What decides a lapse, read `hours_after` the claim, or with no time of
+    reading where None."""
+    now = None if hours_after is None else _CLAIMED_AT + timedelta(hours=hours_after)
+    return io.Lapse(in_progress, _LIMIT, now, waiting)
+
+
+def _claimed(io, *, renewals=(), cid=_AFTER_THE_TAKE):
+    """Seat w-1's claim, made at `_CLAIMED`, then a renewal at each time of
+    `renewals`, given as (seat, key, time)."""
+    comments = [
+        _seat_comment(
+            io, event="claim", instance=1, seat="w-1", key="k1", created=_CLAIMED, cid=cid
+        )
+    ]
+    for i, (seat, key, created) in enumerate(renewals, start=1):
+        comments.append(
+            _seat_comment(
+                io, event="renew", instance=1, seat=seat, key=key, created=created, cid=cid + i
+            )
+        )
+    return comments
+
+
+def _judged(io, comments, lapse):
+    res = io.resolve_owner(
+        comments=comments,
+        labels=[],
+        assignee_login="alice",
+        holders=_holders(io, w_1="k1", w_2="k2"),
+        lapse=lapse,
+    )
+    return res, res.judgement(1)
+
+
+def test_a_claim_on_a_task_in_progress_lapses_once_its_work_stops(io) -> None:
+    """DEC-059 point 9: a claim its work has not renewed within the limit lapses,
+    by GitHub's times, so the Task returns to the pool."""
+    res, judged = _judged(io, _claimed(io), _lapse(io, hours_after=25))
+    assert (judged.verdict, judged.reason) == (
+        "void",
+        "its work has not renewed it within the limit",
+    )
+    assert judged.renewed == _CLAIMED_AT
+    assert res.owners == frozenset() and res.claimants == frozenset()
+
+
+def test_a_claim_counts_within_the_limit(io) -> None:
+    res, judged = _judged(io, _claimed(io), _lapse(io, hours_after=23))
+    assert judged.verdict == "counts" and res.owners == frozenset({1})
+
+
+def test_a_renewal_runs_the_limit_from_itself(io) -> None:
+    """The limit runs from the claim's last renewal, so a Task whose work goes on
+    stays its seat's past the limit from its claim."""
+    comments = _claimed(io, renewals=[("w-1", "k1", "2026-10-27T06:00:00Z")])
+    res, judged = _judged(io, comments, _lapse(io, hours_after=40))
+    assert judged.verdict == "counts" and res.owners == frozenset({1})
+    assert judged.renewed == datetime(2026, 10, 27, 6, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("seat", "key"),
+    [pytest.param("w-2", "k1", id="another-seat"), pytest.param("w-1", "k9", id="another-key")],
+)
+def test_only_a_renewal_naming_the_claims_seat_and_key_renews_it(io, seat, key) -> None:
+    comments = _claimed(io, renewals=[(seat, key, "2026-10-27T06:00:00Z")])
+    res, judged = _judged(io, comments, _lapse(io, hours_after=40))
+    assert judged.verdict == "void" and res.owners == frozenset()
+
+
+def test_a_renewal_changes_no_owner(io) -> None:
+    """A renewal from an instance that holds no claim makes it no owner."""
+    comments = [
+        _seat_comment(io, event="renew", instance=2, seat="w-2", key="k2", created=_CLAIMED)
+    ]
+    res = io.resolve_owner(
+        comments=comments, labels=[], assignee_login="alice", holders=_holders(io, w_2="k2")
+    )
+    assert res.owners == frozenset() and res.judgements == ()
+
+
+@pytest.mark.parametrize(
+    "lapse",
+    [
+        pytest.param({"in_progress": False}, id="not-a-task-in-progress"),
+        pytest.param({"waiting": frozenset({("w-1", "k1")})}, id="its-build-waits"),
+    ],
+)
+def test_a_claim_that_does_not_lapse_counts_past_the_limit(io, lapse) -> None:
+    """A claim on a Task in Review, in Backlog or on a container never lapses,
+    and nor does the claim that started a build that waits on a question or on
+    its hand-back (DEC-059 point 9, DEC-063 point 6)."""
+    res, judged = _judged(io, _claimed(io), _lapse(io, hours_after=200, **lapse))
+    assert judged.verdict == "counts" and res.owners == frozenset({1})
+
+
+def test_a_waiting_build_keeps_only_the_claim_that_started_it(io) -> None:
+    _res, judged = _judged(
+        io, _claimed(io), _lapse(io, hours_after=200, waiting=frozenset({("w-2", "k2")}))
+    )
+    assert judged.verdict == "void"
+
+
+@pytest.mark.parametrize(
+    ("hours_after", "in_progress", "reason"),
+    [
+        pytest.param(None, True, "the time of reading could not be read", id="no-time"),
+        pytest.param(30, None, "its issue's state could not be read", id="no-state"),
+    ],
+)
+def test_a_lapse_that_cannot_be_judged_leaves_the_claim_unjudged(
+    io, hours_after, in_progress, reason
+) -> None:
+    """ADR-041 point 7: an unjudged claim is never treated as free."""
+    res, judged = _judged(
+        io, _claimed(io), _lapse(io, hours_after=hours_after, in_progress=in_progress)
+    )
+    assert (judged.verdict, judged.reason) == ("unjudged", reason)
+    assert res.claimants == frozenset({1})
+
+
+def test_a_claim_within_the_limit_counts_whatever_its_issues_state(io) -> None:
+    _res, judged = _judged(io, _claimed(io), _lapse(io, hours_after=2, in_progress=None))
+    assert judged.verdict == "counts"
+
+
+def test_a_lapse_takes_no_view_of_a_claim_that_does_not_count(io) -> None:
+    _res, judged = _judged(io, _claimed(io, cid=_TAKE - 1), _lapse(io, hours_after=200))
+    assert (judged.verdict, judged.reason) == ("void", "it was made before its seat's current take")
+
+
+def test_a_claim_taken_over_after_a_lapse_leaves_the_new_claim_the_owner(io) -> None:
+    """The pool offers a Task whose claim lapsed, and the take's claim then holds
+    it, even beside the lapsed claim of a lower number."""
+    comments = [
+        *_claimed(io),
+        _seat_comment(
+            io,
+            event="claim",
+            instance=2,
+            seat="w-2",
+            key="k2",
+            created="2026-10-28T08:00:00Z",
+            cid=_AFTER_THE_TAKE + 5,
+        ),
+    ]
+    res, _judged_one = _judged(io, comments, _lapse(io, hours_after=49))
+    assert res.owners == frozenset({2}) and res.winner == 2
+
+
+def test_with_no_lapse_passed_the_fold_judges_none(io) -> None:
+    res = io.resolve_owner(
+        comments=_claimed(io), labels=[], assignee_login="alice", holders=_holders(io, w_1="k1")
+    )
+    assert res.owners == frozenset({1}) and res.lapse is None
 
 
 # ========================================================================

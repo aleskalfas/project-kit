@@ -19,7 +19,9 @@ It picks the next ready Task, the highest in priority first (DEC-012), within
 the scope of the seat this clone holds, and starts it, claimed, through
 `start-work`. A ready Task is an open Task in Backlog with no owner that is
 ready in sequence, or, in a project with a topology, a Task In Progress whose
-claim no longer counts (DEC-059 point 9). A Task in Backlog that this clone's
+claim no longer counts, since it lapsed or its seat was released (DEC-059 point
+9). A claim lapses once its work has not renewed it within the topology's limit,
+judged by GitHub's time of reading (`_lib/claim_lapse`). A Task in Backlog that this clone's
 instance owns, as a lead owns what it files, is its own work, outside the pool:
 ready in sequence and within the scope, it comes before every pool Task.
 
