@@ -152,7 +152,8 @@ So B ships its own save, and once B's is the second instance, the pattern (web t
 
 ### A researcher of one field, and noticing that one is needed (expectation 5)
 
-- **How one is made.** B's skill authors it with the agent-authoring means: web tools, notes in B's note shape, its shell held to B's save. B ships the privilege beyond the save, and the project denies it to its own researcher with `pkit permissions grant` in the project's grants, since a shipped fragment cannot name an agent the project has not authored yet. That grant changes the project's permissions, so the skill writes it only on the person's word in its own conversation, and B's record says so.
+- **B ships one general researcher** (the person's choice on 2026-12-06), held to B's save like lean-business's, so research works from a product's first day. The project adds a researcher of one field only where the general one comes back thin; B's listing point holds the general one and any added beside it.
+- **How a field's researcher is made.** B's skill authors it with the agent-authoring means: web tools, notes in B's note shape, its shell held to B's save. B ships the privilege beyond the save, and the project denies it to its own researcher with `pkit permissions grant` in the project's grants, since a shipped fragment cannot name an agent the project has not authored yet. That grant changes the project's permissions, so the skill writes it only on the person's word in its own conversation, and B's record says so.
 - **How it is found.** B defines a point that accepts researchers, its entries combined as a union (COR-052, COR-053). The project fills it with a file listing its own researchers and the fields each covers, and a capability may contribute too: lean-business could contribute its business researcher for its field, without B ever naming lean-business. Finding "a researcher for this field" stays swappable.
 - **How B notices one is needed.** Each principle names its field. When the person states an intended experience or a principle in a field no listed researcher covers, or a principle cites no research, the skill says so and offers to author a researcher for that field.
 
@@ -255,7 +256,6 @@ The person's product tries B from a release candidate (E1). Each candidate is ch
 
 ## Open questions
 
-- **A researcher of B's own:** does B ship one general researcher held to its save, or only the save and the guidance, every researcher authored by the project?
 
 ## Critic findings and how each was handled
 
