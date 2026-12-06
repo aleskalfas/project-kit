@@ -199,6 +199,7 @@ pkit:
         - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
         - visual-communication:DEC-085#1
+        - visual-communication:DEC-085#2
         - visual-communication:DEC-085#3
         - visual-communication:DEC-085#4
         - visual-communication:DEC-085#5
@@ -705,7 +706,7 @@ A pinned entry whose piece the location lacks is the number a removed final piec
 | Label | What it means | Level | Where it points | What to do |
 |---|---|---|---|---|
 | `series-name` | The series file's name is not a piece's name's shape ([Shapes](files.md#shapes), DEC-002 point 4), such as `01-x.yaml`, or `no.yaml`, a name YAML reads, taken whole, as another value. The message names the part of the rule the name breaks. | fails | the series | Rename the file to a name of a piece's name's shape. |
-| `series-name-taken` | A piece outside the series takes the series' name, whether it lies in another series or in none. A series' pieces export into one folder named by the series, so that folder would hold two stories. A piece the series lists may share its name, as a series `pkit` may hold a deck `pkit` (DEC-085 point 1). | fails | the series | Give the piece another name, or the series another name. |
+| `series-name-taken` | A piece outside the series takes the series' name, whether it lies in another series or in none. A series shares its name only with a piece it lists, as a series `pkit` may hold a deck `pkit`, since its pieces export into one folder named by the series (DEC-085 points 1 and 3). | fails | the series | Give the piece another name, or the series another name. |
 | `series-piece-missing` | The series names a piece the location does not hold, in an entry with no pin. | fails | the series, `#pieces#<n>` | Take the piece out of `pieces`, or, where it was renamed, write its new name there. |
 | `series-piece-twice` | The series names one piece twice, and a piece stands at one position. | fails | the series, `#pieces#<n>`, the second entry | Take one entry out. |
 | `series-piece-in-two` | Two series name one piece, and a piece lies in one series at most. Each series past the first, in name order, that names it takes the finding, which names the first. | fails | the series, `#pieces#<n>` | Take the piece out of every series but one. |
