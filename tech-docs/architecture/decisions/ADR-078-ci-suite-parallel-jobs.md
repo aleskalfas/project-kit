@@ -6,6 +6,8 @@ date: 2026-10-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-114](ADR-114-ci-test-selection.md).** A pull request's full run may run in its slices and remainder only the tests its change can reach. For such a run, point 1's "together are the whole run" is overturned. So is point 5's "A slice that runs no test fails", for a slice whose share of the kept tests is empty. A slice that collects no test still fails. So is what the Summary, points 3, 5 and 8 and the Implications' "The aggregator" say of the parts holding the whole suite. Where selection or finding a miss needs it, what point 2 lets or forbids jobs to read or do is overturned too. So is what point 3 has parts attest. The alternative "Run only the tests a change can reach" is overturned whole, with the sentences on #2330 in the Context and the Rationale. The rest stands.
+
 ## Summary
 
 **In plain terms:** a full run of the required check runs the check aggregator as four parallel jobs, instead of whole on one machine:
