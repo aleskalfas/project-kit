@@ -56,6 +56,8 @@ pkit:
 
 A project-management discipline an adopter installs to get a team-wide rulebook for filing, validating, and transitioning work — encoded as data the engine reads at runtime. Issue hierarchy, state machine, body shape, title format, branch and PR conventions, validation severity, and time containers are all schemas; the skills and agent are methodology-agnostic and act on whatever the schemas say.
 
+Why it exists, and how people do its tasks, is in [project-management's guide](https://github.com/aleskalfas/project-kit/blob/latest/docs/capabilities/project-management/README.md).
+
 Install this capability when:
 
 - Your team wants a single rulebook for project-management work across multiple projects, not folklore re-invented per project.
