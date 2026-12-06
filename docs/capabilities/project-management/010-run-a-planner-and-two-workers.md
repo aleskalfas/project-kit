@@ -38,6 +38,7 @@ pkit:
         - .pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
         - .pkit/capabilities/project-management/README.md#closing-reopening-and-editing-an-issue--close-issue--reopen-issue--edit-issue
+        - .pkit/capabilities/project-management/README.md#what-the-lifecycle-commands-write-for-an-instance-per-project-managementdec-035-instance-ownership-and-project-managementdec-043-ownership-substrate-selection
         - .pkit/cli/README.md#init
         - .pkit/cli/README.md#surface
         - .pkit/permissions/README.md#the-read-only-text-filters-and-uv-run
@@ -53,7 +54,7 @@ pkit:
 
 Several Claude Code sessions can work one project at once, each in a clone of its own. Each clone takes a *seat*, a named place in the project's list of agents. The planner's seat files the work, and two workers' seats take its Tasks from one shared pool. You approve the plan, and you authorise each merge.
 
-This runbook takes one run from an empty repository to a drained backlog. It shows what each command printed in a run recorded on 4 December 2026, and what that run measured ([the run's record](https://github.com/aleskalfas/project-kit/issues/2144#issuecomment-7421536333)). What each command does, and how it fails, is in [project-management's reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats).
+This runbook takes one run from an empty repository to a drained backlog. It shows what each command printed in a run recorded on 4 December 2026, and what that run measured ([the run's record](https://github.com/aleskalfas/project-kit/issues/2144#issuecomment-7421536333)). What each command does, and how it fails, is in [project-management's reference, "Topologies of seats"](../../../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats).
 
 ## Contents
 
@@ -130,9 +131,10 @@ flowchart TD
 - **The topology** is the list of seats, committed in `project/topology.yaml`. Every clone reads it from the default branch, so a change to it binds once it merges (project-management DEC-059 point 1).
 - **A seat** is held by one clone at a time, by a claim on its state issue. The first claim on a free seat holds (DEC-059 point 4).
 - **The pool** offers a worker the next ready Task: in Backlog, with no owner, and waiting on nothing still open (DEC-059 point 7). The worker's claim keeps every other agent off that Task (DEC-035 point 6).
-- **A worker** builds its Task in its own clone, and asks for its pull request's review ([the reference, "A seat's agent and its loop"](../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A review waits for each change ahead of it that it clashes with (project-management DEC-090 point 3).
+- **A worker** builds its Task in its own clone, and asks for its pull request's review ([the reference, "A seat's agent and its loop"](../../../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A review waits for each change ahead of it that it clashes with (project-management DEC-090 point 3).
 - **No seat authorises a merge,** nor anything else a person authorises (DEC-059 point 8). You land each pull request.
 - **A seat stays taken until it is released,** by its own clone or by force (DEC-059 point 5). A clone that goes silent keeps its seat.
+- **A Task whose worker stops building it returns to the pool.** The worker's work renews its claim on the Task In Progress. Once no renewal came within the limit, a day by default, the claim lapses (DEC-059 point 9). The pool then offers the Task again, though the silent clone keeps its seat ([the reference, "What the lifecycle commands write for an instance"](../../../.pkit/capabilities/project-management/README.md#what-the-lifecycle-commands-write-for-an-instance-per-project-managementdec-035-instance-ownership-and-project-managementdec-043-ownership-substrate-selection)).
 
 ## Before you start
 
@@ -140,7 +142,7 @@ You need these on one machine, as the recorded run had:
 
 - **Claude Code,** signed in. Each seat's agent runs in a Claude Code session.
 - **`pkit`,** on your `PATH`.
-- **`gh`,** signed in to GitHub with `gh auth login`. project-management keeps its work in a GitHub repository ([the reference, "Adopter setup"](../.pkit/capabilities/project-management/README.md#adopter-setup)).
+- **`gh`,** signed in to GitHub with `gh auth login`. project-management keeps its work in a GitHub repository ([the reference, "Adopter setup"](../../../.pkit/capabilities/project-management/README.md#adopter-setup)).
 - **The project's own tools,** such as `uv` for a Python project like the recorded run's.
 
 The three clones sit side by side in one folder, under the names of their seats. The recorded run used one GitHub account for all three.
@@ -176,10 +178,10 @@ $ pkit capabilities install software-engineering-python >/dev/null 2>&1
 $ pkit capabilities install living-docs >/dev/null 2>&1
 ```
 
-- **`pkit init` names lines for your `.gitignore`,** such as `.claude/settings.local.json` and `/.agent-workspace/`. Add them before you commit ([the CLI reference, `init`](../.pkit/cli/README.md#init)).
-- **`capabilities install` takes no `--yes`** ([the CLI reference, "Surface"](../.pkit/cli/README.md#surface)). Run with no terminal, it asks nothing. It names each question it left, for you to run at a terminal ([Running pkit with nobody at the terminal](010-nobody-at-the-terminal.md#a-question-nobody-is-there-to-answer)).
+- **`pkit init` names lines for your `.gitignore`,** such as `.claude/settings.local.json` and `/.agent-workspace/`. Add them before you commit ([the CLI reference, `init`](../../../.pkit/cli/README.md#init)).
+- **`capabilities install` takes no `--yes`** ([the CLI reference, "Surface"](../../../.pkit/cli/README.md#surface)). Run with no terminal, it asks nothing. It names each question it left, for you to run at a terminal ([Running pkit with nobody at the terminal](../../010-nobody-at-the-terminal.md#a-question-nobody-is-there-to-answer)).
 
-Then write project-management's configuration by hand, since its bootstrap refuses without it ([the reference, "Author the project-side config"](../.pkit/capabilities/project-management/README.md#2-author-the-project-side-config)). The recorded run's file, `project/config.yaml` in project-management's folder, has its pull requests reviewed by agents:
+Then write project-management's configuration by hand, since its bootstrap refuses without it ([the reference, "Author the project-side config"](../../../.pkit/capabilities/project-management/README.md#2-author-the-project-side-config)). The recorded run's file, `project/config.yaml` in project-management's folder, has its pull requests reviewed by agents:
 
 ```yaml
 schema_version: 2
@@ -202,7 +204,7 @@ workstreams:
   - docs
 ```
 
-Bootstrap creates the labels on GitHub, and `pre-check` checks the setup ([the reference, "3. Bootstrap"](../.pkit/capabilities/project-management/README.md#3-bootstrap) and ["4. Verify with pre-check"](../.pkit/capabilities/project-management/README.md#4-verify-with-pre-check)). Then commit and push to `main`:
+Bootstrap creates the labels on GitHub, and `pre-check` checks the setup ([the reference, "3. Bootstrap"](../../../.pkit/capabilities/project-management/README.md#3-bootstrap) and ["4. Verify with pre-check"](../../../.pkit/capabilities/project-management/README.md#4-verify-with-pre-check)). Then commit and push to `main`:
 
 ```sh
 pkit pm bootstrap --yes --waits-checks
@@ -220,7 +222,7 @@ The checks of waits: on, as --waits-checks answers.
 0 fail(s), 5 skip, 16 ok — pre-check passed.
 ```
 
-`--waits-checks` turns on the checks of a Task's waits ([the reference, "3. Bootstrap"](../.pkit/capabilities/project-management/README.md#3-bootstrap)). A worker then takes only a Task whose waits hold it back nowhere ([the reference, "Taking the next ready Task"](../.pkit/capabilities/project-management/README.md#taking-the-next-ready-task--next-task-per-project-managementdec-059-topology-of-seats-point-7)).
+`--waits-checks` turns on the checks of a Task's waits ([the reference, "3. Bootstrap"](../../../.pkit/capabilities/project-management/README.md#3-bootstrap)). A worker then takes only a Task whose waits hold it back nowhere ([the reference, "Taking the next ready Task"](../../../.pkit/capabilities/project-management/README.md#taking-the-next-ready-task--next-task-per-project-managementdec-059-topology-of-seats-point-7)).
 
 ## 3. Declare the seats
 
@@ -243,7 +245,7 @@ seats:
 - **The organizer seat** may release another seat by force, as "Recover a dead worker's seat" below does.
 - **`tolerant`** is the one release mode built. A seat stays taken until it is released.
 
-`create-seats` creates each seat's state issue, and writes its number into the file. `check-topology` checks the file against the default branch ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)):
+`create-seats` creates each seat's state issue, and writes its number into the file. `check-topology` checks the file against the default branch ([the reference, "Topologies of seats"](../../../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)):
 
 ```sh
 git checkout -b chore/seats
@@ -263,7 +265,7 @@ check-topology: project/topology.yaml, 3 seat(s)
 [ok] no problem found.
 ```
 
-`create-seats` now also prints a filter for GitHub's list of issues, `is:issue is:open is:unlocked`. Each state issue is locked as it is created, so the filter hides them. The filter also hides any issue of work whose conversation someone locked, by hand, as a moderator or by a bot ([the reference, "State issues"](../.pkit/capabilities/project-management/README.md#state-issues--shared-state-that-changes-while-agents-work-per-project-managementdec-058-state-issues)). The recorded run came before that line, so its lines above do not show it.
+`create-seats` now also prints a filter for GitHub's list of issues, `is:issue is:open is:unlocked`. Each state issue is locked as it is created, so the filter hides them. The filter also hides any issue of work whose conversation someone locked, by hand, as a moderator or by a bot ([the reference, "State issues"](../../../.pkit/capabilities/project-management/README.md#state-issues--shared-state-that-changes-while-agents-work-per-project-managementdec-058-state-issues)). The recorded run came before that line, so its lines above do not show it.
 
 Commit the file, and merge the branch through a pull request. Then pull `main` in each worker's clone. `pkit pm seats` there lists the three seats free, as in "A first look" above.
 
@@ -294,11 +296,11 @@ At a terminal in each clone, set up the permission layer for agents that work wi
 pkit permissions setup autonomy
 ```
 
-The setup activates a profile, registers the permission hook, and sets up the OS sandbox except on macOS ([the permissions guide, "Turning it on"](permissions/README.md#turning-it-on)). It stops where Claude Code must restart. Run it again after the restart, until it says the goal is reached.
+The setup activates a profile, registers the permission hook, and sets up the OS sandbox except on macOS ([the permissions guide, "Turning it on"](../../permissions/README.md#turning-it-on)). It stops where Claude Code must restart. Run it again after the restart, until it says the goal is reached.
 
 The recorded run took no such step, and its workers could not run the project's tests. `uv run pytest`, `python` and `uv lock` each waited for an approval nobody was there to give. Each worker left its pull request's test box unticked, and said why. So the person ran the tests in the worker's clone, and ticked the box.
 
-No shipped profile allows `uv run`, which confines nothing it runs ([the permissions reference, "The read-only text filters and `uv run`"](../.pkit/permissions/README.md#the-read-only-text-filters-and-uv-run)). Allowing it is your choice for the project. Below, the hook leaves a test run to Claude Code, which asks, until a grant allows `uv run` for every agent:
+No shipped profile allows `uv run`, which confines nothing it runs ([the permissions reference, "The read-only text filters and `uv run`"](../../../.pkit/permissions/README.md#the-read-only-text-filters-and-uv-run)). Allowing it is your choice for the project. Below, the hook leaves a test run to Claude Code, which asks, until a grant allows `uv run` for every agent:
 
 ```console
 $ echo '{"tool_name":"Bash","tool_input":{"command":"uv run pytest -q"}}' | .pkit/adapters/claude-code/permission-hook.py
@@ -340,8 +342,8 @@ Start the planner's session in its clone, with the seat's agent and the seat's n
 PKIT_AGENT=project-manager PKIT_SESSION_NAME=planner claude -p --agent project-manager --output-format json "Take the seat planner and run its loop. Intent: the units library converts mass, temperature and time as well as length. Plan it as small Tasks (4 to 6) for milestone 1, More units, and show me the plan for approval before filing anything."
 ```
 
-- **`PKIT_AGENT`** names the session's agent definition. A clone takes only a seat whose definition its session follows ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
-- **`PKIT_SESSION_NAME`** names the session that runs the seat's loop. Every reader of the issues sees it, so give the seat's name ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
+- **`PKIT_AGENT`** names the session's agent definition. A clone takes only a seat whose definition its session follows ([the reference, "Topologies of seats"](../../../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
+- **`PKIT_SESSION_NAME`** names the session that runs the seat's loop. Every reader of the issues sees it, so give the seat's name ([the reference, "Topologies of seats"](../../../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
 - **`--output-format json`** ends the run with its session id, its time and its cost ([Claude Code, "Run Claude Code programmatically"](https://code.claude.com/docs/en/headless)). "What a run measures" below adds them up.
 
 In the recorded run, the planner took its seat, had the critic review its slicing, and showed this plan:
@@ -365,7 +367,7 @@ The planner filed the four Tasks with no owner in the milestone, each waiting as
 ModuleNotFoundError: No module named 'pathspec'
 ```
 
-The Tasks could be taken all the same. An open Task with a milestone and no state label reads as Backlog ([the reference, "Closing, reopening and editing an issue"](../.pkit/capabilities/project-management/README.md#closing-reopening-and-editing-an-issue--close-issue--reopen-issue--edit-issue)). Your approval is not recorded on them, though.
+The Tasks could be taken all the same. An open Task with a milestone and no state label reads as Backlog ([the reference, "Closing, reopening and editing an issue"](../../../.pkit/capabilities/project-management/README.md#closing-reopening-and-editing-an-issue--close-issue--reopen-issue--edit-issue)). Your approval is not recorded on them, though.
 
 ## 7. Start the workers
 
@@ -375,7 +377,7 @@ Start one session in each worker's clone, each in a terminal of its own, so that
 PKIT_AGENT=project-manager PKIT_SESSION_NAME=worker-1 claude -p --agent project-manager --output-format json "Take the seat worker-1 and run its loop."
 ```
 
-In worker-2's clone, run the same with worker-2's name. Each worker first goes on with what its clone has in flight. It then takes the next ready Task, builds it, and opens its pull request for review ([the reference, "A seat's agent and its loop"](../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A session ends once nothing is ready for it, so start it again when a merge makes more Tasks ready ([the pm skill's work loop](../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
+In worker-2's clone, run the same with worker-2's name. Each worker first goes on with what its clone has in flight. It then takes the next ready Task, builds it, and opens its pull request for review ([the reference, "A seat's agent and its loop"](../../../.pkit/capabilities/project-management/README.md#a-seats-agent-and-its-loop--the-pm-skills-work-loop-per-project-managementdec-059-topology-of-seats-point-8)). A session ends once nothing is ready for it, so start it again when a merge makes more Tasks ready ([the pm skill's work loop](../../../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
 
 In the recorded run, worker-1 took mass and time, and worker-2 took temperature, 20 seconds apart. Both changes added code at the end of one file. worker-1 later built the temperature Task too, and its report held that pull request behind the first:
 
@@ -387,7 +389,7 @@ Once #10 landed, worker-1's next session merged `main` into #11, kept both sides
 
 Land each pull request from any clone, such as the planner's. Whose Task it is decides no step of the landing, since your authorisation decides the merge (project-management DEC-093 point 1).
 
-`land-work` reviews and merges in one command. Run it without `--yes` first. Its `ready:` line names the head, and the command that merges it ([the reference, "Landing a pull request in one command"](../.pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)):
+`land-work` reviews and merges in one command. Run it without `--yes` first. Its `ready:` line names the head, and the command that merges it ([the reference, "Landing a pull request in one command"](../../../.pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)):
 
 ```sh
 pkit pm land-work 6
@@ -445,9 +447,10 @@ pkit pm release-seat worker-2 --force --reason "worker-2's session died mid-buil
 [ok] released the seat worker-2 by force, on #3, from @<account>, clone 6a18e387…. The reason is on the state issue. Each claim its clone made as that seat stops counting, with no write to those issues (DEC-059 point 5).
 ```
 
-- **Who may release by force:** the organizer seat's clone, or you in any clone. You authorise it at a terminal or with `--yes`, and an agent never passes `--yes` for itself ([the reference, "Topologies of seats"](../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
+- **Who may release by force:** the organizer seat's clone, or you in any clone. You authorise it at a terminal or with `--yes`, and an agent never passes `--yes` for itself ([the reference, "Topologies of seats"](../../../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)).
 - **What the release frees:** the dead clone's Task In Progress goes back to the pool, for the next free worker to take over. worker-1 took temperature once it had opened its first pull request. It started from `main`, since worker-2 had pushed nothing.
-- **What the release leaves:** the dead session's edits stay in its clone. The next session there takes the seat up, then stops before any Task. Its loop takes work only in a clean folder ([the pm skill's work loop](../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
+- **Without the release:** the dead clone's claim on its Task In Progress lapses once no renewal came within the limit, a day by default. The pool then offers the Task again, while the seat stays taken. The topology's `settings.claim_lapse_hours` sets the limit ([the reference, "Topologies of seats"](../../../.pkit/capabilities/project-management/README.md#topologies-of-seats--create-seats--check-topology--take-seat--release-seat--seats-per-project-managementdec-059-topology-of-seats)). The release frees the Task at once, and the seat too.
+- **What the release leaves:** the dead session's edits stay in its clone. The next session there takes the seat up, then stops before any Task. Its loop takes work only in a clean folder ([the pm skill's work loop](../../../.pkit/capabilities/project-management/skills/pm/work-loop.md)).
 
 That next session asks you what to do with the edits. In the recorded run, worker-2's new session asked:
 
