@@ -131,7 +131,7 @@ What B must hold, walking the habit app through it:
 
 **B1. A capability of its own, thin.** It owns:
 - the intended experience and the principle, in places its package metadata declares, so friction tracks them; a principle names its field, cites evidence in evidence's form from its own folder's scope, and shows its support, which B derives and nobody writes (see "A principle's support", below);
-- design checks: what was tried, against which principle and intended experience, and what happened, plainly, without lean-business's time boxes and cycles. Where a check needs that rigour, it is a business-model test in disguise and goes to lean-business;
+- design checks: what is tried, against which use of a principle, declared before it runs (the person's choice on 2026-12-06): the expectation as a bar the result can miss, its "because" naming the use, and when the result is read. The declaration is kept as it was once the check runs, and the outcome is judged against it, which is what makes a derived support honest. Without lean-business's cycles. A check whose real question is whether the business model works goes to lean-business;
 - its own research save, modelled on lean-business DEC-006: a save command bound to an object of B's own, a principle or its field, never to a folder, and a privilege beyond that save in its permission fragment;
 - a point that accepts researchers (below);
 - a skill that walks the chain in order and refuses to skip the research.
@@ -255,7 +255,6 @@ The person's product tries B from a release candidate (E1). Each candidate is ch
 
 ## Open questions
 
-- **Design checks:** is "plainly, without time boxes" enough, or do they need a declared expectation before they run, as lean-business's experiments do?
 - **A researcher of B's own:** does B ship one general researcher held to its save, or only the save and the guidance, every researcher authored by the project?
 
 ## Critic findings and how each was handled
