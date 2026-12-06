@@ -1,7 +1,7 @@
 ---
 id: ADR-114
 title: A pull request's run tests only what its change can reach, by a map main keeps
-status: proposed
+status: accepted
 date: 2026-12-06
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 deferred-builds:
