@@ -60,6 +60,7 @@ import pytest
 from ruamel.yaml import YAML
 from scripts import ci_parts, short_check, visual_drawings
 from scripts.suite_selection import document, github, reach_map
+from scripts.suite_selection.misses import TEST_PARTS
 
 from tests import slices
 from tests.adopter_repo import sign_nothing
@@ -1541,6 +1542,22 @@ def test_the_remainder_keeps_its_reports_on_a_push_for_the_finder_of_misses(work
     assert keep["with"]["name"].startswith("test-")
     fetch = _step(_job(workflow, MISSES), "Fetch the parts' test reports")
     assert fetch["with"]["pattern"] == "test-*"
+
+
+def test_the_finder_of_misses_reads_each_part_s_report_from_the_artifact_it_keeps(
+    workflow,
+) -> None:
+    """A part is judged by its own report, so each is named by the job that kept it."""
+    kept = {
+        "rest": _step(_job(workflow, "rest"), "Keep the remainder's test reports"),
+        **{name: _step(_job(workflow, name), "Keep the slice's test times") for name in SLICE_JOBS},
+    }
+    rerun = _step(_job(workflow, MISSES), "Run the tests that failed once more")["run"]
+    for part, keep in kept.items():
+        assert part in TEST_PARTS
+        name = keep["with"]["name"]
+        assert f'--report {part}="$RUNNER_TEMP/reports/{name}"' in rerun
+    assert set(kept) == set(TEST_PARTS)
 
 
 # --- the traced run (ADR-114 point 2) -----------------------------------------------------

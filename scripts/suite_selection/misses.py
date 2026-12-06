@@ -5,12 +5,13 @@ ADR-114 point 9 decides what a miss is and what it does.
 `.github/workflows/checks.yml` runs this after the parts of each full run on a push to
 `main`, in two steps, the first holding no token:
 
-    python -m scripts.suite_selection misses rerun --reports <folder>... --out <folder>
+    python -m scripts.suite_selection misses rerun --report <part>=<folder>... --out <folder>
     python -m scripts.suite_selection misses judge --out <folder>
 
 - **rerun** reads the tests that failed from the parts' reports, and runs them once
   more. Those that fail again, it writes to `<out>/again.json`. A part that failed and
-  names no failing test, as one that timed out, cannot be judged, and is written too.
+  whose own report names no failing test, as one that timed out, cannot be judged, and
+  is written too, whatever the other parts' reports name.
 - **judge** reads that file and GitHub: the pull request whose merge made this commit,
   and the selection its last full run kept. A test that failed again is a miss where
   that run selected and left it out. A landing with no pull request, or whose last
@@ -70,15 +71,28 @@ def failed_in(reports: Sequence[Path]) -> list[str]:
     return found
 
 
-def unjudged_parts(needs: Mapping[str, Any], failed: Sequence[str]) -> list[str]:
-    """The parts that ran tests and did not pass, where no report names a failing test."""
-    if failed:
-        return []
+def unjudged_parts(needs: Mapping[str, Any], named: Mapping[str, Sequence[str]]) -> list[str]:
+    """The parts that ran tests and did not pass, whose own report names no failing test.
+
+    `named` holds, by part, the tests its report says failed. A part's failure is judged
+    by its own report alone: another part's failing test says nothing of a part that
+    timed out before it wrote one.
+    """
     return [
         part
         for part in TEST_PARTS
         if cast("Mapping[str, Any]", needs.get(part) or {}).get("result") not in ("success", None)
+        and not named.get(part)
     ]
+
+
+def _part_report(given: str) -> tuple[str, Path]:
+    part, sep, folder = given.partition("=")
+    if not sep or part not in TEST_PARTS or not folder:
+        raise argparse.ArgumentTypeError(
+            f"{given!r} is not <part>=<folder>, with a part of {', '.join(TEST_PARTS)}"
+        )
+    return part, Path(folder)
 
 
 def rerun(failed: Sequence[str], scratch: Path) -> list[str]:
@@ -176,18 +190,20 @@ def main(
     parser = argparse.ArgumentParser(prog="python -m scripts.suite_selection misses")
     steps = parser.add_subparsers(dest="step", required=True)
     again_step = steps.add_parser("rerun")
-    again_step.add_argument("--reports", type=Path, nargs="*", default=[])
+    again_step.add_argument("--report", type=_part_report, action="append", default=[])
     again_step.add_argument("--out", type=Path, required=True)
     judge_step = steps.add_parser("judge")
     judge_step.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     if args.step == "rerun":
-        failed = failed_in(args.reports)
+        reports = cast("list[tuple[str, Path]]", args.report)
+        named = {part: failed_in([folder]) for part, folder in reports}
+        failed = failed_in([folder for _part, folder in reports])
         needs = json.loads(env.get("PKIT_NEEDS") or "{}")
         with tempfile.TemporaryDirectory() as scratch:
             twice = rerun(failed, Path(scratch))
-        document = {"failed": twice, "unjudged": unjudged_parts(needs, failed)}
+        document = {"failed": twice, "unjudged": unjudged_parts(needs, named)}
         (args.out / AGAIN).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
         return 0
     said = json.loads((args.out / AGAIN).read_text(encoding="utf-8"))

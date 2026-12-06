@@ -674,7 +674,14 @@ jobs:
       - name: Run the tests that failed once more
         env:
           PKIT_NEEDS: ${{ toJSON(needs) }}
-        run: uv run python -m scripts.suite_selection misses rerun --reports "$RUNNER_TEMP"/reports/* --out "$RUNNER_TEMP/misses"
+        # Each report is given with its part, so a part that failed and whose own report
+        # names no failing test cannot be judged, whatever another part's report names.
+        run: >-
+          uv run python -m scripts.suite_selection misses rerun
+          --report slice-1="$RUNNER_TEMP/reports/test-times-1-of-2"
+          --report slice-2="$RUNNER_TEMP/reports/test-times-2-of-2"
+          --report rest="$RUNNER_TEMP/reports/test-reports-rest"
+          --out "$RUNNER_TEMP/misses"
 
       - name: Judge the tests that failed twice
         env:

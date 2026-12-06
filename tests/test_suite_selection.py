@@ -807,8 +807,53 @@ def test_a_part_that_failed_and_named_no_test_cannot_be_judged() -> None:
         "rest": {"result": "failure"},
     }
 
-    assert misses.unjudged_parts(needs, []) == ["slice-2", "rest"]
-    assert misses.unjudged_parts(needs, ["t1"]) == []
+    assert misses.unjudged_parts(needs, {}) == ["slice-2", "rest"]
+    assert misses.unjudged_parts(needs, {"slice-2": ["t1"], "rest": ["t2"]}) == []
+
+
+def test_a_part_that_named_no_test_is_unjudged_while_another_part_names_one() -> None:
+    needs = {
+        "slice-1": {"result": "success"},
+        "slice-2": {"result": "cancelled"},
+        "rest": {"result": "failure"},
+    }
+
+    assert misses.unjudged_parts(needs, {"slice-2": [], "rest": ["t1"]}) == ["slice-2"]
+
+
+def test_the_rerun_step_judges_each_part_by_its_own_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Slice 2 timed out and wrote no report, while a test the remainder kept failed."""
+    rest = tmp_path / "reports" / "rest"
+    (rest / "serial").mkdir(parents=True)
+    (rest / "serial" / "ran.json").write_text(json.dumps({"tests": {}, "failed": ["t1"]}))
+    monkeypatch.setattr(misses, "rerun", lambda failed, _scratch: list(failed))
+    needs = {
+        "slice-1": {"result": "success"},
+        "slice-2": {"result": "failure"},
+        "rest": {"result": "failure"},
+    }
+    out = tmp_path / "out"
+
+    code = misses.main(
+        [
+            "rerun",
+            "--report",
+            f"slice-2={tmp_path / 'reports' / 'none'}",
+            "--report",
+            f"rest={rest}",
+            "--out",
+            str(out),
+        ],
+        {"PKIT_NEEDS": json.dumps(needs)},
+    )
+
+    assert code == 0
+    assert json.loads((out / misses.AGAIN).read_text()) == {
+        "failed": ["t1"],
+        "unjudged": ["slice-2"],
+    }
 
 
 PR = PullRequest(12, "h" * 40, "topic", "main")
