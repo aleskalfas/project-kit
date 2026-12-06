@@ -301,7 +301,7 @@ the `review` axis does, and is the one axis whose values no schema fixes: the
 wiring resolver supplies them when a command runs. The classification check and
 the label read path read it as a label of the methodology's own,
 `discipline:<value>`, and the seam binds it nowhere (refinement per
-[project-management:DEC-095-builder-by-discipline] point 1).
+[project-management:DEC-096-builder-by-discipline] point 1).
 
 **The composition ordering, and the requirement it places on the code.** The seam
 resolves the adopter-binding question first, and nothing beneath it decides
