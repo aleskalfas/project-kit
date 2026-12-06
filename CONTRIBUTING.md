@@ -48,6 +48,7 @@ pkit:
         - ADR-068
         - ADR-078
         - "ADR-080#5"
+        - ADR-114
         - "project-management:DEC-053"
         - "project-management:DEC-065"
         - "software-engineering:DEC-002#1"
@@ -97,6 +98,8 @@ The same aggregator runs in two places, so the gate can't drift:
 A job before them decides the form and pins the base every part reads. One job named `checks`, the status `main` requires, runs last and passes only when every part said that it passed. Its summary lists each part, with how it ended and how long it took.
 
 Each part names its own failures in its job's summary, and a slice names each failing test and how to run the slice again. Run any part by hand with the same argument. The hook runs the aggregator whole, so it runs what the parts run. [`tests/README.md`](tests/README.md), "Running the suite", says how the suite is cut and how the table of times is kept.
+
+**Which tests a pull request's run holds** ([ADR-114](tech-docs/architecture/decisions/ADR-114-ci-test-selection.md)). Once planted faults prove the selector, a pull request's full run holds, of the suite, only the tests its change can reach, by a map a traced run of the whole suite on each push to `main` records. Until then the switch is off, and the run holds the whole suite, naming each failing test the selection would have left out. Every doubt runs the whole suite, and so do a change to what sets up the tests or to the backbone's code, and a red `main`, which also denies the short check. A run on `main`, a merge queue's run and the hook always run it whole. A test a pull request's run left out first runs on `main` after the landing; one that fails there twice is a miss, which turns selection off until a change sets it on anew. [`tests/README.md`](tests/README.md), "Running the suite", says how the map is made, where the selector keeps the paths that run everything, and how the proof is run.
 
 **The drawings job.** On a pull request, CI runs one more job, `drawings`, once the quick checks end. It draws each piece's HTML pages on the runner's Chrome, through `scripts/visual_drawings.py`, and keeps them as the artefact `visual-drawings-<commit>`. [The visual-communication outputs page, "A pipeline's drawings"](.pkit/capabilities/visual-communication/outputs.md#a-pipelines-drawings), says what it keeps and how an agent fetches it. `checks` does not wait on it, and `main` does not require it. A look that stops fails the job all the same, so the pull request shows a failing check.
 
