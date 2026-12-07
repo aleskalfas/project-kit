@@ -69,8 +69,8 @@ PINNED = (
     f"the pinned draft `{PIECE}`, in {PIECE_FILE}: a hand moves its lock, or a render once it "
     "is unpinned"
 )
-LATER = "    tests@2.0.0: it is of major 2, and the move stays within major 1"
-NOTHING_NEWER = "  tests 1.0.0: no newer version fits within major 1"
+LATER = "    `tests@2.0.0` (at `tests/parts`): it is of major 2, and the move stays within major 1"
+NOTHING_NEWER = "  `tests` (at `tests/parts`) 1.0.0: no newer version fits within major 1"
 
 
 @pytest.fixture(autouse=True)
@@ -158,7 +158,8 @@ def test_a_published_piece_behind_names_the_newest_that_fits_and_what_moves_it(
     assert lines(root) == [
         "behind: 1 of 1 lock a person moves",
         PUBLISHED,
-        "  tests 1.0.0: 1.1.0 is the newest released version that fits within major 1",
+        "  `tests` (at `tests/parts`) 1.0.0: 1.1.0 is the newest released version that fits within "
+        "major 1",
     ]
 
 
@@ -184,7 +185,7 @@ def test_a_pinned_drafts_lock_is_judged_among_every_version(tmp_path: Path) -> N
     assert lines(root) == [
         "behind: 1 of 1 lock a person moves",
         PINNED,
-        "  tests 1.0.0: 1.1.0 is the newest version that fits within major 1",
+        "  `tests` (at `tests/parts`) 1.0.0: 1.1.0 is the newest version that fits within major 1",
     ]
 
 
@@ -197,7 +198,7 @@ def test_written_codes_lock_is_judged_by_its_lock_alone(tmp_path: Path) -> None:
         "behind: 1 of 1 lock a person moves",
         f"the declaration `css` of written code, in {DECLARATION}: a hand moves its lock, then "
         "`pkit visual write-code css` writes the code",
-        "  tests 1.0.0: 1.1.0 is the newest version that fits within major 1",
+        "  `tests` (at `tests/parts`) 1.0.0: 1.1.0 is the newest version that fits within major 1",
         LATER,
     ]
 
@@ -268,7 +269,8 @@ def test_a_version_the_capability_cannot_read_is_named_and_states_no_fact(tmp_pa
         "behind: 1 of 1 lock a person moves",
         PUBLISHED,
         NOTHING_NEWER,
-        f"    tests@1.1.0: it needs release 9.0.0 of the capability, and {capability_version()} "
+        "    `tests@1.1.0` (at `tests/parts`): it needs release 9.0.0 of the capability, and "
+        f"{capability_version()} "
         "is installed: upgrade the capability",
     ]
     assert behind_facts(root) == []
@@ -298,15 +300,16 @@ def test_a_clash_and_a_lost_end_are_named_and_the_checks_fact_stays(tmp_path: Pa
     )
 
     assert lines(clashing)[2:] == [
-        f"  {PATTERNS} 1.0.0: no newer version fits within major 1",
-        f"    {PATTERNS}@1.1.0: {CLASH}",
+        f"  `{PATTERNS}` (at `{PATTERNS}/parts`) 1.0.0: no newer version fits within major 1",
+        f"    `{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`): {CLASH}",
     ]
     assert lines(losing)[2:] == [
-        f"  {BLOCKS} 1.0.0: no newer version fits within major 1",
-        f"    {BLOCKS}@1.1.0: {'; '.join(LOST)}",
+        f"  `{BLOCKS}` (at `{BLOCKS}/parts`) 1.0.0: no newer version fits within major 1",
+        f"    `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): {'; '.join(LOST)}",
     ]
     assert behind_facts(clashing) == [
-        f"the published piece `{PIECE}` locks {PATTERNS}@1.0.0, behind {PATTERNS}@1.1.0, a "
+        f"the published piece `{PIECE}` locks `{PATTERNS}@1.0.0` (at `{PATTERNS}/parts`), behind "
+        f"`{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`), a "
         f"released version of its major — run `pkit visual upgrade {PIECE}`, which proposes the "
         "move; `pkit visual outdated` says whether a move takes it, and why not"
     ]

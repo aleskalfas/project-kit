@@ -16,6 +16,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -23,6 +24,7 @@ from typing import Any
 import pytest
 
 from tests import pm_assignee_lookup
+from tests.pm_idle_gate_support import Host, pull, stand_in
 from tests.pm_ownership_support import (
     EARLIEST_TAKE,
     FakeGitHub,
@@ -80,8 +82,12 @@ class Pool:
         self.github = FakeGitHub()
         self.titles: dict[int, str] = {}
         self.milestones: dict[int, int] = {}
+        #: The time GitHub last changed each issue, where a test sets one.
+        self.updated: dict[int, str] = {}
         self.listed: list[list[str]] = []
         self.returncode = 0
+        #: What each start was handed beside its number and its dry run.
+        self.handed: list[dict[str, Any]] = []
 
     def add(
         self,
@@ -123,6 +129,7 @@ class Pool:
             "milestone": None if milestone is None else {"number": milestone, "title": "M"},
             "state": "OPEN",
             "body": held.body,
+            "updatedAt": self.updated.get(number, "2026-10-27T00:30:00Z"),
         }
 
     def claims(self, number: int) -> list[str]:
@@ -168,8 +175,9 @@ def run(nt, monkeypatch: pytest.MonkeyPatch):
         said = f"`waits_checks` is {key}"
         monkeypatch.setattr(nt.waits_key, "read", lambda *_a, **_k: nt.waits_key.Key(key, said))
 
-        def recorded(number: int, *, dry_run: bool, **_kw: Any) -> int:
+        def recorded(number: int, *, dry_run: bool, **handed: Any) -> int:
             starts.append((number, dry_run))
+            pool.handed.append(handed)
             return 0 if start is None else start(number, dry_run=dry_run)
 
         clone_with(nt.instance_claims, monkeypatch, instance)
@@ -648,6 +656,60 @@ def test_a_task_whose_seat_was_released_is_taken_over(run, nt, monkeypatch, caps
     assert "(priority Medium, In Progress, its claim no longer counting)" in capsys.readouterr().out
 
 
+def _seat_with_lapse(nt, monkeypatch, pool: Pool) -> None:
+    """This clone holds `worker-2`, and `worker-1` is held by its clone `k1`: a
+    run that reads what decides a lapse, with a limit of a day."""
+    claims = nt.instance_claims
+    ownership = claims.ownership
+    holders = {
+        "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+        "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+    }
+    reading = claims.claim_lapse.Reading(CAP_ROOT, {}, timedelta(hours=24), pool.github)
+    seat = claims.Seat("worker-2", 2, "worker")
+    topology_with(claims, monkeypatch, claims.Topology(seat, holders, lapse=reading), key="k2")
+
+
+@pytest.mark.parametrize(
+    ("renewed", "taken"),
+    [
+        pytest.param(None, True, id="lapsed"),
+        pytest.param("2026-10-26T20:00:00Z", False, id="renewed-within-the-limit"),
+    ],
+)
+def test_a_task_whose_claim_lapsed_is_taken_over(
+    run, nt, monkeypatch, capsys, renewed, taken
+) -> None:
+    """DEC-059 points 7 and 9: a Task In Progress whose seat's clone still holds
+    the seat, but whose work has not renewed its claim within the limit, returns
+    to the pool. One whose work renewed it stays its seat's."""
+    ownership = nt.instance_claims.ownership
+    pool = Pool()
+    pool.add(10, state="in-progress", assignees=("me",))
+    pool.github.post(
+        10,
+        ownership.format_event_comment(
+            event="claim", instance=1, seat="worker-1", seat_number=1, clone="k1"
+        ),
+        created="2026-10-25T00:00:00Z",
+    )
+    if renewed is not None:
+        pool.github.post(
+            10,
+            ownership.format_event_comment(
+                event="renew", instance=1, seat="worker-1", seat_number=1, clone="k1"
+            ),
+            created=renewed,
+        )
+    _seat_with_lapse(nt, monkeypatch, pool)
+    rc, starts = run(pool)
+    if taken:
+        assert (rc, starts) == (0, [(10, False)])
+        assert "In Progress, its claim no longer counting" in capsys.readouterr().out
+    else:
+        assert (rc, starts) == (nt.EXIT_NONE_READY, [])
+
+
 def test_a_task_in_progress_whose_claim_counts_is_left_alone(run, nt, monkeypatch) -> None:
     ownership = nt.instance_claims.ownership
     pool = Pool()
@@ -704,11 +766,68 @@ def test_where_summaries_are_kept_the_pool_reads_them_and_no_log_of_what_it_pass
         seat_issues={"worker-1": 51},
     )
     topology_with(claims, monkeypatch, reading, key="k2")
-    monkeypatch.setattr(nt, "_among", lambda pairs: [True for _ in pairs])
+    monkeypatch.setattr(nt.accounts, "among_assignees", lambda pairs: [True for _ in pairs])
     rc, starts = run(pool)
     assert (rc, starts) == (0, [(11, False)])
     assert "  skipped #10: " in capsys.readouterr().out
     assert not any("/issues/10/" in " ".join(argv) for argv in pool.github.calls)
+
+
+@pytest.mark.parametrize(
+    ("updated", "taken"),
+    [
+        pytest.param("2026-10-25T12:00:00Z", True, id="unchanged-past-the-limit"),
+        pytest.param("2026-10-26T12:00:00Z", False, id="changed-within-the-limit"),
+    ],
+)
+def test_where_summaries_are_kept_a_task_unchanged_past_the_limit_is_offered(
+    run, nt, monkeypatch, capsys, updated, taken
+) -> None:
+    """DEC-086 point 7: the pool offers a Task In Progress whose summary names
+    another seat that holds it, where GitHub last changed it longer than the
+    limit before its time of reading; the take's fold finds its claim lapsed.
+    One changed within the limit is passed by, with no read of its log."""
+    claims = nt.instance_claims
+    ownership = claims.ownership
+    state_issues = claims.state_issues
+    pool = Pool()
+    pool.add(10, state="in-progress", assignees=("me",))
+    pool.updated[10] = updated
+    pool.github.post(
+        10,
+        ownership.format_event_comment(
+            event="claim", instance=1, seat="worker-1", seat_number=1, clone="k1"
+        ),
+        created="2026-10-25T00:00:00Z",
+    )
+    label = ownership.seat_label_name("worker-1")
+    pool.github.issues[10].labels.append(label)
+    pool.github.label_descriptions[label] = ownership.seat_label_description("worker-1")
+    held = state_issues.Fold(state_issues.Holder("me", "k1", "host:/x"), take=5)
+    versions = claims.provenance.Versions(tree="1.2.3", capability="0.9.0", cli="1.2.3")
+    pool.github.add(51, body=state_issues.description("seat", "worker-1", held, versions))
+    pool.titles[51] = "Seat worker-1"
+    holders = {
+        "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+        "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+    }
+    reading = claims.Topology(
+        claims.Seat("worker-2", 2, "worker"),
+        holders,
+        summary=ownership.SUMMARY_SEAT_LABEL,
+        seat_issues={"worker-1": 51},
+        lapse=claims.claim_lapse.Reading(CAP_ROOT, {}, timedelta(hours=24), pool.github),
+    )
+    topology_with(claims, monkeypatch, reading, key="k2")
+    monkeypatch.setattr(nt.accounts, "among_assignees", lambda pairs: [True for _ in pairs])
+    rc, starts = run(pool)
+    if taken:
+        assert (rc, starts) == (0, [(10, False)])
+        assert "In Progress, its claim no longer counting" in capsys.readouterr().out
+    else:
+        assert (rc, starts) == (nt.EXIT_NONE_READY, [])
+        assert "  skipped #10: its summary names the seat worker-1" in capsys.readouterr().out
+        assert not any("/issues/10/" in " ".join(argv) for argv in pool.github.calls)
 
 
 def test_a_planners_seat_takes_nothing(run, nt, monkeypatch, capsys) -> None:
@@ -1257,3 +1376,48 @@ def test_where_the_map_carries_the_state_off_the_board_no_status_is_read(
 
     assert (rc, starts) == (0, [(10, False)])
     assert reads == []
+
+
+# ---- the gate on new work (DEC-094) ----------------------------------------------
+
+#: Reviews are a person's, so no change waits on the merge gate's verdicts.
+_HUMAN = {"review": {"mode": "human"}}
+
+
+def test_while_the_account_has_an_idle_pull_request_no_task_is_taken(
+    run, nt, monkeypatch, capsys
+) -> None:
+    """The pool is not even read: the worker deals with its idle pull requests first,
+    and asks the person for a bypass (DEC-094 point 1)."""
+    stand_in(nt.idle_gate, monkeypatch, Host([pull(12, 21, title="fix the login page")]))
+    pool = Pool()
+    pool.add(10)
+    rc, starts = run(pool, config=_HUMAN)
+    assert rc == nt.EXIT_IDLE == 7
+    assert starts == [] and pool.listed == []
+    err = capsys.readouterr().err
+    assert "[refused] next-task: this account has pull requests of its own" in err
+    assert "  - PR #12 (fix the login page), idle 21 days" in err
+    assert 'pkit pm next-task --bypass-idle "<reason>"' in err
+
+
+def test_a_bypass_is_handed_to_the_start_it_makes(run, nt, monkeypatch) -> None:
+    stand_in(nt.idle_gate, monkeypatch, Host([pull(12, 21)]))
+    pool = Pool()
+    pool.add(10)
+    bypass = ("--bypass-idle", "the release cannot wait", "--bypass-idle-for", "2")
+    rc, starts = run(pool, extra=bypass, config=_HUMAN)
+    assert (rc, starts) == (0, [(10, False)])
+    assert pool.handed[0].get("bypass_idle") == list(bypass)
+
+
+def test_start_work_is_handed_the_bypass_of_the_gate_on_new_work(nt, monkeypatch) -> None:
+    ran: list[list[str]] = []
+    fake = SimpleNamespace(run=lambda cmd, check: ran.append(cmd) or SimpleNamespace(returncode=0))
+    monkeypatch.setattr(nt, "subprocess", fake)
+    bypass = ["--bypass-idle", "urgent", "--bypass-idle-for", "3"]
+    nt._start_work(
+        7, dry_run=False, capability_root_arg=None, allow_foreign_repo=False, bypass_idle=bypass
+    )
+    (cmd,) = ran
+    assert cmd[2:] == ["7", "--yes", *bypass]

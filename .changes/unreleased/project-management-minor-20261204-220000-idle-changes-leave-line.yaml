@@ -1,0 +1,21 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A pull request left ready for review that its author stopped working on no
+  longer holds the changes behind it for good (DEC-092). Where the test of
+  clashes before a review or a merge finds a change ahead that clashes and is
+  idle, the command turns that pull request back into a draft, posts one
+  comment on it saying how to come back, and tests again without it. A change
+  is idle where it had no commit, review, verdict or mark as ready for review
+  for seven days, is held by no live change ahead of it, and waits on no
+  person: no person's review requested, no finding for a person at its head,
+  and, in agent review mode, not every required verdict approving its head.
+  Its commits, reviews and verdicts stay. A dry run and `show-ladder` return
+  nothing; `show-ladder` marks such a change idle and no longer shows held a
+  change only idle changes hold. `idle_change_days` in the project's
+  configuration sets the days, read as the default branch holds it, and `0`
+  turns this off. The first test after an upgrade may return an old idle pull
+  request to draft. The account that runs the test needs the right to turn
+  another's pull request into a draft, as `back-to-draft` does.

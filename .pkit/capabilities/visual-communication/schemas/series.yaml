@@ -1,0 +1,22 @@
+# A series, `series/<name>.yaml` in the location (visual-communication DEC-085 point 1,
+# DEC-002 points 1 and 5): the pieces it groups, by their names, in the order they are read.
+# Its name is the file's name, and takes a piece's name's shape. A piece's position is where
+# it stands in the list, counted from 1, which the capability derives and no person writes
+# (DEC-085 point 2). An entry is a piece's name, or, for a final piece, its name and its
+# `pin`, the position its version handed out carries, which the other pieces' positions go
+# around (point 4). A pin whose piece the location no longer holds is a number a removed
+# final piece left reserved.
+#
+# The body below is the reference instance: `pkit` reads 1st, the final `history`'s pin
+# keeps 3, so 2 stays free, and `capabilities` reads 4th.
+
+pkit_schema: visual-communication:series
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+pieces:
+  - pkit
+  - piece: history
+    pin: 3
+  - capabilities

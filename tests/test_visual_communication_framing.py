@@ -281,11 +281,12 @@ def test_a_piece_with_no_lock_is_refused_naming_its_first_render(tmp_path: Path)
     [
         (
             {"test-brand": "1.0.0"},
-            "the lock of `flow` names no version of `foundations`: run `pkit visual render flow`",
+            "the lock of `flow` names no version of `foundations` (at `standard/foundations`): "
+            "run `pkit visual render flow`",
         ),
         (
             {"foundations": "1.0.0", "test-brand": "2.0.0"},
-            "test-brand@2.0.0, which the lock of `flow` names: the project holds no version",
+            "`test-brand@2.0.0`, which the lock of `flow` names: the project holds no version",
         ),
     ],
     ids=["foundations", "version"],
@@ -295,6 +296,38 @@ def test_a_lock_that_does_not_name_a_version_held_is_refused(
 ) -> None:
     root = producing_project(tmp_path, lock=lock)
     assert why in refusal(root)
+
+
+def name_brand(root: Path, brand: str) -> None:
+    """The piece names `brand` as its brand."""
+    path = root / PIECE_FOLDER / "piece.yaml"
+    data = YAML(typ="safe", pure=True).load(path.read_text(encoding="utf-8"))
+    path.write_text(yaml_text({**data, "brand": brand}), encoding="utf-8")
+
+
+def test_a_brand_named_by_its_place_frames_the_run_as_by_its_name(tmp_path: Path) -> None:
+    """A piece names its brand by its name or its place (DEC-084 point 4)."""
+    by_name = producing_project(tmp_path / "by-name")
+    by_place = producing_project(tmp_path / "by-place")
+    name_brand(by_place, "test-brand/brand")
+
+    handed = [
+        framing.handover(framing.plan(root, "visual", PIECE, OUTPUT))
+        for root in (by_name, by_place)
+    ]
+
+    assert handed[1] == handed[0]
+    assert handed[1]["lock"] == LOCK
+
+
+def test_a_brand_named_by_a_place_that_holds_none_is_refused_naming_the_places(
+    tmp_path: Path,
+) -> None:
+    root = producing_project(tmp_path)
+    name_brand(root, "acme/brand")
+    why = refusal(root)
+    assert "`acme/brand` names the place `acme/brand`, which holds no library" in why
+    assert "`test-brand/brand` (`test-brand`)" in why
 
 
 def test_an_input_changed_during_the_run_is_refused(tmp_path: Path) -> None:
@@ -488,8 +521,8 @@ def marker(**changed: Any) -> dict[str, Any]:
         (marker(inputs={"fill": "#0969da"}), "is `#0969da`, which is no role"),
         (
             marker(inputs={"fill": "acent"}),
-            "names `acent`, which is no role of the brand test-brand 1.0.0 (did you mean "
-            "`accent`?)",
+            "names `acent`, which is no role of the brand `test-brand@1.0.0` (at "
+            "`test-brand/brand`) (did you mean `accent`?)",
         ),
         (
             marker(inputs={"fill": "space.1"}),

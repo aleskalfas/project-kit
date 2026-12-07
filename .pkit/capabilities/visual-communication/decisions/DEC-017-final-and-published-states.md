@@ -50,7 +50,7 @@ A file that went out is a fact, which no later edit of the piece undoes. So the 
 - **A fingerprint it can read.** It refuses a version whose fingerprint is missing, or no longer matches its own inputs, since no lock can be read from that.
 - **A lock that no longer holds refuses nothing.** Where a library version the lock names is gone, changed or not released, the run says so and goes on. The piece then carries the finding its lock takes (DEC-002 point 7, DEC-003 point 9). A project's own library version not released fails, so such a mark lands once it is released.
 - **One version, whole.** It moves every file of the version into the folder for files handed out, under the names they carry (DEC-016 point 3). A piece with a version handed out refuses a second.
-- **A piece in a series.** It refuses a version made under another series or position than the piece's series gives today, and names the export that makes it anew. It writes the version's position into the series as the piece's pin (refinement per [visual-communication:DEC-085-series-of-pieces] point 4).
+- **A position.** It refuses a version whose position differs from the one the piece takes today, and names the export that makes it anew. That includes a version that carries a position while the piece lies in no series, and one that carries none while the piece lies in a series. It refuses while the piece's series fails validation on any finding, and names the finding. It writes the version's position into the series as the piece's pin (refinement per [visual-communication:DEC-085-series-of-pieces] point 4).
 - **One field names it.** The record of exports names the version handed out, in one field of its own. So two branches that mark two versions conflict on merge. That field is no input of any fingerprint.
 - **What it leaves.** Every other byte of the piece's own file stays. Every other version stays on the machine that made it (DEC-006 point 7).
 
@@ -114,8 +114,8 @@ A current copy at a place the piece names lies outside the piece, and a page may
 ### 8. The writers
 
 Each command below is the writer of what it names (DEC-002 point 9).
-- **The command that marks a piece final:** `state` and `lock` in the piece's own file, the field in the record of exports, and the version's files, moved into their folder.
-- **The command that copies a final piece:** a new piece's folder, from a piece with a version handed out, under a name the person gives that no piece holds.
+- **The command that marks a piece final:** `state` and `lock` in the piece's own file, the field in the record of exports, the version's files, moved into their folder, and the piece's pin in its series (refinement per [visual-communication:DEC-085-series-of-pieces] point 4).
+- **The command that copies a final piece:** a new piece's folder, from a piece with a version handed out, under a name the person gives that no piece holds. Nor does a series hold it, as its name or as an entry a removed final piece left reserved (refinement per [visual-communication:DEC-085-series-of-pieces] point 1).
   - It copies the folder whole, but for what only that piece's past holds. That is each record a command rewrites of its exports, findings and drawing, and the folders of files handed out and a current copy.
   - In the new piece's own file it sets a draft, pins the lock of the version handed out, and drops the current copy's place.
 - **An export:** the current copy, in its folder or at the place the piece names.
@@ -161,7 +161,7 @@ Each command below is the writer of what it names (DEC-002 point 9).
 
 **Why a copy of a final piece drops the place.** The new piece is a draft, and writes no current copy. Kept, two pieces would claim one path.
 
-**Why no command removes a current copy.** The file lies outside the piece, and only a person can see what relies on it. A stop would leave no way past where a page still links the file. So a file left behind is named, and that case is rare enough to stay a person's. A change of a series' order renames a deck's current copy (refinement per [visual-communication:DEC-085-series-of-pieces] point 3). In the deck's folder the export replaces the copy, so the old name is gone and a page linking it finds no file; at a place the deck names, the old file is left behind, named by the export, and the person who reorders removes it and mends any page that linked it.
+**Why no command removes a current copy.** The file lies outside the piece, and only a person can see what relies on it. A stop would leave no way past where a page still links the file. So a file left behind is named, and that case is rare enough to stay a person's. A piece in a series may have its current copy renamed. That happens wherever the position the copy would carry changes, to another number or to none (refinement per [visual-communication:DEC-085-series-of-pieces] point 3). A change of the series' order does it, and so does the piece being put into a series or taken out of one. So does a lock move or a change of top that changes whether the top declares that its copy carries its position. In the piece's folder the export replaces the copy, so the old name is gone and a page linking it finds no file; at a place the piece names, the old file is left behind, named by the export, and the person who made the change removes it and mends any page that linked it.
 
 **Why the record names the piece.** A folder copied by hand carries the same record and the same hash, so neither shows whose file it is. Without the name, the draft's finding sends a person to the other piece's file. An export may also write over it, where the two names meet. Two folders can still claim one copy where the original is renamed after a hand copy, a rare case its diff shows.
 

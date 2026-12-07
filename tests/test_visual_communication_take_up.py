@@ -66,7 +66,10 @@ CONTENT = f"{PIECE_FOLDER}/content.en.yaml"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
 CONFIG = ".pkit/capabilities/visual-communication/project/config.yaml"
 TAKE_UP = "`pkit visual take-up flow <name>`"
-PINNED = "lock of version 1 pinned: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+PINNED = (
+    "lock of version 1 pinned: `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
+)
 TAKEN_UP = (
     f"taken up: `{NEW}`, a draft copied from `flow` with the lock of version 1 pinned, in "
     f"{NEW_FOLDER}: commit its folder. `flow` stays as it was"

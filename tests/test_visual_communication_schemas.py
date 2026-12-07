@@ -271,10 +271,13 @@ def test_a_notation_maps_each_concept_to_a_colour_family_never_to_a_value(
     assert refused({**instance("notation"), "concepts": concepts}, "notation") != []
 
 
-def test_a_piece_names_each_notation_once_by_its_library_s_name() -> None:
+def test_a_piece_names_each_notation_once_by_its_library_s_name_or_its_place() -> None:
     assert instance("piece")["notations"] == ["test-notation"]
     assert refused({**instance("piece"), "notations": ["test-notation"] * 2}, "piece") != []
     assert refused({**instance("piece"), "notations": ["test-notation/person"]}, "piece") != []
+    assert refused({**instance("piece"), "notations": ["acme/notation"]}, "piece") == []
+    assert refused({**instance("piece"), "brand": "acme/notation"}, "piece") != []
+    assert refused({**instance("piece"), "brand": "boardgame/chess/brand"}, "piece") == []
 
 
 def test_a_notation_names_no_dtcg_version_and_marks_no_base() -> None:

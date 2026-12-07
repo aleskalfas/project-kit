@@ -8,7 +8,9 @@ what is judged of its answers ([software-engineering:DEC-005-floor-of-checks] po
 - **The runs** (`run_plan`): the head's files in the head's tree, and the base's in the
   base's copy under the head's environment, each under the bundle's bound or the project's
   longer one. An exclusion from one tool drops that tool's findings, measures and forms on
-  its paths, on both sides.
+  its paths, on both sides. A bundle's copy findings take their standing block by block,
+  from `_lib.copy_step`, which may ask a capability's bundle more of the base
+  ([software-engineering:DEC-012-copy-findings-by-origin]).
 - **The judgement**: the findings and sizes against the base (`_lib.compare`); each form
   of suppression reported; each tool's settings in force against the bundle's. A
   configuration that does not extend the bundle's settings fails with the line to add
@@ -29,8 +31,9 @@ from pathlib import Path
 from typing import Any
 
 from _lib import bundles as bundles_mod
-from _lib import change, compare, floor_file, patterns
+from _lib import change, compare, contract, copy_step, floor_file, patterns
 from _lib import report as rep
+from _lib.contract import Sides
 from _lib.origins import Origins
 
 #: Where a reason goes, as the check's messages name it.
@@ -43,17 +46,6 @@ class Floors:
 
     head: floor_file.Floor
     base: floor_file.Floor
-
-
-@dataclass(frozen=True)
-class Sides:
-    """Where each side is read, and what every call is given."""
-
-    root: Path
-    head_tree: Path
-    base_tree: Path
-    checkouts: list[str]
-    environment: str | None
 
 
 @dataclass
@@ -203,23 +195,25 @@ def _unreasoned(bundle: str, tool: str | None, what: str, whom: str, carried: bo
 
 
 def _call(
-    plan: Plan, side: str, tree: Path, files: list[str], sides: Sides, bound: float | None
-) -> bundles_mod.Answer | str:
-    data = {
-        "side": side,
-        "tree": str(tree),
-        "checkouts": sides.checkouts,
-        "files": files,
-        "environment": sides.environment,
-    }
-    envelope = bundles_mod.run_bundle(plan.bundle.id, data, bound=bound)
-    return bundles_mod.read_answer(envelope, project=plan.bundle.is_project)
+    plan: Plan,
+    side: str,
+    tree: Path,
+    files: list[str],
+    sides: Sides,
+    bound: float | None,
+    *,
+    exceptions_reported: bool = False,
+) -> contract.Answer | str:
+    return bundles_mod.call(
+        plan.bundle,
+        sides.request(side, tree, files),
+        bound,
+        exceptions_reported=exceptions_reported,
+    )
 
 
 def _excluded_from(plan: Plan, tool: Any, path: Any) -> bool:
-    return any(
-        e.tool == tool and patterns.matches_any(str(path), e.paths) for e in plan.tool_exclusions
-    )
+    return any(e.leaves_out(tool, str(path)) for e in plan.tool_exclusions)
 
 
 def _kept(plan: Plan, entries: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
@@ -234,20 +228,21 @@ def run_plan(
     floors: Floors,
     workspace: change.Workspace,
     base_commit: str,
+    copying: copy_step.Context,
 ) -> None:
     """Run the bundle on both sides, and judge what the change added."""
     bundle = plan.bundle
     bound = floors.head.bound_of(bundle.id)
     plan.run.ran = True
-    head = _call(plan, "head", sides.head_tree, plan.files, sides, bound)
+    head = _call(plan, "head", sides.head_tree, plan.files, sides, bound, exceptions_reported=True)
     if isinstance(head, str):
-        report.findings.append(_no_answer(bundle.id, head, "at the head"))
+        report.findings.append(rep.no_answer(bundle.id, head, "at the head"))
         return
     plan.run.environment = head.environment
     base = _call(plan, "base", sides.base_tree, plan.base_files, sides, bound)
     if isinstance(base, str):
-        report.findings.append(_no_answer(bundle.id, base, "at the base"))
-        base = bundles_mod.Answer([])
+        report.findings.append(rep.no_answer(bundle.id, base, "at the base"))
+        base = contract.Answer([])
     unreasoned = {
         key: files
         for key, files in loosenings(bundle.id, head).items()
@@ -261,6 +256,9 @@ def run_plan(
     )
     report.findings.extend(
         compare.findings(head_findings, base_findings, traced, bundle.whole_file_rules)
+    )
+    report.findings.extend(
+        copy_step.findings(copying, bundle, plan.base_files, bound, floors.head, head, base)
     )
     report.findings.extend(
         compare.sizes(
@@ -291,14 +289,14 @@ class BaseOwn:
     base_commit: str
     bound: float | None
     reach: set[str] = field(default_factory=set[str])
-    _answer: bundles_mod.Answer | None = field(default=None, init=False)
+    _answer: contract.Answer | None = field(default=None, init=False)
     _ran: bool = field(default=False, init=False)
 
     @property
     def tree(self) -> Path:
         return self.workspace.folder / "base-own"
 
-    def answer(self) -> bundles_mod.Answer | None:
+    def answer(self) -> contract.Answer | None:
         """The run's answer, or None where the command gave none."""
         if not self._ran:
             self._ran = True
@@ -315,7 +313,7 @@ class BaseOwn:
         return self._answer
 
 
-def _held_by(plan: Plan, tree: Path, answer: bundles_mod.Answer) -> list[rep.Finding]:
+def _held_by(plan: Plan, tree: Path, answer: contract.Answer) -> list[rep.Finding]:
     """The findings of a run on the base, on the files `tree` holds: a file the base does
     not hold had no finding there, whatever a command printed."""
     return [
@@ -354,14 +352,9 @@ def _reason(floor: floor_file.Floor, key: Key) -> str | None:
     return entry.reason if entry is not None else None
 
 
-def _no_answer(bundle: str, why: str, side: str) -> rep.Finding:
-    return rep.Finding(
-        rep.NEW, rep.NO_ANSWER, f"its command gave no answer {side}: {why}", bundle=bundle
-    )
-
-
 def _report_forms(report: rep.Report, bundle: str, forms: Iterable[Mapping[str, Any]]) -> None:
-    """Each form of suppression the head's files hold, with its reason."""
+    """Each form of suppression the head's answer lists, with its reason: those its files
+    to check hold, and the form excepting each excepted copy, in whatever file it lies."""
     for form in forms:
         names = ", ".join(str(n) for n in form.get("names") or [])
         written = f"`# {form['form']}{f': {names}' if names else ''}`"
@@ -379,7 +372,7 @@ def _report_forms(report: rep.Report, bundle: str, forms: Iterable[Mapping[str, 
         )
 
 
-def _report_missing(report: rep.Report, bundle: str, answer: bundles_mod.Answer) -> None:
+def _report_missing(report: rep.Report, bundle: str, answer: contract.Answer) -> None:
     for missing in answer.missing:
         report.findings.append(
             rep.Finding(
@@ -397,7 +390,7 @@ def _report_missing(report: rep.Report, bundle: str, answer: bundles_mod.Answer)
 Key = tuple[str, str, str]
 
 
-def loosenings(bundle: str, answer: bundles_mod.Answer) -> dict[Key, list[str]]:
+def loosenings(bundle: str, answer: contract.Answer) -> dict[Key, list[str]]:
     """Each loosening the settings in force make, with the files it reaches: a rule of the
     bundle's not in force, where the configuration extends the bundle's settings, and a
     number higher than the bundle's."""
@@ -419,7 +412,7 @@ def loosenings(bundle: str, answer: bundles_mod.Answer) -> dict[Key, list[str]]:
 
 
 def _short_of_the_bundle(
-    report: rep.Report, bundle: bundles_mod.Bundle, answer: bundles_mod.Answer
+    report: rep.Report, bundle: bundles_mod.Bundle, answer: contract.Answer
 ) -> dict[Key, list[str]]:
     """Fail each file whose configuration does not extend the bundle's settings, with the
     line that extends them (DEC-005 point 6), and give the loosenings of the rest."""

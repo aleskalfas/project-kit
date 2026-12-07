@@ -1318,7 +1318,8 @@ With the bounds as they stand, a dry run takes at most `98` seconds, and a landi
 
 A command that starts an agent never calls a harness ([ADR-066](../../tech-docs/architecture/decisions/ADR-066-unattended-agent-runner.md) point 1). It asks the backbone, and the backbone starts the runner the project's adapter registers, which starts the harness (`src/project_kit/agent_runs.py`). project-management's `review-pr` starts its reviewers this way, and its `fix-drift` the granted fixers, when [its README, "Starting the fixers"](../capabilities/project-management/README.md#starting-the-fixers--fix-drift) says. What the runner owes is in [the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner). How the backbone runs it is the agent-run policy in [the lifecycle reference's manifest schema, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run).
 
-### `agents run <agent> (--folder <dir> | --commit <sha> --rules-of <capability>:<command> --files-to <dir>) --limit <seconds> [--effort <level>] [--json]`
+<a id="agents-run-agent---folder-dir----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json"></a>
+### `agents run <agent> (--folder <dir> [--local-settings] | --clone-at <sha> --clone-remote <name> --clone-url <url> --clone-default <branch> [--clone-branch <branch>]... --clone-head-ref <ref> --clone-head <sha> | --commit <sha> --rules-of <capability>:<command> --files-to <dir>) --limit <seconds> [--effort <level>] [--json]`
 
 Runs `<agent>` once, on the brief read from standard input, and ends it at `<seconds>`. Two forms, the first of which may run in a reviewer's clone, with the `--clone-` options in place of `--folder`:
 

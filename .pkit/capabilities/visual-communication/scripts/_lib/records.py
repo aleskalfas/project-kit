@@ -459,16 +459,24 @@ def _indent(line: str) -> int:
 
 def _block_end(lines: list[str], start: int, indent: int) -> int:
     """The last line of what the key on line `start`, at `indent`, holds: every line after
-    it that is indented further, up to the last of them, past blank lines and comments."""
+    it that is indented further, or that opens an item of a list at its own indent, as
+    YAML lets a key's list be written, up to the last of them, past blank lines and
+    comments."""
     end = start
     for index in range(start + 1, len(lines)):
         line = lines[index]
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        if _indent(line) <= indent:
+        if _indent(line) < indent or (_indent(line) == indent and not _opens_item(line)):
             break
         end = index
     return end
+
+
+def _opens_item(line: str) -> bool:
+    """Whether `line`, from its indent on, opens an item of a block list."""
+    rest = line.lstrip(" ")
+    return rest.startswith(("- ", "-\t")) or rest.rstrip("\r\n") == "-"
 
 
 def _entries_indent(lines: list[str], start: int, end: int) -> int | None:

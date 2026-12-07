@@ -61,7 +61,11 @@ signing — with one exception: it cannot move back from In Progress an issue an
 instance owns, since it cannot release that owner (point 4). The presence of the
 id is the sole activation gate. The same runtime file
 keeps a key the clone generates the first time it claims on a state issue (refinement
-per [project-management:DEC-058-state-issues]).
+per [project-management:DEC-058-state-issues]). A linked worktree of the clone that keeps
+no such file of its own reads and writes the clone's, its instance id and its key included.
+So a session in the worktree acts as the clone. A worktree that keeps a file of its own
+reads and writes that one alone, as [project-management:DEC-059-topology-of-seats] point 6
+has it for a clone that holds a seat.
 
 A clone's identity may also carry a
 human-readable **name**, such as `data` or `map`, on top of its number. An issue's
@@ -147,7 +151,7 @@ An *ordinary*
 lifecycle verb (`start-work`, `done-work`, `edit-issue`, `move-issue`) acting
 on an issue already owned by another instance is refused with
 `[validation-severity:bypassable-with-audit]` — overridable with a reason
-that posts an audit comment; reclaim is the clean alternative. This catches
+that posts an audit comment; reclaim is the clean alternative. The landing command is not refused, nor `done-work`'s merge and the moves after it: whether they merge is decided by the person's authorisation. `done-work`'s other writes stay guarded (refinement per [project-management:DEC-093-landing-anywhere-without-ci]). This catches
 the everyday clash. For the *same-instant* clash (two clones claim the same
 commons issue before either label is visible — unpreventable, as GitHub has
 no atomic claim), the claiming verb **re-reads after stamping**; if two

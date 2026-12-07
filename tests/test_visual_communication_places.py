@@ -291,7 +291,8 @@ def test_a_place_whose_versions_name_two_libraries_is_its_last_owners(tmp_path: 
     found = held(root)
     assert found.names() == ["charts"]
     assert found.file_fault("charts", libraries.Version.parse("1.1.0")) == (
-        "its `library.yaml` says maps@1.1.0, but it lies in the folder of charts@1.1.0"
+        "its `library.yaml` says maps@1.1.0, but it lies in the folder of `charts@1.1.0` (at "
+        "`charts/parts`)"
     )
 
 

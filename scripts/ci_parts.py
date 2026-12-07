@@ -15,7 +15,11 @@ no slice starts. One job named `checks` runs last and judges them all.
   `$PKIT_TEST_REPORTS` (`tests/slices.py`). A slice also says which slice it is,
   and how to run it again;
 - **a slice reports its cut,** as the outputs `digest`, `collected`, `share`,
-  `listed` and `unlisted`. Its share is the number of tests pytest reported on;
+  `listed`, `unlisted` and `left_out`. Its share is the number of tests pytest
+  reported on. A share the selection emptied passes, where it left out a test
+  (ADR-114); one that collected nothing fails;
+- **names its would-be misses:** where selection is off, each failing test the
+  selection would have left out, which fails nothing (ADR-114 point 9);
 - **says that it passed,** as the output `passed`, last and only once the part
   passed. The output names what it attests: `check.sh --shard i/N <digest>`,
   `check.sh --quick`, `check.sh --rest` or `check.sh --short`.
@@ -27,17 +31,19 @@ in success and said that it passed:
 
 - **full:** the deciding job named a form, the quick checks attest `--quick`, the
   remainder attests `--rest`, and each slice attests its own slice and digest. The
-  slices agree: one digest, one number collected, and shares that add up to it;
+  slices agree: one digest, one number collected, and shares that add up to it.
+  Only a pull request's run may have selected;
 - **short:** a pull request's deciding job named the short form, the quick checks
   attest `--quick`, and the remainder attests `--short`. The slices are not required;
 - **on a pull request,** in both forms, the changeset guard also said it passed, in
   the quick checks' job.
 
-Its summary says which form ran, lists each part with how it ended and how long it
-took, and whether the slices agree. It warns where the slices collected a tenth
-fewer tests than the table names, and says how many tests collected the table
-lacks. It copies no part's failures. Where the decider gave no answer, it says that
-the run is full, and how the deciding step ended (ADR-067 point 9).
+Its summary says which form ran, and whether the run selected its tests, lists each
+part with how it ended and how long it took, and whether the slices agree. It warns
+where the slices collected a tenth fewer tests than the table names, and says how many
+tests collected the table lacks. It copies no part's failures. Where the decider gave
+no answer, it says that the run is full, and how the deciding step ended (ADR-067
+point 9).
 
     python scripts/ci_parts.py run --shard 1/2
     python scripts/ci_parts.py verdict full --slices 2
@@ -73,6 +79,9 @@ SLICE = "slice-{}"
 #: What the changeset guard's output says once it passed.
 GUARD = "changeset guard"
 
+#: What the deciding job's output `selection` says where the run selected its tests.
+SELECTED = "selected"
+
 #: How many failing tests a part's summary names before it counts the rest.
 NAMED = 50
 
@@ -101,6 +110,7 @@ class Report:
     cut: Mapping[str, Any] | None = None
     share: int | None = None
     failed: list[str] = field(default_factory=lambda: [])
+    would_be_missed: list[str] = field(default_factory=lambda: [])
 
 
 def read_reports(reports: Path) -> Report:
@@ -109,6 +119,7 @@ def read_reports(reports: Path) -> Report:
     for ran in sorted(reports.glob("*/ran.json")):
         said = _json(ran)
         found.failed += [str(test) for test in said.get("failed") or []]
+        found.would_be_missed += [str(test) for test in said.get("would_be_missed") or []]
         if ran.parent.name == "parallel":
             found.share = len(cast("Mapping[str, Any]", said.get("tests") or {}))
     cut = reports / "parallel" / "cut.json"
@@ -134,7 +145,7 @@ def part_outputs(part: Sequence[str], seconds: int, report: Report) -> dict[str,
     if part[0] == "--shard" and report.cut is not None:
         digest = str(report.cut.get("digest", ""))
         outputs["digest"] = digest if _DIGEST.fullmatch(digest) else ""
-        for key in ("collected", "listed", "unlisted"):
+        for key in ("collected", "listed", "unlisted", "left_out"):
             count = report.cut.get(key)
             outputs[key] = str(count) if _count_form(count) else ""
         outputs["share"] = "" if report.share is None else str(report.share)
@@ -170,6 +181,21 @@ def part_summary(
             f"Its share held {_count(report.share)} of the {_count(cut.get('collected'))} "
             f"tests collected, digest {_code(str(cut.get('digest')))}.",
         ]
+        if _count_form(cut.get("left_out")) and int(str(cut.get("left_out"))):
+            out[-1] += (
+                f" The selection left out {_count(cut.get('left_out'))} more, which the change "
+                "cannot reach (ADR-114)."
+            )
+    if report.would_be_missed:
+        out += [
+            "",
+            f"Would-be misses ({len(report.would_be_missed)}): tests that failed, which the "
+            "selection would have left out had it been on. They fail nothing (ADR-114 point 9).",
+            "",
+        ]
+        out += [f"- {_code(test)}" for test in report.would_be_missed[:NAMED]]
+        if len(report.would_be_missed) > NAMED:
+            out.append(f"- and {len(report.would_be_missed) - NAMED} more")
     if lines:
         out += ["", "The lines of the aggregator that failed:", ""]
         out += [f"- {_code(line)}" for line in lines]
@@ -212,9 +238,11 @@ def run_part(part: Sequence[str], env: Mapping[str, str], check: Path = CHECK) -
     passed = status == 0
     digest = ""
     if part[0] == "--shard":
-        # A slice that passed but reported no cut, or no test it ran, did not pass.
+        # A slice that passed but reported no cut, or no test it ran, did not pass, unless
+        # the selection left out every test of its share.
         digest, share = outputs.get("digest", ""), outputs.get("share", "")
-        ran = share.isdigit() and int(share) > 0
+        left_out = outputs.get("left_out", "")
+        ran = share.isdigit() and (int(share) > 0 or (left_out.isdigit() and int(left_out) > 0))
         passed = passed and bool(_DIGEST.fullmatch(digest)) and ran
     _append(env, "GITHUB_STEP_SUMMARY", part_summary(part, passed, seconds, lines, report))
     _append(env, "GITHUB_OUTPUT", "".join(f"{k}={v}\n" for k, v in outputs.items()))
@@ -266,6 +294,8 @@ def verdict(form: str, slices: int, needs: Mapping[str, Any], event: str) -> Ver
     rows.append(("deciding the form", decide.result, "", f"named {_code(named)}" if named else ""))
     if decide.result != "success" or named not in (FULL, SHORT):
         wrong.append(f"the deciding job named no form (it ended in {_code(decide.result)})")
+    if decide.outputs.get("selection") == SELECTED and event != PULL_REQUEST:
+        wrong.append("the run selected its tests, and only a pull request's run may (ADR-114)")
     if form == SHORT and event != PULL_REQUEST:
         wrong.append("only a pull request may take the short form")
     if form == SHORT and named != SHORT:
@@ -332,9 +362,11 @@ def _agree(wrong: list[str], warned: list[str], slices: Sequence[Job]) -> None:
         wrong.append(f"the slices ran {_count(ran)} tests, not the {_count(total)} collected")
     first = slices[0].outputs
     listed, unlisted = first.get("listed", ""), first.get("unlisted", "")
-    if listed.isdigit() and total * 10 < int(listed) * 9:
+    left_out = first.get("left_out", "")
+    found = total + (int(left_out) if left_out.isdigit() else 0)
+    if listed.isdigit() and found * 10 < int(listed) * 9:
         warned.append(
-            f"the slices collected {_count(total)} tests, a tenth fewer than the "
+            f"the slices collected {_count(found)} tests, a tenth fewer than the "
             f"{_count(listed)} the table names, as when a module that failed an import "
             "skipped itself whole"
         )
@@ -355,6 +387,13 @@ def _summary(
 ) -> str:
     title = "the full run" if form == FULL else "the short check"
     out = [f"### `checks`: {title}, {'passed' if not wrong else 'did not pass'}", ""]
+    if form == FULL and decide.outputs.get("selection") == SELECTED:
+        out += [
+            "The run selected its tests: the slices and the remainder ran only those the "
+            "change can reach, and the tests left out first run on `main` after the landing "
+            "(ADR-114). The deciding job's summary says how many.",
+            "",
+        ]
     if form == FULL and not decide.outputs.get("mode"):
         ended = decide.outputs.get("outcome") or decide.result
         out += [

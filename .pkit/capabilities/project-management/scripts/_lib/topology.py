@@ -67,6 +67,16 @@ seat's label (``seat-label``) or in a block of the description
 ``Topology.owner_summary`` is None where they record none, and pkit then writes
 no summary. The setup that creates the seats' state issues records it.
 
+The limit after which a claim lapses
+------------------------------------
+The settings may set the limit after which a claim on a Task In Progress that
+its work has not renewed lapses, ``claim_lapse_hours``, a whole number of hours
+(DEC-059 points 2 and 9). ``Topology.claim_lapse`` is that limit, and
+:data:`DEFAULT_CLAIM_LAPSE` where the settings set none: a day, which outlasts
+a session paused at a usage limit or overnight. A value that is no whole number
+of hours, at least one, is a ``SHAPE`` problem, so the check reports a limit it
+cannot read, and the reading falls back to the default.
+
 What this code cannot read
 --------------------------
 :func:`parse` marks a topology it cannot read in full: a key it does not know,
@@ -105,6 +115,7 @@ import socket
 import subprocess
 from collections.abc import Callable, Iterable, MutableMapping
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -169,7 +180,13 @@ _SEAT_KEYS = frozenset(
     }
 )
 _SCOPE_KEYS = frozenset({"workstreams", "types"})
-_SETTINGS_KEYS = frozenset({"release_mode", "owner_summary"})
+_SETTINGS_KEYS = frozenset({"release_mode", "owner_summary", "claim_lapse_hours"})
+
+#: The limit after which a claim on a Task In Progress that its work has not
+#: renewed lapses, where the settings set none (DEC-059 point 9): a day, which
+#: outlasts a session paused at a usage limit or overnight.
+DEFAULT_CLAIM_LAPSE_HOURS = 24
+DEFAULT_CLAIM_LAPSE = timedelta(hours=DEFAULT_CLAIM_LAPSE_HOURS)
 
 #: Where owner summaries live, where the topology records it (DEC-086 point 2):
 #: on a seat's label, or in a block of the description. The values are the
@@ -280,6 +297,9 @@ class Topology:
     #: Where owner summaries live, or None where the topology records none
     #: (DEC-086 point 2).
     owner_summary: str | None = None
+    #: The limit after which a claim on a Task In Progress lapses (DEC-059
+    #: point 9).
+    claim_lapse: timedelta = DEFAULT_CLAIM_LAPSE
 
     def seat(self, name: str) -> Seat | None:
         """The seat named ``name``, the first where two share it, or None."""
@@ -356,7 +376,7 @@ def parse(data: object, *, ref: str | None = None, commit: str | None = None) ->
                 f"reads {SCHEMA_VERSION}.",
             )
         )
-    release_mode, owner_summary = _settings(data.get("settings"), problems)
+    shared = _settings(data.get("settings"), problems)
     pools = _pool_names(data["pools"], "the topology", problems) if "pools" in data else None
     raw = data.get("seats")
     if raw is None:
@@ -368,7 +388,16 @@ def parse(data: object, *, ref: str | None = None, commit: str | None = None) ->
     problems += _across(seats)
     problems += _pools_across(seats, pools)
     problems += _directing_across(seats)
-    return Topology(tuple(seats), release_mode, tuple(problems), ref, commit, pools, owner_summary)
+    return Topology(
+        tuple(seats),
+        shared.release_mode,
+        tuple(problems),
+        ref,
+        commit,
+        pools,
+        shared.owner_summary,
+        shared.claim_lapse,
+    )
 
 
 def _pool_names(raw: object, where: str, problems: list[Problem]) -> tuple[str, ...]:
@@ -520,15 +549,25 @@ def not_understood_refusal(tree: Topology) -> str | None:
     )
 
 
-def _settings(raw: object, problems: list[Problem]) -> tuple[str, str | None]:
-    """The release mode, and where owner summaries live, or None where the
-    settings record none (DEC-059 point 2, DEC-086 point 2). A value this code
-    cannot read is a ``SHAPE`` problem, the mark of DEC-061 point 9."""
+@dataclass(frozen=True)
+class _Settings:
+    """The settings the seats share, as the parse read them."""
+
+    release_mode: str = TOLERANT
+    owner_summary: str | None = None
+    claim_lapse: timedelta = DEFAULT_CLAIM_LAPSE
+
+
+def _settings(raw: object, problems: list[Problem]) -> _Settings:
+    """The release mode, where owner summaries live, or None where the settings
+    record none, and the limit after which a claim lapses (DEC-059 points 2 and
+    9, DEC-086 point 2). A value this code cannot read is a ``SHAPE`` problem,
+    the mark of DEC-061 point 9, and reads as the default."""
     if raw is None:
-        return TOLERANT, None
+        return _Settings()
     if not isinstance(raw, dict):
         problems.append(Problem(SHAPE, "`settings` is not a mapping."))
-        return TOLERANT, None
+        return _Settings()
     unknown = sorted(str(k) for k in raw if k not in _SETTINGS_KEYS)
     if unknown:
         problems.append(Problem(SHAPE, f"`settings` holds keys it has not: {', '.join(unknown)}."))
@@ -542,6 +581,7 @@ def _settings(raw: object, problems: list[Problem]) -> tuple[str, str | None]:
             )
         )
         summary = None
+    lapse = _claim_lapse(raw, problems)
     mode = raw.get("release_mode", TOLERANT)
     if mode not in RELEASE_MODES:
         problems.append(
@@ -551,8 +591,27 @@ def _settings(raw: object, problems: list[Problem]) -> tuple[str, str | None]:
                 f"`{TOLERANT}` mode so far (DEC-059 point 5).",
             )
         )
-        return TOLERANT, summary
-    return str(mode), summary
+        return _Settings(TOLERANT, summary, lapse)
+    return _Settings(str(mode), summary, lapse)
+
+
+def _claim_lapse(settings: dict[Any, Any], problems: list[Problem]) -> timedelta:
+    """The limit after which a claim lapses, from ``settings.claim_lapse_hours``,
+    or the default where it is absent or cannot be read (DEC-059 point 9)."""
+    if "claim_lapse_hours" not in settings:
+        return DEFAULT_CLAIM_LAPSE
+    hours = settings["claim_lapse_hours"]
+    if isinstance(hours, bool) or not isinstance(hours, int) or hours < 1:
+        problems.append(
+            Problem(
+                SHAPE,
+                f"`settings.claim_lapse_hours` is {hours!r}, and the limit after which a "
+                "Task's claim lapses is a whole number of hours, at least 1 (DEC-059 point "
+                f"9). Until it is, the limit is the default, {DEFAULT_CLAIM_LAPSE_HOURS} hours.",
+            )
+        )
+        return DEFAULT_CLAIM_LAPSE
+    return timedelta(hours=hours)
 
 
 def _seat(entry: object, number: int, problems: list[Problem]) -> Seat | None:

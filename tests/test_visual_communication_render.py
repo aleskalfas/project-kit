@@ -139,7 +139,8 @@ def test_it_draws_a_figure_of_steps_and_a_callout_over_a_produced_picture(
     # Without a lock, the piece's picture cannot be produced: the first render writes it.
     assert shown.stdout.splitlines()[:2] == [
         LOCATION,
-        "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0",
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)",
     ]
     assert (root / PIECE_FOLDER / "piece.yaml").read_text(encoding="utf-8") == (
         piece_yaml + "lock:\n  foundations: 1.0.0\n  test-brand: 1.0.0\n  tests: 1.0.0\n"
@@ -252,7 +253,10 @@ def test_a_drafts_lock_moves_to_the_newest_in_its_major_keeping_every_other_byte
     before = path.read_text(encoding="utf-8")
     shown = run(root, PIECE)
     assert shown.returncode == 0, shown.stderr
-    assert "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.1.0" in shown.stdout
+    assert (
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.1.0` (at `tests/parts`)"
+    ) in shown.stdout
     assert path.read_text(encoding="utf-8") == before.replace("tests: 1.0.0", "tests: 1.1.0")
     assert files.shape_problems(reading.read_yaml(path), "piece") == []
 
@@ -300,7 +304,7 @@ def test_a_final_or_a_published_lock_that_cannot_be_drawn_refuses_and_says_the_s
     assert shown.stdout == ""
     assert shown.stderr == (
         f"error: visual/pieces/flow/piece.yaml: the piece is {state}, so no render moves its "
-        f"lock: the lock names test-brand@2.0.0, which the project does not hold: "
+        "lock: the lock names `test-brand@2.0.0`, which the project does not hold: "
         f"restore it\n"
     )
     assert (root / PIECE_FOLDER / "piece.yaml").read_bytes() == before
@@ -388,7 +392,7 @@ def test_the_previews_of_before_are_replaced(tmp_path: Path) -> None:
     [
         pytest.param(
             {"lock": {"foundations": "1.0.0", "test-brand": "2.0.0", "tests": "1.0.0"}},
-            "visual/pieces/flow/piece.yaml: the lock names test-brand@2.0.0, which the "
+            "visual/pieces/flow/piece.yaml: the lock names `test-brand@2.0.0`, which the "
             "project does not hold",
             id="brand-not-held",
         ),
@@ -603,7 +607,8 @@ def test_a_draft_is_held_back_from_a_patterns_version_under_which_an_item_clashe
 
     assert shown.returncode == 0, shown.stderr
     said = (
-        f"{AT_LOCK} the render held back {PATTERNS}@1.1.0: under it, the item "
+        f"{AT_LOCK} the render held back `{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`): under it, "
+        "the item "
         f"`body.items[a]` carries `size`, which both its component `{BLOCKS}/sized` and its "
         "list declare"
     )
@@ -657,7 +662,8 @@ def test_a_draft_is_held_back_from_a_blocks_version_that_draws_an_ends_list_twic
 
     assert shown.returncode == 0, shown.stderr
     said = (
-        f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, the end `from` of the "
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, the "
+        "end `from` of the "
         "tie `body.links[ab]` would not be found; the end `to` of the tie `body.links[ab]` "
         "would not be found"
     )
@@ -685,8 +691,11 @@ def test_a_loss_only_both_newest_versions_show_holds_back_the_later_library_alon
     assert shown.returncode == 0, shown.stderr
     lines = shown.stdout.splitlines()
     assert lines[1:3] == [
-        f"lock: foundations 1.0.0, {BLOCKS} 1.0.0, {PATTERNS} 1.1.0, test-brand 1.0.0",
-        f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, the end `from` of the "
+        f"lock: `foundations@1.0.0` (at `standard/foundations`), "
+        f"`{BLOCKS}@1.0.0` (at `{BLOCKS}/parts`), "
+        f"`{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`), `test-brand@1.0.0` (at `test-brand/brand`)",
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, the "
+        "end `from` of the "
         "tie `body.links[ab]` would not be found; the end `to` of the tie `body.links[ab]` "
         "would not be found",
     ]
@@ -712,7 +721,10 @@ def test_a_draft_drawn_in_a_mode_only_newer_foundations_hold_moves_its_lock_to_t
     assert shown.returncode == 0, shown.stderr
     assert locked(root) == {**lab_lock(blocks, "1.0.0"), "foundations": "1.1.0"}
     held = [line for line in shown.stdout.splitlines() if "held back" in line]
-    lost = f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, {'; '.join(LOST)}"
+    lost = (
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, "
+        f"{'; '.join(LOST)}"
+    )
     assert held == ([] if blocks == "1.1.0" else [lost])
 
 
@@ -737,7 +749,10 @@ def test_a_draft_drawn_on_an_axis_only_newer_foundations_hold_moves_its_lock_to_
     assert shown.returncode == 0, shown.stderr
     assert locked(root) == {**lab_lock(blocks, "1.0.0"), "foundations": "1.1.0"}
     held = [line for line in shown.stdout.splitlines() if "held back" in line]
-    lost = f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, {'; '.join(LOST)}"
+    lost = (
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, "
+        f"{'; '.join(LOST)}"
+    )
     assert held == ([] if blocks == "1.1.0" else [lost])
 
 
@@ -758,10 +773,11 @@ def test_past_its_bound_of_combinations_judged_the_render_keeps_the_lock_and_say
     assert shown.returncode == 0, shown.stderr
     said = (
         f"{AT_LOCK} the search for versions that fit together stopped at its bound, 1 "
-        f"combinations judged, choosing among those of `foundations`, `{BLOCKS}`, `{PATTERNS}`, "
-        "`test-brand`: the lock is kept, with the newest version that fits of each library it "
-        "does not name yet; move the lock by hand, or take the versions no piece needs out of "
-        "the library folder"
+        "combinations judged, choosing among those of `foundations` (at `standard/foundations`), "
+        f"`{BLOCKS}` (at `{BLOCKS}/parts`), `{PATTERNS}` (at `{PATTERNS}/parts`), "
+        "`test-brand` (at `test-brand/brand`): the lock is kept, with the newest version that "
+        "fits of each library it does not name yet; move the lock by hand, or take the versions "
+        "no piece needs out of the library folder"
     )
     assert said in shown.stdout.splitlines()
     assert "held back" not in shown.stdout

@@ -13,9 +13,13 @@ points 3 and 5, DEC-029 point 4).
   takes it.
 - **A brief** that holds its binding and says nothing yet. No command changes what a brief
   says (DEC-029 point 4), so the stamp gives it no word.
+- **A library by its name or its place** (DEC-084 point 4): the top, the brand and each
+  notation are read as a person types them, by the library's name or its place, and the
+  piece's file holds them as typed.
 - **Refused before any write** (`plan`): a name taken or not a piece's name, a choice the
-  piece's schema refuses, a library the location lacks, or holds no version of that the
-  installed capability reads, a top its library lacks, and a file reached through a link.
+  piece's schema refuses, a place that holds no library, a library the location lacks, or
+  holds no version of that the installed capability reads, a top its library lacks, and a
+  file reached through a link.
 - **Written as one change** (`write`): the new folder is staged whole beside its place, then
   moved in at once, so it never writes over a file and a write that fails leaves no part of
   it.
@@ -28,13 +32,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from _lib import libraries, records
+from _lib import libraries, places, records
 from _lib import pipeline as pl
 from _lib.config_text import scalar
-from _lib.files import FORMAT, SCHEMA_FIELD, VERSION_FIELD, Change, schema_of, shape_problems
+from _lib.files import (
+    SCHEMA_FIELD,
+    Change,
+    binding,
+    shape_problems,
+)
 from _lib.fingerprint import BRIEF
 from _lib.layout import PAGES
-from _lib.names import split_use
 
 #: The state a new piece starts in. A draft's lock moves at each render, so its first
 #: render writes it (DEC-003 point 8).
@@ -66,13 +74,15 @@ class Chosen:
 @dataclass(frozen=True)
 class Planned:
     """A new piece checked and not yet written: where it lies, the version its top was read
-    from, and each of its files by its name within its folder."""
+    from, each of its files by its name within its folder, and the place of its top's
+    library, which its report names beside the library's name."""
 
     root: Path
     location: str
     name: str
     top: libraries.Library
     files: dict[str, bytes]
+    top_place: places.Place | None = None
 
     @property
     def rel(self) -> str:
@@ -94,19 +104,20 @@ def plan(root: Path, location: str, name: str, chosen: Chosen) -> Planned:
         raise pl.Refused(f"{pl.PIECE_FILE}: `{pl.MEDIA}` {problem}")
     _refuse_shape(piece, "piece", pl.PIECE_FILE)
     held = libraries.Held(root, location)
-    library, component = split_use(chosen.top)
+    library, component = _use(held, chosen.top)
     top = _held(held, location, library)
-    for each in (chosen.brand, *chosen.notations):
-        _held(held, location, each)
-    content = _content(_top(top, component, chosen.top))
+    named = ((chosen.brand, places.BRAND), *((each, places.NOTATION) for each in chosen.notations))
+    for each, word in named:
+        _held(held, location, _library(held, each, word))
+    content = _content(_top(held, top, component, chosen.top))
     _refuse_shape(content, "content", pl.content_file(chosen.languages[0]))
     for written in (pl.PIECE_FILE, BRIEF, *map(pl.content_file, chosen.languages)):
         pl.writable(root, target / written)
     content_text = records.text(content, (), apart=False).encode("utf-8")
     files = {pl.PIECE_FILE: _piece_text(piece).encode("utf-8")}
     files.update({pl.content_file(language): content_text for language in chosen.languages})
-    files[BRIEF] = records.text(_binding("brief"), (), apart=False).encode("utf-8")
-    return Planned(root, location, name, top, files)
+    files[BRIEF] = records.text(binding("brief"), (), apart=False).encode("utf-8")
+    return Planned(root, location, name, top, files, held.place(top.name))
 
 
 def write(planned: Planned, change: Change) -> None:
@@ -122,21 +133,16 @@ def report(planned: Planned) -> list[str]:
     written = ", ".join(planned.files)
     return [
         f"stamped: `{planned.name}`, a draft, in {planned.rel}: {written}. Its content holds "
-        f"the fields of its top, read from {planned.top.label}",
+        f"the fields of its top, read from {places.said(planned.top.label, planned.top_place)}",
         f"fill its content and its brief, then run `pkit visual render {planned.name}`, which "
         f"writes its lock",
     ]
 
 
-def _binding(kind: str) -> dict[str, Any]:
-    """The fields that bind a file of `kind`, which open it."""
-    return {SCHEMA_FIELD: schema_of(kind), VERSION_FIELD: FORMAT}
-
-
 def _piece(chosen: Chosen) -> dict[str, Any]:
     """The value of the new piece's `piece.yaml`, its fields in the order `piece.md` shows
     them, those a person leaves out left out."""
-    piece: dict[str, Any] = {**_binding("piece"), "top": chosen.top, "brand": chosen.brand}
+    piece: dict[str, Any] = {**binding("piece"), "top": chosen.top, "brand": chosen.brand}
     if chosen.notations:
         piece["notations"] = list(chosen.notations)
     piece.update(
@@ -195,6 +201,25 @@ def _refuse_shape(data: Mapping[str, Any], kind: str, name: str) -> None:
         raise pl.Refused(f"{name} would not hold its schema: {'; '.join(problems)}")
 
 
+def _use(held: libraries.Held, use: str) -> tuple[str, str]:
+    """The library, by its name, and the component a top names, by the library's name or its
+    place (DEC-084 point 4). Raises Refused where it names no library or no component."""
+    try:
+        reference, component = places.component_reference(use)
+        return held.name_of(reference), component
+    except places.Unresolved as exc:
+        raise pl.Refused(f"--top {exc}: {exc.fix}") from exc
+
+
+def _library(held: libraries.Held, text: str, word: str) -> str:
+    """The library, by its name, that a brand or a notation names alone, by its name or its
+    place under `word` (DEC-084 point 4). Raises Refused where it names none."""
+    try:
+        return held.name_of(places.library_reference(text, (word,)))
+    except places.Unresolved as exc:
+        raise pl.Refused(f"--{word} {exc}: {exc.fix}") from exc
+
+
 def _held(held: libraries.Held, location: str, library: str) -> libraries.Library:
     """The newest version of `library` the location holds that the installed capability
     reads. Raises Refused where it holds none, naming how to bring one."""
@@ -203,7 +228,8 @@ def _held(held: libraries.Held, location: str, library: str) -> libraries.Librar
         return found[0]
     if unread:
         raise pl.Refused(
-            f"the location holds no version of `{library}` the installed capability reads: "
+            f"the location holds no version of {held.said(library)} the installed capability "
+            f"reads: "
             f"{'; '.join(unread)}"
         )
     if library in libraries.shipped_names():
@@ -211,25 +237,29 @@ def _held(held: libraries.Held, location: str, library: str) -> libraries.Librar
     else:
         bring = f"put a version of it in {location}/{libraries.FOLDER}/ and list it"
     raise pl.Refused(
-        f"the location holds no version of `{library}`: {bring}, or name a library it holds"
+        f"the location holds no version of {held.said(library)}: {bring}, or name a library it "
+        f"holds"
     )
 
 
-def _top(library: libraries.Library, component: str, use: str) -> Mapping[str, Any]:
+def _top(
+    held: libraries.Held, library: libraries.Library, component: str, use: str
+) -> Mapping[str, Any]:
     """The top `use`, component `component` of `library`. Raises Refused where the version
     holds no such component, or it cannot be read."""
     data, why = pl.read_component(library.folder / pl.COMPONENTS / f"{component}.yaml")
+    said = held.said(library.name, library.version)
     if why is not None:
-        raise pl.Refused(f"the top `{use}` in {library.label} cannot be read: {why}")
+        raise pl.Refused(f"the top `{use}` in {said} cannot be read: {why}")
     if data is None:
-        raise pl.Refused(f"{library.label} holds no component `{component}`: name a top it holds")
+        raise pl.Refused(f"{said} holds no component `{component}`: name a top it holds")
     return data
 
 
 def _content(top: Mapping[str, Any]) -> dict[str, Any]:
     """A content file holding each field of `top`, empty, its pages one page in the top's
     first layout."""
-    content = _binding("content")
+    content = binding("content")
     fields = (top.get("fields") or {}).get("properties") or {}
     for name, schema in fields.items():
         if schema.get(PAGES) is True:

@@ -1,0 +1,21 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  In a project with a topology of seats, a claim on a Task In Progress lapses
+  once its work has not renewed it within the topology's limit, by GitHub's
+  comment times, and the pool offers the Task, whose take then claims it
+  (DEC-059 point 9). A claim on a Task in Review, in Backlog or on a container
+  never lapses. A renewal is a new ownership event, `renew`, which the audit
+  log renders as one line. The commands the clash guard guards renew this
+  clone's own claim as they pass, once a quarter of the limit has passed, and
+  a new command, `pkit pm renew-claim <N>`, renews it before each push and
+  exits 4, posting nothing, where the claim no longer holds the Task. The
+  topology sets the limit in `settings.claim_lapse_hours`, 24 by default, and
+  `check-topology` reports a value it cannot read. A run reads GitHub's time
+  once, through `gh api --include rate_limit`, where it folds a Task In
+  Progress. Update every clone that may take a seat before relying on lapse:
+  a clone on an older version renews no claim, so a Task it builds for longer
+  than the limit without another ownership event is offered to others. The
+  README and the pm skill's work loop say so.

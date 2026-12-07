@@ -6,7 +6,7 @@ date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-*Partially superseded by [software-engineering:DEC-009-structure-lines-block].*
+*Partially superseded by [software-engineering:DEC-009-structure-lines-block], [software-engineering:DEC-010-design-before-code] and [software-engineering:DEC-011-comments-that-restate-block].* DEC-010 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the line of its point 7. DEC-011 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the comment line of its point 1.
 
 **In plain terms:** the software-engineer reads before it writes, designs before it codes, weighs what a change can break, names its judgement calls and checks its work. How code is shaped stays on the pages of good practice, where the general page becomes a checklist of well-known principles, each an advisory line entering on its standing: because it is widely established, with no evidence asked.
 

@@ -13,12 +13,15 @@ A worker takes its next task from one pool that every seat shares, or, where
 the topology declares pools of workers, from the pools its seat serves:
 
     next-task [--dry-run] [--yes] [--limit N] [--task N]
+              [--bypass-idle "<reason>" [--bypass-idle-for <days>]]
 
 It picks the next ready Task, the highest in priority first (DEC-012), within
 the scope of the seat this clone holds, and starts it, claimed, through
 `start-work`. A ready Task is an open Task in Backlog with no owner that is
 ready in sequence, or, in a project with a topology, a Task In Progress whose
-claim no longer counts (DEC-059 point 9). A Task in Backlog that this clone's
+claim no longer counts, since it lapsed or its seat was released (DEC-059 point
+9). A claim lapses once its work has not renewed it within the topology's limit,
+judged by GitHub's time of reading (`_lib/claim_lapse`). A Task in Backlog that this clone's
 instance owns, as a lead owns what it files, is its own work, outside the pool:
 ready in sequence and within the scope, it comes before every pool Task.
 
@@ -42,6 +45,14 @@ Steps:
     A clone that holds no seat, holds a planner's seat or whose seat cannot be
     confirmed takes nothing. Outside a topology a clone takes with no scope.
     Code that cannot read the topology in full takes nothing (DEC-061 point 9).
+  - The gate on new work (DEC-094 point 1), once the clone's seat is
+    confirmed and before the pool is read: while the account has an idle pull
+    request of its own, where the project runs seats one that closes a Task
+    this clone's seat owns, it takes no Task, a Task it would take over from a
+    lapsed claim included, and lists each with how long it has been idle and
+    the ways to deal with it (`_lib/idle_gate`). `--bypass-idle "<reason>"`,
+    with `--bypass-idle-for <days>`, is handed to the `start-work` it runs,
+    which posts its audit on the Task it starts.
   - The pools (DEC-061 point 5, ADR-072 point 2): where the topology declares
     pools, the open milestones are read once and mapped to their pools by
     their `Pool:` lines (`_lib/pools`), and the reckoning keeps only a Task
@@ -71,9 +82,11 @@ Steps:
     each seat's region, and the pool offers a Task whose summary names no
     owner or cannot hold, as `_lib/task_pool.summary_offers` reads them. A
     Task whose summary names this clone's seat comes first, and one another
-    seat holds is skipped. Each Task offered is then folded, as above, before
-    it is started, and its summary mended where it does not name the seat
-    whose claim holds it. While this clone's take of its seat has a clear of
+    seat holds is skipped, save a Task In Progress that GitHub last changed
+    longer than the topology's limit before its time of reading, since no
+    renewal reached it, which is offered. Each Task offered is then folded, as
+    above, before it is started, and its summary mended where it does not name
+    the seat whose claim holds it. While this clone's take of its seat has a clear of
     the seat's summaries left, it takes nothing (DEC-086 point 6).
   - `start-work <N> --yes` starts the first free Task. Where it fails and the
     Task is now another instance's, the first claim held: this clone backs off
@@ -102,6 +115,8 @@ Exit codes:
      declared, the line says why in terms of the seat's pools
   6  the Task `--task` names is not among those this clone may take, or another
      instance claimed it first, so nothing was started; the line says why
+  7  the account has an idle pull request of its own no bypass passes over, so
+     nothing was started; the lines name each (DEC-094)
   *  a failed `start-work` passes its exit code through
 """
 
@@ -112,6 +127,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from ruamel.yaml import YAML
 
@@ -123,6 +139,7 @@ from _lib import (
     axis_labels,
     board_status,
     bootstrap_gate,
+    idle_gate,
     instance_claims,
     instance_ownership,
     issue_list,
@@ -149,6 +166,10 @@ EXIT_NONE_READY = 5
 #: The Task ``--task`` names is not among those this clone may take, or another
 #: instance claimed it first: nothing was started (DEC-081 point 6).
 EXIT_NOT_OFFERED = 6
+
+#: The account has an idle pull request of its own that no bypass passes over:
+#: nothing was started (DEC-094 point 1).
+EXIT_IDLE = 7
 
 #: How many open issues one listing reads, unless `--limit` says otherwise.
 DEFAULT_LIMIT = 1000
@@ -195,8 +216,12 @@ def main() -> int:
             "start nothing, and exit 6 with why (DEC-081 point 6)."
         ),
     )
+    idle_gate.add_arguments(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
+    wrong = idle_gate.argument_error(args)
+    if wrong is not None:
+        parser.error(wrong)
     if args.limit < 1:
         print("error: --limit must be a positive number.", file=sys.stderr)
         return 2
@@ -246,6 +271,19 @@ def main() -> int:
     if taker.refusal is not None:
         print(f"[refused] next-task: {taker.refusal}", file=sys.stderr)
         return 2
+
+    # The gate on new work (DEC-094 point 1): while the account has an idle pull
+    # request of its own, no Task is taken, unless a bypass is handed to start-work.
+    idle = idle_gate.check(capability_root, config, clone=taker.clone, person=person)
+    for note in idle.notes:
+        print(f"[warn] next-task: idle: {note}; the gate passes", file=sys.stderr)
+    for line in idle.passed_lines():
+        print(line)
+    if idle.refuses and args.bypass_idle is None:
+        print(
+            idle_gate.refusal("next-task", None, idle, again="pkit pm next-task"), file=sys.stderr
+        )
+        return EXIT_IDLE
 
     # Where the topology declares pools, the open milestones are read once, and
     # the seat takes only from its pools' (DEC-061 point 5, ADR-072 point 2).
@@ -366,15 +404,16 @@ def main() -> int:
         assert clone is not None and clone.summary is not None
         offers = task_pool.summary_offers(
             listing.rows or (),
-            ready,
+            [candidate.number for candidate in ready],
             place=clone.summary,
             seats=tuple(clone.holders or ()),
             own_seat=clone.seat.name if clone.seat is not None else None,
             regions=state_issues.region_holders(
                 listing.state_rows, topology.SEAT_KIND, taker.seat_issues or {}
             ),
-            among=_among,
+            among=accounts.among_assignees,
         )
+        offers.update(_unchanged_offers(listing.rows or (), ready, offers, clone))
         for candidate in ready:
             offer = offers[candidate.number]
             if offer.verdict == task_pool.HELD:
@@ -426,6 +465,7 @@ def main() -> int:
             dry_run=args.dry_run,
             capability_root_arg=args.capability_root,
             allow_foreign_repo=session_guard.confirmed(passage),
+            bypass_idle=idle_gate.handed_on(args),
         )
         if rc == 0:
             if not args.dry_run:
@@ -541,25 +581,6 @@ def _pool_line(count: int, taker: task_pool.Taker) -> str:
     return f"{count} {noun} ready for {who}, {within}, {order}."
 
 
-def _among(pairs: Sequence[tuple[str, tuple[str, ...]]]) -> list[bool]:
-    """For each pair of a seat's holder, by the account its region names, and a
-    Task's assignees, whether the holder is among them, as the backbone's one
-    function that compares accounts answers, in one call (ADR-094 point 3).
-    *Cannot tell* reads as not among them (ADR-108 point 9)."""
-    asked = list(pairs)
-    if not asked:
-        return []
-    compared = accounts.ask(
-        folds=[
-            (accounts.entry(account), [accounts.users_field(a) for a in assignees])
-            for account, assignees in asked
-        ]
-    )
-    if compared.cause is not None or len(compared.folds) != len(asked):
-        return [False] * len(asked)
-    return [fold.answer == accounts.ONE for fold in compared.folds]
-
-
 def _not_offered(number: int, why: str) -> int:
     """Refuse the Task ``--task`` names, saying why, and start nothing (DEC-081
     point 6). Scheduling it or putting it into a pool stays the person's act."""
@@ -571,6 +592,34 @@ def _not_offered(number: int, why: str) -> int:
     return EXIT_NOT_OFFERED
 
 
+def _unchanged_offers(
+    rows: Sequence[Any],
+    ready: Sequence[task_pool.Candidate],
+    offers: dict[int, task_pool.Offer],
+    clone: instance_claims.Clone,
+) -> dict[int, task_pool.Offer]:
+    """The offers of the Tasks In Progress another seat's summary holds that
+    GitHub last changed longer than the limit before its time of reading
+    (DEC-086 point 7). GitHub's time is read only where such a Task is ready;
+    where it cannot be read, none is offered, and a warning says so."""
+    held = [
+        c.number
+        for c in ready
+        if c.state == task_pool.IN_PROGRESS and offers[c.number].verdict == task_pool.HELD
+    ]
+    if not held or clone.lapse is None:
+        return {}
+    now = clone.lapse.now()
+    if now is None:
+        print(
+            "[warn] next-task: GitHub's time could not be read, so no Task In Progress that "
+            "another seat's summary names is offered for having gone unchanged.",
+            file=sys.stderr,
+        )
+        return {}
+    return task_pool.unchanged_offers(rows, held, now=now, limit=clone.lapse.limit)
+
+
 def _held(resolution: instance_ownership.OwnershipResolution) -> str:
     """Why a Task is neither this clone's own nor in the pool: who holds it."""
     if not resolution.claimants:
@@ -579,11 +628,17 @@ def _held(resolution: instance_ownership.OwnershipResolution) -> str:
 
 
 def _start_work(
-    number: int, *, dry_run: bool, capability_root_arg: Path | None, allow_foreign_repo: bool
+    number: int,
+    *,
+    dry_run: bool,
+    capability_root_arg: Path | None,
+    allow_foreign_repo: bool,
+    bypass_idle: Sequence[str] = (),
 ) -> int:
     """Run `start-work <N> --yes` and return its exit code. A confirmed
-    foreign-repo override is handed on, so that gate is confirmed once."""
-    cmd = [sys.executable, str(_HERE / "start-work.py"), str(number), "--yes"]
+    foreign-repo override is handed on, so that gate is confirmed once, and so is
+    a bypass of the gate on new work, ``bypass_idle``, as its arguments."""
+    cmd = [sys.executable, str(_HERE / "start-work.py"), str(number), "--yes", *bypass_idle]
     if dry_run:
         cmd.append("--dry-run")
     if allow_foreign_repo:

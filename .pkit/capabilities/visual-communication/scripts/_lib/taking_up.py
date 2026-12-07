@@ -44,6 +44,7 @@ from _lib import copies, current_copy, exports, fingerprint, location, records
 from _lib import pipeline as pl
 from _lib.files import Change, FileError, refuse_links
 from _lib.fingerprint import COPY_PLACE, CURRENT_COPY, HANDED_OUT
+from _lib.libraries import Held
 
 #: What only the final piece's past holds, at the top of its folder, which a copy leaves out
 #: (DEC-017 point 8): its record of exports, its findings record, and the folders of the
@@ -100,11 +101,11 @@ def write(planned: Planned, change: Change) -> None:
     change.commit()
 
 
-def report(planned: Planned) -> list[str]:
-    """What a copy says, a line each: the lock it pinned, what changed since the version
-    handed out, and the new piece."""
+def report(planned: Planned, held: Held) -> list[str]:
+    """What a copy says, a line each: the lock it pinned, each version named by its place too
+    where `held` holds it, what changed since the version handed out, and the new piece."""
     piece, number = planned.piece, planned.number
-    locked = ", ".join(f"{library} {planned.lock[library]}" for library in sorted(planned.lock))
+    locked = held.lock_said(planned.lock)
     return [
         f"lock of version {number} pinned: {locked}",
         *planned.changed,

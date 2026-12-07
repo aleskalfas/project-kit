@@ -78,7 +78,16 @@ there instead, and changes nothing else.
   ci    The PR's checks on the pinned head, read with the head they belong
           to and judged by the CI gate `done-work` applies, waited for up to
           `--wait-minutes` (default 30; `--no-wait` reads once). No check
-          reported yet is never green. A failed check, and a PR that conflicts
+          reported yet is never green, save where the project declares that
+          its pull requests run no checks (`pull_request_checks: false`, as
+          the default branch holds it, `_lib.pull_request_checks`): the step
+          then confirms it three ways, none of which waits — the head's own
+          files hold no workflow the host runs on a pull request, the base
+          requires no check, and the first reading shows none — and, where
+          all three hold, says so and goes on. Where one fails, a `warn:`
+          line names it and the step waits as without the key
+          ([project-management:DEC-093-landing-anywhere-without-ci] points 2
+          and 3). A failed check, and a PR that conflicts
           with its base (on which no `pull_request` workflow runs), stop the
           run before the review. So does a PR the host reads as behind a base
           it merges only up to date, with the merge of the base to make,
@@ -272,6 +281,16 @@ There is no flag that skips the checks or the review: the bypasses are
 the same head are not waited for, fresh verdicts are not re-run, and a PR that
 merged is completed through `done-work`.
 
+The clash guard ([project-management:DEC-035-instance-ownership] point 6) refuses
+no step of a run, on an issue another instance owns, since the person's
+authorisation decides the merge
+([project-management:DEC-093-landing-anywhere-without-ci] point 1). So the person
+lands a seat's PR from any clone, the run that stops ready and names the head
+included: `done-work` runs as composed, outside the guard, its move ahead of the
+merge and after it included. Where this clone takes part in instance ownership
+and another instance owns the issue, the merge posts the merge comment, which
+names the seat this clone holds, or that it holds none.
+
 Exit codes: the table in the capability README, "Landing a pull request in
 one command", is the one list of them; `EXIT_*` below name them.
 """
@@ -315,6 +334,7 @@ from _lib import (
     pr_head,
     pr_merge,
     provenance,
+    pull_request_checks,
     required_reviewers,
     ruled_artefacts,
     session_guard,
@@ -700,6 +720,9 @@ _CI_PASSED = "passed"
 _CI_FIRST_PASSED = "first-passed"
 _CI_WOULD_WAIT = "would-wait"
 _CI_PR_MERGED = "merged"
+#: The project declares that its pull requests run no checks, and the head, the base
+#: and one read of the checks confirm it (DEC-093 point 3).
+_CI_NONE = "none"
 
 
 @escaping
@@ -888,7 +911,10 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
         # Whether a PR read as behind stops here, read once a run: the queue is the base's.
         behind_stops=functools.cache(lambda: _behind_stops(head, config)),
     )
-    ci = wait_for_checks(first=_checks_that_start_review(args, config))
+    ci = wait_for_checks(
+        first=_checks_that_start_review(args, config),
+        declared=_no_checks_declared(head, config, capability_root),
+    )
     if ci == _CI_PR_MERGED:
         return _merge(args, None, config, reading)
     beside_checks = ci == _CI_FIRST_PASSED
@@ -914,7 +940,7 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     answers = _answers(args, head, config, capability_root)
     # After the review, before the check of the merge, which stays last (DEC-089 point 3).
     landing = _landing_checks(args, head, answers, config, point())
-    if args.dry_run and (ci != _CI_PASSED or not review.clear):
+    if args.dry_run and (ci not in (_CI_PASSED, _CI_NONE) or not review.clear):
         _end(
             f"merge: (dry-run) would hand PR #{head.pr_number} at {short_sha(head.oid)} to "
             "done-work once the checks pass and the review approves"
@@ -932,10 +958,15 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
         + _unmarked_hold(args, to_judge)
         + _warning_hold(args, landing)
     )
+    checked = _NO_CHECKS if ci == _CI_NONE else "CI passed"
     if args.yes and (to_judge.held is not None or holds or answers.switch.held):
-        return _ready(args, head, review, config, answers, to_judge, reading, holds, landing)
+        return _ready(
+            args, head, review, config, answers, to_judge, reading, holds, landing, checked=checked
+        )
     if not args.yes and not _interactive():
-        return _ready(args, head, review, config, answers, to_judge, reading, landing=landing)
+        return _ready(
+            args, head, review, config, answers, to_judge, reading, landing=landing, checked=checked
+        )
     return _merge(args, head, config, reading, answers, landing, builds=to_judge.builds)
 
 
@@ -1062,8 +1093,10 @@ def _pin_head(
         )
         return None
     if branch is None:
+        _refuse_open_elsewhere(issue, config)
         _say(
-            f"head: no local branch */{issue}-* — done-work completes a PR that has merged already"
+            f"head: no local branch */{issue}-*, and no open PR closes #{issue} — done-work "
+            "completes a PR that has merged already"
         )
         return None
     lookup = done_work._lookup_prs(branch, "open", done_work._OPEN_PR_FIELDS, config)
@@ -1109,6 +1142,45 @@ def _pin_head(
         notes.insert(0, head.covered)
     _say(f"head: {short_sha(oid)} (PR #{number}, {branch})" + "".join(f"; {n}" for n in notes))
     return head
+
+
+def _refuse_open_elsewhere(issue: int, config: dict[str, Any]) -> None:
+    """Stops the run where the host links an open PR to the issue as closing it, though
+    this clone has no local branch to find it through: the PR is open, so no merged one
+    is completed in its place (#3795). Where the PR's branch is the issue's by its
+    shape, the line names the fetch that makes it here, after which a run lands it. A
+    reading gh does not answer stops the run too, and is never read as "none open"."""
+    found = done_work._read_issue_merges(issue, config)
+    if found.problem:
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"head: no local branch */{issue}-*, and whether an open PR closes #{issue} "
+            f"could not be read: {found.problem}. Nothing was done; run `land-work {issue}` "
+            "again once gh answers",
+        )
+    if not found.open_prs:
+        return
+    named = ", ".join(f"#{pr['number']} ({pr.get('headRefName') or '?'})" for pr in found.open_prs)
+    one = len(found.open_prs) == 1
+    line = (
+        f"head: stopped — {'PR' if one else 'PRs'} {named} {'closes' if one else 'close'} "
+        f"#{issue} and {'is' if one else 'are'} open, and this clone has no local branch "
+        f"*/{issue}-* to land {'it' if one else 'them'} through."
+    )
+    pr = found.open_prs[0]
+    branch = str(pr.get("headRefName") or "")
+    if one and issue_branch.is_issue_branch(branch, issue):
+        source = pr_head.pull_request_source(
+            branch,
+            int(pr["number"]),
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        )
+        line += (
+            f" Make it here with no checkout (`git fetch {source.remote} "
+            f"{source.ref}:refs/heads/{branch}`), then run `land-work {issue}` again."
+        )
+    raise _Stop(EXIT_UNREADABLE, line + " Nothing was done")
 
 
 def _take_test(
@@ -1370,18 +1442,25 @@ def _wait_for_checks(
     behind_stops: Callable[[], bool],
     first: tuple[str, ...] = (),
     reviewed: bool = False,
+    declared: bool = False,
 ) -> str:
     """Wait for the checks on the pinned head, as long as `wait_seconds`.
 
     Returns how it ended when the run goes on — the checks passed, each of `first`
-    passed and none failed, a dry run would wait for them, or the PR merged
-    meanwhile — and stops the run otherwise. The checks are read with the head they
-    belong to, so a run on another head never counts: a head that moved stops the
-    run. `reviewed` says the review has ended, as a stop then says.
+    passed and none failed, a dry run would wait for them, the PR merged meanwhile,
+    or no check runs on it — and stops the run otherwise. The checks are read with
+    the head they belong to, so a run on another head never counts: a head that
+    moved stops the run. `reviewed` says the review has ended, as a stop then says.
 
     Every check reported can pass before one of `first` has started, so that reading
     is read once more. A name still unreported then is warned of, and the run reads
     the checks again once the review has ended.
+
+    `declared` says the project declares that its pull requests run no checks, and
+    the head's files and the base confirmed it (`_no_checks_declared`). The first
+    reading is then the third confirmation: a head that shows no check goes on at
+    once, and one that shows a check is warned of and waited for as without the key
+    (DEC-093 point 3).
     """
     issue, number = head.issue, head.pr_number
     started = _monotonic()
@@ -1420,6 +1499,11 @@ def _wait_for_checks(
         else:
             gate = checks.gate
             assert gate is not None
+            if declared and gate.state == NO_RUN:
+                return _none_run(head)
+            if declared:
+                _warn_checks_shown(head, gate)
+            declared = False
             missing = unreported_checks(checks.rollup, first)
             if gate.state == PASSED and (not missing or read_again or dry_run):
                 return _all_passed(head, checks.rollup, missing)
@@ -1450,6 +1534,67 @@ def _wait_for_checks(
             print(f"  ci: {progress}", flush=True)
             said = progress
         _sleep(max(0.0, min(POLL_SECONDS, wait_seconds - (_monotonic() - started))))
+
+
+#: What the `ready:` line says of the checks where none runs on pull requests.
+_NO_CHECKS = "no checks run on pull requests here"
+
+
+def _no_checks_declared(head: _Head, config: dict[str, Any], capability_root: Path) -> bool:
+    """Whether the project declares that its pull requests run no checks
+    (`pull_request_checks: false`, as the default branch holds it), and the head's
+    own files and the base confirm it: the head holds no workflow the host runs on a
+    pull request, and the base requires no check. The third confirmation, that the
+    head shows no check, is the `ci` step's first reading (DEC-093 points 2 and 3).
+
+    A key that cannot be read, and a declaration that does not hold, are warned of,
+    each way it fails named, and the run waits for the checks as it would without the
+    key. Absent, or `true`, nothing more is read or said."""
+    key = pull_request_checks.read_key(capability_root)
+    if key.unread:
+        print(f"  warn: {key.said}, so the run waits for the checks", flush=True)
+        return False
+    if key.on:
+        return False
+    missing = pr_head.fetch_head(head.oid, head.source)
+    confirmation = pull_request_checks.confirm(
+        head.oid, head.base_branch, config, gh=gh_run, missing=missing
+    )
+    if confirmation.holds:
+        return True
+    print(
+        f"  warn: `{pull_request_checks.KEY}: false` declares that pull requests here run no "
+        f"checks, and it does not hold for {short_sha(head.oid)}: "
+        f"{'; '.join(confirmation.failed)}. The run waits for the checks as it would "
+        "without the key",
+        flush=True,
+    )
+    return False
+
+
+def _none_run(head: _Head) -> str:
+    """Say that no check runs on the pinned head, as the project declares and the head,
+    the base and this reading confirm, and that the run goes on (DEC-093 point 3)."""
+    _say(
+        f"ci: none on {short_sha(head.oid)} — `{pull_request_checks.KEY}: false` declares that "
+        f"pull requests here run no checks, and the head holds no workflow that runs on one, "
+        f"{head.base} requires none and none is reported; the run goes on"
+    )
+    return _CI_NONE
+
+
+def _warn_checks_shown(head: _Head, gate: CiGateResult) -> None:
+    """Warn that the head shows checks though the project declares that its pull
+    requests run none: the run waits for them as it would without the key (DEC-093
+    point 3)."""
+    shown = [*gate.running, *(f"{check.name} ({check.outcome})" for check in gate.failed)]
+    named = f": {', '.join(shown)}" if shown else ""
+    print(
+        f"  warn: `{pull_request_checks.KEY}: false` declares that pull requests here run no "
+        f"checks, and {short_sha(head.oid)} shows checks{named}. The run waits for them as "
+        "it would without the key",
+        flush=True,
+    )
 
 
 def _all_passed(head: _Head, rollup: list[dict[str, Any]], missing: tuple[str, ...]) -> str:
@@ -1592,11 +1737,10 @@ def _ran_out(head: _Head, gate: CiGateResult, waited: float, wait_seconds: float
             "none will — no workflow runs on pull requests here, the workflows skip the "
             "paths this PR changes, its head commit asks to skip CI ([skip ci]), or a run "
             f"from a fork awaits approval. Run `land-work {issue}` again to keep waiting. "
-            "Only in a project that runs no checks on pull requests — never because a "
-            f"wait ran out — review it with `review-pr {issue}` and merge it, on the "
-            f"person's authorisation, with `done-work {issue} --yes`: `done-work` does "
-            "not wait for a check nobody reported, and passes a head with none wherever "
-            "the base requires no check"
+            "Only a project that runs no checks on pull requests — never because a wait "
+            f"ran out — declares it with `{pull_request_checks.KEY}: false` in this "
+            "capability's project configuration, on its default branch: land-work then "
+            "confirms it and does not wait"
         )
     return (
         f"ci: still running on {sha} {after}: {', '.join(gate.running)}. "
@@ -2786,6 +2930,8 @@ def _ready(
     reading: issue_branch.Reading,
     uncovered: str = "",
     landing: landing_checks.Landing | None = None,
+    *,
+    checked: str = "CI passed",
 ) -> int:
     """No authorisation to merge — none given, a `--yes` the findings to judge above
     hold, or one for an earlier head that does not cover this one after all
@@ -2836,7 +2982,7 @@ def _ready(
         )
         merge = f"at a terminal, authorising it yourself, with: pkit pm land-work {head.issue}"
     _end(
-        f"ready: {short_sha(head.oid)} — CI passed, {review.approval}{answers.phrase()}"
+        f"ready: {short_sha(head.oid)} — {checked}, {review.approval}{answers.phrase()}"
         f"{to_judge.phrase()}{landing.phrase()}{uncovered}; merge {merge}"
     )
     return EXIT_READY

@@ -92,8 +92,9 @@ def drawing(
     own = _files(root, f"{location}/{pl.PIECES}/{name}", f"{location}/{pl.FONTS}")
 
     def previews(built: Path) -> Side:
-        piece = pl.read_piece(built, location, name)
-        project = pl.Project(piece, lock, Held(built, location, walked=True))
+        held = Held(built, location, walked=True)
+        piece = pl.read_piece(built, location, name, held=held)
+        project = pl.Project(piece, lock, held)
         results = project.scenes(facts=facts)
         _refuse_no_page(results)
         found: dict[str, str] = {}

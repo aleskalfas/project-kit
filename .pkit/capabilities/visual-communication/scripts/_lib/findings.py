@@ -114,26 +114,31 @@ def level_where(finding: Finding, released: bool, *, shipped: bool = False) -> s
     return finding.level
 
 
-def owner_of(library: str, *, shipped: bool = False) -> str:
+def owner_of(library: str, *, shipped: bool = False, said: str = "") -> str:
     """Who corrects a finding in the library version `library` (`<name>@<version>`)
     that the project does not correct: whoever maintains the capability, in a copy of
-    a library it ships (`shipped`); else the library's owner, in a new release."""
-    name = library.partition("@")[0]
+    a library it ships (`shipped`); else the library's owner, in a new release. `said` names
+    the library as a message names it, by its place too (DEC-084 point 4), where the caller
+    knows its place; else it is named by its name."""
+    named = said or f"`{library.partition('@')[0]}`"
     if shipped:
-        return f"whoever maintains the capability, who corrects `{name}` where it is authored"
-    return f"the owner of `{name}`, who corrects it in a new release"
+        return f"whoever maintains the capability, who corrects {named} where it is authored"
+    return f"the owner of {named}, who corrects it in a new release"
 
 
-def as_read(finding: Finding, released: bool, *, shipped: bool = False) -> tuple[Finding, str]:
+def as_read(
+    finding: Finding, released: bool, *, shipped: bool = False, said: str = ""
+) -> tuple[Finding, str]:
     """A finding as it reads where it lies, with its level there (`level_where`).
     A failing finding that asks for attention instead names who corrects it
     (`owner_of`, DEC-002 point 7, DEC-005 point 14, DEC-013 point 6). `released`
     says whether its version is released and still as it was released; `shipped`,
     whether it is a copy of a library the capability ships, other than a released
-    copy whose files no longer match its hash."""
+    copy whose files no longer match its hash; `said`, the library as a message names it."""
     level = level_where(finding, released, shipped=shipped)
     if level != finding.level:
-        return replace(finding, who=owner_of(finding.library, shipped=shipped)), level
+        who = owner_of(finding.library, shipped=shipped, said=said)
+        return replace(finding, who=who), level
     return finding, level
 
 

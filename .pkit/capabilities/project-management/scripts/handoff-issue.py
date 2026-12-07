@@ -12,6 +12,24 @@ changing the issue's lifecycle state. Per DEC-026:
 
     handoff-issue <N> --to @<new-assignee> --reason "<R>"
 
+Or hands it between one person's instances, keeping the assignee (DEC-035
+point 4, through `_lib/instance_handoff`):
+
+    handoff-issue <N> --to-instance <M> --reason "<R>" [--recursive]
+    handoff-issue <N> --to-instance self --reason "<R>" [--recursive]
+
+`--to-instance <M>` pushes the issue to instance M, in a project with a
+topology of seats the seat numbered M, which a clone holds under this clone's
+account. `--to-instance self` reclaims it for this clone, from another instance
+or from none. `--recursive` does the same for each open issue under it, its
+whole subtree read through the containment seam first: a subtree that cannot be
+read whole hands nothing. Each issue's ownership marker moves through the
+ownership seam, as a `handoff` event that carries the reason in `comment` mode,
+or the `instance:N` label after a comment that records the reason in `label`
+mode, and its owner mirror or summary follows. No assignee changes, and no
+DEC-026 audit comment is posted, since the event records the handoff. The clone
+must take part in instance ownership, and each issue be assigned to its account.
+
 Gates per DEC-026:
   - Current user is a team member (DEC-021); open-mode supports the
     operation as self-service ownership transfer.
@@ -38,7 +56,10 @@ Exit codes:
   1  membership refusal
   2  usage error / gate failure / gh failure / the account to hand to refused,
      as a bot's account or one GitHub did not confirm as a user's (DEC-079
-     point 1)
+     point 1) / between instances: this clone takes no part in instance
+     ownership, its seat could not be confirmed, the target is no instance it
+     may hand to, the subtree could not be read whole, or an issue was refused
+     or its handoff failed
 """
 
 from __future__ import annotations
@@ -53,7 +74,7 @@ from ruamel.yaml import YAML
 
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
-from _lib import bootstrap_gate, session_guard
+from _lib import bootstrap_gate, containment, instance_claims, instance_handoff, session_guard
 from _lib.assignees import refusal as assignee_refusal
 from _lib.audit import audit_key
 
@@ -96,11 +117,24 @@ def main() -> int:
         ),
     )
     parser.add_argument("issue_number", type=int)
-    parser.add_argument(
+    to = parser.add_mutually_exclusive_group(required=True)
+    to.add_argument(
         "--to",
-        required=True,
         dest="new_assignee",
         help="New assignee (`@user` or `user`).",
+    )
+    to.add_argument(
+        "--to-instance",
+        dest="to_instance",
+        help=(
+            "Hand the issue to another of your instances, by its number, or reclaim it "
+            "with `self`; the assignee stays (DEC-035 point 4)."
+        ),
+    )
+    parser.add_argument(
+        "--recursive",
+        action="store_true",
+        help="With --to-instance: hand each open issue of the subtree too.",
     )
     parser.add_argument(
         "--reason",
@@ -128,9 +162,11 @@ def main() -> int:
     if not bootstrap_gate.enforce("handoff-issue", capability_root=capability_root):
         return 2
 
-    new_assignee = args.new_assignee.lstrip("@").strip()
-    if not new_assignee:
-        print("error: --to must name a non-empty assignee.", file=sys.stderr)
+    if args.recursive and args.to_instance is None:
+        print(
+            "error: --recursive hands a subtree between instances, with --to-instance.",
+            file=sys.stderr,
+        )
         return 2
     reason = args.reason.strip()
     if not reason:
@@ -170,6 +206,17 @@ def main() -> int:
         )
         return 2
 
+    if args.to_instance is not None:
+        return _between_instances(args, reason, capability_root, config, invoker)
+    return _to_person(args, issue, reason, config, invoker)
+
+
+def _to_person(args: argparse.Namespace, issue: dict, reason: str, config: dict, invoker) -> int:
+    """Hand the issue to another person's account (DEC-026)."""
+    new_assignee = args.new_assignee.lstrip("@").strip()
+    if not new_assignee:
+        print("error: --to must name a non-empty assignee.", file=sys.stderr)
+        return 2
     # Determine current assignee (for the audit comment + remove flag).
     assignees = issue.get("assignees") or []
     current_assignees = [
@@ -214,6 +261,105 @@ def main() -> int:
 
     print(f"\n[ok] handed off #{args.issue_number}: @{from_assignee} → @{new_assignee}")
     return 0
+
+
+def _between_instances(
+    args: argparse.Namespace, reason: str, capability_root: Path, config: dict, invoker
+) -> int:
+    """Hand the issue, and with --recursive its open subtree, to another of the
+    person's instances, or reclaim it for this clone (DEC-035 point 4)."""
+    n = args.issue_number
+    try:
+        wanted = instance_handoff.parse_target(args.to_instance)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        clone = instance_claims.this_clone(
+            capability_root,
+            invoker.github_login,
+            config,
+            dry_run=args.dry_run,
+            login_cause=invoker.unresolved_cause,
+            credential=instance_claims.credential_of(invoker),
+        )
+    except instance_claims.Unconfirmed as exc:
+        instance_claims.say_unconfirmed("handoff-issue", n, exc)
+        return 2
+    refused = instance_handoff.refusal(clone)
+    if refused is None:
+        assert clone is not None
+        to = instance_handoff.target(wanted, clone)
+        if isinstance(to, str):
+            refused = to
+    if refused is not None:
+        print(f"[refused] handoff-issue #{n}: {refused}. Nothing was written.", file=sys.stderr)
+        return 2
+    assert clone is not None and isinstance(to, instance_handoff.Target)
+    issues, notes = [n], []
+    if args.recursive:
+        walked = _subtree(n, config)
+        if isinstance(walked, str):
+            print(f"[refused] handoff-issue #{n}: {walked}. Nothing was written.", file=sys.stderr)
+            return 2
+        issues, notes = walked
+
+    print(f"handoff-issue: #{n}" + (f" and {len(issues) - 1} under it" if args.recursive else ""))
+    print(f"  to:     {to.named()} (this clone is {clone.named()}); the assignee stays")
+    print(f"  reason: {reason}")
+    for note in notes:
+        print(note)
+    if not args.dry_run and not args.yes and sys.stdin.isatty():
+        reply = input("Proceed? [y/N] ").strip().lower()
+        if reply not in ("y", "yes"):
+            print("aborted.", file=sys.stderr)
+            return 0
+
+    code = 0
+    for number in issues:
+        result = instance_handoff.hand(
+            number, clone, to, config, reason=reason, dry_run=args.dry_run
+        )
+        stopped = result.outcome in (instance_handoff.REFUSED, instance_claims.FAILED)
+        print(result.line, file=sys.stderr if stopped else sys.stdout)
+        for line in result.notes:
+            print(line, file=sys.stderr)
+        if stopped:
+            code = 2
+    return code
+
+
+def _subtree(root: int, config: dict) -> tuple[list[int], list[str]] | str:
+    """The open issues under ``root``, each once, parents before children, with
+    ``root`` first, and a note for each child in another repository; or why the
+    subtree could not be read whole. Read through the containment seam over one
+    listing of every issue (DEC-005)."""
+    corpus = containment.fetch_issue_corpus(config, fields="number,state,body")
+    if corpus is None:
+        return "the issue list could not be read, so the subtree is not known"
+    states = corpus.states
+    order, notes, seen, queue = [root], [], {root}, [root]
+    while queue:
+        parent = queue.pop(0)
+        children = containment.resolve_children(
+            config, parent_number=parent, corpus=corpus.bodies, corpus_complete=corpus.complete
+        )
+        if not children.complete:
+            why = children.incomplete_reason
+            return f"the children of #{parent} could not be read whole ({why})"
+        for child in children.foreign:
+            notes.append(
+                f"[note] ownership: {child.ref}, a child of #{parent}, lies in another "
+                "repository, and is not handed."
+            )
+        for number in children.numbers:
+            if number in seen:
+                continue
+            seen.add(number)
+            queue.append(number)
+            if states.get(number) == "open":
+                order.append(number)
+    return order, notes
 
 
 # ---- helpers -----------------------------------------------------------
