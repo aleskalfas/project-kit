@@ -310,6 +310,31 @@ def test_a_default_folder_holding_files_of_another_kind_records_nothing(world: l
     assert lb.snapshot(world.root) == before
 
 
+#: The evidence file `research open` writes, which names no schema of the capability's.
+EVIDENCE_FILE = "schema_version: 1\nrecords: []\n"
+
+
+def test_a_default_folder_holding_an_idea_s_evidence_file_takes_the_write(
+    world: lb.World,
+) -> None:
+    # An idea's folder copied in without the configuration that recorded its location.
+    (world.root / f"{lb.IDEA}/research").mkdir()
+    (world.root / f"{lb.IDEA}/research/evidence.yaml").write_text(EVIDENCE_FILE, encoding="utf-8")
+    run = world.run("add_entry", "meal-plan--direct", "cost-structure", "Delivery partners")
+    assert run.code == 0, run.err
+    assert world.read(lb.CONFIG)["location"] == "lean-business"
+
+
+def test_an_evidence_file_where_the_layout_puts_none_is_of_another_kind(world: lb.World) -> None:
+    stray = f"{lb.IDEA}/evidence.yaml"
+    (world.root / stray).write_text(EVIDENCE_FILE, encoding="utf-8")
+    before = lb.snapshot(world.root)
+    run = world.run("add_entry", "meal-plan--direct", "cost-structure", "Delivery partners")
+    assert run.code == 1
+    assert f"`{stray}`, a file of another kind" in run.err
+    assert lb.snapshot(world.root) == before
+
+
 def test_set_location_records_a_folder_and_the_next_write_goes_there(world: lb.World) -> None:
     shutil.rmtree(world.root / "lean-business")
     run = world.run("set_location", "ideas")

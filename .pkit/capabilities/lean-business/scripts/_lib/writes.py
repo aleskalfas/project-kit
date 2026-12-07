@@ -95,7 +95,8 @@ def for_writing(root: Path) -> Target:
 
 def _other_kind(root: Path, folder: str) -> str | None:
     """Why the folder `folder` cannot take ideas unasked: it holds a file that is none of the
-    capability's, one that names no schema of the capability's."""
+    capability's, one that names no schema of the capability's and is no idea's evidence
+    file at its place."""
     if not (root / folder).is_dir():
         return None
     try:
@@ -105,7 +106,7 @@ def _other_kind(root: Path, folder: str) -> str | None:
     for rel in held:
         if listing.hidden(PurePosixPath(rel).relative_to(folder).as_posix()):
             continue
-        if layout.schema_named(root, rel) is None:
+        if layout.schema_named(root, rel) is None and not layout.is_evidence(folder, rel):
             return f"holds `{rel}`, a file of another kind"
     return None
 

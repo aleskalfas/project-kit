@@ -265,6 +265,14 @@ def _place(parts: tuple[str, ...]) -> tuple[str, str, str | None] | None:
     return None
 
 
+def is_evidence(location: str, rel: str) -> bool:
+    """Whether `rel`, a path relative to the project root within the location `location`,
+    lies where the layout puts an idea's evidence file, which names no schema of the
+    capability's."""
+    place = _place(PurePosixPath(rel).relative_to(location).parts)
+    return place is not None and place[0] == "evidence"
+
+
 def _read_evidence(root: Path, rel: str) -> File:
     """The research folder's evidence file, read as YAML and nothing more: its shape is the
     evidence capability's (DEC-002 point 2). `problem` says why it cannot be read as a
