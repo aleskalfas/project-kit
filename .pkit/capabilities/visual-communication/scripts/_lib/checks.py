@@ -129,9 +129,12 @@ reads and before a lock finding stops the piece, so each of these stands beside 
 - a published piece fails where it declares no format, where it has no current copy of its
   own, where a file of that copy is missing or holds another hash, or where something the
   version that wrote the copy read has changed (`published_findings`). So it is held to that
-  version, and not to the last. A copy made over a stale output asks for attention. A copy
-  made with a number or a date let through fails, at the component the text did not fit,
-  so it asks for attention in a released library, naming its owner (DEC-016 point 6). A
+  version, and not to the last. A copy whose position differs from the one its next export
+  would give it asks for attention, read from the paths the record holds
+  (`copy_position.findings`, DEC-085 points 3 and 5). A copy made over a stale output asks
+  for attention. A copy made with a number or a date let through fails, at the component
+  the text did not fit, so it asks for attention in a released library, naming its owner
+  (DEC-016 point 6). A
   copy made with an element of a switching file let through asks for attention, naming
   whoever maintains the capability (DEC-018 point 1);
 - a draft with a file of its own current copy standing asks for attention, whatever the file
@@ -187,6 +190,7 @@ from _lib import (
     code,
     colour_steps,
     copies,
+    copy_position,
     current_copy,
     exports,
     fingerprint,
@@ -797,6 +801,9 @@ class _Run:
             return
         if published:
             self.found.extend(published_findings(self.held, piece, entry, versions))
+            if entry is not None:
+                top = top_of(piece, held=self.held)
+                self.found.extend(copy_position.findings(piece, entry, top))
         elif entry is not None and piece.state == copies.DRAFT:
             self.found.extend(standing_findings(piece, entry))
 
