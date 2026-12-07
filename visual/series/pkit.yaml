@@ -1,0 +1,5 @@
+pkit_schema: visual-communication:series
+schema_version: 1
+pieces:
+  - pkit
+  - capabilities

@@ -1,6 +1,7 @@
-"""`pkit visual status` (DEC-002 point 1, DEC-003 point 8): the location, and whether it is
-recorded, then each piece with its state and its lock. Run in this process
-(`tests/in_process.py`); it starts no `pkit`."""
+"""`pkit visual status` (DEC-002 point 1, DEC-003 point 8, DEC-085 points 1 and 2): the
+location, and whether it is recorded, then each piece with its state and its lock, grouped
+by series where the location holds one. Run in this process (`tests/in_process.py`); it
+starts no `pkit`."""
 
 from __future__ import annotations
 
@@ -8,7 +9,15 @@ import subprocess
 from pathlib import Path
 
 from tests.in_process import load, run_main
-from tests.visual_communication_project import CONFIG, project, write, write_list, write_piece
+from tests.visual_communication_project import (
+    CONFIG,
+    bound,
+    project,
+    write,
+    write_list,
+    write_piece,
+    yaml_text,
+)
 
 (status,) = load("visual-communication", "status.py")
 
@@ -131,3 +140,33 @@ def test_a_recorded_location_that_is_missing_fails_naming_the_configuration(
 
 def test_it_takes_no_arguments(tmp_path: Path) -> None:
     assert run(project(tmp_path), "--json").returncode == 2
+
+
+def test_the_pieces_are_grouped_by_series_in_reading_order_then_those_in_no_series(
+    tmp_path: Path,
+) -> None:
+    root = project(tmp_path)
+    write_list(root, {})
+    for piece in ("pkit", "capabilities", "flow", "chart", "intro"):
+        write_piece(root, piece)
+    series = root / "visual" / "series"
+    write(series / "pkit.yaml", yaml_text(bound("series", pieces=["pkit", "capabilities"])))
+    write(
+        series / "story.yaml",
+        yaml_text(bound("series", pieces=["intro", {"piece": "history", "pin": 3}, "gone"])),
+    )
+    write(series / "broken.yaml", "pieces: [\n")
+    no_lock = "draft; no lock yet (its first render writes one)"
+    assert run(root).stdout.splitlines()[1:] == [
+        "series pkit:",
+        f"  01 pkit: {no_lock}",
+        f"  02 capabilities: {no_lock}",
+        "series story:",
+        f"  01 intro: {no_lock}",
+        "  03 history: not in the location; its number is reserved, a removed final piece's",
+        "  04 gone: not in the location",
+        "series file visual/series/broken.yaml: not read as a series; `pkit visual check` says why",
+        "pieces in no series:",
+        f"  chart: {no_lock}",
+        f"  flow: {no_lock}",
+    ]
