@@ -19,7 +19,10 @@
   with no piece. A reserved entry is no finding. A file that cannot be read, or is not bound
   to `series`, is the check's binding rule's to report, and gets none here but the one on
   its name, which a file's name takes whatever the file holds. One of another shape gets
-  none but that one either: the core's data validation reports it.
+  none but that one either: the core's data validation reports it. A fix names the
+  command of `pkit visual series` that mends it, where one does.
+- **The pins' order** (`crowded`, `out_of_order`), read by the check and by the commands
+  that write a series, which refuse an order that leaves either (DEC-085 point 4).
 
 Reads the location's files alone.
 """
@@ -106,11 +109,19 @@ def read_all(root: Path, location: str) -> list[Series]:
     takes the shape, bound to `series`, and of its shape."""
     found = []
     for name in names(root, location):
-        if is_name(name):
-            series = _read(root, file_of(location, name), name)
-            if series is not None:
-                found.append(series)
+        series = read(root, location, name)
+        if series is not None:
+            found.append(series)
     return found
+
+
+def read(root: Path, location: str, name: str) -> Series | None:
+    """The series `name` of the location, or None where its name breaks the shape, or its
+    file is missing, cannot be read, is not bound to `series` or is not of its shape, each
+    of which the check reports."""
+    if not is_name(name):
+        return None
+    return _read(root, file_of(location, name), name)
 
 
 def numbers(entries: Sequence[Entry]) -> tuple[int, ...]:
@@ -136,19 +147,90 @@ def width(given: Sequence[int]) -> int:
     return max(WIDTH, *(len(str(number)) for number in given)) if given else WIDTH
 
 
+def standing(series: Series) -> list[tuple[Entry, Position]]:
+    """Each entry of `series` in reading order, with the position it takes."""
+    given = numbers(series.entries)
+    wide = width(given)
+    return [
+        (entry, Position(series.name, number, wide))
+        for entry, number in zip(series.entries, given, strict=True)
+    ]
+
+
 def positions(root: Path, location: str) -> dict[str, Position]:
     """Each piece's position, by the piece's name, from the location's series. A piece the
     series name more than once has none, since the check fails it."""
     every = read_all(root, location)
     named = Counter(entry.piece for series in every for entry in series.entries)
-    found: dict[str, Position] = {}
-    for series in every:
-        given = numbers(series.entries)
-        wide = width(given)
-        for entry, number in zip(series.entries, given, strict=True):
-            if named[entry.piece] == 1:
-                found[entry.piece] = Position(series.name, number, wide)
+    return {
+        entry.piece: at
+        for series in every
+        for entry, at in standing(series)
+        if named[entry.piece] == 1
+    }
+
+
+@dataclass(frozen=True)
+class Crowded:
+    """A pin that pieces listed before it take numbers past: the pinned entry's place in the
+    list, from 1, its entry, and the pieces left no free number before it, in list order."""
+
+    place: int
+    entry: Entry
+    pieces: tuple[str, ...]
+
+
+def crowded(entries: Sequence[Entry]) -> list[Crowded]:
+    """Each pin of `entries` that the order leaves a piece listed before it no free number
+    below, since that piece takes a number past the pin (DEC-085 points 4 and 5)."""
+    given = numbers(entries)
+    found: list[Crowded] = []
+    for place, (entry, pin) in enumerate(zip(entries, given, strict=True), 1):
+        if entry.pin is None:
+            continue
+        before = tuple(
+            each.piece
+            for each, number in zip(entries[: place - 1], given, strict=False)
+            if each.pin is None and number > pin
+        )
+        if before:
+            found.append(Crowded(place, entry, before))
     return found
+
+
+def out_of_order(entries: Sequence[Entry]) -> list[tuple[Entry, Entry]]:
+    """Each pin of `entries` lower than a pin listed before it, as (the earlier entry, the
+    later one), since positions grow along the list (DEC-085 point 4). Two entries pinned at
+    one number are no such pair."""
+    found: list[tuple[Entry, Entry]] = []
+    highest: tuple[Entry, int] | None = None
+    for entry in entries:
+        if entry.pin is None:
+            continue
+        if highest is not None and entry.pin < highest[1]:
+            found.append((highest[0], entry))
+        else:
+            highest = (entry, entry.pin)
+    return found
+
+
+# --- the commands that write a series, as a fix names them ----------------------------------------
+
+
+def add_command(series: str) -> str:
+    return f"`pkit visual series add {series} <piece>`"
+
+
+def move_command(series: str, piece: str, after: str) -> str:
+    return f"`pkit visual series move {series} {piece} --after {after}`"
+
+
+def take_out_command(series: str, piece: str) -> str:
+    return f"`pkit visual series take-out {series} {piece}`"
+
+
+def rename_command(piece: str) -> str:
+    return f"`pkit visual series rename {piece} <new>`"
 
 
 # --- the findings -------------------------------------------------------------------------------
@@ -209,7 +291,8 @@ def _findings_of(series: Series, pieces: Collection[str]) -> list[Finding]:
                 f"the series `{series.name}` lists no piece",
                 file=series.file,
                 where="pieces",
-                fix="list its pieces in reading order under `pieces`, or remove the file",
+                fix=f"add its pieces in reading order with {add_command(series.name)}, or "
+                f"remove the file",
                 who=WHO,
             )
         ]
@@ -248,37 +331,31 @@ def _absent(series: Series, entry: Entry, place: int) -> Finding:
         f"the series `{series.name}` lists `{entry.piece}`, a piece the location does not hold",
         file=series.file,
         where=f"pieces#{place}",
-        fix=f"take `{entry.piece}` out of `pieces`, or, where the piece was renamed, write its "
-        f"new name there",
+        fix=f"take `{entry.piece}` out with {take_out_command(series.name, entry.piece)}, or, "
+        f"where the piece was renamed, follow the rename with {rename_command(entry.piece)}",
     )
 
 
 def _crowded(series: Series) -> list[Finding]:
     """A finding at each pin that a piece listed before it takes a number past, since the
     order leaves that piece no free number before the pin (DEC-085 points 4 and 5)."""
-    given = numbers(series.entries)
     found: list[Finding] = []
-    for place, (entry, pin) in enumerate(zip(series.entries, given, strict=True), 1):
-        if entry.pin is None:
-            continue
-        before = [
-            each.piece
-            for each, number in zip(series.entries[: place - 1], given, strict=False)
-            if each.pin is None and number > pin
-        ]
-        if before:
-            shown = ", ".join(f"`{piece}`" for piece in before)
-            found.append(
-                Finding(
-                    "series-no-free-number",
-                    FAILS,
-                    f"the series `{series.name}` leaves {shown} no free number before the pin "
-                    f"of `{entry.piece}` at {pin}",
-                    file=series.file,
-                    where=f"pieces#{place}",
-                    fix=f"put {shown} after `{entry.piece}`",
-                )
+    for each in crowded(series.entries):
+        shown = ", ".join(f"`{piece}`" for piece in each.pieces)
+        found.append(
+            Finding(
+                "series-no-free-number",
+                FAILS,
+                f"the series `{series.name}` leaves {shown} no free number before the pin of "
+                f"`{each.entry.piece}` at {each.entry.pin}",
+                file=series.file,
+                where=f"pieces#{each.place}",
+                fix=f"put {shown} after `{each.entry.piece}`, with "
+                + " and ".join(
+                    move_command(series.name, piece, each.entry.piece) for piece in each.pieces
+                ),
             )
+        )
     return found
 
 
@@ -304,7 +381,8 @@ def _in_two(read: Sequence[Series]) -> list[Finding]:
                     f"lists too, and a piece lies in one series at most",
                     file=series.file,
                     where=f"pieces#{place}",
-                    fix=f"take `{piece}` out of every series but one",
+                    fix=f"take `{piece}` out of every series but one, as with "
+                    f"{take_out_command(series.name, piece)}",
                 )
             )
     return found
