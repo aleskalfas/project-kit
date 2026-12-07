@@ -230,6 +230,24 @@ def test_move_before_a_pin_with_no_number_free_names_a_place_after_it(tmp_path: 
     )
 
 
+def test_move_mends_a_series_short_of_numbers_one_piece_at_a_time(tmp_path: Path) -> None:
+    root = holding(tmp_path, "a", "b", "d")
+    declare(root, "story", "a", "b", "d", {"piece": "c", "pin": 2})
+    assert series_findings(root) == ["series-no-free-number"]
+    ran(root, "move", "story", "b", "--after", "c")
+    assert order(root) == [("a", None), ("d", None), ("c", 2), ("b", None)]
+    assert series_findings(root) == ["series-no-free-number"]
+    assert refused(root, "move", "story", "a", "--after", "d") == (
+        "error: the series `story` fails on its pins already: `d` has no free number before "
+        "the pin of `c` at 2. In that order, `a` has no free number before the pin of `c` at 2, "
+        "no fewer pieces short of a number: move a piece that is short after its pin, as "
+        "`pkit visual check` says\n"
+    )
+    ran(root, "move", "story", "d", "--after", "c")
+    assert order(root) == [("a", None), ("c", 2), ("d", None), ("b", None)]
+    assert series_findings(root) == []
+
+
 def test_move_needs_a_place(tmp_path: Path) -> None:
     root = holding(tmp_path, "a", "b")
     declare(root, "story", "a", "b")

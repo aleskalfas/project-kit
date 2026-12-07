@@ -15,7 +15,9 @@
   moves; a series made under the name of a piece outside it, and the piece that shares a
   series' name taken out while the location holds it (DEC-085 point 1); and an order that
   leaves pins out of order or a piece no free number before a later pin, naming a place the
-  piece may take, such as after the later pin.
+  piece may take, such as after the later pin. A series that leaves a piece no free number
+  already takes an order that leaves fewer short, so the moves the check names for it go
+  through one at a time, and refuses one that leaves as many or more.
 - **How it writes.** A new series file is written whole: its binding, then `pieces`. A change
   writes `pieces` again in its place, every other byte of the file kept, its comments and
   line endings among them (`records.with_value`); a comment inside the list is not kept. The
@@ -351,18 +353,24 @@ def _beside(series: sr.Series, piece: str, after: str | None, before: str | None
 
 def _ordered(series: sr.Series, entries: Sequence[sr.Entry], piece: str, at: int | None) -> None:
     """Refuse an order, `entries`, that leaves pins out of order or a piece no free number
-    before a later pin (DEC-085 point 4). Where the series already did, it names that; where
-    the piece put in at `at` does, it names the first place after it that leaves neither."""
+    before a later pin (DEC-085 point 4). Where the series already did, it takes an order
+    that mends part of that (`_mends`), and refuses any other, naming what the series fails
+    on; where the piece put in at `at` does, it names the first place after it that leaves
+    neither."""
     faults = _faults(entries)
     if not faults:
         return
+    left = "; ".join(faults)
+    said = f"in that order, {left}"
     before = _faults(series.entries)
     if before:
+        if _mends(series.entries, entries):
+            return
         raise SeriesRefused(
-            f"the series `{series.name}` fails on its pins already: {'; '.join(before)}. Mend "
-            f"that first, as `pkit visual check` says"
+            f"the series `{series.name}` fails on its pins already: {'; '.join(before)}. In "
+            f"that order, {left}, no fewer pieces short of a number: move a piece that is short "
+            f"after its pin, as `pkit visual check` says"
         )
-    said = f"in that order, {'; '.join(faults)}"
     if at is not None:
         entry = entries[at]
         rest = (*entries[:at], *entries[at + 1 :])
@@ -373,6 +381,19 @@ def _ordered(series: sr.Series, entries: Sequence[sr.Entry], piece: str, at: int
                     f"{said}: put `{piece}` after `{other}`, with `--after {other}`"
                 )
     raise SeriesRefused(f"{said}: mend the series first")
+
+
+def _mends(old: Sequence[sr.Entry], new: Sequence[sr.Entry]) -> bool:
+    """Whether the order `new` leaves fewer pieces short of a number than `old` did, a piece
+    counted at each pin it has no free number before, as the check names it there, and no
+    pins out of order that `old` did not leave so."""
+    return _short(new) < _short(old) and set(sr.out_of_order(new)) <= set(sr.out_of_order(old))
+
+
+def _short(entries: Sequence[sr.Entry]) -> int:
+    """How many pieces `entries` leaves no free number before a later pin, a piece counted at
+    each such pin."""
+    return sum(len(each.pieces) for each in sr.crowded(entries))
 
 
 def _faults(entries: Sequence[sr.Entry]) -> list[str]:
