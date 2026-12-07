@@ -12,10 +12,12 @@ body: >
   closed unmerged. Where software-engineering is installed, a conventions
   entry that departs from a line marked blocking lands first, in a Task of
   its own. DEC-099 decides that a Task that cannot go on without the
-  person, for any reason, escalates: one record on the Task says what it
-  waits on the person for, at most one note goes between agents, one seat
-  tells the person once, and no agent acts on the Task until the person
-  answers or acts; that a decision question, a step-back question among
+  person, for a reason a closed list names, escalates: one record on the
+  Task says what it waits on the person for, the session that met it
+  tells the person where no look is due and it can reach them, else at
+  most one note goes between agents and one seat tells the person once,
+  and no agent acts on the Task until the person answers or acts; that a
+  decision question, a step-back question among
   them, is looked at beyond the Task and given a recommended answer
   before the person is told; that a reader lists every open escalation,
   by priority then age, with a label of the capability's own that
