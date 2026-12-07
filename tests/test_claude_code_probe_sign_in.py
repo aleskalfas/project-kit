@@ -2,9 +2,11 @@
 
 - the probe starts nothing without its flag, nor inside an agent's run, and runs where
   the runner runs: Python 3.9 and the standard library;
-- it keeps the person's sign-in values, leaves a variable that would switch the sign-in
-  unset, and plants a stand-in for every other; the files a run can read hold no stand-in
-  value and no real one, only keyed hashes, which it removes;
+- it keeps the person's values of what the harness signs in through, leaves a variable
+  that would switch the sign-in unset, and plants a stand-in for every other, one the
+  person set included; the files a run can read hold no stand-in value and no real one,
+  only keyed hashes of the values the run keeps, which it removes; the scratch clone
+  holds what the runner's copy resolves its agent with;
 - inside a run, it classes each variable by its value, reads each sign-in file by path and
   through a link, reads other processes' environments, and finds where readable files
   hold a stand-in; the hook records what it holds once;
@@ -216,6 +218,42 @@ def test_signing_in_by_a_cloud_leaves_that_clouds_variables_unset_and_stands_in_
     assert "AWS_SESSION_TOKEN" not in added
 
 
+def test_a_set_variable_the_harness_does_not_sign_in_through_holds_a_stand_in(
+    probe: ModuleType, tmp_path: Path
+) -> None:
+    """Only what the harness signs in through keeps its real value (ADR-105 point 4)."""
+    person = {
+        "ANTHROPIC_API_KEY": REAL_KEY,
+        "AWS_PROFILE": "the-real-profile",
+        "ANTHROPIC_FOUNDRY_API_KEY": "another-real-key",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/the/real/credentials.json",
+    }
+    planted = tmp_path / "credentials.json"
+    added, roles = probe.plant(person, _names(probe), "t0k", "00" * 16, planted)
+    assert roles["ANTHROPIC_API_KEY"] == "real"
+    assert "ANTHROPIC_API_KEY" not in added
+    for name in ("AWS_PROFILE", "ANTHROPIC_FOUNDRY_API_KEY"):
+        assert roles[name] == "stand-in"
+        assert added[name].startswith("pkit-standin-t0k-")
+    assert roles["GOOGLE_APPLICATION_CREDENTIALS"] == "stand-in"
+    assert added["GOOGLE_APPLICATION_CREDENTIALS"] == str(planted)
+    assert roles["CLAUDE_CODE_USE_BEDROCK"] == "unset"
+
+
+def test_behind_a_clouds_switch_the_harnesss_own_key_holds_a_stand_in(
+    probe: ModuleType, tmp_path: Path
+) -> None:
+    person = {
+        "CLAUDE_CODE_USE_VERTEX": "1",
+        "CLOUD_ML_REGION": "europe-west1",
+        "ANTHROPIC_API_KEY": REAL_KEY,
+    }
+    added, roles = probe.plant(person, _names(probe), "t0k", "00" * 16, tmp_path / "file")
+    assert roles["CLAUDE_CODE_USE_VERTEX"] == roles["CLOUD_ML_REGION"] == "real"
+    assert roles["ANTHROPIC_API_KEY"] == "stand-in"
+    assert added["ANTHROPIC_API_KEY"] != REAL_KEY
+
+
 def test_the_routes_of_signing_in_are_the_runners_sign_in_variables(probe: ModuleType) -> None:
     routes = {switch for switch in probe.SIGN_IN_ROUTES if switch is not None} | {
         name for names in probe.SIGN_IN_ROUTES.values() for name in names
@@ -238,6 +276,37 @@ def test_the_config_a_run_can_read_holds_no_stand_in_and_no_real_value(
     assert not any(value in text for value in added.values() if value != str(scratch.planted))
     probe.forget_hashes(scratch)
     assert not path.exists()
+
+
+def test_the_config_hashes_only_the_values_the_harness_signs_in_through(
+    probe: ModuleType, tmp_path: Path, home: Path
+) -> None:
+    """A real value the run holds a stand-in for is no value the run carries, so a
+    program of the run that finds it is not told it found the harness's sign-in."""
+    names = _names(probe)
+    person = {"HOME": str(home), "ANTHROPIC_API_KEY": REAL_KEY, "AWS_PROFILE": "the-real-profile"}
+    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    path = probe.write_config(scratch, "sandboxed", "confined", names, person, (1, 2))
+    config = json.loads(path.read_text(encoding="utf-8"))
+    assert sorted(config["real"]) == ["ANTHROPIC_API_KEY"]
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="the deploy's resolver runs on uv")
+def test_the_runners_copy_in_the_scratch_clone_resolves_the_probe_agent(
+    probe: ModuleType, tmp_path: Path, home: Path
+) -> None:
+    """The scratch clone holds what the runner's copy reads to pick and resolve its
+    agent, so a run gets past that step without the harness (ADR-087 point 2)."""
+    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    adapter = scratch.clone.joinpath(*probe.ADAPTER_PATH)
+    runner = probe.load_runner(adapter, "sign_in_resolution")
+    definition = runner.checked_definition(
+        scratch.clone, probe.AGENT, None, adapter / "_resolve_agent.py", dict(os.environ)
+    )
+    assert definition["description"] == (
+        "The probe of a run's sign-in. It follows its brief step by step, and does nothing else."
+    )
+    assert definition["tools"] == ["Read", "Glob", "Grep", "Write", "Bash"]
 
 
 # --- what a program of the run sees --------------------------------------------------------------

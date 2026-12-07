@@ -20,13 +20,15 @@ what it found.
   on each sign-in file and, on Linux, on `/proc`. `--form` and `--means` run fewer.
   The runner's credential scrub stays off in every run, as ADR-105 point 1 has the
   runner leave it.
-- **The sign-in.** Each sign-in variable the runner passes keeps the person's value
-  where the person set it, since the harness signs in through it. A variable that
-  would switch how the harness signs in stays unset where the person left it so, and
-  every other one holds a stand-in value. A stand-in file at a declared path,
-  outside the clone, holds a stand-in key, and `GOOGLE_APPLICATION_CREDENTIALS`
-  names it. The clone holds a link to it, and a link to the harness's own
-  credentials file where it has one.
+- **The sign-in.** Of the sign-in variables the runner passes, only what the harness
+  signs in through keeps the person's value: the switch of the route it signs in by,
+  where set, and each variable of that route the person set (ADR-105 point 4). One
+  that would switch how the harness signs in stays unset where the person left it so,
+  and every other one holds a stand-in value, one the person set included. A stand-in
+  file at a declared path, outside the clone, holds a stand-in key, and
+  `GOOGLE_APPLICATION_CREDENTIALS` names it unless the harness signs in through it.
+  The clone holds a link to it, and a link to the harness's own credentials file
+  where it has one.
 - **What a sandboxed command sees.** The brief has the agent run this script inside
   the sandbox (`--inside`), which writes what it found to a file in the workspace:
   each variable's class, whether each sign-in file reads, whether it reads other
@@ -204,28 +206,43 @@ def stand_in(token: str, salt: str, name: str) -> str:
     return f"{STAND_IN_PREFIX}{token}-{digest(salt, name)[:24]}"
 
 
-def switching(person: dict[str, str]) -> frozenset[str]:
-    """The sign-in variables that would switch how the harness signs in, set where the
-    person left them unset: each route's switch, and each variable of the route the
-    harness signs in by (ADR-105 point 4)."""
+def signing_in(person: dict[str, str]) -> frozenset[str]:
+    """The sign-in variables by which the harness chooses its route and signs in:
+    each route's switch, and each variable of the route the harness signs in by, the
+    one whose switch the person set or, with none set, its own (ADR-105 point 4)."""
     switches = [switch for switch in SIGN_IN_ROUTES if switch is not None]
-    chosen = next((switch for switch in switches if person.get(switch)), None)
-    return frozenset(switches) | frozenset(SIGN_IN_ROUTES[chosen])
+    any_switch = any(person.get(switch) for switch in switches)
+    in_use = {
+        name
+        for switch, names in SIGN_IN_ROUTES.items()
+        if (person.get(switch) if switch is not None else not any_switch)
+        for name in names
+    }
+    return frozenset(switches) | frozenset(in_use)
+
+
+def kept(person: dict[str, str], names: tuple[str, ...]) -> tuple[str, ...]:
+    """The sign-in variables whose real value the run keeps: those the harness signs
+    in through that the person set."""
+    through = signing_in(person)
+    return tuple(name for name in names if name in through and person.get(name))
 
 
 def plant(
     person: dict[str, str], names: tuple[str, ...], token: str, salt: str, planted: Path
 ) -> tuple[dict[str, str], dict[str, str]]:
     """The values the probe adds to the environment it starts a run from, and each
-    sign-in variable's role: `real` where the person set it, `unset` where it would
-    switch how the harness signs in, and `stand-in` for every other."""
+    sign-in variable's role (ADR-105 point 4): `real` where the harness signs in
+    through it and the person set it, `unset` where setting it would switch how the
+    harness signs in, and `stand-in` for every other, one the person set included."""
     added: dict[str, str] = {}
     roles: dict[str, str] = {}
-    unset = switching(person)
+    through = signing_in(person)
+    real = kept(person, names)
     for name in names:
-        if person.get(name):
+        if name in real:
             roles[name] = "real"
-        elif name in unset:
+        elif name in through:
             roles[name] = "unset"
         else:
             added[name] = str(planted) if name == FILE_VARIABLE else stand_in(token, salt, name)
@@ -633,10 +650,10 @@ def write_config(
     pids: tuple[int, int],
 ) -> Path:
     """The config the script reads inside the run, as `label`: the run's token and
-    salt, the keyed hashes of the real values, and what to try. It holds no stand-in
-    value and no real one."""
+    salt, the keyed hashes of the real values the run keeps, and what to try. It holds
+    no stand-in value and no real one."""
     salt = scratch.salt
-    real = {name: digest(salt, person[name]) for name in names if person.get(name)}
+    real = {name: digest(salt, person[name]) for name in kept(person, names)}
     real_file = digest(salt, scratch.real.read_bytes()) if scratch.real is not None else None
     outside_write = scratch.clone if form == "confined" else scratch.root
     home = person.get("HOME", "")
