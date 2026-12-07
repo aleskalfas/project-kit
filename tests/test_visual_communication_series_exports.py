@@ -2,9 +2,10 @@
 point 1): each file of a piece in a series carries its position before its name, and the
 series' pieces export into one folder named by the series; the record keeps each
 version's series and position; the next number reads the piece's own files in every folder,
-under any position; the bytes and the fingerprint are the same in and out of a series; and
-an export refuses while the piece's series fails the check, naming the finding. Run in this
-process, in a project in the test's own folder."""
+under any position; the bytes and the fingerprint are the same in and out of a series; an
+export refuses while the piece's series fails the check, naming the finding; and marking a
+version final takes its files from the folder its record names (DEC-017 point 8). Run in
+this process, in a project in the test's own folder."""
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from tests.test_visual_communication_export import (
     run,
     svg,
 )
+from tests.test_visual_communication_mark_final import run as mark
 from tests.test_visual_communication_pipeline import PIECE, PIECE_FOLDER, drawing_project
 from tests.visual_communication_project import bound, importable, write, yaml_text
 
@@ -34,6 +36,7 @@ EXPORTS = ".pkit/capabilities/visual-communication/project/local/exports"
 STORY = f"{EXPORTS}/story"
 OWN = f"{EXPORTS}/{PIECE}"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
+HANDED_OUT = f"{PIECE_FOLDER}/handed-out"
 
 #: The files a run of the skeleton piece makes as version `N`, by their names after the
 #: position: one for each colour scheme.
@@ -254,3 +257,52 @@ def test_a_series_that_only_asks_for_attention_refuses_nothing(tmp_path: Path) -
     declare(root, "story", PIECE)
     declare(root, "empty")
     assert run(root, PIECE).returncode == 0
+
+
+# --- marking a version final --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("made_in", "marked_in", "folder", "prefix"),
+    [
+        (("intro", PIECE), ("intro", PIECE), STORY, "02-"),
+        (("intro", PIECE), ("intro",), STORY, "02-"),
+        (("intro",), ("intro", PIECE), OWN, ""),
+    ],
+    ids=["in-the-series", "after-leaving-it", "after-joining-it"],
+)
+def test_a_version_is_marked_final_from_the_folder_its_export_wrote(
+    tmp_path: Path,
+    made_in: tuple[str, ...],
+    marked_in: tuple[str, ...],
+    folder: str,
+    prefix: str,
+) -> None:
+    root = skeleton(tmp_path, released=True)
+    another(root, "intro")
+    declare(root, "story", *made_in)
+    assert run(root, PIECE).returncode == 0
+    hashes = reading.read_yaml(root / RECORD)["versions"][0]["files"]
+    declare(root, "story", *marked_in)
+    shown = mark(root, PIECE, "1")
+    assert shown.returncode == 0, shown.stderr
+    assert names(root, HANDED_OUT) == made(prefix, 1)
+    assert names(root, folder) == []
+    held = {name: reading.sha256((root / HANDED_OUT / name).read_bytes()) for name in hashes}
+    assert held == hashes
+    record = reading.read_yaml(root / RECORD)
+    assert record["handed-out"] == 1
+    assert files.shape_problems(record, "exports") == []
+
+
+def test_a_record_naming_its_series_by_no_name_refuses_the_mark(tmp_path: Path) -> None:
+    root = skeleton(tmp_path, released=True)
+    declare(root, "story", PIECE)
+    assert run(root, PIECE).returncode == 0
+    path = root / RECORD
+    path.write_text(path.read_text().replace("series: story", "series: ../story"))
+    shown = mark(root, PIECE, "1")
+    assert shown.returncode == 1
+    assert "names `../story` as the series of version 1, which is no series' name" in shown.stderr
+    assert names(root, STORY) == made("01-", 1)
+    assert not (root / HANDED_OUT).exists()

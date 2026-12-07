@@ -249,9 +249,8 @@ class Planned:
 
     @property
     def folder_name(self) -> str:
-        """The name of that folder within the exports folder: the series', for a piece in a
-        series, else the piece's own (DEC-085 point 3)."""
-        return self.piece.name if self.position is None else self.position.series
+        """The name of that folder within the exports folder (`folder_of`)."""
+        return folder_of(self.piece.name, None if self.position is None else self.position.series)
 
     @property
     def named_copy(self) -> Mapping[str, Any] | None:
@@ -262,6 +261,14 @@ class Planned:
     def left_behind(self) -> list[str]:
         """Each file of the last current copy this export leaves where it lies."""
         return current_copy.left_behind(self.piece, self.own_copy, self.copy)
+
+
+def folder_of(piece: str, series_name: str | None) -> str:
+    """The name of the folder within the exports folder that a version of `piece` lies in:
+    the series' where the version was made in the series `series_name`, else the piece's own.
+    A version's files stay where its run wrote them, so a command that reads them later names
+    the series its record keeps, never the piece's series now (DEC-085 point 3)."""
+    return piece if series_name is None else series_name
 
 
 def file_name(

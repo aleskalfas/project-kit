@@ -1430,7 +1430,7 @@ answers:
     revalidated:
       at: 2026-12-07T01:33:27Z
       outcome: unchanged
-      unchanged-because: The README's export section says the run makes its files under the next number in the clone's local folder and refuses for each reason the outputs page lists; this change adds the series' folder, the position in the names and a refusal on a failing series to that outputs page, which the README points to, so its own lines still hold.
+      unchanged-because: The README's export section says the run makes its files under the next number in the clone's local folder and refuses for each reason the outputs page lists, and its mark-final section says the run moves every file of the version from the clone's local folder into `handed-out/`; this change adds the series' folder, the position in the names and a refusal on a failing series to that outputs page, which the README points to, and mark-final takes a version's files from the folder of the clone's local folder its record of exports names, a series' folder among them, so its own lines still hold.
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-export
     read:
       - 20261103T170439Z-32fb6096.yaml
