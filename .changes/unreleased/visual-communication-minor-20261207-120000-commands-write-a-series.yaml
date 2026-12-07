@@ -13,7 +13,9 @@ body: >
   location lacks or a series lists already, a final piece put into a series,
   a final or pinned piece moved or taken out, a series named as a piece
   outside it, and an order that leaves a piece no free number before a later
-  pin, naming where the piece may go instead. `pkit visual status` now groups
+  pin, naming where the piece may go instead; on a series already short of
+  numbers it takes an order that leaves fewer pieces short, so they are moved
+  one at a time. `pkit visual status` now groups
   the pieces by series, in reading order with their positions, then lists
   the pieces in no series; and each series finding's fix names the command
   that mends it.
