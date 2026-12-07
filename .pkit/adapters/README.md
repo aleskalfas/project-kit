@@ -284,7 +284,7 @@ A confined request's `confined` holds these keys:
 - `workspace`: the one folder below the clone that the run writes, where the harness starts.
 - `temp`: the shell's temp folder, inside the workspace.
 - `pkit_folder`: the folder that holds the run's `pkit`, to put first on the run's path.
-- `backbone_folders`: the folders the run's `pkit` reads the backbone's code from, resolved: those of its interpreter and the one it imports the backbone from. A runner whose harness blocks the shell's reads outside its working folder lets the shell read these ([ADR-118](../../tech-docs/architecture/decisions/ADR-118-confined-run-reads-clone.md) point 2). The backbone has already refused a run where one would open the person's files. Such a folder is the file system's root, holds their home folder, or holds, is or lies in their checkout.
+- `backbone_folders`: the folders the run's `pkit` reads the backbone's code from, resolved: those of its interpreter and the one it imports the backbone from. A runner whose harness blocks the shell's reads outside its working folder lets the shell read these. The backbone has already refused a run where one would open the person's files. Such a folder is the file system's root, holds their home folder, or holds, is or lies in their checkout.
 - `project_root`: the person's checkout, whose settings files the run leaves out.
 - `rules`: the run's rules, projected through the shared decision core. `allow` is the whole allow list, and `deny` holds the denies to keep as native rules.
 - `excluded`: each allowed command the platform requires outside the sandbox, as its words. It is empty off macOS.
