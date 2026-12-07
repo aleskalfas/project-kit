@@ -2,13 +2,13 @@ schema_version: 1
 component:
   kind: capability
   name: software-engineering-python
-  version: 0.1.0
+  version: 0.2.0rc5
 description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, a counter of its own holds files and functions to limits on size and complexity, and a finder of its own reports code alike other code across the program, from the project's own environment, under settings a project extends in one line.
 # The floor reads this capability's mandatory mark on its contribution at install,
 # upgrade and uninstall, which the backbone does from the release this capability
 # first ships with; its changeset raises the floor to it (`requires_backbone:
 # release`).
-requires_backbone: ">=2.2.0,<3.0.0"
+requires_backbone: ">=2.2.0,<3.1.0"
 commands:
   check:
     script: scripts/check.py
