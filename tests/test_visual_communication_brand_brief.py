@@ -205,7 +205,11 @@ def test_the_cores_data_validation_refuses_a_brand_brief_with_a_part_of_intent_l
     tmp_path: Path,
 ) -> None:
     root = drawing_project(tmp_path, picture=False)
-    shutil.copytree(SCHEMAS, root / ".pkit" / "capabilities" / "visual-communication" / "schemas")
+    shutil.copytree(
+        SCHEMAS,
+        root / ".pkit" / "capabilities" / "visual-communication" / "schemas",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     path = brief_in(brand(root), BRIEF)
     assert data_validate.validate_data_file(path, root) == []
     brief_in(brand(root), {key: value for key, value in BRIEF.items() if key != "audience"})
