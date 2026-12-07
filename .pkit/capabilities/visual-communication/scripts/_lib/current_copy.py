@@ -17,7 +17,9 @@ DEC-017 points 5, 7 and 8).
   piece's folder once the piece names a place: it names each file of the last copy it did
   not write again, and a person removes it (DEC-017 point 7).
 - **A file of the copy** (`file_of`). The name of its version's file with the number left
-  out, in every format, and the bytes of that file, so the two keep one hash (`hash_of`):
+  out, in every format, and the position of a piece in a series with it, since no top yet
+  declares that its copy carries it (DEC-085 point 3), and the bytes of that file, so the
+  two keep one hash (`hash_of`):
   the SHA-256 of the whole file, with every mode a switching file holds (DEC-018 points 2
   and 3). These functions alone work out either.
 - **The record.** `exports.yaml` names, under `current-copy`, the piece and the version
@@ -82,8 +84,9 @@ PATH = (
 
 _PATH = re.compile(PATH)
 
-#: The start of a version's file name: the piece, which holds no `.`, then the number.
-_NUMBERED = re.compile(r"^([^.]+)\.v[1-9][0-9]*\.")
+#: The start of a version's file name: the position of a piece in a series, where it carries
+#: one, then the piece, which begins with a letter and holds no `.`, then the number.
+_NUMBERED = re.compile(r"^(?:[0-9]+-)?([^.]+)\.v[1-9][0-9]*\.")
 
 
 @dataclass(frozen=True)
@@ -105,8 +108,8 @@ class Copy:
 
 def file_of(name: str, data: bytes) -> CopiedFile:
     """The file of a current copy that comes of a version's file `name`, which holds `data`:
-    the name with the number left out, and its hash (`hash_of`). Raises ValueError for a name
-    that carries no number. Nothing else works out a name."""
+    the name with the number and any position left out, and its hash (`hash_of`). Raises
+    ValueError for a name that carries no number. Nothing else works out a name."""
     unnumbered, found = _NUMBERED.subn(r"\1.", name)
     if not found:
         raise ValueError(f"`{name}` carries no version's number")
