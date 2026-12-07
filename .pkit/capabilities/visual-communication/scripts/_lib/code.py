@@ -12,9 +12,9 @@
   shipped library in writes (DEC-002 point 9, DEC-013 point 5), in its folder of
   declarations, where the record would read as one, in its folder of pieces, and in its
   folder of series, which holds what a person or a series' command writes (DEC-085
-  point 1). Its record lies beside it, `<out>.record.yaml` (format `code-record`). The CRLF line endings a checkout may give the
-  code are read as the LF it was written with, by the check and by a run alike
-  (`as_written`), so a run leaves such code as it is.
+  point 1). Its record lies beside it, `<out>.record.yaml` (format `code-record`). The
+  CRLF line endings a checkout may give the code are read as the LF it was written with,
+  by the check and by a run alike (`as_written`), so a run leaves such code as it is.
 - **The lock is the declaration's,** which a person moves on purpose (DEC-005 point 7).
   The command reads the brand at the versions it names, and never moves it.
 - **A run** resolves every token the brand exports, and every other role of the
