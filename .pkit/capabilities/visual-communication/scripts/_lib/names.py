@@ -3,10 +3,12 @@
 
 - **One name shape for every name** a person gives: a library, a component, a field, an
   option and its words, a state, a concept, a layout, a slot, an exposed part or point, an
-  axis, a mode, a role's segment, a piece, a produced output, a declaration. Lower-case
-  words of letters and digits joined by single hyphens, starting with a letter, and none
-  of the words YAML reads as another value than text (`YAML_WORDS`). So a name holds no
-  `.`, `/` or `#`, and YAML never reads one as a number, a yes-or-no or nothing.
+  axis, a mode, a role's segment, a piece, a series, a produced output, a declaration.
+  Lower-case words of letters and digits joined by single hyphens, starting with a letter,
+  and the whole name none of the words YAML reads as another value than text
+  (`YAML_WORDS`); a word inside a longer name, as in `turn-on`, is no such value (DEC-085
+  point 3). So a name holds no `.`, `/` or `#`, and YAML never reads one as a number, a
+  yes-or-no or nothing.
 - **A token path's segments** take the same words, and may start with a digit, as in
   `space.3`. The segments are joined by `.`.
 - **An id** starts with a letter and holds letters, digits, `-` and `_`. It is none of the
@@ -62,8 +64,27 @@ _LANGUAGE = re.compile(LANGUAGE)
 
 
 def is_name(s: object) -> bool:
-    """Whether `s` takes the one name shape, and is no word YAML reads as another value."""
+    """Whether `s` takes the one name shape, and is, taken whole, no word YAML reads as
+    another value."""
     return isinstance(s, str) and _NAME.match(s) is not None and s not in YAML_WORDS
+
+
+def name_problem(name: str, of: str) -> str | None:
+    """Why `name` cannot be `of`'s name, such as a piece's, naming the part of the one name
+    shape it breaks (DEC-002 point 4), or None where it takes the shape."""
+    if is_name(name):
+        return None
+    if not name[:1].isalpha():
+        return f"{of} name begins with a letter, and `{name}` does not"
+    if name in YAML_WORDS:
+        return (
+            f"{of} name, taken whole, is not one YAML reads as another value than text, and "
+            f"`{name}` is one"
+        )
+    return (
+        f"{of} name is lower-case words of letters and digits joined by single hyphens, and "
+        f"`{name}` is not"
+    )
 
 
 def is_segment(s: object) -> bool:

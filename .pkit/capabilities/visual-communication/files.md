@@ -68,11 +68,13 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/rendering.py
         - .pkit/capabilities/visual-communication/scripts/_lib/fingerprint.py
         - .pkit/capabilities/visual-communication/scripts/_lib/code.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series.py
         - .pkit/capabilities/visual-communication/scripts/_lib/briefs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drafts.py
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/schemas/config.schema.json
         - .pkit/capabilities/visual-communication/schemas/piece.schema.json
+        - .pkit/capabilities/visual-communication/schemas/series.schema.json
         - .pkit/capabilities/visual-communication/schemas/content.schema.json
         - .pkit/capabilities/visual-communication/schemas/brief.schema.json
         - .pkit/capabilities/visual-communication/schemas/brief.yaml
@@ -239,6 +241,10 @@ pkit:
         - visual-communication:DEC-084#5
         - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
+        - visual-communication:DEC-085#1
+        - visual-communication:DEC-085#2
+        - visual-communication:DEC-085#3
+        - visual-communication:DEC-085#4
         - ADR-057#2
       artefact:
         - .pkit/cli/README.md#validate
@@ -256,6 +262,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 - [What the location holds](#what-the-location-holds)
 - [Names, ids and the binding](#names-ids-and-the-binding)
 - [A piece](#a-piece)
+- [A series](#a-series)
 - [Picture files](#picture-files)
 - [The library folder](#the-library-folder)
 - [Brands](#brands)
@@ -265,7 +272,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 
 ## The location
 
-The *location* is the one folder of the repository that holds the project's visual work: its libraries, its pieces, its declarations of code and its fonts (DEC-002 point 1). None of it lies in the capability's own folder. The default location is `visual/`, at the repository's top.
+The *location* is the one folder of the repository that holds the project's visual work: its libraries, its pieces, its series, its declarations of code and its fonts (DEC-002 point 1). None of it lies in the capability's own folder. The default location is `visual/`, at the repository's top.
 
 ### Where it is recorded
 
@@ -309,7 +316,7 @@ browser: ~/browsers/chromium/chrome
 
 ## What the location holds
 
-The location holds four folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Six commands change the library folder, and no other does:
+The location holds five folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Six commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
 - **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
@@ -341,6 +348,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `pieces/<piece>/current-copy/<file>` | none: a copy of a file an export made | `pkit visual export`, of a published piece; `pkit visual upgrade` |
 | `pieces/<piece>/handed-out/<file>` | none: a file an export made | `pkit visual mark-final`, which moves it there from the clone's local folder |
 | `pieces/<piece>/`, a new piece's folder | each file's own | `pkit visual new`, which stamps its first files; `pkit visual take-up`, which copies it from a final piece, but for that piece's past, and writes its `piece.yaml` |
+| `series/<name>.yaml` | `series` | a person, today; once built, the commands that make and change a series, and `pkit visual mark-final`, which writes a final piece's pin ([A series](#a-series)) |
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
 
@@ -414,7 +422,7 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 
 | Shape | Pattern | Who takes it |
 |---|---|---|
-| name | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, and none of `y n yes no on off true false null` | a library, a component, a field, an option and its words, a state, a concept, a layout, a slot, an exposed part or point, an axis, a mode, a piece, a produced output, a declaration of code |
+| name | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, and the whole name none of `y n yes no on off true false null`, though a word inside a longer name may be one, as in `turn-on` | a library, a component, a field, an option and its words, a state, a concept, a layout, a slot, an exposed part or point, an axis, a mode, a piece, a series, a produced output, a declaration of code |
 | token path | segments `^[a-z0-9]+(-[a-z0-9]+)*$` joined by `.` | a role or a token; a segment may start with a digit, as in `space.3` |
 | id | `^[A-Za-z][A-Za-z0-9_-]*$`, and none of `y n yes no on off true false null` in any case | an item, or another component content places, that something names |
 | language | `^[a-z]{2,3}(-[a-z0-9]{2,8})*$` | a language of a piece, such as `en` or `pt-br`; always lower-case |
@@ -442,7 +450,7 @@ pkit_schema: visual-communication:piece
 schema_version: 1
 ```
 
-The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code` and `review`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
+The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code`, `review` and `series`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
 
 No path binds a file, and the capability writes no line that points an editor at a schema (DEC-002 point 3). The core's data validation checks the shape of each bound file it reads against the schema it names. The check finds the configuration, and each file of the location's table that has a schema, by its name and place. It reports one whose binding is missing or names another schema (*What the check reports*). The document a reviewer's report opens with, the fixed form of its report, names `visual-communication:review` ([visual-communication:DEC-070-ship-call-and-one-round] point 5), yet `pkit validate` checks no kept report. A kept report lies in a folder git ignores, such as the clone's local folder ([The clone's local folder](#the-clones-local-folder)), and the core's data validation reads only the files git sees (ADR-057 point 2). Nor does the check read them. Token files, the Resolver document, fonts and pictures carry no binding: each keeps its own format.
 
@@ -453,7 +461,7 @@ No path binds a file, and the capability writes no line that points an editor at
 
 ## A piece
 
-A *piece* is one finished item of visual work, such as a figure (DEC-001 point 3). Its sources are one folder, `pieces/<piece>/`, named with the name shape. The folder holds `piece.yaml`, a content file for each language, the piece's local components, and its picture files in `pictures/` ([Picture files](#picture-files)). It may hold the piece's brief too ([The brief](#the-brief)).
+A *piece* is one finished item of visual work, such as a figure (DEC-001 point 3). Its sources are one folder, `pieces/<piece>/`, named with the name shape. A piece's name begins with a letter, so a position in front of it, as a series gives one, never reads as part of it. The check fails a folder named otherwise, such as `01-pkit` (DEC-085 point 3). The folder holds `piece.yaml`, a content file for each language, the piece's local components, and its picture files in `pictures/` ([Picture files](#picture-files)). It may hold the piece's brief too ([The brief](#the-brief)).
 
 `pkit visual new <piece>` stamps a new piece's first files from a person's choices: its `piece.yaml`, a draft with no lock; a content file for each language, holding each field of its top it can leave empty, empty, a deck's or a site's pages being one page; and a brief holding its binding alone. Its first render writes the lock, as for a piece written by hand ([The lock](#the-lock)).
 
@@ -713,6 +721,26 @@ cover:
 - **Written by whoever designs the piece,** as it drafts the text, and cleared once the asker has seen it. `pkit visual draft` gives the entry, its digest included, and writes nothing in the brief ([`pkit visual draft`](README.md#pkit-visual-draft-piece)). It finds a page where the piece's top declares its pages, the top read under the piece's lock or, before the piece's first render, under the versions that render would lock ([The lock](#the-lock)). So a draft is recorded as it is written. Where that render's search for a lock refuses, such as for a pinned draft with no lock, the command refuses too.
 - **What follows.** A lead, title or takeaway whose text no longer matches the digest recorded for its page, kind and language, or that the record lists nothing for, is the asker's. A piece with no brief has no record, so its leads, titles and takeaways are the asker's. `pkit visual draft --check` says which: the text *matches* the entry, *differs* from it, or has *no entry*, and only a match leaves it the designer's.
 - **Neither `pkit visual check` nor any renderer reads it.** Its shape alone is validated, by the core's data validation.
+
+## A series
+
+A *series* lists pieces in the order they are read, such as several decks that tell one longer story (DEC-085 point 1). It is one file, `series/<name>.yaml` in the location, named by the series. Its name takes a piece's name's shape ([Shapes](#shapes)). A piece the series lists may share its name, as a series `pkit` may hold a deck `pkit`, and no piece outside it may, whether it lies in another series or in none, since a series' pieces export into one folder named by the series (DEC-085 point 1). A piece lies in one series at most, or in none. A series of two decks:
+
+```yaml
+pkit_schema: visual-communication:series
+schema_version: 1
+pieces:
+  - pkit
+  - capabilities
+```
+
+- **`pieces`** names the pieces by their names, in reading order. A series may hold pieces of any top, a deck, a figure or a web page.
+- **A position** is where a piece stands in the list, counted from 1. The capability derives it, and nobody writes it, so adding, moving or taking out a piece changes the positions after it (DEC-085 point 2). Here `pkit` stands at 1 and `capabilities` at 2. A piece in no series has no position.
+- **A pin.** A final piece's entry is a mapping of its name and its `pin`, the position its version handed out carries, such as `{piece: history, pin: 3}`. The other pieces' positions go around it: each takes the next number after the one before it that no pin holds, so a pin may leave a gap. In the list `pkit`, `{piece: history, pin: 3}`, `capabilities`, the positions are 1, 3 and 4, and 2 stays free. Where a person removes a final piece's folder, its entry stays, its pin a number reserved, which no other piece takes (DEC-085 point 4).
+- **The position's text** is zero-padded to two digits, `01`, `02`, …, `10`, or to as many as the series' last position needs, so `001` to `100` in a series of a hundred.
+- **Who writes it.** A person, today. Commands that make a series, add a piece at a position, move a piece within it, take one out, follow a piece's rename and write the pins back from the records of exports write it once they are built, and so does marking a piece final, which writes its pin (DEC-085 points 1 and 4; [project-kit#3857](https://github.com/aleskalfas/project-kit/issues/3857), [project-kit#3861](https://github.com/aleskalfas/project-kit/issues/3861)). No render, export or release rewrites it, and it is no content file: its own folder tells it apart (DEC-002 point 5).
+
+What the check finds about a series is in *What the check reports*.
 
 ## Picture files
 
