@@ -19,6 +19,10 @@ pkit:
         - visual-communication:DEC-025#4
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#6
+        - visual-communication:DEC-083#1
+        - visual-communication:DEC-086#1
+        - visual-communication:DEC-086#2
+        - visual-communication:DEC-086#3
         - COR-017
         - COR-013
         - COR-001
@@ -53,6 +57,8 @@ pkit:
 
 **Variants:**
 
+- **1a.** The AI agent draws the brand. Before it draws, it asks the developer for the brand's brief: who the brand's pieces are for, a few words for how it should feel, and brands the developer admires or dislikes. It offers no words of its own first, and keeps the developer's words as they said them in the brand's version. It draws two or three variants of the brand to answer them, each another character, and the developer chooses one. The developer's choice joins the brand's brief.
+- **1b.** The developer declines the brand's brief, whole or in part. The brand's brief says which part they declined, in their words, and the AI agent draws without it.
 - **2a.** A renderer lacks the brand's fonts, such as an online board. The developer names the fonts the brand uses in that renderer, and a font to use instead of a monospace font.
 - **2b.** The brand has no logo. The developer gives none, and a piece under the brand draws no logo where one would show. The system reports no fault, and no piece takes a finding. The brand's version states once that the brand gives no logo.
 - **3a.** Other brands are meant to build on this one, such as an online platform's brand that each of its games restyles. The developer lists which of its named values a brand built on it may alter ([UC-106](UC-106-build-brand-on-brand.md)).
@@ -74,4 +80,5 @@ pkit:
   - **Steps 6 and 7:** a brand holds how it draws the layouts of the kinds of piece it serves, and what it lacks is reported ([DEC-001 point 5](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md#5-libraries-hold-values-structure-or-meaning)).
   - **Variant 2a:** the fonts a brand gives a group of renderers are a mode of one axis of sizes. Each such mode says how its fonts are measured (DEC-004 points 2 and [9](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#9-fonts-come-from-committed-files-and-a-missing-font-refuses-the-render)).
   - **Variant 3a:** a brand that others build on lists the roles they may give values ([DEC-004 point 6](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-004-brands-and-notations.md#6-a-brand-may-build-on-one-other-brand-within-the-roles-its-base-declares-open-and-those-it-adds-refinement-per-visual-communicationdec-044-brand-own-component-tokens-point-1)).
+  - **Variants 1a and 1b:** before the designer draws a brand it builds, it asks the person for the brand's brief, keeps their words, or their decline of a part, in a file of the brand's version, and draws the brand's two or three variants to answer them. The person's choice among them joins the file (DEC-086 points [1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-086-brand-brief.md#1-before-it-draws-a-brand-the-designer-asks-for-the-brands-brief), [2](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-086-brand-brief.md#2-what-a-brands-brief-holds-in-one-file-of-the-brands-version) and [3](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-086-brand-brief.md#3-the-brands-variants-answer-the-brands-brief-and-the-persons-choice-joins-it); [DEC-083 point 1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-083-variants-and-rounds.md#1-where-a-choice-is-open-the-designer-draws-two-or-three-variants)). The person accepted the brand's brief on 7 December.
   - **Variant 6a:** a generic form is a library component of the starter library, which a brand styles. A form one brand alone uses is that brand's own ([DEC-007 point 4](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-007-starter-library.md#4-the-form-to-the-starter-the-values-to-the-brand)).

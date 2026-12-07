@@ -71,11 +71,15 @@ DEC-018 points 1 to 4).
   each element of a switching file let through, where one was.
 - **The current copy.** A published piece's run also makes a copy of each file of the
   version, in its folder or at the place it names, and the record names the version that
-  wrote it (`current_copy`). The run names each file of the last copy it left behind. A
-  piece in any other state writes none, and the record keeps what it named. `plan` refuses
-  an entry the schema refuses, in every state, so no run writes it back. What stops an
-  export a person runs on a lock that differs from the copy's lies in `export.py`, outside
-  `plan` and `add`, since a run that proposes a move of the lock shares these.
+  wrote it (`current_copy`). Each file keeps the piece's position where the piece's top,
+  read under the run's lock, declares that its copy carries it (`layout.carries_position`),
+  so a change of order, a piece put into a series or taken out, a widening of the
+  positions, or a top or a lock that changes the declaration renames the copy (DEC-085
+  point 3). The run names each file of the last copy it left behind. A piece in any other
+  state writes none, and the record keeps what it named. `plan` refuses an entry the
+  schema refuses, in every state, so no run writes it back. What stops an export a person
+  runs on a lock that differs from the copy's lies in `export.py`, outside `plan` and
+  `add`, since a run that proposes a move of the lock shares these.
 - **Refused before any write.** Everything that can refuse a run, a file reached through
   a link included, is checked by `plan`, so a refused run writes nothing.
 - **Written as one change.** The files, the current copy, then the record (`write`): where
@@ -104,7 +108,7 @@ from _lib import (
     switching,
 )
 from _lib import pipeline as pl
-from _lib.env import MissingFont
+from _lib.env import MissingFont, UnreadableComponent
 from _lib.files import Change
 from _lib.libraries import Held, installed_release
 from _lib.plugins import seam
@@ -512,7 +516,7 @@ def plan(
     if differing:
         entry["recorded"]["differing"] = [each.entry for each in differing]
     not_stale = sorted(set(use_stale) - set(stale))
-    copy = current_copy.made(piece, number, files)
+    copy = current_copy.made(piece, number, files, carries=_carries_position(project))
     planned = Planned(
         piece,
         number,
@@ -534,6 +538,17 @@ def plan(
     )
     writable(planned)
     return planned
+
+
+def _carries_position(project: pl.Project) -> bool:
+    """Whether the current copy of the project's piece carries its position: what the
+    piece's top declares, under the project's lock (DEC-085 point 3). A top that cannot be
+    read declares nothing, so the copy leaves the position out."""
+    try:
+        top = project.env.component(project.piece.top)
+    except (KeyError, UnreadableComponent):
+        return False
+    return layout.carries_position(top)
 
 
 def _filled(
