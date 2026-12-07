@@ -15,7 +15,7 @@ Before you ask, tell the person:
 - **The folder:** `handoff/<idea>--<variant>/` at the repository's root, the same for every version, so a reader always finds the latest there. Another folder inside the repository takes `--to <folder>`. The command refuses one outside the repository, in the ideas' location, under `.pkit/`, hidden, in a documentation root or another capability's working folder, or through a link.
 - **The files:** `<idea>--<variant>--v<NNN>.md`, `.json` and `.html`. The folder keeps the latest version only, and each specification lists what changed since the version before.
 - **What it holds:** the goal and who the variant is for, the canvas, the desk verdicts, the assumptions in rank order with what tested them, the experiments and decisions, the research with its sources, the check's findings, and what is still unproven. A draft waiting on an estimate shows no bar and no estimate, and the research is held back while it waits, so no one estimates after reading another's guess or a finding.
-- **How public it is:** as public as the repository, since it carries the idea's content.
+- **How public it is:** as public as the repository, since it carries the idea's content. Where the person said yes to committing as the session goes, you commit its files with the idea's, unless they want them left out.
 
 ## 2. On their yes, hand it over
 
@@ -29,5 +29,5 @@ Where the latest version is current, the command writes nothing and says so. Whe
 
 ## 3. After it
 
-- **Commit:** the specification is no idea file, so you do not commit it. The person commits the folder, or leaves it out of version control. The record of the hand-off lies in the idea's folder, and is committed with the idea's files on the person's word ("Ending a session" in the dispatcher).
+- **Commit:** the record of the hand-off lies in the idea's folder. Commit it in one commit with the files the hand-off wrote and those of the version before that it removed, as `git status` shows them in the folder, on the session's yes ("Committing and pushing as you go" in the dispatcher; DEC-007 point 3). Commit no other file of the folder. Where the person wants the specification out of version control, or to commit the folder themselves, commit the idea's files alone. Where the commit owes answers on artefacts, commit none of it.
 - **Elsewhere:** to have the specification in another repository, the person copies the folder there, as their own act. You never write outside this repository.

@@ -55,7 +55,7 @@ For each item, open the sub-procedure its command leads to, and take it as that 
 | A suspended cycle to resume | `suspend.md` |
 | A cycle in review | `review.md` |
 
-Ask one question at a time. Where the person wants to stop after one item, stop: the rest keeps. Before the session ends, suggest that they commit the idea's files (the dispatcher, "Ending a session").
+Ask one question at a time. Where the person wants to stop after one item, stop: the rest keeps. Where they have not said yes to committing as the session goes, suggest it before the session ends (the dispatcher, "Committing and pushing as you go").
 
 ## Example
 

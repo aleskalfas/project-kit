@@ -275,9 +275,9 @@ def _lay(
 def _said_after(ctx: Context, folder: str) -> None:
     ctx.say(
         f"`{folder}/` is as public as this repository, since the specification carries the "
-        f"idea's content. Commit it, or leave it out of version control: it is no idea file, "
-        f"so the coach does not commit it. To have it in another repository, copy the folder "
-        f"there yourself."
+        f"idea's content. Commit its files with the idea's, as the lean coach does on your "
+        f"word, or leave them out of version control. To have it in another repository, copy "
+        f"the folder there yourself."
     )
 
 

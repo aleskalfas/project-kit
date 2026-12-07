@@ -12,10 +12,18 @@ body: >
   that loads a skill, a grant that withholds every tool that edits a file, the
   web tools and the tool that starts another agent. Its definition, not the
   grant, keeps the shell to the `pkit lean` commands, the methodology's
-  read-only commands, reading files and history, and a commit of an idea's
-  files on the person's word; where a
-  commit owes answers on artefacts, it commits nothing and gives the person
-  the commands for another session. Where no person answers in its
+  read-only commands, reading files and history, and its commits and pushes.
+  On the person's one yes for a session it commits as the session goes,
+  each step of the method in a commit of its own with a conventional
+  message, naming only the idea's files, the capability's configuration
+  file and a hand-off's files. It pushes the current branch to the branch it
+  tracks on the person's yes to each push, once it has shown the commits
+  going out, and refuses a push whose commits change any other path; it
+  never forces a push, names a remote or sets where a branch pushes. During
+  a merge or a rebase, with no branch checked out, where a commit owes
+  answers on artefacts or where a rule set's rule binds on a file it would
+  commit, it commits nothing and gives the person the commands for another
+  session. Where no person answers in its
   conversation, it writes nothing and asks nothing, and reports where the
   ideas stand. Start it for one session with `claude --agent lean-coach`, or
   name it a project's default agent in the project's additions to the Claude
