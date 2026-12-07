@@ -24,7 +24,8 @@ body: >
   mirrors it; and that the person may instead keep a Task waiting on the
   change it needs, out of the line, after which it takes in its base and
   goes on with no person asked once the change lands, and escalates
-  where it cannot. DEC-100 decides that label's name: `escalation` by
+  where it cannot. It drops the limit on how many questions a Task may
+  ask. DEC-100 decides that label's name: `escalation` by
   default, marked by bootstrap, and, where that name is taken, another
   the person confirms at bootstrap, recorded in the project's committed
   configuration once that change lands and never changed. Together they
