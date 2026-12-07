@@ -2,14 +2,16 @@
 (visual-communication DEC-002 points 3, 4, 6 and 7, DEC-003 point 9, DEC-004 points 8, 9
 and 11, DEC-005 points 7, 9, 13 and 14, DEC-006 point 8, DEC-008 points 1 and 9, DEC-010
 points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-018 points 1, 2, 4
-and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5).
+and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5, DEC-086
+point 5).
 
 **File-level findings, every run:**
 
 - the binding of each file of the capability's format in the location, read from its
   name, and of the configuration: a file that names no schema, or another one, fails (a
   file at another format number the core's data validation reports, so this check does
-  not repeat it);
+  not repeat it). A brand's brief is such a file in a brand's version folder alone, so
+  `brand-brief.yaml` in a version of another kind raises nothing (`kind_of`);
 - each piece's folder against a piece's name's shape: one whose name breaks it, such as
   `01-pkit`, fails naming the rule, whatever a file under it shows, and is checked no
   further (`_piece_name`, DEC-002 point 4, DEC-085 point 3);
@@ -1346,7 +1348,9 @@ def kind_of(inside: str) -> str | None:
         return "libraries"
     if parts[0] == FOLDER:
         lies = places.lies(parts[1:])
-        return kind_within(lies.within) if lies is not None else None
+        if lies is None:
+            return None
+        return kind_within(lies.within, brand=lies.place.word == places.BRAND)
     if parts[0] == pl.PIECES and len(parts) >= 3:
         within = parts[2:]
         single = {

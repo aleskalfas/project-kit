@@ -483,16 +483,17 @@ def _check(source: Source) -> None:
             )
     if "library.yaml" not in source.files:
         raise CopyRefused(f"the shipped {source.named} holds no library.yaml")
-    unbound = _unbound(source.folder, source.files)
+    unbound = _unbound(source.folder, source.files, brand=source.place.word == places.BRAND)
     if unbound:
         raise CopyRefused(f"the shipped {source.named} cannot be copied: {'; '.join(unbound)}")
 
 
-def _unbound(folder: Path, files: Sequence[str]) -> list[str]:
-    """Why each file of the capability's format among `files` is not bound to its kind."""
+def _unbound(folder: Path, files: Sequence[str], *, brand: bool = False) -> list[str]:
+    """Why each file of the capability's format among `files` is not bound to its kind; a
+    brand's brief among them where `brand` says the version is a brand's (DEC-086 point 5)."""
     found = []
     for rel in files:
-        kind = kind_within(rel.split("/"))
+        kind = kind_within(rel.split("/"), brand=brand)
         if kind is None:
             continue
         try:
