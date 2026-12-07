@@ -20,7 +20,8 @@ body: >
   round only a person participant blocks does not count, though the
   builder may contest that block before the person who decides; that a
   parent's sketch takes the same bound; and that each round's result is
-  recorded on the piece. Together they refine DEC-001,
+  recorded on the piece where the project's audit setting posts such
+  copies. Together they refine DEC-001,
   DEC-002, DEC-004, DEC-007, DEC-008, DEC-009 and DEC-010 in place, and
   DEC-013 overturns DEC-004, DEC-007 and DEC-008 in part. Nothing is
   built until their Tasks, each of which declares its own changeset, so
