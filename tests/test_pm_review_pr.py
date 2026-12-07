@@ -2490,6 +2490,28 @@ def test_the_brief_of_a_reviewer_in_its_clone_says_what_its_tree_holds(rpr) -> N
     assert f"`git diff origin/release...{_REVIEWED}`" in plain
 
 
+@pytest.mark.parametrize("confined", [False, True], ids=["may-start", "start-nothing"])
+def test_the_brief_of_a_reviewer_in_its_clone_names_the_checkout_for_the_change_check(
+    rpr, confined
+) -> None:
+    """In its clone, a reviewer is told where it checks the head out to run the change
+    check, unless the head may start nothing, which it then checks out nowhere (#3890,
+    DEC-067 point 5)."""
+    brief = rpr._review_brief(
+        "reviewer",
+        99,
+        base="release",
+        head="feat/147-x",
+        sha=_REVIEWED,
+        confined=confined,
+        clone=_reviewer_clone(rpr, branches=("release",)),
+    )
+    checkout = f"`git worktree add --detach .agent-workspace/head {_REVIEWED}`"
+    check = f"`pkit friction check --base upstream/release --head {_REVIEWED}`"
+    assert (checkout in brief, check in brief) == (not confined, not confined)
+    assert (rpr.START_NOTHING in brief) is confined
+
+
 # ---- a clash between changes, before the reviewers run (DEC-090 point 3) -----
 
 

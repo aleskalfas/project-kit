@@ -278,7 +278,6 @@ def make_clone(host: Host, clone: Path) -> str:
         "--no-local",
         "--no-hardlinks",
         "--no-checkout",
-        "--filter=blob:none",
         "--single-branch",
         "--branch",
         host.default,
