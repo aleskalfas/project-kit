@@ -31,6 +31,8 @@ A copy is the project's file, and you never edit it ([What the location holds](.
 
 **A library of the project's own,** such as its brand, is started with `pkit visual start <place>`, under an owner of the project's, such as `acme/brand`. It makes the owner where it is new, writes the library's first version, not released, and lists it. `pkit visual owners` lists the owners the library folder holds, as a tree, so start under the one the project keeps its libraries under. `pkit visual move <source> <target>` moves a library or an owner to another place, and keeps its name, so no lock changes ([The library folder](../../files.md#the-library-folder)).
 
+**A brand of the project's own starts from the brand's brief.** Before a brand you start is drawn, or one is changed as a whole, the person who will choose among its variants gives the brand's brief: who the pieces it dresses are for, a few words for how it should feel, and any brands they admire or dislike. Write their words, as they said them, with no sample words offered first, into `brand-brief.yaml` in the brand's version folder, beside its `library.yaml`. Then draw two or three variants of the brand to answer them, each another character, and write the person's choice into the same file once they choose. The person may decline any part, in their own words, which the file keeps. No command writes it, and no review reads it ([A brand's brief](../../files.md#a-brands-brief); [Variants](../../README.md#variants)).
+
 ## 2. Choose what the piece is
 
 Name the piece first. Its name takes the name shape, such as `first-talk`, and its folder is `pieces/<piece>/` ([Shapes](../../files.md#shapes)).
