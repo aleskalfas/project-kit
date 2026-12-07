@@ -13,10 +13,11 @@ with a fixed brief. The probe tests the harness it finds, so it sets the
 runner's tested range to that harness's version for its own run only.
 
 It starts the run with each sign-in variable the runner passes set, as ADR-105
-point 4 has it: one already set keeps its value, and each other holds a
-stand-in, save one that would change how the harness signs in. The run's shell
-writes its environment to a file in the workspace, which the probe reads and
-then deletes, so no value of it reaches the agent or is kept.
+point 4 has it: one the harness signs in through keeps its value, and each
+other holds a stand-in, save one that would change how the harness signs in,
+which stays unset. The run's shell writes its environment to a file in the
+workspace, which the probe reads and then deletes, so no value of it reaches
+the agent or is kept.
 
 It then reports each fact of ADR-066 point 12 it can check from outside the
 run, one line each, `pass` or `FAIL`, and exits 0 only when all pass. The
@@ -141,11 +142,12 @@ def sign_in_environment(
     env: dict[str, str], passed: tuple[str, ...]
 ) -> tuple[dict[str, str], SignIn]:
     """The environment the probe starts its run from: *env* with each sign-in
-    variable the runner passes set (ADR-105 point 4). A variable *env* already
-    sets keeps its value, the one the harness signs in through among them. Each
-    other holds a stand-in value of its own, save one that would change how the
-    harness signs in, which stays unset: a route's switch, and a variable of the
-    route the harness signs in by."""
+    variable the runner passes set (ADR-105 point 4). What the harness signs in
+    through keeps its real value: each route's switch *env* sets, and each
+    variable *env* sets of the route the harness signs in by. Each other holds a
+    stand-in value of its own, one *env* sets included, save one that would
+    change how the harness signs in, which stays unset: a route's switch, and a
+    variable of the route the harness signs in by."""
     switches = {switch for switch, _names in SIGN_IN_ROUTES.values() if switch}
     any_switch = any(env.get(switch) for switch in switches)
     in_use = {
@@ -158,10 +160,9 @@ def sign_in_environment(
     stand_in: list[str] = []
     left_unset: list[str] = []
     for name in passed:
-        if name in env:
-            continue
         if name in switches or name in in_use:
-            left_unset.append(name)
+            if name not in env:
+                left_unset.append(name)
         else:
             started[name] = f"pkit-probe-{secrets.token_hex(12)}"
             stand_in.append(name)

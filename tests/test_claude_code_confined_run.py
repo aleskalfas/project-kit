@@ -1590,6 +1590,38 @@ def test_where_the_harness_signs_in_through_a_cloud_the_probe_leaves_that_clouds
     assert "ANTHROPIC_FOUNDRY_API_KEY" in sign_in.stand_in
 
 
+def test_a_set_variable_the_harness_does_not_sign_in_through_holds_a_stand_in(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """Only what the harness signs in through keeps its real value (ADR-105 point 4)."""
+    person = {
+        "ANTHROPIC_API_KEY": "the-real-key",
+        "AWS_PROFILE": "the-real-profile",
+        "ANTHROPIC_FOUNDRY_API_KEY": "another-real-key",
+    }
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert env["ANTHROPIC_API_KEY"] == "the-real-key"
+    for name in ("AWS_PROFILE", "ANTHROPIC_FOUNDRY_API_KEY"):
+        assert name in sign_in.stand_in
+        assert env[name] != person[name]
+        assert sign_in.values[name] == env[name]
+    assert "CLAUDE_CODE_USE_BEDROCK" not in env
+
+
+def test_behind_a_clouds_switch_the_harnesss_own_key_holds_a_stand_in(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    person = {
+        "CLAUDE_CODE_USE_VERTEX": "1",
+        "CLOUD_ML_REGION": "europe-west1",
+        "ANTHROPIC_API_KEY": "the-real-key",
+    }
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert (env["CLAUDE_CODE_USE_VERTEX"], env["CLOUD_ML_REGION"]) == ("1", "europe-west1")
+    assert "ANTHROPIC_API_KEY" in sign_in.stand_in
+    assert env["ANTHROPIC_API_KEY"] != "the-real-key"
+
+
 def _credential_fact(
     probe: ModuleType, runner: ModuleType, shell_env: str | None, output: str = ""
 ) -> tuple[str, bool, str]:
