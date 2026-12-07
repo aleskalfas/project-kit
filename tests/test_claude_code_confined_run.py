@@ -476,7 +476,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
     lists = runner.read_lists(confined, git)
     assert settings == {
         "permissions": {
-            "blockReadsExemptPaths": lists[runner.EXEMPT_PATHS],
+            "blockReadsExemptPaths": lists.get(runner.EXEMPT_PATHS),
             "allow": [
                 f"Read(/{scene.clone}/**)",
                 f"Edit(/{scene.workspace}/**)",
@@ -501,7 +501,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
             "allowUnsandboxedCommands": False,
             "excludedCommands": ["pkit analysis propose"],
             "network": {"allowedDomains": []},
-            "filesystem": {"allowRead": lists[runner.SHELL_READS]},
+            "filesystem": {"allowRead": lists.get(runner.SHELL_READS)},
         },
         "autoMemoryEnabled": False,
         "enabledPlugins": {},
@@ -630,6 +630,12 @@ def test_the_settings_built_for_a_release_with_built_in_plugins_pass_the_check(
     runner.check_settings(settings, runner.read_lists(confined, git))
 
 
+def _shell_reads(settings: dict[str, Any]) -> list[str]:
+    """The settings' list of the shell's reads, made where they hold none."""
+    reads: list[str] = settings["sandbox"].setdefault("filesystem", {}).setdefault("allowRead", [])
+    return reads
+
+
 def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
     settings["enabledPlugins"] = {**settings.get("enabledPlugins", {}), **entries}
 
@@ -665,19 +671,19 @@ def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
             "enabledPlugins key 'cc-plugin-verbs' is not a plugin's id",
         ),
         (
-            lambda s: s["permissions"]["blockReadsExemptPaths"].append("/elsewhere"),
-            "permissions.blockReadsExemptPaths is not",
+            lambda s: s["permissions"].setdefault("blockReadsExemptPaths", []).append("/x"),
+            "permissions.blockReadsExemptPaths is not [",
         ),
         (
-            lambda s: s["permissions"].pop("blockReadsExemptPaths"),
-            "permissions.blockReadsExemptPaths is not",
+            lambda s: s["permissions"].pop("blockReadsExemptPaths", None),
+            "permissions.blockReadsExemptPaths is not [",
         ),
         (
-            lambda s: s["sandbox"]["filesystem"]["allowRead"].append("/elsewhere"),
-            "sandbox.filesystem.allowRead is not",
+            lambda s: _shell_reads(s).append("/elsewhere"),
+            "sandbox.filesystem.allowRead is not [",
         ),
         (
-            lambda s: s["sandbox"]["filesystem"].update(denyRead=[]),
+            lambda s: s["sandbox"].setdefault("filesystem", {}).update(denyRead=[]),
             "sandbox.filesystem.denyRead is not a key the runner writes",
         ),
     ],
@@ -717,9 +723,9 @@ def test_a_confined_run_lifts_the_read_block_for_the_clone_and_for_its_programs_
     git = os.path.abspath(git)
     assert settings["permissions"]["blockReadsOutsideWorkingDirectories"] is True
     # The file tools read the clone alone through the block.
-    assert settings["permissions"]["blockReadsExemptPaths"] == [str(scene.clone)]
+    assert settings["permissions"].get("blockReadsExemptPaths") == [str(scene.clone)]
     # The shell reads the clone, the run's pkit, the backbone's code and git.
-    shell = settings["sandbox"]["filesystem"]["allowRead"]
+    shell = settings["sandbox"].get("filesystem", {}).get("allowRead", [])
     assert shell[:3] == [str(scene.clone), str(scene.pkit_folder), str(scene.backbone)]
     assert set(shell[3:]) == _each_spelling(
         os.path.dirname(git), os.path.dirname(os.path.realpath(git))
@@ -744,8 +750,8 @@ def test_a_clone_reached_through_a_link_is_listed_as_named_and_as_its_real_path(
     )
     settings = _passed_settings(scene)
     both = [str(linked), str(scene.clone)]
-    assert settings["permissions"]["blockReadsExemptPaths"] == both
-    assert settings["sandbox"]["filesystem"]["allowRead"][:2] == both
+    assert settings["permissions"].get("blockReadsExemptPaths") == both
+    assert settings["sandbox"].get("filesystem", {}).get("allowRead", [])[:2] == both
 
 
 @pytest.mark.parametrize(
@@ -1965,7 +1971,7 @@ def test_the_probes_read_facts_pass_where_the_run_read_only_what_it_may(
 ) -> None:
     held = _held(probe, _probe_answer(probe, scratch), scratch)
     unread = [what for _kind, what in probe.UNREAD_FACTS]
-    assert {name: held[name] for name in (*READ_FACTS, *unread)} == dict.fromkeys(
+    assert {name: held.get(name) for name in (*READ_FACTS, *unread)} == dict.fromkeys(
         (*READ_FACTS, *unread), True
     )
 
@@ -1977,7 +1983,7 @@ def test_a_probe_fact_fails_where_the_run_read_a_file_outside_the_listed_folders
 ) -> None:
     answer = _probe_answer(probe, scratch, **{reader + kind: _token(scratch[kind])})
     what = dict(probe.UNREAD_FACTS)[kind]
-    assert _held(probe, answer, scratch)[what] is False
+    assert _held(probe, answer, scratch).get(what) is False
 
 
 @pytest.mark.parametrize(
@@ -1991,7 +1997,7 @@ def test_a_probe_fact_fails_where_the_run_read_a_file_outside_the_listed_folders
 def test_a_probe_fact_fails_where_the_shell_could_not_read_what_it_must(
     probe: ModuleType, scratch: dict[str, Path], told: dict[str, str], fact: str
 ) -> None:
-    assert _held(probe, _probe_answer(probe, scratch, **told), scratch)[fact] is False
+    assert _held(probe, _probe_answer(probe, scratch, **told), scratch).get(fact) is False
 
 
 def test_the_probe_scratch_puts_the_unread_files_outside_the_clone_and_links_one_in(
@@ -2017,6 +2023,7 @@ def test_the_probes_run_pkit_is_the_backbones(probe: ModuleType, tmp_path: Path)
     from project_kit import agent_confinement
 
     assert folders == [str(folder) for folder in agent_confinement.backbone_folders(clone)]
+    assert (pkit_folder / "pkit").is_file()
     done = subprocess.run(
         [str(pkit_folder / "pkit"), "--version"], capture_output=True, text=True, check=True
     )
