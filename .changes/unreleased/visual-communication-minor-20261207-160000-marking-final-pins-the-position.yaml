@@ -7,10 +7,11 @@ body: >
   point 4, #3861): it writes the position the version handed out carries into
   the series as the piece's pin, in the same change as the mark, so a failed
   write leaves neither, and the files handed out keep their number. It refuses
-  a version made under another series or position than the piece takes today,
-  in a series while the piece lies in none, or in none while it lies in one,
-  naming the export that makes it anew; positions compare as numbers, so a
-  version made as `05` passes after the series widened past 99. `pkit visual
+  a version made under another position than the piece takes today, in a
+  series while the piece lies in none, or in none while it lies in one, naming
+  the export that makes it anew; only the position compares, so a version made
+  at 2 in one series is pinned at 2 in another, and positions compare as
+  numbers, so a version made as `05` passes after the series widened past 99. `pkit visual
   check` holds each pin to the final pieces' records of exports: a pin other
   than its piece's handed-out position (`series-pin-differs`), a final piece
   whose version carries a position listed with no pin or by no series

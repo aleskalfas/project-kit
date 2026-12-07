@@ -1,9 +1,10 @@
 """A final piece's pin (visual-communication DEC-085 points 4 and 5, DEC-017 point 2):
 `pkit visual mark-final` writes the position its version handed out carries into its series
-as its pin, in the change that marks it, and refuses a version made under another series or
-position than the piece takes today; a removed final piece leaves its number reserved; a copy
-taken up writes nothing to a series; and the check holds each pin to the final pieces'
-records of exports. Run in this process, in a project in the test's own folder."""
+as its pin, in the change that marks it, and refuses a version made under another position
+than the piece takes today, whatever series each lies in; a removed final piece leaves its
+number reserved; a copy taken up writes nothing to a series; and the check holds each pin to
+the final pieces' records of exports. Run in this process, in a project in the test's own
+folder."""
 
 from __future__ import annotations
 
@@ -117,9 +118,8 @@ def test_a_version_made_as_05_is_pinned_after_the_series_widened_past_99(tmp_pat
     [
         ({"story": [PIECE, "intro"]}, "at position 2 in the series `story`", "at position 1"),
         ({"story": ["intro"]}, "at position 2 in the series `story`", "in no series"),
-        ({"other": ["intro", PIECE]}, "in the series `story`", "in the series `other`"),
     ],
-    ids=["moved", "taken-out", "another-series"],
+    ids=["moved", "taken-out"],
 )
 def test_a_version_made_under_another_position_refuses_naming_the_export(
     tmp_path: Path, now: dict[str, list[str]], made_said: str, now_said: str
@@ -135,6 +135,20 @@ def test_a_version_made_under_another_position_refuses_naming_the_export(
     assert now_said in done.stderr
     assert f"run `pkit visual export {PIECE}`, which makes the version anew" in done.stderr
     assert every_file(root) == before
+
+
+def test_a_version_made_in_another_series_at_the_same_position_is_pinned(tmp_path: Path) -> None:
+    """Only the position compares (DEC-085 point 4): the files carry `02`, and the piece
+    stands at 2 in the series it lies in today, so the pin holds."""
+    root = exported_in(tmp_path, "intro", PIECE)
+    (root / FILE).unlink()
+    declare(root, "other", "intro", PIECE)
+    said = marked(root)
+    other = "visual/series/other.yaml"
+    assert order(root, "other") == [("intro", None), (PIECE, 2)]
+    assert f"pinned: wrote {other}: pinned `{PIECE}` at 02 in the series `other`" in said
+    assert names(root, HANDED_OUT) == made("02-", 1)
+    assert series_found(root) == []
 
 
 def test_a_version_made_in_no_series_refuses_once_the_piece_joins_one(tmp_path: Path) -> None:

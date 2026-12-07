@@ -29,10 +29,12 @@ with the piece, and its position pinned in its series (visual-communication DEC-
   versions conflict on merge. A piece with a version handed out refuses a second.
 - **A current copy stays.** The run says so where the version named did not write it.
 - **The pin.** The version's files carry the position it was made under, which the record of
-  exports keeps with its series. Where they differ from the series and the position the
-  piece takes today, a number, or none where it lies in no series, the run refuses and names
-  the export that makes the version anew; positions compare as numbers, so a version made
-  as `05` passes once the series has widened past 99. It refuses too while a series that
+  exports keeps with its series. Where it differs from the position the piece takes today, a
+  number, or none where it lies in no series, the run refuses and names the export that
+  makes the version anew. Only the position compares, never the series (DEC-085 point 4):
+  the files carry the number alone, so a version made at 2 in one series is pinned at 2 in
+  the series the piece lies in today. Positions compare as numbers, so a version made as
+  `05` passes once the series has widened past 99. It refuses too while a series that
   lists the piece fails the check (`series_standing`). Otherwise it writes that position
   into the series as the piece's pin (`series_writing.pin`), so no position moves.
 - **Refused before any write.** Everything that can refuse is checked by `plan`.
@@ -158,9 +160,10 @@ def _local(piece: pl.Piece, version: Mapping[str, Any]) -> Path:
 
 def _pin(piece: pl.Piece, version: Mapping[str, Any]) -> sw.Planned | None:
     """The series file that takes the piece's pin, the position `version` carries; None where
-    it carries none. Raises Refused where the series and the position it was made under
-    differ from those the piece takes today, or a series that lists the piece fails the
-    check, or the series cannot take the pin (DEC-085 point 4)."""
+    it carries none. Raises Refused where the position it was made under differs from the one
+    the piece takes today, whatever series each lies in, since the files carry the number
+    alone; or a series that lists the piece fails the check, or the series cannot take the
+    pin (DEC-085 point 4)."""
     made = series_pins.carried(version)
     number = version["version"]
     if made is None:
@@ -172,7 +175,7 @@ def _pin(piece: pl.Piece, version: Mapping[str, Any]) -> sw.Planned | None:
     now = series_pins.Carried()
     if today is not None:
         now = series_pins.Carried(today.series, today.number)
-    if made != now:
+    if made.position != now.position:
         raise pl.Refused(
             f"version {number} of `{piece.name}` was made {made.said()}, and `{piece.name}` "
             f"stands {now.said()} today, so its files would not carry its pin: run "

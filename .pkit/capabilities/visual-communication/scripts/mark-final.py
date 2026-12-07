@@ -20,9 +20,10 @@ every file of the version from the clone's local folder into the piece's `handed
 names the version in `exports.yaml` (`_lib/marking.py`). The project commits them: they are
 the piece's freeze. Where the piece lies in a series, it writes the position the version's
 files carry into the series as the piece's pin. It refuses where the version was made under
-another series or position than the piece takes today, or in a series while it lies in none,
-or in none while it lies in one, and names the export that makes it anew. It takes a piece
-set final by hand.
+another position than the piece takes today, or in a series while it lies in none, or in
+none while it lies in one, and names the export that makes it anew. Only the position
+compares: a version made at 2 in one series is pinned at 2 in another. It takes a piece set
+final by hand.
 
 It writes in the location, so where the configuration records none it takes `visual/` and
 records it before its first write, or the path `--location` names. Every check that can
