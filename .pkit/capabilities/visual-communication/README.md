@@ -31,6 +31,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/series.py
         - .pkit/capabilities/visual-communication/scripts/_lib/series.py
         - .pkit/capabilities/visual-communication/scripts/_lib/series_writing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/records.py
         - .pkit/capabilities/visual-communication/scripts/intent.py
         - .pkit/capabilities/visual-communication/scripts/new.py
         - .pkit/capabilities/visual-communication/scripts/prune.py
