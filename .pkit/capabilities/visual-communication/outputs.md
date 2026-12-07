@@ -191,6 +191,7 @@ pkit:
         - visual-communication:DEC-078#2
         - visual-communication:DEC-080#1
         - visual-communication:DEC-080#4
+        - visual-communication:DEC-085#2
         - visual-communication:DEC-085#3
         - visual-communication:DEC-085#5
         - ADR-097
