@@ -28,8 +28,12 @@ body: >
   ask, and escalates a Task whose build ends unfinished or not borne out
   a second time in a row since the person last answered on it, or a
   first time where the build command would refuse its next build. Every
-  record these records post on a Task goes through the audit-log
-  facility, which gives its form. DEC-100 decides that label's name: `escalation` by
+  record whose posting on a Task these records decide goes through the
+  capability's one mechanism for machine-read notes, which gives its
+  form, and a record that grants something, such as the person's answer
+  that resumes a build, is counted only once its reader guards it
+  against a forgery, a build deferred until that mechanism's guards
+  land. DEC-100 decides that label's name: `escalation` by
   default, marked by bootstrap, and, where that name is taken, another
   the person confirms at bootstrap, recorded in the project's committed
   configuration once that change lands and never changed. Together they
