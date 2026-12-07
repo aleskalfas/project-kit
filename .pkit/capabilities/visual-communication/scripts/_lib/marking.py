@@ -47,7 +47,7 @@ from _lib.env import MissingFont
 from _lib.files import Change
 from _lib.fingerprint import HANDED_OUT
 from _lib.libraries import Held
-from _lib.names import is_name
+from _lib.names import name_problem
 from _lib.reading import sha256
 
 
@@ -123,10 +123,12 @@ def _local(piece: pl.Piece, version: Mapping[str, Any]) -> Path:
     name, since the folder lies under it."""
     recorded = version.get("recorded")
     named = recorded.get("series") if isinstance(recorded, Mapping) else None
-    if named is not None and not is_name(named):
+    problem = None if named is None else name_problem(named, "a series'")
+    if problem is not None:
         raise pl.Refused(
             f"{piece.file(pl.EXPORTS_FILE)} names `{named}` as the series of version "
-            f"{version['version']}, which is no series' name: mend it, or name another version"
+            f"{version['version']}, which is not a series' name: {problem}. Mend it, or name "
+            f"another version"
         )
     return piece.root / exports.FOLDER / exports.folder_of(piece.name, named)
 
