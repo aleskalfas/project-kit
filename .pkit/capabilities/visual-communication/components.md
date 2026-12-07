@@ -40,6 +40,7 @@ pkit:
       record:
         - visual-communication:DEC-001#4
         - visual-communication:DEC-001#6
+        - visual-communication:DEC-003#6
         - visual-communication:DEC-003#7
         - visual-communication:DEC-004#2
         - visual-communication:DEC-004#3
@@ -163,6 +164,7 @@ pkit:
         - visual-communication:DEC-082#5
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#4
+        - visual-communication:DEC-085#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -272,6 +274,7 @@ The file takes these keys and no other:
 | `tokens` | Its component tokens, by name, each with its type and default ([Tokens](#tokens)). |
 | `physical-size` | On a page alone, or a top whose layouts are its pages' forms: the size its pages print at, `{width, height}` in millimetres ([A physical size](#a-physical-size)). |
 | `smallest-text` | On a top component only: the smallest text size of each medium its pages are made for, by the medium's word, each a fixed length in px or a share of the page ([A smallest text size](#a-smallest-text-size)). |
+| `copy-carries-position` | On a top component only: `true` where the current copy of a piece it starts carries the piece's position in its series, `false` where it does not ([A copy that carries the position](#a-copy-that-carries-the-position)). |
 | `layouts` | On a top component only: its layouts and their slots, and, where they are its pages' forms, each layout's own drawing. |
 | `draws` | On a brand's component only: `{top: <library>/<component>, layout: <layout>}`, the top and the one layout it draws, which makes the component a drawing ([A brand's drawing](#a-brands-drawing)). A drawing holds none of `fields`, `options`, `states`, `colour`, `lists`, `layouts` and `ends`. |
 
@@ -668,6 +671,20 @@ physical-size: {width: 594, height: 841}
 - **Its pages.** In a top whose layouts are its pages' forms, each page gets the top's width and that height, so its pages are fixed pages. A layout may still say its page's height, and a page that asks for more than it gets is reported.
 - **The width sets the scale.** An export whose format has a physical page, as PDF has, draws each page at the size, so the page's width, a brand's value, sets how large the brand's type and spacing print.
 - **Placed elsewhere,** in another component's slot or as a page of another top, it asks for its size as it does alone, its height in the proportion, and gets what its placer gives. Only the piece's top prints at its size.
+
+### A copy that carries the position
+
+A top declares under `copy-carries-position` whether the current copy of a piece it starts carries the piece's position in its series, such as `01-pkit.en.default.pdf` for the deck `pkit` at the first place of its series (DEC-085 point 3; [The current copy](outputs.md#the-current-copy) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A deck:
+
+```yaml
+copy-carries-position: true
+```
+
+- **`true` for pieces read in order.** A top whose pieces are opened from their folder and read in order, as a deck's are, declares `true`, so a folder of their copies sorts in reading order, as their numbered exports do. The foundations' deck declares it.
+- **`false` for pieces other pages link.** A top whose pieces other pages link or embed, as a figure's or a web page's are, declares `false`, since a link cannot follow a name that moves. The foundations' figure and site declare it.
+- **Left out, no position.** A top that declares nothing leaves the position out, so a copy keeps its name for the pages that link it unless the top's author chose otherwise. A piece in no series has no position to carry, whatever its top declares.
+- **The top's alone.** Only the piece's top is read for it, under the piece's lock, when an export runs. No brand gives it a value, and a brand's drawing declares none. A value that is neither `true` nor `false` is refused, and leaves the position out.
+- **A change renames copies.** A top that changes what it declares renames the current copy of each piece it starts at that piece's next export, so a page that links the old name loses it. The change breaks, so a stable top makes it only in a major release of its library (DEC-003 points 6 and 7). A released version of a library is fixed, so a library's top comes to declare it in a new version, which a piece takes when its lock moves to it. A piece's own top takes it at the piece's next export.
 
 ### A smallest text size
 
