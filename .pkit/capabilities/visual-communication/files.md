@@ -78,6 +78,8 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/content.schema.json
         - .pkit/capabilities/visual-communication/schemas/brief.schema.json
         - .pkit/capabilities/visual-communication/schemas/brief.yaml
+        - .pkit/capabilities/visual-communication/schemas/brand-brief.schema.json
+        - .pkit/capabilities/visual-communication/schemas/brand-brief.yaml
         - .pkit/capabilities/visual-communication/schemas/libraries.schema.json
         - .pkit/capabilities/visual-communication/schemas/library.schema.json
         - .pkit/capabilities/visual-communication/schemas/roles.schema.json
@@ -258,7 +260,7 @@ pkit:
 
 # The files of the visual work
 
-Where a project's visual work lies, what each of its files holds, and who writes each one. The examples come from the shipped foundations library, from the capability's test files, and from the reference instance of the brief's schema. The test brand `test-brand`, the test libraries `tests` and `test-parts` and the test notation `test-notation` exist for the tests only.
+Where a project's visual work lies, what each of its files holds, and who writes each one. The examples come from the shipped foundations library, from the capability's test files, and from the reference instances of the schemas of the brief and of the brand's brief. The test brand `test-brand`, the test libraries `tests` and `test-parts` and the test notation `test-notation` exist for the tests only.
 
 ## Contents
 
@@ -340,7 +342,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `libraries/<place>/<version>/roles.yaml` | `roles` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
 | `libraries/<place>/<version>/notation.yaml` | `notation` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty one for a notation it starts |
 | `libraries/<place>/<version>/components/<component>.yaml` | `component` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
-| `libraries/<place>/<version>/brand-brief.yaml`, in a brand's version alone | `brand-brief` | a person, or the designer, in the person's words ([A brand's brief](#a-brands-brief)); `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
+| `libraries/<place>/<version>/brand-brief.yaml`, in a brand's version alone | `brand-brief` | the designer, in the person's words ([A brand's brief](#a-brands-brief)); `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
 | a brand's token files, Resolver document and fonts | none: DTCG, or a font's own format | the brand's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty Resolver document for a brand it starts, and, as `pkit visual move` does, copies them into a switched brand's next major |
 | `libraries/<place>/<version>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
 | `pieces/<piece>/piece.yaml` | `piece` | a person; `pkit visual new` stamps it; `pkit visual render` and `pkit visual upgrade` rewrite its `lock` alone; `pkit visual mark-final` rewrites its `state` and `lock` alone; `pkit visual move` rewrites the places its `top`, `brand` and `notations` give the libraries it moves |
@@ -1108,7 +1110,7 @@ choice:
 - **The person's words, and no value.** Each part holds what the person said, word for word, and no sample words offered before they answered. It holds no colour, typeface or size: a brand's values are its tokens'. A value the person names stays in their words, in the part they said it in (DEC-086 point 2).
 - **A part declined is written too,** so a part never asked differs from one declined. A brand's brief declined whole still has its file, each part of intent `declined`.
 - **Its shape, never its words.** The schema refuses a part left out, a key it does not declare, at the top or within a part, and a part out of shape, such as references written as one line. It takes any words and judges none.
-- **Written by a person, never by a command.** Before a brand is drawn, or changed as a whole, the designer asks the person for it and writes it, and writes the choice once the person chooses; where the variants were skipped, it holds none (DEC-086 points 1 and 3). In a version not yet released it changes where the person says it changes. A released version's brand's brief never changes, and the brand's next version carries it on.
+- **Written by the designer, in the person's words, never by a command.** Before a brand is drawn, or changed as a whole, the designer asks the person for it and writes it, and writes the choice once the person chooses; where the variants were skipped, it holds none (DEC-086 points 1 and 3). In a version not yet released it changes where the person says it changes. A released version's brand's brief never changes, and the brand's next version carries it on.
 - **Part of the version.** The release fixes it with the rest of the version, and the hash covers it, so an edit to it after the release fails as any change to a released version does. Every command that copies, moves or releases a version whole carries it (DEC-086 point 5).
 - **The release it needs.** A version of the project's own brand released with one names the capability's release that reads it, as every release of the project's own library names its own ([`library.yaml`](#libraryyaml)), so an older install refuses that version by its name.
 - **Read by nothing that draws or checks.** A brand draws as it would without one, and no review reads or cites it, since how a brand feels is the person's to judge (DEC-086 point 4). The commands read it only to hold it to its schema, and the check names a fault in it as [What the check reports](checks.md#a-brands-brief) says.

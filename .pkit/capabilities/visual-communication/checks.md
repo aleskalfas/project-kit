@@ -470,7 +470,7 @@ A piece's brief names pages of the piece and parts of its content ([the brief](f
 
 ### A brand's brief
 
-A brand's brief, `brand-brief.yaml` in a brand's version folder, holds the person's words for the brand ([A brand's brief](files.md#a-brands-brief)). The check holds it to its binding, and the release to its schema, and nothing judges its words (DEC-086 points 4 and 5). Each finding names the file, and lies in the brand's version, so its level is where the project can correct it ([Severities](#severities)): it fails in a version of the project's own not yet released; inside a released version it asks the brand's owner for attention, and inside a copy of a brand the capability ships, released or not, whoever maintains the capability, and fails nothing.
+A brand's brief, `brand-brief.yaml` in a brand's version folder, holds the person's words for the brand ([A brand's brief](files.md#a-brands-brief)). The check holds it to its binding, and the release to its schema, and nothing judges its words (DEC-086 points 4 and 5). Each finding names the file, and lies in the brand's version, so its level is where the project can correct it ([Severities](#severities)). It fails in a version of the project's own not yet released. It fails too in a released version whose folder no longer matches its release, `library-changed` among them, whatever the brand's source. Otherwise it fails nothing: inside a released version that still matches its release it asks the brand's releaser for attention, and inside a copy of a brand the capability ships, released or not, whoever maintains the capability.
 
 | Label | What it means | What to do |
 |---|---|---|
