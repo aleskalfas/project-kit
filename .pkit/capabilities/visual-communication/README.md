@@ -433,9 +433,10 @@ Marks a piece final, and names the version handed out, whatever changed since ([
 - **Says what no longer holds of the lock,** and goes on.
 - **Moves every file of the version** from the clone's local folder into `handed-out/`, in the piece's folder. Commit them with the piece.
 - **Names the version** in `exports.yaml` ([The record of exports](outputs.md#the-record-of-exports)).
+- **Pins the piece's position** in its series, where it lies in one: it writes the position the version's files carry into the series as the piece's pin, such as `{piece: capabilities, pin: 2}`, and names the file. Commit it with the piece. The other pieces' positions go around the pin, so the files handed out keep their number ([A series](files.md#a-series)).
 - **Says so** where the version named did not write the piece's [current copy](outputs.md#the-current-copy), which stays.
-- **Refuses** a version with a file missing or changed, naming each, one with a fingerprint it cannot read, and a second version on a piece that has one handed out.
-- **Exits** 0 when it marked the piece, whatever it said; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)); 2 on a usage error.
+- **Refuses** a version with a file missing or changed, naming each, one with a fingerprint it cannot read, and a second version on a piece that has one handed out. It refuses a version made under another series or position than the piece takes today, made in a series while the piece lies in none, or in none while it lies in one, and names the export that makes it anew. Positions compare as numbers, so a version made as `05` is pinned at 5 after the series has widened past 99. It refuses while a series that lists the piece fails the check, and names the finding.
+- **Exits** 0 when it marked the piece, whatever it said; 1 when it refused, with nothing written, or a write failed, leaving neither the mark nor the pin ([Commands](#commands)); 2 on a usage error.
 
 ### `pkit visual take-up <piece> <name>`
 
@@ -445,7 +446,7 @@ Takes a final piece up again, as a new piece copied from it: a draft with its lo
 - **Copies** the piece's folder whole into `pieces/<name>/`, but for what only its past holds: `exports.yaml`, `findings.yaml`, `handed-out/` and `current-copy/`.
 - **Writes the new `piece.yaml`** as the final piece's, with `state: draft`, `pinned: true` and the lock of the version handed out, and without `copy-place`. Every other byte stays.
 - **Prints** the lock it pinned, and each input that changed since that version, which the copy holds as it stands. Then it names the new piece: commit its folder.
-- **Leaves** the final piece as it was.
+- **Leaves** the final piece as it was, and every series: the copy joins none until you add it with [`pkit visual series add`](#pkit-visual-series-command).
 - **Refuses** a piece with no version handed out, as a piece set final by hand is, and a name taken or not a piece's name. It refuses a version whose lock it cannot read, and a file it copies or writes that is reached through a link.
 - **Exits** 0 when it copied the piece; 1 when it refused, with nothing written, or a write failed, leaving no part of it ([Commands](#commands)); 2 on a usage error.
 
@@ -459,7 +460,7 @@ Orders pieces into a series, so you never write a number: each piece's position 
 - **`take-out <series> <piece>`** takes a piece out, one the location holds or one you removed.
 - **`rename <old> <new>`** follows a piece's rename in each series that lists it, once you renamed its folder. A pinned entry keeps its pin.
 - **Prints** the file it wrote and what it did, then the series' pieces in reading order, each with its position. Commit the file.
-- **Writes** the series' `pieces` alone, every other byte of the file kept, its comments among them. A comment inside the list is not kept. No command here writes a pin: marking a piece final will, once built (DEC-085 point 4).
+- **Writes** the series' `pieces` alone, every other byte of the file kept, its comments among them. A comment inside the list is not kept. No command here writes a pin: [`pkit visual mark-final`](#pkit-visual-mark-final-piece-version) does (DEC-085 point 4).
 - **Refuses** a name that breaks a piece's name's shape; a piece the location lacks; a piece a series lists already, naming the command that takes it out of the other series, or moves it within this one; a final piece put into a series, since its files went out with no position to pin, naming [`take-up`](#pkit-visual-take-up-piece-name), whose copy may join; a final or pinned piece moved or taken out, since its number never moves; a series made under the name of a piece outside it; and the piece that shares a series' name taken out while the location holds it. Either of the last two names the way out: another name for the piece, or for the series. It refuses an order that leaves a piece no free number before a later pin, or pins out of order, and names a place that leaves neither, such as after the later pin. A series that leaves pieces no free number already takes an order that leaves fewer of them short, so the moves `pkit visual check` names for it go through one at a time, and refuses one that leaves as many or more.
 - **`rename` refuses** a new name that is the old one; an old name the location still holds, or a new one it lacks, since you rename the folder first; a new name a series lists already, naming the command that takes it out there; and an old name no series lists.
 - **Exits** 0 when it wrote; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)); 2 on a usage error.

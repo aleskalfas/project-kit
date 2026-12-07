@@ -270,10 +270,9 @@ def test_a_series_that_only_asks_for_attention_refuses_nothing(tmp_path: Path) -
     ("made_in", "marked_in", "folder", "prefix"),
     [
         (("intro", PIECE), ("intro", PIECE), STORY, "02-"),
-        (("intro", PIECE), ("intro",), STORY, "02-"),
-        (("intro",), ("intro", PIECE), OWN, ""),
+        (("intro",), ("intro",), OWN, ""),
     ],
-    ids=["in-the-series", "after-leaving-it", "after-joining-it"],
+    ids=["in-the-series", "in-no-series"],
 )
 def test_a_version_is_marked_final_from_the_folder_its_export_wrote(
     tmp_path: Path,

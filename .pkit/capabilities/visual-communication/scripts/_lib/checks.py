@@ -19,7 +19,11 @@ point 5).
   that the location lacks, named twice, or named by two, an order that leaves a piece no
   free number before a later pin, a series file whose name breaks a piece name's shape, and
   a series whose name a piece outside it takes each fail; a series with no piece asks for
-  attention (`series.findings`, DEC-085 point 5);
+  attention (`series.findings`, DEC-085 point 5); and the pins, held to the final pieces'
+  records of exports: a pin other than the position its piece's version handed out carries,
+  a final piece whose version carries a position with no pin, or one whose version carries
+  none in a series, two pins at one number and pins out of order each fail, and two pins at
+  one number that files went out under ask for attention (`series_pins.findings`);
 - without a piece named, the designer's grant, read from the agents overlay as the deploy
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
@@ -205,6 +209,7 @@ from _lib import (
     places,
     records,
     series,
+    series_pins,
     signs,
     text_size,
     tokens,
@@ -670,6 +675,7 @@ class _Run:
         if only is None:
             self.found.extend(_code_findings(self.root, self.location))
             self.found.extend(series.findings(self.root, self.location, self.pieces))
+            self.found.extend(series_pins.findings(self.root, self.location, self.pieces))
 
     def _unexpected(self, name: str, error: Exception) -> Finding:
         """The finding of a piece whose check stopped on an error it does not expect, such as

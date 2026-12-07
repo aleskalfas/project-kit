@@ -1,0 +1,23 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit visual mark-final` pins a piece's position in its series (DEC-085
+  point 4, #3861): it writes the position the version handed out carries into
+  the series as the piece's pin, in the same change as the mark, so a failed
+  write leaves neither, and the files handed out keep their number. It refuses
+  a version made under another series or position than the piece takes today,
+  in a series while the piece lies in none, or in none while it lies in one,
+  naming the export that makes it anew; positions compare as numbers, so a
+  version made as `05` passes after the series widened past 99. `pkit visual
+  check` holds each pin to the final pieces' records of exports: a pin other
+  than its piece's handed-out position (`series-pin-differs`), a final piece
+  whose version carries a position listed with no pin or by no series
+  (`series-final-unpinned`), a final piece whose version carries none in a
+  series (`series-final-no-position`), two pins at one number
+  (`series-pin-shared`) and pins out of order (`series-pins-out-of-order`)
+  each fail, and two pins at one number that files went out under ask for
+  attention (`series-pin-shared-handed-out`). An export of a piece, and a
+  mark, refuse while a pin of its series fails. A series that pins a piece
+  that is not final now fails the check.
