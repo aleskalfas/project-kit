@@ -1,0 +1,26 @@
+component: claude-code
+kind: patch
+custom:
+  category: Fixed
+requires_backbone: release
+body: >
+  A confined run reads its clone again on Claude Code 2.1.337, where the
+  harness's block on reads outside the working folder refused the run's
+  `Read` rule. The run's settings now lift the block for the clone alone for
+  the file tools, through `permissions.blockReadsExemptPaths`, and for the
+  clone, the run's `pkit`, the folders it reads the backbone's code from and
+  git's folders for the shell, through `sandbox.filesystem.allowRead`, each
+  folder as named and as its real path (ADR-118). The runner takes those
+  folders from the request, whose new `backbone_folders` key it requires, and
+  from where it found git, never from the run's rules. It refuses a run whose
+  rules let a file tool read past the clone, and one where a backbone or git
+  folder is the root of the file system, holds the person's home folder, or
+  holds, is or lies in the person's checkout, or git's lies in the home
+  folder. Its settings check admits each list only as those folders. Inside
+  them a deny binds the file tools and not the shell, which the README states
+  as open. The probe of a confined run has the backbone write the run's
+  `pkit`, tests the shell reading the clone, the run's `pkit` and git, and
+  each file the run must not read, refuses with `mkdir` rather than `uname`,
+  and reads the temp folder with `mktemp --tmpdir`. No confined run starts
+  on a released harness yet, since the runner's tested range stays empty
+  until the probe passes.
