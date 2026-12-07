@@ -8,6 +8,8 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [ADR-102](ADR-102-reviews-in-own-clone.md).** In a seat's clone, each reviewer works in a clone of its own, which the backbone's run command makes from the code host at the default branch's head, and the runner holds that run to the snapshot that binds the seat's clone. Overturned, so far as they reach a review in a seat's clone: point 9's "That folder is the person's checkout for a review", point 10's "**The review command's runs** work in the person's checkout.", and point 11's "A reviewer runs in the person's checkout, and may write there." Refined in place: points 1, 2, 9, 10 and 11. The rest stands.
 
+> **Partially superseded by [ADR-105](ADR-105-credential-scrub-where-confirmed.md).** The runner sets the harness's credential scrub for a confined run only on a release where the probe confirms that it changes nothing else the run rests on, and the probe confirms, with the sign-in variables set, that the credential variables do not reach the run's shell. Overturned: point 4's "The harness's own scrub keeps credential variables from every process it starts." Refined in place: the Context's sentence on what the confined form needs, and points 11 and 12. The rest stands.
+
 ## Summary
 
 **In plain terms:** some commands start an agent that nobody can answer during its run. The review command starts reviewers, and the drift command starts fixers ([project-management:DEC-056-drift-fixers]). The review command calls the `claude` command line itself, and no record says how it should.
@@ -65,7 +67,7 @@ The design was worked out in the retired note `2026-10-18-drift-starts-fixer`, a
   - `autoAllowBashIfSandboxed` is on by default, and approves every sandboxed command with no rule.
   - An excluded command runs outside the sandbox with full access. The documentation warns that an exclusion covering a script the agent can change lets the agent run that script outside.
 
-**What the probe found** on Claude Code 2.1.310 (#2225). With its scrub of credential variables on, the harness forced a confined run out of `dontAsk`. It also loaded three built-in plugins that the run's settings did not name. The confined form needs both the scrub, which keeps credentials from the run's shell (point 4), and `dontAsk`, which refuses what no rule allows.
+**What the probe found** on Claude Code 2.1.310 (#2225). With its scrub of credential variables on, the harness forced a confined run out of `dontAsk`. It also loaded three built-in plugins that the run's settings did not name. The confined form needs both credentials kept from the run's shell (point 4), whatever keeps them out, and `dontAsk`, which refuses what no rule allows (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 
 ## Decision
 
@@ -280,6 +282,7 @@ Each item says what holds the intent and what is left (COR-028 point 3).
   - An excluded command has the person's full network access.
   - The harness's own connection to its model carries what the run reads. So what the run may read, it may send.
   - A person closes this outside the harness, by running their session, and so each run, in a container or a virtual machine.
+- **A sign-in variable.** Where the runner leaves the harness's credential scrub off and the harness signs in through a variable, that variable would reach every command a run starts. So on a release where nothing else keeps that variable out, the probe's fact that the credential variables do not reach the run's shell fails, and no confined run starts there (points 2 and 12, ADR-105 point 4). What holds and what is left is ADR-105 point 2's (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - **Commands that start `uv`.** On macOS they run outside the sandbox, held by the run's rules alone (point 6). What is left:
   - They read their code and configuration from the clone, with their root pinned (point 6). But a steered agent chooses their arguments.
   - Their writes outside the clone, and their network access, go unseen.
@@ -325,6 +328,8 @@ A probe of the harness confirms the facts below on a release, before a confined 
 - A run started from inside a sandboxed session starts its own sandbox and reaches its model.
 - An unconfined run started from inside a sandboxed agent session, as the switch's runs from the project manager's session are, reaches its model. On Linux the nested harness may not reach it.
 - The marker reaches the run's shell, and the credential variables do not.
+- The probe confirms the fact above with each sign-in variable the runner passes set in the environment it starts the run from: the one the harness signs in through, where it signs in through a variable, with its real value, and each other with a stand-in value. It leaves unset a variable that would switch how the harness signs in, such as `CLAUDE_CODE_USE_BEDROCK`, so the harness signs in as it would without the probe (ADR-105 point 4). The fact covers the sign-in variables, and not a proxy's password, which ADR-105 point 2 states as open (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
+- Before the adapter declares a release on which the runner sets the harness's credential scrub: whether the scrub, set, changes anything else the run rests on there: the mode, the sandbox's rules and which commands it runs, the process namespace of the run's commands, the run's clone, and the variables its commands need. The runner sets it only on a release where it changes none (ADR-105 point 1) (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - An agent passed with `--agents` runs with the model and the effort the runner gives it.
 - On each platform, whether the sandbox ends a process that left the harness's tree when the run ends.
 - In an unconfined run, the hook judges a subject the probe names.

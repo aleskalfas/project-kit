@@ -88,7 +88,7 @@ Neither fits a build. The unconfined form runs where the builder reads the seat'
 | ADR-066 | In a working run |
 |---|---|
 | point 3, no settings file, a checked definition, no memory | kept, the definition and the rules read from the default branch (point 2) |
-| point 4, no bypass: the closed set of flags, the environment, the tools | kept. The closed set gains the resume of a session (point 7). The tools are the builder's definition's, which point 3's check holds to the methodology's shape |
+| point 4, no bypass: the closed set of flags, the environment, the tools | kept. The closed set gains the resume of a session (point 7). The tools are the builder's definition's, which point 3's check holds to the methodology's shape. The environment sets the credential scrub only where ADR-105 point 1 lets it (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)) |
 | point 5, the run's rules are denies in the model | kept, for the build's denies. The allows are the project's, not a closed list |
 | point 6, the workspace is the only folder the shell writes | replaced: the clone is the folder the run writes, and the network is open to the project's list (point 3) |
 | point 7, the clone and the check after the run | kept, and the clone is kept for the caller (point 1) |
@@ -174,6 +174,7 @@ Neither fits a build. The unconfined form runs where the builder reads the seat'
 
 Each item says what holds the intent and what is left ([COR-028](../../../.pkit/decisions/core/COR-028-permission-model-realization.md) point 3).
 - **Network egress, and a listed host's credentials.** The sandbox checks the host a client names, so it is no control on data leaving (ADR-004). What the run reads, it can send to a host on the list. Where the platform gives every process its credentials for a listed host, a program the builder runs acts there as the account the clones share. The list refuses the remote's and the tracker's hosts (point 3), and the project chooses the rest.
+- **A sign-in variable.** Where the runner leaves the harness's credential scrub off and the harness signs in through a variable, a program the builder runs can read it and send it to a listed host. It can also publish it before a person reads it, in a commit that comes back as the Task's branch, which the seat pushes, or in the question or the ending the build command posts on the Task. What holds and what is left is ADR-105 point 2's (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - **Reads.** The sandbox denies the caller's clone and the signing key, and leaves the rest of the machine readable: the person's other files, and other seats' clones on the same machine.
 - **The project's instructions** are read from the clone, earlier builds' changes among them. They shape the work, and grant nothing: the rules come from the default branch.
 - **The person's own instructions, and an organisation's managed settings,** reach the run, as they reach every run (ADR-066 point 11).
@@ -190,6 +191,7 @@ Before the working form is built, a probe of the harness confirms, on the adapte
 - No signing agent's socket is reachable from the run, at its default path or one an environment names, and a program the builder runs cannot sign.
 - A host in the set the adapter declares (point 3) is unreachable from the run, wildcards on either side included. A project whose remote the adapter declares no set for, with a list that is not empty, is refused.
 - The harness's memory is off, and the run reads none of the person's earlier sessions' notes.
+- Before the adapter declares a release on which the runner sets the harness's credential scrub: whether the scrub, set, changes anything else the run rests on there: the mode, the sandbox's rules and which commands it runs, the process namespace of the run's commands, the run's clone, and the variables its commands need. The runner sets it only on a release where it changes none (ADR-105 point 1) (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - The stream of events gives the time of each event, and the idle limit ends a run that sends none.
 - A detached run outlives the shell call that started it, and the limits still end it.
 - The runner ends every process of a run's sandbox and of a check's, and can confirm none is left, on each platform, before a `--hand-back`'s check too, and a `--hand-back` checks the clone again, as the first hand-back does.

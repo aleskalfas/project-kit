@@ -1,7 +1,7 @@
 ---
 id: ADR-105
 title: The runner sets the harness's credential scrub only where the probe confirms it changes nothing else, and no working run builds a Task until the sign-in is kept from its commands
-status: proposed
+status: accepted
 date: 2026-11-27
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
