@@ -69,6 +69,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/fingerprint.py
         - .pkit/capabilities/visual-communication/scripts/_lib/code.py
         - .pkit/capabilities/visual-communication/scripts/_lib/series.py
+        - .pkit/capabilities/visual-communication/scripts/series.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_writing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/briefs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drafts.py
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
@@ -348,7 +350,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `pieces/<piece>/current-copy/<file>` | none: a copy of a file an export made | `pkit visual export`, of a published piece; `pkit visual upgrade` |
 | `pieces/<piece>/handed-out/<file>` | none: a file an export made | `pkit visual mark-final`, which moves it there from the clone's local folder |
 | `pieces/<piece>/`, a new piece's folder | each file's own | `pkit visual new`, which stamps its first files; `pkit visual take-up`, which copies it from a final piece, but for that piece's past, and writes its `piece.yaml` |
-| `series/<name>.yaml` | `series` | a person, today; once built, the commands that make and change a series, and `pkit visual mark-final`, which writes a final piece's pin ([A series](#a-series)) |
+| `series/<name>.yaml` | `series` | a person; `pkit visual series` makes it, and puts a piece into it, moves one within it, takes one out and follows a piece's rename, rewriting `pieces` alone; once built, `pkit visual mark-final`, which writes a final piece's pin ([A series](#a-series)) |
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
 
@@ -738,7 +740,7 @@ pieces:
 - **A position** is where a piece stands in the list, counted from 1. The capability derives it, and nobody writes it, so adding, moving or taking out a piece changes the positions after it (DEC-085 point 2). Here `pkit` stands at 1 and `capabilities` at 2. A piece in no series has no position.
 - **A pin.** A final piece's entry is a mapping of its name and its `pin`, the position its version handed out carries, such as `{piece: history, pin: 3}`. The other pieces' positions go around it: each takes the next number after the one before it that no pin holds, so a pin may leave a gap. In the list `pkit`, `{piece: history, pin: 3}`, `capabilities`, the positions are 1, 3 and 4, and 2 stays free. Where a person removes a final piece's folder, its entry stays, its pin a number reserved, which no other piece takes (DEC-085 point 4).
 - **The position's text** is zero-padded to two digits, `01`, `02`, …, `10`, or to as many as the series' last position needs, so `001` to `100` in a series of a hundred.
-- **Who writes it.** A person, today. Commands that make a series, add a piece at a position, move a piece within it, take one out, follow a piece's rename and write the pins back from the records of exports write it once they are built, and so does marking a piece final, which writes its pin (DEC-085 points 1 and 4; [project-kit#3857](https://github.com/aleskalfas/project-kit/issues/3857), [project-kit#3861](https://github.com/aleskalfas/project-kit/issues/3861)). No render, export or release rewrites it, and it is no content file: its own folder tells it apart (DEC-002 point 5).
+- **Who writes it.** A person, by hand, and `pkit visual series`, which makes a series, puts a piece into it at a place, moves a piece within it, takes one out and follows a piece's rename, so you order pieces without writing a number ([`pkit visual series`](README.md#pkit-visual-series-command)). It rewrites `pieces` alone, every other byte of the file kept, and reads a file written by hand as it reads its own. It writes no pin. Marking a piece final, which writes its pin, and writing the pins back from the records of exports write it once they are built (DEC-085 points 1 and 4; [project-kit#3861](https://github.com/aleskalfas/project-kit/issues/3861)). No render, export or release rewrites it, and it is no content file: its own folder tells it apart (DEC-002 point 5).
 
 What the check finds about a series is in *What the check reports*.
 
