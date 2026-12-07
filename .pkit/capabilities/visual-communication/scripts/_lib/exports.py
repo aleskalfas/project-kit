@@ -23,13 +23,21 @@ DEC-018 points 1 to 4).
   naming the element, unless the person names that element to let it through; the record
   keeps each element let through. An element named that differs nowhere is said.
 - **A number for each run.** Version `N` is one more than the highest the piece's
-  `exports.yaml` records or a file in the piece's exports folder carries, shared by every
-  file the run makes; each file is named `<piece>.v<N>.<language>.<key>.<format>`, and a
-  file of one page of a piece of more than one page adds the page's number, from 1:
+  `exports.yaml` records or a file of the piece carries in any folder of the clone's local
+  exports folder, whatever position it carries (`next_number`), shared by every file the
+  run makes; each file is named `<piece>.v<N>.<language>.<key>.<format>`, and a file of one
+  page of a piece of more than one page adds the page's number, from 1:
   `<piece>.v<N>.<language>.<key>.<n>.<format>`. A file that holds several combinations
   takes the first key it serves, in key order (DEC-004 point 3). The files lie in the
   clone's local exports folder, never committed; no export overwrites another, and a file
   a failed run left there refuses no later run.
+- **A piece in a series** (DEC-085 point 3). Each file's name carries the piece's position
+  before it, `<position>-<piece>.v<N>.…`, and the version's files lie in the folder named
+  by the series, which its pieces share; a piece in no series keeps a folder of its own and
+  its names. The position is the series' when the run plans, and the record keeps the
+  series and the position as a number. A run refuses while a series that lists the piece
+  fails the check, naming each finding (`series_standing`). The series file is no input of
+  the fingerprint, so a change of order makes nothing stale.
 - **What a preview fills** (`preview_filling`). The facts of the next export on this clone:
   its next number and the date of the run. A final piece, which takes no export, and a
   record of exports that cannot be read give none, so those take the stand-ins and say why
@@ -85,7 +93,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from _lib import current_copy, fingerprint, framing, layout, records, switching
+from _lib import (
+    current_copy,
+    fingerprint,
+    framing,
+    layout,
+    records,
+    series,
+    series_standing,
+    switching,
+)
 from _lib import pipeline as pl
 from _lib.env import MissingFont
 from _lib.files import Change
@@ -109,7 +126,8 @@ SWITCHING = {"svg-modes": "svg"}
 #: where it holds no modes. Every other format makes one file for each page.
 DOCUMENTS = frozenset({"pdf", "html"})
 
-#: Where each piece's exports lie, relative to the project root.
+#: Where each piece's exports lie, relative to the project root: a folder of each piece's
+#: own, or of each series, which its pieces share (DEC-085 point 3).
 FOLDER = f"{LOCAL}/exports"
 
 #: The facts an export fills that no file holds, so it measures their text where it fills
@@ -202,8 +220,9 @@ class Planned:
     and the scenes with the stand-ins, which the findings rest on (DEC-016 point 5). Then
     what it filled its facts with, each text it let through, each overflow measured
     otherwise than from a font file, and each fact named to be let through that did not
-    overflow. Last, each element of a switching file it let through, and each element named
-    to be let through that differs nowhere (DEC-018 point 1)."""
+    overflow. Then each element of a switching file it let through, and each element named
+    to be let through that differs nowhere (DEC-018 point 1). Last, the position the piece
+    takes in its series, None for a piece in no series (DEC-085 point 3)."""
 
     piece: pl.Piece
     number: int
@@ -221,10 +240,17 @@ class Planned:
     not_overflowing: tuple[str, ...]
     differing: tuple[Differing, ...] = ()
     not_differing: tuple[str, ...] = ()
+    position: series.Position | None = None
 
     @property
     def folder(self) -> Path:
-        return self.piece.root / FOLDER / self.piece.name
+        """The folder the version's files lie in."""
+        return self.piece.root / FOLDER / self.folder_name
+
+    @property
+    def folder_name(self) -> str:
+        """The name of that folder within the exports folder (`folder_of`)."""
+        return folder_of(self.piece.name, None if self.position is None else self.position.series)
 
     @property
     def named_copy(self) -> Mapping[str, Any] | None:
@@ -237,16 +263,32 @@ class Planned:
         return current_copy.left_behind(self.piece, self.own_copy, self.copy)
 
 
+def folder_of(piece: str, series_name: str | None) -> str:
+    """The name of the folder within the exports folder that a version of `piece` lies in:
+    the series' where the version was made in the series `series_name`, else the piece's own.
+    A version's files stay where its run wrote them, so a command that reads them later names
+    the series its record keeps, never the piece's series now (DEC-085 point 3)."""
+    return piece if series_name is None else series_name
+
+
 def file_name(
-    piece: str, number: int, language: str, key: str, form: str, page: int | None = None
+    piece: str,
+    number: int,
+    language: str,
+    key: str,
+    form: str,
+    page: int | None = None,
+    position: series.Position | None = None,
 ) -> str:
     """An exported file's name: the piece, the version, the language, the combination's
     key and the format's `extension`, with the page's number before it where `page` names
     one, as for the file of each page of a piece of more than one page. A file that holds
     every page, as a PDF or a page file does, names none. A file that holds several
-    combinations names the first it serves."""
+    combinations names the first it serves. A piece in a series puts the text of its
+    `position` before its name, such as `01-` (DEC-085 point 3)."""
     numbered = "" if page is None else f".{page}"
-    return f"{piece}.{version_text(number)}.{language}.{key}{numbered}.{extension(form)}"
+    placed = "" if position is None else f"{position.text}-"
+    return f"{placed}{piece}.{version_text(number)}.{language}.{key}{numbered}.{extension(form)}"
 
 
 def extension(form: str) -> str:
@@ -359,6 +401,7 @@ def plan(
     parting = unpaired(project)
     if parting:
         raise pl.Refused(f"{piece.file(pl.PIECE_FILE)}: {unpaired_said(parting)}")
+    position = series_standing.position(piece)
     undeclared = sorted(set(use_stale) - set(piece.produced))
     if undeclared:
         named = ", ".join(f"`--use-stale {output}`" for output in undeclared)
@@ -423,7 +466,7 @@ def plan(
         )
         said = "; ".join(overflow.said for overflow in stopping)
         raise pl.Refused(f"a number or a date the export fills does not fit: {said}. {way}")
-    files, differing = _drawn(project, drawn, number)
+    files, differing = _drawn(project, drawn, number, position)
     stopping_differing = [each for each in differing if each.element not in use_differing]
     if stopping_differing:
         way = (
@@ -461,6 +504,9 @@ def plan(
             "used-stale": used_stale,
         },
     }
+    if position is not None:
+        entry["recorded"]["series"] = position.series
+        entry["recorded"]["position"] = position.number
     if measured:
         entry["recorded"]["let-through"] = [overflow.entry for overflow in measured]
     if differing:
@@ -484,6 +530,7 @@ def plan(
         tuple(sorted(set(use_overflowing) - {overflow.fact for overflow in found})),
         tuple(differing),
         tuple(sorted(set(use_differing) - {each.element for each in differing})),
+        position,
     )
     writable(planned)
     return planned
@@ -638,12 +685,16 @@ def date_text(when: datetime) -> str:
 
 def next_number(piece: pl.Piece, versions: Sequence[Mapping[str, Any]]) -> int:
     """The number of the piece's next export: one more than the highest that the record's
-    `versions` name or a file of the piece's exports folder carries, so no export
-    overwrites another, and a file a failed run could not remove refuses no later run."""
-    numbered = re.compile(rf"^{re.escape(piece.name)}\.v([0-9]+)\.")
+    `versions` name or a file of the piece carries in any folder of the exports folder, its
+    own and each series' (DEC-085 point 3), so no export overwrites another, and a file a
+    failed run could not remove refuses no later run. A file is the piece's under any
+    position, of any width, or none, and never another piece's: a piece's name begins with
+    a letter and holds no `.`, so `01-pkit.v2.…` is `pkit`'s and `pkit-intro.v1.…` is not."""
+    numbered = re.compile(rf"^(?:[0-9]+-)?{re.escape(piece.name)}\.v([0-9]+)\.")
     taken = [int(entry["version"]) for entry in versions]
-    folder = piece.root / FOLDER / piece.name
-    if folder.is_dir():
+    exported = piece.root / FOLDER
+    folders = [each for each in exported.iterdir() if each.is_dir()] if exported.is_dir() else []
+    for folder in folders:
         names = (numbered.match(path.name) for path in folder.iterdir())
         taken += [int(found.group(1)) for found in names if found is not None]
     return max(taken, default=0) + 1
@@ -664,16 +715,20 @@ def used_versions(project: pl.Project) -> dict[str, str]:
 
 
 def _drawn(
-    project: pl.Project, results: Sequence[tuple[str, SceneResult]], number: int
+    project: pl.Project,
+    results: Sequence[tuple[str, SceneResult]],
+    number: int,
+    position: series.Position | None,
 ) -> tuple[dict[str, bytes], list[Differing]]:
     """Each file of the export and its bytes, by its name, format by format as the piece
     declares them: for a format of `DOCUMENTS`, one for each language and each set of
     combinations its renderer holds in one file, which holds every page in order, named by
     the first key it serves (`pipeline.drawn`); for another, one for each page, language and
     combination, or set of combinations a switching file holds, the pages of each in order.
-    Then each element of a switching file that paints a combination it holds otherwise than
-    the one-key file of that combination (`held_to`). Raises Refused where a language has no
-    page, since the version would hold no file in it."""
+    Each name carries the piece's `position` where it lies in a series. Then each element of
+    a switching file that paints a combination it holds otherwise than the one-key file of
+    that combination (`held_to`). Raises Refused where a language has no page, since the
+    version would hold no file in it."""
     piece = project.piece
     files: dict[str, bytes] = {}
     differing: list[Differing] = []
@@ -686,11 +741,14 @@ def _drawn(
                     f"file in that language"
                 )
             if form in DOCUMENTS:
-                files[file_name(piece.name, number, language, key, form)] = drawn.document
+                name = file_name(piece.name, number, language, key, form, position=position)
+                files[name] = drawn.document
                 continue
             several = len(drawn.pages) > 1
             names = [
-                file_name(piece.name, number, language, key, form, index if several else None)
+                file_name(
+                    piece.name, number, language, key, form, index if several else None, position
+                )
                 for index in range(1, len(drawn.pages) + 1)
             ]
             for name, page in zip(names, drawn.pages, strict=True):
@@ -830,7 +888,7 @@ def report(planned: Planned) -> Iterator[str]:
     differing, and the version recorded."""
     piece = planned.piece
     for file in planned.files:
-        yield f"export: {FOLDER}/{piece.name}/{file}"
+        yield f"export: {FOLDER}/{planned.folder_name}/{file}"
     if planned.copy is not None:
         for path in planned.copy.entry["files"]:
             yield f"current copy: {current_copy.rooted(piece, path)}"
