@@ -82,7 +82,11 @@ answers:
         - anchor:
             kind: record
             value: ADR-073
-          reason: ADR-105 adds a sign-in variable to what a working run leaves open and a scrub check to its probe, which this README's working-run probe section does not yet state; the adapter change ADR-105's Implications name, built on this same Task (project-kit#2311, open), states them.
+          reason: ADR-105 adds a sign-in variable to what a working run leaves open and a scrub check to its probe, and ADR-107 adds the build command's refusal on the agent's call and narrows the detached-run fact to a shell outside the sandbox; this README's working-run probe section states neither yet, and the adapter and README changes both records' Implications name, built on this same Task (project-kit#2311, open), state them.
+        - anchor:
+            kind: record
+            value: ADR-103
+          reason: ADR-107 records in ADR-103 that the working-run probe found each sandboxed command in a process space of its own on Linux, which this README's working-run probe section states without pointing to the refusal ADR-107 adds; the README change ADR-107's Implications name, built on this same Task (project-kit#2311, open), adds it.
   - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md
     read:
       - 20261026T152835Z-e6e43fac.yaml

@@ -1,7 +1,7 @@
 ---
 id: ADR-107
 title: The build command refuses a build on the agent's call until one is shown to outlive the shell call
-status: proposed
+status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
