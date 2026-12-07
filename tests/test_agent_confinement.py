@@ -44,7 +44,7 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from project_kit import agent_confinement, agent_runs, permissions, provisioning
+from project_kit import agent_confinement, agent_runs, backbone_folders, permissions, provisioning
 from project_kit import recorded_processes as rp
 from project_kit.agent_confinement import names_git
 from project_kit.agent_runs import Request, run_agent
@@ -1113,7 +1113,7 @@ def test_the_request_names_the_folders_the_runs_pkit_reads_the_backbone_from(
 ) -> None:
     run_agent(project.root, _confined(project))
     named = [Path(folder) for folder in project.seen()["request"]["confined"]["backbone_folders"]]
-    imported_from = Path(agent_confinement.__file__).resolve().parent.parent
+    imported_from = Path(backbone_folders.__file__).resolve().parent.parent
     interpreter = Path(sys.base_prefix).resolve()
     assert all(folder.is_absolute() and folder == folder.resolve() for folder in named)
     for needed in (imported_from, interpreter):
@@ -1121,7 +1121,7 @@ def test_the_request_names_the_folders_the_runs_pkit_reads_the_backbone_from(
 
 
 def _backbone_in_the_checkout(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(agent_confinement.sys, "prefix", str(project.root / ".venv"))
+    monkeypatch.setattr(backbone_folders.sys, "prefix", str(project.root / ".venv"))
 
 
 def _backbone_holding_the_home_folder(_project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1129,7 +1129,7 @@ def _backbone_holding_the_home_folder(_project: _Project, monkeypatch: pytest.Mo
 
 
 def _backbone_holding_the_checkout(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(agent_confinement.sys, "exec_prefix", str(project.root.parent))
+    monkeypatch.setattr(backbone_folders.sys, "exec_prefix", str(project.root.parent))
 
 
 @pytest.mark.parametrize(

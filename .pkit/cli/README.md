@@ -14,6 +14,7 @@ pkit:
         - src/project_kit/cli_render.py
         - src/project_kit/agent_runs.py
         - src/project_kit/agent_confinement.py
+        - src/project_kit/backbone_folders.py
         - src/project_kit/review_clones.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py

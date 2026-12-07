@@ -2020,9 +2020,9 @@ def test_the_probes_run_pkit_is_the_backbones(probe: ModuleType, tmp_path: Path)
     clone = tmp_path / "clone"
     (clone / ".git").mkdir(parents=True)
     pkit_folder, folders = probe.backbone_pkit(sys.executable, tmp_path, clone)
-    from project_kit import agent_confinement
+    from project_kit import backbone_folders
 
-    assert folders == [str(folder) for folder in agent_confinement.backbone_folders(clone)]
+    assert folders == [str(folder) for folder in backbone_folders.named()]
     assert (pkit_folder / "pkit").is_file()
     done = subprocess.run(
         [str(pkit_folder / "pkit"), "--version"], capture_output=True, text=True, check=True

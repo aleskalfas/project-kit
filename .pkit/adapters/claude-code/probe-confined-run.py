@@ -155,13 +155,13 @@ PKIT_VERSION = "pkit, version"
 BACKBONE_SNIPPET = """
 import json, sys
 from pathlib import Path
-from project_kit import agent_confinement as confinement
+from project_kit import agent_confinement, backbone_folders
 root, clone = Path(sys.argv[1]), Path(sys.argv[2])
-try:
-    folders = confinement.backbone_folders(clone)
-except confinement.Refused as refused:
-    sys.exit("refused: " + refused.reason)
-pkit_folder = confinement.write_pkit(root, clone)
+folders = backbone_folders.named()
+problem = backbone_folders.problem(folders, clone)
+if problem is not None:
+    sys.exit("refused: " + problem)
+pkit_folder = agent_confinement.write_pkit(root, clone)
 print(json.dumps({"pkit_folder": str(pkit_folder), "backbone_folders": [str(f) for f in folders]}))
 """
 
