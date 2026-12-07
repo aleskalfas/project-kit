@@ -51,6 +51,7 @@ KINDS = (
     "code",
     "review",
     "series",
+    "brand-brief",
 )
 
 SCHEMA_FIELD = "pkit_schema"
