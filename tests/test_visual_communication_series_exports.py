@@ -58,7 +58,11 @@ def declare(root: Path, name: str, *pieces: Any) -> None:
 
 def another(root: Path, name: str) -> None:
     """A second piece, `name`, a copy of the skeleton piece."""
-    shutil.copytree(root / PIECE_FOLDER, root / "visual" / "pieces" / name)
+    shutil.copytree(
+        root / PIECE_FOLDER,
+        root / "visual" / "pieces" / name,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
 
 
 def names(root: Path, folder: str) -> list[str]:
