@@ -276,8 +276,9 @@ answers:
       - 20261207T013305Z-b9cef56a.yaml
       - 20261207T015157Z-e7a463cf.yaml
       - 20261207T020529Z-e3348128.yaml
+      - 20261207T131819Z-43004836.yaml
     revalidated:
-      at: 2026-12-07T13:26:10Z
+      at: 2026-12-07T16:31:03Z
       outcome: updated
       deferred:
         - anchor:
@@ -578,8 +579,9 @@ answers:
       - 20261207T013255Z-1f8f706f.yaml
       - 20261207T015157Z-e7a463cf.yaml
       - 20261207T020529Z-e3348128.yaml
+      - 20261207T131819Z-43004836.yaml
     revalidated:
-      at: 2026-12-07T13:26:22Z
+      at: 2026-12-07T16:31:24Z
       outcome: updated
       deferred:
         - anchor:
@@ -886,10 +888,11 @@ answers:
       - 20261206T111901Z-d219fb03.yaml
       - 20261206T171805Z-39c3e729.yaml
       - 20261207T013255Z-1f8f706f.yaml
+      - 20261207T131819Z-43004836.yaml
     revalidated:
-      at: 2026-12-07T13:26:33Z
+      at: 2026-12-07T16:31:46Z
       outcome: unchanged
-      unchanged-because: This change refuses written code whose out lies in a location's series folder, and only adds that folder to where out may not lie; the page's code-out finding already says out names no file the code may go to, its series findings judge only what a series file lists, and neither names the folders, so every statement here still holds.
+      unchanged-because: Judged with the series commands now merged, which updated the page so each series finding's fix names the command of pkit visual series that mends it, and its series section links that command's section in the README. This change only adds the location's series folder to where a declaration's out may not lie; the page's code-out finding says out names no file the code may go to and names no folder, and its series findings judge only what a series file lists, which a person and those commands write and written code never does, so every statement here still holds.
       deferred:
         - anchor:
             kind: record
@@ -1097,10 +1100,11 @@ answers:
       - 20261206T111901Z-d219fb03.yaml
       - 20261206T171805Z-39c3e729.yaml
       - 20261207T013255Z-1f8f706f.yaml
+      - 20261207T131819Z-43004836.yaml
     revalidated:
-      at: 2026-12-07T13:26:40Z
+      at: 2026-12-07T16:31:53Z
       outcome: unchanged
-      unchanged-because: This change only adds to the files page's list of what the location holds that written code never lies in the library folder, pieces/, series/ or code/; this page points there for where a component's file lies, which the change leaves as it was, so the page still holds.
+      unchanged-because: Judged with the series commands now merged, which write only a series file's pieces and list pieces by series, and change no component, top or field the page describes. This change only adds to the files page's list of what the location holds that written code never lies in the library folder, pieces/, series/ or code/; the page points there for where a component's file lies, which neither change moves, so the page still holds.
       deferred:
         - anchor:
             kind: record
@@ -1439,7 +1443,8 @@ answers:
       - 20261207T013255Z-1f8f706f.yaml
       - 20261207T015157Z-e7a463cf.yaml
       - 20261207T020529Z-e3348128.yaml
+      - 20261207T131819Z-43004836.yaml
     revalidated:
-      at: 2026-12-07T13:32:40Z
+      at: 2026-12-07T16:32:01Z
       outcome: unchanged
-      unchanged-because: "Judged with the two changes the base merged apart: the series' exports, which the page's export and mark-final sections reach through the outputs page, and the reviewer's report on each page's focal point and path, which updated the page. This change only refuses written code whose out lies in the location's series folder; the page's write-code section says the command writes to the declaration's out, refuses with exit 1 and points to the declaration's section for where out may lie, naming no folder, and neither of the other changes touches that section, so every statement still holds."
+      unchanged-because: Judged with the series commands now merged, which updated the page with a section on pkit visual series, the status listing grouped by series and series among the commands that write in the location. This change only refuses written code whose out lies in the location's series folder; the page's write-code section says the command writes to the declaration's out, refuses with exit 1 and points to the declaration's section for where out may lie, naming no folder, and the series command's section says it writes the series file, which written code now never overwrites, so every statement still holds.
