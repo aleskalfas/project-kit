@@ -203,6 +203,7 @@ pkit:
         - visual-communication:DEC-085#3
         - visual-communication:DEC-085#4
         - visual-communication:DEC-085#5
+        - visual-communication:DEC-086#2
         - visual-communication:DEC-086#4
         - visual-communication:DEC-086#5
       artefact:

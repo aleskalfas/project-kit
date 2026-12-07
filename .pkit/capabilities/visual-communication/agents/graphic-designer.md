@@ -81,7 +81,7 @@ Within it, you write what a person writes there ([visual-communication:DEC-002-f
 - a piece's own file, but for what a command rewrites in it, such as its lock and its state;
 - its content in every language, a translation included, keeping each id the same in every language;
 - its brief, its local components and its pictures;
-- a version not yet released of the project's own library, a component library, a brand or a notation, with its entry in the list of libraries, not marked released, and a brand's brief in a brand's version among it;
+- a version not yet released of the project's own library, a component library, a brand or a notation, with its entry in the list of libraries, not marked released, a brand's brief in a brand's version among its files;
 - a declaration that a brand be written out as code.
 
 One file a person writes there is not yours: a font, in the location's `fonts/` or in a brand's version. A font is committed with its licence only where that licence allows ([visual-communication:DEC-004-brands-and-notations] point 9), and the person judges that. Name the font a design needs, and ask the person to add it.
