@@ -27,7 +27,9 @@ body: >
   where it cannot. It drops the limit on how many questions a Task may
   ask, and escalates a Task whose build ends unfinished or not borne out
   a second time in a row since the person last answered on it, or a
-  first time where no session may build it again. DEC-100 decides that label's name: `escalation` by
+  first time where the build command would refuse its next build. Every
+  record these records post on a Task goes through the audit-log
+  facility, which gives its form. DEC-100 decides that label's name: `escalation` by
   default, marked by bootstrap, and, where that name is taken, another
   the person confirms at bootstrap, recorded in the project's committed
   configuration once that change lands and never changed. Together they
