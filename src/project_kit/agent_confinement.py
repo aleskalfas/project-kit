@@ -35,6 +35,13 @@ checks it after the run, hands back the run's files and takes it all down.
   changes to the clone's root, points git at the clone's own git folder, starts `uv`
   with no configuration file, and runs this backbone's code under this interpreter, as
   the migration runner's `pkit` does (ADR-065 point 14).
+- **The backbone's folders.** The folders that `pkit` reads the backbone's code from,
+  resolved: this interpreter's prefixes and the folder the backbone is imported from.
+  The request names them, so the runner lets the run's shell read them through the
+  harness's read block (ADR-118 point 2). The run is refused, before anything is made,
+  where one is the root of the file system, holds the person's home folder, or holds,
+  is or lies in the person's checkout, as where the backbone runs from a checkout's own
+  source.
 - **The check.** Before the run, the clone's state is recorded by reading the file
   system, never git: each entry of the working tree outside `.git` and the workspace,
   ignored ones included, git's configuration, hooks and `info` folder, and the
@@ -227,6 +234,7 @@ class Confinement:
     workspace: Path
     temp: Path
     pkit_folder: Path
+    backbone_folders: tuple[Path, ...]
     warnings: tuple[str, ...] = ()
 
 
@@ -616,14 +624,64 @@ def write_pkit(folder: Path, clone: Path) -> Path:
     return bin_folder
 
 
+def backbone_folders(project_root: Path) -> tuple[Path, ...]:
+    """The folders the run's `pkit` reads the backbone's code from, resolved: those
+    this interpreter runs from, its prefixes, and the one it imports the backbone
+    from (ADR-118 point 2). A folder inside another of them is left out.
+
+    Raises `Refused` where one is the root of the file system, holds the person's
+    home folder, or holds, is or lies in the person's checkout at `project_root`: the
+    runner lets the run's shell read each of them, so none may open the person's
+    files."""
+    package_parent = Path(__file__).resolve().parent.parent
+    named = (sys.prefix, sys.exec_prefix, sys.base_prefix, sys.base_exec_prefix, package_parent)
+    resolved = list(dict.fromkeys(Path(folder).resolve() for folder in named))
+    folders = tuple(
+        folder
+        for folder in resolved
+        if not any(other != folder and folder.is_relative_to(other) for other in resolved)
+    )
+    try:
+        home = Path.home().resolve()
+    except RuntimeError as exc:  # no home folder can be found
+        raise Refused(f"the backbone's folders cannot be judged: {exc}") from exc
+    checkout = project_root.resolve()
+    for folder in folders:
+        problem = _opens_persons_files(folder, home, checkout)
+        if problem is not None:
+            raise Refused(
+                f"the backbone's code lies in {folder}, which {problem}, and a confined run's "
+                "shell reads the backbone's folders, so it could read the person's files "
+                "there (ADR-118 point 2). Run the backbone from an install outside the "
+                "checkout, such as the one `uv tool install` makes"
+            )
+    return folders
+
+
+def _opens_persons_files(folder: Path, home: Path, checkout: Path) -> str | None:
+    """What makes `folder`, resolved, one whose reading opens the person's files, or
+    None: it is the root of the file system, holds the person's home folder, or holds,
+    is or lies in the person's checkout."""
+    if folder == Path(folder.anchor):
+        return "is the root of the file system"
+    if home.is_relative_to(folder):
+        return f"holds the person's home folder {home}"
+    if checkout.is_relative_to(folder) or folder.is_relative_to(checkout):
+        return f"holds, is or lies in the person's checkout {checkout}"
+    return None
+
+
 @contextlib.contextmanager
 def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
     """The folders of one confined run at `commit`, for the length of the block.
 
-    Makes the run root and removes the folders of runs whose process the backbone
-    reads as ended, then makes the run's folder, the clone, its provisioning, its
-    workspace and the run's `pkit`. Raises `Refused` when any of these cannot be made.
-    The run's folder, the clone with it, is removed on every exit."""
+    Judges the backbone's folders first (`backbone_folders`), then makes the run root
+    and removes the folders of runs whose process the backbone reads as ended, then
+    makes the run's folder, the clone, its provisioning, its workspace and the run's
+    `pkit`. Raises `Refused` when the backbone's folders would open the person's files,
+    or when any of these cannot be made. The run's folder, the clone with it, is
+    removed on every exit."""
+    backbone = backbone_folders(project_root)
     root = run_root(project_root)
     system = rp.this_system()
     asking = reader(project_root, system)
@@ -643,6 +701,7 @@ def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
             workspace=workspace,
             temp=temp,
             pkit_folder=pkit_folder,
+            backbone_folders=backbone,
             warnings=warnings,
         )
     finally:
@@ -679,12 +738,14 @@ def request_block(
     made: Confinement, projection: Projection, excluded: Sequence[Sequence[str]]
 ) -> dict[str, Any]:
     """The request's `confined` block, as the runner reads it (ADR-066 point 2): the
-    run's folders, the person's checkout, the run's rules and its exclusions."""
+    run's folders, the folders its `pkit` reads the backbone's code from (ADR-118
+    point 2), the person's checkout, the run's rules and its exclusions."""
     return {
         "working_copy": str(made.clone),
         "workspace": str(made.workspace),
         "temp": str(made.temp),
         "pkit_folder": str(made.pkit_folder),
+        "backbone_folders": [str(folder) for folder in made.backbone_folders],
         "project_root": str(made.project_root),
         "rules": {
             "allow": [dict(rule) for rule in projection.allow],

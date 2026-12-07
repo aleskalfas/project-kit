@@ -1,0 +1,15 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit agents run` names, in a confined request, the folders the run's
+  `pkit` reads the backbone's code from, `backbone_folders`: its
+  interpreter's and the one it imports the backbone from, resolved, so the
+  adapter's runner can let the run's shell read them through the harness's
+  block on reads outside the working folder (ADR-118 point 2). It refuses a
+  confined run, before anything is made, where one of them is the root of the
+  file system, holds the person's home folder, or holds, is or lies in the
+  person's checkout. So a backbone run from a checkout's own source refuses
+  every confined run. A runner that does not know the key refuses the
+  request, as the adapters README has a runner refuse a key it does not run.
