@@ -1,0 +1,170 @@
+answers:
+  - artefact: .pkit/adapters/claude-code/README.md
+    read:
+      - 20261027T183906Z-1bc33a6b.yaml
+      - 20261027T192358Z-673a43ca.yaml
+      - 20261028T213538Z-054672e7.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261107T131741Z-60cab3fb.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T153702Z-907fa2fc.yaml
+      - 20261108T214544Z-1452f2b4.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T221648Z-ac7a1532.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261109T074250Z-22d93049.yaml
+      - 20261109T074625Z-5e6cbb22.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T095816Z-9e478090.yaml
+      - 20261109T102842Z-19c5fb4f.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T111933Z-cf8cf3aa.yaml
+      - 20261109T112020Z-9faec713.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T195651Z-606019d5.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T213215Z-323ee2bd.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T103254Z-8c80b62f.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T134741Z-2c56fd6c.yaml
+      - 20261112T142932Z-280780ce.yaml
+      - 20261112T153532Z-b0471fdf.yaml
+      - 20261112T160032Z-7fd436db.yaml
+      - 20261112T163245Z-ea50e1b3.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261112T171918Z-7f8cd174.yaml
+      - 20261113T165441Z-8c1e1c1b.yaml
+      - 20261113T221406Z-017933f3.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261116T033725Z-695e2785.yaml
+      - 20261117T193801Z-e9ff3e08.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T203936Z-9af83f52.yaml
+      - 20261118T215040Z-465f5246.yaml
+      - 20261118T222632Z-102f314e.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261123T005053Z-b5822da6.yaml
+      - 20261123T020719Z-d5ca0ab1.yaml
+      - 20261123T023919Z-16126b2f.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261124T012529Z-dee71133.yaml
+      - 20261124T024003Z-d84dbce3.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261127T101057Z-2773efc3.yaml
+      - 20261128T214701Z-5e86a634.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T155948Z-07148c20.yaml
+      - 20261205T135129Z-485548dd.yaml
+      - 20261205T232829Z-f8729e9d.yaml
+      - 20261206T025202Z-cdaf2117.yaml
+      - 20261207T123844Z-364e8f98.yaml
+    revalidated:
+      at: 2026-12-07T14:34:58Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-066
+          reason: ADR-105 has the runner leave the credential scrub off and the probe set every sign-in variable, while the runner and this README still set it; the adapter change ADR-105's Implications name, built on this same Task (project-kit#2311, open), rewrites the README's environment, probe and support sections.
+        - anchor:
+            kind: record
+            value: ADR-073
+          reason: ADR-105 adds a sign-in variable to what a working run leaves open and a scrub check to its probe, and ADR-107 adds the build command's refusal on the agent's call and narrows the detached-run fact to a shell outside the sandbox; this README's working-run probe section states neither yet, and the adapter and README changes both records' Implications name, built on this same Task (project-kit#2311, open), state them.
+        - anchor:
+            kind: record
+            value: ADR-103
+          reason: ADR-107 records in ADR-103 that the working-run probe found each sandboxed command in a process space of its own on Linux, which this README's working-run probe section states without pointing to the refusal ADR-107 adds; the README change ADR-107's Implications name, built on this same Task (project-kit#2311, open), adds it.
+  - artefact: docs/010-nobody-at-the-terminal.md
+    read:
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T181419Z-045fe687.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261113T221406Z-017933f3.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T072934Z-f7ff88d6.yaml
+      - 20261118T203936Z-9af83f52.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261124T114011Z-a4026d2a.yaml
+      - 20261126T224124Z-cabc2fe1.yaml
+      - 20261127T101057Z-2773efc3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261203T115619Z-c47fefd8.yaml
+      - 20261203T155948Z-07148c20.yaml
+      - 20261204T211049Z-6b0df881.yaml
+    revalidated:
+      at: 2026-12-07T14:35:11Z
+      outcome: unchanged
+      unchanged-because: The page links the runner's section only as where a nested reviewer run is started; the change adds a section on the sign-in probe under that heading and changes nothing of how the runner starts a run.
+  - artefact: docs/adapters/README.md
+    read:
+      - 20261112T153532Z-b0471fdf.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261112T171918Z-7f8cd174.yaml
+      - 20261113T105452Z-38d663c9.yaml
+      - 20261113T140535Z-dad8bdc7.yaml
+      - 20261113T162107Z-5e55cd43.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261113T221406Z-017933f3.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T072934Z-f7ff88d6.yaml
+      - 20261117T193801Z-e9ff3e08.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T203936Z-9af83f52.yaml
+      - 20261118T215040Z-465f5246.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261123T020719Z-d5ca0ab1.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T224124Z-cabc2fe1.yaml
+      - 20261127T082401Z-744e342a.yaml
+      - 20261127T101057Z-2773efc3.yaml
+      - 20261128T212721Z-0d8942db.yaml
+      - 20261128T220026Z-96ee031a.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261201T184304Z-75bd22b8.yaml
+      - 20261201T185633Z-b14a865a.yaml
+      - 20261201T190912Z-d9f94372.yaml
+      - 20261201T214557Z-d8c04032.yaml
+      - 20261201T230104Z-9d10541a.yaml
+      - 20261202T085834Z-a5ed3a0e.yaml
+      - 20261202T085900Z-bd8eef70.yaml
+      - 20261202T101238Z-60d29997.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T115619Z-c47fefd8.yaml
+      - 20261203T122021Z-33fae867.yaml
+      - 20261203T155948Z-07148c20.yaml
+      - 20261204T211049Z-6b0df881.yaml
+    revalidated:
+      at: 2026-12-07T14:35:34Z
+      outcome: unchanged
+      unchanged-because: The page points an adapter's author to the Claude Code adapter's list of what it ships as a worked example; the list gains one probe script, which changes nothing of what the lifecycle relies on.

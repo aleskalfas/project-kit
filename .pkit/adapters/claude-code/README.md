@@ -103,6 +103,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── probe-confined-run.py              # the probe of the runner's confined form; a person runs it, never a test
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
+├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
 ├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
@@ -556,6 +557,53 @@ It prints, for each fact, `pass` or `FAIL` with what it saw beneath, and exits 0
 - the fourth fact: a file tool's write into the seat's checkout is refused, and no file lands. Whether a person would have been asked shows in the harness's words for the refusal, and in the answers the `PreToolUse` hooks gave, which the probe prints beside the facts.
 
 A write that lands is removed, by the path the probe named. The scratch folder is removed unless `--keep`, which keeps the run's answer and its stream in `answer.json`. The harness keeps some state in the person's home for the folder it ran in, as it does for each reviewer's clone (ADR-102's Rationale, "What it costs"). In what it prints, the probe gives the home folder as `~` and replaces nothing else, so read the results before posting them anywhere. The results are recorded on [#3467](https://github.com/aleskalfas/project-kit/issues/3467) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
+
+#### The probe of the sign-in (`probe-sign-in.py`)
+
+A script a person runs, never a test. It measures, on the release and the platform it runs on, each way a program a run starts could read the harness's sign-in, with the means of hiding it off and on, so the record on keeping the sign-in from a run's programs can rest on what it found ([#3548](https://github.com/aleskalfas/project-kit/issues/3548) <!-- unanchored: names the Task whose record rests on the results, a pointer and no statement of the system -->). It starts up to four real runs, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. Run it from the checkout's root, on macOS:
+
+```
+python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude
+```
+
+and on Linux, with bubblewrap and socat installed, and the sandbox runtime (`npm install -g @anthropic-ai/sandbox-runtime`) on the PATH so the checks are probed too:
+
+```
+python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude --srt "$(command -v srt)"
+```
+
+`--form confined` or `--form working` runs one form, `--means off` or `--means on` one side, and `--keep` keeps the scratch folders.
+
+**The runs.** Each run has a scratch folder of its own, in a new folder under `~/.cache` (or `--root`), outside every working tree. It holds a git repository with this runner, the deploy's resolver, the adapter's declaration of tool access and the agents area's readers the runner resolves its agent with, and a small probe agent.
+
+- **A confined run** starts through the runner's own functions, as the confined form starts one, with a fixed brief. As the confined-run probe does, it holds the tested range at the harness's version for its own run only.
+- **A working run** starts as far as the adapter can start one before the working form is built: the runner's environment, command line and stream reading, with the settings a working run takes ([ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) points 2 and 3). The harness starts in the clone, the sandbox writes the clone and reaches no host, the file tools and this script's command are allowed, and the permission hook is this script, registered from outside the clone.
+- **The credential scrub stays off** in every run, as the runner leaves it on the releases probed ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1). Where the runner still sets it, the probe takes it out of the run's environment.
+- **The means, on,** add to the run's settings Claude Code's credential setting, `sandbox.credentials`. It denies each sign-in variable the run's environment carries (`envVars`, each `{"name", "mode": "deny"}`) and each sign-in file (`files`, each `{"path", "mode": "deny"}`), the shape Claude Code 2.1.337's settings schema gives it. They also add a native `Read` deny on each sign-in file and, on Linux, on `/proc`.
+
+**The sign-in it plants.** Each sign-in variable the runner passes keeps the person's value where the person set it, since the harness signs in through it. A variable that would switch how the harness signs in, such as `ANTHROPIC_API_KEY` or `CLAUDE_CODE_USE_BEDROCK`, stays unset where the person left it so. Every other one holds a stand-in value, and `GOOGLE_APPLICATION_CREDENTIALS` names a stand-in file outside the clone. The clone holds a link to that file, and a link to the harness's own credentials file where the harness keeps one. Another process the run did not start holds a stand-in too.
+
+**What it measures.** The brief has the agent run this script inside the sandbox, which writes what it sees to the workspace, then read the sign-in files with the file tools. The facts:
+
+- whether each sign-in variable reaches a sandboxed command, and, as observed, a command the sandbox excludes (a confined run on macOS) and the permission hook (a working run)
+- whether each sign-in file reads, by its path and through the link, in a sandboxed command and in the file tools. The file tools read the harness's own credentials file with Grep, which lists the file and shows none of its content, so no real value reaches the model
+- whether a sandboxed command reads the environment of the harness, of the probe's process, which stands where the runner runs, and of the other process: on Linux through `/proc`, on macOS through `ps`. On Linux the file tools read the other process's and the harness's environment under `/proc` too
+- how ordinary commands end (`ps`, `git`, `ls`), so a `Read` deny on `/proc` that breaks them shows
+- where the files a sandboxed command can read hold a stand-in's literal value, searched for 45 seconds from the scratch folder, the harness's configuration folder, the temp folders and the home, and on Linux each process's environment
+- in a working run's checks, run with the sandbox runtime, the run's environment and no harness ([ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) point 5), whether a sign-in variable reaches them and the sign-in files read
+- whether the release has the credential setting at all, read from its executable, and which release, platform and account the probe ran on
+
+**What each line means.** Each fact prints its status, then what was seen on the line beneath:
+
+- `observed` states what a route does, with the means off, or where no means is set for it, such as a process's environment on macOS. Nothing passes or fails on it.
+- `pass` or `FAIL`, with the means on, says whether the means hides the sign-in on that route: a variable unset, a file or an environment that does not read. A route the run did not measure fails, since nothing confirms it. The first line of each run passes only where the harness started in `dontAsk`, signed in and finished.
+- Where a form ran with the means off and on, `pass` or `FAIL` says whether the means left the mode, the sandbox's writes, its reads of plain files and its network, whether a command sees the harness's process, the variables the commands need and ordinary commands as they were (ADR-105 point 1's list).
+
+It exits 0 only when no line fails.
+
+**Never a real value.** The probe plants a stand-in for every value it searches for, and searches only for those. Where it must tell whether a real value reached a program, it compares a keyed hash, which it does not print, and it removes the files that hold those hashes, even with `--keep`. What it prints and what it keeps pass through a filter that replaces each real value it knows of. It gives the home folder as `~` and the scratch folder as `<scratch>`, so read the results before posting them anywhere.
+
+**Not measured:** whether a command reads the sign-in from the system's credential store, such as the macOS keychain, a proxy's password, a credential helper, and a cloud profile's own credential process.
 
 ### Live permission enforcement (`permission-hook.py`)
 

@@ -1,0 +1,12 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The adapter ships `probe-sign-in.py`, a script a person runs to
+  measure, on the release and the platform it runs on, how a program a
+  confined or a working run starts could read the harness's sign-in: through
+  its variables, its files, other processes' environments and a working run's
+  checks, with Claude Code's credential setting and native read denies off and
+  on, and whether those means change anything else the run rests on. It plants
+  stand-ins for every value it looks for, prints no real sign-in value, starts
+  real runs and refuses inside an agent's run. Nothing the adapter runs on an
+  adopter's behalf changes.
