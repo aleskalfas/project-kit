@@ -30,16 +30,17 @@ body: >
   first time where the build command would refuse its next build. Every
   record whose posting on a Task these records decide goes through the
   capability's one mechanism for machine-read notes, which gives its
-  form, and is read in one code through that mechanism's checks against
-  a record forged or quoted from another comment, so the escalation
-  work is built only once those checks are there. DEC-100 decides that
-  label's name: `escalation` by default, marked by bootstrap, and, where
-  that name is taken, another the person confirms at bootstrap, or the
-  person's decline, written into the project's committed configuration,
-  a confirmed name counting once that change lands and never changed;
-  until the label stands or is declined, the capability's commands that
-  change something refuse. Together they
-  refine DEC-006, DEC-026, DEC-028, DEC-035, DEC-042, DEC-059, DEC-063,
+  form, and is read by one shared piece of code through that mechanism's
+  checks against a record forged or quoted from another comment, so the
+  escalation work is built only once those checks are there; DEC-098's
+  briefs wait on nothing of it. DEC-100 decides that label's name:
+  `escalation` by default, marked by bootstrap, or another name or none,
+  as the person answers at a terminal when bootstrap or migrate asks,
+  which no flag answers, written into the project's committed
+  configuration; after the upgrade that brings the label, the existing
+  check that bootstrap has run refuses the capability's commands that can
+  write until the person answers. Together they refine DEC-006, DEC-017,
+  DEC-026, DEC-028, DEC-035, DEC-042, DEC-059, DEC-063,
   DEC-064, DEC-081, DEC-082, DEC-086, DEC-091, DEC-092 and DEC-094 in
   place; DEC-097 overturns DEC-060 in part, and DEC-099 overturns
   DEC-063 in part, for its limit on a Task's questions. Nothing is built until
