@@ -191,7 +191,9 @@ pkit:
         - visual-communication:DEC-078#2
         - visual-communication:DEC-080#1
         - visual-communication:DEC-080#4
+        - visual-communication:DEC-085#2
         - visual-communication:DEC-085#3
+        - visual-communication:DEC-085#5
         - ADR-097
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
@@ -204,6 +206,7 @@ pkit:
         - .pkit/capabilities/visual-communication/components.md#trace-ids
         - .pkit/capabilities/visual-communication/components.md#what-a-scene-holds
         - .pkit/capabilities/visual-communication/components.md#a-physical-size
+        - .pkit/capabilities/visual-communication/components.md#a-copy-that-carries-the-position
         - .pkit/capabilities/visual-communication/files.md#axes-and-modes
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#picture-roles
@@ -513,7 +516,9 @@ A published piece keeps a *current copy*, an unnumbered copy of each file of an 
 - **Where:** `current-copy/`, in the piece's folder, committed with the piece, unless the piece names a place.
 - **When.** Each export of a published piece writes it, in the same change as the numbered files. So does the export run of `pkit visual upgrade`, under the same rules ([The lock](files.md#the-lock)). A piece in any other state writes none, and a copy it already holds stays. `pkit visual render` writes none.
 - **Replaced whole.** A run replaces the folder whole, so a file the new version does not write goes. The folder holds nothing else (DEC-017 point 7).
-- **A file's name** is its version's with the number left out: `flow.v3.en.colour-scheme.dark.svg` gives `flow.en.colour-scheme.dark.svg`. A piece in a series leaves its position out too, since no top yet declares that its copy carries it: `01-flow.v3.en.default.svg` gives `flow.en.default.svg` (DEC-085 point 3).
+- **A file's name** is its version's with the number left out: `flow.v3.en.colour-scheme.dark.svg` gives `flow.en.colour-scheme.dark.svg`.
+- **The position.** A piece in a series keeps its position in front of its copy's name where the piece's top declares that its copy carries it ([A copy that carries the position](components.md#a-copy-that-carries-the-position)), in every format: `01-pkit.v3.en.default.pdf` gives `01-pkit.en.default.pdf`. The foundations' deck declares so, so a folder of decks' copies sorts in reading order. Any other piece's copy leaves the position out with the number, as the foundations' figure and site declare, and as a top that declares nothing does: `03-flow.v2.en.default.svg` gives `flow.en.default.svg`, so a page that links it never breaks on a change of order (DEC-085 point 3, DEC-018 point 2).
+- **Renamed at the next export** wherever the position it would carry changes: a change of the series' order, its positions widened past 99, such as `01` to `001`, the piece put into a series or taken out of one, and a change of its top or a move of its lock that changes what the top declares. In `current-copy/` the export replaces the folder whole, so the old name is gone. At a place, it leaves the old file behind and names it: mend each page that links it, then remove it. Until you do, a later export that would write that name again refuses, as after the piece joins a series and then leaves it ([What refuses an export](#what-refuses-an-export)). Until the renaming export, the check asks for attention (DEC-085 points 3 and 5; [What the check reports](checks.md#exports) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 - **A file's bytes** are its version's, so the two keep one hash, the SHA-256 of the whole file.
 - **Whose it is.** A current copy is a piece's own where the record of exports names that piece, or a piece the location no longer holds. So a rename keeps it, and a folder copied by hand brings none while the original stands.
 - **At a place.** A piece that names `copy-place` ([`piece.yaml`](files.md#pieceyaml)) takes its copy in that folder, in place of `current-copy/`. Where a documentation page shows the copy, name the folder the documentation's rules give that page's produced images. The export takes the path as you write it, and reads no rule of the documentation. Commit the copy there (DEC-006 point 7, DEC-017 point 8).
