@@ -124,6 +124,10 @@ pkit:
         - visual-communication:DEC-083#3
         - visual-communication:DEC-083#4
         - visual-communication:DEC-083#5
+        - visual-communication:DEC-086#1
+        - visual-communication:DEC-086#2
+        - visual-communication:DEC-086#3
+        - visual-communication:DEC-086#4
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#2
         - visual-communication:DEC-084#3
@@ -629,11 +633,12 @@ Where a choice of design is open, the designer draws two or three *variants*, an
 
 - **Where it draws them.** For a brand it builds, or changes as a whole, the form of a new presentation, whose variants are sketches ([The sketch](#the-sketch)), the form of a piece redesigned whole, and a page or a part you ask to have drawn again rather than mended. Elsewhere it draws them only where you ask, such as for a new figure or poster, and otherwise draws one answer.
 - **Skipping them.** You may have it skip the variants of one choice, or skip them standing, for a kind of work or a batch of pieces you name. A standing skip reaches a designer only in your own words, and it names at the hand-over each skip it followed.
-- **Distinct.** A piece's variants each draw its main structure in another form, or order its parts in another hierarchy. A brand's each give another character, such as calm or urgent. Variants that differ only in colour, type or space count as one. For each pair, it says what differs and on which pages. A pair you find alike, it draws again.
-- **One choice at a time.** Where a brand and a piece it dresses are both open, you choose the brand first, since the piece's variants are drawn in it.
+- **A brand starts from your brief for it.** Before it draws a brand it builds, or changes as a whole, it asks you for the *brand's brief*: who the brand's pieces are for, a few words for how it should feel, and brands you admire or dislike. It offers no words of its own first, keeps yours as you said them in `brand-brief.yaml` in the brand's version, and draws the brand's variants to answer them. It asks even where you skip the variants. You may decline any part, for one brand or standing, and it draws without it. Once you choose, it writes your choice into the same file, so a later designer reads what you wanted and what you chose ([visual-communication:DEC-086-brand-brief] points 1 to 3; [A brand's brief](files.md#a-brands-brief)).
+- **Distinct.** A piece's variants each draw its main structure in another form, or order its parts in another hierarchy. A brand's each give another character, such as calm or urgent, within the feel of its brand's brief. Variants that differ only in colour, type or space count as one. For each pair, it says what differs and on which pages. A pair you find alike, it draws again.
+- **One choice at a time.** Where a brand and a piece it dresses are both open, you give the brand's brief first, then choose the brand, since the piece's variants are drawn in it.
 - **As much as you need to judge.** Each variant draws the pages that set its form and hierarchy, or, for a brand, pages of a piece it dresses. The one you choose it then draws whole.
 - **Checked, not reviewed.** Each variant passes its checks before you see it. No review reads one, and the rounds begin on the variant you chose.
-- **No recommendation first.** It recommends none until you have answered once, or ask for its view. Then it says which best meets the brief, and why.
+- **No recommendation first.** It recommends none until you have answered once, or ask for its view. Then it says which best meets the brief, and why, and for a brand which best answers the brand's brief. Whether a brand feels as its brand's brief says is yours to judge, so no review reads it (DEC-086 point 4).
 - **Yours alone.** You choose a variant, or comment, such as by asking for parts of two drawn together. No agent chooses or skips in your place, at any level of how much agents decide alone. Where you are away, the variants wait.
 - **Where they lie.** It draws each in turn in the piece's own files, or a brand's version not yet released, and copies it into the agent workspace before it draws the next. Nothing of a variant you set aside is committed ([Variants of an open choice, in the agent workspace](files.md#variants-of-an-open-choice-in-the-agent-workspace)).
 
