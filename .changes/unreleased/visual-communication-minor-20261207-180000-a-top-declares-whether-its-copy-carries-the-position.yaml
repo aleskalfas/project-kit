@@ -1,0 +1,18 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A top declares whether its pieces' current copies carry their position in a
+  series (DEC-085 point 3, #3859). A component's file takes
+  `copy-carries-position`, `true` or `false`, on a top alone; a top that
+  declares nothing leaves the position out. The export of a published piece in
+  a series keeps the position in front of its copy's name where the piece's
+  top declares so, such as `01-pkit.en.default.pdf`, and renames the copy at
+  the next export wherever the position it would carry changes. At a place it
+  leaves the old file behind and names it. The record of exports' schema
+  admits the position before a current copy's file name. The foundations being
+  built, 1.2.0, declare `true` on the deck and `false` on the figure and the
+  site. `pkit visual check` asks the piece's author for attention, as
+  `current-copy-position`, while a published piece's copy carries another
+  position than its next export would give it, until that export.
