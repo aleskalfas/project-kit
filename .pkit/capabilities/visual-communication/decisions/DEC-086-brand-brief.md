@@ -1,7 +1,7 @@
 ---
 id: DEC-086
 title: A brand starts from the brand's brief, the person's words kept in the brand's version
-status: proposed
+status: accepted
 date: 2026-12-07
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
