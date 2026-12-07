@@ -24,7 +24,7 @@ The words it uses:
 
 ## Decision
 
-**Before it draws a brand it builds, or changes as a whole, the designer asks the person for the brand's brief, saves the person's words in a file of the capability's format in the brand's version folder, and draws the brand's variants to answer them. The person's choice among the variants joins the file. A schema holds the file's shape and never its words, and a brand's version that holds it needs the release that reads it. The brand's brief holds no value, and no review judges against it.**
+**Before it draws a brand it builds, or changes as a whole, the designer asks the person for the brand's brief, saves the person's words in a file of the capability's format in the brand's version folder, and draws the brand's variants to answer them. The person's choice among the variants joins the file. A schema holds the file's shape and never its words, and a brand's version released once the schema has shipped names a release that reads it. The brand's brief holds no value, and no review judges against it.**
 
 ### 1. Before it draws a brand, the designer asks for the brand's brief
 
