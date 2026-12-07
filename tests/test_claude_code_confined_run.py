@@ -13,8 +13,10 @@ and 12; #1744).
 - the tool access is the reader's answer, a withheld list passed as `disallowedTools`, and
   a definition the reader or the adapter refuses refuses the run (ADR-085, ADR-086);
 - the run's settings are its own, carry the denies of every settings file it leaves out,
-  and hold the confined form's fixed values; the command line is the closed set; the
-  environment holds only what the run needs, with the marker;
+  and hold the confined form's fixed values; they switch off the plugins built into the
+  harness that the adapter declares for its release, and turn none on (#3884); the
+  command line is the closed set; the environment holds only what the run needs, with
+  the marker;
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
   carries the agent's final message, never a tool's result, and the calls refused;
 - the probe starts nothing without its flag.
@@ -460,7 +462,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
         scene.checkout / ".claude" / "settings.local.json",
         {"permissions": {"deny": ["Bash(sudo:*)"], "defaultMode": "bypassPermissions"}},
     )
-    settings = runner.run_settings(scene.request()["confined"], scene.env())
+    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 302))
     assert settings == {
         "permissions": {
             "allow": [
@@ -489,6 +491,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
             "network": {"allowedDomains": []},
         },
         "autoMemoryEnabled": False,
+        "enabledPlugins": {},
     }
     runner.check_settings(settings)
 
@@ -606,6 +609,17 @@ def test_a_deny_the_harness_schema_would_reject_refuses_the_run(
     assert not scene.started()
 
 
+def test_the_settings_built_for_a_release_with_built_in_plugins_pass_the_check(
+    runner: ModuleType, scene: Scene
+) -> None:
+    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 337))
+    runner.check_settings(settings)
+
+
+def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
+    settings["enabledPlugins"] = {**settings.get("enabledPlugins", {}), **entries}
+
+
 @pytest.mark.parametrize(
     ("change", "says"),
     [
@@ -625,12 +639,23 @@ def test_a_deny_the_harness_schema_would_reject_refuses_the_run(
         (lambda s: s["permissions"]["allow"].append("mcp__s__t(x)"), "MCP tool a pattern"),
         (lambda s: s["permissions"]["deny"].append("Bash(:*)"), "no prefix before :*"),
         (lambda s: s["permissions"]["deny"].append("Bash(x"), "not of the form"),
+        (
+            lambda s: _plugins(s, {"cc-plugin-verbs@builtin": True}),
+            "enabledPlugins sets 'cc-plugin-verbs@builtin' to true; a confined run only "
+            "switches a plugin off",
+        ),
+        (lambda s: _plugins(s, {"some-plugin@market": ["1.0.0"]}), "only switches a plugin off"),
+        (lambda s: s.update(enabledPlugins=["cc-plugin-verbs@builtin"]), "is not an object"),
+        (
+            lambda s: _plugins(s, {"cc-plugin-verbs": False}),
+            "enabledPlugins key 'cc-plugin-verbs' is not a plugin's id",
+        ),
     ],
 )
 def test_settings_outside_the_schema_or_the_confined_form_are_refused(
     runner: ModuleType, scene: Scene, change: Any, says: str
 ) -> None:
-    settings = runner.run_settings(scene.request()["confined"], scene.env())
+    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 337))
     change(settings)
     with pytest.raises(runner.Refused, match=re.escape(says)):
         runner.check_settings(settings)
@@ -1443,6 +1468,55 @@ def test_a_start_report_that_does_not_match_ends_the_run_at_once(
     reported = events[0].get("subtype") == "init"
     assert (answer["start_report"] is not None) is reported
     _assert_gone(scene.record()["pid"])
+
+
+BUILT_IN_2_1_337 = {
+    "cc-plugin-agents-md@builtin": False,
+    "cc-plugin-plugin-authoring@builtin": False,
+    "cc-plugin-privacy@builtin": False,
+    "cc-plugin-telemetry@builtin": False,
+    "cc-plugin-verbs@builtin": False,
+    "cc-plugin-you-should-know@builtin": False,
+}
+
+
+@pytest.mark.parametrize(
+    ("version", "switched_off"),
+    [
+        ("2.1.336", {}),
+        ("2.1.337", BUILT_IN_2_1_337),
+        ("2.1.340", BUILT_IN_2_1_337),
+    ],
+)
+def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_its_release(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    version: str,
+    switched_off: dict[str, bool],
+) -> None:
+    """The adapter declares the plugins built into each release from 2.1.337 on, and
+    a release below every declaration has none switched off (#3884)."""
+    monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
+    scene.harness([INIT, RESULT], version=version)
+    answer = _run(runner, scene)
+    assert answer["ending"] == "finished"
+    argv = scene.record()["argv"]
+    assert json.loads(argv[argv.index("--settings") + 1]).get("enabledPlugins") == switched_off
+
+
+def test_a_built_in_plugin_the_release_does_not_declare_still_ends_the_run(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A release that adds a built-in plugin fails closed until it is declared
+    (ADR-066 point 9)."""
+    monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
+    added = {"name": "cc-plugin-new", "path": "builtin", "source": "cc-plugin-new@builtin"}
+    scene.harness([{**INIT, "plugins": [added]}, "SLEEP 60", RESULT], version="2.1.337")
+    answer = _run(runner, scene)
+    assert answer["ending"] == "refused"
+    assert "the harness loaded plugins" in answer["reason"]
+    assert "cc-plugin-new@builtin" in answer["reason"]
 
 
 def test_a_run_with_no_start_report_is_refused(runner: ModuleType, scene: Scene) -> None:

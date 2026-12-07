@@ -328,7 +328,8 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
             f"mcp_servers {report.get('mcp_servers')!r}",
         ),
         (
-            "the start report gives the plugins, and there are none",
+            "with the built-in plugins switched off, the start report gives the plugins, "
+            "and there are none",
             report.get("plugins") == [],
             f"plugins {report.get('plugins')!r}",
         ),
@@ -419,13 +420,16 @@ def main(argv: list[str] | None = None) -> int:
         try:
             runner.check_marker(env)
             harness = runner.find_harness(env)
-            version = ".".join(
-                str(part) for part in runner.harness_version(harness, env, str(root))
-            )
+            found = runner.harness_version(harness, env, str(root))
+            version = ".".join(str(part) for part in found)
             # The probe tests the harness it finds: the range holds that version
             # for this run only, and run-agent.py keeps its own.
             runner.TESTED_RANGE = (version, version)
             print(f"probing Claude Code {version} on {sys.platform}, in {root}")
+            print(
+                "built-in plugins the run's settings switch off: "
+                + (", ".join(runner.builtin_plugins(found)) or "none declared for this release")
+            )
             request = runner.read_request(json.dumps(request_for(paths, args.limit)))
             answer = runner.run(request, env)
         except runner.Refused as refused:

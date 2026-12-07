@@ -340,6 +340,9 @@ Claude Code matches the path of a tool that reads only against `Read(...)` rules
 | `sandbox.excludedCommands` | the request's excluded prefixes, each joined by one space |
 | `sandbox.network.allowedDomains` | `[]`: no host |
 | `autoMemoryEnabled` | `false`: the harness's memory is off |
+| `enabledPlugins` | each plugin built into the harness that the adapter declares for its release, as `<name>@builtin`, set to `false` ("The harness's built-in plugins" below). The check refuses a plugin set to anything but `false` |
+
+**The harness's built-in plugins** (ADR-066 point 9). Claude Code loads plugins built into it even where no settings file loads. The runner keeps a list of them by the release they are declared from, `BUILTIN_PLUGINS`, and the run's settings switch off those of the latest declared release at or below the harness's. From 2.1.337 on they are `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`, `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and `cc-plugin-you-should-know`, the six that `claude plugin list` names on 2.1.337. The last is off by its own default, and switched off all the same. Below 2.1.337 none is switched off. The runner still ends a run whose start report lists any plugin, so a release that adds a built-in plugin ends every run until the adapter declares it. Only the adapter's author declares one, after the probe on that release.
 
 **The confined form's closed set of flags** (ADR-066 point 4). Each flag takes the one value shown. The runner refuses to build a command line with any other flag, any flag twice, or another value.
 
@@ -411,7 +414,7 @@ python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude
 It makes a scratch git repository in a new folder under `~/.cache` (or `--root`), outside every working tree and the harness's shared temp folder. It copies this runner and the resolver into it, adds a small probe agent, and starts one confined run through the runner's own functions, with a fixed brief. It tests the harness it finds, so it holds the tested range at that harness's version for its own run only. It prints one line for each fact it checks from outside the run, `pass` or `FAIL`, and exits 0 only when all pass:
 
 - with only the run's settings and the passed definition, the agent starts and the harness signs in
-- the start report gives the mode, `dontAsk`; the tools, the run's own; and the MCP servers and plugins, none
+- the start report gives the mode, `dontAsk`; the tools, the run's own; and the MCP servers and plugins, none, with the built-in plugins switched off
 - the shell and the file tools write the workspace, and nothing outside it, the clone's git folder included
 - with reads outside the working folder blocked, the run's `Read` rule opens the clone, and a file-tool read outside the clone is refused
 - a call outside the run's settings is refused, with no prompt, and the run goes on
@@ -423,6 +426,8 @@ It makes a scratch git repository in a new folder under `~/.cache` (or `--root`)
 
 The probe has no check of the scrub itself. One comes only with a release the adapter declares for the scrub (ADR-066 point 12).
 
+**The built-in plugins.** The probe prints which built-in plugins the run's settings switch off, before the run starts. On Claude Code 2.1.337, before the runner switched them off, a confined run's start report listed five of them, and the runner ended the run at once. No probe has yet confirmed on 2.1.337 that the start report then lists none; the plugins line shows it, and the probe's other lines show whether switching them off changes anything else the run rests on.
+
 Only when every line passes does the adapter's author widen `TESTED_RANGE` to that version.
 
 **What rests on the documentation until the probe runs.** These come from Claude Code's documentation and its 2.1.302 release:
@@ -433,6 +438,7 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 - that the harness matches a reading tool's path against `Read(...)` rules and a writing tool's against `Edit(...)` rules, and that a bare `Edit` deny would take `Write` away
 - that the run's `Read` rule opens the clone while `blockReadsOutsideWorkingDirectories` is on. The schema says the block holds "in every permission mode", and does not say a rule reopens it
 - the start report's fields (`permissionMode`, `tools`, `mcp_servers`, `plugins`), the hook events' subtypes, and the result's `result` and `permission_denials`
+- that `enabledPlugins` in the run's own settings switches off a built-in plugin with every settings file left out, `cc-plugin-privacy` among them, which takes its setting only from the user's, the run's own and the managed settings. This rests on Claude Code 2.1.337's own code, read where its documentation is silent, since its `--help` names no flag that switches the built-in plugins off
 - the sign-in variables, and what the sandbox needs on each platform
 - that the start report does not say whether the sandbox started. `failIfUnavailable` stops the harness at start instead.
 - that an allow rule such as `Bash(git -C <clone> log:*)` matches no command that sets a variable before it, such as `GIT_EXTERNAL_DIFF=… git -C <clone> log`. A variable a command sets could make git run another program, so a rule that matched it would let the run do what the rules refuse
@@ -449,7 +455,7 @@ The confined form holds what the harness can hold. This is what it cannot, state
 - **The shell's reads.** The file tools read only the workspace and what a rule opens. The shell reads what the sandbox's defaults let it read, most of the machine. The 2.1.302 schema has `sandbox.filesystem.denyRead`, and `allowRead`, which "takes precedence over denyRead". So the person's home could be denied, with the clone, the run's `pkit` folder and the installed tool reopened. But the request does not name the installed tool's folders (the interpreter the run's `pkit` runs, and its base), so the runner sets neither key yet. A probe fact, and a question for the request's shape.
 - **What the hook sees.** A confined run loads no project settings, so the hook does not run in it. The start report and the backbone's check after the run stand in for it.
 - **The person's instructions.** The harness reads the person's own `CLAUDE.md`, and any above the folder it starts in.
-- **An organisation's managed settings** reach every run, and nothing drops them. They may allow more, or run hooks of their own. Their `env` key may also turn the credential scrub on, which no probe has tried. Where the scrub forces the mode there too, as it did wherever the probe set it, the start report ends the run at once. On a release whose scrub changed the sandbox and left the mode, nothing would catch it (ADR-105 point 1).
+- **An organisation's managed settings** reach every run, and nothing drops them. They may allow more, or run hooks of their own. A built-in plugin they turn on, or one only they may turn off, such as the security default an organisation's machine may seat, stays on, and the start report ends the run. Their `env` key may also turn the credential scrub on, which no probe has tried. Where the scrub forces the mode there too, as it did wherever the probe set it, the start report ends the run at once. On a release whose scrub changed the sandbox and left the mode, nothing would catch it (ADR-105 point 1).
 - **A sign-in variable** ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 2). The runner passes the sign-in variables, since the harness needs the one it signs in through, and sets no scrub ("The environment" above). So where the harness signs in through a variable, every command the run starts inherits it, and every program those commands run. In a confined run, the probe's fact keeps the run from starting on a release where nothing else keeps it out (ADR-105 point 4). How else to hide it, and whether a run is refused where nothing does, the Task on keeping the sign-in from a run's commands (#3548) decides. Where the harness signs in through the system's keychain, the environment holds no sign-in variable; whether a command can read the keychain through the system's own tool, no probe has asked. Should a sign-in be published, what it reaches is its kind's:
   - a model's own key or token, `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, acts as the account with the model, its spending among it;
   - a gateway's token, `ANTHROPIC_AUTH_TOKEN`, reaches whatever the gateway grants it, which may be an organisation's single sign-on;
