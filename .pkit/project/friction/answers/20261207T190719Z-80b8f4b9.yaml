@@ -281,10 +281,11 @@ answers:
       - 20261207T134655Z-5f009cf3.yaml
       - 20261207T142223Z-656526c5.yaml
       - 20261207T163103Z-5d574de0.yaml
+      - 20261207T175914Z-caecee22.yaml
     revalidated:
-      at: 2026-12-07T17:59:14Z
+      at: 2026-12-07T19:07:19Z
       outcome: unchanged
-      unchanged-because: The change only rewords how produce and mark-final refuse a piece's or a series' name, giving the part of the name shape it breaks as names.name_problem does; the page states that shape and that the commands refuse it, and says nothing of the wording, so it still holds.
+      unchanged-because: Judged with the brand's brief and the guard on the series folder now merged. The base gave the page the brand's brief, brand-brief.yaml in a brand's version alone, bound to its schema, written in the person's words and read by nothing that draws or checks, and said that written code never lies in the library folder, pieces/, series/ or code/, nor writes a series file. This change only has produce and mark-final word their refusal of a piece's or a series' name by the part of the name shape it breaks, as names.name_problem words it for the check and the other commands, and lets name_problem show a value that is not text as it prints. The page states the name shape, that the schemas and the commands refuse the same words and that the check fails a folder such as 01-pkit, and no refusal's wording, so every statement, those on the brand's brief and the series folder among them, still holds.
       deferred:
         - anchor:
             kind: record
@@ -504,10 +505,11 @@ answers:
       - 20261207T134655Z-5f009cf3.yaml
       - 20261207T142223Z-656526c5.yaml
       - 20261207T163103Z-5d574de0.yaml
+      - 20261207T175914Z-caecee22.yaml
     revalidated:
-      at: 2026-12-07T17:59:26Z
+      at: 2026-12-07T19:07:29Z
       outcome: unchanged
-      unchanged-because: names.py only lets name_problem word the rule for a value read from a file that is not text; the shape of a component's names, which the page states, is unchanged.
+      unchanged-because: Judged with the brand's brief and the guard on the series folder now merged. The base routes brand-brief.yaml by its schema in a brand's version alone and never reads it as a component, and refuses written code whose out lies in the location's series folder; neither changes a component, its file, its tokens or the name shape its names take. This change only has names.name_problem show a value read from a file that is not text as it prints, and has produce and mark-final word their refusals of a piece's or a series' name with it. A component's names keep the shape the page states, and the page points to the files page for where a component's file lies, which none of the three moves, so the page still holds.
       deferred:
         - anchor:
             kind: record
@@ -791,10 +793,11 @@ answers:
       - 20261207T134655Z-5f009cf3.yaml
       - 20261207T142223Z-656526c5.yaml
       - 20261207T163103Z-5d574de0.yaml
+      - 20261207T175914Z-caecee22.yaml
     revalidated:
-      at: 2026-12-07T17:59:32Z
+      at: 2026-12-07T19:07:44Z
       outcome: unchanged
-      unchanged-because: produce and mark-final still refuse the same names, now naming the part of the name shape each breaks; the page lists what refuses a run and a mark, not the words of a refusal of a name, so it still holds.
+      unchanged-because: Judged with the brand's brief and the guard on the series folder now merged. The base added the location's series/ folder to where a declaration's out may not lie, which the page says, and routes brand-brief.yaml in the check and in the copy of a shipped library version, which no produced picture, export, current copy, mark or written code makes or keeps. This change only has produce and mark-final refuse the same names as before, now naming the part of the name shape each breaks. The page says what refuses a produced picture, an export and written code, and names no refusal of a piece's or a series' name nor its words, so its account of what is made from a piece, the series' one folder of exports and the record's series and position among it, still holds.
       deferred:
         - anchor:
             kind: record
@@ -1105,10 +1108,11 @@ answers:
       - 20261207T134655Z-5f009cf3.yaml
       - 20261207T142223Z-656526c5.yaml
       - 20261207T163103Z-5d574de0.yaml
+      - 20261207T175914Z-caecee22.yaml
     revalidated:
-      at: 2026-12-07T17:59:37Z
+      at: 2026-12-07T19:07:55Z
       outcome: unchanged
-      unchanged-because: "The check's findings are unchanged: the change rewords only the refusals of produce and mark-final, and name_problem keeps its wording for every name the check reads."
+      unchanged-because: Judged with the brand's brief and the guard on the series folder now merged. The base gave the page the findings on a brand's brief, binding, schema-refused and library-changed, and made the code-out finding fail an out in the location's series/ folder, which the finding's words, an out that names no file the code may go to, already cover without naming a folder. This change only has produce and mark-final word their refusal of a piece's or a series' name as names.name_problem does, and has name_problem show a value that is not text as it prints. Its words for a name of text are unchanged, so piece-name and series-name still name the part of the rule a name breaks as the page says, and every finding the page lists still holds.
       deferred:
         - anchor:
             kind: record
@@ -1464,7 +1468,8 @@ answers:
       - 20261207T134655Z-5f009cf3.yaml
       - 20261207T142223Z-656526c5.yaml
       - 20261207T163103Z-5d574de0.yaml
+      - 20261207T175914Z-caecee22.yaml
     revalidated:
-      at: 2026-12-07T17:59:45Z
+      at: 2026-12-07T19:08:04Z
       outcome: unchanged
-      unchanged-because: Marking a version final still refuses a record that names its series by no series' name, now saying which part of the name shape it breaks; the README describes the command, not that wording.
+      unchanged-because: Judged with the brand's brief and the guard on the series folder now merged. The base had the designer's section say a brand starts from the brand's brief, kept in brand-brief.yaml in the brand's version, and refuses written code whose out lies in the location's series/ folder, while the write-code section names no folder and the series section says that command writes the series file, which written code now never does. This change only has produce and mark-final word their refusal of a piece's or a series' name by the part of the name shape it breaks. The produce and mark-final sections list neither refusal, and new, take-up and series say only that they refuse a name that is not a piece's, never in what words, so every statement still holds.
