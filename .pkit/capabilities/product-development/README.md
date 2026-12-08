@@ -6,7 +6,9 @@ pkit:
     anchors:
       path:
         - .pkit/capabilities/product-development/package.yaml
+        - .pkit/decisions/README.md#citing
       record:
+        - product-development:DEC-001
         - product-development:DEC-001#1
         - product-development:DEC-001#2
         - product-development:DEC-001#3
@@ -22,7 +24,7 @@ pkit:
 
 # product-development capability
 
-product-development decides what a product is and why it works for the people it is for, and keeps that true for as long as the product lives. You state the experience the product means to give its people. The capability helps you ground it in principles of how people behave, each backed by research, and has each choice about the product name the principles it rests on. Each principle used in your product is tested with your product's own people, the expectation written down before the test runs. How sure your product can be of a principle is worked out from that research and those tests, never written by hand. It suits any kind of product: an app, a service, a place or a physical thing ([product-development:DEC-001-product-development-discipline] point 1).
+product-development decides what a product is and why it works for the people it is for, and keeps that true for as long as the product lives. You state the experience the product means to give its people. The capability helps you ground it in principles of how people behave, each backed by research, and has each choice about the product name how those principles are used in it. Each principle used in your product is tested with your product's own people, the expectation written down before the test runs. How sure your product can be of a principle is worked out from that research and those tests, never written by hand. It suits any kind of product: an app, a service, a place or a physical thing ([product-development:DEC-001-product-development-discipline] point 1).
 
 The capability decides what is built and why. It builds nothing: the drawing, the code and the making stay with the capabilities that build, such as visual-communication and software-engineering.
 
@@ -35,7 +37,7 @@ This is a provisional release. Its data shapes may change between release candid
 
 ## What its first release does not do yet
 
-- **It holds its record, and no commands, skill or agent yet.** Later records decide its data, its research save and its researcher before each is built (point 2 and the record's Implications).
+- **It holds its record, and no commands, skill or agent yet.** Later records decide its data, its research save and its researcher (point 8, and the record's Context and Implications).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
 
@@ -58,7 +60,7 @@ Beside the chain sits research, which informs and never validates. A change to t
 - **An experience test** is declared before it runs: the bar it must reach, the reason, naming the principle use it tests, and when the result is read. You say what the test measured, an agent records it on your word, and whether it met the bar is worked out (point 7).
 - **Support** says how sure the product can be. A principle is *assumed* or *researched*, and research counts only once you accept that a study applies. A principle use adds *borne out here* or *contradicted here*, from experience tests or from lean-business experiments you link to it, the latest decided one counting. A product choice resting on a principle use that is *assumed* or *contradicted here* shows as at risk (point 5).
 
-The capability does not use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for its own things, since its neighbours use them for theirs (point 4).
+The capability does not use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for its own things, since the methodology and the capabilities beside it use them for their own (point 4).
 
 ## Adopter setup
 
@@ -73,7 +75,7 @@ Its commands answer to `pkit product`, once a later release ships them (point 4)
 
 ## Seams with other capabilities
 
-- **lean-business:** it reads a variant handed over as lean-business's specification, the structured file of the folder `pkit lean hand-off` writes, by that file's own version, and runs none of lean-business's commands. lean-business need not be installed where the file is read (point 9).
+- **lean-business:** it reads a variant handed over as lean-business's specification, the specification's structured file, by that file's own version, and runs none of lean-business's commands. lean-business need not be installed where the file is read (point 9).
 - **visual-communication:** how a visual brief refers to one of this capability's principles is visual-communication's to decide (points 4 and 9).
 - **A work tracker:** met only through the work-tracking role, never by a capability's name (point 9).
 - **One repository, by your choice:** a product keeps the principles it uses in its own repository (point 9).
@@ -86,10 +88,8 @@ The capability tells the method in its own words and with its own examples, and 
 
 ## Citing this capability's decisions
 
-Inside this capability's own content, cite decisions by their filename stem: `[product-development:DEC-001-product-development-discipline]`. Other capabilities and adopter content use the same form.
+Cite its decisions in the form the decisions README sets out under [Citing](../../decisions/README.md#citing): `[product-development:DEC-001-product-development-discipline]`.
 
 ## Dependencies
 
 - **The evidence capability,** whose records a principle and any other factor cite as their research (point 8).
-
-It reads lean-business's specification file without depending on lean-business (point 9).
