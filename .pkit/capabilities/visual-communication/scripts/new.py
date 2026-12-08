@@ -23,10 +23,12 @@ It writes no lock: the first render writes it, as for a piece written by hand.
 
 It writes in the location, so where the configuration records none it takes `visual/` and
 records it before its first write, or the path `--location` names. It refuses a name taken
-or not a piece's name, a choice the piece's schema refuses, and a library the location
-lacks, naming `pkit visual add` for one the capability ships. Every check that can refuse
-runs before the first write, so a refused run writes nothing, the location included. It
-writes the new folder as one change, and never writes over a file.
+or not a piece's name, and a name a series holds, as its own or as an entry a removed final
+piece left reserved, naming another name, or for a series' own, renaming the series
+(DEC-085 point 1). It refuses a choice the piece's schema refuses, and a library the
+location lacks, naming `pkit visual add` for one the capability ships. Every check that can
+refuse runs before the first write, so a refused run writes nothing, the location included.
+It writes the new folder as one change, and never writes over a file.
 
 Usage:
   pkit visual new <piece> --top <library>/<component> --brand <library>
@@ -61,7 +63,9 @@ def main() -> int:
         prog="pkit visual new",
         description="Stamp a new piece's first files: its piece.yaml, its content and its brief.",
     )
-    parser.add_argument("piece", help="the new piece's name, which no piece of the location holds")
+    parser.add_argument(
+        "piece", help="the new piece's name, which no piece or series of the location holds"
+    )
     parser.add_argument(
         "--top", required=True, metavar="<library>/<component>", help="the piece's top component"
     )

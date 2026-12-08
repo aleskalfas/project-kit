@@ -164,7 +164,7 @@ def test_a_piece_two_series_name_fails_at_the_second(tmp_path: Path) -> None:
 def test_an_order_that_leaves_a_piece_no_free_number_before_a_later_pin_fails(
     tmp_path: Path,
 ) -> None:
-    root = holding(tmp_path, "a", "b", "c")
+    root = holding(tmp_path, "a", "b")
     declare(root, "story", "a", "b", {"piece": "c", "pin": 2})
     report = [
         (f.code, level, f.where, f.message)

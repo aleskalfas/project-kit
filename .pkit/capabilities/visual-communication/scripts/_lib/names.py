@@ -69,21 +69,23 @@ def is_name(s: object) -> bool:
     return isinstance(s, str) and _NAME.match(s) is not None and s not in YAML_WORDS
 
 
-def name_problem(name: str, of: str) -> str | None:
+def name_problem(name: object, of: str) -> str | None:
     """Why `name` cannot be `of`'s name, such as a piece's, naming the part of the one name
-    shape it breaks (DEC-002 point 4), or None where it takes the shape."""
+    shape it breaks (DEC-002 point 4), or None where it takes the shape. A value read from a
+    file that is not text, such as a number, is shown as it prints."""
     if is_name(name):
         return None
-    if not name[:1].isalpha():
-        return f"{of} name begins with a letter, and `{name}` does not"
-    if name in YAML_WORDS:
+    shown = str(name)
+    if not shown[:1].isalpha():
+        return f"{of} name begins with a letter, and `{shown}` does not"
+    if shown in YAML_WORDS:
         return (
             f"{of} name, taken whole, is not one YAML reads as another value than text, and "
-            f"`{name}` is one"
+            f"`{shown}` is one"
         )
     return (
         f"{of} name is lower-case words of letters and digits joined by single hyphens, and "
-        f"`{name}` is not"
+        f"`{shown}` is not"
     )
 
 

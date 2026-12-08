@@ -5,7 +5,8 @@
   order given. `add` puts a piece into a series, last, or after or before a piece it lists;
   `move` puts a piece it lists after or before another; `take_out` takes a piece out; and
   `rename` follows a piece's rename in each series that lists it, a pinned entry keeping its
-  pin. No command here writes a pin: marking a piece final does (DEC-085 point 4).
+  pin. `pin` pins a piece's entry at the position it takes, which marking the piece final
+  writes in its own change (`stage`, DEC-085 point 4); no command of a series writes a pin.
 - **What each refuses** (`SeriesRefused`), each naming the way out, before anything is
   written: a name that breaks a piece's name's shape; a series that exists, for `make`, or
   that does not or cannot be read, for the others; a piece the location lacks, put into a
@@ -21,7 +22,9 @@
 - **How it writes.** A new series file is written whole: its binding, then `pieces`. A change
   writes `pieces` again in its place, every other byte of the file kept, its comments and
   line endings among them (`records.with_value`); a comment inside the list is not kept. The
-  file must read back as the series the command means, or it is refused.
+  file must read back as the series the command means, or it is refused. A command writes
+  its files as one change (`write`); one that writes more in that change stages them in it
+  (`stage`), and takes it itself.
 
 Reads the location's files alone: the pieces' folders, each piece's own file and record of
 exports, as finality asks, and the series.
@@ -29,18 +32,17 @@ exports, as finality asks, and the series.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from _lib import location as loc
-from _lib import records
+from _lib import records, series_pins
 from _lib import series as sr
-from _lib.copies import PIECE_FILE, PIECES, take_up_command, why_final
+from _lib.copies import PIECES, take_up_command
 from _lib.files import Change, FileError, binding, refuse_links
 from _lib.names import name_problem
-from _lib.reading import ReadError, read_yaml
 
 #: What one entry of a series' list holds, in a refusal to rewrite it.
 EACH = "piece's name, or a mapping of `piece` and `pin`"
@@ -90,16 +92,10 @@ class Held:
 
     def why_final(self, piece: str) -> str:
         """Why the location's piece `piece` is final, in words; empty where it is not, or the
-        location lacks it. A `piece.yaml` that cannot be read says nothing of its state, and
-        its record of exports still may."""
+        location lacks it (`series_pins.why_final`)."""
         if piece not in self.pieces:
             return ""
-        folder = self.root / self.location / PIECES / piece
-        try:
-            data = read_yaml(folder / PIECE_FILE)
-        except ReadError:
-            data = {}
-        return why_final(data if isinstance(data, Mapping) else {}, folder)
+        return series_pins.why_final(self.root, self.location, piece)
 
 
 # --- the commands -------------------------------------------------------------------------------
@@ -217,14 +213,32 @@ def rename(held: Held, old: str, new: str) -> list[Planned]:
     return found
 
 
+def pin(held: Held, name: str, piece: str) -> Planned:
+    """The series `name` with the entry of `piece`, which it lists once, pinned at the
+    position the piece takes in it, as marking the piece final writes it: so no position in
+    the series moves (DEC-085 point 4)."""
+    series, text = _existing(held, name)
+    place = _listed(series, piece)
+    at = sr.standing(series)[place][1]
+    entries = (*series.entries[:place], sr.Entry(piece, at.number), *series.entries[place + 1 :])
+    return _planned(series, text, entries, f"pinned `{piece}` at {at.text} in the series `{name}`")
+
+
 # --- writing and saying -------------------------------------------------------------------------
+
+
+def stage(planned: Sequence[Planned], change: Change) -> None:
+    """Write each planned series file as the next steps of `change`, which its caller takes.
+    Raises WriteFailed where a write fails, every file then as it was before the run, or
+    named."""
+    for each in planned:
+        change.write(change.root / each.series.file, each.text.encode("utf-8"))
 
 
 def write(planned: Sequence[Planned], change: Change) -> None:
     """Write each planned series file as the next steps of `change`, and take it. Raises
     WriteFailed where a write fails, every file then as it was before the run, or named."""
-    for each in planned:
-        change.write(change.root / each.series.file, each.text.encode("utf-8"))
+    stage(planned, change)
     change.commit()
 
 
