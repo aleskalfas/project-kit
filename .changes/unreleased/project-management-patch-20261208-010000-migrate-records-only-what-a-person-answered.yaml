@@ -15,3 +15,6 @@ body: >
   `declined` key of the migration's entry in `migrations-applied.yaml`, beside
   the changes they applied. A `--dry-run` with no terminal still prints the plan
   and writes nothing.
+  A confirmed `label-create` whose label already exists now counts as applied
+  rather than failed, so a migration a run left unrecorded after creating some
+  of its labels goes through when run again.

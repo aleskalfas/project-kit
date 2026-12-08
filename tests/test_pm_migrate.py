@@ -163,15 +163,39 @@ def _install(tmp_path: Path, *manifests: tuple[str, list[str]]) -> Path:
     return cap
 
 
+def _label_exists_refusal(name: str) -> str:
+    """How `gh label create` refuses a label the repository already has."""
+    return (
+        f'label with name "{name}" already exists; '
+        "use `--force` to update its color and description\n"
+    )
+
+
 def _run_migrate(
-    mg, monkeypatch, cap: Path, *, stdin: io.StringIO, dry_run: bool = False
+    mg,
+    monkeypatch,
+    cap: Path,
+    *,
+    stdin: io.StringIO,
+    dry_run: bool = False,
+    labels: set[str] | None = None,
 ) -> tuple[int, list[str]]:
-    """Run `migrate` as its command does; return its exit code and each label created."""
+    """Run `migrate` as its command does; return its exit code and each label created.
+
+    `labels` stands for the repository's labels, kept across runs: a label
+    created is added to it, and creating one it holds is refused as `gh` does.
+    """
     created: list[str] = []
+    on_github = labels if labels is not None else set()
 
     def fake_run(cmd, *args, **kwargs):
         cmd = list(cmd)
         if cmd[:3] == ["gh", "label", "create"]:
+            if cmd[3] in on_github:
+                return subprocess.CompletedProcess(
+                    cmd, 1, stdout="", stderr=_label_exists_refusal(cmd[3])
+                )
+            on_github.add(cmd[3])
             created.append(cmd[3])
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
         if cmd[:3] == ["gh", "repo", "view"]:
@@ -208,7 +232,7 @@ def test_with_nobody_at_a_terminal_a_pending_migration_is_refused(
 ) -> None:
     cap = _install(tmp_path, ("0.60.0", ["type:new"]))
     code, created = _run_migrate(mg, monkeypatch, cap, stdin=io.StringIO(""))
-    assert code != 0
+    assert code == 2
     assert created == []
     assert not (cap / "project" / "migrations-applied.yaml").exists()
     assert _stamp(cap) == STAMP_BEFORE
@@ -253,7 +277,7 @@ def test_an_answer_cut_short_at_a_terminal_records_nothing(mg, monkeypatch, tmp_
     """Input that ends before a change is answered is no answer from a person."""
     cap = _install(tmp_path, ("0.60.0", ["type:new"]))
     code, created = _run_migrate(mg, monkeypatch, cap, stdin=_Terminal(""))
-    assert code != 0
+    assert code == 2
     assert created == []
     assert not (cap / "project" / "migrations-applied.yaml").exists()
     assert _stamp(cap) == STAMP_BEFORE
@@ -278,3 +302,35 @@ def test_a_dry_run_with_nobody_at_a_terminal_prints_the_plan_and_writes_nothing(
     assert "label-create `type:new`" in capsys.readouterr().out
     assert not (cap / "project" / "migrations-applied.yaml").exists()
     assert _stamp(cap) == STAMP_BEFORE
+
+
+# ----- a label a run cut short already created -----------------------
+
+
+def test_a_migration_cut_short_goes_through_when_run_again(mg, monkeypatch, tmp_path) -> None:
+    """The label created before the input ended exists on the second run, and
+    counts as applied rather than failing the migration."""
+    cap = _install(tmp_path, ("0.60.0", ["type:first", "type:second"]))
+    on_github: set[str] = set()
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=_Terminal("y\n"), labels=on_github)
+    assert code == 2
+    assert created == ["type:first"]
+    assert not (cap / "project" / "migrations-applied.yaml").exists()
+
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=_Terminal("y\ny\n"), labels=on_github)
+    assert code == 0
+    assert created == ["type:second"]
+    [entry] = _applied(cap)
+    assert entry["changes"] == ["label-create `type:first`", "label-create `type:second`"]
+    assert entry.get("declined") == []
+    assert "by: migrate" in _stamp(cap)
+
+
+def test_a_label_create_refused_for_another_reason_still_fails(mg, monkeypatch) -> None:
+    def fake_run(cmd, *args, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 403: Forbidden\n")
+
+    monkeypatch.setattr(mg.subprocess, "run", fake_run)
+    result = mg._execute_label_create({"kind": "label-create", "name": "type:new"})
+    assert result.status == "failed"
+    assert "HTTP 403" in result.detail

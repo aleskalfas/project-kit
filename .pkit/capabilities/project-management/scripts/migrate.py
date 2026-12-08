@@ -66,6 +66,12 @@ MIGRATE_COMMAND = f"pkit {CAPABILITY_NAME} migrate"
 # How a person answered a change: `unanswered` where nobody did.
 Answer = Literal["confirmed", "declined", "unanswered"]
 
+# What became of a change within a migration.
+ChangeStatus = Literal["applied", "declined", "skipped", "failed"]
+
+# How `gh label create` words its refusal of a label the repository has.
+_LABEL_EXISTS = "already exists"
+
 
 @dataclass
 class Migration:
@@ -82,7 +88,7 @@ class ChangeResult:
     """Outcome of one change within a migration."""
 
     summary: str
-    status: str  # "applied" | "declined" | "skipped" | "failed"
+    status: ChangeStatus
     detail: str = ""
 
 
@@ -518,6 +524,14 @@ def _execute_label_create(change: dict[str, Any]) -> ChangeResult:
         text=True,
         check=False,
     )
+    if proc.returncode != 0 and _LABEL_EXISTS in proc.stderr:
+        # A run that ended before its migration was recorded may have created
+        # it, so running that migration again must not fail on it.
+        return ChangeResult(
+            _describe_change(change),
+            "applied",
+            f"label `{name}` already exists; left as it is",
+        )
     if proc.returncode != 0:
         return ChangeResult(
             _describe_change(change),

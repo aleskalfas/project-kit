@@ -2710,8 +2710,8 @@ The migrate script:
 - Refuses to run if pre-check fails (drift in basic state breaks migration plan computation).
 - Reads pending migration manifests (versions present in `migrations/` but not yet in the adopter's `project/migrations-applied.yaml`).
 - Presents the change plan and prompts for **per-change confirmation** — no batch `--yes` flag by default.
-- Refuses where nobody is at a terminal to answer: it applies nothing, records nothing and leaves the bootstrap stamp as it was, exits non-zero, and names each pending migration and the command to run at a terminal. A `--dry-run` still prints the plan there and writes nothing.
-- Executes confirmed changes via `gh` mutations.
+- Refuses where nobody is at a terminal to answer: it applies nothing, records nothing and leaves the bootstrap stamp as it was, exits 2, and names each pending migration and the command to run at a terminal. A `--dry-run` still prints the plan there and writes nothing.
+- Executes confirmed changes via `gh` mutations. A confirmed `label-create` whose label already exists counts as applied and leaves the label as it is, so running again a migration that a run left unrecorded does not fail on a label that run created.
 - Records a migration in the adopter's state file only once a person answered each of its changes and none failed (idempotent: re-runs are no-ops). The entry lists the changes the person applied, and those they declined as declined.
 
 The discipline that pins this lifecycle — including the same-PR-as-surface-change rule for migration manifests — is [project-management:DEC-017-prerequisites-bootstrap-migrate-discipline].
