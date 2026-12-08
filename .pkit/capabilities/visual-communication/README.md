@@ -31,6 +31,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/series.py
         - .pkit/capabilities/visual-communication/scripts/_lib/series.py
         - .pkit/capabilities/visual-communication/scripts/_lib/series_writing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_names.py
         - .pkit/capabilities/visual-communication/scripts/_lib/records.py
         - .pkit/capabilities/visual-communication/scripts/intent.py
         - .pkit/capabilities/visual-communication/scripts/new.py
@@ -368,13 +369,13 @@ Before you release a library for other projects, sync from a tagged install of t
 
 Stamps a new piece's first files, from what you choose ([A piece](files.md#a-piece)).
 
-- **Takes** a name no piece of the location holds, and the choices of `piece.yaml`: `--top <place>/<component>`, `--brand <place>`, `--language <language>` for each language, the source language first, `--audience <text>` and `--shown <text>`. `--explains` sets `explains: true`. `--medium <medium>`, or `--medium <medium>=<size>[,<size>...]` with the sizes that medium shows, `--export <format>`, `--notation <place>` and `--mode <axis>=<mode>[,<mode>...]` each repeat, and each may be left out. `--top`, `--brand` and `--notation` take a library by its place or its name, and `piece.yaml` holds each as typed. Each `--medium` names its sizes, or none does.
+- **Takes** a name no piece or series of the location holds, and the choices of `piece.yaml`: `--top <place>/<component>`, `--brand <place>`, `--language <language>` for each language, the source language first, `--audience <text>` and `--shown <text>`. `--explains` sets `explains: true`. `--medium <medium>`, or `--medium <medium>=<size>[,<size>...]` with the sizes that medium shows, `--export <format>`, `--notation <place>` and `--mode <axis>=<mode>[,<mode>...]` each repeat, and each may be left out. `--top`, `--brand` and `--notation` take a library by its place or its name, and `piece.yaml` holds each as typed. Each `--medium` names its sizes, or none does.
 - **Writes** `pieces/<piece>/` in one change, never over a file:
   - `piece.yaml`, with those choices and `state: draft`, and no lock;
   - a content file for each language, holding each field of the top it can leave empty, empty; a field of another type, such as a number, is left out. A deck's or a site's pages are one page in the top's first layout, each of its slots empty. The top is read from the newest version of its library the location holds that the installed capability reads;
   - `brief.yaml`, holding its binding and saying nothing yet ([The brief](files.md#the-brief)).
 - **Prints** the files it wrote, and that `pkit visual render <piece>` comes next. That first render writes the lock, as for a piece written by hand ([The lock](files.md#the-lock)).
-- **Refuses** a name taken or not a piece's name, and a choice the piece's schema refuses. It refuses a library the location lacks, naming `pkit visual add` for one the capability ships, and one it holds no version of that the installed capability reads. It refuses a top its library lacks, and a file it writes that is reached through a link.
+- **Refuses** a name taken or not a piece's name, and a choice the piece's schema refuses. It refuses a series' name, naming another name for the piece or renaming the series, since a series' pieces export into one folder named by it ([A series](files.md#a-series)). It refuses the name of an entry a removed final piece left reserved in a series, naming another name for the piece, since a new piece under it would stand in that entry and lose its pin. It refuses a library the location lacks, naming `pkit visual add` for one the capability ships, and one it holds no version of that the installed capability reads. It refuses a top its library lacks, and a file it writes that is reached through a link.
 - **Exits** 0 when it stamped the piece; 1 when it refused, with nothing written, or a write failed, leaving no part of it ([Commands](#commands)); 2 on a usage error.
 
 ### `pkit visual render <piece>`
@@ -442,12 +443,12 @@ Marks a piece final, and names the version handed out, whatever changed since ([
 
 Takes a final piece up again, as a new piece copied from it: a draft with its lock pinned ([The lock](files.md#the-lock)).
 
-- **Takes** a piece with a version handed out, and a name no piece of the location holds.
+- **Takes** a piece with a version handed out, and a name no piece or series of the location holds.
 - **Copies** the piece's folder whole into `pieces/<name>/`, but for what only its past holds: `exports.yaml`, `findings.yaml`, `handed-out/` and `current-copy/`.
 - **Writes the new `piece.yaml`** as the final piece's, with `state: draft`, `pinned: true` and the lock of the version handed out, and without `copy-place`. Every other byte stays.
 - **Prints** the lock it pinned, and each input that changed since that version, which the copy holds as it stands. Then it names the new piece: commit its folder.
 - **Leaves** the final piece as it was, and every series: the copy joins none until you add it with [`pkit visual series add`](#pkit-visual-series-command).
-- **Refuses** a piece with no version handed out, as a piece set final by hand is, and a name taken or not a piece's name. It refuses a version whose lock it cannot read, and a file it copies or writes that is reached through a link.
+- **Refuses** a piece with no version handed out, as a piece set final by hand is, and a name taken or not a piece's name. It refuses a series' name and the name of an entry a removed final piece left reserved, as [`pkit visual new`](#pkit-visual-new-piece) does, each naming its way out. It refuses a version whose lock it cannot read, and a file it copies or writes that is reached through a link.
 - **Exits** 0 when it copied the piece; 1 when it refused, with nothing written, or a write failed, leaving no part of it ([Commands](#commands)); 2 on a usage error.
 
 ### `pkit visual series <command>`
