@@ -2,6 +2,9 @@
 authors:
   - Aleš Kalfas <kalfas.ales@gmail.com>
 started: 2026-12-05
+retired: 2026-12-08
+produced:
+  - product-development:DEC-001
 ---
 
 # Idea to product
