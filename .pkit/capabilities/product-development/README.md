@@ -81,9 +81,9 @@ Its commands answer to `pkit product`, once a later release ships them (point 4)
 
 ## Credits and sources
 
-The method comes from *Vision in Design: A Guidebook for Innovators* (Paul Hekkert and Matthijs van Dijk, BIS Publishers, 2011). Testing with people draws on *Lean UX* (Jeff Gothelf and Josh Seiden), and interviewing on *Lean Customer Development* (Cindy Alvarez). The form of a principle use's argument comes from design propositions (David Denyer, David Tranfield and Joan Ernst van Aken, 2008) and realist evaluation (Ray Pawson and Nick Tilley, 1997).
+The method comes from *Vision in Design* (Paul Hekkert and Matthijs van Dijk, BIS Publishers, 2011). Testing with people draws on *Lean UX* (Jeff Gothelf and Josh Seiden), and interviewing on *Lean Customer Development* (Cindy Alvarez). The form of a principle use's argument comes from design propositions (David Denyer, David Tranfield and Joan Ernst van Aken, 2008) and realist evaluation (Ray Pawson and Nick Tilley, 1997).
 
-The capability tells the method in its own words and with its own examples, and ships no passage of any source (point 11). The titles may be trademarks of their owners, and are used here only to credit the sources.
+The capability tells the method in its own words and with its own examples, and ships no passage of any source (point 11).
 
 ## Citing this capability's decisions
 
