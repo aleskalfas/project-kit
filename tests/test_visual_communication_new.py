@@ -18,12 +18,11 @@ from tests.test_visual_communication_pipeline import every_file
 from tests.visual_communication_project import (
     CONFIG,
     add_library,
-    bound,
     importable,
     project,
     taken,
     write,
-    yaml_text,
+    write_series,
 )
 from tests.visual_communication_writes import FULL, failing
 
@@ -243,16 +242,11 @@ def test_it_refuses_a_name_taken_and_writes_over_nothing(tmp_path: Path) -> None
     assert f"{FOLDER} lies in the location already, so the name `{PIECE}` is taken" in said
 
 
-def _series(root: Path, name: str, *pieces: Any) -> None:
-    """The series `name` in the location, listing `pieces`."""
-    write(root / f"visual/series/{name}.yaml", yaml_text(bound("series", pieces=list(pieces))))
-
-
 def test_it_refuses_a_series_name_naming_another_name_or_renaming_the_series(
     tmp_path: Path,
 ) -> None:
     root = _with_libraries(tmp_path)
-    _series(root, PIECE, "opening")
+    write_series(root, PIECE, "opening")
     said = _refused(root, PIECE, "--top", "foundations/deck", *CHOSEN)
     assert f"the series `{PIECE}` takes the name `{PIECE}`" in said
     assert "give the new piece another name, or give the series another name" in said
@@ -262,7 +256,7 @@ def test_it_refuses_the_name_of_an_entry_a_removed_final_piece_left_reserved(
     tmp_path: Path,
 ) -> None:
     root = _with_libraries(tmp_path)
-    _series(root, "talks", "opening", {"piece": PIECE, "pin": 2})
+    write_series(root, "talks", "opening", {"piece": PIECE, "pin": 2})
     said = _refused(root, PIECE, "--top", "foundations/deck", *CHOSEN)
     assert f"the series `talks` keeps the entry `{PIECE}` pinned at 2" in said
     assert "give the new piece another name" in said
@@ -270,7 +264,7 @@ def test_it_refuses_the_name_of_an_entry_a_removed_final_piece_left_reserved(
 
 def test_it_takes_a_name_no_series_holds(tmp_path: Path) -> None:
     root = _with_libraries(tmp_path)
-    _series(root, "talks", "opening", {"piece": "closing", "pin": 2})
+    write_series(root, "talks", "opening", {"piece": "closing", "pin": 2})
     stamped = _new(root, PIECE, "--top", "foundations/deck", *CHOSEN)
     assert stamped.returncode == 0, stamped.stderr
     assert (root / FOLDER / "piece.yaml").is_file()
