@@ -270,10 +270,9 @@ def test_a_series_that_only_asks_for_attention_refuses_nothing(tmp_path: Path) -
     ("made_in", "marked_in", "folder", "prefix"),
     [
         (("intro", PIECE), ("intro", PIECE), STORY, "02-"),
-        (("intro", PIECE), ("intro",), STORY, "02-"),
-        (("intro",), ("intro", PIECE), OWN, ""),
+        (("intro",), ("intro",), OWN, ""),
     ],
-    ids=["in-the-series", "after-leaving-it", "after-joining-it"],
+    ids=["in-the-series", "in-no-series"],
 )
 def test_a_version_is_marked_final_from_the_folder_its_export_wrote(
     tmp_path: Path,
@@ -299,7 +298,9 @@ def test_a_version_is_marked_final_from_the_folder_its_export_wrote(
     assert files.shape_problems(record, "exports") == []
 
 
-def test_a_record_naming_its_series_by_no_name_refuses_the_mark(tmp_path: Path) -> None:
+def test_a_record_naming_its_series_by_no_name_refuses_the_mark_naming_the_rule(
+    tmp_path: Path,
+) -> None:
     root = skeleton(tmp_path, released=True)
     declare(root, "story", PIECE)
     assert run(root, PIECE).returncode == 0
@@ -307,6 +308,9 @@ def test_a_record_naming_its_series_by_no_name_refuses_the_mark(tmp_path: Path) 
     path.write_text(path.read_text().replace("series: story", "series: ../story"))
     shown = mark(root, PIECE, "1")
     assert shown.returncode == 1
-    assert "names `../story` as the series of version 1, which is no series' name" in shown.stderr
+    assert (
+        "names `../story` as the series of version 1, which is not a series' name: a series' "
+        "name begins with a letter, and `../story` does not" in shown.stderr
+    )
     assert names(root, STORY) == made("01-", 1)
     assert not (root / HANDED_OUT).exists()

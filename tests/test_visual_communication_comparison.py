@@ -983,6 +983,79 @@ def test_a_physical_size_keeps_its_proportion_within_the_rounding_of_whole_milli
     assert said(compared(root, "parts", "1.0.0", "1.1.0").breaks) == breaks
 
 
+def declaring_position(carries: bool | None, status: str = "stable") -> Change:
+    """The slides, marked `status`, declaring that their pieces' current copies carry their
+    position where `carries` is true, that they do not where it is false, and nothing where
+    it is None (DEC-085 point 3)."""
+
+    def change(spec: Any) -> None:
+        slides = spec["components"]["slides"]
+        slides["status"] = status
+        if carries is not None:
+            slides["copy-carries-position"] = carries
+
+    return change
+
+
+COMES = (
+    "`parts/slides`: comes to declare that its pieces' current copies carry their position "
+    "(DEC-085 point 3)"
+)
+CEASES = (
+    "`parts/slides`: ceases to declare that its pieces' current copies carry their position "
+    "(DEC-085 point 3)"
+)
+
+#: What a stable top declares of its pieces' current copies, earlier and later, each with
+#: the breaks of the move. Declaring nothing and declaring `false` give no position alike.
+DECLARATIONS: dict[str, tuple[bool | None, bool | None, list[str]]] = {
+    "true after nothing": (None, True, [COMES]),
+    "true after false": (False, True, [COMES]),
+    "false after true": (True, False, [CEASES]),
+    "nothing after true": (True, None, [CEASES]),
+    "false after nothing": (None, False, []),
+    "nothing after false": (False, None, []),
+    "true kept": (True, True, []),
+}
+
+
+@pytest.mark.parametrize("earlier,later,breaks", DECLARATIONS.values(), ids=DECLARATIONS.keys())
+def test_a_stable_top_that_changes_whether_its_copy_carries_the_position_breaks(
+    tmp_path: Path, earlier: bool | None, later: bool | None, breaks: list[str]
+) -> None:
+    """A page that links a copy of the top's pieces would lose it at their next export, so
+    the change needs a major (DEC-085 point 3, DEC-003 points 6 and 7). A top that declares
+    nothing gives no position, as one that declares `false` does, so a move between the two
+    is no change."""
+    root = project(tmp_path)
+    foundations(root)
+    for version, carries in (("1.0.0", earlier), ("1.1.0", later)):
+        spec = copy.deepcopy(PARTS)
+        declaring_position(carries)(spec)
+        write_parts(root, version, spec)
+
+    found = compared(root, "parts", "1.0.0", "1.1.0")
+
+    assert said(found.breaks) == breaks
+    assert found.allowed == (not breaks)
+
+
+@pytest.mark.parametrize("earlier,later", [(None, True), (True, False)], ids=["comes", "ceases"])
+def test_an_experimental_top_may_change_whether_its_copy_carries_the_position_in_any_release(
+    tmp_path: Path, earlier: bool | None, later: bool | None
+) -> None:
+    """An experimental top promises nothing of its pieces' current copies (DEC-003 point
+    7)."""
+    root = project(tmp_path)
+    foundations(root)
+    for version, carries in (("1.0.0", earlier), ("1.1.0", later)):
+        spec = copy.deepcopy(PARTS)
+        declaring_position(carries, status="experimental")(spec)
+        write_parts(root, version, spec)
+
+    assert said(compared(root, "parts", "1.0.0", "1.1.0").breaks) == []
+
+
 def test_a_version_that_changes_nothing_needs_a_patch(tmp_path: Path) -> None:
     found = compared_parts(tmp_path, lambda spec: None)
 
