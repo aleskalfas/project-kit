@@ -1,0 +1,17 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit project-management migrate` now records a migration only once a person
+  answered each of its changes at a terminal, as DEC-017's per-change gate asks
+  (#3894). With nobody at a terminal to answer and a migration pending, it
+  refuses with exit code 2: it applies nothing, records nothing, leaves the
+  bootstrap stamp as it was, and names each pending migration and the command
+  to run at a terminal. Before, such a run skipped every change, recorded the
+  migration as applied and refreshed the stamp, so the changes were never
+  offered again. Input that ends before a change is answered is likewise no
+  answer. A change the person declines is now recorded as declined, under a new
+  `declined` key of the migration's entry in `migrations-applied.yaml`, beside
+  the changes they applied. A `--dry-run` with no terminal still prints the plan
+  and writes nothing.

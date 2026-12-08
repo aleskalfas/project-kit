@@ -1,15 +1,21 @@
-"""project-management's migrate: a label-delete refuses while an issue of work uses the label.
+"""project-management's migrate: what it applies, and what it records.
 
 A `label-delete` change with `refuse_if_used` (its default) lists the issues that
 carry the label first. The listing runs through the one read of issues, which
 leaves a state issue out by its marker (DEC-058 point 3, #2139), so a label
-that only state issues carry is not in use. `gh` is stood in for at
-`subprocess.run`, so no test reaches GitHub.
+that only state issues carry is not in use.
+
+A migration is recorded only once a person answered each of its changes at a
+terminal (DEC-017, #3894). With nobody there to answer, `migrate` refuses and
+records nothing; a change the person declines is recorded as declined.
+
+`gh` and `git` are stood in for at `subprocess.run`, so no test reaches GitHub.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -112,3 +118,163 @@ def test_no_listing_when_the_change_allows_a_used_label(mg, monkeypatch) -> None
     result = mg._execute_label_delete({**CHANGE, "refuse_if_used": False})
     assert result.status == "applied"
     assert [call[:3] for call in calls] == [["gh", "label", "delete"]]
+
+
+# ----- who answers a pending migration's changes (#3894) -------------
+
+
+class _Terminal(io.StringIO):
+    """Standard input a person types the given answers into."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+STAMP_BEFORE = (
+    "schema_version: 1\n"
+    "pkit_schema: project-management:bootstrap-stamp\n"
+    "bootstrap:\n"
+    "  completed_at: '2026-01-01T00:00:00+00:00'\n"
+    "  capability_version: 0.59.0\n"
+    "  by: bootstrap\n"
+    "  repo: null\n"
+)
+
+
+def _install(tmp_path: Path, *manifests: tuple[str, list[str]]) -> Path:
+    """An installed capability with a bootstrap stamp and a pending `label-create`
+    manifest for each (version, label names) given."""
+    cap = tmp_path / ".pkit" / "capabilities" / "project-management"
+    (cap / "project").mkdir(parents=True)
+    (cap / "migrations").mkdir()
+    (cap / "package.yaml").write_text(
+        "schema_version: 2\ncomponent:\n  kind: capability\n"
+        "  name: project-management\n  version: 0.61.0\n",
+        encoding="utf-8",
+    )
+    (cap / "project" / "bootstrap-stamp.yaml").write_text(STAMP_BEFORE, encoding="utf-8")
+    for version, labels in manifests:
+        changes = "".join(f"  - kind: label-create\n    name: {label}\n" for label in labels)
+        (cap / "migrations" / f"{version}.yaml").write_text(
+            f"schema_version: 1\ntarget_version: {version}\ndescription: Adds labels.\n"
+            f"changes:\n{changes}",
+            encoding="utf-8",
+        )
+    return cap
+
+
+def _run_migrate(
+    mg, monkeypatch, cap: Path, *, stdin: io.StringIO, dry_run: bool = False
+) -> tuple[int, list[str]]:
+    """Run `migrate` as its command does; return its exit code and each label created."""
+    created: list[str] = []
+
+    def fake_run(cmd, *args, **kwargs):
+        cmd = list(cmd)
+        if cmd[:3] == ["gh", "label", "create"]:
+            created.append(cmd[3])
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        if cmd[:3] == ["gh", "repo", "view"]:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="offline")
+        if cmd[:3] == ["git", "config", "user.name"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout="Tester\n", stderr="")
+        if cmd[:3] == ["git", "config", "user.email"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout="t@example.com\n", stderr="")
+        if cmd[:1] == ["git"]:
+            return subprocess.CompletedProcess(cmd, 128, stdout="", stderr="not a repo")
+        raise AssertionError(f"unexpected call: {cmd}")
+
+    monkeypatch.setattr(mg.subprocess, "run", fake_run)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.setattr(sys, "stdin", stdin)
+    argv = ["migrate.py", "--capability-root", str(cap)]
+    monkeypatch.setattr(sys, "argv", [*argv, "--dry-run"] if dry_run else argv)
+    return mg.main(), created
+
+
+def _applied(cap: Path) -> list[dict]:
+    from ruamel.yaml import YAML
+
+    path = cap / "project" / "migrations-applied.yaml"
+    return list(YAML(typ="safe").load(path.read_text(encoding="utf-8"))["applied"])
+
+
+def _stamp(cap: Path) -> str:
+    return (cap / "project" / "bootstrap-stamp.yaml").read_text(encoding="utf-8")
+
+
+def test_with_nobody_at_a_terminal_a_pending_migration_is_refused(
+    mg, monkeypatch, tmp_path
+) -> None:
+    cap = _install(tmp_path, ("0.60.0", ["type:new"]))
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=io.StringIO(""))
+    assert code != 0
+    assert created == []
+    assert not (cap / "project" / "migrations-applied.yaml").exists()
+    assert _stamp(cap) == STAMP_BEFORE
+
+
+def test_the_refusal_names_each_pending_migration_and_the_command(
+    mg, monkeypatch, tmp_path, capsys
+) -> None:
+    cap = _install(tmp_path, ("0.60.0", ["type:new"]), ("0.61.0", ["type:newer"]))
+    _run_migrate(mg, monkeypatch, cap, stdin=io.StringIO(""))
+    err = capsys.readouterr().err
+    assert "0.60.0" in err
+    assert "0.61.0" in err
+    assert "pkit project-management migrate" in err
+
+
+def test_a_declined_change_is_recorded_as_declined(mg, monkeypatch, tmp_path) -> None:
+    cap = _install(tmp_path, ("0.60.0", ["type:yes", "type:no"]))
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=_Terminal("y\nn\n"))
+    assert code == 0
+    assert created == ["type:yes"]
+    [entry] = _applied(cap)
+    assert entry["version"] == "0.60.0"
+    assert entry["changes"] == ["label-create `type:yes`"]
+    assert entry.get("declined") == ["label-create `type:no`"]
+
+
+def test_every_change_confirmed_records_the_migration_and_refreshes_the_stamp(
+    mg, monkeypatch, tmp_path
+) -> None:
+    cap = _install(tmp_path, ("0.60.0", ["type:new"]))
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=_Terminal("y\n"))
+    assert code == 0
+    assert created == ["type:new"]
+    [entry] = _applied(cap)
+    assert entry["version"] == "0.60.0"
+    assert entry["changes"] == ["label-create `type:new`"]
+    assert "by: migrate" in _stamp(cap)
+
+
+def test_an_answer_cut_short_at_a_terminal_records_nothing(mg, monkeypatch, tmp_path) -> None:
+    """Input that ends before a change is answered is no answer from a person."""
+    cap = _install(tmp_path, ("0.60.0", ["type:new"]))
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=_Terminal(""))
+    assert code != 0
+    assert created == []
+    assert not (cap / "project" / "migrations-applied.yaml").exists()
+    assert _stamp(cap) == STAMP_BEFORE
+
+
+def test_with_nobody_at_a_terminal_and_nothing_pending_none_is_reported(
+    mg, monkeypatch, tmp_path, capsys
+) -> None:
+    cap = _install(tmp_path)
+    code, _ = _run_migrate(mg, monkeypatch, cap, stdin=io.StringIO(""))
+    assert code == 0
+    assert "No pending migrations." in capsys.readouterr().out
+
+
+def test_a_dry_run_with_nobody_at_a_terminal_prints_the_plan_and_writes_nothing(
+    mg, monkeypatch, tmp_path, capsys
+) -> None:
+    cap = _install(tmp_path, ("0.60.0", ["type:new"]))
+    code, created = _run_migrate(mg, monkeypatch, cap, stdin=io.StringIO(""), dry_run=True)
+    assert code == 0
+    assert created == []
+    assert "label-create `type:new`" in capsys.readouterr().out
+    assert not (cap / "project" / "migrations-applied.yaml").exists()
+    assert _stamp(cap) == STAMP_BEFORE
