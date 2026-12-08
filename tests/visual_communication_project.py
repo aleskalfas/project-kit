@@ -369,6 +369,14 @@ def write_piece(root: Path, name: str, location: str = "visual", **fields: Any) 
     return write(root / location / "pieces" / name / "piece.yaml", yaml_text(piece))
 
 
+def write_series(root: Path, name: str, *pieces: Any) -> Path:
+    """The series `name` in the location, listing `pieces`."""
+    return write(
+        root / "visual" / "series" / f"{name}.yaml",
+        yaml_text(bound("series", pieces=list(pieces))),
+    )
+
+
 #: A colour and a dimension that no mode of the test brand gives, for an axis of a brand's own.
 WINTER_ACCENT = {"colorSpace": "srgb", "components": [0.2, 0.4, 0.6], "alpha": 1}
 COMPACT_SPACE = {"value": 6, "unit": "px"}

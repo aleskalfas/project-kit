@@ -75,37 +75,38 @@ def load(target_root: Path, *, release: Path | None = None) -> ModuleType:
     tree = release if release is not None else target_root / ".pkit"
     path = tree / READER
     shown = path.as_posix() if release is not None else (Path(".pkit") / READER).as_posix()
-    fix = (
-        "the running pkit's own tree lacks it: reinstall or upgrade pkit"
-        if release is not None
-        else agent_tool_access.behind(target_root)
-    )
     try:
         stat = path.stat()
     except OSError:
         raise Unreachable(
-            f"the tree holds no reader of the agents overlay's values at {shown}; {fix}"
+            f"the tree holds no reader of the agents overlay's values at {shown}; "
+            f"{agent_tool_access.fix(target_root, release)}"
         ) from None
     key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size)
     if key in _LOADED:
         return _LOADED[key]
     spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", path)  # noqa: TID251  # the reader is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
-        raise Unreachable(f"{shown} cannot be loaded; {fix}")
+        raise Unreachable(
+            f"{shown} cannot be loaded; {agent_tool_access.fix(target_root, release)}"
+        )
     module = importlib.util.module_from_spec(spec)
     previous = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
         spec.loader.exec_module(module)
     except Exception as exc:
-        raise Unreachable(f"{shown} cannot be loaded ({exc}); {fix}") from None
+        raise Unreachable(
+            f"{shown} cannot be loaded ({exc}); {agent_tool_access.fix(target_root, release)}"
+        ) from None
     finally:
         sys.dont_write_bytecode = previous
     missing = [name for name in FUNCTIONS if not callable(getattr(module, name, None))]
     if missing:
         raise Unreachable(
             f"the reader of the agents overlay's values at {shown} has no "
-            f"{', '.join(missing)}, which this command calls; {fix}"
+            f"{', '.join(missing)}, which this command calls; "
+            f"{agent_tool_access.fix(target_root, release)}"
         )
     _LOADED[key] = module
     return module
