@@ -6,7 +6,6 @@ pkit:
     anchors:
       path:
         - .pkit/capabilities/product-development/package.yaml
-        - .pkit/decisions/README.md#citing
       record:
         - product-development:DEC-001
         - product-development:DEC-001#1
@@ -88,7 +87,7 @@ The capability tells the method in its own words and with its own examples, and 
 
 ## Citing this capability's decisions
 
-Cite its decisions in the form the decisions README sets out under [Citing](../../decisions/README.md#citing): `[product-development:DEC-001-product-development-discipline]`.
+Its decisions are cited as [the decisions README, "Citing"](../../decisions/README.md#citing) sets out for a capability's records.
 
 ## Dependencies
 
