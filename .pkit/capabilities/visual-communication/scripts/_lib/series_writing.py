@@ -1,12 +1,17 @@
-"""Writing a series: making one, and adding, moving, taking out and renaming a piece in it
-(visual-communication DEC-085 points 1 and 4, DEC-017 point 7, DEC-002 point 9).
+"""Writing a series: making one, adding, moving, taking out and renaming a piece in it, and
+writing its pins back from the records of exports (visual-communication DEC-085 points 1 and
+4, DEC-017 point 7, DEC-002 point 9).
 
 - **What each does.** `make` writes a new series file, listing its first pieces in the
   order given. `add` puts a piece into a series, last, or after or before a piece it lists;
   `move` puts a piece it lists after or before another; `take_out` takes a piece out; and
   `rename` follows a piece's rename in each series that lists it, a pinned entry keeping its
   pin. `pin` pins a piece's entry at the position it takes, which marking the piece final
-  writes in its own change (`stage`, DEC-085 point 4); no command of a series writes a pin.
+  writes in its own change (`stage`, DEC-085 point 4). `write_pins` gives each entry of a
+  piece the location holds the pin its record of exports gives: a final piece's the
+  position its version handed out carries, any other piece's none. It leaves alone an entry
+  the location lacks, whose pin is a removed final piece's reserved number, and one whose
+  record gives nothing to read, saying so (`Planned.left`).
 - **What each refuses** (`SeriesRefused`), each naming the way out, before anything is
   written: a name that breaks a piece's name's shape; a series that exists, for `make`, or
   that does not or cannot be read, for the others; a piece the location lacks, put into a
@@ -18,7 +23,10 @@
   leaves pins out of order or a piece no free number before a later pin, naming a place the
   piece may take, such as after the later pin. A series that leaves a piece no free number
   already takes an order that leaves fewer short, so the moves the check names for it go
-  through one at a time, and refuses one that leaves as many or more.
+  through one at a time, and refuses one that leaves as many or more. Writing the pins
+  back refuses where the pins the records give are out of order, or two of them share a
+  number, since it mends nothing the records themselves give, and where it would change
+  nothing.
 - **How it writes.** A new series file is written whole: its binding, then `pieces`. A change
   writes `pieces` again in its place, every other byte of the file kept, its comments and
   line endings among them (`records.with_value`); a comment inside the list is not kept. The
@@ -32,8 +40,8 @@ exports, as finality asks, and the series.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -54,12 +62,13 @@ class SeriesRefused(Exception):
 
 @dataclass(frozen=True)
 class Planned:
-    """A series file to write: the series as it will read, the file's text, and what the
-    command did, in words."""
+    """A series file to write: the series as it will read, the file's text, what the command
+    did, in words, and what it leaves for a person to mend, a line each."""
 
     series: sr.Series
     text: str
     did: str
+    left: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -224,6 +233,109 @@ def pin(held: Held, name: str, piece: str) -> Planned:
     return _planned(series, text, entries, f"pinned `{piece}` at {at.text} in the series `{name}`")
 
 
+def write_pins(held: Held, name: str) -> Planned:
+    """The series `name` with each pin written back from the records of exports (DEC-085
+    point 4): each final piece it lists pinned at the position its version handed out
+    carries, and the pin taken off each piece the location holds that has none to give.
+    Refuses where the pins the records give are out of order or share a number, or where
+    nothing would change."""
+    series, text = _existing(held, name)
+    listed = {entry.piece for entry in series.entries if entry.piece in held.pieces}
+    final = series_pins.finals(held.root, held.location, listed)
+    backs = [_written_back(held, entry, final) for entry in series.entries]
+    entries = tuple(entry for entry, _ in backs)
+    left = [note for _, note in backs if note]
+    _recorded_pins_hold(series, entries)
+    if entries == series.entries:
+        rest = "".join(f"; {note}" for note in left)
+        raise SeriesRefused(
+            f"the pins of the series `{name}` are those the records of exports give already, "
+            f"so nothing is written back{rest}"
+        )
+    left += [
+        f"in that order, {fault}: move each piece short of a number after the pin, as "
+        f"`pkit visual check` names it"
+        for fault in _faults(entries)
+    ]
+    done = "; ".join(_pins_changed(series, entries))
+    did = f"wrote back the pins of the series `{name}` from the records of exports: {done}"
+    return replace(_planned(series, text, entries, did), left=tuple(left))
+
+
+def _pins_changed(series: sr.Series, entries: Sequence[sr.Entry]) -> list[str]:
+    """Each pin `entries` changes of `series`' own, in words."""
+    standing = sr.standing(sr.Series(series.name, series.file, tuple(entries)))
+    changed: list[str] = []
+    for old, (new, at) in zip(series.entries, standing, strict=True):
+        if old.pin == new.pin:
+            continue
+        if new.pin is None:
+            changed.append(f"took the pin off `{old.piece}`")
+        elif old.pin is None:
+            changed.append(f"put back the pin of `{new.piece}` at {at.text}")
+        else:
+            changed.append(f"put back the pin of `{new.piece}` at {at.text}, in place of {old.pin}")
+    return changed
+
+
+def _written_back(
+    held: Held, entry: sr.Entry, final: Mapping[str, series_pins.Final | None]
+) -> tuple[sr.Entry, str]:
+    """`entry` with the pin its piece's record of exports gives, and what it leaves for a
+    person to mend, in words, empty where nothing. An entry the location lacks keeps its
+    pin, a removed final piece's reserved number, with no record left to read it from; so
+    does one whose record cannot be read, or whose version carries no position."""
+    piece = entry.piece
+    if piece not in held.pieces:
+        return entry, ""
+    if piece not in final:
+        return sr.Entry(piece), ""
+    handed = final[piece]
+    if handed is None:
+        return entry, (
+            f"the record of exports of the final `{piece}` cannot be read, so its entry stays "
+            f"as it is: `pkit visual check` names what to mend"
+        )
+    if handed.version is None:
+        return sr.Entry(piece), ""
+    if handed.made.position is None:
+        return entry, (
+            f"version {handed.version} of the final `{piece}`, handed out, carries no "
+            f"position, so it joins no series: take it out of `pieces` by hand"
+        )
+    return sr.Entry(piece, handed.made.position), ""
+
+
+def _recorded_pins_hold(series: sr.Series, entries: Sequence[sr.Entry]) -> None:
+    """Refuse the pins written back, `entries`, where they are out of order along the list or
+    two share a number: the records give them so, and nothing written back mends them
+    (DEC-085 point 4). Names the check's finding and its way out."""
+    found = [
+        f"[series-pins-out-of-order] the pin of `{later.piece}` at {later.pin} comes after the "
+        f"pin of `{earlier.piece}` at {earlier.pin}, though positions grow along the list: put "
+        f"the pinned entries in the order of their pins by hand in `pieces`, such as "
+        f"`{later.piece}` before `{earlier.piece}`, each keeping its pin"
+        for earlier, later in sr.out_of_order(entries)
+    ]
+    at: dict[int, list[str]] = {}
+    for entry in entries:
+        if entry.pin is not None:
+            at.setdefault(entry.pin, []).append(entry.piece)
+    found += [
+        f"[series-pin-shared-handed-out] {' and '.join(f'`{piece}`' for piece in pieces)} "
+        f"each take {pin}, the number each one's files went out under, and nothing mends a "
+        f"file handed out: keep each pin, and write the series' other pins by hand, as "
+        f"`pkit visual check` names them"
+        for pin, pieces in at.items()
+        if len(pieces) > 1
+    ]
+    if found:
+        raise SeriesRefused(
+            f"the records of exports give the series `{series.name}` pins that writing them "
+            f"back does not mend, so nothing is written: {'; '.join(found)}"
+        )
+
+
 # --- writing and saying -------------------------------------------------------------------------
 
 
@@ -244,7 +356,8 @@ def write(planned: Sequence[Planned], change: Change) -> None:
 
 def report(planned: Sequence[Planned]) -> list[str]:
     """What a command says, a line each: for each file it wrote, the file and what it did,
-    then the series' pieces in reading order, each with its position."""
+    then the series' pieces in reading order, each with its position, then what it leaves
+    for a person to mend."""
     lines: list[str] = []
     for each in planned:
         lines.append(f"wrote {each.series.file}: {each.did}")
@@ -255,6 +368,7 @@ def report(planned: Sequence[Planned]) -> list[str]:
         if not each.series.entries:
             add = sr.add_command(each.series.name)
             lines.append(f"  none: add a piece with {add}, or remove the file")
+        lines.extend(f"left: {note}" for note in each.left)
     return lines
 
 

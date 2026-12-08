@@ -1,0 +1,16 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit visual series write-pins <series>` writes a series' pins back from the
+  records of exports (DEC-085 point 4, #3899): it pins each final piece the
+  series lists at the position its version handed out carries, takes the pin
+  off each piece the location holds that is not final or has no version
+  handed out, and leaves alone the pin of an entry the location lacks, a
+  removed final piece's reserved number. It writes the series in one change,
+  prints what it wrote and the series' positions, and names on `left:` lines
+  what it leaves for a person to mend. It writes nothing where the pins the
+  records give are out of order or two take one number, naming the finding,
+  or where the pins are those already. The fixes of `series-pin-differs`,
+  `series-final-unpinned` and `series-pin-shared` now name the command.

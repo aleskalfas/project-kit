@@ -233,6 +233,10 @@ def rename_command(piece: str) -> str:
     return f"`pkit visual series rename {piece} <new>`"
 
 
+def write_pins_command(series: str) -> str:
+    return f"`pkit visual series write-pins {series}`"
+
+
 # --- the findings -------------------------------------------------------------------------------
 
 

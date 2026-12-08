@@ -2,9 +2,11 @@
 `pkit visual mark-final` writes the position its version handed out carries into its series
 as its pin, in the change that marks it, and refuses a version made under another position
 than the piece takes today, whatever series each lies in; a removed final piece leaves its
-number reserved; a copy taken up writes nothing to a series; and the check holds each pin to
-the final pieces' records of exports. Run in this process, in a project in the test's own
-folder."""
+number reserved; a copy taken up writes nothing to a series; the check holds each pin to the
+final pieces' records of exports, its fixes naming the command that writes them back; and
+`pkit visual series write-pins` writes them back from those records, in one change, refusing
+the pins the records themselves give out of order or at one number. Run in this process, in
+a project in the test's own folder."""
 
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ from tests.test_visual_communication_series_exports import (
     skeleton,
 )
 from tests.visual_communication_project import (
+    RECORDED_DEFAULT,
     bound,
     importable,
     project,
@@ -39,7 +42,9 @@ from tests.visual_communication_project import (
 )
 from tests.visual_communication_writes import FULL, failing
 
-take_up_script, checks, series = load("visual-communication", "take-up.py", "checks", "series")
+take_up_script, series_script, checks, series = load(
+    "visual-communication", "take-up.py", "series.py", "checks", "series"
+)
 
 FILE = "visual/series/story.yaml"
 
@@ -269,6 +274,7 @@ def test_a_pin_other_than_the_handed_out_position_fails_naming_the_write_back(
     assert series_found(root) == [("series-pin-differs", "fails", FILE, "pieces#2")]
     fix = finding(root, "series-pin-differs").fix
     assert "write the pin back from the record of exports" in fix
+    assert "with `pkit visual series write-pins story`" in fix
     assert "`{piece: fin, pin: 2}`" in fix
     assert "give the piece's folder another name" in fix
 
@@ -278,6 +284,9 @@ def test_a_pin_on_a_piece_that_is_not_final_fails(tmp_path: Path) -> None:
     declare(root, "story", "a", {"piece": "b", "pin": 2})
     assert series_found(root) == [("series-pin-differs", "fails", FILE, "pieces#2")]
     assert "`b` is not final" in finding(root, "series-pin-differs").message
+    assert "take the pin off with `pkit visual series write-pins story`" in (
+        finding(root, "series-pin-differs").fix
+    )
 
 
 def test_a_pin_on_a_final_piece_whose_version_carries_no_position_fails(tmp_path: Path) -> None:
@@ -292,7 +301,9 @@ def test_a_final_piece_listed_with_no_pin_fails_naming_the_write_back(tmp_path: 
     final(root, "fin", 2)
     declare(root, "story", "a", "fin")
     assert series_found(root) == [("series-final-unpinned", "fails", FILE, "pieces#2")]
-    assert "`{piece: fin, pin: 2}`" in finding(root, "series-final-unpinned").fix
+    fix = finding(root, "series-final-unpinned").fix
+    assert "with `pkit visual series write-pins story`" in fix
+    assert "`{piece: fin, pin: 2}`" in fix
 
 
 def test_a_final_piece_no_series_lists_fails_at_its_record(tmp_path: Path) -> None:
@@ -302,8 +313,9 @@ def test_a_final_piece_no_series_lists_fails_at_its_record(tmp_path: Path) -> No
     record = "visual/pieces/fin/exports.yaml"
     assert series_found(root) == [("series-final-unpinned", "fails", record, "handed-out")]
     fix = finding(root, "series-final-unpinned").fix
-    assert "write the pin back from the record of exports" in fix
+    assert "list `fin` by hand in a series" in fix
     assert "such as `story`" in fix
+    assert "with `pkit visual series write-pins story`" in fix
 
 
 def test_a_final_piece_whose_version_carries_no_position_in_a_series_fails(
@@ -322,6 +334,7 @@ def test_two_pins_at_one_number_fail_where_files_went_out_under_one_alone(
     final(root, "fin", 2)
     declare(root, "story", {"piece": "fin", "pin": 2}, {"piece": "b", "pin": 2})
     assert ("series-pin-shared", "fails", FILE, "pieces#2") in series_found(root)
+    assert "with `pkit visual series write-pins story`" in finding(root, "series-pin-shared").fix
 
 
 def test_two_final_pieces_whose_records_give_one_pin_ask_for_attention(tmp_path: Path) -> None:
@@ -337,3 +350,143 @@ def test_pins_out_of_order_fail(tmp_path: Path) -> None:
     declare(root, "story", {"piece": "gone", "pin": 3}, {"piece": "kept", "pin": 2})
     assert series_found(root) == [("series-pins-out-of-order", "fails", FILE, "pieces#2")]
     assert "in the order of their pins" in finding(root, "series-pins-out-of-order").fix
+
+
+# --- writing the pins back ----------------------------------------------------------------------
+
+
+def write_pins(root: Path) -> list[str]:
+    """What `pkit visual series write-pins story` says, having written, the location it
+    records left out."""
+    done = run_main(series_script, "write-pins", "story", cwd=root)
+    assert done.returncode == 0, done.stderr
+    return [line for line in done.stdout.splitlines() if line != RECORDED_DEFAULT]
+
+
+def write_pins_refused(root: Path) -> str:
+    """What a refused `pkit visual series write-pins story` says, having written nothing."""
+    before = every_file(root)
+    done = run_main(series_script, "write-pins", "story", cwd=root)
+    assert done.returncode == 1, done.stdout
+    assert done.stdout == ""
+    assert every_file(root) == before
+    return done.stderr
+
+
+@pytest.mark.parametrize(
+    ("entry", "done"),
+    [
+        ("fin", "put back the pin of `fin` at 02"),
+        ({"piece": "fin", "pin": 3}, "put back the pin of `fin` at 02, in place of 3"),
+    ],
+    ids=["missing", "wrong"],
+)
+def test_write_pins_puts_back_a_final_pieces_pin_from_its_record(
+    tmp_path: Path, entry: Any, done: str
+) -> None:
+    root = holding(tmp_path, "a", "b")
+    final(root, "fin", 2)
+    declare(root, "story", "a", entry, "b")
+    assert series_found(root) != []
+    assert write_pins(root) == [
+        f"wrote {FILE}: wrote back the pins of the series `story` from the records of exports: "
+        f"{done}",
+        "the series `story`, in reading order:",
+        "  01 a",
+        "  02 fin, pinned at 2",
+        "  03 b",
+    ]
+    assert order(root) == [("a", None), ("fin", 2), ("b", None)]
+    assert series_found(root) == []
+
+
+@pytest.mark.parametrize("state", ["draft", "final"], ids=["not-final", "final-by-hand"])
+def test_write_pins_takes_off_a_pin_no_record_gives(tmp_path: Path, state: str) -> None:
+    """A piece that is not final, and one set final by hand with no version handed out, have
+    no position their files carry, so their record gives no pin."""
+    root = holding(tmp_path, "a")
+    write_piece(root, "b", state=state)
+    declare(root, "story", "a", {"piece": "b", "pin": 3})
+    said = write_pins(root)
+    assert said[0] == (
+        f"wrote {FILE}: wrote back the pins of the series `story` from the records of exports: "
+        f"took the pin off `b`"
+    )
+    assert order(root) == [("a", None), ("b", None)]
+    assert series_found(root) == []
+
+
+def test_write_pins_leaves_a_reserved_numbers_pin_alone(tmp_path: Path) -> None:
+    root = holding(tmp_path, "a", "b")
+    declare(root, "story", "a", {"piece": "gone", "pin": 3}, {"piece": "b", "pin": 5})
+    said = write_pins(root)
+    assert said[2:] == ["  01 a", "  03 gone, pinned at 3", "  04 b"]
+    assert order(root) == [("a", None), ("gone", 3), ("b", None)]
+    assert series_found(root) == []
+
+
+@pytest.mark.parametrize(
+    ("records", "listed", "words"),
+    [
+        (
+            {"one": 3, "two": 2},
+            ("one", "two"),
+            "[series-pins-out-of-order] the pin of `two` at 2 comes after the pin of `one` at 3",
+        ),
+        (
+            {"one": 2, "two": 2},
+            ({"piece": "one", "pin": 2}, "two"),
+            "[series-pin-shared-handed-out] `one` and `two` each take 2",
+        ),
+    ],
+    ids=["out-of-order", "one-pin"],
+)
+def test_write_pins_writes_nothing_where_the_records_give_pins_it_cannot_mend(
+    tmp_path: Path, records: dict[str, int], listed: tuple[Any, ...], words: str
+) -> None:
+    root = project(tmp_path)
+    for piece, position in records.items():
+        final(root, piece, position)
+    declare(root, "story", *listed)
+    said = write_pins_refused(root)
+    assert "pins that writing them back does not mend, so nothing is written" in said
+    assert words in said
+
+
+def test_write_pins_refuses_where_the_pins_are_those_the_records_give(tmp_path: Path) -> None:
+    root = holding(tmp_path, "a")
+    final(root, "fin", 2)
+    declare(root, "story", "a", {"piece": "fin", "pin": 2})
+    assert "are those the records of exports give already" in write_pins_refused(root)
+
+
+def test_write_pins_names_what_it_leaves_for_a_person_to_mend(tmp_path: Path) -> None:
+    """Pinning a final piece listed after two others leaves one of them no free number
+    before the pin, which `move` mends; and a final piece whose version carries no position
+    stays as it is listed, for a person to take out."""
+    root = holding(tmp_path, "a", "b")
+    final(root, "fin", 2)
+    final(root, "plain")
+    declare(root, "story", "a", "b", "fin", "plain")
+    said = write_pins(root)
+    assert order(root) == [("a", None), ("b", None), ("fin", 2), ("plain", None)]
+    assert said[-2:] == [
+        "left: version 1 of the final `plain`, handed out, carries no position, so it joins no "
+        "series: take it out of `pieces` by hand",
+        "left: in that order, `b` has no free number before the pin of `fin` at 2: move each "
+        "piece short of a number after the pin, as `pkit visual check` names it",
+    ]
+
+
+def test_write_pins_writes_the_series_in_one_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = holding(tmp_path, "a")
+    final(root, "fin", 2)
+    declare(root, "story", "a", "fin")
+    before = (root / FILE).read_bytes()
+    failing(monkeypatch, write={"story.yaml"})
+    done = run_main(series_script, "write-pins", "story", cwd=root)
+    assert done.returncode == 1
+    assert FULL in done.stderr
+    assert (root / FILE).read_bytes() == before
