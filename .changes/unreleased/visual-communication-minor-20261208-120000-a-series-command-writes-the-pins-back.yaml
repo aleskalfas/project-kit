@@ -12,5 +12,9 @@ body: >
   prints what it wrote and the series' positions, and names on `left:` lines
   what it leaves for a person to mend. It writes nothing where the pins the
   records give are out of order or two take one number, naming the finding,
-  or where the pins are those already. The fixes of `series-pin-differs`,
-  `series-final-unpinned` and `series-pin-shared` now name the command.
+  or where it would change no pin. A pin it leaves as it is listed, on a final
+  piece whose record cannot be read or whose version carries no position,
+  takes no part in that: a `left:` line names each clash it makes. The fixes
+  of `series-pin-differs`, `series-final-unpinned` and `series-pin-shared`
+  now name the command, `series-pin-shared` unless one of its pins is one the
+  command leaves, whose entry it names to mend first.

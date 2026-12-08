@@ -337,6 +337,36 @@ def test_two_pins_at_one_number_fail_where_files_went_out_under_one_alone(
     assert "with `pkit visual series write-pins story`" in finding(root, "series-pin-shared").fix
 
 
+def gives_no_pin(root: Path, piece: str, kind: str) -> None:
+    """The final piece `piece`, whose record of exports gives no pin to write back: its
+    version handed out carries no position, or its record cannot be read."""
+    if kind == "no-position":
+        final(root, piece)
+        return
+    write_piece(root, piece, state="final")
+    write(root / "visual" / "pieces" / piece / "exports.yaml", "versions: [\n")
+
+
+GIVES_NO_PIN = pytest.mark.parametrize("kind", ["no-position", "unreadable"])
+
+
+@GIVES_NO_PIN
+def test_a_pin_shared_with_an_entry_writing_back_leaves_names_mending_that_entry(
+    tmp_path: Path, kind: str
+) -> None:
+    """Writing the pins back leaves the entry of a final piece whose record gives no pin as
+    it is, so the fix names mending that entry, not the command."""
+    root = holding(tmp_path, "a")
+    final(root, "fin", 2)
+    gives_no_pin(root, "plain", kind)
+    declare(root, "story", "a", {"piece": "fin", "pin": 2}, {"piece": "plain", "pin": 2})
+    assert ("series-pin-shared", "fails", FILE, "pieces#3") in series_found(root)
+    fix = finding(root, "series-pin-shared").fix
+    assert "takes the others off" not in fix
+    assert fix.startswith("mend the entry of `plain` first")
+    assert "`pkit visual series write-pins story` leaves it as it is listed" in fix
+
+
 def test_two_final_pieces_whose_records_give_one_pin_ask_for_attention(tmp_path: Path) -> None:
     root = project(tmp_path)
     final(root, "one", 2)
@@ -453,11 +483,74 @@ def test_write_pins_writes_nothing_where_the_records_give_pins_it_cannot_mend(
     assert words in said
 
 
+LEFT_AS_LISTED = {
+    "no-position": "left: version 1 of the final `plain`, handed out, carries no position, so "
+    "it joins no series: take it out of `pieces` by hand",
+    "unreadable": "left: the record of exports of the final `plain` cannot be read, so its "
+    "entry stays as it is: `pkit visual check` names what to mend",
+}
+
+CLASHES = pytest.mark.parametrize(
+    ("listed", "clash"),
+    [
+        (
+            ({"piece": "fin", "pin": 2}, {"piece": "plain", "pin": 2}),
+            "left: `fin` and `plain` each take 2: the entry of `plain` stays as it is, so mend "
+            "it first, as `pkit visual check` names it",
+        ),
+        (
+            ({"piece": "plain", "pin": 3}, {"piece": "fin", "pin": 2}),
+            "left: the pin of `fin` at 2 comes after the pin of `plain` at 3, though positions "
+            "grow along the list: the entry of `plain` stays as it is, so mend it first, as "
+            "`pkit visual check` names it",
+        ),
+    ],
+    ids=["one-pin", "out-of-order"],
+)
+
+
+@GIVES_NO_PIN
+@CLASHES
+def test_write_pins_names_a_clash_with_a_pin_it_leaves_and_writes_the_rest(
+    tmp_path: Path, kind: str, listed: tuple[Any, ...], clash: str
+) -> None:
+    """A pin left as it is, on a final piece whose record gives none, is no pin the records
+    give: writing back does not refuse over it, and names its clash for a person to mend."""
+    root = holding(tmp_path, "a", "b")
+    final(root, "fin", 2)
+    gives_no_pin(root, "plain", kind)
+    declare(root, "story", "a", *listed, {"piece": "b", "pin": 9})
+    said = write_pins(root)
+    assert said[0].endswith("took the pin off `b`")
+    assert said[-2:] == [LEFT_AS_LISTED[kind], clash]
+    assert order(root) == [
+        ("a", None),
+        *((entry["piece"], entry["pin"]) for entry in listed),
+        ("b", None),
+    ]
+
+
+@GIVES_NO_PIN
+@CLASHES
+def test_write_pins_with_nothing_to_write_names_a_clash_with_a_pin_it_leaves(
+    tmp_path: Path, kind: str, listed: tuple[Any, ...], clash: str
+) -> None:
+    root = holding(tmp_path, "a")
+    final(root, "fin", 2)
+    gives_no_pin(root, "plain", kind)
+    declare(root, "story", "a", *listed)
+    said = write_pins_refused(root)
+    assert "writing back from the records of exports changes no pin of the series `story`" in said
+    assert LEFT_AS_LISTED[kind].removeprefix("left: ") in said
+    assert clash.removeprefix("left: ") in said
+    assert "[series-" not in said
+
+
 def test_write_pins_refuses_where_the_pins_are_those_the_records_give(tmp_path: Path) -> None:
     root = holding(tmp_path, "a")
     final(root, "fin", 2)
     declare(root, "story", "a", {"piece": "fin", "pin": 2})
-    assert "are those the records of exports give already" in write_pins_refused(root)
+    assert "changes no pin of the series `story`, so nothing is written" in write_pins_refused(root)
 
 
 def test_write_pins_names_what_it_leaves_for_a_person_to_mend(tmp_path: Path) -> None:

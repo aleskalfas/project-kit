@@ -26,7 +26,8 @@ writing its pins back from the records of exports (visual-communication DEC-085 
   through one at a time, and refuses one that leaves as many or more. Writing the pins
   back refuses where the pins the records give are out of order, or two of them share a
   number, since it mends nothing the records themselves give, and where it would change
-  nothing.
+  nothing. A pin it leaves as it is listed is none the records give: where it clashes so
+  with another, writing back names the clash for a person to mend (`Planned.left`).
 - **How it writes.** A new series file is written whole: its binding, then `pieces`. A change
   writes `pieces` again in its place, every other byte of the file kept, its comments and
   line endings among them (`records.with_value`); a comment inside the list is not kept. The
@@ -238,24 +239,29 @@ def write_pins(held: Held, name: str) -> Planned:
     point 4): each final piece it lists pinned at the position its version handed out
     carries, and the pin taken off each piece the location holds that has none to give.
     Refuses where the pins the records give are out of order or share a number, or where
-    nothing would change."""
+    nothing would change. A pin it leaves as it is listed takes no part in that refusal, and
+    each clash it makes is left for a person to mend."""
     series, text = _existing(held, name)
     listed = {entry.piece for entry in series.entries if entry.piece in held.pieces}
     final = series_pins.finals(held.root, held.location, listed)
     backs = [_written_back(held, entry, final) for entry in series.entries]
     entries = tuple(entry for entry, _ in backs)
     left = [note for _, note in backs if note]
-    _recorded_pins_hold(series, entries)
+    stays = frozenset(piece for piece in listed if series_pins.left_as_listed(piece, final))
+    _recorded_pins_hold(
+        series, [sr.Entry(entry.piece) if entry.piece in stays else entry for entry in entries]
+    )
+    left += _clashes_left(entries, stays)
     if entries == series.entries:
         rest = "".join(f"; {note}" for note in left)
         raise SeriesRefused(
-            f"the pins of the series `{name}` are those the records of exports give already, "
-            f"so nothing is written back{rest}"
+            f"writing back from the records of exports changes no pin of the series `{name}`, "
+            f"so nothing is written{rest}"
         )
     left += [
         f"in that order, {fault}: move each piece short of a number after the pin, as "
         f"`pkit visual check` names it"
-        for fault in _faults(entries)
+        for fault in _shortfalls(entries)
     ]
     done = "; ".join(_pins_changed(series, entries))
     did = f"wrote back the pins of the series `{name}` from the records of exports: {done}"
@@ -307,9 +313,11 @@ def _written_back(
 
 
 def _recorded_pins_hold(series: sr.Series, entries: Sequence[sr.Entry]) -> None:
-    """Refuse the pins written back, `entries`, where they are out of order along the list or
-    two share a number: the records give them so, and nothing written back mends them
-    (DEC-085 point 4). Names the check's finding and its way out."""
+    """Refuse the pins the records give, `entries`, where they are out of order along the
+    list or two share a number: the records give them so, and nothing written back mends them
+    (DEC-085 point 4). `entries` carries the pins written back and the reserved numbers alone,
+    each pin left as it is listed taken off (`series_pins.left_as_listed`). Names the check's
+    finding and its way out."""
     found = [
         f"[series-pins-out-of-order] the pin of `{later.piece}` at {later.pin} comes after the "
         f"pin of `{earlier.piece}` at {earlier.pin}, though positions grow along the list: put "
@@ -317,23 +325,53 @@ def _recorded_pins_hold(series: sr.Series, entries: Sequence[sr.Entry]) -> None:
         f"`{later.piece}` before `{earlier.piece}`, each keeping its pin"
         for earlier, later in sr.out_of_order(entries)
     ]
-    at: dict[int, list[str]] = {}
-    for entry in entries:
-        if entry.pin is not None:
-            at.setdefault(entry.pin, []).append(entry.piece)
     found += [
         f"[series-pin-shared-handed-out] {' and '.join(f'`{piece}`' for piece in pieces)} "
         f"each take {pin}, the number each one's files went out under, and nothing mends a "
         f"file handed out: keep each pin, and write the series' other pins by hand, as "
         f"`pkit visual check` names them"
-        for pin, pieces in at.items()
-        if len(pieces) > 1
+        for pin, pieces in _shared(entries).items()
     ]
     if found:
         raise SeriesRefused(
             f"the records of exports give the series `{series.name}` pins that writing them "
             f"back does not mend, so nothing is written: {'; '.join(found)}"
         )
+
+
+def _clashes_left(entries: Sequence[sr.Entry], stays: frozenset[str]) -> list[str]:
+    """What the pins written back, `entries`, leave out of order or sharing a number, in
+    words, for a person to mend. The pins the records give hold among themselves
+    (`_recorded_pins_hold`), so each clash takes in the pin of a piece of `stays`, whose entry
+    is left as it is listed."""
+
+    def mend(pieces: Sequence[str]) -> str:
+        named = " and ".join(f"`{piece}`" for piece in dict.fromkeys(pieces) if piece in stays)
+        return (
+            f"the entry of {named} stays as it is, so mend it first, as `pkit visual check` "
+            f"names it"
+        )
+
+    found = [
+        f"the pin of `{later.piece}` at {later.pin} comes after the pin of `{earlier.piece}` at "
+        f"{earlier.pin}, though positions grow along the list: "
+        f"{mend((earlier.piece, later.piece))}"
+        for earlier, later in sr.out_of_order(entries)
+    ]
+    found += [
+        f"{' and '.join(f'`{piece}`' for piece in pieces)} each take {pin}: {mend(pieces)}"
+        for pin, pieces in _shared(entries).items()
+    ]
+    return found
+
+
+def _shared(entries: Sequence[sr.Entry]) -> dict[int, list[str]]:
+    """Each number two or more of `entries` are pinned at, with their pieces in list order."""
+    at: dict[int, list[str]] = {}
+    for entry in entries:
+        if entry.pin is not None:
+            at.setdefault(entry.pin, []).append(entry.piece)
+    return {pin: pieces for pin, pieces in at.items() if len(pieces) > 1}
 
 
 # --- writing and saying -------------------------------------------------------------------------
@@ -526,18 +564,23 @@ def _short(entries: Sequence[sr.Entry]) -> int:
 
 def _faults(entries: Sequence[sr.Entry]) -> list[str]:
     """What an order leaves wrong of its pins, in words."""
-    found = [
-        f"{', '.join(f'`{piece}`' for piece in each.pieces)} "
-        f"{'has' if len(each.pieces) == 1 else 'have'} no free number before the pin of "
-        f"`{each.entry.piece}` at {each.entry.pin}"
-        for each in sr.crowded(entries)
-    ]
+    found = _shortfalls(entries)
     found += [
         f"the pin of `{later.piece}` at {later.pin} comes after the pin of `{earlier.piece}` at "
         f"{earlier.pin}, though positions grow along the list"
         for earlier, later in sr.out_of_order(entries)
     ]
     return found
+
+
+def _shortfalls(entries: Sequence[sr.Entry]) -> list[str]:
+    """Each piece an order leaves no free number before a later pin, in words."""
+    return [
+        f"{', '.join(f'`{piece}`' for piece in each.pieces)} "
+        f"{'has' if len(each.pieces) == 1 else 'have'} no free number before the pin of "
+        f"`{each.entry.piece}` at {each.entry.pin}"
+        for each in sr.crowded(entries)
+    ]
 
 
 def _planned(series: sr.Series, text: str, entries: Sequence[sr.Entry], did: str) -> Planned:

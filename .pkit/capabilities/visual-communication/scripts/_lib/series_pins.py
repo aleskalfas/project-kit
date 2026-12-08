@@ -127,6 +127,17 @@ def _final(folder: Path) -> Final | None:
     return None if made is None else Final(number, made)
 
 
+def left_as_listed(piece: str, final: Mapping[str, Final | None]) -> bool:
+    """Whether writing the pins back leaves the entry of the location's piece `piece` as it
+    is listed, `final` being what `finals` reads: a final piece whose record of exports cannot
+    be read, or whose version handed out carries no position, gives no pin to put back, and
+    none to take off."""
+    if piece not in final:
+        return False
+    handed = final[piece]
+    return handed is None or (handed.version is not None and handed.made.position is None)
+
+
 # --- the findings -------------------------------------------------------------------------------
 
 
@@ -298,13 +309,29 @@ def _shared(
                     f"one position only where both went out under it",
                     file=series.file,
                     where=f"pieces#{place}",
-                    fix=f"write the pins back from the records of exports, with "
-                    f"{sr.write_pins_command(series.name)}, which keeps the pin of each final "
-                    f"piece whose version handed out carries the number, and takes the others "
-                    f"off",
+                    fix=_shared_fix(series.name, [entry.piece for _, entry in held], final),
                 )
             )
     return found
+
+
+def _shared_fix(series: str, sharing: list[str], final: Mapping[str, Final | None]) -> str:
+    """The fix of two or more pins at one number, those of the pieces `sharing`. Writing the
+    pins back mends them, unless it leaves one of their entries as it is listed, which is
+    then mended first (`left_as_listed`)."""
+    left = [piece for piece in dict.fromkeys(sharing) if left_as_listed(piece, final)]
+    command = sr.write_pins_command(series)
+    if not left:
+        return (
+            f"write the pins back from the records of exports, with {command}, which keeps the "
+            f"pin of each final piece whose version handed out carries the number, and takes "
+            f"the others off"
+        )
+    named = " and ".join(f"`{piece}`" for piece in left)
+    return (
+        f"mend the entry of {named} first, as the finding on it, or on its record of exports, "
+        f"says, since {command} leaves it as it is listed; then run the check again"
+    )
 
 
 def _out_of_order(series: sr.Series) -> list[Finding]:
