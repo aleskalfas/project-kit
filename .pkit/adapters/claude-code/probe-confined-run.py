@@ -14,8 +14,9 @@ runner's tested range to that harness's version for its own run only.
 
 The run's `pkit`, and the folders it reads the backbone's code from, are the
 backbone's own: the probe has the backbone's interpreter write them as the run
-command does (`--backbone-python`, else the interpreter of the `pkit` on the
-PATH), so the run's shell calls the backbone's code through the read block.
+command does (`--backbone-python`, else the probe's own interpreter), so the
+run's shell calls the backbone's code through the read block. So run the probe
+under the backbone it tests, as `uv run` does in a checkout of project-kit.
 Beside the scratch repository it puts the files the run must not read: one
 outside, one in a sibling folder whose name begins with the clone's, one a
 deny of the project's settings names, and one a link in the clone points to.
@@ -32,8 +33,8 @@ run, one line each, `pass` or `FAIL`, and exits 0 only when all pass. The
 answer is kept in `answer.json` with `--keep`. Only when every fact passes may
 the adapter's author widen `TESTED_RANGE` in `run-agent.py` to that version.
 
-Usage: python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude [--keep]
-       [--backbone-python <interpreter>]
+Usage: uv run python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude [--keep]
+              [--backbone-python <interpreter>]
 """
 
 from __future__ import annotations
