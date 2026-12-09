@@ -305,9 +305,9 @@ answers:
       - 20261208T005333Z-9373548a.yaml
       - 20261208T012326Z-730d1996.yaml
     revalidated:
-      at: 2026-12-09T14:00:25Z
+      at: 2026-12-09T14:20:00Z
       outcome: unchanged
-      unchanged-because: "The page lists the check's findings, and the change adds no finding: a change bringing a held number onto the default branch fails a command apart from the check, and two final pieces at one number still ask for attention; the one fix the page leaves out, undoing the mark that landed second, is the kept DEC-085 point 5 deferral."
+      unchanged-because: "The page lists the check's findings as built, and the change's comparison, which fails a change that puts a second entry at a number or drops a removed piece's pin, is a command apart from the check that the page does not list; what the change decides for the check's own findings on two final pieces at one number is in the DEC-085 point 4 and point 5 deferrals."
       deferred:
         - anchor:
             kind: record
@@ -323,8 +323,12 @@ answers:
           reason: "Deferred until Feature #3763 builds series: this page describes what the capability does today, and the series DEC-085 decides is not built yet."
         - anchor:
             kind: record
+            value: visual-communication:DEC-085#4
+          reason: "Deferred until the gate's build under Feature #3763: the row series-pin-shared-handed-out asks for attention on every such pair, where DEC-085 point 4 has a pair whose entries both say shared stated as a fact; the gate's build rewrites the row."
+        - anchor:
+            kind: record
             value: visual-communication:DEC-085#5
-          reason: "The finding series-pin-shared-handed-out names one fix, keeping each pin, where DEC-085 point 5 has it name undoing the mark that landed second too; the gate's build under Feature #3763 rewrites the row."
+          reason: "Deferred until the gate's build under Feature #3763: the finding series-pin-shared-handed-out names one fix, keeping each pin, where DEC-085 point 5 has it name writing shared on both entries or undoing one of the two marks, the default branch's history showing which landed second, and lists no finding on a stray shared; the gate's build rewrites the rows."
   - artefact: .pkit/capabilities/visual-communication/files.md
     read:
       - 20261103T053645Z-9b958b41.yaml
@@ -616,10 +620,14 @@ answers:
       - 20261208T003436Z-d5efacc9.yaml
       - 20261208T012326Z-730d1996.yaml
     revalidated:
-      at: 2026-12-09T14:00:29Z
+      at: 2026-12-09T14:20:00Z
       outcome: unchanged
-      unchanged-because: "The page describes the series file, its pins and marking final, and nothing it says is contradicted: the change adds when a pinned number counts as handed out, a comparison that fails a change bringing a held number onto the default branch, and undoing a mark that comparison refuses, which the gate's build under Feature #3763 documents."
+      unchanged-because: "The page describes the series file, its pins and marking final as built, and nothing it says is contradicted: the change adds when a pinned number is its piece's, a comparison that fails a change putting a second entry at a number or dropping a removed piece's pin, and undoing a mark that comparison refuses, which the gate's build under Feature #3763 documents; the word a kept pair's entries carry is the DEC-085 point 1 deferral."
       deferred:
+        - anchor:
+            kind: record
+            value: visual-communication:DEC-085#1
+          reason: "Deferred until the gate's build under Feature #3763: the page's shapes of a series' entry leave out the word shared that DEC-085 point 1 adds to the entries of a pair kept under one pin, which is not built yet."
         - anchor:
             kind: record
             value: visual-communication:DEC-017#2
@@ -1132,9 +1140,9 @@ answers:
       - 20261208T005333Z-9373548a.yaml
       - 20261208T012326Z-730d1996.yaml
     revalidated:
-      at: 2026-12-09T14:00:39Z
+      at: 2026-12-09T14:20:00Z
       outcome: unchanged
-      unchanged-because: The page describes a top's declaration that its current copy carries the position, which the change leaves as it was; the change touches only pins, when a number counts as handed out and the gate on a change.
+      unchanged-because: The page describes a top's declaration that its current copy carries the position, which the change leaves as it was; the change touches only pins, when a number is its piece's, the comparison that fails a change sharing or dropping a pin, and the word a kept pair's entries carry.
       deferred:
         - anchor:
             kind: record
@@ -1489,14 +1497,14 @@ answers:
     revalidated:
       at: 2026-12-09T14:00:44Z
       outcome: unchanged
-      unchanged-because: "The README describes mark-final writing a pin and the series command's moves, none of which the change alters; the command that compares a change with the default branch, and writing the pins back, are documented by their builds under Feature #3763."
+      unchanged-because: "The README describes mark-final writing a pin and the series command's moves, none of which the change alters; the command that compares a change with the default branch, writing the pins back, and the word a kept pair's entries carry, which every series command keeps, are documented by their builds under Feature #3763."
   - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md
     read:
       - 20261206T162957Z-a92e4320.yaml
     revalidated:
       at: 2026-12-09T14:00:49Z
       outcome: unchanged
-      unchanged-because: The use case walks one developer through a series and says nothing of two changes marking one number or of writing the pins back; the change adds those, and leaves each step, variant and guarantee true, a final piece's position never moving among them.
+      unchanged-because: The use case walks one developer through a series and says nothing of two changes marking one number, of a removed final piece's pin or of writing the pins back; the change adds those, and leaves each step, variant and guarantee true, a final piece's position never moving among them.
   - artefact: tech-docs/analysis/visual-communication/use-case-model/use-cases/020-build-libraries/UC-110-add-library-component.md
     read:
       - 20261103T053645Z-9b958b41.yaml
@@ -1542,18 +1550,18 @@ answers:
     revalidated:
       at: 2026-12-09T14:01:00Z
       outcome: unchanged
-      unchanged-because: The term says a final piece keeps its number in its series and the others go around it; the change adds when that number counts as handed out and what becomes of two final pieces at one number, and leaves the definition true.
+      unchanged-because: The term says a final piece keeps its number in its series and the others go around it; the change adds when that number is its piece's, a comparison that fails a change sharing it or dropping it, and what becomes of two final pieces at one number, and leaves the definition true.
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-position
     read:
       - 20261206T162957Z-a92e4320.yaml
     revalidated:
       at: 2026-12-09T14:01:04Z
       outcome: unchanged
-      unchanged-because: The term says a position is a piece's place in its series' list, counted from 1 and derived; the change keeps positions derived and adds only a gate on a change that brings a held number onto the default branch.
+      unchanged-because: The term says a position is a piece's place in its series' list, counted from 1 and derived; the change keeps positions derived and adds only a comparison that fails a change putting a second entry at a number or dropping a removed piece's pin.
   - artefact: tech-docs/analysis/visual-communication/glossary.md#TERM-series
     read:
       - 20261206T162957Z-a92e4320.yaml
     revalidated:
       at: 2026-12-09T14:01:09Z
       outcome: unchanged
-      unchanged-because: The term says a series is a file listing pieces in reading order; the change edits the record's summary and its points on pins, not what a series is.
+      unchanged-because: The term says a series is a file listing pieces in reading order; the change edits the record's summary, its points on pins and the word a kept pair's entries may carry, not what a series is.
