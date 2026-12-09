@@ -1145,7 +1145,9 @@ def test_a_pdf_preview_takes_no_number_records_no_export_and_shows_the_next_ones
     exported = sorted(path.name for path in (root / EXPORTS_FOLDER).iterdir())
     shown = run(root, PIECE, "--pdf")
     assert shown.returncode == 0, shown.stderr
-    [page] = shown_text(pdf_previews(root)["flow.preview.en.default.pdf"])
+    drawn = pdf_previews(root)
+    assert sorted(drawn) == PDF_PREVIEWS
+    [page] = shown_text(drawn["flow.preview.en.default.pdf"])
     assert "v42" in page
     assert not (root / PIECE_FOLDER / "exports.yaml").exists()
     assert not (root / PIECE_FOLDER / "current-copy").exists()
@@ -1235,9 +1237,6 @@ def test_a_pdf_renderer_that_fails_refuses_the_render_and_leaves_every_file_as_i
     newer_tests(root)
     write_content(root, head="Plan the work again.")
     before = state(root)
-    assert sorted(name for name in before if name.endswith(".pdf")) == [
-        f"{PREVIEWS}/{name}" for name in PDF_PREVIEWS
-    ]
 
     def failing_render(*given: Any, **named: Any) -> Any:
         raise ValueError("the font's table is damaged")
@@ -1251,3 +1250,6 @@ def test_a_pdf_renderer_that_fails_refuses_the_render_and_leaves_every_file_as_i
         "the font's table is damaged\n"
     )
     assert state(root) == before
+    assert sorted(name for name in before if name.endswith(".pdf")) == [
+        f"{PREVIEWS}/{name}" for name in PDF_PREVIEWS
+    ]
