@@ -1901,6 +1901,7 @@ def drawn(
     keys: Sequence[str] | None = None,
     *,
     form: str | None = None,
+    preview: str | None = None,
 ) -> Iterator[tuple[str, tuple[str, ...], Any]]:
     """Each file the renderer `renderer` draws in the format `form`, its own name by default, of
     the combinations the piece names, or of those that serve one of `keys`, from the scene of
@@ -1916,7 +1917,11 @@ def drawn(
     for each file, grouped by the signal pairs it names there (`files_of`, DEC-023 points 1
     and 2), each key with its combination, colours and pictures. A file holds every key its
     group gives it, whichever `keys` asks for. Any other format's renderer is handed one key at
-    a time."""
+    a time.
+
+    `preview`, the piece's name, is handed only where it is given, to a renderer that draws
+    one key at a time and marks its file a preview of that piece in the file's own data, as
+    the PDF renderer does (DEC-087 point 2). An export hands none."""
     declared = seam.declaration(renderer, seam.RENDERER)
     implementation = seam.implementation(renderer)
     pairs = declared.get("holds-modes", {}).get(renderer if form is None else form)
@@ -1937,12 +1942,14 @@ def drawn(
             if scene is None:
                 continue
             if pairs is None:
+                marked = {} if preview is None else {"preview": preview}
                 made = implementation.render(
                     scene,
                     key=group[0],
                     colours=colours_at(document, group[0], scene),
                     font_file=project.brand.font_file,
                     pictures=project.env.handed(scene, group[0]),
+                    **marked,
                 )
             else:
                 made = implementation.render(
@@ -2001,6 +2008,18 @@ def preview_files(
     for index, page in enumerate(pages, start=1):
         number = f".{index}" if len(pages) > 1 else ""
         yield f"{piece}.{language}.{key}{number}.svg", page.svg
+
+
+#: The word a PDF preview's name holds where an export's name holds its version's number
+#: (DEC-087 point 2).
+PREVIEW_WORD = "preview"
+
+
+def pdf_preview_name(piece: str, language: str, key: str) -> str:
+    """The name of a piece's PDF preview in `language` and the combination `key`, which holds
+    every page: `<piece>.preview.<language>.<key>.pdf`. So it never takes an export's name,
+    which holds a number there, nor a current copy's, which holds nothing there."""
+    return f"{piece}.{PREVIEW_WORD}.{language}.{key}.pdf"
 
 
 # --- the inputs of a fingerprint, worked out from the current files -----------------------------
