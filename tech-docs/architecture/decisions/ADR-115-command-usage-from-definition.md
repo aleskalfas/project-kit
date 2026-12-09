@@ -1,7 +1,7 @@
 ---
 id: ADR-115
 title: A backbone command's usage is held by its definition, and the reference shows a generated copy in a folder of its own
-status: proposed
+status: accepted
 date: 2026-12-05
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
