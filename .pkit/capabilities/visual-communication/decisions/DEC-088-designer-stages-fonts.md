@@ -1,7 +1,7 @@
 ---
 id: DEC-088
 title: The designer stages an openly licensed font through one command, and only the person commits it
-status: proposed
+status: accepted
 date: 2026-12-09
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---

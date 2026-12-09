@@ -45,6 +45,8 @@ The words it uses:
 - **When.** It releases a version of the project's own library not yet released in two cases, and in no other:
   - at the person's ship call on a piece whose lock names the version, so the piece may be marked final or published (DEC-003 point 8, DEC-070 point 1);
   - when the person asks for the release, or for a published piece's lock to move to the version, a move the person makes (DEC-003 point 8).
+
+  At the ship call, it releases a version that holds a staged font only once the person has committed or declined each (refinement per [visual-communication:DEC-088-designer-stages-fonts] point 5).
 - **Named at the hand-over.** When it hands a piece to the person for the ship call (DEC-070 point 2), it names each version of the project's own library not yet released that the piece's lock names, which the ship call will release. So the person makes the call with the release in view.
 - **Dispatched by another agent,** it takes the ship call and the person's ask as whoever dispatched it relays them, as it takes each answer of the person there (DEC-030 point 2).
 - **Not before.** A draft may lock a version not yet released, so no round needs a release. A release fixes the version, so each mend the person asked for after it would take a new version.
