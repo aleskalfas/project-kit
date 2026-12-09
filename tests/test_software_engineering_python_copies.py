@@ -210,7 +210,9 @@ def test_the_full_answer_is_unchanged_for_a_program_with_no_copies(
     assert document["exceptions"] == []
     counted = [n for n in document["numbers"] if n["tool"] == "counter"]
     assert [n["measure"] for n in counted] == [
+        "comment-lines",
         "complexity",
+        "docstring-paragraphs",
         "file-lines",
         "function-statements",
         "parameters",
