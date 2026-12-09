@@ -60,6 +60,7 @@ This refines ADR-055 point 3.
 - **Safe for adopters:** in an adopter's project `.pkit/` is a synced tree, never a place (living-docs DEC-001 point 1), so nothing there resolves the shipped id (COR-014).
 - **Technical space:** `tech-docs/`, `CONTRIBUTING.md`, and the release guide, `.pkit/release/README.md`, which never ships.
 - **A generated file kept fresh by a test** is no page, and sits in a folder of its own (living-docs DEC-001 point 4).
+- **A generated copy in an area's reference:** such a file may still be part of an area's reference, which the area's README links (refinement per [ADR-115](ADR-115-command-usage-from-definition.md)).
 
 ## Rationale
 
