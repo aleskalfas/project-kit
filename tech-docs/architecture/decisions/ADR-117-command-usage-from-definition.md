@@ -1,5 +1,5 @@
 ---
-id: ADR-115
+id: ADR-117
 title: A backbone command's usage is held by its definition, and the reference shows a generated copy in a folder of its own
 status: accepted
 date: 2026-12-05
@@ -151,7 +151,7 @@ This refines ADR-069 point 5. A generated file kept fresh by a check is no page,
 ## Implications
 
 - **An edit to an accepted record this change makes, after this record is accepted:**
-  - **ADR-069 point 5** gains, after its last bullet: "**A generated copy in an area's reference:** such a file may still be part of an area's reference, which the area's README links (refinement per [ADR-115](ADR-115-command-usage-from-definition.md))."
+  - **ADR-069 point 5** gains, after its last bullet: "**A generated copy in an area's reference:** such a file may still be part of an area's reference, which the area's README links (refinement per [ADR-117](ADR-117-command-usage-from-definition.md))."
 - **Where a command's flags live, owed before the usage file lands.**
   - **This departs from the design note,** which said the "yes" answer changes no core record.
   - **Three records place a command's flags in the command reference:**
