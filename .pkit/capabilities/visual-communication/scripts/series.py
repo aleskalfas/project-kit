@@ -6,8 +6,9 @@
 # ]
 # ///
 """visual-communication capability — series: make a series, add, move, take out and follow the
-rename of a piece in it, and write its pins back from the records of exports (DEC-085 points 1
-and 4, DEC-017 point 7, DEC-002 point 9).
+rename of a piece in it, write its pins back from the records of exports, and compare a change
+with what the default branch holds (DEC-085 points 1, 4 and 6, DEC-017 point 7, DEC-002
+points 7 and 9).
 
 A series lists pieces in reading order, in `series/<name>.yaml` in the location, and each
 piece's position is where it stands in that list, which the capability derives
@@ -25,8 +26,15 @@ piece's position is where it stands in that list, which the capability derives
   piece it lists pinned at the position its version handed out carries, and the pin taken
   off each piece the location holds that is not final. It leaves alone the pin of an entry
   the location lacks, a removed final piece's reserved number, and refuses where the pins
-  the records give are out of order or two share a number, since it mends nothing the
-  records themselves give.
+  the records give are out of order, since it mends nothing the records themselves give. A
+  pair at one number the records give it writes as they give it, and names where its
+  entries lack `shared: true`. Every command keeps an entry's `shared: true` where it stands.
+- `compare [--base <ref>]` compares the change, its working tree, with what the default
+  branch holds, series by series, and writes nothing (`_lib/series_compare.py`). It fails a
+  change that brings a piece's entry to a number where the merge pins another piece's
+  entry, and one that takes out a pinned entry no other entry the default branch pins there
+  keeps, each naming its way out. The base is `--base`, else `$PKIT_CHECK_BASE`, else the
+  default branch, as the backbone resolves it.
 
 Each says which file it wrote and what it did, then the series' pieces in reading order, each
 with its position, then what it leaves for a person to mend. It refuses, naming the way out,
@@ -51,11 +59,13 @@ Usage:
   pkit visual series take-out <series> <piece> [--location <path>]
   pkit visual series rename <old> <new> [--location <path>]
   pkit visual series write-pins <series> [--location <path>]
+  pkit visual series compare [--base <ref>]
 
 Exit codes:
-  0  written
+  0  written; for `compare`, it passed, or compared nothing
   1  refused: nothing is written. Or a write failed: it names the file, and every file is as
-     it was before the run, or each it could not put back is named
+     it was before the run, or each it could not put back is named. For `compare`, the change
+     fails, or no answer could be read, such as a base that resolves to no commit
   2  a usage error
 """
 
@@ -68,7 +78,8 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import files, location
+from _lib import files, location, settled
+from _lib import series_compare as sc
 from _lib import series_writing as sw
 from _lib.root import project_root
 
@@ -106,14 +117,26 @@ def main() -> int:
         "write-pins", parents=[where], help="write a series' pins back from the records of exports"
     )
     write_pins.add_argument("series", metavar="<series>", help="the series' name")
+    compare = commands.add_parser(
+        "compare", help="compare a change with what the default branch holds, series by series"
+    )
+    compare.add_argument(
+        "--base",
+        metavar="<ref>",
+        help="the base to compare with, in place of $PKIT_CHECK_BASE or the default branch",
+    )
     args = parser.parse_args()
     try:
+        if args.command == "compare":
+            return _compare(project_root(), args.base)
         return _run(project_root(), args)
     except (
         sw.SeriesRefused,
+        settled.Unanswered,
         location.LocationRefused,
         location.GitFailed,
         files.WriteFailed,
+        OSError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -153,6 +176,22 @@ def _run(root: Path, args: argparse.Namespace) -> int:
     for line in sw.report(planned):
         print(line)
     return 0
+
+
+def _compare(root: Path, base: str | None) -> int:
+    """Compare the change at `root` with the base the backbone answers, and say what it
+    found: each note, each warning and each failure on a line of its own, then the run."""
+    found = sc.compare(
+        root, location.configured(root) or location.DEFAULT, settled.settled(root, base)
+    )
+    for note in found.notes:
+        print(f"note: {note}")
+    for warning in found.warnings:
+        print(f"warning: {warning}")
+    for fail in found.fails:
+        print(f"fails: {fail}")
+    print(f"{'passed' if found.passed else 'failed'}: {found.said}")
+    return 0 if found.passed else 1
 
 
 if __name__ == "__main__":
