@@ -1,86 +1,109 @@
 ---
-id: DEC-087
-title: The designer stages an openly licensed font in a brand's version, and the person commits it
+id: DEC-088
+title: The designer stages an openly licensed font through one command, and only the person commits it
 status: proposed
 date: 2026-12-09
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** the designer may download a font a brand needs and put it, unchanged and with its licence file, into a version of the project's own brand that is not yet released. It does so only where a check it can name shows that the licence allows a public repository: the font comes from its own publisher or from the Google Fonts repository, and the licence file beside it is one of three open-font licences. It never commits the font. It names each such file, with its licence and where it came from, when it hands its work over, and the person commits it, judging each licence as they do. A font that fails that check, or whose licence forbids a public repository, the designer never writes: it names the font and asks the person to add it, as before. So a round on a new brand can start before a person has added its fonts. A render reads the font in the designer's own checkout. Every other checkout refuses it as a missing font until the person commits it, so the brand cannot land without its fonts.
+**In plain terms:** the designer may put a font a brand needs into a version of the project's own brand that is not yet released, without committing it, so a round on a new brand can start before a person adds its fonts. It does so only through one command of the capability, which takes the font from one of two places: the Google Fonts repository at a pinned commit, or a font the project already commits with its licence. The command checks the licence by what a machine can read, writes the font unchanged with its licence, and prints where each file came from and its hash. The designer lists each staged font for the person at its hand-off, and only the person's word commits one. It releases no version that holds a staged font. Any other font goes to the person, as before. A render reads a staged font only in the checkout it lies in, and every other checkout refuses it as missing until the person commits it.
 
 ## Context
 
-A brand with no base gives every font its pieces draw in. A missing font refuses the render, naming the font ([visual-communication:DEC-004-brands-and-notations] point 9). The designer writes the files a person writes in the location ([visual-communication:DEC-030-design-agents] point 5), yet that point says nothing of a font. Its definition leaves fonts to the person, since a font is committed with its licence only where that licence allows, and the person judges that (DEC-004 point 9). So a round on a new brand cannot start until a person adds its fonts. Drawing project-kit's own brand found this ([project-kit#3603](https://github.com/aleskalfas/project-kit/issues/3603); [project-kit#3611](https://github.com/aleskalfas/project-kit/issues/3611)).
+A brand with no base gives every font its pieces draw in, and a missing font refuses the render, naming the font ([visual-communication:DEC-004-brands-and-notations] point 9). The designer may write a version not yet released of the project's own library, and that permission excludes no file, fonts included ([visual-communication:DEC-030-design-agents] point 5). Its definition is narrower: it leaves every font to the person, since a font is committed with its licence only where that licence allows, and the person judges that (DEC-004 point 9). So a round on a new brand cannot start until a person adds its fonts. Drawing project-kit's own brand found this ([project-kit#3603](https://github.com/aleskalfas/project-kit/issues/3603); [project-kit#3611](https://github.com/aleskalfas/project-kit/issues/3611)).
 
-A brand's variants each give another character ([visual-communication:DEC-083-variants-and-rounds] point 1), and type carries much of a brand's character. Each variant passes its checks before the person sees it, so each needs its fonts to render.
+A brand's variants each give another character ([visual-communication:DEC-083-variants-and-rounds] point 1), and type carries much of it. Each variant passes its checks before the person sees it, so each needs its fonts to render.
 
 ## Decision
 
-**The designer may stage a font: write it, unchanged and beside its licence file, into a version not yet released of the project's own brand, uncommitted, where the font comes from a source this record names and its licence is one this record names. The hand-off names each staged file for the person to commit. Any other font it never writes, and asks the person for, as before. This refines what the designer may write ([visual-communication:DEC-030-design-agents] point 5).**
+**The designer may stage a font: through the capability's command for it, from one of two sources, under one of three open-font licences a machine check confirms, written unchanged with its licence into a version not yet released of the project's own brand, and left uncommitted. Only the person's word commits a staged font, and no version that holds one is released. Any other font the designer never writes, and asks the person for, as before. This narrows what DEC-030 point 5 lets the designer write, which excludes no font, and widens what the designer's definition allowed, which left every font to the person.**
 
-### 1. Where the designer may stage a font
+### 1. Only through one command, from two sources
 
-- **In a brand's version not yet released, of the project's own library,** one the designer may write by DEC-030 point 5. It is not a version a final piece's lock names, nor one an export was made under, which that point keeps from it.
-- **Unchanged, beside its licence file,** in the brand's version folder, where a brand's own fonts lie (DEC-004 point 9).
-- **Never committed by the designer.** The staged files stay uncommitted until the person commits them (point 3).
-- **Never in the location's folder of fonts a brand may not ship** ([visual-communication:DEC-002-files-and-validation] point 1). That folder holds the fonts whose licence keeps them out of a brand, which point 4 leaves to the person.
-- **Never in a library the capability ships,** a version being built included. Its fonts reach every project, and they are whoever maintains the capability's to add.
-- **A variant set aside takes its fonts with it.** A font only a variant the person set aside draws in, the designer takes out of the brand's version with the rest of that variant (DEC-083 point 1).
+- **One command.** The designer stages a font only through the capability's command `pkit visual stage-font`, never by hand: it puts no font file into a brand's version by other means, save bringing back a chosen variant's copy, which holds only fonts the command staged (point 6).
+- **The Google Fonts repository.** A family of Google's font repository on GitHub, fetched through GitHub's API at a commit the command pins. The API is one host, which a sandbox can allow alone.
+- **A font the project already commits.** A font file and its licence file that a library copy or a released library version in the project's committed tree holds, such as a brand the capability ships, copied. Whoever committed it judged its licence then.
+- **No other source.** The command refuses any other, such as a foundry's site, a mirror or a file on the machine, and the font goes to the person (point 7).
 
-### 2. Only a font whose licence allows a public repository, by a check the designer can name
+### 2. The command checks the licence by what a machine can read
 
-The designer stages a font only where all of these hold:
-- **Its source.** It fetched the font over the network from one of two places: the font's own publisher, where that publisher releases it, such as its foundry's site or its own source repository; or the Google Fonts repository, which keeps each family's licence file beside its fonts. A mirror, a site that gathers fonts from others, or a copy found on the machine is no source.
-- **Its licence file.** It fetched the licence file from the same place, beside the font.
-- **Its licence.** That file is the SIL Open Font License 1.1, the Apache License 2.0 or the Ubuntu Font Licence 1.0, its terms as published, with only its notice of copyright and any reserved font name filled in. Each lets anyone pass the file on unchanged, in a repository anyone may read.
+It stages a font only where all of these hold:
+- **Where the repository files it.** In the Google Fonts repository the family lies in its licence's folder: `ofl/` for the SIL Open Font License 1.1, `apache/` for the Apache License 2.0, `ufl/` for the Ubuntu Font Licence 1.0. The `license:` field of the family's `METADATA.pb` names the same licence.
+- **What the font says of itself.** The font's name table gives a licence description and a licence address (name IDs 13 and 14) that name the same licence, the address one the command knows for it. A copied font meets this test too, and must be under one of the same three licences.
+- **Its licence file, and its notice.** The licence file the family's folder holds comes with the font, unchanged, and an Apache family's `NOTICE` file too, where one lies there.
+- **A static file for each face.** The family has a static font file for each face the designer names, and a family held only as variable fonts is refused. The engine measures a font at its default instance, and draws each run at its weight, which a browser applies to a variable font and the PDF renderer, which drops a font's variations, does not. So a variable font would draw at widths its measure never took.
 
-### 3. The hand-off names each file the person commits
+It matches no licence text. It reads where the repository files the family, what the family's metadata says and what the font says of itself, and asks that they agree.
 
-Where the designer hands its work over, it names, for each font it staged:
-- the font file and its licence file, by their paths;
-- the licence, by name, and the address each was fetched from;
-- that the files are uncommitted, and that the person commits them, judging each licence as they do.
+### 3. Where it writes, and under which names
 
-The person may commit them, or not. A font the person does not commit leaves the brand unable to render anywhere else (point 5).
+- **A version not yet released of the project's own brand,** one DEC-030 point 5 lets the designer write, so neither one a final piece's lock names nor one an export was made under.
+- **In the brand's version folder,** where a brand's own fonts lie (the capability's reference of files, "Fonts").
+- **A folder for each family.** Each family goes into a folder of its own under the version's `fonts/`, named after the family's folder in the Google Fonts repository, or, for a copy, after the font file's name without its extension. Each file keeps its name from its source, so two families' licence files, often of one name, never meet. The command refuses where that folder holds a file of other bytes. A licence's terms do not rest on its file's name, so a renamed licence file would still be unchanged, yet the command renames none, so each file's name and hash match its source.
+- **Uncommitted.** The command writes the files and commits nothing.
+- **Never** in the location's folder of fonts a brand may not ship ([visual-communication:DEC-002-files-and-validation] point 1), whose fonts a person judged must stay out of a brand; and never in a library the capability ships, a version being built included, whose fonts reach every project and are its maintainers' to add.
+- **Its provenance.** For each file it writes, the command prints a block: its path, its sha256, its licence, and the address it came from, the repository's address pinned to the commit or the committed path it was copied from.
 
-### 4. Any other font is never written, and goes to the person
+### 4. Only the person's word commits a staged font
 
-A font whose licence forbids a public repository, or which the check of point 2 does not clear, the designer never writes, committed or not. That covers a font from another source, one with no licence file beside it, one under another licence, and one whose licence adds a term. The designer names the font, says why it did not stage it, and asks the person to add it, as it does without this record. Meanwhile the work that needs the font waits (DEC-030 point 4).
+- **The hand-off lists each.** When the designer hands its work over, it lists every font staged in its checkout with the command's provenance block, names that checkout, and says that the fonts are uncommitted and that the person commits or declines each, judging its licence.
+- **Word for word to the person.** Where another agent dispatched the designer, that agent passes the list to the person word for word, as it relays the designer's ship call (DEC-079 point 2).
+- **No agent commits one without that word.** No agent, the designer or one that dispatched it among them, commits a staged font except on the person's word naming that font. A commit of a round's work leaves the staged fonts out.
+- **No check guards it.** No check can tell a person's commit from an agent's, and a mark an agent writes in a commit proves nothing. An agent that commits a staged font without the person's word commits only a font the machine check cleared, unchanged beside its licence. And a commit hands nothing out: a push or merge does, which stays a person's where it publishes ([visual-communication:DEC-079-designer-releases-own-library] point 1), and a commit that removes the font before then undoes it.
 
-### 5. A render reads the staged font in the designer's checkout, and refuses elsewhere
+### 5. No version that holds a staged font is released
 
-- **The project's files, never the machine's.** DEC-004 point 9 holds fonts to the project's files, since a font found on the machine differs between machines and continuous integration. A staged font is a file of the brand's version, so the engine reads it in the checkout it lies in, as it reads any file there. The designer's renders, checks and looks, and the reviewer's reading of them, draw in it.
-- **Refused elsewhere.** Every other checkout, continuous integration included, lacks the file until the person commits it. There a render refuses it as a missing font, and validation fails a font a brand names that nothing holds (DEC-004 point 11). So a change whose brand names a staged font cannot pass its checks until the person commits the font.
+- **The rule.** The designer releases no version of the project's own library that holds a staged font not yet committed. A release fixes the version's files by their hash (DEC-079 point 1), and once a version is released its findings stop failing (DEC-002 point 7, DEC-004 point 11), so a font only one checkout holds would be fixed into it and then missing everywhere else, failing nothing.
+- **At the ship call.** Where the ship call would release a version that holds a staged font (DEC-079 point 2), the designer first asks the person to commit or decline each, and releases once none is left uncommitted. A font the person declines it takes out, and the brand's need of another font goes back to the person before any release.
+
+### 6. Variants, and the checkout a font lies in
+
+- **A variant's fonts go with its copy.** When the designer copies a brand's variant into the agent workspace before drawing the next (DEC-083 point 1), the fonts that variant staged go with the copy.
+- **Removed on the person's choice.** Once the chosen variant's sources are back, the designer removes from the brand's version, as a step of its own, each staged font the chosen variant's tokens do not name in their `files` mapping. A set-aside variant's fonts stay only in its copy, and none is ever committed.
+- **One checkout.** A staged font lies only in the checkout it was staged in. A round in another checkout, such as another worktree, stages it again with the command, and each hand-off names the checkout its fonts lie in.
+
+### 7. Any other font goes to the person
+
+A font the command refuses the designer never writes, committed or not. It names the font, says why the command refused it, and asks the person to add it, as without this record. Meanwhile the work that needs the font waits (DEC-030 point 4).
+
+### 8. A render reads a staged font only in its checkout
+
+- **The project's files, never the machine's.** A staged font is a file of the brand's version, so the engine reads it in the checkout it lies in, as any file there (DEC-004 point 9). The designer's renders, checks and looks, and the reviewer's reading of them, draw in it.
+- **Missing elsewhere.** Every other checkout, continuous integration included, lacks the file until the person commits it. There a render refuses it as missing, and validation fails a font that a version not yet released names and nothing holds (DEC-004 point 11). So where the project runs validation in a gate on each change and before each release, a change whose brand names a staged font cannot pass that gate until the person commits the font. Where it runs none, the brand only fails to render in each other checkout.
 
 ## Rationale
 
 **Why stage, not draw in a stand-in.** A face the project already holds would let the round start too. Yet the person would choose among brand variants whose type looks alike, though type carries much of a brand's character (DEC-083 point 1). Once the real font landed, widths and line breaks would change, so the round's checks and its review would run again. A staged font draws what the person will ship, from the first variant.
 
-**Why the person still commits.** A commit puts the file in the repository's history for good, and a public repository hands it to anyone. DEC-004 point 9 commits a font only where its licence allows, and that judgement stays the person's. Staging moves only the fetch and the placing to the designer, and leaves the commit, and the judgement with it, where it was.
+**Why the person still commits.** A commit publishes nothing: a push or merge does. The reason is the licence judgement. DEC-004 point 9 commits a font only where its licence allows, and a machine's reading of where a file is filed and what it says of itself is evidence for that judgement, not the judgement. Staging moves the fetch, the check and the placing to the designer, and leaves the judgement, and the commit that records it, with the person.
 
-**Why a named source and a named licence.** The designer cannot judge a licence as a person does. It can check where a file came from and which licence lies beside it. Three licences, each of which lets anyone pass the file on unchanged, cover the openly licensed fonts a brand most often needs; a publisher's own release, or the Google Fonts repository, keeps the licence beside the font. Anything the check does not clear goes to the person, as every font does without this record, so a narrow check costs a question, never a font written that may not be.
+**Why one command and one network source.** A command does the same each time, so a reviewer can check what it did. A designer that fetched by hand, from wherever it found a font, could not be checked. The Google Fonts repository files each family by its licence, describes it in its metadata and keeps its licence beside it, so three things a machine reads must agree, and a pinned commit lets anyone fetch the same bytes again. A foundry's site has no shape a command can read, and each is a host of its own. A font the project already commits had its licence judged when it was committed.
 
-**Why the brand's version, not the location's folder of fonts.** A font a brand may ship lies in the brand's version beside its licence (DEC-004 point 9). The location's folder holds the fonts a brand may not ship, named by their hash, whose licences a person judged. A staged font passes the open-licence check, so it lies where such fonts lie, and the folder whose fonts need a person's judgement stays the person's.
+**Why refuse a variable-only family.** Measuring and drawing must use one shape, or every box is the wrong size (DEC-004, Rationale). Many families in the repository are held only as variable fonts, so those go to the person until the engine measures at a weight.
 
-**Why the hand-off names source and licence.** The person judges each licence at the commit. With the file's path, its licence and the address it came from, the person can check the designer's reading without searching for it.
+**Why no release while a font is staged.** The checks that keep a brand from landing without its fonts fail only while its version is not yet released. Released with a staged font, the version would fix a file other checkouts lack, and the checks would no longer fail on it.
 
-**Why DEC-004 point 9 keeps its rule, with one sentence added.** The render already reads the brand's files in the checkout it runs in. What that point guards against is a font that differs between machines. A staged font is the project's file, the same in every checkout once committed, and refused as missing in each checkout that lacks it. The refusal and the failed validation keep the brand from landing without its fonts, so no new guard is needed. Its words "committed files" would read as forbidding a render from a staged font, so it gains a sentence saying where the render reads.
+**Why the brand's version, not the location's folder of fonts.** A font a brand may ship lies in the brand's version beside its licence (DEC-004 point 9). The location's folder holds the fonts a brand may not ship, named by their hash, whose licences a person judged. A staged font passes the open-licence check, so it lies where such fonts lie.
+
+**Why DEC-004 point 9 gains a sentence.** Its words "committed files" would read as forbidding a render from a staged font. What that point guards against is a font that differs between machines, and a staged font is the project's file, the same in every checkout once committed and missing in each that lacks it.
 
 ### Alternatives considered
 
-- **Drawing in a stand-in face the project already holds, until the person adds the real font.** Rejected: the variants' type would look alike, though type carries much of a brand's character, and the round's checks and review would run again once the real font changed widths and line breaks.
-- **The designer commits a font the check clears.** Rejected: the commit is what hands the file on for good, and judging a licence stays the person's (DEC-004 point 9).
-- **Any source and any licence the designer reads as allowing a public repository.** Rejected: that is a judgement of a licence's text, which the designer cannot be held to. A named source and a named licence can be checked.
-- **Staging in the location's folder of fonts a brand may not ship.** Rejected: that folder holds the fonts a person judged may not ship with a brand, and a staged font is one that may.
-- **A guard that no commit names a staged font.** Rejected: the missing-font refusal and the failed validation already keep such a commit from passing.
+- **Drawing in a stand-in face the project already holds, until the person adds the real font.** Rejected: the variants' type would look alike, and the round's checks and review would run again once the real font changed widths and line breaks.
+- **The designer commits a font the check clears.** Rejected: the licence judgement stays the person's (DEC-004 point 9), and a machine check is evidence for it, not it.
+- **Fetching from the font's own publisher too.** Rejected: a publisher's site has no shape a command can read, and each is another host to allow.
+- **Matching the licence file's text against the published licences.** Rejected: a match of prose judges text, and a copyright line or a reserved name changes it. Where the repository files the family and what the font says of itself are fields a machine reads.
+- **A check that no commit adds a staged font without the person's word.** Rejected: no check can tell who made a commit, so it would guard nothing. Point 4 says why its absence is safe.
+- **Staging in the location's folder of fonts a brand may not ship.** Rejected: that folder holds fonts a person judged may not ship with a brand, and a staged font is one that may.
 
 ## Implications
 
 - **Edits made in this change once this record is accepted,** each citing it. Accepting this record accepts them (COR-066 point 5).
-  - **DEC-030 point 5, "What people write,"** comes to add, under a version not yet released of the project's own library, that a font the designer writes there only as this record decides: staged, unchanged with its licence file, uncommitted, from a named source under a named licence, and named in its hand-off for the person to commit (refinement per this record, points 1 to 3).
-  - **DEC-030 point 5, "Never,"** comes to add a font in the location's folder of fonts a brand may not ship, a font in a library the capability ships, and any font this record's check does not clear (refinement per this record, points 1 and 4).
-  - **DEC-004 point 9, "Never a font found on the machine,"** comes to add that the render reads a brand's font in the checkout it runs in, so a font staged and not yet committed draws there alone, and refuses as missing in every other (refinement per this record, point 5).
+  - **DEC-030 point 5, "What people write,"** comes to add, under a version not yet released of the project's own library, that a font the designer writes there only as this record decides: staged through the capability's command, from a source and under a licence it names, unchanged with its licence, uncommitted, and listed in its hand-off for the person to commit (refinement per this record, points 1 to 4).
+  - **DEC-030 point 5, "Never,"** comes to add a font written other than through the command; a staged font committed without the person's word naming it; a font in the location's folder of fonts a brand may not ship; a font in a library the capability ships; and the release of a version that holds a staged font not yet committed (refinement per this record, points 1, 3, 4 and 5).
+  - **DEC-004 point 9, "Never a font found on the machine,"** comes to add that the render reads a brand's font in the checkout it runs in, so a font staged and not yet committed draws there alone, and is missing in every other (refinement per this record, point 8).
 - **The build,** under [project-kit#3611](https://github.com/aleskalfas/project-kit/issues/3611), once this record is accepted:
-  - **The graphic designer's definition** comes to say what points 1 to 5 decide, in place of leaving every font to the person, and to say that its round on a brand with no base starts once it has staged the brand's fonts.
-  - **The capability's reference of files,** where it says who writes a brand's fonts, comes to name the designer's staging.
-- **Read against this record, and left as they stand:** DEC-002 point 1, whose folder of fonts stays the person's; DEC-083 point 1, whose variants this record lets render; and [visual-communication:DEC-086-brand-brief] point 3, whose variants answer the brand's brief in the fonts the designer stages.
+  - **The command `pkit visual stage-font`,** with its checks of points 1 to 3, the removal of point 6 and its tests.
+  - **The graphic designer's definition** comes to say what points 1 to 8 decide, in place of leaving every font to the person, and that its round on a brand with no base starts once it has staged the brand's fonts.
+  - **The capability's reference of files,** in "Fonts", comes to name the designer's staging and the folder for each family, and its command reference the new command.
+- **Read against this record, and left as they stand:** DEC-002 point 1, whose folder of fonts stays the person's; DEC-079 points 1 and 2, whose release at the ship call this record holds until each staged font is committed or declined, a condition on the designer's step that leaves what the release does unchanged; DEC-083 point 1, whose variants this record lets render and whose copies carry their fonts; and [visual-communication:DEC-086-brand-brief] point 3, whose variants answer the brand's brief in the fonts the designer stages.
