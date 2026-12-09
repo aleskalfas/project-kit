@@ -5,8 +5,9 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""visual-communication capability — series: make a series, and add, move, take out and follow
-the rename of a piece in it (DEC-085 points 1 and 4, DEC-017 point 7, DEC-002 point 9).
+"""visual-communication capability — series: make a series, add, move, take out and follow the
+rename of a piece in it, and write its pins back from the records of exports (DEC-085 points 1
+and 4, DEC-017 point 7, DEC-002 point 9).
 
 A series lists pieces in reading order, in `series/<name>.yaml` in the location, and each
 piece's position is where it stands in that list, which the capability derives
@@ -20,16 +21,23 @@ piece's position is where it stands in that list, which the capability derives
 - `take-out <series> <piece>` takes a piece out, one the location still holds or one removed.
 - `rename <old> <new>` follows a piece's rename, once its folder is renamed, in each series
   that lists it, a pinned entry keeping its pin.
+- `write-pins <series>` writes the series' pins back from the records of exports: each final
+  piece it lists pinned at the position its version handed out carries, and the pin taken
+  off each piece the location holds that is not final. It leaves alone the pin of an entry
+  the location lacks, a removed final piece's reserved number, and refuses where the pins
+  the records give are out of order or two share a number, since it mends nothing the
+  records themselves give.
 
 Each says which file it wrote and what it did, then the series' pieces in reading order, each
-with its position. It refuses, naming the way out, before anything is written: a name that
-breaks a piece's name's shape; a piece the location lacks, put into a series; a piece a
-series lists already; a final piece put into a series, since its files went out with no
-position to pin; a final or pinned piece moved or taken out, since its number never moves; a
-series made under the name of a piece outside it, and the piece that shares a series' name
-taken out while the location holds it; and an order that leaves a piece no free number
-before a later pin, or pins out of order, naming a place that leaves neither, such as after
-the later pin (`_lib/series_writing.py`).
+with its position, then what it leaves for a person to mend. It refuses, naming the way out,
+before anything is written: a name that breaks a piece's name's shape; a piece the location
+lacks, put into a series; a piece a series lists already; a final piece put into a series,
+since its files went out with no position to pin; a final or pinned piece moved or taken
+out, since its number never moves; a series made under the name of a piece outside it, and
+the piece that shares a series' name taken out while the location holds it; an order that
+leaves a piece no free number before a later pin, or pins out of order, naming a place that
+leaves neither, such as after the later pin; and pins to write back that are those the
+series holds already (`_lib/series_writing.py`).
 
 It writes in the location, so where the configuration records none it takes `visual/` and
 records it before its first write, or the path `--location` names. A change rewrites the
@@ -42,6 +50,7 @@ Usage:
   pkit visual series move <series> <piece> (--after <piece> | --before <piece>) [--location <path>]
   pkit visual series take-out <series> <piece> [--location <path>]
   pkit visual series rename <old> <new> [--location <path>]
+  pkit visual series write-pins <series> [--location <path>]
 
 Exit codes:
   0  written
@@ -67,7 +76,10 @@ from _lib.root import project_root
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="pkit visual series",
-        description="Make a series, and add, move, take out and follow the rename of a piece.",
+        description=(
+            "Make a series, add, move, take out and follow the rename of a piece, and write "
+            "the pins back from the records of exports."
+        ),
     )
     where = argparse.ArgumentParser(add_help=False)
     where.add_argument("--location", help="the location to take and record, where none is")
@@ -90,6 +102,10 @@ def main() -> int:
     )
     rename.add_argument("old", metavar="<old>", help="the piece's name the series lists")
     rename.add_argument("new", metavar="<new>", help="the name its folder now has")
+    write_pins = commands.add_parser(
+        "write-pins", parents=[where], help="write a series' pins back from the records of exports"
+    )
+    write_pins.add_argument("series", metavar="<series>", help="the series' name")
     args = parser.parse_args()
     try:
         return _run(project_root(), args)
@@ -125,6 +141,8 @@ def _run(root: Path, args: argparse.Namespace) -> int:
         planned = [sw.move(held, args.series, args.piece, after=args.after, before=args.before)]
     elif args.command == "take-out":
         planned = [sw.take_out(held, args.series, args.piece)]
+    elif args.command == "write-pins":
+        planned = [sw.write_pins(held, args.series)]
     else:
         planned = sw.rename(held, args.old, args.new)
     change = files.Change(root)

@@ -13,8 +13,9 @@
   of order along the list (`series-pins-out-of-order`). Two pins with one number that are
   each a final piece's own, or a reserved number, ask for attention instead, since their
   files went out under it and nothing mends them (`series-pin-shared-handed-out`). Each fix
-  names writing the pin back from the record of exports by hand where that mends it, and
-  renaming the piece where it took a removed final piece's name.
+  names writing the pins back from the records of exports, with `pkit visual series
+  write-pins`, where that mends it, and renaming the piece where it took a removed final
+  piece's name.
 - **What it leaves to others.** A piece whose state is final with no version handed out has
   no position to hold, so only a pin on it is found. A record that cannot be read, or keeps
   its version's series and position in another shape, is another check's, and its piece
@@ -126,6 +127,17 @@ def _final(folder: Path) -> Final | None:
     return None if made is None else Final(number, made)
 
 
+def left_as_listed(piece: str, final: Mapping[str, Final | None]) -> bool:
+    """Whether writing the pins back leaves the entry of the location's piece `piece` as it
+    is listed, `final` being what `finals` reads: a final piece whose record of exports cannot
+    be read, or whose version handed out carries no position, gives no pin to put back, and
+    none to take off."""
+    if piece not in final:
+        return False
+    handed = final[piece]
+    return handed is None or (handed.version is not None and handed.made.position is None)
+
+
 # --- the findings -------------------------------------------------------------------------------
 
 
@@ -155,8 +167,15 @@ def _held_to_record(
     if piece not in final:
         if pin is None:
             return []
-        why = f"`{piece}` is not final, and only marking a piece final writes its pin"
-        return [_differs(series, place, entry, why, f"take the pin off, listing it as `{piece}`")]
+        why = (
+            f"`{piece}` is not final, and only marking a piece final and writing the pins back "
+            f"from the records of exports write a pin"
+        )
+        off = (
+            f"take the pin off with {sr.write_pins_command(series.name)}, which lists it as "
+            f"`{piece}`"
+        )
+        return [_differs(series, place, entry, why, off)]
     handed = final[piece]
     if handed is None:
         return []
@@ -171,8 +190,9 @@ def _held_to_record(
                 place,
                 entry,
                 why,
-                f"take the pin off, listing it as `{piece}`, and name the version handed out "
-                f"with `pkit visual mark-final {piece} <version>`, which writes its pin",
+                f"take the pin off with {sr.write_pins_command(series.name)}, which lists it as "
+                f"`{piece}`, and name the version handed out with "
+                f"`pkit visual mark-final {piece} <version>`, which writes its pin",
             )
         ]
     version = handed.version
@@ -196,7 +216,7 @@ def _held_to_record(
             ]
         why = f"version {version} of the final `{piece}`, handed out, carries no position"
         return [_differs(series, place, entry, why, out)]
-    back = _write_back(piece, version, position)
+    back = _write_back(series.name, piece, version, position)
     if pin is None:
         return [
             Finding(
@@ -206,7 +226,7 @@ def _held_to_record(
                 f"version {version} handed out carries position {position}",
                 file=series.file,
                 where=f"pieces#{place}",
-                fix=f"{back}, in place of `{piece}`",
+                fix=back,
             )
         ]
     if pin != position:
@@ -215,11 +235,13 @@ def _held_to_record(
     return []
 
 
-def _write_back(piece: str, version: int, position: int) -> str:
-    """The fix that writes a final piece's pin back from its record of exports, by hand."""
+def _write_back(series: str, piece: str, version: int, position: int) -> str:
+    """The fix that writes a final piece's pin back from its record of exports, in the series
+    `series`, with the command that does it."""
     return (
         f"write the pin back from the record of exports, which gives version {version} "
-        f"position {position}: list it as `{{piece: {piece}, pin: {position}}}`"
+        f"position {position}, with {sr.write_pins_command(series)}, which lists it as "
+        f"`{{piece: {piece}, pin: {position}}}`"
     )
 
 
@@ -287,12 +309,29 @@ def _shared(
                     f"one position only where both went out under it",
                     file=series.file,
                     where=f"pieces#{place}",
-                    fix="write the pins back from the records of exports: keep the pin of each "
-                    "final piece whose version handed out carries the number, and take the "
-                    "others off, as the findings on them say",
+                    fix=_shared_fix(series.name, [entry.piece for _, entry in held], final),
                 )
             )
     return found
+
+
+def _shared_fix(series: str, sharing: list[str], final: Mapping[str, Final | None]) -> str:
+    """The fix of two or more pins at one number, those of the pieces `sharing`. Writing the
+    pins back mends them, unless it leaves one of their entries as it is listed, which is
+    then mended first (`left_as_listed`)."""
+    left = [piece for piece in dict.fromkeys(sharing) if left_as_listed(piece, final)]
+    command = sr.write_pins_command(series)
+    if not left:
+        return (
+            f"write the pins back from the records of exports, with {command}, which keeps the "
+            f"pin of each final piece whose version handed out carries the number, and takes "
+            f"the others off"
+        )
+    named = " and ".join(f"`{piece}`" for piece in left)
+    return (
+        f"mend the entry of {named} first, as the finding on it, or on its record of exports, "
+        f"says, since {command} leaves it as it is listed; then run the check again"
+    )
 
 
 def _out_of_order(series: sr.Series) -> list[Finding]:
@@ -328,7 +367,7 @@ def _in_no_series(
         if piece in listed or handed is None or handed.version is None:
             continue
         made = handed.made
-        if made.position is None:
+        if made.series is None or made.position is None:
             continue
         found.append(
             Finding(
@@ -338,8 +377,9 @@ def _in_no_series(
                 f"position {made.position}, and no series lists `{piece}`",
                 file=f"{location}/{copies.PIECES}/{piece}/{copies.EXPORTS_FILE}",
                 where=copies.HANDED_OUT_FIELD,
-                fix=f"{_write_back(piece, handed.version, made.position)} in a series, such as "
-                f"`{made.series}`, which it went out from, at its place in the order",
+                fix=f"list `{piece}` by hand in a series at its place in the order, such as "
+                f"`{made.series}`, which it went out from, then "
+                f"{_write_back(made.series, piece, handed.version, made.position)}",
             )
         )
     return found
