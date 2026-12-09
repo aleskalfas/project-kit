@@ -1,5 +1,5 @@
 """The project's interpreter: the forms of suppression one file holds, and where an exception
-for a copy holds ([software-engineering-python:DEC-001-python-floor] point 7;
+for a copy holds ([software-engineering-python:DEC-001-python-floor] points 7 and 12;
 [software-engineering-python:DEC-002-duplicate-code-check] point 5).
 
 Each form is read from the file's comments, with the reason after it on its line, or for a
@@ -17,20 +17,19 @@ for each tool whose names it takes: the finder for `duplicate-code`, and the cou
 rest. One with no reason is one finding of the rule `reason-missing`, under the tool of its
 first name a tool takes, and a `# floor: allow[...]` that names nothing a tool takes one of
 `exception-names-nothing`, under the counter. A `noqa` that names no rule is ruff's own
-finding, PGH004, so it is reported with no finding here.
+finding, PGH004, so it is reported with no finding here. Each line that holds a form, or the
+reason above one, is kept, since it counts toward no comment block (DEC-001 point 12).
 
 It reads no file and runs nothing: it is given the file's text.
 """
 
 from __future__ import annotations
 
-import io
 import re
-import tokenize
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import answer
+from _lib import answer, comments
 
 REASON_MISSING = "reason-missing"
 NAMES_NOTHING = "exception-names-nothing"
@@ -71,12 +70,13 @@ class Allow:
 @dataclass
 class Forms:
     """The forms of suppression one file holds: each entry reported, the findings on them,
-    and each `# floor: allow[...]`."""
+    each `# floor: allow[...]`, and the lines that hold a form or the reason above one."""
 
     path: str
     reported: list[dict[str, Any]] = field(default_factory=list)
     findings: list[dict[str, Any]] = field(default_factory=list)
     allows: list[Allow] = field(default_factory=list)
+    lines: set[int] = field(default_factory=set)
 
     def add(
         self, tool: str, kind: str, form: str, line: int, names: list[str], reason: str | None
@@ -114,9 +114,10 @@ def read(path: str, source: str, first_statement: int | None) -> Forms:
     """The forms of suppression in one file, `first_statement` the line of its first
     statement (module docstring)."""
     forms = Forms(path)
-    comments = _comments(source)
-    previous: dict[int, tuple[str, bool]] = {row: (text, alone) for row, text, alone in comments}
-    for row, text, alone in comments:
+    found = comments.read(source)
+    previous = {c.line: c for c in found}
+    for comment in found:
+        row, text, alone = comment.line, comment.text, comment.alone
         allow = _FLOOR_ALLOW.search(text)
         if allow:
             _floor_allow(forms, row, _names(allow.group("names")), allow.group("reason"), alone)
@@ -136,8 +137,10 @@ def read(path: str, source: str, first_statement: int | None) -> Forms:
             _ruff(forms, LOOSENING, "fmt: skip", row, [], skip.group("reason"))
         if alone and _ALONE.match(text.strip()):
             above = previous.get(row - 1)
-            reason = above[0].lstrip("#").strip() if above is not None and above[1] else None
+            reason = above.text.lstrip("#").strip() if above is not None and above.alone else None
             _ruff(forms, LOOSENING, text.lstrip("#").strip(), row, [], reason or None)
+            if reason:
+                forms.lines.add(row - 1)
     return forms
 
 
@@ -156,12 +159,14 @@ def _ruff(
 ) -> None:
     forms.add(answer.RUFF, kind, form, line, names, reason)
     forms.unreasoned(answer.RUFF, kind, form, line, names, reason)
+    forms.lines.add(line)
 
 
 def _floor_allow(forms: Forms, row: int, names: list[str], reason: str | None, alone: bool) -> None:
     """One `# floor: allow[...]`: an entry for each tool whose names it takes, the counter's
     with every name no other tool takes, and one finding where it gives no reason."""
     forms.allows.append(Allow(row, tuple(names), reason, alone))
+    forms.lines.add(row)
     finder = [n for n in names if n in answer.ALLOW_NAMES[answer.FINDER]]
     counter = [n for n in names if n not in finder]
     if counter or not finder:
@@ -182,21 +187,6 @@ def _floor_allow(forms: Forms, row: int, names: list[str], reason: str | None, a
                 f"{', '.join(_TAKEN)}",
             )
         )
-
-
-def _comments(source: str) -> list[tuple[int, str, bool]]:
-    """Each comment: its line, its text, and whether it stands alone on its line."""
-    found: list[tuple[int, str, bool]] = []
-    lines = source.splitlines()
-    try:
-        for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.type == tokenize.COMMENT:
-                row, col = token.start
-                alone = not lines[row - 1][:col].strip()
-                found.append((row, token.string, alone))
-    except (tokenize.TokenError, IndentationError, SyntaxError):
-        pass
-    return found
 
 
 def _names(text: str | None) -> list[str]:

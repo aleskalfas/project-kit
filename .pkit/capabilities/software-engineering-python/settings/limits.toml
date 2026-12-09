@@ -1,6 +1,6 @@
 # software-engineering-python's numbers: the counter's limits on size and complexity
-# (software-engineering-python:DEC-001 point 4), the defaults Python's linters ship, and the
-# finder's smallest stretches (software-engineering-python:DEC-002 point 3). The bundle's
+# (software-engineering-python:DEC-001 point 4), the defaults Python's linters ship, its caps
+# on comments (DEC-001 point 12), and the finder's smallest stretches (software-engineering-python:DEC-002 point 3). The bundle's
 # command reads them itself, so no configuration of the project's extends this file.
 # A project sets its own number in the `[tool.software-engineering-python]` table of its
 # `pyproject.toml`, under the same name, over this one:
@@ -20,6 +20,11 @@ function-statements = 50
 complexity = 10
 # A function's parameters, as ruff's PLR0913 counts them.
 parameters = 5
+# A comment block's lines in a row, those that hold a form of suppression or its reason left
+# out (DEC-001 point 12).
+comment-lines = 3
+# A docstring's paragraphs.
+docstring-paragraphs = 1
 # A run of statements alike other code, counted as the counter counts a function's.
 duplicate-run = 8
 # A function copied whole, from the statements its body counts.

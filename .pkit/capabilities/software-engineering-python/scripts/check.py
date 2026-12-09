@@ -14,7 +14,8 @@ the request it makes, and joins the parts of the full answer that each tool's mo
 - **The full run,** where the input asks nothing: the numbers in force (`_lib.limits`),
   ruff's lint, format check and settings (`_lib.ruff_run`), the counter (`_lib.counter_run`)
   and the finder of copies (`_lib.finder_run`), each tool run from the project's
-  environment (`_lib.tools`), joined as `_lib.answer.Part` says.
+  environment (`_lib.tools`), joined as `_lib.answer.Part` says, less ruff's findings of
+  commented-out code on a line that holds a form of suppression the counter reports.
 - **`ask: "formatted"`:** the files asked, as ruff's formatter writes them
   (`_lib.formatting`).
 - **`ask: "copies"`:** the finder alone, and its copy findings (`_lib.finder_run`).
@@ -83,6 +84,7 @@ def check(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
     numbers, values = limits.part(tree)
     ruff, parsed = ruff_run.part(located.ruff, located.environment, tree, files, root)
     counter, read = counter_run.part(located.python, located.environment, tree, parsed, values)
+    ruff = ruff_run.forms_are_no_code(ruff, counter.exceptions)
     finder = finder_run.part(located.python, located.environment, tree, checkouts, values, read)
     return _joined([numbers, ruff, counter, finder], located.environment)
 

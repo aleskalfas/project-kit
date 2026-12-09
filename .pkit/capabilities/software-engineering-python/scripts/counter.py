@@ -1,12 +1,12 @@
 """software-engineering-python capability — the counter, on the project's interpreter: the
-bundle's measures of size and complexity, and the forms of suppression its files hold
-([software-engineering-python:DEC-001-python-floor] points 4, 5 and 7).
+bundle's measures of size and complexity, its caps on comments, and the forms of suppression
+its files hold ([software-engineering-python:DEC-001-python-floor] points 4, 5, 7 and 12).
 
 The bundle's command runs it with the project's own interpreter, as
 `python -I <scripts> count`, so it reads the syntax of the Python the project writes
 (DEC-001 point 3). It takes one JSON document on standard input, `{"tree", "files",
-"tests"}`, and prints one: the files' measures, the forms of suppression they hold, its own
-findings, and the files it could not parse. It parses only code: the command reads the
+"tests", "caps"}`, and prints one: the files' measures, the forms of suppression they hold,
+its own findings, and the files it could not parse. It parses only code: the command reads the
 numbers and the project's settings, and hands it what it needs.
 
 **The measures,** each counted as the ruff rule that ships its default counts it, so a test
@@ -21,10 +21,14 @@ can compare the two (DEC-001 point 4):
   that takes its instance or class, nor one ruff's default reads as a dummy. A test
   function's and a fixture's are not counted (`value` 0).
 
-A stub file (`.pyi`) is not measured. A function is named by its qualified name (DEC-001
-point 5): a setter or deleter after its property, as `Account.balance.setter`; a
-declaration under `typing.overload` not at all; other definitions of one name in one scope
-as one item at the largest of their values.
+**The caps on comments** (DEC-001 point 12), each in force where the input gives its number,
+are read by `_lib.comments`: a comment block over `comment-lines`, or a module's, a class's or
+a function's docstring over `docstring-paragraphs`, is a finding of that rule.
+
+A stub file (`.pyi`) is not measured, nor held to the caps. A function is named by its
+qualified name (DEC-001 point 5): a setter or deleter after its property, as
+`Account.balance.setter`; a declaration under `typing.overload` not at all; other definitions
+of one name in one scope as one item at the largest of their values.
 
 **The forms of suppression** (DEC-001 point 7) are read by `_lib.forms`, and reported for
 every file the counter reads. An item a `# floor: allow[...]` on its `def` line excepts from
@@ -41,10 +45,11 @@ import fnmatch
 import json
 import re
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import answer, forms, syntax
+from _lib import answer, comments, forms, syntax
 from _lib.answer import COMPLEXITY, FILE_LINES, PARAMETERS, STATEMENTS
 
 #: ruff's default `dummy-variable-rgx`: a parameter it matches is not counted by PLR0913.
@@ -171,6 +176,7 @@ class _Walker:
     def __init__(self, tree: ast.Module, test_file: bool, test_functions: list[str]) -> None:
         self.items: dict[str, Item] = {}
         self.def_lines: dict[int, str] = {}
+        self.docstrings: list[tuple[str, int, str]] = []
         self.fixtures = _fixture_names(tree)
         self.test_file = test_file
         self.test_functions = test_functions
@@ -181,10 +187,18 @@ class _Walker:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 self._function(node, prefix, in_class)
             elif isinstance(node, ast.ClassDef):
+                self.docstring(".".join([*prefix, node.name]), node.body)
                 self._scope(node.body, [*prefix, node.name], in_class=True)
             else:
                 for inner in syntax.bodies(node):
                     self._scope(inner, prefix, in_class)
+
+    def docstring(self, name: str, body: list[ast.stmt]) -> None:
+        """Keep the docstring that opens `body`, under its owner's `name`."""
+        node = syntax.docstring(body)
+        if node is not None:
+            constant: Any = node.value
+            self.docstrings.append((name, node.lineno, str(constant.value)))
 
     def _function(
         self, node: ast.FunctionDef | ast.AsyncFunctionDef, prefix: list[str], in_class: bool
@@ -196,6 +210,7 @@ class _Walker:
         self._scope(node.body, [*prefix, node.name], in_class=False)
         if syntax.decorated(node, "overload"):
             return
+        self.docstring(name, node.body)
         uncounted = _is_fixture(node, self.fixtures) or (
             self.test_file and _is_test(node.name, self.test_functions)
         )
@@ -249,9 +264,14 @@ def _allowed(
 
 
 def count_file(
-    path: str, source: str, test_files: list[str], test_functions: list[str]
+    path: str,
+    source: str,
+    test_files: list[str],
+    test_functions: list[str],
+    caps: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
-    """The measures, forms and findings of one file; `unparsed` where it does not parse."""
+    """The measures, forms and findings of one file, `caps` the numbers of the caps on
+    comments in force; `unparsed` where it does not parse."""
     try:
         tree = ast.parse(source, filename=path)
     except (SyntaxError, ValueError) as exc:
@@ -264,7 +284,11 @@ def count_file(
     read = forms.read(path, source, first)
     allowed = _allowed(read.allows, walker.def_lines, first)
     measures: list[dict[str, Any]] = []
+    findings = list(read.findings)
     if not stub:
+        walker.docstring(path, tree.body)
+        found = comments.blocks(comments.read(source), read.lines)
+        findings.extend(comments.over(path, found, walker.docstrings, caps or {}))
         if FILE_LINES not in allowed.get("", set()):
             lines = len(source.splitlines())
             measures.append(_measure(path, None, FILE_LINES, lines, 1, max(lines, 1)))
@@ -277,7 +301,7 @@ def count_file(
                             path, item.name, measure, item.values[measure], item.start, item.end
                         )
                     )
-    return {"measures": measures, "exceptions": read.reported, "findings": read.findings}
+    return {"measures": measures, "exceptions": read.reported, "findings": findings}
 
 
 def main() -> int:
@@ -286,6 +310,7 @@ def main() -> int:
     tests = data.get("tests") or {}
     test_files = list(tests.get("files") or DEFAULT_TEST_FILES)
     test_functions = list(tests.get("functions") or DEFAULT_TEST_FUNCTIONS)
+    caps = {str(name): int(value) for name, value in (data.get("caps") or {}).items()}
     found: dict[str, Any] = {"measures": [], "exceptions": [], "findings": [], "unparsed": {}}
     for path in data["files"]:
         try:
@@ -294,7 +319,7 @@ def main() -> int:
         except (OSError, UnicodeDecodeError) as exc:
             found["unparsed"][path] = f"{type(exc).__name__}: {exc}"
             continue
-        counted = count_file(path, source, test_files, test_functions)
+        counted = count_file(path, source, test_files, test_functions, caps)
         if "unparsed" in counted:
             found["unparsed"][path] = counted["unparsed"]
             continue

@@ -1,6 +1,6 @@
 """The command's interpreter: ruff's lint, its format check and its settings in force, as
 ruff's part of the full answer ([software-engineering-python:DEC-001-python-floor] points 1,
-2 and 8).
+2, 6 and 8).
 
 - **ruff's lint** runs on the files to check, named to it one by one, from the tree under
   check, so the configuration that reaches each file there applies; a path the project's
@@ -8,6 +8,10 @@ ruff's part of the full answer ([software-engineering-python:DEC-001-python-floo
   exclusions are the floor's project file's. Each finding is ruff's rule and message at its
   line. A file that does not parse gives one finding, ruff's first, and no other tool
   reports on it (DEC-001 point 1).
+- **A form of suppression is no code.** ruff's ERA001, which finds code left commented out,
+  reads some forms alone on their line as code, such as `# floor: allow[file-lines]  # <reason>`
+  and `# yapf: disable`; the part drops its findings on a line that holds a form the counter
+  reports (DEC-001 point 6).
 - **ruff's formatter** reports each file it would change, as one finding of the rule
   `format`, which the bundle's entry names as the rule the floor's check judges whole.
 - **The settings in force** (DEC-001 point 8). For each folder of the files to check, ruff
@@ -23,6 +27,7 @@ ruff's cache is not written (`--no-cache`).
 
 from __future__ import annotations
 
+import dataclasses
 import fnmatch
 import json
 import os
@@ -43,6 +48,9 @@ INSTALL = (
 
 #: The rule of a file the formatter would change.
 FORMAT = "format"
+
+#: ruff's rule that finds code left commented out.
+COMMENTED_OUT = "ERA001"
 
 #: ruff's rule that refuses a banned call; each call banned is the setting `TID251[<call>]`.
 BANNED_API = "TID251"
@@ -86,6 +94,18 @@ def part(
     )
     fields = {"settings": ruff_settings(ruff, tree, parsed, root), "bundle_settings": own}
     return answer.Part(findings=findings, fields=fields), parsed
+
+
+def forms_are_no_code(ruff: answer.Part, exceptions: list[dict[str, Any]] | None) -> answer.Part:
+    """ruff's part without its ERA001 findings on a line that holds one of the forms of
+    suppression `exceptions` reports (module docstring)."""
+    held = {(str(e["file"]), e["line"]) for e in exceptions or []}
+    kept = [
+        f
+        for f in ruff.findings
+        if f["rule"] != COMMENTED_OUT or (str(f["file"]), f["line"]) not in held
+    ]
+    return dataclasses.replace(ruff, findings=kept)
 
 
 def relative(path: str, tree: Path) -> str:

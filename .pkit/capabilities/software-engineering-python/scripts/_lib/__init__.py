@@ -7,7 +7,7 @@ Two interpreters import it, and each module's docstring opens with the one that 
   `plain_toml`, `limits`, `ruff_run`, `counter_run`, `finder_run`, `formatting` and
   `program`;
 - **the project's,** which runs the counter and the finder as `python -I <scripts> count`
-  or `python -I <scripts> find`: `syntax`, `forms`, `alike` and `stretches`.
+  or `python -I <scripts> find`: `syntax`, `comments`, `forms`, `alike` and `stretches`.
 
 `answer` is the vocabulary both sides share, and the only module of this package that the
 command's side shares with the project's.

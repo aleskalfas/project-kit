@@ -1,0 +1,16 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+body: >
+  The Python bundle holds comments to what a tool can count (DEC-001 points 6
+  and 12, #3716). Its counter fails a comment block of more than three lines
+  in a row, and a docstring of more than one paragraph, where a change adds
+  one or grows one past its cap; one the base already had is held. A line
+  that holds a form of suppression, the reason above one, and the comments
+  that open a file count toward no block. The numbers, `comment-lines` and
+  `docstring-paragraphs`, are in `settings/limits.toml`, and a project sets
+  its own in `[tool.software-engineering-python]`. ruff's settings add
+  `ERA001`, code left commented out, and `TD003`, a TODO with no issue, and
+  the bundle drops ERA001's findings on a line that holds a form of
+  suppression, which ruff reads as code.

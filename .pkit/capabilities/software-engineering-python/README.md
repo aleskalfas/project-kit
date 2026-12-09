@@ -36,7 +36,7 @@ The floor's check runs these tools on the Python files a change touches, pyright
 
 - **ruff**, which lints and formats the code.
 - **pyright**, which checks types in its standard mode.
-- **A counter of its own**, which measures each `.py` file's lines, and each function's statements, complexity and parameters.
+- **A counter of its own**, which measures each `.py` file's lines, and each function's statements, complexity and parameters, and holds each comment block and docstring to its cap.
 - **A finder of copies of its own**, which finds duplicated code on Python's syntax tree, over the whole program.
 
 The command, `scripts/check.py`, runs on the bare `python3`; the counter and the finder run on the project's own interpreter, as `python -I <scripts> count` and `python -I <scripts> find`. Each reaches the code the bundle shares, under `scripts/_lib/`, by its name: the command because its own folder is `scripts/`, the counter and the finder because the interpreter runs the `scripts/` folder itself. No script adds a folder to the import path. `_lib/__init__.py` names which modules each interpreter runs.
@@ -47,6 +47,7 @@ Its starting numbers are the ones Python's linters ship as their defaults, in it
 - **A function:** 50 statements, `function-statements`, and a complexity of 10, `complexity`.
 - **Parameters:** five for each function, `parameters`. A test function's parameters, and a fixture's, are not counted, since its fixtures arrive through them.
 - **A copy:** a run of eight statements, `duplicate-run`, or a function copied whole from two statements in its body, `duplicate-function`.
+- **Comments:** a comment block of three lines in a row, `comment-lines`, and a docstring of one paragraph, `docstring-paragraphs`. These two are starting numbers, which the floor's trial (project-kit#3626) tries before they are held for good.
 
 The project may change any number. Each loosening needs its reason.
 
@@ -59,6 +60,16 @@ The counter counts each measure as the ruff rule that ships its default counts i
 - **Parameters** as PLR0913: positional and keyword-only ones, but neither `*args` nor `**kwargs`, nor a method's `self` or `cls`, nor a name ruff reads as a dummy, such as `_`.
 
 A function is named by its qualified name, such as `Account.deposit`, and an accessor after its property, such as `Account.balance.setter`. A declaration under `typing.overload` is not measured. Other definitions of one name in one scope are one item, at the largest of their values. A stub file, `.pyi`, is linted and not measured. A test file and a test function are those pytest collects, by its defaults or by the `python_files` and `python_functions` its settings give. A fixture is a function its decorator names as one, under any name it is imported as.
+
+## How the counter holds comments
+
+The counter holds comments to what it can count. What a comment says is the reviewers' to judge.
+
+- **A comment block** is the lines in a row that each hold a comment alone on its line. A blank line or a line of code ends it, and a comment after code on its line is in no block. A block of more than three lines fails.
+- **A docstring** of a module, a class or a function holds one paragraph: the runs of its lines that a blank line separates count as its paragraphs, whatever their length.
+- **What counts toward no block:** a line that holds a form of suppression, such as `# floor: allow[parameters]  # the protocol's signature`, the reason on the line above a `# fmt: off`, and the comments in a row from the file's first line, such as a shebang or a licence header.
+- **Each block or docstring over its cap is a finding,** of the rule `comment-lines` or `docstring-paragraphs`, counted per file as a lint finding is. Say a file has a comment of two lines, and your change adds two more lines to it: the check fails. A comment over its cap before your change is listed as held, also where your change adds to it.
+- **No exception for one block.** A project that wants longer comments raises the number, with its reason. A stub, `.pyi`, is not held to the caps.
 
 ## How the finder finds copies
 
@@ -79,6 +90,10 @@ ruff's banned-api rule, `TID251`, refuses the calls that load or run a module fr
 - `sys.path.insert`, `sys.path.append` and `sys.path.extend`
 
 ruff matches a call by its name, also where it is imported under another, and prints why it is banned and what to do instead. A read of `sys.path` is not banned. Code whose job is to load a file by its path, such as a loader of plugins, excepts the line: `# noqa: TID251  # loads the plugins the project's folder holds`.
+
+## Code left commented out, and a TODO with no issue
+
+ruff refuses both, with `ERA001` and `TD003`. A `TODO`, `FIXME` or `XXX` names its issue, as a link or a number such as `#123`, on its line or the line after: `# TODO: handle an empty table (#123)`. ERA001 reads some forms of suppression alone on their line as code, such as `# floor: allow[file-lines]  # <reason>`, so the check drops its findings on a line that holds a form.
 
 ## Exceptions and loosenings in the code
 
@@ -130,7 +145,7 @@ A change to one of these files changes the environment, so the check runs the bu
 
 ## Its decisions
 
-- [software-engineering-python:DEC-001-python-floor]: the files it covers, its tools, the project's environment, its numbers and how each is counted, how it names a function, its settings, the forms of suppression and where each reason goes.
+- [software-engineering-python:DEC-001-python-floor]: the files it covers, its tools, the project's environment, its numbers and how each is counted, its caps on comments, how it names a function, its settings, the forms of suppression and where each reason goes.
 - [software-engineering-python:DEC-002-duplicate-code-check]: its finder of copies, on Python's syntax tree with local names set aside, the stretches it counts and the blocks it reports, its exception for one copy, and its numbers.
 
 ## Dependencies

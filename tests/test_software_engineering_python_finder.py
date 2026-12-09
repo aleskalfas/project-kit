@@ -376,12 +376,15 @@ PROJECTS_SIDE = (
     "__main__.py",
     "counter.py",
     "finder.py",
-    *(f"_lib/{m}.py" for m in ("__init__", "answer", "syntax", "forms", "alike", "stretches")),
+    *(
+        f"_lib/{m}.py"
+        for m in ("__init__", "answer", "syntax", "comments", "forms", "alike", "stretches")
+    ),
 )
 
 
 def test_the_modules_the_projects_interpreter_runs_import_nothing_of_the_commands_side() -> None:
-    shared = {"answer", "syntax", "forms", "alike", "stretches"}
+    shared = {"answer", "syntax", "comments", "forms", "alike", "stretches"}
     for module in PROJECTS_SIDE:
         tree = ast.parse((SCRIPTS / module).read_text(encoding="utf-8"))
         imported: set[str] = set()
