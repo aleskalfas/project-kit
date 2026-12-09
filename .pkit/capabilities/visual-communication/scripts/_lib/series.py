@@ -6,7 +6,9 @@
   its name, and no piece outside it may (DEC-085 point 1). It lists its pieces in `pieces`,
   in the order they are read: each a piece's name, or a pinned entry, `{piece, pin}`: a
   final piece's, its pin the position its version handed out carries, or one a removed
-  final piece left reserved, whose piece the location lacks (DEC-085 point 4).
+  final piece left reserved, whose piece the location lacks (DEC-085 point 4). An entry may
+  also say `shared: true`, a person's word that both pins of a pair at one number are kept;
+  `true` is its one value, and no command adds it or takes it off (DEC-085 point 1).
 - **A position** is counted from 1 along the list, each piece taking the next number after
   the one before it that no pin holds, and a pinned piece its pin (`numbers`). Its text is
   zero-padded to two digits, or to as many as the series' last position needs (DEC-085
@@ -16,11 +18,12 @@
   shape; a series whose name a piece outside it takes; a piece the location lacks, other
   than in a reserved entry; a piece one series names twice; a piece two series name; an
   order that leaves a piece no free number before a later pin. Ask for attention: a series
-  with no piece. A reserved entry is no finding. A file that cannot be read, or is not bound
-  to `series`, is the check's binding rule's to report, and gets none here but the one on
-  its name, which a file's name takes whatever the file holds. One of another shape gets
-  none but that one either: the core's data validation reports it. A fix names the
-  command of `pkit visual series` that mends it, where one does.
+  with no piece, whose fix names removing the file only where the comparison of a change
+  passes it (DEC-085 point 6). A reserved entry is no finding. A file that cannot be read,
+  or is not bound to `series`, is the check's binding rule's to report, and gets none here
+  but the one on its name, which a file's name takes whatever the file holds. One of another
+  shape gets none but that one either: the core's data validation reports it. A fix names
+  the command of `pkit visual series` that mends it, where one does.
 - **The pins' order** (`crowded`, `out_of_order`), read by the check and by the commands
   that write a series, which refuse an order that leaves either (DEC-085 point 4).
 
@@ -36,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import location as loc
-from _lib.files import binding_problem
+from _lib.files import FileError, binding_problem, load_bound
 from _lib.findings import ATTENTION, FAILS, Finding
 from _lib.names import is_name, name_problem
 from _lib.reading import ReadError, read_yaml
@@ -53,13 +56,18 @@ WIDTH = 2
 #: Who acts on a finding that asks for attention.
 WHO = "the project, which keeps the series"
 
+#: The keys a mapping entry of `pieces` may hold (DEC-085 point 1).
+ENTRY_KEYS = frozenset({"piece", "pin", "shared"})
+
 
 @dataclass(frozen=True)
 class Entry:
-    """A piece a series lists: its name, and its pin where it is a final piece's."""
+    """A piece a series lists: its name, its pin where it is a final piece's, and whether
+    a person wrote `shared: true` on it, keeping both pins of a pair at one number."""
 
     piece: str
     pin: int | None = None
+    shared: bool = False
 
 
 @dataclass(frozen=True)
@@ -296,7 +304,8 @@ def _findings_of(series: Series, pieces: Collection[str]) -> list[Finding]:
                 file=series.file,
                 where="pieces",
                 fix=f"add its pieces in reading order with {add_command(series.name)}, or "
-                f"remove the file",
+                f"remove the file, which `pkit visual series compare` passes only where no "
+                f"pinned entry was taken out of it",
                 who=WHO,
             )
         ]
@@ -407,6 +416,19 @@ def _read(root: Path, rel: str, name: str) -> Series | None:
     return _parsed(name, rel, data)
 
 
+def parse(name: str, rel: str, data: bytes) -> Series | None:
+    """The series `name` whose file, at `rel`, holds `data`, as at a commit; None where its
+    name breaks the shape, or the bytes cannot be read, are not bound to `series` or are not
+    of its shape, as `read` reads a file on disk."""
+    if not is_name(name):
+        return None
+    try:
+        bound = load_bound(data, rel, KIND)
+    except (ReadError, FileError):
+        return None
+    return _parsed(name, rel, bound)
+
+
 def _parsed(name: str, rel: str, data: Mapping[str, Any]) -> Series | None:
     listed = data.get("pieces")
     if not isinstance(listed, list):
@@ -418,11 +440,17 @@ def _parsed(name: str, rel: str, data: Mapping[str, Any]) -> Series | None:
 
 
 def _entry(given: Any) -> Entry | None:
+    """An entry of `pieces`: a name, or a mapping of `piece` with a `pin`, a `shared: true`
+    or both, the shapes the schema takes."""
     if is_name(given):
         return Entry(given)
-    if not isinstance(given, Mapping) or set(given) != {"piece", "pin"}:
+    if not isinstance(given, Mapping) or "piece" not in given or not set(given) <= ENTRY_KEYS:
         return None
-    piece, pin = given["piece"], given["pin"]
-    if not is_name(piece) or not isinstance(pin, int) or isinstance(pin, bool) or pin < 1:
+    piece, pin, shared = given["piece"], given.get("pin"), given.get("shared")
+    if not is_name(piece) or (pin is None and shared is None):
         return None
-    return Entry(piece, pin)
+    if pin is not None and (not isinstance(pin, int) or isinstance(pin, bool) or pin < 1):
+        return None
+    if shared is not None and shared is not True:
+        return None
+    return Entry(piece, pin, shared is True)

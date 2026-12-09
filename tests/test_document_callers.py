@@ -300,7 +300,7 @@ def _without_pkit(backbone: Any, read: Any) -> Any:
 
 # --- visual-communication -------------------------------------------------------------------
 
-vc_looks, vc_backbone = load("visual-communication", "looks", "backbone")
+vc_looks, vc_backbone, vc_settled = load("visual-communication", "looks", "backbone", "settled")
 
 VISUAL_COMMUNICATION_BASE = Caller(
     name="visual-communication's reading of `pkit repository base --json`",
@@ -315,6 +315,20 @@ def test_visual_communication_reads_where_the_branch_left_its_base_as_its_contra
     # A base that resolves to no commit gives no fork to vary: the look back refuses it.
     for document in _repository_bases()[:2]:
         check(VISUAL_COMMUNICATION_BASE, document)
+
+
+VISUAL_COMMUNICATION_SETTLED = Caller(
+    name="visual-communication's series comparison's reading of `pkit repository base --json`",
+    contract=documents.REPOSITORY_BASE,
+    read=vc_settled.read,
+    untold=raises(vc_settled.Unanswered),
+    nothing=lambda: _without_pkit(vc_backbone, lambda: vc_settled.settled(Path("."), None)),
+)
+
+
+def test_visual_communications_series_comparison_reads_its_base_as_its_contract_says() -> None:
+    for document in _repository_bases():
+        check(VISUAL_COMMUNICATION_SETTLED, document)
 
 
 # --- software-analysis ----------------------------------------------------------------------

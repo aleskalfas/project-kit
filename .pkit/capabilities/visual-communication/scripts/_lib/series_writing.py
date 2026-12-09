@@ -11,7 +11,10 @@ writing its pins back from the records of exports (visual-communication DEC-085 
   piece the location holds the pin its record of exports gives: a final piece's the
   position its version handed out carries, any other piece's none. It leaves alone an entry
   the location lacks, whose pin is a removed final piece's reserved number, and one whose
-  record gives nothing to read, saying so (`Planned.left`).
+  record gives nothing to read, saying so (`Planned.left`). A pair at one number that the
+  records give it writes as they give it, naming it where not each of its entries says
+  `shared: true` (`Planned.left`). Every command keeps an entry's `shared: true` where it
+  stands, and none adds it or takes it off (DEC-085 point 1).
 - **What each refuses** (`SeriesRefused`), each naming the way out, before anything is
   written: a name that breaks a piece's name's shape; a series that exists, for `make`, or
   that does not or cannot be read, for the others; a piece the location lacks, put into a
@@ -24,10 +27,11 @@ writing its pins back from the records of exports (visual-communication DEC-085 
   piece may take, such as after the later pin. A series that leaves a piece no free number
   already takes an order that leaves fewer short, so the moves the check names for it go
   through one at a time, and refuses one that leaves as many or more. Writing the pins
-  back refuses where the pins the records give are out of order, or two of them share a
-  number, since it mends nothing the records themselves give, and where it would change
-  nothing. A pin it leaves as it is listed is none the records give: where it clashes so
-  with another, writing back names the clash for a person to mend (`Planned.left`).
+  back refuses where the pins the records give are out of order, since it mends nothing the
+  records themselves give, and where it would change nothing; it refuses nothing for a pair
+  at one number, so a series that holds one keeps a writer of its pins. A pin it leaves as
+  it is listed is none the records give: where it clashes so with another, writing back
+  names the clash for a person to mend (`Planned.left`).
 - **How it writes.** A new series file is written whole: its binding, then `pieces`. A change
   writes `pieces` again in its place, every other byte of the file kept, its comments and
   line endings among them (`records.with_value`); a comment inside the list is not kept. The
@@ -213,7 +217,7 @@ def rename(held: Held, old: str, new: str) -> list[Planned]:
         if any(entry.piece == old for entry in listed.entries):
             series, text = _existing(held, listed.name)
             entries = tuple(
-                sr.Entry(new, entry.pin) if entry.piece == old else entry
+                replace(entry, piece=new) if entry.piece == old else entry
                 for entry in series.entries
             )
             did = f"followed the rename of `{old}` to `{new}` in the series `{series.name}`"
@@ -230,17 +234,19 @@ def pin(held: Held, name: str, piece: str) -> Planned:
     series, text = _existing(held, name)
     place = _listed(series, piece)
     at = sr.standing(series)[place][1]
-    entries = (*series.entries[:place], sr.Entry(piece, at.number), *series.entries[place + 1 :])
+    pinned = replace(series.entries[place], pin=at.number)
+    entries = (*series.entries[:place], pinned, *series.entries[place + 1 :])
     return _planned(series, text, entries, f"pinned `{piece}` at {at.text} in the series `{name}`")
 
 
 def write_pins(held: Held, name: str) -> Planned:
     """The series `name` with each pin written back from the records of exports (DEC-085
     point 4): each final piece it lists pinned at the position its version handed out
-    carries, and the pin taken off each piece the location holds that has none to give.
-    Refuses where the pins the records give are out of order or share a number, or where
-    nothing would change. A pin it leaves as it is listed takes no part in that refusal, and
-    each clash it makes is left for a person to mend."""
+    carries, and the pin taken off each piece the location holds that has none to give, its
+    `shared: true` kept. Refuses where the pins the records give are out of order, or where
+    nothing would change. A pair at one number they give is written so, and named where its
+    entries lack `shared: true`. A pin it leaves as it is listed takes no part in that
+    refusal, and each clash it makes is left for a person to mend."""
     series, text = _existing(held, name)
     listed = {entry.piece for entry in series.entries if entry.piece in held.pieces}
     final = series_pins.finals(held.root, held.location, listed)
@@ -249,9 +255,10 @@ def write_pins(held: Held, name: str) -> Planned:
     left = [note for _, note in backs if note]
     stays = frozenset(piece for piece in listed if series_pins.left_as_listed(piece, final))
     _recorded_pins_hold(
-        series, [sr.Entry(entry.piece) if entry.piece in stays else entry for entry in entries]
+        series, [replace(entry, pin=None) if entry.piece in stays else entry for entry in entries]
     )
     left += _clashes_left(entries, stays)
+    left += _pairs_left(entries, stays)
     if entries == series.entries:
         rest = "".join(f"; {note}" for note in left)
         raise SeriesRefused(
@@ -295,7 +302,7 @@ def _written_back(
     if piece not in held.pieces:
         return entry, ""
     if piece not in final:
-        return sr.Entry(piece), ""
+        return replace(entry, pin=None), ""
     handed = final[piece]
     if handed is None:
         return entry, (
@@ -303,34 +310,28 @@ def _written_back(
             f"as it is: `pkit visual check` names what to mend"
         )
     if handed.version is None:
-        return sr.Entry(piece), ""
+        return replace(entry, pin=None), ""
     if handed.made.position is None:
         return entry, (
             f"version {handed.version} of the final `{piece}`, handed out, carries no "
             f"position, so it joins no series: take it out of `pieces` by hand"
         )
-    return sr.Entry(piece, handed.made.position), ""
+    return replace(entry, pin=handed.made.position), ""
 
 
 def _recorded_pins_hold(series: sr.Series, entries: Sequence[sr.Entry]) -> None:
     """Refuse the pins the records give, `entries`, where they are out of order along the
-    list or two share a number: the records give them so, and nothing written back mends them
-    (DEC-085 point 4). `entries` carries the pins written back and the reserved numbers alone,
-    each pin left as it is listed taken off (`series_pins.left_as_listed`). Names the check's
-    finding and its way out."""
+    list: the records give them so, and nothing written back mends them (DEC-085 point 4).
+    `entries` carries the pins written back and the reserved numbers alone, each pin left as
+    it is listed taken off (`series_pins.left_as_listed`). A pair at one number that the
+    records give is written as they give it, and refuses nothing (`_pairs_left`). Names the
+    check's finding and its way out."""
     found = [
         f"[series-pins-out-of-order] the pin of `{later.piece}` at {later.pin} comes after the "
         f"pin of `{earlier.piece}` at {earlier.pin}, though positions grow along the list: put "
         f"the pinned entries in the order of their pins by hand in `pieces`, such as "
         f"`{later.piece}` before `{earlier.piece}`, each keeping its pin"
         for earlier, later in sr.out_of_order(entries)
-    ]
-    found += [
-        f"[series-pin-shared-handed-out] {' and '.join(f'`{piece}`' for piece in pieces)} "
-        f"each take {pin}, the number each one's files went out under, and nothing mends a "
-        f"file handed out: keep each pin, and write the series' other pins by hand, as "
-        f"`pkit visual check` names them"
-        for pin, pieces in _shared(entries).items()
     ]
     if found:
         raise SeriesRefused(
@@ -359,19 +360,41 @@ def _clashes_left(entries: Sequence[sr.Entry], stays: frozenset[str]) -> list[st
         for earlier, later in sr.out_of_order(entries)
     ]
     found += [
-        f"{' and '.join(f'`{piece}`' for piece in pieces)} each take {pin}: {mend(pieces)}"
-        for pin, pieces in _shared(entries).items()
+        f"{_named(held)} each take {pin}: {mend([entry.piece for entry in held])}"
+        for pin, held in _shared(entries).items()
+        if any(entry.piece in stays for entry in held)
     ]
     return found
 
 
-def _shared(entries: Sequence[sr.Entry]) -> dict[int, list[str]]:
-    """Each number two or more of `entries` are pinned at, with their pieces in list order."""
-    at: dict[int, list[str]] = {}
+def _pairs_left(entries: Sequence[sr.Entry], stays: frozenset[str]) -> list[str]:
+    """Each pair at one number the pins written back, `entries`, hold where not each of its
+    entries says `shared: true`, in words, for a person to keep or undo (DEC-085 point 4).
+    Each of its pins is one the records give, or a reserved number, so it is written as they
+    give it; one that takes in a pin left as it is listed is a clash (`_clashes_left`)."""
+    return [
+        f"{_named(held)} each take {pin}, a pair at one number whose files each went out "
+        f"under it: keep both pins by writing `shared: true` on each of their entries, or undo "
+        f"one of the two marks in a change of its own, as `pkit visual check` names it"
+        for pin, held in _shared(entries).items()
+        if not any(entry.piece in stays for entry in held)
+        and not all(entry.shared for entry in held)
+    ]
+
+
+def _named(held: Sequence[sr.Entry]) -> str:
+    """The pieces of `held`, in words."""
+    return " and ".join(f"`{entry.piece}`" for entry in held)
+
+
+def _shared(entries: Sequence[sr.Entry]) -> dict[int, list[sr.Entry]]:
+    """Each number two or more of `entries` are pinned at, with their entries in list
+    order."""
+    at: dict[int, list[sr.Entry]] = {}
     for entry in entries:
         if entry.pin is not None:
-            at.setdefault(entry.pin, []).append(entry.piece)
-    return {pin: pieces for pin, pieces in at.items() if len(pieces) > 1}
+            at.setdefault(entry.pin, []).append(entry)
+    return {pin: held for pin, held in at.items() if len(held) > 1}
 
 
 # --- writing and saying -------------------------------------------------------------------------
@@ -583,13 +606,23 @@ def _shortfalls(entries: Sequence[sr.Entry]) -> list[str]:
     ]
 
 
+def _written(entry: sr.Entry) -> Any:
+    """`entry` as `pieces` lists it: its piece's name, or a mapping of its piece with its pin
+    and its `shared: true`, each where it has one (DEC-085 point 1)."""
+    if entry.pin is None and not entry.shared:
+        return entry.piece
+    written: dict[str, Any] = {"piece": entry.piece}
+    if entry.pin is not None:
+        written["pin"] = entry.pin
+    if entry.shared:
+        written["shared"] = True
+    return written
+
+
 def _planned(series: sr.Series, text: str, entries: Sequence[sr.Entry], did: str) -> Planned:
     """The series file of `series`, whose text is `text`, listing `entries` instead, every
     other byte kept. Refused where it would not read back so."""
-    listed: list[Any] = [
-        entry.piece if entry.pin is None else {"piece": entry.piece, "pin": entry.pin}
-        for entry in entries
-    ]
+    listed = [_written(entry) for entry in entries]
     try:
         written = records.with_value(text, [], "pieces", listed, each=EACH)
     except records.RecordError as exc:

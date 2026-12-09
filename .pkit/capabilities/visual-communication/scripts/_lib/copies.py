@@ -822,12 +822,18 @@ def handed_out(folder: Path) -> int | None:
     path = folder / EXPORTS_FILE
     if not path.exists() and not path.is_symlink():
         return None
-    record = records.read(path, "exports")
+    return handed_out_in(records.read(path, "exports"), str(path))
+
+
+def handed_out_in(record: Mapping[str, Any], source: str) -> int | None:
+    """The version handed out that `record`, a record of exports read from `source`, names;
+    None where it names none. Raises records.RecordError where the field holds no version's
+    number (DEC-017 point 2)."""
     if HANDED_OUT_FIELD not in record:
         return None
     named = record[HANDED_OUT_FIELD]
     if not isinstance(named, int) or isinstance(named, bool) or named < 1:
-        raise records.RecordError(f"{path}: `{HANDED_OUT_FIELD}` holds no version's number")
+        raise records.RecordError(f"{source}: `{HANDED_OUT_FIELD}` holds no version's number")
     return named
 
 
