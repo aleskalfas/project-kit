@@ -37,9 +37,10 @@ process:
 # growth past it is a raise a person authorises. Raised by the maintainer to
 # 600 for rule 5 (#3249), then lowered to the file's 490 words with room for
 # about 50 more once rule 5 said only what project-kit adds to the
-# visual-communication capability's one round (#3478).
+# visual-communication capability's one round (#3478). Raised to 582 for
+# ADR-114's edit of rule 2 (#3845).
 rule-sets:
-  plain-file-budget: 540
+  plain-file-budget: 582
 
 # `friction` — anchors and friction (COR-050 point 14). `enforcing` from the
 # day the check exists (ADR-055 point 5).
@@ -78,6 +79,8 @@ friction:
     - {path: .pkit/capabilities/demo-recording/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/doc-examples/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/evidence/README.md, type: living-docs:page}
+    - {path: .pkit/capabilities/lean-business/README.md, type: living-docs:page}
+    - {path: .pkit/capabilities/product-development/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/living-docs/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/living-docs/pages.md, type: living-docs:page}
     - {path: .pkit/capabilities/living-docs/spaces.md, type: living-docs:page}

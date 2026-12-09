@@ -1,0 +1,15 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The graphic-design reviewer names each page's focal point and the path the
+  eye takes in its report, even where it finds nothing wrong (#3615). A page
+  whose focal point does not stand above the rest, or whose path does not
+  follow the content's relations, is a rule finding of `RS-GRAPHIC-001` or
+  `RS-GRAPHIC-007` for a person, never a note, and a content that names no
+  focal point is reported as a matter of the content, not of how the page
+  ranks its parts. Its closing lines say how many rule findings and brief
+  findings stand, so a report with no fault no longer reads as an all-clear.
+  The design knowledge on hierarchy and on the reading path asks how to judge
+  both.

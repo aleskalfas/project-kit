@@ -1,0 +1,16 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+body: >
+  Where the topology records where owner summaries live, `pkit pm list-issues`
+  signs each open issue from its owner summary, and the region of the seat it
+  names, read in the one call that lists the issues, and reads no comment log
+  (DEC-086, ADR-108 point 9). It reads a summary as `next-task`'s pool does:
+  `mine` where it names this clone's seat, `other instance` where it names a
+  seat that holds the issue, and `unclaimed` where it names none. A summary
+  that cannot hold, since it names two seats, cannot be read, or names a seat
+  whose state issue shows it free, does not say who holds it, or shows it held
+  by an account not among the issue's assignees, signs the issue `unread`,
+  saying why, and the command exits 3. A project that records no setting signs
+  each issue from its log, as before. The README says so.

@@ -76,7 +76,7 @@ from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.fingerprint import COPY_PLACE
 from _lib.libraries import FOUNDATIONS, Held, Library, LibraryError, Misfit, Version
 from _lib.location import files as listed_files
-from _lib.names import PIECE, is_language, is_name, split_use
+from _lib.names import PIECE, is_language, is_name, name_problem, split_use
 from _lib.outlines import Outline
 from _lib.plugins import seam
 from _lib.reading import ReadError, read_yaml, sha256
@@ -114,11 +114,22 @@ def content_file(language: str) -> str:
     return f"content.{language}.yaml"
 
 
+def piece_name_problem(name: str) -> str | None:
+    """Why `name` cannot name a piece, naming the part of the shape it breaks, such as that a
+    piece's name begins with a letter (DEC-002 point 4, DEC-085 point 3), or None."""
+    return name_problem(name, "a piece's")
+
+
+def _require_piece_name(name: str) -> None:
+    problem = piece_name_problem(name)
+    if problem is not None:
+        raise Refused(f"`{name}` is not a piece's name: {problem}")
+
+
 def new_piece_folder(root: Path, location: str, name: str) -> Path:
     """The folder of a new piece `name` in `location`. Raises Refused where `name` is not a
     piece's name, or anything lies there already, so a new piece never writes over a file."""
-    if not is_name(name):
-        raise Refused(f"`{name}` is not a piece's name: lower-case words joined by hyphens")
+    _require_piece_name(name)
     rel = f"{location}/{PIECES}/{name}"
     target = root / rel
     if target.exists() or target.is_symlink():
@@ -357,8 +368,7 @@ def read_piece_file(root: Path, location: str, name: str, *, held: Held | None =
 
 
 def _read_piece_file(root: Path, location: str, name: str, references: _References) -> Piece:
-    if not is_name(name):
-        raise Refused(f"`{name}` is not a piece's name: lower-case words joined by hyphens")
+    _require_piece_name(name)
     rel = f"{location}/{PIECES}/{name}"
     path = root / rel / PIECE_FILE
     if not path.is_file():

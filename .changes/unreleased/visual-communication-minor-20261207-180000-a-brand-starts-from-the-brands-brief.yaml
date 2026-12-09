@@ -1,0 +1,20 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A brand starts from the brand's brief (DEC-086, #3616). Before the
+  graphic designer draws a brand it builds, or changes as a whole, it asks
+  the person who the brand's pieces are for, a few words for how it should
+  feel, and which brands they admire or dislike, offers no words of its own
+  first, and keeps the person's words in `brand-brief.yaml` in the brand's
+  version folder, bound to the new schema `visual-communication:brand-brief`.
+  It draws the brand's variants to answer them, and writes the person's
+  choice among them into the same file. The person may decline any part,
+  for one brand or standing. The graphic design reviewer is told not to read
+  the file, since how a brand feels is the person's to judge. `pkit visual
+  check` fails a brand's brief whose binding is missing or names another
+  schema in a version the project corrects, and asks for attention on one in
+  a released version or a copy of a brand the capability ships; the release
+  refuses one its schema refuses. A file of that name in a library that is
+  no brand is read by nothing, and a brand without one reads as before.

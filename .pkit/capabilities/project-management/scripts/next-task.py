@@ -19,7 +19,9 @@ It picks the next ready Task, the highest in priority first (DEC-012), within
 the scope of the seat this clone holds, and starts it, claimed, through
 `start-work`. A ready Task is an open Task in Backlog with no owner that is
 ready in sequence, or, in a project with a topology, a Task In Progress whose
-claim no longer counts (DEC-059 point 9). A Task in Backlog that this clone's
+claim no longer counts, since it lapsed or its seat was released (DEC-059 point
+9). A claim lapses once its work has not renewed it within the topology's limit,
+judged by GitHub's time of reading (`_lib/claim_lapse`). A Task in Backlog that this clone's
 instance owns, as a lead owns what it files, is its own work, outside the pool:
 ready in sequence and within the scope, it comes before every pool Task.
 
@@ -80,9 +82,11 @@ Steps:
     each seat's region, and the pool offers a Task whose summary names no
     owner or cannot hold, as `_lib/task_pool.summary_offers` reads them. A
     Task whose summary names this clone's seat comes first, and one another
-    seat holds is skipped. Each Task offered is then folded, as above, before
-    it is started, and its summary mended where it does not name the seat
-    whose claim holds it. While this clone's take of its seat has a clear of
+    seat holds is skipped, save a Task In Progress that GitHub last changed
+    longer than the topology's limit before its time of reading, since no
+    renewal reached it, which is offered. Each Task offered is then folded, as
+    above, before it is started, and its summary mended where it does not name
+    the seat whose claim holds it. While this clone's take of its seat has a clear of
     the seat's summaries left, it takes nothing (DEC-086 point 6).
   - `start-work <N> --yes` starts the first free Task. Where it fails and the
     Task is now another instance's, the first claim held: this clone backs off
@@ -123,6 +127,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from ruamel.yaml import YAML
 
@@ -399,15 +404,16 @@ def main() -> int:
         assert clone is not None and clone.summary is not None
         offers = task_pool.summary_offers(
             listing.rows or (),
-            ready,
+            [candidate.number for candidate in ready],
             place=clone.summary,
             seats=tuple(clone.holders or ()),
             own_seat=clone.seat.name if clone.seat is not None else None,
             regions=state_issues.region_holders(
                 listing.state_rows, topology.SEAT_KIND, taker.seat_issues or {}
             ),
-            among=_among,
+            among=accounts.among_assignees,
         )
+        offers.update(_unchanged_offers(listing.rows or (), ready, offers, clone))
         for candidate in ready:
             offer = offers[candidate.number]
             if offer.verdict == task_pool.HELD:
@@ -575,25 +581,6 @@ def _pool_line(count: int, taker: task_pool.Taker) -> str:
     return f"{count} {noun} ready for {who}, {within}, {order}."
 
 
-def _among(pairs: Sequence[tuple[str, tuple[str, ...]]]) -> list[bool]:
-    """For each pair of a seat's holder, by the account its region names, and a
-    Task's assignees, whether the holder is among them, as the backbone's one
-    function that compares accounts answers, in one call (ADR-094 point 3).
-    *Cannot tell* reads as not among them (ADR-108 point 9)."""
-    asked = list(pairs)
-    if not asked:
-        return []
-    compared = accounts.ask(
-        folds=[
-            (accounts.entry(account), [accounts.users_field(a) for a in assignees])
-            for account, assignees in asked
-        ]
-    )
-    if compared.cause is not None or len(compared.folds) != len(asked):
-        return [False] * len(asked)
-    return [fold.answer == accounts.ONE for fold in compared.folds]
-
-
 def _not_offered(number: int, why: str) -> int:
     """Refuse the Task ``--task`` names, saying why, and start nothing (DEC-081
     point 6). Scheduling it or putting it into a pool stays the person's act."""
@@ -603,6 +590,34 @@ def _not_offered(number: int, why: str) -> int:
         file=sys.stderr,
     )
     return EXIT_NOT_OFFERED
+
+
+def _unchanged_offers(
+    rows: Sequence[Any],
+    ready: Sequence[task_pool.Candidate],
+    offers: dict[int, task_pool.Offer],
+    clone: instance_claims.Clone,
+) -> dict[int, task_pool.Offer]:
+    """The offers of the Tasks In Progress another seat's summary holds that
+    GitHub last changed longer than the limit before its time of reading
+    (DEC-086 point 7). GitHub's time is read only where such a Task is ready;
+    where it cannot be read, none is offered, and a warning says so."""
+    held = [
+        c.number
+        for c in ready
+        if c.state == task_pool.IN_PROGRESS and offers[c.number].verdict == task_pool.HELD
+    ]
+    if not held or clone.lapse is None:
+        return {}
+    now = clone.lapse.now()
+    if now is None:
+        print(
+            "[warn] next-task: GitHub's time could not be read, so no Task In Progress that "
+            "another seat's summary names is offered for having gone unchanged.",
+            file=sys.stderr,
+        )
+        return {}
+    return task_pool.unchanged_offers(rows, held, now=now, limit=clone.lapse.limit)
 
 
 def _held(resolution: instance_ownership.OwnershipResolution) -> str:

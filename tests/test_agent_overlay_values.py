@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from project_kit import agent_overlay_values, refs, write_categories
+from project_kit import agent_overlay_values, agent_tool_access, refs, write_categories
 from project_kit import agents_overlay as ao
 
 REPO = Path(__file__).resolve().parents[1]
@@ -189,6 +189,50 @@ def test_the_backbone_reads_the_values_the_reader_reads_from_a_file_and_a_text(
     assert ao.load_overlay_values(tree, text).resolve("a", "cat") == ("010",)
     document = write_categories.OverlayDocument(text, agent_overlay_values.load(tree))
     assert document.overlay().given("b", "cat").values == ("1.10", "true", "null", "2026-01-01")
+
+
+#: A backbone manifest that does not read past its YAML: a component without a kind.
+BROKEN_MANIFEST = "backbone_version: 2.1.0\ncomponents:\n  - name: x\n"
+
+
+def test_a_sound_load_works_out_no_side_to_bring_up_to_date(
+    tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loader works out which side to bring up to date only when it errs, so a load
+    that reads the overlay reads no backbone manifest (ADR-115 point 1)."""
+    (tree / OVERLAY).write_text("cat: [docs/]\n", encoding="utf-8")
+    (tree / ".pkit" / "manifest.yaml").write_text("backbone_version: 2.1.0\n", encoding="utf-8")
+    asked: list[Path] = []
+    behind = agent_tool_access.behind
+
+    def counted(target_root: Path) -> str:
+        asked.append(target_root)
+        return behind(target_root)
+
+    monkeypatch.setattr(agent_tool_access, "behind", counted)
+    assert ao.load_overlay_values(tree).resolve("a", "cat") == ("docs/",)
+    assert asked == []
+
+
+def test_a_broken_backbone_manifest_fails_no_sound_load(tree: Path) -> None:
+    """Its manifest's validation reports a broken manifest at its path, never a load of
+    the overlay that does not need it (ADR-115 point 1)."""
+    (tree / OVERLAY).write_text("cat: [docs/]\n", encoding="utf-8")
+    (tree / ".pkit" / "manifest.yaml").write_text(BROKEN_MANIFEST, encoding="utf-8")
+    assert ao.load_overlay_values(tree).resolve("a", "cat") == ("docs/",)
+
+
+def test_a_failing_load_reports_its_own_error_beside_a_broken_manifest(
+    tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("project_kit.__version__", "2.2.0")
+    (tree / ".pkit" / "agents" / "overlay_values.py").unlink()
+    (tree / ".pkit" / "manifest.yaml").write_text(BROKEN_MANIFEST, encoding="utf-8")
+    with pytest.raises(agent_overlay_values.Unreachable) as unreachable:
+        agent_overlay_values.load(tree)
+    message = str(unreachable.value)
+    assert "holds no reader of the agents overlay's values" in message
+    assert "(not recorded) is not newer than this pkit's, 2.2.0: run `pkit sync`" in message
 
 
 @pytest.mark.parametrize(("text", "says"), UNREAD[:9])

@@ -17,6 +17,7 @@ import pytest
 from project_kit import capabilities as caps
 from project_kit import install as install_mod
 from project_kit.manifest import read_backbone_manifest
+from tests import adopter_repo
 from tests.adopter_repo import (
     HISTORY_EPOCH,
     REFUSED_TO_SIGN,
@@ -405,6 +406,39 @@ def test_a_template_is_built_once_for_every_process_sharing_its_directory(
     assert first.history == second.history
     assert first.head() == second.head()
     assert len([p for p in shared.iterdir() if p.is_dir()]) == 1
+
+
+class Watch:
+    """Notes each template used, and each one built, as the traced run's plugin does."""
+
+    def __init__(self) -> None:
+        self.used_names: list[str] = []
+        self.built: list[str] = []
+
+    def used(self, name: str) -> None:
+        self.used_names.append(name)
+
+    @contextlib.contextmanager
+    def building(self, name: str) -> Iterator[None]:
+        self.built.append(name)
+        yield
+
+
+def test_a_watch_is_told_of_each_template_used_and_of_its_one_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A traced run charges what a template's build reached to every test that uses it
+    (ADR-114 point 2): each use names it, and its build, once, is watched."""
+    watch = Watch()
+    monkeypatch.setattr(adopter_repo, "template_watch", watch)
+    templates = AdopterTemplates(tmp_path / "templates", dict(os.environ))
+
+    templates.copy(tmp_path / "first")
+    templates.copy(tmp_path / "second")
+
+    assert len(watch.used_names) == 2
+    assert watch.built == watch.used_names[:1]
+    assert (tmp_path / "templates" / watch.built[0]).is_dir()
 
 
 def _mark(repo: AdopterRepo) -> None:

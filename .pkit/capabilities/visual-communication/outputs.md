@@ -26,6 +26,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/location.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pipeline.py
         - .pkit/capabilities/visual-communication/scripts/_lib/exports.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_standing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/switching.py
         - .pkit/capabilities/visual-communication/scripts/_lib/current_copy.py
         - .pkit/capabilities/visual-communication/scripts/_lib/marking.py
@@ -190,6 +191,9 @@ pkit:
         - visual-communication:DEC-078#2
         - visual-communication:DEC-080#1
         - visual-communication:DEC-080#4
+        - visual-communication:DEC-085#2
+        - visual-communication:DEC-085#3
+        - visual-communication:DEC-085#5
         - ADR-097
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
@@ -202,6 +206,7 @@ pkit:
         - .pkit/capabilities/visual-communication/components.md#trace-ids
         - .pkit/capabilities/visual-communication/components.md#what-a-scene-holds
         - .pkit/capabilities/visual-communication/components.md#a-physical-size
+        - .pkit/capabilities/visual-communication/components.md#a-copy-that-carries-the-position
         - .pkit/capabilities/visual-communication/files.md#axes-and-modes
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#picture-roles
@@ -498,10 +503,11 @@ An *export* is a set of files a piece is handed out as. Each export run is one *
 
 - **Formats.** A piece names its formats under `exports` in its `piece.yaml`. Format 1 knows four. The SVG renderer draws `svg` and `svg-modes`, the PDF renderer `pdf`, and the HTML renderer `html`. `svg-modes` is an addition format 1 allows (DEC-003 point 3). A piece names `svg` or `svg-modes`, never both, since the two write files of one name.
 - **What a run makes:** for `svg`, one file for each page, each language and each combination of modes the piece names; for `svg-modes`, one [switching file](#the-switching-file) for each page, each language and each set of combinations that share one; for `pdf`, one file for each language and combination, which holds every page in order. For `html`, it makes the [page files](#the-html-renderer) that serve every language and combination the piece names ([Modes](#modes)). Each is drawn from the scenes under the lock `piece.yaml` holds.
-- **The number.** A run takes the number one higher than the highest version the piece's `exports.yaml` records or any file of its exports folder carries, or 1 where there is none. Every file of the run carries it, so version 3 in English matches version 3 in Czech. A file the record does not name, such as one a failed run could not remove, is never overwritten, and refuses no later run.
+- **The number.** A run takes the number one higher than the highest version the piece's `exports.yaml` records or any file of the piece carries in a folder of the exports folder, or 1 where there is none. It reads the piece's own folder and each series' folder, a file of the piece under any position, of any width, or none, and never another piece's file: `01-pkit.v2.en.default.pdf` is the piece `pkit`'s, and `pkit-intro.v1.en.default.pdf` is not (DEC-085 point 3). Every file of the run carries it, so version 3 in English matches version 3 in Czech. A file the record does not name, such as one a failed run could not remove, is never overwritten, and refuses no later run.
 - **What a file shows of its export.** A component may show the version's number and its date. Each file shows the run's own ([The facts of an export](components.md#the-facts-of-an-export)).
 - **The name:** `<piece>.v<N>.<language>.<key>.<format>`, such as `flow.v1.en.colour-scheme.dark.svg`. It carries the piece and the version, since an exported file travels alone. An SVG file of a piece of more than one page adds the page's number, from 1, as a [preview](#previews) does: `<piece>.v<N>.<language>.<key>.<n>.svg`, such as `deck.v1.en.default.2.svg`. A switching file is named as an SVG file, under the first key it serves: `flow.v1.en.default.svg`. A PDF holds every page, so its name carries none: `deck.v1.en.default.pdf`. A [page file](#the-html-renderer)'s name carries none either, and takes the file's key ([Modes](#modes)): `deck.v1.en.default.html`.
-- **Where:** `.pkit/capabilities/visual-communication/project/local/exports/<piece>/`, local to the clone and never committed. No export overwrites another. What is committed lies in the piece's folder: the record of exports, a published piece's [current copy](#the-current-copy), but for a copy at a place it names, and the files of the version handed out ([The lock](files.md#the-lock)).
+- **A piece in a series** ([A series](files.md#a-series) <!-- unanchored: names where a series is described; what this bullet states rests on DEC-085 point 3 -->) puts its position before each file's name: `<position>-<piece>.v<N>.<language>.<key>.<format>`, such as `01-pkit.v2.en.default.pdf`, and `02-deck.v1.en.default.2.svg` for a page. So a series' files sort in reading order wherever they travel, while the piece's name never changes. The position is the one the series gives when the run starts, and a version already exported keeps its names (DEC-085 point 3).
+- **Where:** `.pkit/capabilities/visual-communication/project/local/exports/<piece>/`, local to the clone and never committed. The pieces of a series write into one folder named by the series instead, `exports/<series>/`, such as `exports/pkit/01-pkit.v2.en.default.pdf` beside `exports/pkit/02-capabilities.v1.en.default.pdf`. A version's files stay where its run wrote them, so a piece that joined or left a series has versions in both folders (DEC-085 point 3). No export overwrites another. What is committed lies in the piece's folder: the record of exports, a published piece's [current copy](#the-current-copy), but for a copy at a place it names, and the files of the version handed out ([The lock](files.md#the-lock)).
 
 ### The current copy
 
@@ -511,6 +517,8 @@ A published piece keeps a *current copy*, an unnumbered copy of each file of an 
 - **When.** Each export of a published piece writes it, in the same change as the numbered files. So does the export run of `pkit visual upgrade`, under the same rules ([The lock](files.md#the-lock)). A piece in any other state writes none, and a copy it already holds stays. `pkit visual render` writes none.
 - **Replaced whole.** A run replaces the folder whole, so a file the new version does not write goes. The folder holds nothing else (DEC-017 point 7).
 - **A file's name** is its version's with the number left out: `flow.v3.en.colour-scheme.dark.svg` gives `flow.en.colour-scheme.dark.svg`.
+- **The position.** A piece in a series keeps its position in front of its copy's name where the piece's top declares that its copy carries it ([A copy that carries the position](components.md#a-copy-that-carries-the-position)), in every format: `01-pkit.v3.en.default.pdf` gives `01-pkit.en.default.pdf`. The foundations' deck declares so, so a folder of decks' copies sorts in reading order. Any other piece's copy leaves the position out with the number, as the foundations' figure and site declare, and as a top that declares nothing does: `03-flow.v2.en.default.svg` gives `flow.en.default.svg`, so a page that links it never breaks on a change of order (DEC-085 point 3, DEC-018 point 2).
+- **Renamed at the next export** wherever the position it would carry changes: a change of the series' order, its positions widened past 99, such as `01` to `001`, the piece put into a series or taken out of one, and a change of its top or a move of its lock that changes what the top declares. In `current-copy/` the export replaces the folder whole, so the old name is gone. At a place, it leaves the old file behind and names it: mend each page that links it, then remove it. Until you do, a later export that would write that name again refuses, as after the piece joins a series and then leaves it ([What refuses an export](#what-refuses-an-export)). Until the renaming export, the check asks for attention (DEC-085 points 3 and 5; [What the check reports](checks.md#exports) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 - **A file's bytes** are its version's, so the two keep one hash, the SHA-256 of the whole file.
 - **Whose it is.** A current copy is a piece's own where the record of exports names that piece, or a piece the location no longer holds. So a rename keeps it, and a folder copied by hand brings none while the original stands.
 - **At a place.** A piece that names `copy-place` ([`piece.yaml`](files.md#pieceyaml)) takes its copy in that folder, in place of `current-copy/`. Where a documentation page shows the copy, name the folder the documentation's rules give that page's produced images. The export takes the path as you write it, and reads no rule of the documentation. Commit the copy there (DEC-006 point 7, DEC-017 point 8).
@@ -536,7 +544,7 @@ versions:
 | `version` | the version's number, from 1 |
 | `fingerprint` | the version's fingerprint, whose inputs *The input set of each kind* in *What the check reports* lists |
 | `files` | each file the run made, by name, with the SHA-256 of the file |
-| `recorded` | only recorded, never compared, so a new release of the capability makes no export stale: the `time` in UTC, the piece's `state` then ([`piece.yaml`](files.md#pieceyaml)), the release of the `capability`, each of the `renderers` with its version, each produced output the run used with the version of its picture, the `value` of its record's fingerprint (`used`), and each of those it used while it was stale (`used-stale`). A version that let a number or a date through names each under `let-through`, and one that let an element of a switching file through names each under `differing` (below) |
+| `recorded` | only recorded, never compared, so a new release of the capability makes no export stale: the `time` in UTC, the piece's `state` then ([`piece.yaml`](files.md#pieceyaml)), the release of the `capability`, each of the `renderers` with its version, each produced output the run used with the version of its picture, the `value` of its record's fingerprint (`used`), and each of those it used while it was stale (`used-stale`). A version of a piece in a series names the `series` and its `position` then, as a number, such as `series: pkit` and `position: 1` (DEC-085 point 3). A version that let a number or a date through names each under `let-through`, and one that let an element of a switching file through names each under `differing` (below) |
 
 A version that let a version's number or its date through, though it does not fit ([What refuses an export](#what-refuses-an-export)), names each text in `recorded`:
 
@@ -598,6 +606,7 @@ An export run is refused, and writes nothing, when:
 - the piece names no format under `exports`;
 - the piece names both `svg` and `svg-modes`, which write files of one name;
 - the piece exports as `svg-modes`, and its combinations differ in a value axis's mode of no pair that format reads ([The switching file](#the-switching-file));
+- the piece lies in a series that fails the check, on any finding. The refusal names each finding and its fix (DEC-085 point 3);
 - the piece has no lock yet, or its lock does not hold: a version the project does not hold or cannot read, a library the piece uses that the lock leaves out, or a major that does not fit what a library builds on;
 - the piece is published, and its lock names a version not yet released (DEC-003 point 9);
 - the brand cannot be read, or the piece names a mode its brand lacks;
@@ -635,7 +644,7 @@ Each of these is found before the first write, so a refused run records no locat
 
 - **What it compares.** It reads the switching file in each combination, as a browser reads its rules under that combination's signals, and the one-key file as it stands. With no browser, it compares the two element by element: each element drawn, its attributes, what it paints and its text, and the styles that hold the fonts. What the switching file writes only so a rule can reach it is left out: its marks, and the key the file names. An arrowhead is compared as it paints, whatever its id.
 - **What it names.** Each element that differs, the file, the combination's key and what differs, such as a fill. A rule the reading cannot read as a browser would is a difference at the page.
-- **The way past.** `--use-differing <element>` writes the file as it is, and may repeat. An element nobody named still stops. The record of exports keeps each element let through, and a published piece's current copy made with one asks for attention, naming whoever maintains the capability as the fault's owner. An element named that does not differ refuses nothing, and the run says so.
+- **The way past.** `--use-differing <element>` writes the file as it is, and may repeat. An element nobody named still stops. The record of exports keeps each element let through, and a published piece's current copy made with one asks for attention, naming whoever maintains the capability as who corrects the fault. An element named that does not differ refuses nothing, and the run says so.
 - **Whose fault.** A difference is the renderer's, which only a release of the capability mends. Report it to whoever maintains the capability.
 
 **A published piece's lock.** A state changed and changed back, or a lock written by hand, brings no new library version to a page (DEC-017 point 5).
@@ -799,7 +808,7 @@ out: web/brand.css
 
 - **The lock is the declaration's own.** A person moves it on purpose, and no command moves it (DEC-005 point 7). So the code changes only when the declaration changes, or when the person names the declaration to `pkit visual add`. Naming it lets the command replace a copy not yet released that the lock names, under the same number ([The lock](files.md#the-lock), DEC-013 point 5). The run that leaves the copy prints the difference in the code first.
 - **What the code holds:** the document of values under the lock: every token the brand exports, and every other role of each library of components the lock names, at the brand's value or at its default (DEC-008 point 5), and so the tokens of the components each brand the lock names holds, the brand's own and its chain's among them (DEC-044 point 1), at the versions the lock names. It holds them in every combination of the brand's axes ([Axes and modes](files.md#axes-and-modes)) whose kind the writer spells, each other axis at its default. A library's role that has no value under the brand is left out. Code that reads a library's role names that library's major in its lock, since the library promises its names by major. A brand built on a base is read over the base the lock names. The code follows no piece's modes.
-- **Where `out` may not lie:** outside the repository, under `.pkit/`, under a hidden folder, or in the location's library folder, its `code/` folder or its `pieces/` folder. Nor may it be reached through a link, or be a folder.
+- **Where `out` may not lie:** outside the repository, under `.pkit/`, under a hidden folder, or in the location's library folder, its `code/` folder, its `pieces/` folder or its `series/` folder. Nor may it be reached through a link, or be a folder.
 - **Committing the code** is the project's choice, as for any file its build writes. Its record goes with it (DEC-006 point 4).
 
 ### The record beside the code

@@ -1,0 +1,10 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  Written code may not write into the location's `series/` folder (#3864), so
+  no file a code writer writes is read as a series. `pkit visual write-code`
+  refuses a declaration whose `out` lies in that folder, naming it, and `pkit
+  visual check` fails it as `code-out`, as each already does for the library
+  folder, `code/` and `pieces/`.

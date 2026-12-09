@@ -72,7 +72,13 @@ applied:
   - version: 0.3.0
     applied_at: 2026-07-12T14:30:00Z
     by: <name> <<email>>
+    changes:            # the changes a person confirmed and the script applied
+      - label-create `type:security`
+    declined:           # the changes a person declined
+      - label-delete `workstream:legacy-bucket` (refuse if used)
 ```
+
+A migration is recorded only once a person answered each of its changes at a terminal and none failed. With nobody at a terminal to answer, the script refuses and records nothing.
 
 The script auto-creates the file on first run. Adopters do not author it by hand. The file is project-side (adopter-owned) and survives capability upgrades.
 

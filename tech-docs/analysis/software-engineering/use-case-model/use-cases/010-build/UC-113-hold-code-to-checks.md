@@ -62,7 +62,7 @@ pkit:
 
 - The project has software-engineering installed, or registered in place where software-engineering is developed ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md) and [COR-031](../../../../../../.pkit/decisions/core/COR-031-capability-origin.md)). The adapter deploys software-engineering's `software-engineer` agent definition ([COR-013](../../../../../../.pkit/decisions/core/COR-013-agent-architecture.md)).
 - [RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed) binds on every session in a project where software-engineering is installed (COR-070 points [2](../../../../../../.pkit/decisions/core/COR-070-capability-loaded-rules.md#2-the-adapter-delivers-the-loaded-file-by-the-route-that-carries-cores-rules) and [3](../../../../../../.pkit/decisions/core/COR-070-capability-loaded-rules.md#3-installing-a-capability-accepts-its-loaded-set)). Only that rule holds the agent to running the checks, and no check confirms that it ran them.
-- The project names its own fast checks. It also says whether it runs its full suite on each change before the change lands. RS-SWE-001 reads both from the project.
+- The project names its own fast checks. It also says where it runs its full suite: on each change before it lands, after each landing as 4b says, or nowhere. RS-SWE-001 reads both from the project.
 
 **Trigger:** The developer asks the `software-engineer` agent to make a change, such as the code an issue asks for.
 
@@ -95,11 +95,13 @@ pkit:
 - **3i.** On the path of 3b, the change copies code, such as twelve statements from one file into another. The code checks fail on the copy the change wrote, and its finding names the code it copied, which carries no finding. A copy already in the base is still reported, and does not fail the code checks, also where the change reformats it ([software-engineering DEC-012](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-012-copy-findings-by-origin.md)). The agent shares the code, or excepts the copy with its reason, and the path goes on at 3b.
 
 
-- **4a.** The project does not run its full suite on each change before the change lands. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
+- **4a.** The project runs its full suite neither on each change before it lands, nor as 4b says. The agent runs the full suite once before it hands the change on, or says that it could not ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
+- **4b.** The project runs its full suite on the default branch after each landing. Before each landing it runs only the tests the change reaches, unless in doubt or while the latest run after a landing has failed. The agent does not run the full suite ([RS-SWE-001](../../../../../../.pkit/capabilities/software-engineering/rule-sets/swe.md#rs-swe-001--while-building-run-the-tests-of-what-you-changed)). The path goes on at step 5.
 
 **Postconditions:** The tests of what the change changes, and the project's fast checks, ran on the change while it was built. Where the project installed a capability for a language it writes, the code checks passed on the change. One of these holds of the full suite:
 
 - The project runs its full suite on the change before the change lands.
+- The project runs its full suite after the change lands, as 4b says.
 - The agent ran it.
 - The agent said that it could not.
 

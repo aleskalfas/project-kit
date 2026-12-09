@@ -395,6 +395,27 @@ def fold(
     return ask(folds=[(account, among)], run=run).folds[0]
 
 
+def among_assignees(
+    pairs: Sequence[tuple[str, Sequence[str]]], *, run: Runner | None = None
+) -> list[bool]:
+    """For each pair of an account pkit holds, such as the one a seat's region
+    names, and an issue's assignees, whether the account is among them, in one
+    call. *Cannot tell*, and an answer that cannot be read, read as not among
+    them (ADR-108 point 9)."""
+    asked = list(pairs)
+    if not asked:
+        return []
+    compared = ask(
+        folds=[
+            (entry(account), [users_field(a) for a in assignees]) for account, assignees in asked
+        ],
+        run=run,
+    )
+    if compared.cause is not None or len(compared.folds) != len(asked):
+        return [False] * len(asked)
+    return [folded.answer == ONE for folded in compared.folds]
+
+
 def _compared(
     document: object,
     asked: int,

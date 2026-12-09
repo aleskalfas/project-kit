@@ -26,6 +26,20 @@ DEC-059-topology-of-seats] point 6). The hint never says that the clone holds
 the seat: a command reads the seat's state issue, by the clone's key, before it
 acts as the seat's instance. Writing or clearing the hint keeps the key and the
 instance id.
+
+A linked git worktree of the clone with no identity file of its own shares the
+clone's whole identity: every reader and writer here acts on the main working
+tree's file (:func:`identity_file`), found as git records it
+(:func:`_lib.linked_worktree.main_work_tree`). So a session in a
+worktree, such as a seat's loop or a subagent's, acts as its clone, and the
+first claim it makes writes the clone's key into the clone's file. A worktree
+that has a file of its own reads and writes that one alone. Where git names no
+main working tree, as for a bare repository, a worktree reads its own file
+alone. The clone's runtime folder (:func:`runtime_folder`) follows the same
+resolution, so the clone's pace register and its builds' state files, which
+lie beside its identity ([pkit:ADR-100] point 5), are one for the clone and
+every worktree that shares its identity. A builder's clone is a clone of its
+own, never a worktree, so it shares nothing.
 """
 
 from __future__ import annotations
@@ -34,33 +48,82 @@ import json
 import secrets
 from pathlib import Path
 
+from _lib import linked_worktree
+
 #: The clone-local identity file, relative to the capability root. Git-ignored via
 #: the capability's ``runtime_ignore:`` glob (package.yaml) so it never commits.
 IDENTITY_RELATIVE = "project/instance/clone.json"
 
 
 def identity_path(capability_root: Path) -> Path:
-    """The clone-local identity file path under ``capability_root``."""
+    """The identity file of the working tree whose capability root is
+    ``capability_root``: its own, whether or not it exists."""
     return capability_root / IDENTITY_RELATIVE
+
+
+def identity_file(capability_root: Path) -> Path:
+    """The identity file every reader and writer here acts on.
+
+    The working tree's own where it exists, whatever it holds. Otherwise the
+    main working tree's, for a linked worktree of a clone git names one for,
+    whether or not that file exists yet. Otherwise the working tree's own.
+    """
+    own = identity_path(capability_root)
+    if own.is_file():
+        return own
+    clones = main_work_tree_identity_path(capability_root)
+    return clones if clones is not None else own
+
+
+def runtime_folder(capability_root: Path) -> Path:
+    """The clone's runtime folder: the folder of :func:`identity_file`.
+
+    The clone's pace register and its builds' state files lie here, beside its
+    identity ([pkit:ADR-100] point 5), so the clone and every worktree that
+    shares its identity count in one register."""
+    return identity_file(capability_root).parent
+
+
+def main_work_tree_identity_path(capability_root: Path) -> Path | None:
+    """The main working tree's identity file, for a capability root in a linked
+    worktree whose main working tree holds the capability's folder.
+
+    None anywhere :func:`_lib.linked_worktree.main_work_tree` finds no main
+    working tree, as in the main working tree itself or a worktree of a bare
+    repository, and where the main working tree holds no capability folder:
+    each reads its own file alone.
+    """
+    found = linked_worktree.main_work_tree(capability_root)
+    if found is None:
+        return None
+    work_tree, main = found
+    try:
+        relative = capability_root.resolve().relative_to(work_tree)
+    except (OSError, ValueError):
+        return None
+    if not (main / relative).is_dir():
+        return None
+    return identity_path(main / relative)
+
+
+def unreadable_identity_file(capability_root: Path) -> Path | None:
+    """The identity file read here, where it exists and cannot be read as one;
+    otherwise None. Such a file holds no id, key or seat."""
+    path = identity_file(capability_root)
+    return path if path.is_file() and _read_data(path) is None else None
 
 
 def read_instance_id(capability_root: Path) -> int | None:
     """This clone's instance id, or ``None`` when unset (the no-op default).
 
-    Tolerant: a missing file, unreadable file, malformed JSON, or a non-integer
-    ``instance`` value all read as ``None`` — an unset clone, never an error. The
-    activation gate must fail *closed* to the no-op default, so a corrupt runtime
-    file degrades a clone to non-participating rather than crashing an ownership
-    read on every command.
+    Read from :func:`identity_file`. Tolerant: a missing file, unreadable file,
+    malformed JSON, or a non-integer ``instance`` value all read as ``None`` —
+    an unset clone, never an error. The activation gate must fail *closed* to
+    the no-op default, so a corrupt runtime file degrades a clone to
+    non-participating rather than crashing an ownership read on every command.
     """
-    path = identity_path(capability_root)
-    if not path.is_file():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    n = data.get("instance") if isinstance(data, dict) else None
+    data = _read_data(identity_file(capability_root))
+    n = data.get("instance") if data is not None else None
     return n if isinstance(n, int) and not isinstance(n, bool) else None
 
 
@@ -83,7 +146,7 @@ def clear_instance_id(capability_root: Path) -> bool:
     clearing an already-unset clone is a no-op, not an error. The clone's key
     stays: it names the clone, whatever its number.
     """
-    path = identity_path(capability_root)
+    path = identity_file(capability_root)
     data = _read_data(path)
     if data is None:
         if path.is_file():
@@ -115,7 +178,7 @@ def read_clone_key(capability_root: Path) -> str | None:
     git-ignored runtime file, and is never committed. A file that cannot be read
     holds no key.
     """
-    data = _read_data(identity_path(capability_root))
+    data = _read_data(identity_file(capability_root))
     key = data.get("key") if data is not None else None
     return key if isinstance(key, str) and key else None
 
@@ -143,7 +206,7 @@ def read_seat_hint(capability_root: Path) -> str | None:
 
     A hint of where to look, never proof that the clone holds the seat. A file
     that cannot be read holds no hint."""
-    data = _read_data(identity_path(capability_root))
+    data = _read_data(identity_file(capability_root))
     seat = data.get("seat") if data is not None else None
     return seat if isinstance(seat, str) and seat else None
 
@@ -158,7 +221,7 @@ def write_seat_hint(capability_root: Path, seat: str) -> Path:
 def clear_seat_hint(capability_root: Path) -> bool:
     """Forget the seat this clone took. ``True`` where a hint was removed. The
     key and the instance id stay."""
-    path = identity_path(capability_root)
+    path = identity_file(capability_root)
     data = _read_data(path)
     if data is None or "seat" not in data:
         return False
@@ -183,7 +246,7 @@ def _read_data(path: Path) -> dict | None:
 
 def _write_field(capability_root: Path, name: str, value: object) -> Path:
     """Set one field of the runtime file, keeping the others."""
-    path = identity_path(capability_root)
+    path = identity_file(capability_root)
     data = _read_data(path) or {}
     data[name] = value
     path.parent.mkdir(parents=True, exist_ok=True)

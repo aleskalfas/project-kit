@@ -11,13 +11,6 @@ requirements:
   - REQ-041
 after:
   - [UC-083, UC-060, UC-063]
-shortfalls:
-  - at: "3b"
-    issue: "#521"
-    record: project-management:DEC-035#4
-  - at: "3c"
-    issue: "#2136"
-    record: project-management:DEC-059#9
 pkit:
   friction:
     anchors:
@@ -31,6 +24,9 @@ pkit:
         - .pkit/capabilities/project-management/scripts/edit-issue.py
         - .pkit/capabilities/project-management/scripts/move-issue.py
         - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/instance_handoff.py
+        - .pkit/capabilities/project-management/scripts/_lib/signed_listing.py
+        - .pkit/capabilities/project-management/scripts/_lib/claim_lapse.py
       record:
         - project-management:DEC-035
         - project-management:DEC-035#3
@@ -98,13 +94,7 @@ pkit:
 - **3a.** The developer decides that the worker takes the Task all the same, and makes a bypass with a reason. The worker passes that reason with the worker's start, and an audit comment records the reason before the start ([DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock) and [DEC-014](../../../../../../.pkit/capabilities/project-management/decisions/DEC-014-validation-severity-model.md)).
 - **3b.** The owner's agent no longer works on the Task, such as an agent whose [scope](../../../glossary.md#term-scope--scope) changed. The worker takes the Task over: `pkit pm handoff-issue <N> --to-instance self --reason "<R>"`. The worker's instance becomes the owner, and the assignee stays ([DEC-035 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#4-ownership-releases-when-the-work-ends-or-stops-and-transfers-on-reclaim)).
 
-> [!WARNING]
-> **Not built yet:** `handoff-issue` hands an [issue](../../../glossary.md#term-issue--issue) from one person to another only. DEC-035 point 4 decides the hand-over between instances, and #521 tracks it.
-
 - **3c.** The owner's [ownership](../../../glossary.md#term-ownership--ownership) no longer counts, since the ownership lapsed or the owner's seat was released. The system does not refuse, and the worker takes the Task over, as `UC-084` variant 2b describes ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again) and [DEC-035 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
-
-> [!WARNING]
-> **Not built yet:** no ownership lapses. DEC-059 point 9 decides that an ownership that lapsed is no ownership, and #2136 tracks it.
 
 **Postconditions:** The [Task](../../../glossary.md#term-task--task) has one [owner](../../../glossary.md#term-owner--owner). The worker works on no Task that the worker's [instance](../../../glossary.md#term-instance--instance) does not own. A person's [bypass](../../../glossary.md#term-bypass--bypass), or a person's landing of the Task's [pull request](../../../../core/glossary.md#term-pull-request--pull-request) (1c), is the exception.
 

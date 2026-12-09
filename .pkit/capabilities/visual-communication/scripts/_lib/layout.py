@@ -40,6 +40,11 @@ DEC-012).
   a fixed length for `paper` is refused on a top that declares a physical size, whose
   brand's width sets its print's scale. The check of a text's size reads it of the piece's
   top alone (`text_size`);
+- `copy-carries-position`, on a top alone: `true` where the current copy of a piece it
+  starts carries the piece's position in its series, `false` where it does not (DEC-085
+  point 3). A top that declares nothing, or a value of another shape, which is a finding,
+  leaves the position out (`carries_position`). No brand's drawing declares it, and no
+  scene reads it: an export and the check read it of the piece's top;
 - `parts`: drawn in order (below);
 - `lists`: for each list field a `repeat` part of its own repeats over, the fields DEC-010
   gives that list, `{component: <field>, arrangement: {<field>: {words: [<word>, ...],
@@ -441,7 +446,7 @@ STAND_INS: Mapping[str, str] = {"version": "v88", "date": "2088-08-28"}
 COMPONENT_KEYS = (
     "pkit_schema", "schema_version", "status", "about", "fields", "options", "states",
     "colour", "values", "preferred", "parts", "lists", "exposes", "ends", "tokens",
-    "physical-size", "smallest-text", "layouts", "draws",
+    "physical-size", "smallest-text", "copy-carries-position", "layouts", "draws",
 )  # fmt: skip
 
 #: The key under which a top whose pages print at one size declares it, its trim width and
@@ -451,6 +456,10 @@ PHYSICAL_SIZE = "physical-size"
 #: The key under which a top declares the smallest text size of each medium its pages are
 #: made for (DEC-055 point 2).
 SMALLEST_TEXT = "smallest-text"
+
+#: The key under which a top declares whether the current copy of a piece it starts carries
+#: the piece's position in its series (DEC-085 point 3).
+CARRIES_POSITION = "copy-carries-position"
 
 #: The media a page reaches a reader's eye in, by the capability's words, which a piece
 #: names and a top declares a smallest text size for (DEC-055 point 1): a screen at hand,
@@ -1698,6 +1707,7 @@ class Component:
         self._read_paged_sizes()
         self._read_physical_size(data)
         self._read_smallest_text(data)
+        self._read_carries_position(data)
 
     def _read_lies_over(self) -> None:
         """The parts each part names under `lies-over`, which it lies over on purpose
@@ -1829,6 +1839,27 @@ class Component:
                 )
             else:
                 self.smallest_text[medium] = float(value)
+
+    def _read_carries_position(self, data: Mapping[str, Any]) -> None:
+        """Whether the top may declare, as it does, whether the current copy of a piece it
+        starts carries the piece's position (DEC-085 point 3): a top alone declares it, as
+        `true` or `false`. The key on a component that is no top, and a value of another
+        shape, are each a finding, and leave the position out (`carries_position`). A brand's
+        drawing that declares it is refused where the drawing is read (`Context._drawing`)."""
+        if CARRIES_POSITION not in data:
+            return
+        if not self.top:
+            self._shape(
+                CARRIES_POSITION,
+                "declares whether its current copy carries the position, and is no top "
+                "component: only a piece's top declares it",
+            )
+        elif not isinstance(data[CARRIES_POSITION], bool):
+            self._shape(
+                CARRIES_POSITION,
+                f"`{CARRIES_POSITION}` takes `true` or `false`: whether the current copy of a "
+                "piece the top starts carries its position in its series",
+            )
 
     def _share(self, where: str, text: str) -> fm.Formula | None:
         """A smallest text size given as a share of the page, read at `where`: a formula that
@@ -3591,6 +3622,11 @@ class Context:
             issues.append(
                 ("component-shape", SMALLEST_TEXT, "declares a smallest text size, and is a "
                  "drawing: the piece's top alone declares it, and no brand gives it")
+            )  # fmt: skip
+        if CARRIES_POSITION in data:
+            issues.append(
+                ("component-shape", CARRIES_POSITION, "declares whether its current copy "
+                 "carries the position, and is a drawing: the piece's top alone declares it")
             )  # fmt: skip
         draws = data.get(DRAWS)
         top_use = draws.get("top") if isinstance(draws, Mapping) else None
@@ -7277,6 +7313,15 @@ def smallest_text(ctx: Context, top: str) -> SmallestText | None:
     if component is None or component.draws is not None:
         return None
     return SmallestText(top, ctx.library(top), dict(component.smallest_text))
+
+
+def carries_position(top: Mapping[str, Any] | None) -> bool:
+    """Whether the current copy of a piece the top `top` starts carries the piece's position,
+    from the top's data as its file holds it, None where it cannot be read: only where it
+    declares `true` (DEC-085 point 3). A top that declares nothing, or a value of another
+    shape, which is the component's own finding (`Component._read_carries_position`), leaves
+    the position out, so a copy keeps the name a page links."""
+    return top is not None and top.get(CARRIES_POSITION) is True
 
 
 def page_heights(top: Instance) -> dict[str, PageHeight]:
