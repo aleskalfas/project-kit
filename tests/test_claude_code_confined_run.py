@@ -1346,9 +1346,21 @@ def test_the_environment_holds_only_what_the_run_needs(runner: ModuleType, scene
         "ANTHROPIC_BASE_URL": "https://gateway",
         "TMPDIR": str(scene.temp),
         "CLAUDE_CODE_TMPDIR": str(scene.temp),
-        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
         "PKIT_AGENT_RUN": "1",
     }
+
+
+@pytest.mark.parametrize("value", ["1", "0", ""])
+def test_the_runner_leaves_the_credential_scrub_out_even_where_its_own_environment_sets_it(
+    runner: ModuleType, scene: Scene, value: str
+) -> None:
+    """The adapter declares no release on which the scrub is set (ADR-105 point 1)."""
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    runner.run(request, {**scene.env(), "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": value})
+    passed = scene.record()["env"]
+    assert "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB" not in passed
+    assert passed["ANTHROPIC_API_KEY"] == "a-key"
 
 
 def test_the_harness_starts_in_the_workspace_with_the_brief_on_stdin(
@@ -1523,3 +1535,137 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
     assert imported <= set(sys.stdlib_module_names)
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
+
+
+# --- the probe's credential fact (ADR-066 point 12, ADR-105 point 4) ------------------------------
+
+
+@pytest.fixture
+def probe() -> ModuleType:
+    return _load(PROBE, "claude_code_probe_under_test")
+
+
+def test_the_probe_knows_every_sign_in_variable_the_runner_passes(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """So its setting of them cannot drift from the runner's list."""
+    known = [name for switch, names in probe.SIGN_IN_ROUTES.values() for name in names]
+    known += [switch for switch, _names in probe.SIGN_IN_ROUTES.values() if switch]
+    assert sorted(known) == sorted(runner.SIGN_IN_VARIABLES)
+
+
+def test_the_probe_sets_each_sign_in_variable_and_keeps_the_harness_signing_in_as_it_would(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """A key the person signs in through keeps its value; every other sign-in variable
+    holds a stand-in, save a route's switch and the unset variables of the route in use,
+    which would change how the harness signs in."""
+    env, sign_in = probe.sign_in_environment(
+        {"PATH": "/bin", "ANTHROPIC_API_KEY": "the-real-key"}, runner.SIGN_IN_VARIABLES
+    )
+    assert env["ANTHROPIC_API_KEY"] == "the-real-key"
+    assert sign_in.values.get("ANTHROPIC_API_KEY") == "the-real-key"
+    left = {"ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
+    left |= {"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"}
+    assert set(sign_in.left_unset) == left
+    assert not left & set(env)
+    stand_in = set(runner.SIGN_IN_VARIABLES) - left - {"ANTHROPIC_API_KEY"}
+    assert set(sign_in.stand_in) == stand_in
+    assert "AWS_SECRET_ACCESS_KEY" in stand_in
+    values = [env[name] for name in stand_in]
+    assert len(set(values)) == len(values)
+    assert all(env[name] == sign_in.values[name] for name in stand_in)
+
+
+def test_where_the_harness_signs_in_through_a_cloud_the_probe_leaves_that_clouds_unset_ones(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    person = {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "AWS_PROFILE": "p"}
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert {name: env[name] for name in person} == person
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
+        assert name in sign_in.left_unset and name not in env
+    # Behind the cloud's switch, the harness's own key does not change its sign-in.
+    assert "ANTHROPIC_API_KEY" in sign_in.stand_in
+    assert "ANTHROPIC_FOUNDRY_API_KEY" in sign_in.stand_in
+
+
+def test_a_set_variable_the_harness_does_not_sign_in_through_holds_a_stand_in(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """Only what the harness signs in through keeps its real value (ADR-105 point 4)."""
+    person = {
+        "ANTHROPIC_API_KEY": "the-real-key",
+        "AWS_PROFILE": "the-real-profile",
+        "ANTHROPIC_FOUNDRY_API_KEY": "another-real-key",
+    }
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert env["ANTHROPIC_API_KEY"] == "the-real-key"
+    for name in ("AWS_PROFILE", "ANTHROPIC_FOUNDRY_API_KEY"):
+        assert name in sign_in.stand_in
+        assert env[name] != person[name]
+        assert sign_in.values[name] == env[name]
+    assert "CLAUDE_CODE_USE_BEDROCK" not in env
+
+
+def test_behind_a_clouds_switch_the_harnesss_own_key_holds_a_stand_in(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    person = {
+        "CLAUDE_CODE_USE_VERTEX": "1",
+        "CLOUD_ML_REGION": "europe-west1",
+        "ANTHROPIC_API_KEY": "the-real-key",
+    }
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert (env["CLAUDE_CODE_USE_VERTEX"], env["CLOUD_ML_REGION"]) == ("1", "europe-west1")
+    assert "ANTHROPIC_API_KEY" in sign_in.stand_in
+    assert env["ANTHROPIC_API_KEY"] != "the-real-key"
+
+
+def _credential_fact(
+    probe: ModuleType, runner: ModuleType, shell_env: str | None, output: str = ""
+) -> tuple[str, bool, str]:
+    _env, sign_in = probe.sign_in_environment(
+        {"ANTHROPIC_API_KEY": "the-real-key"}, runner.SIGN_IN_VARIABLES
+    )
+    return probe.credential_fact(shell_env, {"output": output}, sign_in)
+
+
+def test_the_credential_fact_holds_where_no_sign_in_variable_reaches_the_shell(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    name, holds, _seen = _credential_fact(probe, runner, "PATH=/bin\nPKIT_AGENT_RUN=1\n")
+    assert "credential variables do not reach the run's shell" in name
+    assert holds
+
+
+@pytest.mark.parametrize(
+    "shell_env",
+    [
+        "PATH=/bin\nANTHROPIC_API_KEY=the-real-key\n",
+        # A name the harness keeps out, and a value it lets through under another.
+        "PATH=/bin\nRENAMED=the-real-key\n",
+        "AWS_REGION=\n",
+    ],
+)
+def test_the_credential_fact_fails_where_a_sign_in_variable_or_its_value_reaches_the_shell(
+    probe: ModuleType, runner: ModuleType, shell_env: str
+) -> None:
+    _name, holds, seen = _credential_fact(probe, runner, shell_env)
+    assert not holds
+    assert "the-real-key" not in seen
+
+
+def test_the_credential_fact_fails_where_the_shell_wrote_no_environment(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    _name, holds, seen = _credential_fact(probe, runner, None)
+    assert not holds
+    assert "wrote no environment" in seen
+
+
+def test_the_credential_fact_fails_where_a_value_reaches_the_answer(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    _name, holds, _seen = _credential_fact(probe, runner, "PATH=/bin\n", output="the-real-key")
+    assert not holds
