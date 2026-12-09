@@ -19,7 +19,8 @@ and 12; #1744).
   the marker;
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
   carries the agent's final message, never a tool's result, and the calls refused;
-- the probe starts nothing without its flag.
+- the probe starts nothing without its flag, and its scratch repository holds what the
+  runner's copy there needs to pass the probe agent.
 
 A stub harness on a PATH the test builds stands in for `claude`: no real agent starts.
 """
@@ -1759,6 +1760,26 @@ def test_the_probe_starts_nothing_without_its_flag(
     monkeypatch.setattr(probe.subprocess, "run", no_folder)
     assert probe.main([]) == 2
     assert "--start-claude" in capsys.readouterr().err
+
+
+@_needs_uv
+def test_the_probes_scratch_repository_resolves_its_agent(tmp_path: Path) -> None:
+    """The scratch repository holds what the runner and the deploy's resolver load from
+    the clone, so the runner's copy there passes the probe agent as the run would (#3885)."""
+    probe = _load(PROBE, "claude_code_probe_scratch_under_test")
+    paths = probe.make_scratch(tmp_path / "probe")
+    runner = probe.load_runner(paths["adapter"])
+    clone = paths["clone"]
+    refused = None
+    try:
+        definition = runner.checked_definition(
+            clone, probe.AGENT, None, runner.resolver_of(clone), dict(os.environ)
+        )
+    except runner.Refused as exc:
+        definition, refused = {}, str(exc)
+    assert refused is None
+    assert definition["description"].startswith("The probe of a confined run.")
+    assert definition["tools"] == ["Read", "Glob", "Grep", "Write", "Bash"]
 
 
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:

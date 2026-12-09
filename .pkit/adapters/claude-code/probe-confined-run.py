@@ -6,11 +6,12 @@ signs in and spends. So it refuses to start unless given `--start-claude`.
 
 It makes a scratch git repository and its workspace in a new temporary folder
 under `~/.cache` (or `--root`), outside every working tree and outside the
-harness's shared temp folder. It copies this runner and the deploy's resolver
-into the repository, as the backbone's clone holds them, adds a small probe
-agent, and starts one confined run of it through the runner's own functions,
-with a fixed brief. The probe tests the harness it finds, so it sets the
-runner's tested range to that harness's version for its own run only.
+harness's shared temp folder. It copies this runner, the deploy's resolver and
+what the two load from the clone into the repository, as the backbone's clone
+holds them, adds a small probe agent, and starts one confined run of it
+through the runner's own functions, with a fixed brief. The probe tests the
+harness it finds, so it sets the runner's tested range to that harness's
+version for its own run only.
 
 The run's `pkit`, and the folders it reads the backbone's code from, are the
 backbone's own: the probe has the backbone's interpreter write them as the run
@@ -52,10 +53,27 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple
 
-#: The adapter's folder: the runner and the resolver the probe copies.
+#: The adapter's folder, and the tree that holds it, whose files the probe copies.
 HERE = Path(__file__).resolve().parent
+TREE = HERE.parents[2]
 RUNNER = "run-agent.py"
-RESOLVER = "_resolve_agent.py"
+
+#: The files the probe copies from its tree into the scratch repository, each
+#: by its path from the tree's root, as the backbone's clone holds them: the
+#: runner, and the deploy's resolver and the adapter's declaration of tool
+#: access beside it; and what the runner and the resolver load from the clone,
+#: the agents area's reader of tool access, its picker and its reader of
+#: overlay values, and the lifecycle's reader of capability records, which the
+#: picker loads.
+COPIED = (
+    (".pkit", "adapters", "claude-code", RUNNER),
+    (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
+    (".pkit", "adapters", "claude-code", "tool-access.json"),
+    (".pkit", "agents", "tool_access.py"),
+    (".pkit", "agents", "definition_source.py"),
+    (".pkit", "agents", "overlay_values.py"),
+    (".pkit", "lifecycle", "capability_records.py"),
+)
 
 #: The flag without which the probe starts nothing.
 START_FLAG = "--start-claude"
@@ -300,9 +318,10 @@ def make_scratch(root: Path) -> dict[str, Path]:
     the files the run reads or must not read, all under `root`."""
     clone = root / "clone"
     adapter = clone.joinpath(".pkit", "adapters", "claude-code")
-    adapter.mkdir(parents=True)
-    for name in (RUNNER, RESOLVER):
-        shutil.copy2(HERE / name, adapter / name)
+    for parts in COPIED:
+        copy = clone.joinpath(*parts)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(TREE.joinpath(*parts), copy)
     agent = clone.joinpath(".pkit", "agents", "project", AGENT, f"{AGENT}.md")
     agent.parent.mkdir(parents=True)
     agent.write_text(AGENT_FILE, encoding="utf-8")

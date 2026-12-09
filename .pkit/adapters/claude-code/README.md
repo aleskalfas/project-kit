@@ -429,7 +429,7 @@ A script a person runs, never a test (ADR-066 point 12). It starts one real run,
 uv run python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude
 ```
 
-It makes a scratch git repository in a new folder under `~/.cache` (or `--root`), outside every working tree and the harness's shared temp folder. It copies this runner and the resolver into it, adds a small probe agent, and starts one confined run through the runner's own functions, with a fixed brief. It tests the harness it finds, so it holds the tested range at that harness's version for its own run only.
+It makes a scratch git repository in a new folder under `~/.cache` (or `--root`), outside every working tree and the harness's shared temp folder. It copies this runner, the resolver and what the two load from the clone into it, as the backbone's clone holds them, adds a small probe agent, and starts one confined run through the runner's own functions, with a fixed brief. It tests the harness it finds, so it holds the tested range at that harness's version for its own run only.
 
 **The run's `pkit`.** The probe has the backbone's interpreter write the run's `pkit` beside the scratch repository and name the folders it reads the backbone's code from, as the run command does. That interpreter is the probe's own, or the one `--backbone-python` names, so run the probe under the backbone it tests, as `uv run` does in a checkout of project-kit. Where that interpreter cannot import the backbone, or the backbone refuses its folders, the probe refuses before it starts anything. The scratch repository stands for the person's checkout, so a backbone run from project-kit's own checkout passes the probe.
 
