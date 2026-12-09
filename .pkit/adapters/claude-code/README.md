@@ -426,7 +426,7 @@ It makes a scratch git repository in a new folder under `~/.cache` (or `--root`)
 
 The probe has no check of the scrub itself. One comes only with a release the adapter declares for the scrub (ADR-066 point 12).
 
-**The built-in plugins.** The probe prints which built-in plugins the run's settings switch off, before the run starts. On Claude Code 2.1.337, before the runner switched them off, a confined run's start report listed five of them, and the runner ended the run at once. No probe has yet confirmed on 2.1.337 that the start report then lists none; the plugins line shows it, and the probe's other lines show whether switching them off changes anything else the run rests on.
+**The built-in plugins.** The probe prints which built-in plugins the run's settings switch off, before the run starts. On Claude Code 2.1.337, before the runner switched them off, a confined run's start report listed five of them, and the runner ended the run at once. With the runner switching them off, the probe on Claude Code 2.1.337 on macOS found the run's mode, tools, MCP servers, plugins and writes held, the start report listing no plugin. Linux is not probed for them.
 
 Only when every line passes does the adapter's author widen `TESTED_RANGE` to that version.
 
@@ -438,7 +438,7 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 - that the harness matches a reading tool's path against `Read(...)` rules and a writing tool's against `Edit(...)` rules, and that a bare `Edit` deny would take `Write` away
 - that the run's `Read` rule opens the clone while `blockReadsOutsideWorkingDirectories` is on. The schema says the block holds "in every permission mode", and does not say a rule reopens it
 - the start report's fields (`permissionMode`, `tools`, `mcp_servers`, `plugins`), the hook events' subtypes, and the result's `result` and `permission_denials`
-- that `enabledPlugins` in the run's own settings switches off a built-in plugin with every settings file left out, `cc-plugin-privacy` among them, which takes its setting only from the user's, the run's own and the managed settings. This rests on Claude Code 2.1.337's own code, read where its documentation is silent, since its `--help` names no flag that switches the built-in plugins off
+- that `enabledPlugins` in the run's own settings switches off a built-in plugin with every settings file left out, `cc-plugin-privacy` among them, which takes its setting only from the user's, the run's own and the managed settings, on a platform or release the probe has not run on. This rests on Claude Code 2.1.337's own code, read where its documentation is silent, since its `--help` names no flag that switches the built-in plugins off. The probe confirmed it on 2.1.337 on macOS ("The built-in plugins" above)
 - the sign-in variables, and what the sandbox needs on each platform
 - that the start report does not say whether the sandbox started. `failIfUnavailable` stops the harness at start instead.
 - that an allow rule such as `Bash(git -C <clone> log:*)` matches no command that sets a variable before it, such as `GIT_EXTERNAL_DIFF=… git -C <clone> log`. A variable a command sets could make git run another program, so a rule that matched it would let the run do what the rules refuse

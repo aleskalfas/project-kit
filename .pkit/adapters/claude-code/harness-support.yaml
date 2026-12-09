@@ -61,8 +61,10 @@ requirements:
       `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and
       `cc-plugin-you-should-know`, as `claude plugin list` names them on
       2.1.337, where a confined run's start report listed the first five
-      before the runner switched them off. No probe has yet confirmed on
-      2.1.337 that the start report then lists none.
+      before the runner switched them off. With the runner switching them
+      off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
+      tools, MCP servers, plugins and writes held, the start report listing
+      no plugin. Linux is not probed for them.
   unattended-working-run:
     grade: at-cost
     cost: >-
