@@ -81,20 +81,14 @@ def test_a_comment_block_over_its_cap_is_a_finding_and_a_files_opening_comments_
         # four
         z = 2
     """
-    (finding,) = _capped(source)
-    assert finding == ("comment-lines", 18, 4, None)
+    assert _capped(source) == [("comment-lines", 18, 4, None)]
     (counter,) = load("software-engineering-python", "counter.py")
-    (whole,) = [
-        f
-        for f in counter.count_file("m.py", textwrap.dedent(source), [], [], CAPS)["findings"]
+    counted = counter.count_file("m.py", textwrap.dedent(source), [], [], CAPS)["findings"]
+    assert [
+        (f["tool"], f["measure"], f["limit"], f["value"])
+        for f in counted
         if f["rule"] == "comment-lines"
-    ]
-    assert (whole["measure"], whole["limit"], whole["value"], whole["tool"]) == (
-        "comment-lines",
-        3,
-        4,
-        "counter",
-    )
+    ] == [("counter", "comment-lines", 3, 4)]
 
 
 def test_a_suppressions_form_and_its_reason_count_toward_no_block() -> None:
