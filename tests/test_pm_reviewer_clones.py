@@ -6,7 +6,10 @@
   how the checkout reaches the remote the default branch resolves through, the
   default branch's head, and the references to fetch;
 - what cannot be read is a reason, never a clone;
-- the brief says what the clone's working tree holds, and how the change is read.
+- the brief says what the clone's working tree holds, and how the change is read;
+- where the head may start programs, the brief names where the reviewer checks it
+  out in its clone, and the change check it runs there, which reads the change's
+  answers from the clone alone (#3890).
 """
 
 from __future__ import annotations
@@ -19,6 +22,11 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+
+from project_kit import agent_confinement, review_clones
+from tests.adopter_repo import AdopterRepo
+from tests.friction_documents import CONFIG, SOURCE, T2, friction_config, guide
+from tests.in_process import InProcessPkit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts"
@@ -243,8 +251,110 @@ def test_the_brief_says_what_the_clones_tree_holds(rc: ModuleType) -> None:
         head_ref="refs/pull/7/head",
         head=HEAD,
     )
-    brief = rc.brief(clone, HEAD)
+    brief = rc.brief(clone, HEAD, "main", may_check_out=False)
     assert f"Its working tree holds the default branch's head, {DEFAULT_HEAD}, not the change" in (
         brief
     )
     assert f"`git show {HEAD}:<path>`" in brief
+
+
+def _clone_named(rc: ModuleType, remote: str = "origin") -> Any:
+    return rc.agent_runs.ReviewerClone(
+        commit=DEFAULT_HEAD,
+        remote=remote,
+        url="https://x",
+        default_branch="main",
+        branches=("release",),
+        head_ref="refs/pull/7/head",
+        head=HEAD,
+    )
+
+
+def test_the_brief_names_where_the_head_is_checked_out_for_the_change_check(
+    rc: ModuleType,
+) -> None:
+    brief = rc.brief(_clone_named(rc, "upstream"), HEAD, "release", may_check_out=True)
+    assert f"`git worktree add --detach .agent-workspace/head {HEAD}`" in brief
+    assert f"`pkit friction check --base upstream/release --head {HEAD}`" in brief
+    assert "Check the head out nowhere else." in brief
+
+
+def test_the_brief_of_a_head_that_may_start_nothing_names_no_checkout(rc: ModuleType) -> None:
+    brief = rc.brief(_clone_named(rc), HEAD, "release", may_check_out=False)
+    assert "worktree" not in brief
+    assert "friction check" not in brief
+
+
+# --- a reviewer runs the change check in its clone -------------------------------------
+
+#: The pull request whose head the code host keeps under `refs/pull/<N>/head`.
+PULL = 7
+
+
+@pytest.mark.usefixtures("answers_in_files")
+def test_a_reviewer_in_its_clone_runs_the_change_check_at_the_head(
+    rc: ModuleType,
+    committed_adopter: AdopterRepo,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The reviewer's clone, made as the backbone's run command makes it, holds what the
+    change check reads: once it is made, the code host answers no more, and the reviewer
+    still checks the head out where the brief says and reads the change's answers from
+    the change check run there."""
+    seat = committed_adopter
+    seat.write({CONFIG: friction_config(), **SOURCE, "docs/guide.md": guide()})
+    seat.commit("base", files=None)
+    default_head = seat.head()
+    seat.checkout("feature", create=True)
+    seat.commit(
+        "change the CLI and update the guide",
+        {
+            "src/cli/main.py": "print('cli v2')\n",
+            "docs/guide.md": guide(at=T2, outcome="updated", because=None, body="Body, v2."),
+        },
+    )
+    head = seat.head()
+    seat.checkout("main")
+    seat.git("remote", "add", "origin", "https://github.com/owner/repo")
+    # The code host honours a clone that asks to leave file contents out, as GitHub does.
+    host = tmp_path_factory.mktemp("code-host") / "host.git"
+    _git(host.parent, "init", "-q", "--bare", str(host))
+    _git(host, "config", "uploadpack.allowFilter", "true")
+    _git(
+        seat.root, "push", "-q", "--no-verify", str(host), "main", f"feature:refs/pull/{PULL}/head"
+    )
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path_factory.mktemp("state")))
+    # The state folder lies in the system's temp folder, where a real run root never does.
+    monkeypatch.setattr(agent_confinement, "temp_folders", list)
+    wanted = review_clones.ReviewerClone(
+        commit=default_head,
+        remote="origin",
+        url=str(host),
+        default_branch="main",
+        branches=(),
+        head_ref=f"refs/pull/{PULL}/head",
+        head=head,
+    )
+    named = rc.agent_runs.ReviewerClone(**vars(wanted))
+    with review_clones.reviewer_clone(seat.root, wanted) as made:
+        host.rename(host.with_name("gone.git"))
+        checkout = _run(rc.head_checkout(head), made.clone)
+        assert checkout.returncode == 0, checkout.stderr
+        checked = InProcessPkit()(
+            rc.change_check(named, "main", head),
+            cwd=made.clone / rc.HEAD_CHECKOUT,
+            capture_output=True,
+            text=True,
+        )
+    assert checked.returncode == 0, checked.stderr
+    answers = checked.stdout.split("Answers written in this change", 1)[1]
+    assert (
+        "docs/guide.md relies on src/cli/**, which this change modifies. Updated in this change"
+        in answers
+    )
+
+
+def _run(argv: tuple[str, ...], cwd: Path) -> subprocess.CompletedProcess[str]:
+    """Run git's `argv` from `cwd`, as the reviewer's shell does."""
+    return subprocess.run(list(argv), cwd=cwd, capture_output=True, text=True, check=False)

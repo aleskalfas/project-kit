@@ -1140,7 +1140,9 @@ def _review_brief(
 
     For a reviewer in a clone of its own, `clone` (ADR-102 point 4), the brief says
     that its working tree holds the default branch's head, not the change, and how
-    it reads the change, and names the base through the clone's remote.
+    it reads the change, and names the base through the clone's remote. Unless
+    `confined`, it also names where the reviewer checks the head out in its clone
+    to run the change check (#3890).
     """
     reviewing = (
         f"You are reviewing its head commit {sha}; your verdict is recorded against that commit. "
@@ -1148,7 +1150,11 @@ def _review_brief(
         else ""
     )
     remote = "origin" if clone is None else clone.remote
-    in_clone = "" if clone is None else reviewer_clones.brief(clone, sha) + " "
+    in_clone = (
+        ""
+        if clone is None
+        else reviewer_clones.brief(clone, sha, base, may_check_out=not confined) + " "
+    )
     return (
         f"Review the diff of PR #{pr_number} in this repository. "
         f"{reviewing}"
