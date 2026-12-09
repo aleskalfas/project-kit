@@ -35,6 +35,7 @@ places:
   .pkit/capabilities/doc-examples/README.md: user
   .pkit/capabilities/evidence/README.md: user
   .pkit/capabilities/lean-business/README.md: user
+  .pkit/capabilities/product-development/README.md: user
   .pkit/capabilities/living-docs/README.md: user
   .pkit/capabilities/living-docs/pages.md: user
   .pkit/capabilities/living-docs/spaces.md: user

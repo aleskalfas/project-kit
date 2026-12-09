@@ -34,3 +34,7 @@ components:
   - kind: capability
     name: evidence
     manifest: .pkit/capabilities/evidence/project/manifest.yaml
+  - kind: capability
+    name: product-development
+    manifest: .pkit/capabilities/product-development/project/manifest.yaml
+    origin: incubated-in-repo

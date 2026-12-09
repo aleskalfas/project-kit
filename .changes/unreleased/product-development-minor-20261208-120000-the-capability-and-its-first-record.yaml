@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A new, provisional capability, product-development, decides what a product
+  is and why it works for its people, for the product's whole life (#3892,
+  DEC-001). This first release holds its first record and its README: the
+  chain from a product's context, through the intended experience and its
+  qualities, to product choices that name the principle uses they rest on and
+  experience tests declared before they run; support for a principle and a
+  principle use worked out from research and tests, never written; research
+  that informs and never validates; and its seams with lean-business's
+  hand-off, visual-communication, the work tracker and evidence, which it
+  requires. It ships no command, skill or agent yet, and its data shapes may
+  change between release candidates until its first release that is not one.
+  Its commands will answer to `pkit product`.
