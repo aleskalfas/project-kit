@@ -38,10 +38,9 @@ class Comment:
 
 @dataclass(frozen=True)
 class Block:
-    """One comment block: its first and last line, and the lines that count."""
+    """One comment block: its first line, and how many of its lines count."""
 
     first: int
-    last: int
     counted: int
 
 
@@ -72,7 +71,7 @@ def blocks(found: Iterable[Comment], uncounted: set[int]) -> list[Block]:
     if runs and runs[0][0] == 1:
         runs = runs[1:]
     return [
-        Block(run[0], run[-1], sum(1 for row in run if row not in uncounted))
+        Block(run[0], sum(1 for row in run if row not in uncounted))
         for run in runs
         if any(row not in uncounted for row in run)
     ]
