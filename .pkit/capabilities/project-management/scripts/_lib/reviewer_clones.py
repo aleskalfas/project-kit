@@ -18,7 +18,11 @@ checkout the command runs in, as before (ADR-066 point 10).
   takes the name of the one the default branch resolves through (COR-054).
 - `brief` is what the reviewer's brief says of its clone (point 4): its working
   tree holds the default branch's head, not the change, and it reads the change by
-  its diff and by its files at the head's commit.
+  its diff and by its files at the head's commit. Where the head may start
+  programs (DEC-067), it also names where the reviewer checks the head out, a
+  worktree of its own clone in its workspace (`head_checkout`), and the change
+  check it runs from there (`change_check`), since the check runs an anchor's
+  resolver only from a checkout at the head it judges (ADR-068 point 6).
 - `RUN_FOLDER_WAY_OUT` names a review at the person's own terminal, where the run
   command cannot write its folder for the run, as from inside a sandbox on Linux.
 """
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -56,6 +61,10 @@ RUN_FOLDER_WAY_OUT = (
     "a sandbox on Linux. Run `pkit pm review-pr {issue}` at your own terminal, outside "
     "the sandbox, to review in a seat's clone"
 )
+
+#: Where a reviewer checks the head out: a worktree of its own clone, in the clone's
+#: agent workspace, so the clone's working tree stays at the default branch's head.
+HEAD_CHECKOUT = ".agent-workspace/head"
 
 #: A git call: its arguments after `git`, run in the folder given, answering its
 #: completed process.
@@ -174,12 +183,47 @@ def _dig(value: object, *keys: str) -> object:
     return value
 
 
-def brief(clone: agent_runs.ReviewerClone, sha: str) -> str:
-    """What a reviewer's brief says of the clone it works in (ADR-102 point 4)."""
+def head_checkout(sha: str) -> tuple[str, ...]:
+    """The command, run from the clone's root, that checks the head `sha` out in
+    `HEAD_CHECKOUT`, with no branch."""
+    return ("git", "worktree", "add", "--detach", HEAD_CHECKOUT, sha)
+
+
+def change_check(clone: agent_runs.ReviewerClone, base: str | None, sha: str) -> tuple[str, ...]:
+    """The change check of the head `sha` against the branch `base`, named through the
+    clone's remote, as a reviewer runs it from `HEAD_CHECKOUT`; an unknown base is
+    left as a placeholder the reviewer fills from the pull request."""
     return (
+        "pkit",
+        "friction",
+        "check",
+        "--base",
+        f"{clone.remote}/{base or '<base>'}",
+        "--head",
+        sha,
+    )
+
+
+def brief(
+    clone: agent_runs.ReviewerClone, sha: str, base: str | None = None, *, may_check_out: bool
+) -> str:
+    """What a reviewer's brief says of the clone it works in (ADR-102 point 4). Where
+    the head may start programs, `may_check_out`, it names where to check the head out
+    for the change check; else the brief's own words on such a head say it is checked
+    out nowhere (DEC-067 point 5)."""
+    said = (
         "You work in a clone of your own, made for this review and removed once it ends. "
         f"Its working tree holds the default branch's head, {clone.commit}, not the change. "
         f"Read the change by its diff and by its files at the head's commit, as `git show "
         f"{sha}:<path>` reads one; the clone fetched the head from the code host. A file "
         "you write, a checkout or a program you run here stays in your clone."
+    )
+    if not may_check_out or not sha:
+        return said
+    return (
+        f"{said} The change check runs an anchor's resolver only from a checkout at the "
+        "head, so check the head out in your workspace, as a worktree of this clone, "
+        f"from the clone's root: `{shlex.join(head_checkout(sha))}`. Run the change check "
+        f"from that folder: `{shlex.join(change_check(clone, base, sha))}`. Check the head "
+        "out nowhere else."
     )

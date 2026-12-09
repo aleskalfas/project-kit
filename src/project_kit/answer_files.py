@@ -98,10 +98,11 @@ here reads history (`AnswerHistory.dormant`).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import secrets
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
@@ -124,6 +125,9 @@ from project_kit.friction_discovery import (
     Artefact,
     ArtefactKind,
     Discovery,
+    Place,
+    RuleSetPlace,
+    SetAside,
     entry_reason,
     link_targets,
     parse_at,
@@ -400,6 +404,23 @@ class Entry:
     revalidation: Revalidation | None
     deferrals: tuple[Deferment, ...]
     revisits: tuple[RevisitAnswer, ...]
+
+    def __hash__(self) -> int:
+        return self._hash
+
+    @functools.cached_property
+    def _hash(self) -> int:
+        """The hash the dataclass would give, computed once, when first asked: an entry is
+        hashed at each lookup in the tables of which entries read which, and its `read`
+        names many files (ADR-115 point 1). One that cannot be hashed fails at the
+        lookup, as before."""
+        return hash(
+            tuple(
+                getattr(self, f.name)
+                for f in fields(self)
+                if (f.compare if f.hash is None else f.hash)
+            )
+        )
 
     @property
     def deferred_anchors(self) -> frozenset[Anchor]:
@@ -1569,6 +1590,20 @@ class AnswerPoints:
     revalidations: tuple[tuple[int, ...], ...] = ()
 
 
+#: What the walk to a deferral's first carrying reads of the artefact, then the anchor and
+#: the reason (`AnswerHistory._deferral_carried`).
+_CarryingKey = tuple[
+    str, ArtefactKind, str, Place, RuleSetPlace | None, SetAside, Anchor, str | None
+]
+
+
+def _carrying_key(like: Artefact, anchor: Anchor, reason: str | None) -> _CarryingKey:
+    """The whole input of the walk to where a deferral of `anchor` with `reason` was first
+    carried: of `like`, its file and how that file is read as artefacts (`parse_artefacts`,
+    `Walker.artefact_in`), and which of them it is. Its location follows from these."""
+    return (like.path, like.kind, like.id, like.place, like.rule_set, like.aside, anchor, reason)
+
+
 class AnswerHistory:
     """The answer files through one history, beside each artefact's block (COR-062
     point 6): every version of every answer file read once, by its object — for the
@@ -1593,6 +1628,7 @@ class AnswerHistory:
         self._locations: dict[str, frozenset[str]] = {}
         self._written: dict[int, Mapping[str, tuple[Entry, ...]]] = {}  # by commit
         self._value_writes: dict[tuple[str, Any], tuple[int, ...] | None] = {}
+        self._deferrals_carried: dict[_CarryingKey, tuple[tuple[int, ...], bool]] = {}
 
     @property
     def dormant(self) -> bool:
@@ -1915,6 +1951,18 @@ class AnswerHistory:
         return self._deferral_carried(like, anchor, reason)
 
     def _deferral_carried(
+        self, like: Artefact, anchor: Anchor, reason: str | None
+    ) -> tuple[tuple[int, ...], bool]:
+        """`deferral_carried`, walked once for the run for each input of the walk: what it
+        reads of `like`, the anchor and the reason (`_carrying_key`). Different deferrals
+        of one anchor lead back to the same first one (ADR-115 point 1)."""
+        key = _carrying_key(like, anchor, reason)
+        found = self._deferrals_carried.get(key)
+        if found is None:
+            found = self._deferrals_carried[key] = self._walk_to_deferral(like, anchor, reason)
+        return found
+
+    def _walk_to_deferral(
         self, like: Artefact, anchor: Anchor, reason: str | None
     ) -> tuple[tuple[int, ...], bool]:
         def in_block(found: Artefact | None) -> bool:

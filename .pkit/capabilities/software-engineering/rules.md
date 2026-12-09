@@ -4,7 +4,7 @@
 
 ### 1. While building, run the tests of what you changed (RS-SWE-001)
 
-**While you build a change, run the tests of what it changes and the checks the project names as its fast checks.** Where the project runs its full suite in a gate on each change before it lands, you need not run it yourself. Where it runs it nowhere, run it once before you hand the change over, or say that you could not ([project-kit#2269](https://github.com/aleskalfas/project-kit/issues/2269)). Where a language's capability fills the floor of checks, also run its check, and add in your change any tool or setting it finds missing ([software-engineering:DEC-005-floor-of-checks] point 9).
+**While you build a change, run the tests of what it changes and the checks the project names as its fast checks.** Where the project runs its full suite in a gate on each change before it lands, you need not run it yourself. The same holds where it runs the full suite on the default branch after each landing, and a narrower run before each landing. That narrower run holds the tests the change reaches, or the full suite on doubt or while the latest run after a landing has failed. Where it runs it nowhere, run it once before you hand the change over, or say that you could not ([project-kit#2269](https://github.com/aleskalfas/project-kit/issues/2269)). Where a language's capability fills the floor of checks, also run its check, and add in your change any tool or setting it finds missing ([software-engineering:DEC-005-floor-of-checks] point 9).
 
 ### 2. Test a change of behaviour, or say why not (RS-SWE-002)
 

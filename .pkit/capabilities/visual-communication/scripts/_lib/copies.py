@@ -483,16 +483,17 @@ def _check(source: Source) -> None:
             )
     if "library.yaml" not in source.files:
         raise CopyRefused(f"the shipped {source.named} holds no library.yaml")
-    unbound = _unbound(source.folder, source.files)
+    unbound = _unbound(source.folder, source.files, brand=source.place.word == places.BRAND)
     if unbound:
         raise CopyRefused(f"the shipped {source.named} cannot be copied: {'; '.join(unbound)}")
 
 
-def _unbound(folder: Path, files: Sequence[str]) -> list[str]:
-    """Why each file of the capability's format among `files` is not bound to its kind."""
+def _unbound(folder: Path, files: Sequence[str], *, brand: bool = False) -> list[str]:
+    """Why each file of the capability's format among `files` is not bound to its kind; a
+    brand's brief among them where `brand` says the version is a brand's (DEC-086 point 5)."""
     found = []
     for rel in files:
-        kind = kind_within(rel.split("/"))
+        kind = kind_within(rel.split("/"), brand=brand)
         if kind is None:
             continue
         try:
@@ -821,12 +822,18 @@ def handed_out(folder: Path) -> int | None:
     path = folder / EXPORTS_FILE
     if not path.exists() and not path.is_symlink():
         return None
-    record = records.read(path, "exports")
+    return handed_out_in(records.read(path, "exports"), str(path))
+
+
+def handed_out_in(record: Mapping[str, Any], source: str) -> int | None:
+    """The version handed out that `record`, a record of exports read from `source`, names;
+    None where it names none. Raises records.RecordError where the field holds no version's
+    number (DEC-017 point 2)."""
     if HANDED_OUT_FIELD not in record:
         return None
     named = record[HANDED_OUT_FIELD]
     if not isinstance(named, int) or isinstance(named, bool) or named < 1:
-        raise records.RecordError(f"{path}: `{HANDED_OUT_FIELD}` holds no version's number")
+        raise records.RecordError(f"{source}: `{HANDED_OUT_FIELD}` holds no version's number")
     return named
 
 

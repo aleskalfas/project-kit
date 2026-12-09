@@ -13,12 +13,15 @@ assignees the test names. No test reaches GitHub.
 `access` maps a login to the level GitHub would answer; a login it lacks
 answers 404. `failing` holds the verbs whose next call fails once (`"comment"`,
 `"edit"`, `"create"`, `"view"`, `"list"`, `"page"`, `"access"`, `"issue"`,
-`"lock"`, `"reopen"`, `"pr-list"`, `"milestones"`), `"page:<N>"` for a page of
+`"lock"`, `"reopen"`, `"pr-list"`, `"milestones"`, `"repo"`), `"page:<N>"` for a page of
 issue N's comments, and `"comment-landed"` for a comment that lands though its
 call fails. `before_post` runs before each comment lands, with the issue's
 number, so a test can post another clone's comment there to stand for one made
 in the same instant. `milestones` are the open milestones it lists, and an
-issue a test adds may sit in one of them by its number.
+issue a test adds may sit in one of them by its number. `permissions` are the
+rights the read of the repository gives the account `gh` runs as, write access
+by default, and None stands for an answer that holds none, as GitHub gives a
+credential that is no person's.
 
 GitHub numbers the comments of every issue from one sequence, so a comment made
 later has the higher id, whichever issue it is on. `COMMENT_IDS` stands for it:
@@ -100,6 +103,16 @@ class FakeRepo:
     milestones: list[dict[str, Any]] = field(default_factory=list)
     #: The repository's labels, each name with its description.
     repo_labels: dict[str, str] = field(default_factory=dict)
+    #: The rights the read of the repository gives, or None for none.
+    permissions: dict[str, bool] | None = field(
+        default_factory=lambda: {
+            "admin": False,
+            "maintain": False,
+            "push": True,
+            "triage": True,
+            "pull": True,
+        }
+    )
 
     def add(
         self,
@@ -278,6 +291,13 @@ class FakeRepo:
             if self._fails("milestones"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             return _done(argv, stdout=json.dumps(self.milestones))
+        if path == "repos/{owner}/{repo}":
+            if self._fails("repo"):
+                return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+            answer: dict[str, Any] = {"full_name": "o/r"}
+            if self.permissions is not None:
+                answer["permissions"] = self.permissions
+            return _done(argv, stdout=json.dumps(answer))
         page = _PAGE.fullmatch(path)
         if page:
             number, size, index = (int(g) for g in page.groups())

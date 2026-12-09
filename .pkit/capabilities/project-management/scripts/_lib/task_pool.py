@@ -10,7 +10,10 @@ kinds:
   ([project-management:DEC-005-linking-and-containment]); with them on, no wait
   of its own or its ancestors' is open ("Readiness in sequence", below)
 - in a project with a topology, a Task In Progress whose claim no longer counts,
-  since its seat was released (point 9). Lapse is not built yet.
+  since it lapsed, its work having not renewed it within the topology's limit, or
+  its seat was released (point 9). The ownership seam's fold judges both
+  (``_lib/instance_claims.read_owner``), and the take, ``start-work``, then claims
+  the Task, its fold judging the lapsed claim alike.
 
 A Task in Review is neither, even where its seat was released: it waits on its
 reviewers and a person, who lands it or hands it over (point 9,
@@ -113,7 +116,12 @@ summary names no owner or cannot hold, puts one that names this clone's seat
 first, and passes by one another seat holds. The take's check, a fold of the
 offered Task's whole log (``instance_claims.read_owner``), then decides each
 offer as :func:`in_pool` and :func:`owned_by` judge it, and mends a summary
-that does not name the seat whose claim holds the Task. While this clone's
+that does not name the seat whose claim holds the Task. A Task whose summary
+names another seat that holds it is passed by, save a Task In Progress that
+GitHub last changed longer than the topology's limit before GitHub's time of
+reading (:func:`unchanged_offers`). Every renewal is a comment, which changes
+the Task, so no renewal reached such a Task within the limit, and its claim has
+lapsed unless its build waits. The take's check decides. While this clone's
 take of its seat has a clear of the seat's summaries left, :func:`taker`
 refuses (DEC-086 point 6).
 
@@ -130,12 +138,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from _lib import (
     axis_labels,
     board_status,
+    claim_renewal,
     classification_rules,
     instance_claims,
     issue_position,
@@ -150,8 +160,9 @@ from _lib import lifecycle_inference as infer
 from _lib.structural_type import infer_structural_type
 
 #: The fields of the one listing the pool reads: `id`, the issue's node id, joins
-#: a row to its card where the board carries the state.
-LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id"
+#: a row to its card where the board carries the state, and `updatedAt` is the
+#: time GitHub last changed the issue (DEC-086 point 7).
+LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id,updatedAt"
 
 BACKLOG = "backlog"
 IN_PROGRESS = "in-progress"
@@ -724,9 +735,9 @@ def summary_offers(
     shows it free, does not say who holds it, or shows it held under an account
     that ``among`` does not find among the Task's assignees, its *cannot tell*
     read as not among them. A Task whose summary names this clone's seat is its
-    own. Any other is held, and passed by. The take's check then decides each
-    offer from the Task's comments. A Task In Progress that has not changed
-    within a limit is not offered for it, since no lapse is built yet."""
+    own. Any other is held, and passed by, save where :func:`unchanged_offers`
+    offers it. The take's check then decides each offer from the Task's
+    comments."""
     by_number = {
         row["number"]: row
         for row in rows
@@ -783,3 +794,46 @@ def summary_offers(
         else:
             out[number] = Offer(OFFERED, _not_among(seat), holds=False)
     return out
+
+
+def unchanged_offers(
+    rows: Iterable[Any],
+    numbers: Iterable[int],
+    *,
+    now: datetime,
+    limit: timedelta,
+) -> dict[int, Offer]:
+    """An offer of each Task ``numbers`` names among ``rows``, the listing's,
+    that GitHub last changed longer than ``limit`` before ``now``, GitHub's time
+    of reading (DEC-086 point 7, ADR-108 point 9). ``numbers`` are the Tasks In
+    Progress whose summary names another seat that holds them. Every renewal is
+    a comment, which changes the Task, so no renewal reached such a Task within
+    the limit. A Task whose time of change cannot be read is not offered."""
+    by_number = {
+        row["number"]: row
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    }
+    out: dict[int, Offer] = {}
+    for number in numbers:
+        changed = _changed_at(by_number.get(number, {}))
+        if changed is not None and now - changed > limit:
+            out[number] = Offer(
+                OFFERED,
+                f"it has not changed for longer than the limit of {claim_renewal.hours(limit)}, "
+                "so no renewal reached it",
+            )
+    return out
+
+
+def _changed_at(row: Mapping[str, Any]) -> datetime | None:
+    """The time GitHub last changed ``row``'s issue, as the listing gives it,
+    or None where it cannot be read."""
+    raw = row.get("updatedAt")
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)

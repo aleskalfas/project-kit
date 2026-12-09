@@ -102,7 +102,7 @@ pkit:
         - docs/process/README.md#why-they-exist
         - docs/adapters/README.md#why-they-exist
         - docs/010-nobody-at-the-terminal.md#
-        - docs/020-run-a-planner-and-two-workers.md#
+        - docs/capabilities/project-management/010-run-a-planner-and-two-workers.md#
         - .pkit/capabilities/project-management/README.md#
         - .pkit/capabilities/software-engineering/README.md#
         - .pkit/capabilities/software-engineering-python/README.md#
@@ -471,7 +471,7 @@ The friction check asks nothing of your documents until you declare where they l
 - **Processes, explained:** [`docs/process/README.md`](docs/process/README.md) — why to give your capability a process the engine runs and checks, and how to author one, connect it and write its checks.
 - **Adapters, explained:** [`docs/adapters/README.md`](docs/adapters/README.md) — why each AI harness's ties live in an adapter, and how to adapt the system to another harness.
 - **Running with nobody at the terminal:** [`docs/010-nobody-at-the-terminal.md`](docs/010-nobody-at-the-terminal.md) — pkit's behaviour there, an agent host's setup, and the limits pkit accepts.
-- **Several agents in their own clones:** [`docs/020-run-a-planner-and-two-workers.md`](docs/020-run-a-planner-and-two-workers.md) — a runbook for a planner and two workers that drain a backlog, with what a recorded run measured.
+- **Several agents in their own clones:** [`docs/capabilities/project-management/010-run-a-planner-and-two-workers.md`](docs/capabilities/project-management/010-run-a-planner-and-two-workers.md) — a runbook for a planner and two workers that drain a backlog, with what a recorded run measured.
 - **Adopting / navigating the methodology:** [`.pkit/README.md`](.pkit/README.md) — maps every area. The foundational pattern is in [`.pkit/decisions/README.md`](.pkit/decisions/README.md).
 - **The command surface:** [`.pkit/cli/README.md`](.pkit/cli/README.md).
 - **Working on project-kit itself:** [`CONTRIBUTING.md`](CONTRIBUTING.md).

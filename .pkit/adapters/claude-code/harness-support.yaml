@@ -34,7 +34,16 @@ requirements:
       Needs the platform's sandbox, which Claude Code runs on macOS, and on
       Linux with bubblewrap; the runner refuses a confined run without it. On
       macOS an allowed command that starts `uv` runs outside the sandbox, held
-      by the run's rules alone. What else stays open is each dimension of
+      by the run's rules alone. The runner sets no scrub of sign-in variables
+      (ADR-105), so on a release where nothing else keeps a sign-in variable
+      from the run's shell, the probe's fact on the credential variables fails
+      and no confined run starts there. A proxy's password reaches the
+      commands that run outside the sandbox, and may reach those inside it.
+      The run's settings switch off each plugin built into the harness that
+      the adapter declares for its release, so a release that adds one ends
+      every confined run at its start report until it is declared; a built-in
+      plugin an organisation's managed settings hold on ends it too.
+      What else stays open is each dimension of
       `permission-enforcement.yaml`'s `confined-run` enforced `none`.
     # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
     # author who ran the probe widens either (ADR-066 point 12). Empty while
@@ -46,14 +55,27 @@ requirements:
       run's own settings passed inline, and the sandbox failing closed
       (ADR-066 points 2 to 6). Those facts rest on Claude Code's documentation
       and its 2.1.302 release. The probe, `probe-confined-run.py`, has passed on
-      no version yet, so the runner refuses every confined run.
+      no version yet, so the runner refuses every confined run. The built-in
+      plugins the runner switches off are declared from 2.1.337 on:
+      `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`,
+      `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and
+      `cc-plugin-you-should-know`, as `claude plugin list` names them on
+      2.1.337, where a confined run's start report listed the first five
+      before the runner switched them off. With the runner switching them
+      off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
+      tools, MCP servers, plugins and writes held, the start report listing
+      no plugin. Linux is not probed for them.
   unattended-working-run:
     grade: at-cost
     cost: >-
       Holds on Linux with bubblewrap, and only where the run leaves Claude
-      Code's scrub of sign-in variables off. So a sign-in variable reaches
-      every command the run starts. With the scrub on, the harness forces its
-      own permission mode and widens the sandbox's writes. macOS is not
+      Code's scrub of sign-in variables off, as ADR-105 has the runner do on
+      this release. So a sign-in variable reaches every command the run
+      starts, a builder's commands could publish it in a commit or a post on
+      the Task, and no working run builds a Task until what hides it is
+      decided and built (ADR-105 point 3). A proxy's password stays open too.
+      With the scrub on, the harness forces its own permission mode and
+      widens the sandbox's writes. macOS is not
       probed, so it has no grade here. The producer agent's build in such a
       run, and a check's sandbox with no harness, are not confirmed yet, so
       the grade covers only what the probe ran.

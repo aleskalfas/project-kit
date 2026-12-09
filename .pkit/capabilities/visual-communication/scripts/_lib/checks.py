@@ -2,14 +2,28 @@
 (visual-communication DEC-002 points 3, 4, 6 and 7, DEC-003 point 9, DEC-004 points 8, 9
 and 11, DEC-005 points 7, 9, 13 and 14, DEC-006 point 8, DEC-008 points 1 and 9, DEC-010
 points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-018 points 1, 2, 4
-and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
+and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5, DEC-086
+point 5).
 
 **File-level findings, every run:**
 
 - the binding of each file of the capability's format in the location, read from its
   name, and of the configuration: a file that names no schema, or another one, fails (a
   file at another format number the core's data validation reports, so this check does
-  not repeat it);
+  not repeat it). A brand's brief is such a file in a brand's version folder alone, so
+  `brand-brief.yaml` in a version of another kind raises nothing (`kind_of`);
+- each piece's folder against a piece's name's shape: one whose name breaks it, such as
+  `01-pkit`, fails naming the rule, whatever a file under it shows, and is checked no
+  further (`_piece_name`, DEC-002 point 4, DEC-085 point 3);
+- without a piece named, the location's series: a piece one names in an entry with no pin
+  that the location lacks, named twice, or named by two, an order that leaves a piece no
+  free number before a later pin, a series file whose name breaks a piece name's shape, and
+  a series whose name a piece outside it takes each fail; a series with no piece asks for
+  attention (`series.findings`, DEC-085 point 5); and the pins, held to the final pieces'
+  records of exports: a pin other than the position its piece's version handed out carries,
+  a final piece whose version carries a position with no pin, or one whose version carries
+  none in a series, two pins at one number and pins out of order each fail, and two pins at
+  one number that files went out under ask for attention (`series_pins.findings`);
 - without a piece named, the designer's grant, read from the agents overlay as the deploy
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
@@ -121,9 +135,12 @@ reads and before a lock finding stops the piece, so each of these stands beside 
 - a published piece fails where it declares no format, where it has no current copy of its
   own, where a file of that copy is missing or holds another hash, or where something the
   version that wrote the copy read has changed (`published_findings`). So it is held to that
-  version, and not to the last. A copy made over a stale output asks for attention. A copy
-  made with a number or a date let through fails, at the component the text did not fit,
-  so it asks for attention in a released library, naming its owner (DEC-016 point 6). A
+  version, and not to the last. A copy whose position differs from the one its next export
+  would give it asks for attention, read from the paths the record holds
+  (`copy_position.findings`, DEC-085 points 3 and 5). A copy made over a stale output asks
+  for attention. A copy made with a number or a date let through fails, at the component
+  the text did not fit, so it asks for attention in a released library, naming its owner
+  (DEC-016 point 6). A
   copy made with an element of a switching file let through asks for attention, naming
   whoever maintains the capability (DEC-018 point 1);
 - a draft with a file of its own current copy standing asks for attention, whatever the file
@@ -179,6 +196,7 @@ from _lib import (
     code,
     colour_steps,
     copies,
+    copy_position,
     current_copy,
     exports,
     fingerprint,
@@ -194,6 +212,8 @@ from _lib import (
     paragraph_ends,
     places,
     records,
+    series,
+    series_pins,
     signs,
     text_size,
     tokens,
@@ -658,6 +678,8 @@ class _Run:
                 self.add(self._unexpected(name, exc))
         if only is None:
             self.found.extend(_code_findings(self.root, self.location))
+            self.found.extend(series.findings(self.root, self.location, self.pieces))
+            self.found.extend(series_pins.findings(self.root, self.location, self.pieces))
 
     def _unexpected(self, name: str, error: Exception) -> Finding:
         """The finding of a piece whose check stopped on an error it does not expect, such as
@@ -707,6 +729,11 @@ class _Run:
 
     def _piece(self, name: str) -> None:
         rel = f"{self.location}/{pl.PIECES}/{name}"
+        problem = pl.piece_name_problem(name)
+        if problem is not None:
+            self.add(_piece_name(rel, name, problem))
+            self.counts["unchecked"] += 1
+            return
         try:
             piece = pl.read_piece_file(self.root, self.location, name, held=self.held)
             if piece.final:
@@ -782,6 +809,9 @@ class _Run:
             return
         if published:
             self.found.extend(published_findings(self.held, piece, entry, versions))
+            if entry is not None:
+                top = top_of(piece, held=self.held)
+                self.found.extend(copy_position.findings(piece, entry, top))
         elif entry is not None and piece.state == copies.DRAFT:
             self.found.extend(standing_findings(piece, entry))
 
@@ -1331,7 +1361,9 @@ def kind_of(inside: str) -> str | None:
         return "libraries"
     if parts[0] == FOLDER:
         lies = places.lies(parts[1:])
-        return kind_within(lies.within) if lies is not None else None
+        if lies is None:
+            return None
+        return kind_within(lies.within, brand=lies.place.word == places.BRAND)
     if parts[0] == pl.PIECES and len(parts) >= 3:
         within = parts[2:]
         single = {
@@ -1351,6 +1383,8 @@ def kind_of(inside: str) -> str | None:
         return None
     if parts[0] == "code" and len(parts) == 2:
         return "code"
+    if parts[0] == series.FOLDER and len(parts) == 2:
+        return series.KIND
     return None
 
 
@@ -1385,6 +1419,19 @@ def _said(finding: Finding, unmade: set[str], unbound: set[str]) -> bool:
         return finding.file in unbound
     return finding.code == "missing-picture" and any(
         f"`{output}`" in finding.message for output in unmade
+    )
+
+
+def _piece_name(rel: str, name: str, problem: str) -> Finding:
+    """The finding on a piece's folder whose name breaks a piece's name's shape, which no
+    finding on a file under it hides (DEC-002 point 4, DEC-085 point 3)."""
+    return Finding(
+        "piece-name",
+        FAILS,
+        f"the folder `{name}` names no piece: {problem}",
+        file=rel,
+        fix="rename the folder to a name of that shape; to number pieces in reading order, "
+        "list them in a series",
     )
 
 

@@ -1,0 +1,31 @@
+# A brand's brief, `brand-brief.yaml` in a brand's version folder (visual-communication
+# DEC-086 points 2 and 5): the person's intent for one brand, in their words as they said
+# them, and their choice among its variants. Three parts of intent, each required: the
+# audience, `audience`; the feel, `feel`; and references, `references`, the brands the
+# person admires, under `admired`, and dislikes, under `disliked`, each an entry of its
+# `name` and, where the person says it, `why`, a list left empty where they named none.
+# Each part holds the person's words, or `declined:` with the words they declined it in.
+# The choice, `choice`, comes once the person chooses a variant: their word, quoted, under
+# `words`, and the label of the variant's character the designer named, under `label`. It
+# holds no other key, and no value: colours, type and space are the brand's. The schema
+# takes any words and judges none. The designer writes it; no command changes what it says.
+#
+# The body below is the reference instance: the brand's brief of a board-game portal's
+# brand, whose person chose the second of its variants.
+
+pkit_schema: visual-communication:brand-brief
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+audience: families and hobby players
+feel: playful but tidy
+references:
+  admired:
+    - name: Ticket to Ride
+      why: the box art
+  disliked:
+    - name: casino sites
+choice:
+  words: the second one
+  label: warm and bold

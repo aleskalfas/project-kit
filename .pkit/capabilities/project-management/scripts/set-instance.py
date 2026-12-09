@@ -27,9 +27,15 @@ be resolved, since whether it holds one cannot then be told (COR-054 point 4).
 A clone there takes a seat instead (`take-seat`). `--show` also names the seat
 the clone took, and `--clear` keeps it.
 
+A linked worktree with no identity file of its own shares its clone's: run in
+one, the command reads, sets and clears the clone's id, in the main working
+tree's file, and `--show` says so. A worktree with a file of its own acts on
+that one.
+
 Usage:
   set-instance <N>       set this clone's instance id (positive integer)
-  set-instance --show    print the current id (or `unset`)
+  set-instance --show    print the current id (or `unset`), and where a
+                         worktree reads its clone's from
   set-instance --clear   unset (revert to the no-op default)
 
 Self-contained via PEP 723; runs via
@@ -57,8 +63,11 @@ sys.path.insert(0, str(_HERE))
 from _lib import bootstrap_gate, session_guard, topology
 from _lib.instance_identity import (
     clear_instance_id,
+    identity_file,
+    identity_path,
     read_instance_id,
     read_seat_hint,
+    unreadable_identity_file,
     write_instance_id,
 )
 from _lib.membership import CAPABILITY_NAME, resolve_capability_root
@@ -106,11 +115,7 @@ def main() -> int:
 
     if args.show:
         # Read-only — no mutation, so the foreign-repo guard does not apply.
-        current = read_instance_id(capability_root)
-        print(f"instance: {current}" if current is not None else "instance: unset")
-        seat = read_seat_hint(capability_root)
-        if seat is not None:
-            print(f"seat: {seat}, as this clone took it (`pkit pm seats` shows its holder)")
+        show(capability_root)
         return 0
 
     # Validate arguments before any mutation.
@@ -137,18 +142,57 @@ def main() -> int:
         return 1
 
     if args.clear:
+        clones = clones_file(capability_root)
         removed = clear_instance_id(capability_root)
         print(
             "cleared this clone's instance id (now a non-participating clone)."
             if removed
             else "no instance id was set — nothing to clear."
         )
+        if removed and clones is not None:
+            print(f"  cleared from a worktree of it, in the main working tree: {clones}")
         return 0
 
     path = write_instance_id(capability_root, args.instance)
-    print(f"this clone is now instance {args.instance}.")
+    if path != identity_path(capability_root):
+        print(f"this clone is now instance {args.instance}, set from a worktree of it.")
+    else:
+        print(f"this clone is now instance {args.instance}.")
     print(f"  written: {path} (git-ignored — never committed)")
     return 0
+
+
+def clones_file(capability_root: Path) -> Path | None:
+    """The clone's identity file, where a worktree with none of its own reads it
+    from the main working tree and it exists; otherwise None."""
+    path = identity_file(capability_root)
+    return path if path != identity_path(capability_root) and path.is_file() else None
+
+
+def show(capability_root: Path) -> None:
+    """Print the id and the seat read here, and where a worktree reads its
+    clone's from. A file that cannot be read fails closed to unset, and is named."""
+    broken = unreadable_identity_file(capability_root)
+    if broken is not None:
+        print(f"instance: unset (the identity file cannot be read: {broken})")
+        return
+    clones = clones_file(capability_root)
+    current = read_instance_id(capability_root)
+    if current is None:
+        print("instance: unset")
+    elif clones is not None:
+        print(f"instance: {current} (the clone's, read from the main working tree: {clones})")
+    else:
+        print(f"instance: {current}")
+    seat = read_seat_hint(capability_root)
+    if seat is None:
+        return
+    whose = (
+        f"the clone took it, read from the main working tree: {clones}"
+        if clones is not None
+        else "this clone took it"
+    )
+    print(f"seat: {seat}, as {whose} (`pkit pm seats` shows its holder)")
 
 
 def typed_number_refusal(

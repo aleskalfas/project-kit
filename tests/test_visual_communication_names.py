@@ -78,6 +78,25 @@ def test_a_use_of_another_shape_is_refused(use: str) -> None:
         names.split_use(use)
 
 
+@pytest.mark.parametrize(
+    ("name", "part"),
+    [
+        ("01-deck", "begins with a letter, and `01-deck` does not"),
+        ("", "begins with a letter"),
+        (5, "begins with a letter, and `5` does not"),
+        ("no", "taken whole, is not one YAML reads as another value than text, and `no` is one"),
+        ("Deck", "joined by single hyphens, and `Deck` is not"),
+        ("a--b", "joined by single hyphens, and `a--b` is not"),
+        (float("inf"), "joined by single hyphens, and `inf` is not"),
+    ],
+    ids=["digit", "empty", "number", "yaml-word", "case", "hyphens", "not-text"],
+)
+def test_a_name_s_problem_names_the_part_of_the_shape_it_breaks(name: object, part: str) -> None:
+    assert part in (names.name_problem(name, "a series'") or "")
+    assert (names.name_problem(name, "a series'") or "").startswith("a series' name")
+    assert names.name_problem("deck", "a series'") is None
+
+
 def test_a_library_name_is_neither_reserved_nor_a_shared_top_group() -> None:
     assert names.library_name_problem("test-brand", ("space", "type")) is None
     assert "reserved" in (names.library_name_problem("piece") or "")

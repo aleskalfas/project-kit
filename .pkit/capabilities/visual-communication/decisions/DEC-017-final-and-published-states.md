@@ -50,7 +50,7 @@ A file that went out is a fact, which no later edit of the piece undoes. So the 
 - **A fingerprint it can read.** It refuses a version whose fingerprint is missing, or no longer matches its own inputs, since no lock can be read from that.
 - **A lock that no longer holds refuses nothing.** Where a library version the lock names is gone, changed or not released, the run says so and goes on. The piece then carries the finding its lock takes (DEC-002 point 7, DEC-003 point 9). A project's own library version not released fails, so such a mark lands once it is released.
 - **One version, whole.** It moves every file of the version into the folder for files handed out, under the names they carry (DEC-016 point 3). A piece with a version handed out refuses a second.
-- **A piece in a series.** It refuses a version made under another series or position than the piece's series gives today, and names the export that makes it anew. It writes the version's position into the series as the piece's pin (refinement per [visual-communication:DEC-085-series-of-pieces] point 4).
+- **A position.** It refuses a version whose position differs from the one the piece takes today, and names the export that makes it anew. That includes a version that carries a position while the piece lies in no series, and one that carries none while the piece lies in a series. It refuses while the piece's series fails validation on any finding, and names the finding. It writes the version's position into the series as the piece's pin (refinement per [visual-communication:DEC-085-series-of-pieces] point 4). The number is the piece's once the change that marks the piece lands on the default branch. Where a project requires the comparison that guards it, that change fails where its merge would pin another piece of the series at that number (refinement per [visual-communication:DEC-085-series-of-pieces] point 6).
 - **One field names it.** The record of exports names the version handed out, in one field of its own. So two branches that mark two versions conflict on merge. That field is no input of any fingerprint.
 - **What it leaves.** Every other byte of the piece's own file stays. Every other version stays on the machine that made it (DEC-006 point 7).
 
@@ -85,7 +85,7 @@ A piece is *final* to every command where its state says so, or the record of ex
 - **Two ways past the gate.** The gate stops only an export a person runs, and its refusal names both ways. One is the command that proposes a move of the lock (DEC-003 point 8), which makes its own run and leaves no difference. The other is writing back that lock, which is no move of it.
 - **What the gate reads.** The gate reads the record, not the files, so removing the copy changes nothing. Where the record holds no current copy of the piece's own, nothing compares, and the export runs. A fingerprint it cannot read refuses, and names the record.
 - **From published to final.** The command of point 1 does it. The current copy stays, and a page goes on showing it. No export can mend it, so no check holds it. The command says so where the version named did not write it.
-- **Out of final, no move.** Its lock never moves, and its exports are its freeze (DEC-003 point 8). A copy of it is the way back. A mark made in error is undone by reverting the change, and its files go back to the clone's local folder by hand.
+- **Out of final, no move.** Its lock never moves, and its exports are its freeze (DEC-003 point 8). A copy of it is the way back. A mark made in error is undone by reverting the change, and its files go back to the clone's local folder by hand. Where that change also made a piece in a series, only the mark is reverted, so the piece stays listed there, its pin taken off. A mark on a branch whose change the comparison guarding a series' numbers fails is undone the same way, and the piece is then exported anew under the next free number and marked again (refinement per [visual-communication:DEC-085-series-of-pieces] point 6).
 - **The files handed out** lie only in a final piece, so no move touches them.
 
 ### 6. A state reached by hand owes what stands behind it
@@ -114,8 +114,8 @@ A current copy at a place the piece names lies outside the piece, and a page may
 ### 8. The writers
 
 Each command below is the writer of what it names (DEC-002 point 9).
-- **The command that marks a piece final:** `state` and `lock` in the piece's own file, the field in the record of exports, and the version's files, moved into their folder.
-- **The command that copies a final piece:** a new piece's folder, from a piece with a version handed out, under a name the person gives that no piece holds.
+- **The command that marks a piece final:** `state` and `lock` in the piece's own file, the field in the record of exports, the version's files, moved into their folder, and the piece's pin in its series (refinement per [visual-communication:DEC-085-series-of-pieces] point 4).
+- **The command that copies a final piece:** a new piece's folder, from a piece with a version handed out, under a name the person gives that no piece holds. Nor does a series hold it, as its name or as an entry a removed final piece left reserved (refinement per [visual-communication:DEC-085-series-of-pieces] point 1).
   - It copies the folder whole, but for what only that piece's past holds. That is each record a command rewrites of its exports, findings and drawing, and the folders of files handed out and a current copy.
   - In the new piece's own file it sets a draft, pins the lock of the version handed out, and drops the current copy's place.
 - **An export:** the current copy, in its folder or at the place the piece names.

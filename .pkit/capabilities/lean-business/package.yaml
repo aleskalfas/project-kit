@@ -1,0 +1,251 @@
+schema_version: 1
+component:
+  kind: capability
+  name: lean-business
+  version: 0.1.0
+description: Guides a person through the lean method of validating a business model, from the canvas and its desk checks to experiments and 90-day cycles, keeping each judgement theirs.
+requires_backbone: ">=2.2.0,<3.0.0"
+# A research note cites evidence records, which the evidence capability's add
+# command writes into the idea's research folder (DEC-006 point 3). COR-030
+# declares the versioned dependency; the changeset raises the floor to the
+# release that ships the add command.
+requires_capabilities:
+  - name: evidence
+    version: ">=0.5.2,<1.0.0"
+aliases:
+  - lean
+commands:
+  check:
+    script: scripts/check.py
+    help: "Check the files of the location the capability's configuration records, or the default, `lean-business/`, until one is (DEC-002 point 14): each file's place in an idea's folder and its binding, a file of the capability's anywhere else, each day against the calendar, each id against its path and each entry's against the others of its canvas, each reference between the files (none may name a subject of another idea, or one of a kind of which the location holds no file), and each invariant DEC-002 and DEC-003 own that the files can show broken, as an error: the verdicts' order, a verdict or a shortlisting the desk gate would refuse, a split or a variant's origin that does not match, a changed declaration or plan, a declaration, a stopping rule, a result, a decision, a plan or a review the gates would refuse on the day it was recorded, an experiment on a variant its cycle does not explore, two undecided or overlapping cycles of an idea, a suspension that breaks its rules or contradicts an act already recorded, the goal set while a cycle was planned, running or suspended, and a fingerprint that cannot be checked. A guideline of the book, counted only on a box that holds entries, and a judgement gone stale, are warnings. Each file's shape, a reference that names nothing and an id given twice are the `data` member's of `pkit validate`. Reads the files git sees as they stand, never today's date. The `lean-business:check` member of `pkit validate`; --json prints the findings document validation reads. A query: read-only, offline; `pkit sync` provisions its dependencies. Exit 1 when a finding is an error."
+    query-contract: true
+  set-location:
+    script: scripts/set_location.py
+    help: "Record the folder that holds the project's ideas, relative to the repository's top, in the capability's configuration (DEC-002 point 1). Running it is the consent. Refused for a folder the location's rules refuse, and while the location in use holds an idea: move its folder first. Naming the location in use, the default while none is recorded, records it as it stands."
+  set-goal:
+    script: scripts/set_goal.py
+    help: "Set an idea's goal: --revenue, --per month|year, --currency, --years (DEC-002 point 3). The person's act: asks at a terminal, needs --person-decided off one, and records who and when. A first goal needs every flag; it creates the idea's folder. Refused while a cycle is planned, running or suspended, and a change of currency while a declared experiment is undecided."
+  new-variant:
+    script: scripts/new_variant.py
+    help: "Start a variant, <idea>--<variant> --archetype direct|multisided|marketplace [--author]... [--comes-from <variant>]: its canvas and an empty list of assumptions, the idea's folder created where none is (DEC-002 point 4). Content: asks nothing. Authors default to git's user.name."
+  set-archetype:
+    script: scripts/set_archetype.py
+    help: "Change a variant's archetype, <variant> direct|multisided|marketplace (DEC-001 point 7; DEC-002 point 6). Content: asks nothing. Refused on the way to direct while the canvas names a side; warns of each judgement the change leaves stale."
+  set-authors:
+    script: scripts/set_authors.py
+    help: "Name who writes a variant's canvas or a draft experiment, <variant|experiment> <name>..., the names replacing the authors whole (DEC-002 points 4 and 9). Content: asks nothing. Refused on an experiment once it is declared."
+  add-side:
+    script: scripts/add_side.py
+    help: "Name a side, a group of customers a multisided or marketplace variant serves (DEC-002 point 6). Content: asks nothing."
+  remove-side:
+    script: scripts/remove_side.py
+    help: "Take a side out of a multisided or marketplace variant (DEC-002 point 6). Content: asks nothing. Refused while an entry, the estimate's inputs or an assumption still names it; warns of each judgement the change leaves stale."
+  add-entry:
+    script: scripts/add_entry.py
+    help: "Add an entry to a box of a variant's canvas, <variant> <box> <text> [--id] [--side], its links as flags: --alternative on a problem, --problem on a value proposition or a solution, --sub-headline on a value proposition, --trigger on an early adopter, --kind on a channel, --step on a key metric (DEC-002 points 4 and 7). Content: asks nothing. Prints the id it gives; warns of each judgement the change leaves stale."
+  edit-entry:
+    script: scripts/edit_entry.py
+    help: "Change an entry's words, side or links: --text, --side, the link flags, --clear <field>, --drop-alternative, --drop-trigger. Its id never changes. Content: asks nothing; warns of each judgement the change leaves stale."
+  remove-entry:
+    script: scripts/remove_entry.py
+    help: "Take an entry out of its canvas. Content: asks nothing. Warns, never refuses, where another entry or an assumption still names it (DEC-002 point 7); its id is never given again."
+  move-entry:
+    script: scripts/move_entry.py
+    help: "Move an entry to another position in its box, <entry> --to <position>, 1 the first; a problem's position is its rank (DEC-002 point 4). Content: asks nothing. Its id, words and links stay; warns of each judgement the change leaves stale."
+  set-inputs:
+    script: scripts/set_inputs.py
+    help: "Give the viability estimate its inputs, merged into the set for --side: --price <amount> <month|year>, --lifetime <length> <month|year>, --conversion, --referral-share, --clear <input> (DEC-002 point 4). Content: asks nothing; warns of each judgement the change leaves stale."
+  set-traction:
+    script: scripts/set_traction.py
+    help: "Give a variant its traction target: --multiplier, and --first-stage-metric with --first-stage-target; --clear removes it (DEC-002 point 4). Content: asks nothing; warns of each judgement the change leaves stale."
+  judge:
+    script: scripts/judge.py
+    help: "Record the person's yes or no on a desk step, <variant> desirability|viability|feasibility yes|no [--note], with the fingerprint of what it judged (DEC-003 point 2). A yes on the next step and a no on a passed one move the variant through the process engine; a yes judged again and a no on the next step move nothing. The person's act: asks at a terminal, needs --person-decided off one."
+  shortlist:
+    script: scripts/shortlist.py
+    help: "Shortlist a feasible variant, or take a shortlisting again, with the fingerprint of its canvas and the goal (DEC-003 point 2). Its gate: a yes on all three steps, none stale. The person's move: asks at a terminal, needs --person-decided off one."
+  shelve:
+    script: scripts/shelve.py
+    help: "Shelve a variant for good, <variant> --reason <text>, from any state but shelved and split, a shortlisting replaced (DEC-002 point 5; DEC-003 point 2). The person's move: asks at a terminal, needs --person-decided off one, and records who and when. Says when the idea is dropped (DEC-003 point 8)."
+  split:
+    script: scripts/split.py
+    help: "Split a variant into variants that each tell one story, <variant> --into <variant> [--into <variant>]..., from sketched or a verdict's state (DEC-002 point 5; DEC-003 point 2). Each is created as a copy of its canvas and its assumptions, ids and links re-qualified, its comes-from naming the variant split, with no verdict or outcome. The person's move: asks at a terminal, needs --person-decided off one, and records who and when."
+  canvas:
+    script: scripts/canvas.py
+    help: "Draw a variant's canvas as a grid arranged as in the book, with its credit and licence line (DEC-001 point 6); --ids shows each entry's own part of its id. Read-only."
+  estimate:
+    script: scripts/estimate.py
+    help: "Work out what the idea's goal asks of a variant through the customer factory: the active customers needed, those lost and won each year, the leads needed and the customers each year on the way, for each side that pays (DEC-002 point 4). Read-only; nothing is stored. The README gives the formulas."
+  status:
+    script: scripts/status.py
+    help: "Where the ideas stand and what waits on you (DEC-001 point 10): one line for each idea, or one idea's return briefing, each subject's position from the process engine: that the idea is dropped where it is, or that whether it is cannot be told; after 21 days of its window with nothing recorded on a running cycle, or one in review, an offer to record the gap as a suspension; the last act; the goal; each cycle; each variant, with its assumptions' outcomes (DEC-003 point 8); the canvas of each variant neither shelved nor split; each experiment; and what waits, in order, each with its command. --json prints the structured form, which draws no canvas, with its schema_version, whose keys the README lists. Read-only."
+  hand-off:
+    script: scripts/hand_off.py
+    help: "Hand a variant to the work that builds it, <variant> [--to <folder>], as the next numbered version of its specification (DEC-007): a readable `.md` file, a `.json` file for commands and a self-contained `.html` page that prints, each named `<idea>--<variant>--v<NNN>`, written into `handoff/<idea>--<variant>/` at the repository's root, or the folder --to names inside it. The folder holds the latest version only, its earlier version's files removed and every other file left; each specification lists what changed since the version the folder held. Each version is recorded beside the variant's canvas, `hand-offs/<idea>--<variant>--v<NNN>.yaml`. The person's act: asks at a terminal, needs --person-decided off one, and records who and when; it moves no subject. Writes nothing where the latest version is current and its files are in place, and writes them again under the same version where only they differ. Warns on a shelved or split variant. Refused: a variant whose canvas or assumptions cannot be read as their schemas describe, and a folder outside the repository, in the ideas' location, under `.pkit/`, hidden, in a documentation root or another capability's working folder, through a link, holding another variant's specification, or holding files but none of this variant's."
+  add-assumption:
+    script: scripts/add_assumption.py
+    help: "Add an assumption to a variant's list, <variant> <statement> --kind desirability|viability|feasibility (--entry <entry> | --input <input> [--side]) [--id], ranked one past the highest (DEC-002 points 7 and 8). Content: asks nothing. Refused for an entry the canvas does not hold. Prints the id it gives; the list is created where the variant has none."
+  edit-assumption:
+    script: scripts/edit_assumption.py
+    help: "Change an assumption's words, kind or source: --statement, --kind, --entry or --input, --side. Its id never changes. Content: asks nothing. Warns, never refuses, where a declared experiment tests it."
+  remove-assumption:
+    script: scripts/remove_assumption.py
+    help: "Take an assumption out of its variant's list (DEC-002 point 7). Content: asks nothing. Refused while an experiment tests it, declared or a draft; the others keep their ranks."
+  rank:
+    script: scripts/rank.py
+    help: "Rank a variant's assumptions by risk, <variant> <assumption>..., the riskiest first; those left out follow as they were ranked (DEC-002 point 8). The person's act: asks at a terminal, needs --person-decided off one; records no who or when."
+  plan-cycle:
+    script: scripts/plan_cycle.py
+    help: "Plan an idea's next cycle, <idea>--<cycle> --variant [--variant]... --start [--days, 90 where none, 3650 at most] --objective --key-result <variant>:<step>:<target> [--key-result ...]... --constraint-step --constraint-evidence, with who planned it, when and the plan's fingerprint (DEC-002 point 11). The person's act: asks at a terminal, needs --person-decided off one. Refused: a variant not shortlisted, an idea with no goal, a window that, as planned, ended before today, a cycle still undecided, and what the check refuses, such as overlapping windows or a variant with no key result."
+  change-plan:
+    script: scripts/change_plan.py
+    help: "Change a planned cycle's plan, with plan-cycle's flags, each given part replacing that part whole; keeps who first planned it, records who changed it and when, and takes the fingerprint again (DEC-002 point 11). The person's act: asks at a terminal, needs --person-decided off one. Refused once the cycle is not planned; for a window that, as planned, ends before the day the cycle was first planned; after that day, for a start moved to today or before; and for a change the check refuses, such as dropping a variant an experiment tests. A part no flag gives stays as it is. Warns where the window has started by today."
+  new-experiment:
+    script: scripts/new_experiment.py
+    help: "Start a draft experiment, <idea>--<experiment> --kind generative|evaluative [--assumption] [--cycle] [--author]... (DEC-002 point 9). Content: asks nothing. Authors default to git's user.name. Warns where its cycle is suspended."
+  draft-experiment:
+    script: scripts/draft_experiment.py
+    help: "Write what a draft experiment will declare, a flag for each field: --kind, --assumption, --cycle; --learn, --stopping-rule, --fit <count>/<of>; --action, --metric, --direction with --threshold or --range <low> <high>, --source, --effect..., --control cohorts|split [--exposed]; --start, --end; --clear <field> (DEC-002 point 9). Content: asks nothing. Refused once declared, for a time box over fourteen days or ending before it starts, a range whose low is above its high, and a field of the other kind. Warns where its cycle is suspended."
+  remove-experiment:
+    script: scripts/remove_experiment.py
+    help: "Remove a draft experiment never declared (DEC-003 point 3). Content: asks nothing. Refused once declared."
+  record-estimate:
+    script: scripts/record_estimate.py
+    help: "Record your own estimate of the number an experiment's result is held against, made alone before it is declared: <experiment> <value>, your guess, which the question reads back, or <experiment> --no-guess, a deliberate skip with today's date (DEC-005; DEC-002 point 9). Each person gives one, and it is final: a second by the same person is refused, a guess or a skip. The person's act: asks at a terminal, needs --person-decided off one. Refused once declared, and while its cycle is suspended."
+  declare:
+    script: scripts/declare.py
+    help: "Declare an experiment, freezing it: records who and when, the shortlisting it rests on and the declaration's fingerprint (DEC-002 point 9; DEC-003 points 3 and 7). Its time box starting today takes it into running, later into declared. The person's move: asks at a terminal, needs --person-decided off one. Refused where the declaring gates refuse it; warns where a riskier assumption is untested."
+  reach-stopping-rule:
+    script: scripts/reach_stopping_rule.py
+    help: "Record a generative experiment's stopping rule reached, which makes it due; the move there is the script's, which no command takes (DEC-002 point 10; DEC-003 point 3). The person's act: asks at a terminal, needs --person-decided off one. Refused on an evaluative experiment, one not declared or decided, outside its time box, and while its cycle is suspended."
+  record-result:
+    script: scripts/record_result.py
+    help: "Record what a declared experiment found, <experiment> [--measured] [--spoiled] --evidence --learned, and say what it works out to; recorded again, it replaces the earlier one (DEC-002 point 10). The person's act: asks at a terminal, needs --person-decided off one. Refused on one not declared or decided, a spoiled measurement no suspension ran through, and while its cycle is suspended."
+  decide:
+    script: scripts/decide.py
+    help: "Record your next action on a due experiment, <experiment> correct-course|double-down|stop, with who and when (DEC-002 point 10; DEC-003 point 3). The person's move: asks at a terminal, needs --person-decided off one. Refused before it is due, without its result, and while its cycle is suspended."
+  suspend:
+    script: scripts/suspend.py
+    help: "Record that your life stopped a cycle, <cycle> --reason --since <day> [--resumed <day>], today or earlier, so it may be recorded late (DEC-002 point 12; DEC-003 point 4). Its days count toward no window, and toward no time box not started by its first day; says what it moves. The person's act: asks at a terminal, needs --person-decided off one, and records who and when; the move it makes, into suspended or back to running, is the script's. Refused on a cycle planned, suspended or decided, and for a suspension that breaks its rules, such as a covered day with recorded work, or one that contradicts an act already recorded."
+  resume:
+    script: scripts/resume.py
+    help: "Record the day a suspended cycle resumed, <cycle> [--on <day>], today where none is given (DEC-002 point 12; DEC-003 point 4). It goes back to running, or into review where its window, moved by the suspension, ended before today. The person's move: asks at a terminal, needs --person-decided off one, and records who and when. Refused on a cycle not suspended, and for a day the suspension's rules refuse."
+  review-cycle:
+    script: scripts/review_cycle.py
+    help: "Record a cycle's review, <cycle> --reached <number> [--reached <number>]... [--winning <variant>] --decision persevere|pivot|pause --reasons [--evidence <experiment>]..., with who and when, after its progress report (DEC-002 point 11; DEC-003 point 4). The person's move: asks at a terminal, needs --person-decided off one. Refused on a cycle not in review, a count reached that differs from the key results, a winner it did not explore or none where it explored several, a persevere or pivot for a shelved or split winner, and a pivot without a decided experiment as evidence. Warns when persevering on a missed objective."
+  research:
+    open:
+      script: scripts/research_open.py
+      help: "Open an idea's research folder, <idea>: `<location>/<idea>/research/` with an empty `evidence.yaml`, the idea's folder created where none is, so a scan of a field needs no goal or canvas first (DEC-006 point 2). Content: asks nothing; running it is the consent, as for set-location, and it records the location where no command has. Run again, it changes nothing."
+    add:
+      script: scripts/research_add.py
+      help: "Save a research note on an idea, <idea> --from <file>, from a document in `.agent-workspace/lean-business/research/`: the note's name, question and findings, each claim citing `[ev:<slug>]`, and the records cited, written through the evidence capability's add, all or none, under the research folder's lock, each record noted as quoted from the fetching tool's output, then the note, dated today (DEC-006 point 2). A record held unchanged counts as written, so a document sent twice writes once; removes the document after a save and leaves it after a refusal. Asks nothing, and records no one. Refused, writing nothing: a document elsewhere, an idea with no research folder, the evidence capability not installed, a cited slug no record holds, a note of that name with other words, and a record the evidence capability's add refuses."
+  desk-stage-detect:
+    script: scripts/desk_stage_detect.py
+    help: "Process classifier (lean-business DEC-003 points 1 and 2): read-only; answers which state of the desk stage a variant is in, from its canvas's outcome and the run of standing yes verdicts. Invoked by the process engine."
+  desk-stage-gate-sketched-desirable-pass-desirability:
+    script: scripts/desk_stage_gate_sketched_desirable_pass_desirability.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from sketched to desirable on pass-desirability? Invoked by the process engine."
+  desk-stage-gate-desirable-viable-pass-viability:
+    script: scripts/desk_stage_gate_desirable_viable_pass_viability.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from desirable to viable on pass-viability? Invoked by the process engine."
+  desk-stage-gate-viable-feasible-pass-feasibility:
+    script: scripts/desk_stage_gate_viable_feasible_pass_feasibility.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from viable to feasible on pass-feasibility? Invoked by the process engine."
+  desk-stage-gate-feasible-shortlisted-shortlist:
+    script: scripts/desk_stage_gate_feasible_shortlisted_shortlist.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from feasible to shortlisted on shortlist? Invoked by the process engine."
+  desk-stage-gate-shortlisted-shortlisted-shortlist:
+    script: scripts/desk_stage_gate_shortlisted_shortlisted_shortlist.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from shortlisted to shortlisted on shortlist? Invoked by the process engine."
+  desk-stage-gate-sketched-shelved-shelve:
+    script: scripts/desk_stage_gate_sketched_shelved_shelve.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from sketched to shelved on shelve? Invoked by the process engine."
+  desk-stage-gate-desirable-shelved-shelve:
+    script: scripts/desk_stage_gate_desirable_shelved_shelve.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from desirable to shelved on shelve? Invoked by the process engine."
+  desk-stage-gate-viable-shelved-shelve:
+    script: scripts/desk_stage_gate_viable_shelved_shelve.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from viable to shelved on shelve? Invoked by the process engine."
+  desk-stage-gate-feasible-shelved-shelve:
+    script: scripts/desk_stage_gate_feasible_shelved_shelve.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from feasible to shelved on shelve? Invoked by the process engine."
+  desk-stage-gate-shortlisted-shelved-shelve:
+    script: scripts/desk_stage_gate_shortlisted_shelved_shelve.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from shortlisted to shelved on shelve? Invoked by the process engine."
+  desk-stage-gate-sketched-split-split:
+    script: scripts/desk_stage_gate_sketched_split_split.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from sketched to split on split? Invoked by the process engine."
+  desk-stage-gate-desirable-split-split:
+    script: scripts/desk_stage_gate_desirable_split_split.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from desirable to split on split? Invoked by the process engine."
+  desk-stage-gate-viable-split-split:
+    script: scripts/desk_stage_gate_viable_split_split.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from viable to split on split? Invoked by the process engine."
+  desk-stage-gate-feasible-split-split:
+    script: scripts/desk_stage_gate_feasible_split_split.py
+    help: "Process gate (lean-business DEC-003 points 1 and 2): read-only; may a variant move from feasible to split on split? Invoked by the process engine."
+  experiment-lifecycle-detect:
+    script: scripts/experiment_lifecycle_detect.py
+    help: "Process classifier (lean-business DEC-003 points 1 and 3): read-only; answers which state of the experiment's lifecycle an experiment is in, from its decision, its declaration and stopping rule, and its time box as its cycle's suspensions move it. Invoked by the process engine."
+  experiment-lifecycle-gate-drafted-declared-declare:
+    script: scripts/experiment_lifecycle_gate_drafted_declared_declare.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from drafted to declared on declare? Invoked by the process engine."
+  experiment-lifecycle-gate-drafted-running-declare:
+    script: scripts/experiment_lifecycle_gate_drafted_running_declare.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from drafted to running on declare? Invoked by the process engine."
+  experiment-lifecycle-gate-declared-running-start:
+    script: scripts/experiment_lifecycle_gate_declared_running_start.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from declared to running on start? Invoked by the process engine."
+  experiment-lifecycle-gate-running-due-come-due:
+    script: scripts/experiment_lifecycle_gate_running_due_come_due.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from running to due on come-due? Invoked by the process engine."
+  experiment-lifecycle-gate-due-running-shift-time-box:
+    script: scripts/experiment_lifecycle_gate_due_running_shift_time_box.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from due to running on shift-time-box? Invoked by the process engine."
+  experiment-lifecycle-gate-running-declared-shift-time-box:
+    script: scripts/experiment_lifecycle_gate_running_declared_shift_time_box.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from running to declared on shift-time-box? Invoked by the process engine."
+  experiment-lifecycle-gate-due-declared-shift-time-box:
+    script: scripts/experiment_lifecycle_gate_due_declared_shift_time_box.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from due to declared on shift-time-box? Invoked by the process engine."
+  experiment-lifecycle-gate-due-decided-decide:
+    script: scripts/experiment_lifecycle_gate_due_decided_decide.py
+    help: "Process gate (lean-business DEC-003 points 1 and 3): read-only; may an experiment move from due to decided on decide? Invoked by the process engine."
+  cycle-lifecycle-detect:
+    script: scripts/cycle_lifecycle_detect.py
+    help: "Process classifier (lean-business DEC-003 points 1 and 4): read-only; answers which state of the cycle's lifecycle a cycle is in, from its decision, an ongoing suspension, and its window as its suspensions work it out. Invoked by the process engine."
+  cycle-lifecycle-gate-planned-running-start:
+    script: scripts/cycle_lifecycle_gate_planned_running_start.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from planned to running on start? Invoked by the process engine."
+  cycle-lifecycle-gate-running-in-review-end:
+    script: scripts/cycle_lifecycle_gate_running_in_review_end.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from running to in-review on end? Invoked by the process engine."
+  cycle-lifecycle-gate-running-suspended-suspend:
+    script: scripts/cycle_lifecycle_gate_running_suspended_suspend.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from running to suspended on suspend? Invoked by the process engine."
+  cycle-lifecycle-gate-in-review-suspended-suspend:
+    script: scripts/cycle_lifecycle_gate_in_review_suspended_suspend.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from in-review to suspended on suspend? Invoked by the process engine."
+  cycle-lifecycle-gate-in-review-running-shift-window:
+    script: scripts/cycle_lifecycle_gate_in_review_running_shift_window.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from in-review to running on shift-window? Invoked by the process engine."
+  cycle-lifecycle-gate-suspended-running-resume:
+    script: scripts/cycle_lifecycle_gate_suspended_running_resume.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from suspended to running on resume? Invoked by the process engine."
+  cycle-lifecycle-gate-suspended-in-review-resume:
+    script: scripts/cycle_lifecycle_gate_suspended_in_review_resume.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from suspended to in-review on resume? Invoked by the process engine."
+  cycle-lifecycle-gate-in-review-decided-decide:
+    script: scripts/cycle_lifecycle_gate_in_review_decided_decide.py
+    help: "Process gate (lean-business DEC-003 points 1 and 4): read-only; may a cycle move from in-review to decided on decide? Invoked by the process engine."
+validators:
+  check:
+    command: check
+connections:
+  extensions:
+    depends-on:
+      generated: true
+      entries:
+        - process: lean-business:cycle-lifecycle
+        - process: lean-business:desk-stage

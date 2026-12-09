@@ -1,0 +1,5 @@
+component: living-docs
+kind: none
+body: >
+  Internal. project-kit assigns product-development's README to the user
+  space in its own living-docs configuration. Nothing you run changes.

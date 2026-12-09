@@ -15,8 +15,10 @@ no part passes a field of runs on (DEC-012 point 8); a pattern placed inside ano
 within it with no overflow; a panel's span gives its share of the row (DEC-010 point 4);
 the panels of a row end on one edge where one holds panels of its own; a code block's
 lines stand as written; and a row of cards keeps its heads at one height, whichever bar
-each has, each clear of a top bar. Each component that paints from its family places one
-sign part, which its reference renders draw within it and clear of its words, a
+each has, each clear of a top bar. A row's rule lies flush with its cells' bottom, clear of
+their text, so an edge wider than a pixel draws no near alignment between them. Each
+component that paints from its family places one sign part, which its reference renders
+draw within it and clear of its words, a
 connector's halfway along its line; a run painted from its family draws its concept's
 sign; and a legend's entries draw their concepts' families and signs beside the labels
 content gives (DEC-036 points 2, 3 and 6). A column of notes of `layers` stands on its side
@@ -1316,13 +1318,10 @@ THICK_BAR = 24.0
 HELD_BY_A_CARD = ("head", "tag", "text")
 
 
-@pytest.fixture(scope="module")
-def thick_bars(location: Path, tmp_path_factory: pytest.TempPathFactory) -> list[Mapping[str, Any]]:
-    """The card's reference piece, in each language, under a copy of the test brand that
-    names the starter and gives its bar a value of its own (DEC-008 point 4)."""
-    root = tmp_path_factory.mktemp("thick-bars") / "project"
-    shutil.copytree(location, root)
-    brand = version_folder(root, "test-brand", "1.0.0")
+def giving_the_starter(root: Path, version: str, role: str, value: float) -> None:
+    """Make the test brand's `version`, in the project at `root`, name the starter and give
+    its dimension `starter.<role>` the value `value`, in px (DEC-008 point 4)."""
+    brand = version_folder(root, "test-brand", version)
     library = brand / "library.yaml"
     library.write_text(
         library.read_text(encoding="utf-8").replace(
@@ -1333,9 +1332,17 @@ def thick_bars(location: Path, tmp_path_factory: pytest.TempPathFactory) -> list
     )
     base = brand / "tokens" / "base.tokens.json"
     given = json.loads(base.read_text(encoding="utf-8"))
-    bar = {"$value": {"value": THICK_BAR, "unit": "px"}}
-    given["starter"] = {"$type": "dimension", "bar": bar}
+    given["starter"] = {"$type": "dimension", role: {"$value": {"value": value, "unit": "px"}}}
     base.write_text(json.dumps(given), encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def thick_bars(location: Path, tmp_path_factory: pytest.TempPathFactory) -> list[Mapping[str, Any]]:
+    """The card's reference piece, in each language, under a copy of the test brand that
+    names the starter and gives its bar a value of its own (DEC-008 point 4)."""
+    root = tmp_path_factory.mktemp("thick-bars") / "project"
+    shutil.copytree(location, root)
+    giving_the_starter(root, "1.0.0", "bar", THICK_BAR)
     piece = pl.read_piece(root, "visual", "card")
     drawn = pl.Project(piece, piece.lock, pl.Held(root, "visual"))
     computed = []
@@ -1481,6 +1488,83 @@ def test_a_left_bar_lies_on_the_edge_and_follows_both_rounded_corners(
         assert bar["width"] >= thickness + box["rx"] - EPSILON, bar["id"]
         assert box["x"] == pytest.approx(thickness), box["id"]
         assert box["x"] + box["width"] == pytest.approx(element["width"]), box["id"]
+
+
+# --- a row's rule -------------------------------------------------------------------------------
+
+#: The edges a brand gives the starter in the tests below: each wider than a pixel of rounding
+#: and narrower than the test brand's smallest step of space, so two lines that far apart
+#: would nearly line up.
+THICK_EDGES = (1.5, 2.0, 3.0)
+#: The reference pieces that draw the starter's rows: the row's own and the table's.
+ROW_PIECES = ("row", "table")
+#: The calls of the checks of boxes on two siblings, such as a row's cells and its rule.
+SIBLING_LABELS = ("near-alignment", "box-overlap")
+
+
+@pytest.fixture(scope="module", params=THICK_EDGES)
+def thick_edge(
+    request: pytest.FixtureRequest, location: Path, tmp_path_factory: pytest.TempPathFactory
+) -> tuple[float, Any, list[Mapping[str, Any]]]:
+    """An edge of `THICK_EDGES`, with the check's report on the reference pieces that draw
+    rows, under a copy of the test brand that names the starter and gives its edge that
+    width (DEC-008 point 4), and their scenes, in each language at each size."""
+    edge = float(request.param)
+    root = tmp_path_factory.mktemp("thick-edge") / "project"
+    shutil.copytree(location, root)
+    for folder in (root / "visual" / "pieces").iterdir():
+        if folder.name not in ROW_PIECES:
+            shutil.rmtree(folder)
+    giving_the_starter(root, "1.1.0", "edge", edge)
+    computed = []
+    for name in ROW_PIECES:
+        piece = pl.read_piece(root, "visual", name)
+        drawn = pl.Project(piece, piece.lock, pl.Held(root, "visual"))
+        for _, result in drawn.scenes(facts=drawn.piece.stand_ins):
+            assert result.findings == [], (name, result.findings)
+            computed.append(result.scene.to_dict())
+    return edge, checks.check(root), computed
+
+
+def test_a_rows_cells_and_its_rule_draw_no_near_alignment_under_a_thick_edge(
+    thick_edge: tuple[float, Any, list[Mapping[str, Any]]],
+) -> None:
+    """A rule drawn under the cells, the edge's width below their bottom, would stand that
+    far from them, which the check reports wherever the edge is wider than a pixel. Drawn
+    flush with their bottom, it draws no finding on two siblings, and nothing fails."""
+    _, report, _ = thick_edge
+    found = [
+        (finding.file, finding.where)
+        for finding, _ in report.judged
+        if finding.code in SIBLING_LABELS
+    ]
+    assert found == []
+    assert box_levels(report.judged) <= {"attention"}
+    assert not report.failed()
+
+
+def test_a_rows_rule_lies_flush_with_its_cells_bottom_and_clear_of_their_text(
+    thick_edge: tuple[float, Any, list[Mapping[str, Any]]],
+) -> None:
+    """The rule is the edge's width, and lies in the room under the cells' text: it ends
+    where the cells end, and the row with them, and starts below each text they hold."""
+    edge, _, computed = thick_edge
+    checked = 0
+    for scene in computed:
+        for row in elements(scene):
+            if row.get("component") != "starter/row":
+                continue
+            placed = list(frames(row))
+            parts = {str(element["id"]): frame for element, frame in placed}
+            row_frame = parts[str(row["id"])]
+            rule, cells = parts[f"{row['id']}/rule"], parts[f"{row['id']}/cells"]
+            texts = [frame for element, frame in placed if element.get("type") == "text"]
+            assert rule[3] - rule[1] == pytest.approx(edge), row["id"]
+            assert rule[3] == pytest.approx(cells[3]), row["id"]
+            assert row_frame[3] == pytest.approx(cells[3]), row["id"]
+            assert texts and max(text[3] for text in texts) <= rule[1] + EPSILON, row["id"]
+            checked += 1
+    assert checked > 0
 
 
 # --- signs and the legend ----------------------------------------------------------------------

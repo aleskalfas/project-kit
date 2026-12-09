@@ -109,6 +109,10 @@ LIST_HEADER = (
 #: The kinds of library format 1 reads.
 KINDS = ("components", "brand", "notation")
 
+#: A brand's brief, a file of its own schema in a brand's version folder, and in no other
+#: version (DEC-086 points 2 and 5).
+BRAND_BRIEF = "brand-brief.yaml"
+
 #: The most versions a search for a draft's lock tries, one library's version a step,
 #: before it stops and refuses: far more than a project of a few versions of each library
 #: takes, and few enough that a render never waits on it.
@@ -257,12 +261,17 @@ def read_library(folder: Path) -> Library:
     )
 
 
-def kind_within(within: Sequence[str]) -> str | None:
+def kind_within(within: Sequence[str], *, brand: bool) -> str | None:
     """The kind of file of the capability's format a path within a version folder names,
-    by its name and place, `within` being its parts; None for a file no name makes one."""
+    by its name and place, `within` being its parts; None for a file no name makes one.
+    `brand` says whether the version is a brand's: only there does `brand-brief.yaml` name
+    a brand's brief, so in a version of another kind nothing reads a file of that name as
+    one, and none is ever a component (DEC-086 point 5)."""
     parts = tuple(within)
     if parts == ("library.yaml",):
         return "library"
+    if brand and parts == (BRAND_BRIEF,):
+        return "brand-brief"
     if parts == ("roles.yaml",):
         return "roles"
     if parts == (notations.FILE,):
