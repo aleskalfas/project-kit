@@ -5,8 +5,11 @@ than the piece takes today, whatever series each lies in; a removed final piece 
 number reserved; a copy taken up writes nothing to a series; the check holds each pin to the
 final pieces' records of exports, its fixes naming the command that writes them back; and
 `pkit visual series write-pins` writes them back from those records, in one change, refusing
-the pins the records themselves give out of order or at one number. Run in this process, in
-a project in the test's own folder."""
+the pins the records themselves give out of order, and writing a pair at one number as they
+give it. A pair at one number asks for attention, naming keeping both pins or undoing a mark,
+until each of its entries says `shared: true`, when it states a fact; a lone `shared: true`
+asks for its removal; and every command keeps that word where it stands. Run in this process,
+in a project in the test's own folder."""
 
 from __future__ import annotations
 
@@ -373,6 +376,48 @@ def test_two_final_pieces_whose_records_give_one_pin_ask_for_attention(tmp_path:
     final(root, "two", 2)
     declare(root, "story", {"piece": "one", "pin": 2}, {"piece": "two", "pin": 2})
     assert series_found(root) == [("series-pin-shared-handed-out", "attention", FILE, "pieces#2")]
+    fix = finding(root, "series-pin-shared-handed-out").fix
+    assert fix.startswith("keep both pins, by writing `shared: true` by hand on each")
+    assert "undo one of the two marks in a change of its own" in fix
+    assert "the default branch's history shows which mark landed second" in fix
+
+
+def test_a_pair_with_a_removed_piece_names_keeping_both_pins_as_the_way(tmp_path: Path) -> None:
+    root = project(tmp_path)
+    final(root, "one", 2)
+    declare(root, "story", {"piece": "one", "pin": 2}, {"piece": "gone", "pin": 2})
+    fix = finding(root, "series-pin-shared-handed-out").fix
+    assert "which is the way here, since a piece of the pair was removed" in fix
+    assert "undo one of the two marks" not in fix
+
+
+def test_a_pair_each_of_whose_entries_says_shared_states_a_fact(tmp_path: Path) -> None:
+    root = project(tmp_path)
+    final(root, "one", 2)
+    declare(
+        root,
+        "story",
+        {"piece": "one", "pin": 2, "shared": True},
+        {"piece": "gone", "pin": 2, "shared": True},
+    )
+    assert series_found(root) == [("series-pin-shared-kept", "fact", FILE, "pieces#2")]
+
+
+def test_a_shared_word_on_an_entry_that_shares_no_pin_asks_for_its_removal(tmp_path: Path) -> None:
+    root = holding(tmp_path, "a")
+    final(root, "one", 2)
+    declare(root, "story", "a", {"piece": "one", "pin": 2, "shared": True})
+    assert series_found(root) == [("series-shared-alone", "attention", FILE, "pieces#2")]
+    assert finding(root, "series-shared-alone").fix.startswith("take `shared: true` off the entry")
+
+
+def test_a_pair_listed_apart_fails_on_the_piece_between_them(tmp_path: Path) -> None:
+    root = holding(tmp_path, "between")
+    final(root, "one", 2)
+    final(root, "two", 2)
+    declare(root, "story", {"piece": "one", "pin": 2}, "between", {"piece": "two", "pin": 2})
+    found = series_found(root)
+    assert ("series-no-free-number", "fails", FILE, "pieces#3") in found
 
 
 def test_pins_out_of_order_fail(tmp_path: Path) -> None:
@@ -463,13 +508,8 @@ def test_write_pins_leaves_a_reserved_numbers_pin_alone(tmp_path: Path) -> None:
             ("one", "two"),
             "[series-pins-out-of-order] the pin of `two` at 2 comes after the pin of `one` at 3",
         ),
-        (
-            {"one": 2, "two": 2},
-            ({"piece": "one", "pin": 2}, "two"),
-            "[series-pin-shared-handed-out] `one` and `two` each take 2",
-        ),
     ],
-    ids=["out-of-order", "one-pin"],
+    ids=["out-of-order"],
 )
 def test_write_pins_writes_nothing_where_the_records_give_pins_it_cannot_mend(
     tmp_path: Path, records: dict[str, int], listed: tuple[Any, ...], words: str
@@ -481,6 +521,54 @@ def test_write_pins_writes_nothing_where_the_records_give_pins_it_cannot_mend(
     said = write_pins_refused(root)
     assert "pins that writing them back does not mend, so nothing is written" in said
     assert words in said
+
+
+def test_write_pins_writes_a_pair_at_one_number_as_the_records_give_it_and_names_it(
+    tmp_path: Path,
+) -> None:
+    root = project(tmp_path)
+    final(root, "one", 2)
+    final(root, "two", 2)
+    declare(root, "story", {"piece": "one", "pin": 2}, "two")
+    said = write_pins(root)
+    assert said[0].endswith("put back the pin of `two` at 02")
+    assert said[-1] == (
+        "left: `one` and `two` each take 2, a pair at one number whose files each went out under "
+        "it: keep both pins by writing `shared: true` on each of their entries, or undo one of the "
+        "two marks in a change of its own, as `pkit visual check` names it"
+    )
+    assert order(root) == [("one", 2), ("two", 2)]
+
+
+def test_write_pins_keeps_a_kept_pairs_shared_and_names_nothing_of_it(tmp_path: Path) -> None:
+    root = holding(tmp_path, "b")
+    final(root, "one", 2)
+    final(root, "two", 2)
+    declare(
+        root,
+        "story",
+        {"piece": "one", "pin": 2, "shared": True},
+        {"piece": "two", "pin": 2, "shared": True},
+        {"piece": "b", "pin": 5},
+    )
+    said = write_pins(root)
+    assert not any(line.startswith("left: ") for line in said)
+    assert shared(root) == [("one", 2, True), ("two", 2, True), ("b", None, False)]
+
+
+def test_write_pins_keeps_shared_on_an_entry_whose_pin_it_takes_off(tmp_path: Path) -> None:
+    root = holding(tmp_path, "b")
+    declare(root, "story", {"piece": "b", "pin": 2, "shared": True})
+    write_pins(root)
+    assert shared(root) == [("b", None, True)]
+    assert series_found(root) == [("series-shared-alone", "attention", FILE, "pieces#1")]
+
+
+def shared(root: Path) -> list[tuple[str, int | None, bool]]:
+    return [
+        (entry.piece, entry.pin, entry.shared)
+        for entry in series.read(root, "visual", "story").entries
+    ]
 
 
 LEFT_AS_LISTED = {

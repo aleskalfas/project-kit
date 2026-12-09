@@ -304,6 +304,34 @@ def test_rename_follows_a_renamed_piece_and_keeps_its_pin(tmp_path: Path) -> Non
     assert order(root) == [("a", None), ("deck", 3)]
 
 
+SHARED_PAIR = (
+    {"piece": "one", "pin": 2, "shared": True},
+    {"piece": "two", "pin": 2, "shared": True},
+)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("add", "story", "c"),
+        ("move", "story", "a", "--after", "two"),
+        ("take-out", "story", "a"),
+        ("rename", "two", "deck"),
+    ],
+    ids=["add", "move", "take-out", "rename"],
+)
+def test_every_command_that_rewrites_a_series_keeps_shared_where_it_stands(
+    tmp_path: Path, args: tuple[str, ...]
+) -> None:
+    """Only a person writes `shared: true` on a kept pair's entries, and no command takes it
+    off (DEC-085 point 1). The pair's pieces are removed, so their entries are reserved."""
+    root = holding(tmp_path, "a", "c", "deck")
+    declare(root, "story", "a", *SHARED_PAIR)
+    ran(root, *args)
+    kept = [(entry.piece, entry.pin) for entry in listed(root) if entry.shared]
+    assert kept == [("one", 2), ("deck" if args[0] == "rename" else "two", 2)]
+
+
 @pytest.mark.parametrize(
     ("args", "words"),
     [

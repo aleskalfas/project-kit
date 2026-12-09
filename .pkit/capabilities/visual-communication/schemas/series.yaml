@@ -5,7 +5,9 @@
 # (DEC-085 point 2). An entry is a piece's name, or, for a final piece, its name and its
 # `pin`, the position its version handed out carries, which the other pieces' positions go
 # around (point 4). A pin whose piece the location no longer holds is a number a removed
-# final piece left reserved.
+# final piece left reserved. Each entry of a pair at one number, which only a merge or a hand
+# edit gives, may also say `shared: true`, a person's word that both pins are kept; `true` is
+# its one value, and no command adds it or takes it off (points 1 and 4).
 #
 # The body below is the reference instance: `pkit` reads 1st, the final `history`'s pin
 # keeps 3, so 2 stays free, and `capabilities` reads 4th.

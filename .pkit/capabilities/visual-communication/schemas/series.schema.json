@@ -30,11 +30,22 @@
             "$ref": "defs.schema.json#/$defs/name"
           },
           {
-            "description": "A final piece, by its name, and its pin: the position its version handed out carries, which it keeps; or, where the location no longer holds the piece, the number a removed final piece left reserved (DEC-085 point 4).",
+            "description": "A final piece, by its name, and its pin: the position its version handed out carries, which it keeps; or, where the location no longer holds the piece, the number a removed final piece left reserved (DEC-085 point 4). Each entry of a pair at one number may also say `shared: true`, a person's word that both pins are kept (DEC-085 points 1 and 4); an entry may keep that word with no pin, where writing the pins back took its pin off, and the check then asks for its removal.",
             "type": "object",
             "required": [
-              "piece",
-              "pin"
+              "piece"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "pin"
+                ]
+              },
+              {
+                "required": [
+                  "shared"
+                ]
+              }
             ],
             "additionalProperties": false,
             "properties": {
@@ -44,6 +55,10 @@
               "pin": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "shared": {
+                "description": "A person's word that each pin of a pair at one number is kept, written on each of the pair's entries. Optional, and `true` is its one value: no command adds it or takes it off, and each command that rewrites the series keeps it where it stands (DEC-085 point 1).",
+                "const": true
               }
             }
           }

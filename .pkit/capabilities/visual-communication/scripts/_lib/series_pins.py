@@ -9,13 +9,17 @@
   other pin, such as one on a piece that is not final (`series-pin-differs`); a final piece
   whose version carries a position, listed with no pin or by no series
   (`series-final-unpinned`); a final piece whose version carries none, listed in a series
-  (`series-final-no-position`); two pins with one number (`series-pin-shared`); and pins out
-  of order along the list (`series-pins-out-of-order`). Two pins with one number that are
-  each a final piece's own, or a reserved number, ask for attention instead, since their
-  files went out under it and nothing mends them (`series-pin-shared-handed-out`). Each fix
-  names writing the pins back from the records of exports, with `pkit visual series
-  write-pins`, where that mends it, and renaming the piece where it took a removed final
-  piece's name.
+  (`series-final-no-position`); two pins with one number that are no pair at one number
+  (`series-pin-shared`); and pins out of order along the list (`series-pins-out-of-order`).
+  A *pair at one number*, two pins or more with one number that are each a final piece's
+  own or a reserved number, fails on none of its entries, since only a merge or a hand edit
+  gives one and its files went out under it (DEC-085 point 4). It asks for attention until
+  each of its entries says `shared: true`, naming keeping both pins or undoing one of the
+  two marks (`series-pin-shared-handed-out`), and then states a fact
+  (`series-pin-shared-kept`). A `shared: true` on an entry that shares no pin with another
+  asks for attention, naming its removal (`series-shared-alone`). Each fix names writing the
+  pins back from the records of exports, with `pkit visual series write-pins`, where that
+  mends it, and renaming the piece where it took a removed final piece's name.
 - **What it leaves to others.** A piece whose state is final with no version handed out has
   no position to hold, so only a pin on it is found. A record that cannot be read, or keeps
   its version's series and position in another shape, is another check's, and its piece
@@ -34,7 +38,7 @@ from typing import Any
 
 from _lib import copies, records
 from _lib import series as sr
-from _lib.findings import ATTENTION, FAILS, Finding
+from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.names import is_name
 from _lib.reading import ReadError, read_yaml
 
@@ -114,6 +118,13 @@ def _final(folder: Path) -> Final | None:
         record = records.read(folder / copies.EXPORTS_FILE, "exports")
     except records.RecordError:
         return None
+    return final_of(record, number)
+
+
+def final_of(record: Mapping[str, Any], number: int) -> Final | None:
+    """A final piece whose version `number` is handed out, as `record`, its record of
+    exports, keeps that version; None where it keeps no such version, or keeps its series and
+    position in no shape `carried` reads."""
     versions = record.get("versions")
     version = next(
         (
@@ -153,6 +164,7 @@ def findings(root: Path, location: str, pieces: Collection[str]) -> list[Finding
             if entry.piece in pieces:
                 found.extend(_held_to_record(series, place, entry, final))
         found.extend(_shared(series, pieces, final))
+        found.extend(_shared_alone(series))
         found.extend(_out_of_order(series))
     found.extend(_in_no_series(location, final, listed))
     return found
@@ -270,48 +282,105 @@ def _own(entry: sr.Entry, pieces: Collection[str], final: Mapping[str, Final | N
     return handed is not None and handed.made.position == entry.pin
 
 
-def _shared(
-    series: sr.Series, pieces: Collection[str], final: Mapping[str, Final | None]
-) -> list[Finding]:
-    """A finding for each number two or more entries are pinned at, at the second of them.
-    It fails, unless each pin at that number is one files went out under, which asks for
-    attention: nothing mends a file handed out (DEC-085 point 4)."""
+def _pinned_at(series: sr.Series) -> dict[int, list[tuple[int, sr.Entry]]]:
+    """Each number `series` pins, with each entry pinned there and its place, from 1."""
     at: dict[int, list[tuple[int, sr.Entry]]] = defaultdict(list)
     for place, entry in enumerate(series.entries, 1):
         if entry.pin is not None:
             at[entry.pin].append((place, entry))
+    return at
+
+
+def _shared(
+    series: sr.Series, pieces: Collection[str], final: Mapping[str, Final | None]
+) -> list[Finding]:
+    """A finding for each number two or more entries are pinned at, at the second of them.
+    It fails, unless each pin at that number is one files went out under, a pair at one
+    number, which fails on none of its entries (DEC-085 points 4 and 5)."""
     found: list[Finding] = []
-    for pin, held in at.items():
+    for pin, held in _pinned_at(series).items():
         if len(held) < 2:
             continue
-        shown = " and ".join(f"`{entry.piece}`" for _, entry in held)
-        place = held[1][0]
         if all(_own(entry, pieces, final) for _, entry in held):
-            found.append(
-                Finding(
-                    "series-pin-shared-handed-out",
-                    ATTENTION,
-                    f"the series `{series.name}` pins {shown} each at {pin}, the number each "
-                    f"one's files went out under",
-                    file=series.file,
-                    where=f"pieces#{place}",
-                    fix="keep each pin, since nothing mends a file handed out; the pieces after "
-                    "them count around that one number",
-                    who=sr.WHO,
-                )
+            found.append(_pair(series, pin, held, pieces))
+            continue
+        shown = " and ".join(f"`{entry.piece}`" for _, entry in held)
+        found.append(
+            Finding(
+                "series-pin-shared",
+                FAILS,
+                f"the series `{series.name}` pins {shown} each at {pin}, and two pieces take one "
+                f"position only where both went out under it",
+                file=series.file,
+                where=f"pieces#{held[1][0]}",
+                fix=_shared_fix(series.name, [entry.piece for _, entry in held], final),
             )
-        else:
-            found.append(
-                Finding(
-                    "series-pin-shared",
-                    FAILS,
-                    f"the series `{series.name}` pins {shown} each at {pin}, and two pieces take "
-                    f"one position only where both went out under it",
-                    file=series.file,
-                    where=f"pieces#{place}",
-                    fix=_shared_fix(series.name, [entry.piece for _, entry in held], final),
-                )
+        )
+    return found
+
+
+def _pair(
+    series: sr.Series, pin: int, held: list[tuple[int, sr.Entry]], pieces: Collection[str]
+) -> Finding:
+    """The finding on a pair at one number: a fact where each of its entries says `shared:
+    true`, a person's word that both pins are kept; else a call for attention, naming
+    keeping both pins or undoing one of the two marks (DEC-085 points 4 and 5)."""
+    shown = " and ".join(f"`{entry.piece}`" for _, entry in held)
+    place = held[1][0]
+    if all(entry.shared for _, entry in held):
+        return Finding(
+            "series-pin-shared-kept",
+            FACT,
+            f"the series `{series.name}` pins {shown} each at {pin}, a pair at one number "
+            f"whose pins a person keeps, as each of its entries says `shared: true`",
+            file=series.file,
+            where=f"pieces#{place}",
+        )
+    held_both = all(entry.piece in pieces for _, entry in held)
+    undo = (
+        "; or undo one of the two marks in a change of its own, as a mark made in error is "
+        "undone, and export that piece anew under the next free number: the default branch's "
+        "history shows which mark landed second, which the check, reading one state, cannot "
+        "tell. Undoing it takes that piece's files off the default branch, so a link to them "
+        "breaks"
+        if held_both
+        else ", which is the way here, since a piece of the pair was removed and its mark has "
+        "no piece left to undo it on"
+    )
+    return Finding(
+        "series-pin-shared-handed-out",
+        ATTENTION,
+        f"the series `{series.name}` pins {shown} each at {pin}, a pair at one number whose "
+        f"files each went out under it, as a merge past the comparison of a change may leave",
+        file=series.file,
+        where=f"pieces#{place}",
+        fix=f"keep both pins, by writing `shared: true` by hand on each of the pair's entries in "
+        f"`pieces`{undo}",
+        who=sr.WHO,
+    )
+
+
+def _shared_alone(series: sr.Series) -> list[Finding]:
+    """A finding at each entry that says `shared: true` and shares no pin with another
+    entry: the word keeps a pair, and changes no position (DEC-085 points 4 and 5)."""
+    at = _pinned_at(series)
+    found: list[Finding] = []
+    for place, entry in enumerate(series.entries, 1):
+        if not entry.shared or (entry.pin is not None and len(at[entry.pin]) > 1):
+            continue
+        found.append(
+            Finding(
+                "series-shared-alone",
+                ATTENTION,
+                f"the series `{series.name}` says `shared: true` on `{entry.piece}`, which "
+                f"shares no pin with another entry",
+                file=series.file,
+                where=f"pieces#{place}",
+                fix="take `shared: true` off the entry, by hand in `pieces`: it keeps a pair at "
+                "one number, and changes no position",
+                who=sr.WHO,
             )
+        )
     return found
 
 
