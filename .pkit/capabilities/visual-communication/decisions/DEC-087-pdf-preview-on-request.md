@@ -1,7 +1,7 @@
 ---
 id: DEC-087
 title: A render draws a PDF preview when asked, and records no export
-status: proposed
+status: accepted
 date: 2026-12-09
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
